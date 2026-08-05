@@ -723,6 +723,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search moments & tasks..."
+                aria-label="Search moments and tasks"
                 className="flex-1 bg-transparent text-subhead focus:outline-none placeholder:text-muted-foreground"
                 autoFocus
               />
