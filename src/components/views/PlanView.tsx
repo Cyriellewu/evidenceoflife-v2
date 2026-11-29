@@ -22,7 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
-import { AUTO_STOP_TIMER_HOURS, LONG_BREAK_MINUTES, planAutoStop } from '@/lib/focusTimer';
+import { AUTO_STOP_TIMER_HOURS, LONG_BREAK_MINUTES, inheritedPlanRange, isTodoTimerRunning as isActivelyRunningTodo, planAutoStop, togglePause } from '@/lib/focusTimer';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
@@ -72,12 +72,6 @@ import {
   presetToRhythmPalette,
 } from '@/lib/planTimelineRhythmPresets';
 import { StorageImage } from '@/components/StorageImage';
-
-function isActivelyRunningTodo(todo: Pick<Todo, 'timer_started_at' | 'timer_ended_at'>) {
-  if (!todo.timer_started_at || todo.timer_ended_at) return false;
-  const startedAt = new Date(todo.timer_started_at).getTime();
-  return Number.isFinite(startedAt) && startedAt <= Date.now();
-}
 
 
 
@@ -2534,35 +2528,7 @@ export function PlanView({
   }, [dateMoments]);
   const latestCaptureMoments = captureMoments.slice(0, 3);
 
-  const getInheritedPlanActualRange = useCallback((todo: Todo) => {
-    if (!todo.plan_started_at || !todo.plan_ended_at) return null;
-    if (!todo.timer_started_at) return null;
-    if ((todo.timer_seconds || 0) > 0 || todo.timer_ended_at) return null;
-
-    const planStartMs = new Date(todo.plan_started_at).getTime();
-    const planEndMs = new Date(todo.plan_ended_at).getTime();
-    if (!Number.isFinite(planStartMs) || !Number.isFinite(planEndMs) || planEndMs <= planStartMs) {
-      return null;
-    }
-
-    // Only inherit the plan window as the actual span when the plan and the
-    // running timer started on the SAME day. A timer forgotten overnight has
-    // its plan rolled forward to today (rollOverYesterdayTodos), so inheriting
-    // it would drag yesterday's session onto today. Fall back to the real
-    // timer_started_at in that case.
-    const timerStartMs = new Date(todo.timer_started_at).getTime();
-    if (
-      !Number.isFinite(timerStartMs) ||
-      new Date(planStartMs).toDateString() !== new Date(timerStartMs).toDateString()
-    ) {
-      return null;
-    }
-
-    return {
-      startISO: todo.plan_started_at,
-      endISO: todo.plan_ended_at,
-    };
-  }, []);
+  const getInheritedPlanActualRange = useCallback((todo: Todo) => inheritedPlanRange(todo), []);
 
   const logFocusSessionMoment = useCallback(async (todo: Todo, workingSec: number, endedAtISO: string) => {
     if (!onAddMoment || !todo.timer_started_at || workingSec <= 0) return;
@@ -3104,16 +3070,7 @@ export function PlanView({
               pauseState={pauseStatesRef.current.get(t.id)}
               onClick={() => setShowOverlayForId(t.id)}
               onTogglePause={() => {
-                const current = pauseStatesRef.current.get(t.id) ?? { pausedAt: null, totalPausedMs: 0 };
-                if (current.pausedAt !== null) {
-                  const pausedDuration = Date.now() - current.pausedAt;
-                  handlePauseStateChange(t.id, {
-                    pausedAt: null,
-                    totalPausedMs: current.totalPausedMs + pausedDuration,
-                  });
-                } else {
-                  handlePauseStateChange(t.id, { ...current, pausedAt: Date.now() });
-                }
+                handlePauseStateChange(t.id, togglePause(pauseStatesRef.current.get(t.id), Date.now()));
               }}
               accentColor={getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
             />

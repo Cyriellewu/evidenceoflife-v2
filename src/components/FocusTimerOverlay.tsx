@@ -6,7 +6,7 @@ import { Todo } from '@/hooks/useTodos';
 import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { useLanguage } from '@/hooks/useLanguage';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
-import { LONG_BREAK_MINUTES } from '@/lib/focusTimer';
+import { LONG_BREAK_MINUTES, togglePause } from '@/lib/focusTimer';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -270,15 +270,7 @@ export function FocusTimerOverlay({
   const dashOffset = circumference * (1 - progressPct / 100);
 
   const handlePauseResume = useCallback(() => {
-    updatePauseState((() => {
-      const prev = pauseState;
-      if (prev.pausedAt !== null) {
-        const pausedDuration = Date.now() - prev.pausedAt;
-        return { pausedAt: null, totalPausedMs: prev.totalPausedMs + pausedDuration };
-      } else {
-        return { ...prev, pausedAt: Date.now() };
-      }
-    })());
+    updatePauseState(togglePause(pauseState, Date.now()));
   }, [pauseState, updatePauseState]);
 
   // Slider: when continuing a task that already has partial progress, seed from

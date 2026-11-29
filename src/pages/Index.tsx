@@ -32,7 +32,7 @@ import { LinksView } from '@/components/views/LinksView';
 import { VoiceInputSheet } from '@/components/VoiceInputSheet';
 import { useMoments } from '@/hooks/useMoments';
 import { useTodos, type Todo } from '@/hooks/useTodos';
-import { buildSessionMomentDraft } from '@/lib/focusTimer';
+import { buildSessionMomentDraft, isTodoTimerRunning as isActivelyRunningTodo } from '@/lib/focusTimer';
 import { clearPauseState as clearSharedPauseState, onPauseChange, pauseStates as sharedPauseStates, setPauseState as setSharedPauseState } from '@/lib/pauseStore';
 import { usePrevDayTodos } from '@/hooks/usePrevDayTodos';
 import { useImportedEvents } from '@/hooks/useImportedEvents';
@@ -43,12 +43,6 @@ import { extractLeadingEmoji } from '@/lib/emoji';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { FocusRecapPrompt, type FocusRecapDraft } from '@/components/FocusRecapPrompt';
 import { momentTitle } from '@/components/views/today/todayHelpers';
-
-function isActivelyRunningTodo(todo: { timer_started_at: string | null; timer_ended_at: string | null }) {
-  if (!todo.timer_started_at || todo.timer_ended_at) return false;
-  const startedAt = new Date(todo.timer_started_at).getTime();
-  return Number.isFinite(startedAt) && startedAt <= Date.now();
-}
 
 function safeTimeLabel(value: string | null | undefined) {
   if (!value) return null;
