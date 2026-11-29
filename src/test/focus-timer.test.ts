@@ -12,6 +12,7 @@ import {
   isTimerRunning,
   patchTodoList,
   planAutoStop,
+  shouldApplyAutoStop,
   sessionElapsedSec,
   totalElapsedSec,
 } from '@/lib/focusTimer';
@@ -144,5 +145,23 @@ describe('moment timers vs time-pinned notes (the phantom 5h29m)', () => {
     expect(isMomentTimerRunning({ timer_started_at: iso(now), timer_ended_at: null, timer_seconds: null })).toBe(false);
     expect(isMomentTimerRunning({ timer_started_at: iso(now), timer_ended_at: null, timer_seconds: 0 })).toBe(true);
     expect(isMomentTimerRunning({ timer_started_at: iso(now), timer_ended_at: iso(now), timer_seconds: 0 })).toBe(false);
+  });
+});
+
+describe('shouldApplyAutoStop', () => {
+  const start = iso(now - 9 * H);
+  it('applies when the row still shows the same running session', () => {
+    expect(shouldApplyAutoStop({ timer_started_at: start, timer_ended_at: null }, start)).toBe(true);
+  });
+  it('skips when the timer was restarted elsewhere', () => {
+    expect(shouldApplyAutoStop({ timer_started_at: iso(now - H), timer_ended_at: null }, start)).toBe(false);
+  });
+  it('skips when the session already ended', () => {
+    expect(shouldApplyAutoStop({ timer_started_at: start, timer_ended_at: iso(now) }, start)).toBe(false);
+    expect(shouldApplyAutoStop({ timer_started_at: null, timer_ended_at: iso(now) }, start)).toBe(false);
+  });
+  it('skips when the row is missing', () => {
+    expect(shouldApplyAutoStop(null, start)).toBe(false);
+    expect(shouldApplyAutoStop(undefined, start)).toBe(false);
   });
 });
