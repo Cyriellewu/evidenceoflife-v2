@@ -147,6 +147,29 @@ function buildDemoTodos(targetDate: string): Todo[] {
   ];
 }
 
+function buildDemoSteps(targetDate: string): Record<string, TodoStep[]> {
+  const parentId = `demo-todo-2-${targetDate}`;
+  const mk = (n: number, title: string, done: boolean, timerSeconds = 0): TodoStep => ({
+    id: `demo-step-${n}-${targetDate}`,
+    title,
+    is_completed: done,
+    sort_order: n,
+    parent_due_id: parentId,
+    timer_started_at: null,
+    timer_seconds: timerSeconds,
+    plan_started_at: null,
+    plan_ended_at: null,
+    links: [],
+  });
+  return {
+    [parentId]: [
+      mk(0, 'Outline the sections', true, 8 * 60),
+      mk(1, 'Write the intro', false, 5 * 60),
+      mk(2, 'Tidy references', false),
+    ],
+  };
+}
+
 export type AddTodoOptions = {
   isRecurring?: boolean;
   plan_started_at?: string | null;
@@ -415,7 +438,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     if (!user || isDemo) {
       setTodos(isDemo ? buildDemoTodos(targetDate) : []);
       setPastDayOpenTodos([]);
-      setStepsByParent({});
+      setStepsByParent(isDemo ? buildDemoSteps(targetDate) : {});
       setLoading(false);
       return;
     }
