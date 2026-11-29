@@ -16,6 +16,7 @@ type MomentUpdates = Partial<Omit<Moment, 'location'>> & {
 };
 
 type MomentUpdate = Database['public']['Tables']['moments']['Update'];
+type MomentInsert = Database['public']['Tables']['moments']['Insert'];
 
 function uniquePhotos(photos?: string[]): string[] {
   return Array.from(new Set((photos || []).filter(photo => typeof photo === 'string' && photo.trim().length > 0)));
@@ -281,7 +282,7 @@ export function useMoments() {
       .insert({
         ...baseInsert,
         links: moment.links || [],
-      })
+      } as MomentInsert) // `links` is missing from generated types (column added by a later migration)
       .select()
       .single());
 
@@ -416,7 +417,7 @@ export function useMoments() {
       timer_ended_at: moment.timer_ended_at || null,
       timer_seconds: moment.timer_seconds || 0,
     };
-    let { error } = await supabase.from('moments').insert({ ...baseInsert, links: moment.links || [] });
+    let { error } = await supabase.from('moments').insert({ ...baseInsert, links: moment.links || [] } as MomentInsert); // `links` missing from generated types
     if (error && isMissingMomentLinksColumn(error)) {
       ({ error } = await supabase.from('moments').insert(baseInsert));
     }
