@@ -68,4 +68,12 @@ describe('reportClientError', () => {
     trackEvent.mockImplementationOnce(() => { throw new Error('analytics down'); });
     expect(() => reportClientError('y')).not.toThrow();
   });
+
+  it('never forwards text the error quoted, or non-English text', async () => {
+    const { scrubErrorMessage } = await import('@/lib/errorReporting');
+    expect(scrubErrorMessage('duplicate key value violates constraint (title)=("call my therapist")')).not.toContain('therapist');
+    expect(scrubErrorMessage("Unexpected token in JSON 'my private note'")).not.toContain('private');
+    expect(scrubErrorMessage('Failed to save 给妈妈打电话 moment')).toBe('Failed to save [text] moment');
+    expect(scrubErrorMessage("Cannot read properties of undefined (reading 'title')")).toBe('Cannot read properties of undefined (reading [quoted])');
+  });
 });

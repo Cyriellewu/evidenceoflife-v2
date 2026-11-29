@@ -118,7 +118,7 @@ core-loop events are not sent from demo mode.
 | `first_run_guide_dismissed` | User closes the first-run checklist | `steps_done` |
 | `activation_reached` | Plan item + moment both exist inside the 72h window (once per user per device; SQL remains canonical) | `hours_since_signup` |
 
-`client_error` messages have emails, URL query strings / fragments and digit runs of 6+ replaced before sending.
+`client_error` messages have quoted text, non-ASCII text, emails, URL query strings / fragments and digit runs of 6+ replaced before sending, so an error that echoes user content cannot forward it.
 
 `first_*` = first-touch attribution captured once per browser:
 `first_utm_source`, `first_utm_medium`, `first_utm_campaign`, `first_ref`,

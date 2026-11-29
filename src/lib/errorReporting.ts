@@ -16,8 +16,10 @@ const EMAIL_RE = /[^\s@<>()"']+@[^\s@<>()"']+\.[^\s@<>()"']+/g;
 // A query string or hash fragment inside a URL or path (tokens, ids, search text).
 const QUERY_RE = /[?#][^\s)"']*/g;
 const LONG_DIGITS_RE = /\d{6,}/g;
+const QUOTED_RE = /"[^"]*"|'[^']*'|`[^`]*`|“[^”]*”|「[^」]*」/g;
+const NON_ASCII_RE = /[^\p{ASCII}]+/gu;
 
-/** Redacts emails, URL query strings / fragments and long digit runs, then truncates. */
+/** Redacts quoted text, non-ASCII text, emails, URL query strings / fragments and long digit runs, then truncates. */
 export function scrubErrorMessage(raw: unknown): string {
   let text: string;
   try {
@@ -27,6 +29,11 @@ export function scrubErrorMessage(raw: unknown): string {
   }
   return text
     .slice(0, 2000)
+    // An error can quote the data it choked on (a database error echoing a
+    // task title, a JSON parse error echoing the text). Engine messages are
+    // plain English, so drop anything quoted and any non-ASCII run.
+    .replace(QUOTED_RE, '[quoted]')
+    .replace(NON_ASCII_RE, '[text]')
     .replace(EMAIL_RE, '[email]')
     .replace(QUERY_RE, '?[redacted]')
     .replace(LONG_DIGITS_RE, '[num]')
