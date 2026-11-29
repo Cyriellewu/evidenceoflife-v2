@@ -22,7 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
-import { AUTO_STOP_TIMER_HOURS, LONG_BREAK_MINUTES, inheritedPlanRange, isTodoTimerRunning as isActivelyRunningTodo, planAutoStop, togglePause } from '@/lib/focusTimer';
+import { AUTO_STOP_TIMER_HOURS, LONG_BREAK_MINUTES, inheritedPlanRange, isTodoTimerRunning as isActivelyRunningTodo, planAutoStop, timelineDropPatch, togglePause } from '@/lib/focusTimer';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
@@ -1519,6 +1519,7 @@ export function PlanView({
       return next;
     });
     setShowOverlayForId(prev => prev === id ? null : prev);
+    clearPauseStateRef.current(id);
     await rawDeleteTodo(id);
     onTodosChanged?.();
   }, [rawDeleteTodo, onTodosChanged]);
@@ -2472,15 +2473,10 @@ export function PlanView({
       nowMin,
       strict: true,
     })) {
-      void updateTodo(todoId, {
-        timer_started_at: startISO,
-        timer_ended_at: endISO,
-        timer_seconds: smartDur * 60,
-        is_completed: true,
-        progress: 100,
-        plan_started_at: null,
-        plan_ended_at: null,
-      });
+      void updateTodo(todoId, timelineDropPatch({
+        startISO, endISO, durationSec: smartDur * 60, slotHasPassed: true,
+        timerRunning: isActivelyRunningTodo(todo),
+      }));
       return;
     }
     // Future / plan slot: only set planned time.

@@ -358,6 +358,11 @@ export function todoIdFromBlockId(blockId: string): string {
   return id;
 }
 
+/** Is this block's task running? Tail (`tail-`) and plan (`plan-`) ids resolve to the task id first. */
+export function isBlockTimerActive(blockId: string, activeTimerIds?: Set<string>): boolean {
+  return !!activeTimerIds?.has(todoIdFromBlockId(blockId));
+}
+
 /* Tag color palette — fixed category colors for clear differentiation */
 const FALLBACK_TAG_COLORS = [
   'hsl(var(--primary))',

@@ -72,6 +72,32 @@ export function isTodoTimerRunning(
   return isTimerRunning(todo, now);
 }
 
+/**
+ * What a drop onto the Plan timeline writes. A past slot means "I already did
+ * this" and logs actual time + done, but a task whose timer is RUNNING keeps
+ * its live session: only the planned time moves.
+ */
+export function timelineDropPatch(o: {
+  startISO: string;
+  endISO: string;
+  durationSec: number;
+  slotHasPassed: boolean;
+  timerRunning: boolean;
+}) {
+  if (o.slotHasPassed && !o.timerRunning) {
+    return {
+      timer_started_at: o.startISO,
+      timer_ended_at: o.endISO,
+      timer_seconds: o.durationSec,
+      is_completed: true,
+      progress: 100,
+      plan_started_at: null,
+      plan_ended_at: null,
+    };
+  }
+  return { plan_started_at: o.startISO, plan_ended_at: o.endISO };
+}
+
 /** Seconds of real work in the current session (pauses excluded, never negative). */
 export function sessionElapsedSec(startISO: string | null | undefined, pause: PauseState | undefined, now: number): number {
   const start = toMs(startISO);
