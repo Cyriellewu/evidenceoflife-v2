@@ -119,4 +119,47 @@ test.describe('synthetic demo', () => {
     // Photos can be added straight from the card, without opening the editor.
     await expect(page.getByTestId('moment-add-photo').first()).toBeVisible();
   });
+
+  test('plan task expands to show its sub-steps', async ({ page }) => {
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+
+    await expect(page.getByText('Draft project notes').first()).toBeVisible();
+    await expect(page.getByText('Outline the sections')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Expand steps' }).first().click();
+    await expect(page.getByText('Outline the sections')).toBeVisible();
+    await expect(page.getByText('Write the intro')).toBeVisible();
+    await expect(page.getByText('Tidy references')).toBeVisible();
+  });
+
+  test('adding a task through the composer lists it', async ({ page }) => {
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+
+    const composer = page.getByPlaceholder(/Add a task/i).first();
+    await composer.fill('Water the plants');
+    await composer.press('Enter');
+    await expect(page.getByText('Water the plants', { exact: true }).first()).toBeVisible();
+  });
+
+  test('adding a moment in Recap puts it in the timeline', async ({ page }) => {
+    // Recap is the default pane on the phone layout.
+    await page.setViewportSize({ width: 375, height: 844 });
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+
+    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+    const composer = page.getByPlaceholder('What happened?', { exact: true });
+    await composer.fill('Walked along the river');
+    // Send via the button: on touch layouts Enter inserts a newline.
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByText(/Walked along the river/).first()).toBeVisible();
+  });
+
+  test('plan timeline renders planned blocks', async ({ page }) => {
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+
+    await expect(page.locator('[data-plan-block="true"]').first()).toBeVisible();
+  });
 });
