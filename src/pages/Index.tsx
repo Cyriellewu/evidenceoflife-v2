@@ -40,6 +40,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { Moment, TabType, TodayMode } from '@/types';
 import { showUndoToast } from '@/lib/undoToast';
 import { useFocusTimer } from '@/hooks/useFocusTimer';
+import { useTimerAutoStop } from '@/hooks/useTimerAutoStop';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { FocusRecapPrompt, type FocusRecapDraft } from '@/components/FocusRecapPrompt';
 import { momentTitle } from '@/components/views/today/todayHelpers';
@@ -472,6 +473,20 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     onSaveFailed: () => toast.error(lang === 'zh'
       ? '这段计时没有完全保存，请检查网络后再看一下'
       : "This session didn't fully save. Check your connection and take a look."),
+  });
+
+  // Forgotten-timer guard: runs on every page, not only while Plan is mounted.
+  const autoStopTodos = useMemo(() => {
+    const prev = (prevDayTodos || []).filter(t => !todos.some(td => td.id === t.id));
+    return [...todos, ...prev];
+  }, [todos, prevDayTodos]);
+  useTimerAutoStop({
+    todos: autoStopTodos,
+    isDemo,
+    userId: user?.id,
+    lang,
+    updateTodo,
+    addMoment: handleAddMoment,
   });
 
   // Multiple focus timers may run at the same time — the user often does several
