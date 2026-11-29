@@ -17,6 +17,8 @@
  *     (a timer paused overnight ends at the pause, not hours later)
  */
 
+import { extractLeadingEmoji } from '@/lib/emoji';
+
 export interface PauseState {
   /** epoch ms when the current pause began, or null if not paused */
   pausedAt: number | null;
@@ -44,6 +46,30 @@ const toMs = (iso: string | null | undefined): number | null => {
 export function isTimerRunning(t: TimerFields, now = Date.now()): boolean {
   const start = toMs(t.timer_started_at);
   return start != null && !t.timer_ended_at && start <= now;
+}
+
+/**
+ * Flip a todo's pause state: pause now, or resume and bank the finished pause.
+ * Same arithmetic as the overlay's Rest button and the floating pill toggle.
+ */
+export function togglePause(state: PauseState | undefined, now: number): PauseState {
+  const current = state ?? { pausedAt: null, totalPausedMs: 0 };
+  if (current.pausedAt !== null) {
+    return { pausedAt: null, totalPausedMs: current.totalPausedMs + (now - current.pausedAt) };
+  }
+  return { ...current, pausedAt: now };
+}
+
+/**
+ * Is a todo's own timer running right now? Same rule as the former
+ * `isActivelyRunningTodo` copies in PlanView and Index, which are identical to
+ * `isTimerRunning` (started, not ended, start not in the future).
+ */
+export function isTodoTimerRunning(
+  todo: { timer_started_at: string | null; timer_ended_at: string | null },
+  now = Date.now(),
+): boolean {
+  return isTimerRunning(todo, now);
 }
 
 /** Seconds of real work in the current session (pauses excluded, never negative). */
@@ -177,4 +203,159 @@ export function buildSessionMomentDraft(
  */
 export function isMomentTimerRunning(m: TimerFields): boolean {
   return !!m.timer_started_at && !m.timer_ended_at && m.timer_seconds === 0;
+}
+
+export interface PlanStopTodo {
+  id: string;
+  title: string;
+  tags?: string[] | null;
+  progress?: number | null;
+  parent_due_id?: string | null;
+  plan_started_at?: string | null;
+  plan_ended_at?: string | null;
+  timer_started_at: string | null;
+  timer_ended_at: string | null;
+  timer_seconds?: number | null;
+}
+
+/**
+ * A running timer started on the same day as its plan slot has the plan
+ * window as its actual span (only for a fresh first session). Pure form of
+ * PlanView's getInheritedPlanActualRange.
+ */
+export function inheritedPlanRange(
+  todo: Pick<PlanStopTodo, 'plan_started_at' | 'plan_ended_at' | 'timer_started_at' | 'timer_ended_at' | 'timer_seconds'>,
+): { startISO: string; endISO: string } | null {
+  if (!todo.plan_started_at || !todo.plan_ended_at) return null;
+  if (!todo.timer_started_at) return null;
+  if ((todo.timer_seconds || 0) > 0 || todo.timer_ended_at) return null;
+
+  const planStartMs = new Date(todo.plan_started_at).getTime();
+  const planEndMs = new Date(todo.plan_ended_at).getTime();
+  if (!Number.isFinite(planStartMs) || !Number.isFinite(planEndMs) || planEndMs <= planStartMs) {
+    return null;
+  }
+
+  // Only inherit when plan and timer started on the SAME day: a timer forgotten
+  // overnight has its plan rolled forward to today.
+  const timerStartMs = new Date(todo.timer_started_at).getTime();
+  if (
+    !Number.isFinite(timerStartMs) ||
+    new Date(planStartMs).toDateString() !== new Date(timerStartMs).toDateString()
+  ) {
+    return null;
+  }
+
+  return { startISO: todo.plan_started_at, endISO: todo.plan_ended_at };
+}
+
+export type PlanStopKind = 'complete' | 'save_continue' | 'finish_at' | 'cancel';
+
+export interface PlanStopInput {
+  kind: PlanStopKind;
+  /** the todo as the overlay saw it (timer_started_at already the fresh start) */
+  todo: PlanStopTodo;
+  workingSec: number;
+  /** complete: slider value (undefined = 100); save_continue: undefined falls back to todo.progress; finish_at: progress used when not completed */
+  progress?: number | null;
+  /** finish_at only */
+  completed?: boolean;
+  endedAtISO: string;
+  /** the day PlanView is showing (yyyy-MM-dd) */
+  viewedDate: string;
+}
+
+export interface PlanStopResult {
+  todoPatch: {
+    timer_started_at: string | null;
+    timer_ended_at: string | null;
+    timer_seconds?: number;
+    progress?: number;
+    is_completed?: boolean;
+  };
+  /** the focus-session moment to add (detached session), or null */
+  momentDraft: ReturnType<typeof buildSessionMomentDraft> | null;
+  /** write for the due-date parent of a due child, or null */
+  parentPatch: { id: string; progress: number; is_completed: boolean } | null;
+  /** second argument of trackTimerCompleted, or null when nothing is tracked */
+  analyticsSource: 'complete' | 'save_continue' | null;
+}
+
+/**
+ * What PlanView's overlay stop handlers write (onComplete, onSaveAndContinue,
+ * onFinishAt, onCancel). Detach rule: the session becomes a moment and the todo
+ * keeps no span when progress < 100 / not completed, or when the session ends
+ * on a day other than the viewed one.
+ */
+export function planStop(input: PlanStopInput): PlanStopResult {
+  const { kind, todo, workingSec, endedAtISO, viewedDate } = input;
+  if (kind === 'cancel') {
+    return {
+      todoPatch: { timer_started_at: null, timer_ended_at: null },
+      momentDraft: null,
+      parentPatch: null,
+      analyticsSource: null,
+    };
+  }
+
+  const range = inheritedPlanRange(todo);
+  const endsOnOtherDay = localDayOf(new Date(endedAtISO).getTime()) !== viewedDate;
+  const banked = (todo.timer_seconds || 0) + workingSec;
+
+  let finalProgress: number;
+  let completed: boolean;
+  let detach: boolean;
+  if (kind === 'complete') {
+    finalProgress = input.progress ?? 100;
+    completed = finalProgress >= 100;
+    detach = finalProgress < 100 || endsOnOtherDay;
+  } else if (kind === 'save_continue') {
+    finalProgress = input.progress ?? todo.progress ?? 0;
+    completed = false;
+    detach = true; // the session is always logged; the todo is never left running
+  } else {
+    completed = !!input.completed;
+    finalProgress = completed ? 100 : (input.progress as number);
+    detach = !completed || endsOnOtherDay;
+  }
+
+  let todoPatch: PlanStopResult['todoPatch'];
+  if (kind === 'save_continue') {
+    todoPatch = {
+      timer_started_at: null,
+      timer_ended_at: endedAtISO,
+      timer_seconds: banked,
+      progress: finalProgress,
+      is_completed: false,
+    };
+  } else {
+    todoPatch = {
+      timer_started_at: detach ? null : (range?.startISO ?? todo.timer_started_at),
+      timer_ended_at: detach ? null : endedAtISO,
+      timer_seconds: banked,
+      ...(kind === 'complete'
+        ? { is_completed: completed, progress: finalProgress }
+        : { progress: finalProgress, is_completed: completed }),
+    };
+  }
+
+  // logFocusSessionMoment skips a session with no start or no work
+  const momentDraft = detach && todo.timer_started_at && workingSec > 0
+    ? buildSessionMomentDraft(
+        todo,
+        range?.startISO ?? todo.timer_started_at,
+        endedAtISO,
+        workingSec,
+        extractLeadingEmoji(todo.title),
+      )
+    : null;
+
+  return {
+    todoPatch,
+    momentDraft,
+    parentPatch: todo.parent_due_id
+      ? { id: todo.parent_due_id, progress: finalProgress, is_completed: completed }
+      : null,
+    analyticsSource: kind === 'save_continue' ? 'save_continue' : 'complete',
+  };
 }
