@@ -106,12 +106,19 @@ core-loop events are not sent from demo mode.
 | `todo_created` | Any task created | `has_plan_time`, `is_recurring` |
 | `moment_created` | Any moment created | `has_photo`, `has_location`, `source` (`manual` / `focus_session`) |
 | `timer_started` | A timer is started from a click | `source` (`focus`, `reset`, `add_and_start`, `step`, `moment`, `calendar_event`) |
+| `timer_completed` | A focus session ends (not on cancel) | `source` (`complete`, `save_continue`, `auto_stop_forgotten`, `auto_stop_long_break`), `minutes` (`<5`, `5-25`, `25-60`, `60+`) |
+| `plan_scheduled` | A task gets a planned time (timeline drop, accepted suggestion, time edit, or created with a plan time); source not distinguished | none |
+| `recap_viewed` | Today recap is on screen (once per user per local day, per device) | none |
+| `core_loop_completed` | Same local day has a planned task, a finished timer session, and a manual moment or recap view (once per user per day, per device) | none |
+| `client_error` | Uncaught error, unhandled promise rejection or React error boundary catch (max 5 per page load, never the same message twice in a row; not sent in demo) | `kind` (`error`, `unhandledrejection`, `boundary`), `message` (scrubbed, max 200 chars), `source` (script basename:line:col), `route` (pathname only), `boundary` (label) |
 | `day_returned` | Signed-in user opens the app on a new local day (per device) | `days_since_last` |
 | `auth_page_viewed` | `/auth` shown, or its sign-in/sign-up mode switched | `auth_mode`, `first_*` |
 | `first_run_guide_shown` | First-run checklist visible to a new account (once per user per device) | `steps_done` |
 | `first_run_step_completed` | A first-run step is first seen done (once per step) | `step` (`task` / `timer` / `moment`), `required` |
 | `first_run_guide_dismissed` | User closes the first-run checklist | `steps_done` |
 | `activation_reached` | Plan item + moment both exist inside the 72h window (once per user per device; SQL remains canonical) | `hours_since_signup` |
+
+`client_error` messages have emails, URL query strings / fragments and digit runs of 6+ replaced before sending.
 
 `first_*` = first-touch attribution captured once per browser:
 `first_utm_source`, `first_utm_medium`, `first_utm_campaign`, `first_ref`,

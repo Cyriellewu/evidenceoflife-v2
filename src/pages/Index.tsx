@@ -17,6 +17,8 @@ import { PlanPaneSwitcher, writePlanMobilePane } from '@/components/PlanPaneSwit
 import { useAuth } from '@/hooks/useAuth';
 import { dismissFirstRunGuide, getFirstRunFunnelEvents, getFirstRunSteps, isFirstRunAccount, isFirstRunGuideDismissed } from '@/lib/firstRun';
 import { trackEvent, trackOncePerUser } from '@/lib/analytics';
+import { reportClientError } from '@/lib/errorReporting';
+import { trackRecapViewed } from '@/lib/coreLoop';
 import { TodayView } from '@/components/views/TodayView';
 import { PlanView } from '@/components/views/PlanView';
 
@@ -67,6 +69,7 @@ class AppSectionErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(`[AppSectionErrorBoundary:${this.props.label}]`, error, info);
+    reportClientError(error, { kind: 'boundary', boundary: this.props.label });
   }
 
   render() {
@@ -235,6 +238,11 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       trackOncePerUser(user.id, event.onceKey, event.name, event.properties);
     }
   }, [isFirstRun, user?.id, user?.created_at, firstRunSteps, showFirstRunGuide]);
+
+  // recap_viewed: once per user per day, when the Today recap is on screen.
+  useEffect(() => {
+    if (user?.id && !isDemo && !landingDemoMode && activeTab === 'today' && todayMode === 'recap') trackRecapViewed(user.id);
+  }, [user?.id, isDemo, landingDemoMode, activeTab, todayMode]);
 
   // A first-run phone user must see the list pane (where the guide lives), even
   // if this device last used the timeline pane for another account.

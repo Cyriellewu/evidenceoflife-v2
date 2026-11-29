@@ -9,6 +9,7 @@ import { AccentColorProvider } from "@/hooks/useAccentColor";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
 import { identifyUser, setAnalyticsPrivacyShield, trackDayReturned } from "@/lib/analytics";
+import { setErrorReportingEnabled } from "@/lib/errorReporting";
 
 const Index = lazy(() => import("./pages/Index"));
 const Auth = lazy(() => import("./pages/Auth"));
@@ -67,6 +68,10 @@ function AnalyticsIdentity() {
   useLayoutEffect(() => {
     setAnalyticsPrivacyShield(Boolean(realUserId));
   }, [realUserId]);
+
+  useEffect(() => {
+    setErrorReportingEnabled(!isDemo);
+  }, [isDemo]);
 
   useEffect(() => {
     identifyUser(realUserId);

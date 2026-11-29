@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { fetchAllMoments, isMissingMomentLinksColumn, uploadPhotos } from '@/hooks/moments/data';
 import { hasTrackedFirstAction, markFirstActionTracked, trackEvent } from '@/lib/analytics';
+import { markCoreLoopSignal } from '@/lib/coreLoop';
 import dailyPaintingImage from '@/assets/daily-painting.jpg';
 import monetPaintingImage from '@/assets/monet-impression-sunrise.jpg';
 import footprintLogoImage from '@/assets/footprint-logo.png';
@@ -318,6 +319,8 @@ export function useMoments() {
       has_location: !!moment.location,
       source: moment.tags?.includes('focus-session') ? 'focus_session' : 'manual',
     });
+    // Auto-logged focus sessions don't count as the user capturing a moment.
+    if (!moment.tags?.includes('focus-session')) markCoreLoopSignal(user.id, 'moment');
     if (!hasTrackedFirstAction(user.id, 'moment_created')) {
       trackEvent('first_action', {
         action_type: 'moment_created',

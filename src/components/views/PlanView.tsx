@@ -57,6 +57,7 @@ import { getActivityAccentColor } from '@/lib/activityColors';
 import { FirstRunChecklist } from '@/components/FirstRunChecklist';
 import type { FirstRunSteps } from '@/lib/firstRun';
 import { trackEvent } from '@/lib/analytics';
+import { trackTimerCompleted } from '@/lib/coreLoop';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
 import { createTodoDoneUndoSnapshot, restoreTodoDoneFromUndo } from '@/lib/todoDoneUndo';
 import {
@@ -2604,6 +2605,7 @@ export function PlanView({
         const plan = planAutoStop(snap, pauseStatesRef.current.get(todo.id), now);
         if (!plan) continue;
         autoStoppedRef.current.add(todo.id);
+        if (user?.id) trackTimerCompleted(user.id, plan.reason === 'long-break' ? 'auto_stop_long_break' : 'auto_stop_forgotten', plan.sessionSec);
         setPendingStopIds(prev => new Set([...prev, todo.id]));
         clearPauseState(todo.id);
         clearFreshTimerStart(todo.id);
@@ -2635,7 +2637,7 @@ export function PlanView({
     check();
     const id = window.setInterval(check, 60_000);
     return () => window.clearInterval(id);
-  }, [activeTimerTodos, isDemo, lang, updateTodo, logFocusSessionMoment, clearPauseState, clearFreshTimerStart, withFreshTimerStart]);
+  }, [activeTimerTodos, isDemo, lang, user?.id, updateTodo, logFocusSessionMoment, clearPauseState, clearFreshTimerStart, withFreshTimerStart]);
 
   // Record a just-ended STEP timer session as a focus-session moment tagged to
   // the parent todo. This is what makes finished step work persist on the
@@ -2927,6 +2929,7 @@ export function PlanView({
           })()}
           onComplete={async (workingSec, progress) => {
             const finalProgress = progress ?? 100;
+            if (!isDemo && user?.id) trackTimerCompleted(user.id, 'complete', workingSec);
             const isDueChild = Boolean(overlayTodo.parent_due_id);
             const endedAtISO = new Date().toISOString();
             const snap = withFreshTimerStart(overlayTodo);
@@ -2972,6 +2975,7 @@ export function PlanView({
           }}
           onSaveAndContinue={async (workingSec, progress) => {
             const nextProgress = progress ?? overlayTodo.progress ?? 0;
+            if (!isDemo && user?.id) trackTimerCompleted(user.id, 'save_continue', workingSec);
             const isDueChild = Boolean(overlayTodo.parent_due_id);
             const endedAtISO = new Date().toISOString();
             const snap = withFreshTimerStart(overlayTodo);
@@ -3001,6 +3005,7 @@ export function PlanView({
           }}
           onFinishAt={async (workingSec, progress, completed, endedAtISO) => {
             const finalProgress = completed ? 100 : progress;
+            if (!isDemo && user?.id) trackTimerCompleted(user.id, 'complete', workingSec);
             const isDueChild = Boolean(overlayTodo.parent_due_id);
             const snap = withFreshTimerStart(overlayTodo);
             const previousSnapshot = createTodoDoneUndoSnapshot(snap);

@@ -25,6 +25,7 @@ import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
 import { isNewYorkCity, loadNewYorkNeighborhoods, areaColorIndexes, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
 import { momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { getCachedCityName, resolveCityName } from '@/lib/cityName';
+import { reportClientError } from '@/lib/errorReporting';
 
 interface MapViewProps {
   moments: Moment[];
@@ -206,6 +207,7 @@ class MapDetailErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Map detail overlay crashed:', error, info);
+    reportClientError(error, { kind: 'boundary', boundary: 'MapDetail' });
   }
 
   componentDidUpdate(prevProps: Readonly<{ children: ReactNode; onClose: () => void; lang: string }>) {
