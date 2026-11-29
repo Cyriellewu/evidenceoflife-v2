@@ -64,6 +64,7 @@ export interface TodoStep {
 
 type TodoRow = Database['public']['Tables']['todos']['Row'];
 type TodoInsert = Database['public']['Tables']['todos']['Insert'];
+type TodoUpdate = Database['public']['Tables']['todos']['Update'];
 type RecurringSourceRow = Pick<TodoRow, 'id' | 'user_id' | 'title' | 'time_segment' | 'date' | 'sort_order'>;
 type RecurringExistingRow = Pick<TodoRow, 'id' | 'recurrence_source_id' | 'title'>;
 type RecurringInstanceRow = Pick<TodoRow, 'date' | 'is_completed' | 'id'>;
@@ -686,7 +687,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     }
     await supabase
       .from('todos')
-      .update(updates)
+      .update(updates as TodoUpdate) // note/location_* columns are missing from generated types
       .eq('id', id);
   }, [isDemo, targetDate, user?.id]);
 
@@ -845,7 +846,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
       update.timer_started_at = timerStop.timer_started_at;
       update.timer_seconds = timerStop.timer_seconds;
     }
-    await supabase.from('todos').update(update).eq('id', stepId);
+    await supabase.from('todos').update(update as TodoUpdate).eq('id', stepId);
   }, [isDemo]);
 
   const deleteStep = useCallback(async (stepId: string) => {
