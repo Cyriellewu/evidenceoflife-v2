@@ -32,14 +32,14 @@ import { LinksView } from '@/components/views/LinksView';
 import { VoiceInputSheet } from '@/components/VoiceInputSheet';
 import { useMoments } from '@/hooks/useMoments';
 import { useTodos, type Todo } from '@/hooks/useTodos';
-import { buildSessionMomentDraft, isTodoTimerRunning as isActivelyRunningTodo } from '@/lib/focusTimer';
-import { clearPauseState as clearSharedPauseState, onPauseChange, pauseStates as sharedPauseStates, setPauseState as setSharedPauseState } from '@/lib/pauseStore';
+import { isTodoTimerRunning as isActivelyRunningTodo } from '@/lib/focusTimer';
+import { onPauseChange, pauseStates as sharedPauseStates } from '@/lib/pauseStore';
 import { usePrevDayTodos } from '@/hooks/usePrevDayTodos';
 import { useImportedEvents } from '@/hooks/useImportedEvents';
 import { useProfile } from '@/hooks/useProfile';
 import { Moment, TabType, TodayMode } from '@/types';
 import { showUndoToast } from '@/lib/undoToast';
-import { extractLeadingEmoji } from '@/lib/emoji';
+import { useFocusTimer } from '@/hooks/useFocusTimer';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { FocusRecapPrompt, type FocusRecapDraft } from '@/components/FocusRecapPrompt';
 import { momentTitle } from '@/components/views/today/todayHelpers';
@@ -206,8 +206,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // timer stopped while viewing today must stop there too, or the stale copy
   // keeps a "running" timer alive: a pill counting to 26h that can't be stopped.
   const updateTodo = useCallback(async (id: string, updates: Partial<Todo>) => {
-    await updateTodoBase(id, updates);
+    const saved = await updateTodoBase(id, updates);
     patchPrevDayTodo(id, updates);
+    return saved;
   }, [updateTodoBase, patchPrevDayTodo]);
   const { events: importedEvents, updateEvent: updateImportedEvent } = useImportedEvents();
   const { profile } = useProfile();
@@ -438,10 +439,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   void timerTick;
   void pauseStateVersion;
 
-  const handleFocusPauseStateChange = useCallback((todoId: string, pauseState: { pausedAt: number | null; totalPausedMs: number }) => {
-    setSharedPauseState(todoId, pauseState); // persists + notifies every view
-  }, []);
-
   const handleAddMoment = useCallback(async (data: {
     text?: string;
     emoji?: string;
@@ -465,6 +462,17 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     }
     return newMoment;
   }, [addMoment, selectedDateStr, placesData]);
+
+  const { stop: stopFocus, togglePause: toggleFocusPause, setPause: setFocusPause } = useFocusTimer({
+    viewedDate: selectedDateStr,
+    isDemo,
+    userId: user?.id,
+    updateTodo,
+    addMoment: handleAddMoment,
+    onSaveFailed: () => toast.error(lang === 'zh'
+      ? '这段计时没有完全保存，请检查网络后再看一下'
+      : "This session didn't fully save. Check your connection and take a look."),
+  });
 
   // Multiple focus timers may run at the same time — the user often does several
   // things in parallel. Each running timer (todo / moment / imported event) keeps
@@ -719,77 +727,30 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           <FocusTimerOverlay
             todo={focusTodo}
             pauseState={pauseStatesRef.current.get(focusTodo.id)}
-            onPauseStateChange={(pauseState) => handleFocusPauseStateChange(focusTodo.id, pauseState)}
+            onPauseStateChange={(pauseState) => setFocusPause(focusTodo.id, pauseState)}
             onMinimize={() => setGlobalFocusId(null)}
             onComplete={async (workingSec, progress) => {
-              const finalProgress = progress ?? 100;
-              const endedAtISO = new Date().toISOString();
-              let createdMomentId: string | null = null;
-              try {
-                if (finalProgress < 100 && focusTodo.timer_started_at && workingSec > 0) {
-                  const created = await handleAddMoment(
-                    buildSessionMomentDraft(focusTodo, focusTodo.timer_started_at, endedAtISO, workingSec, extractLeadingEmoji(focusTodo.title)),
-                  );
-                  createdMomentId = created?.id ?? null;
-                }
-                await updateTodo(focusTodo.id, {
-                  timer_started_at: finalProgress < 100 ? null : focusTodo.timer_started_at,
-                  timer_ended_at: finalProgress < 100 ? null : endedAtISO,
-                  timer_seconds: (focusTodo.timer_seconds || 0) + workingSec,
-                  is_completed: finalProgress >= 100,
-                  progress: finalProgress,
-                });
-              } finally {
-                setGlobalFocusId(null);
-                clearSharedPauseState(focusTodo.id);
-                if (workingSec > 0) {
-                  setFocusRecap({
-                    momentId: createdMomentId,
-                    title: focusTodo.title,
-                    workingSec,
-                    completed: finalProgress >= 100,
-                  });
-                }
+              setGlobalFocusId(null);
+              const r = await stopFocus('complete', focusTodo, { workingSec, progress });
+              if (workingSec > 0) {
+                setFocusRecap({ momentId: r.momentId, title: focusTodo.title, workingSec, completed: r.completed });
               }
             }}
             onSaveAndContinue={async (workingSec, progress) => {
-              const nextProgress = progress ?? focusTodo.progress ?? 0;
-              const endedAtISO = new Date().toISOString();
-              const snap = focusTodo;
               // Close immediately — don't wait for the DB round-trip
               setGlobalFocusId(null);
-              clearSharedPauseState(snap.id);
-              try {
-                let createdMomentId: string | null = null;
-                if (snap.timer_started_at && workingSec > 0) {
-                  const created = await handleAddMoment(
-                    buildSessionMomentDraft(snap, snap.timer_started_at, endedAtISO, workingSec, extractLeadingEmoji(snap.title)),
-                  );
-                  createdMomentId = created?.id ?? null;
-                }
-                await updateTodo(snap.id, {
-                  timer_started_at: null,
-                  timer_ended_at: endedAtISO,
-                  timer_seconds: (snap.timer_seconds || 0) + workingSec,
-                  progress: nextProgress,
-                  is_completed: false,
-                });
-                if (workingSec > 0) {
-                  setFocusRecap({
-                    momentId: createdMomentId,
-                    title: snap.title,
-                    workingSec,
-                    completed: false,
-                  });
-                }
-              } catch {
-                // best-effort save
+              const r = await stopFocus('save_continue', focusTodo, { workingSec, progress });
+              if (workingSec > 0) {
+                setFocusRecap({ momentId: r.momentId, title: focusTodo.title, workingSec, completed: false });
               }
             }}
-            onCancel={async () => {
-              await updateTodo(focusTodo.id, { timer_started_at: null, timer_ended_at: null });
+            onFinishAt={async (workingSec, progress, completed, endedAtISO) => {
               setGlobalFocusId(null);
-              clearSharedPauseState(focusTodo.id);
+              await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO });
+            }}
+            onCancel={async () => {
+              setGlobalFocusId(null);
+              await stopFocus('cancel', focusTodo, { workingSec: 0 });
             }}
             onUpdateStartTime={async (newStartedAt) => {
               await updateTodo(focusTodo.id, { timer_started_at: newStartedAt });
@@ -861,6 +822,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               isPaused={pauseStatesRef.current.get(t.id)?.pausedAt != null}
               pauseState={pauseStatesRef.current.get(t.id)}
               onClick={() => setGlobalFocusId(t.id)}
+              onTogglePause={() => toggleFocusPause(t.id)}
             />
           ))}
         </div>

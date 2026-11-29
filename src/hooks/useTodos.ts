@@ -690,7 +690,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
         const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
         return next.filter(t => !t.is_completed);
       });
-      return;
+      return true;
     }
     // Optimistic update — apply immediately so UI reflects changes without DB round-trip delay
     setTodos(prev => {
@@ -708,10 +708,13 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     if (user?.id && updates.plan_started_at && Object.keys(updates).every(k => k === 'plan_started_at' || k === 'plan_ended_at')) {
       trackPlanScheduled(user.id);
     }
-    await supabase
+    // Resolves to whether the write reached the database, so callers that
+    // must not lose data (stopping a timer) can tell the user when it didn't.
+    const { error } = await supabase
       .from('todos')
       .update(updates as TodoUpdate) // note/location_* columns are missing from generated types
       .eq('id', id);
+    return !error;
   }, [isDemo, targetDate, user?.id]);
 
   const deleteTodo = useCallback(async (id: string) => {

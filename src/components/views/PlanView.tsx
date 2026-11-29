@@ -1423,7 +1423,7 @@ export function PlanView({
     dueDate?: string,
     options?: AddTodoOptions,
   ) => Promise<Todo | null>;
-  updateTodo?: (id: string, updates: Partial<Todo>) => Promise<void> | void;
+  updateTodo?: (id: string, updates: Partial<Todo>) => void | Promise<void | boolean>;
   onAddMoment?: (data: {
     text?: string;
     emoji?: string;
