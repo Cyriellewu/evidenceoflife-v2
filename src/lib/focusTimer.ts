@@ -162,6 +162,22 @@ export function planAutoStop(
   };
 }
 
+/**
+ * Auto-stop acts on a snapshot that may be stale (a sleeping tab, a second
+ * device). Apply it only if the freshly read row is still the same running
+ * session: same start, not ended. A missing row means the task is gone.
+ */
+export function shouldApplyAutoStop(
+  fresh: { timer_started_at: string | null; timer_ended_at: string | null } | null | undefined,
+  snapStart: string | null | undefined,
+): boolean {
+  if (!fresh || !snapStart) return false;
+  if (fresh.timer_ended_at != null) return false;
+  const a = toMs(fresh.timer_started_at);
+  const b = toMs(snapStart);
+  return a != null && b != null && a === b;
+}
+
 export interface SessionMomentKey {
   tags?: string[] | null;
   timer_started_at?: string | null;

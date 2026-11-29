@@ -22,7 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
-import { AUTO_STOP_TIMER_HOURS, LONG_BREAK_MINUTES, inheritedPlanRange, isTodoTimerRunning as isActivelyRunningTodo, planAutoStop, timelineDropPatch, togglePause } from '@/lib/focusTimer';
+import { AUTO_STOP_TIMER_HOURS, LONG_BREAK_MINUTES, inheritedPlanRange, isTodoTimerRunning as isActivelyRunningTodo, planAutoStop, shouldApplyAutoStop, timelineDropPatch, togglePause } from '@/lib/focusTimer';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
@@ -58,6 +58,7 @@ import { FirstRunChecklist } from '@/components/FirstRunChecklist';
 import type { FirstRunSteps } from '@/lib/firstRun';
 import { trackEvent } from '@/lib/analytics';
 import { trackTimerCompleted } from '@/lib/coreLoop';
+import { useFocusTimer } from '@/hooks/useFocusTimer';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
 import { createTodoDoneUndoSnapshot, restoreTodoDoneFromUndo } from '@/lib/todoDoneUndo';
 import {
@@ -1482,6 +1483,7 @@ export function PlanView({
   const getElapsedRef = useRef<(todo: Todo) => number>(() => 0);
   const getCurrentSessionElapsedRef = useRef<(todo: Todo) => number>(() => 0);
   const clearFreshTimerStartRef = useRef<(todoId: string) => void>(() => {});
+  const withFreshTimerStartRef = useRef<(todo: Todo) => Todo>(t => t);
   const clearPauseStateRef = useRef<(todoId: string) => void>(() => {});
   const planTags = orderedPlanTags.map(key => {
     const def = defaultPlanTags.find(d => d.key === key);
@@ -1511,6 +1513,17 @@ export function PlanView({
     await (updateTodoProp ?? rawUpdateTodo)(id, updates);
     if (!isDemo) onTodosChanged?.();
   }, [updateTodoProp, rawUpdateTodo, onTodosChanged, isDemo]);
+
+  const { stop: stopFocus } = useFocusTimer({
+    viewedDate: todayStr,
+    isDemo,
+    userId: user?.id,
+    updateTodo,
+    addMoment: async (draft) => (await onAddMoment?.(draft)) as { id: string } | null | undefined,
+    onSaveFailed: () => toast.error(lang === 'zh'
+      ? '这段计时没有完全保存，请检查网络后再看一下'
+      : "This session didn't fully save. Check your connection and take a look."),
+  });
 
   const deleteTodo = useCallback(async (id: string) => {
     setPausedTimers(prev => {
@@ -1572,6 +1585,17 @@ export function PlanView({
       progress: newCompleted ? 100 : todo.progress,
     };
 
+    if (newCompleted && isActivelyRunningTodo(todo)) {
+      // Completing a running task from the checkbox records the session like
+      // the overlay's Complete does (moment, banked seconds, analytics).
+      clearFreshTimerStartRef.current(todo.id);
+      setShowOverlayForId(prev => prev === id ? null : prev);
+      const snap = withFreshTimerStartRef.current(todo);
+      await stopFocus('complete', snap, { workingSec: getCurrentSessionElapsedRef.current(todo), progress: 100 });
+      showDoneUndo({ todo, previous: previousSnapshot });
+      return;
+    }
+
     if (newCompleted && todo.timer_started_at && !todo.timer_ended_at) {
       // Task was actively running — record end time
       updates.timer_ended_at = new Date().toISOString();
@@ -1604,7 +1628,7 @@ export function PlanView({
         previous: previousSnapshot,
       });
     }
-  }, [todos, pastDayOpenTodos, updateTodo, showDoneUndo]);
+  }, [todos, pastDayOpenTodos, updateTodo, showDoneUndo, stopFocus]);
 
   const handleToggleRecurring = useCallback(async (todoId: string, next: boolean) => {
     await (toggleRecurringProp ?? toggleRecurring)(todoId, next);
@@ -2136,6 +2160,7 @@ export function PlanView({
     const timerStartedAt = freshTimerStarts[todo.id];
     return timerStartedAt ? { ...todo, timer_started_at: timerStartedAt } : todo;
   }, [freshTimerStarts]);
+  withFreshTimerStartRef.current = withFreshTimerStart;
 
   const handlePauseStateChange = useCallback((todoId: string, pauseState: { pausedAt: number | null; totalPausedMs: number }) => {
     if (pauseState.pausedAt === null && pauseState.totalPausedMs === 0) {
@@ -2247,6 +2272,21 @@ export function PlanView({
     const willComplete = !todo.is_completed;
     const previousSnapshot = createTodoDoneUndoSnapshot(todo);
     const updates: Partial<Todo> = { progress: next, is_completed: willComplete };
+
+    if (willComplete && isActivelyRunningTodo(todo)) {
+      // Running task completed from the checkbox: record the session (the
+      // hook also syncs a due-date parent and clears the pause store entry).
+      clearFreshTimerStart(todo.id);
+      setPausedTimers(prev => {
+        const n = new Set(prev);
+        n.delete(todo.id);
+        return n;
+      });
+      setShowOverlayForId(prev => prev === todo.id ? null : prev);
+      await stopFocus('complete', withFreshTimerStart(todo), { workingSec: getCurrentSessionElapsed(todo), progress: 100 });
+      showDoneUndo({ todo, previous: previousSnapshot });
+      return;
+    }
 
     if (willComplete && todo.timer_started_at && !todo.timer_ended_at) {
       updates.timer_ended_at = new Date().toISOString();
@@ -2567,13 +2607,32 @@ export function PlanView({
         const plan = planAutoStop(snap, pauseStatesRef.current.get(todo.id), now);
         if (!plan) continue;
         autoStoppedRef.current.add(todo.id);
-        if (user?.id) trackTimerCompleted(user.id, plan.reason === 'long-break' ? 'auto_stop_long_break' : 'auto_stop_forgotten', plan.sessionSec);
-        setPendingStopIds(prev => new Set([...prev, todo.id]));
-        clearPauseState(todo.id);
-        clearFreshTimerStart(todo.id);
-        setShowOverlayForId(prev => (prev === todo.id ? null : prev));
         void (async () => {
+          // This tab's copy of the todo can be stale (a sleeping tab, another
+          // device restarted the timer): re-read the row, and write only if it
+          // is still the same running session.
+          const snapStart = snap.timer_started_at;
+          const { data: fresh } = await supabase
+            .from('todos')
+            .select('id,timer_started_at,timer_ended_at,timer_seconds')
+            .eq('id', todo.id)
+            .maybeSingle();
+          if (!shouldApplyAutoStop(fresh, snapStart)) return;
+          const { data: matched, error } = await supabase
+            .from('todos')
+            .update({ timer_started_at: null, timer_ended_at: plan.endISO, timer_seconds: plan.totalSec })
+            .eq('id', todo.id)
+            .eq('timer_started_at', snapStart!)
+            .is('timer_ended_at', null)
+            .select('id');
+          if (error || !matched || matched.length === 0) return;
+          if (user?.id) trackTimerCompleted(user.id, plan.reason === 'long-break' ? 'auto_stop_long_break' : 'auto_stop_forgotten', plan.sessionSec);
+          setPendingStopIds(prev => new Set([...prev, todo.id]));
+          clearPauseState(todo.id);
+          clearFreshTimerStart(todo.id);
+          setShowOverlayForId(prev => (prev === todo.id ? null : prev));
           await logFocusSessionMoment(snap, plan.sessionSec, plan.endISO);
+          // The row is already stopped; this brings local and Index lists in line.
           await updateTodo(todo.id, {
             timer_started_at: null,
             timer_ended_at: plan.endISO,
@@ -2890,131 +2949,46 @@ export function PlanView({
             return WORK_TYPE_META[wt]?.color || undefined;
           })()}
           onComplete={async (workingSec, progress) => {
-            const finalProgress = progress ?? 100;
-            if (!isDemo && user?.id) trackTimerCompleted(user.id, 'complete', workingSec);
-            const isDueChild = Boolean(overlayTodo.parent_due_id);
-            const endedAtISO = new Date().toISOString();
             const snap = withFreshTimerStart(overlayTodo);
             const previousSnapshot = createTodoDoneUndoSnapshot(snap);
-            const inheritedPlanRange = getInheritedPlanActualRange(snap);
-            // Detach into a correctly-dated moment when the work is partial OR
-            // when the session ended on a day BEFORE today (forgotten / past
-            // session being closed retroactively). The todo itself was rolled
-            // forward to today, so keeping its timer_* on a past-day span would
-            // paint a phantom block on today's timeline at those hours.
-            const sessionEndsOnPastDay = format(new Date(endedAtISO), 'yyyy-MM-dd') !== todayStr;
-            const shouldDetachSession = finalProgress < 100 || sessionEndsOnPastDay;
             setPendingStopIds(prev => new Set([...prev, snap.id]));
-            clearPauseState(snap.id);
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
-            try {
-              if (shouldDetachSession) {
-                await logFocusSessionMoment(snap, workingSec, endedAtISO);
-              }
-              await updateTodo(snap.id, {
-                timer_started_at: shouldDetachSession ? null : (inheritedPlanRange?.startISO ?? snap.timer_started_at),
-                timer_ended_at: shouldDetachSession ? null : endedAtISO,
-                timer_seconds: (snap.timer_seconds || 0) + workingSec,
-                is_completed: finalProgress >= 100,
-                progress: finalProgress,
+            const r = await stopFocus('complete', snap, { workingSec, progress });
+            if (r.completed && !r.detached) {
+              showDoneUndo({
+                todo: snap,
+                previous: previousSnapshot,
               });
-              if (isDueChild) {
-                await supabase
-                  .from('todos')
-                  .update({ progress: finalProgress, is_completed: finalProgress >= 100 })
-                  .eq('id', snap.parent_due_id!);
-              }
-              if (finalProgress >= 100 && !shouldDetachSession) {
-                showDoneUndo({
-                  todo: snap,
-                  previous: previousSnapshot,
-                });
-              }
-            } catch {
-              // best-effort save
             }
           }}
           onSaveAndContinue={async (workingSec, progress) => {
-            const nextProgress = progress ?? overlayTodo.progress ?? 0;
-            if (!isDemo && user?.id) trackTimerCompleted(user.id, 'save_continue', workingSec);
-            const isDueChild = Boolean(overlayTodo.parent_due_id);
-            const endedAtISO = new Date().toISOString();
             const snap = withFreshTimerStart(overlayTodo);
             // Close and remove from active timers immediately
             setPendingStopIds(prev => new Set([...prev, snap.id]));
-            clearPauseState(snap.id);
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
-            try {
-              await logFocusSessionMoment(snap, workingSec, endedAtISO);
-              await updateTodo(snap.id, {
-                timer_started_at: null,
-                timer_ended_at: endedAtISO,
-                timer_seconds: (snap.timer_seconds || 0) + workingSec,
-                progress: nextProgress,
-                is_completed: false,
-              });
-              if (isDueChild) {
-                await supabase
-                  .from('todos')
-                  .update({ progress: nextProgress, is_completed: false })
-                  .eq('id', snap.parent_due_id!);
-              }
-            } catch {
-              // best-effort save
-            }
+            await stopFocus('save_continue', snap, { workingSec, progress });
           }}
           onFinishAt={async (workingSec, progress, completed, endedAtISO) => {
-            const finalProgress = completed ? 100 : progress;
-            if (!isDemo && user?.id) trackTimerCompleted(user.id, 'complete', workingSec);
-            const isDueChild = Boolean(overlayTodo.parent_due_id);
             const snap = withFreshTimerStart(overlayTodo);
             const previousSnapshot = createTodoDoneUndoSnapshot(snap);
-            const inheritedPlanRange = getInheritedPlanActualRange(snap);
-            // Detach when not completed OR when the chosen end-time lands on a
-            // day BEFORE today (forgotten timer being closed retroactively).
-            // The todo itself was rolled forward to today, so leaving its
-            // timer_* fields on a past-day span would paint a phantom block at
-            // those hours on today's timeline (instead of yesterday's).
-            const sessionEndsOnPastDay = format(new Date(endedAtISO), 'yyyy-MM-dd') !== todayStr;
-            const shouldDetachSession = !completed || sessionEndsOnPastDay;
             setPendingStopIds(prev => new Set([...prev, snap.id]));
-            clearPauseState(snap.id);
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
-            try {
-              if (shouldDetachSession) {
-                await logFocusSessionMoment(snap, workingSec, endedAtISO);
-              }
-              await updateTodo(snap.id, {
-                timer_started_at: shouldDetachSession ? null : (inheritedPlanRange?.startISO ?? snap.timer_started_at),
-                timer_ended_at: shouldDetachSession ? null : endedAtISO,
-                timer_seconds: (snap.timer_seconds || 0) + workingSec,
-                progress: finalProgress,
-                is_completed: completed,
+            const r = await stopFocus('finish_at', snap, { workingSec, progress, completed, endedAtISO });
+            if (r.completed && !r.detached) {
+              showDoneUndo({
+                todo: snap,
+                previous: previousSnapshot,
               });
-              if (isDueChild) {
-                await supabase
-                  .from('todos')
-                  .update({ progress: finalProgress, is_completed: completed })
-                  .eq('id', snap.parent_due_id!);
-              }
-              if (completed && !shouldDetachSession) {
-                showDoneUndo({
-                  todo: snap,
-                  previous: previousSnapshot,
-                });
-              }
-            } catch {
-              // best-effort save
             }
           }}
           onCancel={async () => {
-            await updateTodo(overlayTodo.id, { timer_started_at: null, timer_ended_at: null });
-            clearPauseState(overlayTodo.id);
-            clearFreshTimerStart(overlayTodo.id);
+            const snap = withFreshTimerStart(overlayTodo);
+            clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
+            await stopFocus('cancel', snap, { workingSec: 0 });
           }}
           onUpdateStartTime={async (newStartedAt) => {
             await updateTodo(overlayTodo.id, { timer_started_at: newStartedAt });
