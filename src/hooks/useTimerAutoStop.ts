@@ -19,6 +19,9 @@ import { trackTimerCompleted } from '@/lib/coreLoop';
 import { extractLeadingEmoji } from '@/lib/emoji';
 import type { Todo } from '@/hooks/useTodos';
 
+/** Fired on window after a timer is auto-stopped, so a mounted view can drop its local timer UI state. */
+export const TIMER_AUTO_STOPPED_EVENT = 'eol:timer-auto-stopped';
+
 export interface TimerAutoStopDeps {
   /** every loaded todo that might hold a running timer (today's and the previous day's) */
   todos: Todo[];
@@ -94,6 +97,7 @@ export function useTimerAutoStop({ todos, isDemo, userId, lang, updateTodo, addM
           if (error || !matched || matched.length === 0) return;
           if (userId) trackTimerCompleted(userId, plan.reason === 'long-break' ? 'auto_stop_long_break' : 'auto_stop_forgotten', plan.sessionSec);
           clearPauseState(todo.id);
+          window.dispatchEvent(new CustomEvent(TIMER_AUTO_STOPPED_EVENT, { detail: { id: todo.id } }));
           await logFocusSessionMoment(todo, plan.sessionSec, plan.endISO);
           // The row is already stopped; this brings the Index lists in line.
           await updateTodo(todo.id, {

@@ -23,6 +23,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
 import { isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause } from '@/lib/focusTimer';
+import { TIMER_AUTO_STOPPED_EVENT } from '@/hooks/useTimerAutoStop';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
@@ -1986,6 +1987,19 @@ export function PlanView({
     });
   }, []);
   clearFreshTimerStartRef.current = clearFreshTimerStart;
+  // The forgotten-timer guard runs in Index (useTimerAutoStop); when it stops a
+  // timer, drop this view's local timer UI for it (open overlay, fresh start).
+  useEffect(() => {
+    const onAutoStopped = (e: Event) => {
+      const id = (e as CustomEvent<{ id: string }>).detail?.id;
+      if (!id) return;
+      setPendingStopIds(prev => new Set([...prev, id]));
+      clearFreshTimerStart(id);
+      setShowOverlayForId(prev => (prev === id ? null : prev));
+    };
+    window.addEventListener(TIMER_AUTO_STOPPED_EVENT, onAutoStopped);
+    return () => window.removeEventListener(TIMER_AUTO_STOPPED_EVENT, onAutoStopped);
+  }, [clearFreshTimerStart]);
   clearPauseStateRef.current = clearPauseState;
 
   // The floating timer lives WITHIN the timeline column, not the whole viewport
