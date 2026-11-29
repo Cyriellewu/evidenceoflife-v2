@@ -206,8 +206,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // timer stopped while viewing today must stop there too, or the stale copy
   // keeps a "running" timer alive: a pill counting to 26h that can't be stopped.
   const updateTodo = useCallback(async (id: string, updates: Partial<Todo>) => {
-    await updateTodoBase(id, updates);
+    const saved = await updateTodoBase(id, updates);
     patchPrevDayTodo(id, updates);
+    return saved;
   }, [updateTodoBase, patchPrevDayTodo]);
   const { events: importedEvents, updateEvent: updateImportedEvent } = useImportedEvents();
   const { profile } = useProfile();
