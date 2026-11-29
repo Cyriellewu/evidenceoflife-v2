@@ -66,6 +66,7 @@ import {
   slotKey,
   slotToMin,
   todoIdFromBlockId,
+  isBlockTimerActive,
   type TimeBlock,
   type SlotKey,
 } from './planTimeline/planTimelinePrimitives';
@@ -865,7 +866,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       setDragPreview({ startMin: block.startMin, endMin: block.endMin });
       return;
     }
-    const isTimerActive = !!activeTimerIds?.has(block.id);
+    const isTimerActive = isBlockTimerActive(block.id, activeTimerIds);
     const target = getBlockEditTarget(block, displayMode, isTimerActive);
     if (!target) return;
     e.preventDefault();
@@ -986,7 +987,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             boundaryMin: dragPreview.endMin,
             nowMin,
           });
-          const isActive = activeTimerIds?.has(dragging.id);
+          const isActive = isBlockTimerActive(dragging.id, activeTimerIds);
           if (elapsed && !isActive) {
             onUpdateTodo(dragging.id, {
               timer_started_at: startISO,
@@ -1006,7 +1007,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         } else if (dragging.target === 'actual') {
           // 实际模式下视为补记 actual，顺便标记为完成（出现删除线）
           // 但如果当前正在计时，就不要强行写死结束时间
-          const isActive = activeTimerIds?.has(dragging.id);
+          const isActive = isBlockTimerActive(dragging.id, activeTimerIds);
           if (!isActive) {
             onUpdateTodo(dragging.id, {
               timer_started_at: startISO,
