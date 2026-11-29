@@ -4,6 +4,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { useAuth } from '@/hooks/useAuth';
 import { format, isSameDay, subDays } from 'date-fns';
 import { hasTrackedFirstAction, markFirstActionTracked, trackEvent } from '@/lib/analytics';
+import { trackPlanScheduled } from '@/lib/coreLoop';
 import { isOpenPlanCarry } from '@/lib/carryTodos';
 import { selectCorruptTimerIds } from '@/lib/staleTimers';
 import {
@@ -636,6 +637,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
         has_plan_time: !!(options?.plan_started_at),
         is_recurring: !!isRecurring,
       });
+      if (options?.plan_started_at) trackPlanScheduled(user.id);
       if (!hasTrackedFirstAction(user.id, 'todo_created')) {
         trackEvent('first_action', {
           action_type: 'todo_created',
@@ -679,11 +681,15 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
       const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
       return next.filter(t => !t.is_completed);
     });
+    // A task placed on the timeline: a patch that sets only the plan range.
+    if (user?.id && updates.plan_started_at && Object.keys(updates).every(k => k === 'plan_started_at' || k === 'plan_ended_at')) {
+      trackPlanScheduled(user.id);
+    }
     await supabase
       .from('todos')
       .update(updates as TodoUpdate) // note/location_* columns are missing from generated types
       .eq('id', id);
-  }, [isDemo, targetDate]);
+  }, [isDemo, targetDate, user?.id]);
 
   const deleteTodo = useCallback(async (id: string) => {
     if (isDemo) {
