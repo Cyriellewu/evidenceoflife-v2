@@ -9,8 +9,7 @@ import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
-import { computeFreeRegions } from '@/lib/freeRegions';
-import { autoSchedule, type Suggestion, type ScheduleLane, type DurationHistoryRow } from '@/lib/autoSchedule';
+import { type Suggestion, type ScheduleLane, type DurationHistoryRow } from '@/lib/autoSchedule';
 import { useSchedulingHistory } from '@/hooks/useSchedulingHistory';
 import { getActivityAccentColor } from '@/lib/activityColors';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
@@ -73,6 +72,15 @@ import {
 import { buildPlanBlocks } from './planTimeline/buildPlanBlocks';
 import { StorageImage } from "@/components/StorageImage";
 import { SparkleBurst, type CssVarStyle } from './planTimeline/planTimelineSparkle';
+import {
+  computeAxisStartMin,
+  computeResumePointerBlockIds,
+  computeSessionContinuationMap,
+  computeSessionGapRanges,
+  computeSuggestions,
+  parseHHMM,
+} from './planTimeline/planTimelineLayout';
+import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME } from './planTimeline/planTimelineConstants';
 
 interface PlanTimelineViewProps {
@@ -193,23 +201,24 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     [isDarkMode]
   );
 
-  const timelineCanvasBg = isDarkMode ? 'hsl(240 5% 6%)' : TIMELINE_CANVAS_LIGHT;
-  const timelineHourLineColor = isDarkMode ? 'hsl(240 4% 100% / 0.10)' : 'rgba(55, 55, 62, 0.065)';
-  const timelineHalfHourLineColor = isDarkMode ? 'hsl(240 4% 100% / 0.045)' : 'rgba(55, 55, 62, 0.028)';
-  const timelineRailLabelColor = isDarkMode ? 'hsl(240 5% 86% / 0.42)' : 'rgba(75, 75, 80, 0.38)';
-  const timelinePastTint = isDarkMode ? 'hsl(240 4% 100% / 0.018)' : 'rgba(15, 23, 42, 0.014)';
-  // Ghost auto-plan preview — half-real placements. Warm primary tint, dashed so it
-  // reads as "proposed, not committed". Focus = solid dash; background = softer dots.
-  const ghostFocusBg = isDarkMode ? 'hsl(24 46% 58% / 0.14)' : 'hsl(24 55% 48% / 0.10)';
-  const ghostFocusEdge = isDarkMode ? 'hsl(24 50% 68% / 0.55)' : 'hsl(24 55% 46% / 0.50)';
-  const ghostBgBg = isDarkMode ? 'hsl(150 22% 52% / 0.12)' : 'hsl(150 28% 40% / 0.09)';
-  const ghostBgEdge = isDarkMode ? 'hsl(150 26% 62% / 0.45)' : 'hsl(150 30% 40% / 0.42)';
-  const suggestionToolbarBg = isDarkMode ? 'hsl(240 4% 8% / 0.80)' : 'hsl(0 0% 100% / 0.78)';
-  const suggestionToolbarBorder = isDarkMode ? 'hsl(0 0% 100% / 0.08)' : 'hsl(24 12% 40% / 0.12)';
-  const suggestionToolbarLabelBg = isDarkMode ? 'hsl(24 46% 58% / 0.16)' : 'hsl(24 55% 48% / 0.12)';
-  const suggestionToolbarLabelFg = isDarkMode ? 'hsl(24 58% 76%)' : 'hsl(24 46% 34%)';
-  const suggestionToolbarActionBg = isDarkMode ? 'hsl(0 0% 0% / 0.18)' : 'hsl(0 0% 100% / 0.58)';
-  const suggestionToolbarActionBorder = isDarkMode ? 'hsl(0 0% 100% / 0.08)' : 'hsl(24 12% 40% / 0.12)';
+  const theme = useMemo(() => getTimelineTheme(isDarkMode), [isDarkMode]);
+  const {
+    timelineCanvasBg,
+    timelineHourLineColor,
+    timelineHalfHourLineColor,
+    timelineRailLabelColor,
+    timelinePastTint,
+    ghostFocusBg,
+    ghostFocusEdge,
+    ghostBgBg,
+    ghostBgEdge,
+    suggestionToolbarBg,
+    suggestionToolbarBorder,
+    suggestionToolbarLabelBg,
+    suggestionToolbarLabelFg,
+    suggestionToolbarActionBg,
+    suggestionToolbarActionBorder,
+  } = theme;
   
   const [dragging, setDragging] = useState<{ id: string; target: 'plan' | 'actual' | 'moment'; edge: 'move' | 'top' | 'bottom'; startY: number; startMin: number; origStart: number; origEnd: number } | null>(null);
   const [dragPreview, setDragPreview] = useState<{ startMin: number; endMin: number } | null>(null);
@@ -337,16 +346,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
    *  the tail. `startMin < 0` is the load-bearing signal — a live tail is the
    *  only thing makeTail produces with a negative startMin. */
   const AXIS_LEAD_MIN = 180;
-  const axisStartMin = useMemo(() => {
-    let earliestNeg = 0;
-    for (const b of planBlocks) {
-      if (!b.continuedFromPrevDay) continue;
-      if (b.startMin < earliestNeg) earliestNeg = b.startMin;
-    }
-    if (earliestNeg >= 0) return WAKE_TOTAL_MIN;
-    const leadNeeded = Math.min(AXIS_LEAD_MIN, Math.abs(earliestNeg) + 15);
-    return -leadNeeded;
-  }, [planBlocks]);
+  const axisStartMin = useMemo(
+    () => computeAxisStartMin(planBlocks, WAKE_TOTAL_MIN, AXIS_LEAD_MIN),
+    [planBlocks],
+  );
 
   // A live (actively-timing) block visually extends down to the "now" line,
   // even though its recorded actual end is only a minute or two in. Column
@@ -383,39 +386,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   // block the user should continue from: earliest unfinished todo block that
   // still covers "now" or starts in the future. Falls back to the latest past
   // unfinished block when nothing ahead remains.
-  const resumePointerBlockIds = useMemo(() => {
-    const ids = new Set<string>();
-    const byTodo = new Map<string, TimeBlock[]>();
-    for (const block of sortedPlanBlocks) {
-      if (block.source !== 'todo' || block.isCompleted) continue;
-      const parentId = todoIdFromBlockId(block.id);
-      const todo = todos.find(td => td.id === parentId);
-      if (!todo || todo.is_completed) continue;
-      const progress = todo.progress ?? 0;
-      const canResume =
-        (todo.timer_seconds || 0) > 0 &&
-        !!todo.timer_ended_at &&
-        !todo.timer_started_at &&
-        progress > 0 &&
-        progress < 100;
-      if (!canResume) continue;
-      const list = byTodo.get(parentId) ?? [];
-      list.push(block);
-      byTodo.set(parentId, list);
-    }
-    for (const blocks of byTodo.values()) {
-      // Prefer the parked plan shell / plan-bearing block — that's "where to
-      // continue", not a prior focus-session moment or a live strip.
-      const preferred = blocks.filter(b => b.id.startsWith('plan-') || b.planStartMin != null);
-      const pool = preferred.length > 0 ? preferred : blocks;
-      const upcoming = pool
-        .filter(b => b.endMin > nowMin)
-        .sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
-      const target = upcoming[0] ?? [...pool].sort((a, b) => b.startMin - a.startMin)[0];
-      if (target) ids.add(target.id);
-    }
-    return ids;
-  }, [sortedPlanBlocks, todos, nowMin]);
+  const resumePointerBlockIds = useMemo(
+    () => computeResumePointerBlockIds(sortedPlanBlocks, todos, nowMin),
+    [sortedPlanBlocks, todos, nowMin],
+  );
 
   const lastScheduledEndMin = sortedPlanBlocks.length > 0
     ? sortedPlanBlocks[sortedPlanBlocks.length - 1].endMin
@@ -442,33 +416,17 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   );
 
   const buildSuggestions = useCallback(
-    (overrides: Record<string, ScheduleLane>) => {
-      const free = computeFreeRegions(
-        sortedPlanBlocks.map(b => ({ startMin: b.startMin, endMin: b.endMin })),
-        {
-          dayStart: DAY_WAKE_MIN,
-          dayEnd: DAY_BED_MIN,
-          minGapMin: 5,
-          nowMin: isViewingToday ? nowMin : undefined,
-        },
-      );
-      return autoSchedule(
-        unscheduledTodos.map(t => ({
-          id: t.id,
-          title: t.title,
-          tags: t.tags,
-          time_segment: t.time_segment,
-        })),
-        free,
-        {
-          dayStart: DAY_WAKE_MIN,
-          dayEnd: DAY_BED_MIN,
-          laneOverrides: overrides,
-          history: schedulingHistory.durations,
-          profile: schedulingHistory.profile,
-        },
-      );
-    },
+    (overrides: Record<string, ScheduleLane>) =>
+      computeSuggestions({
+        sortedPlanBlocks,
+        unscheduledTodos,
+        overrides,
+        dayStartMin: DAY_WAKE_MIN,
+        dayEndMin: DAY_BED_MIN,
+        isViewingToday,
+        nowMin,
+        schedulingHistory,
+      }),
     [sortedPlanBlocks, unscheduledTodos, isViewingToday, nowMin, schedulingHistory],
   );
 
@@ -590,69 +548,15 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     return () => cancelAnimationFrame(raf);
   }, [isViewingToday, minToY, nowMin, viewingDateKey]);
 
-  const sessionContinuationMap = useMemo(() => {
-    const grouped = new Map<string, Array<{
-      id: string;
-      startMin: number;
-      endMin: number;
-    }>>();
-
-    // Two tasks with the same name ("Tech screen" added again later) are one
-    // piece of work to the user, so their sessions share one chain.
-    const titleKeyByTodoId = new Map(
-      todos.map(td => [td.id, td.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')]),
-    );
-    const chainKeyOf = (key: string) => {
-      const titleKey = key.startsWith('todo-session:')
-        ? titleKeyByTodoId.get(key.slice('todo-session:'.length))
-        : undefined;
-      return titleKey ? `todo-title:${titleKey}` : key;
-    };
-
-    positioned.forEach(({ block }) => {
-      if (!block.sessionGroupKey) return;
-      const startMin = block.actualStartMin ?? block.startMin;
-      const endMin = block.actualEndMin ?? block.endMin;
-      const chainKey = chainKeyOf(block.sessionGroupKey);
-      if (!grouped.has(chainKey)) grouped.set(chainKey, []);
-      grouped.get(chainKey)!.push({ id: block.id, startMin, endMin });
-    });
-
-    const map = new Map<string, {
-      downHeight: number;
-      gapMin: number;
-      gapStartMin: number;
-      gapEndMin: number;
-    }>();
-
-    grouped.forEach(items => {
-      items.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
-      for (let i = 0; i < items.length - 1; i += 1) {
-        const current = items[i];
-        const next = items[i + 1];
-        const gapMin = next.startMin - current.endMin;
-        // Same task (or same title) is one piece of work: connect it however far
-        // apart the sessions are, so a plan at noon and a timer at 8pm read as one.
-        if (gapMin <= 0) continue;
-        map.set(current.id, {
-          downHeight: Math.max(8, minToY(next.startMin) - minToY(current.endMin)),
-          gapMin,
-          gapStartMin: current.endMin,
-          gapEndMin: next.startMin,
-        });
-      }
-    });
-
-    return map;
-  }, [positioned, minToY, todos]);
+  const sessionContinuationMap = useMemo(
+    () => computeSessionContinuationMap(positioned, minToY, todos),
+    [positioned, minToY, todos],
+  );
 
   /** Free-time gap pills must not stack on same-session continuation chrome
    *  ("1h 1m" + "1h 1m · gap ↓" on the same stretch). */
   const sessionGapRanges = useMemo(
-    () => [...sessionContinuationMap.values()].map(s => ({
-      startMin: s.gapStartMin,
-      endMin: s.gapEndMin,
-    })),
+    () => computeSessionGapRanges(sessionContinuationMap),
     [sessionContinuationMap],
   );
 
@@ -924,15 +828,6 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     setDragPreview(null);
     setDragOutside(false);
   }, [dragging, dragPreview, dragOutside, onUpdateTodo, onUnscheduleTodo, rangeDragging, activeTimerIds, date, isOutsideTimeline, onUpdateMoment, parseMomentBlockId, nowMin]);
-
-  const parseHHMM = (value: string): number | null => {
-    const match = value.match(/^(\d{1,2}):(\d{2})$/);
-    if (!match) return null;
-    const h = Number(match[1]);
-    const m = Number(match[2]);
-    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
-    return h * 60 + m;
-  };
 
   const applyManualRange = useCallback(() => {
     if (!selectedRange) return;
