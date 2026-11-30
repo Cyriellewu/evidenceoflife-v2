@@ -1,3 +1,5 @@
+import { supabase } from '@/integrations/supabase/client';
+
 type AnalyticsProperties = Record<string, string | number | boolean | null | undefined>;
 
 declare global {
@@ -191,6 +193,114 @@ export function trackEvent(eventName: string, properties: AnalyticsProperties = 
     }
   } catch (error) {
     console.warn('analytics: failed to track', eventName, error);
+  }
+
+  queueAppEvent(eventName, payload);
+}
+
+// ---- First-party event store (public.app_events) ---------------------------
+// Insert-only and fire-and-forget: no .select() (no read-back egress), never
+// awaited by callers, never throws. Rows are batched (10 events or 5 s) and
+// flushed when the page is hidden. Callers already pass scrubbed, enum-like
+// props; we only cap size here.
+
+const APP_EVENTS_FLUSH_MS = 5000;
+const APP_EVENTS_MAX_BATCH = 10;
+const APP_EVENTS_MAX_QUEUE = 50;
+const APP_EVENTS_MAX_PROP_KEYS = 20;
+const APP_EVENTS_MAX_STRING = 200;
+const APP_EVENTS_MAX_PROPS_JSON = 1500; // table check is 2048 bytes of jsonb
+const SESSION_ID_KEY = 'analytics.session_id';
+
+type AppEventRow = {
+  event: string;
+  props: Record<string, string | number | boolean | null>;
+  path: string | null;
+  session_id: string | null;
+};
+
+let appEventQueue: AppEventRow[] = [];
+let appEventTimer: number | undefined;
+let appEventListenersInstalled = false;
+let memorySessionId: string | undefined;
+
+function appEventsEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (import.meta.env.MODE === 'test') return false;
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  if (!url || /example\.supabase\.co/.test(url)) return false;
+  // The public demo signs everyone in as one shared user and has no backend
+  // worth writing to.
+  const path = window.location.pathname;
+  if (path === '/demo-app' || path.startsWith('/demo-app/')) return false;
+  return true;
+}
+
+function getSessionId(): string {
+  try {
+    const existing = window.sessionStorage.getItem(SESSION_ID_KEY);
+    if (existing) return existing;
+    const id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    window.sessionStorage.setItem(SESSION_ID_KEY, id);
+    return id;
+  } catch {
+    memorySessionId ??= Math.random().toString(36).slice(2, 12);
+    return memorySessionId;
+  }
+}
+
+function capProps(payload: Record<string, unknown>): AppEventRow['props'] {
+  const out: AppEventRow['props'] = {};
+  for (const [key, value] of Object.entries(payload).slice(0, APP_EVENTS_MAX_PROP_KEYS)) {
+    if (typeof value === 'string') out[key.slice(0, 64)] = value.slice(0, APP_EVENTS_MAX_STRING);
+    else if (typeof value === 'number' || typeof value === 'boolean' || value === null) {
+      out[key.slice(0, 64)] = value as number | boolean | null;
+    }
+  }
+  return JSON.stringify(out).length > APP_EVENTS_MAX_PROPS_JSON ? {} : out;
+}
+
+export function flushAppEvents() {
+  if (appEventTimer !== undefined) {
+    window.clearTimeout(appEventTimer);
+    appEventTimer = undefined;
+  }
+  if (appEventQueue.length === 0) return;
+  const rows = appEventQueue;
+  appEventQueue = [];
+  try {
+    // user_id is omitted on purpose: the column default is auth.uid(), which
+    // is exactly what the RLS policies require.
+    void Promise.resolve(supabase.from('app_events' as never).insert(rows as never)).then(
+      () => undefined,
+      () => undefined,
+    );
+  } catch {
+    // best-effort
+  }
+}
+
+function queueAppEvent(eventName: string, payload: Record<string, unknown>) {
+  try {
+    if (!appEventsEnabled()) return;
+    if (appEventQueue.length >= APP_EVENTS_MAX_QUEUE) return;
+    appEventQueue.push({
+      event: eventName.slice(0, 64),
+      props: capProps(payload),
+      path: window.location.pathname.slice(0, 200),
+      session_id: getSessionId(),
+    });
+    if (!appEventListenersInstalled) {
+      appEventListenersInstalled = true;
+      window.addEventListener('pagehide', flushAppEvents);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushAppEvents();
+      });
+    }
+    if (appEventQueue.length >= APP_EVENTS_MAX_BATCH) flushAppEvents();
+    else if (appEventTimer === undefined) appEventTimer = window.setTimeout(flushAppEvents, APP_EVENTS_FLUSH_MS);
+  } catch {
+    // never throw into the UI
   }
 }
 

@@ -91,8 +91,9 @@ definitions above until that query is fixed.
 
 ## Product analytics events
 
-Client events go to GA4 / Amplitude only when `VITE_GA_MEASUREMENT_ID` /
-`VITE_AMPLITUDE_API_KEY` are set. They never include task, note or moment text,
+Client events are stored in the project's own Supabase table `public.app_events`
+(see "Where events land" below) and, optionally, sent to GA4 / Amplitude when
+`VITE_GA_MEASUREMENT_ID` / `VITE_AMPLITUDE_API_KEY` are set. They never include task, note or moment text,
 emails, or coordinates. The shared public-demo user is never identified, and
 core-loop events are not sent from demo mode.
 
@@ -125,6 +126,44 @@ core-loop events are not sent from demo mode.
 `first_landing_path` (pathname only), `first_referrer_host` (host only,
 cross-origin only). SQL over `created_at` stays the source of truth for
 activation and retention; events explain *where* people drop off.
+
+## Where events land: `public.app_events`
+
+Columns: `id`, `created_at`, `user_id` (null for pre-login visitors), `event`,
+`props` (jsonb, max 2 KB), `path` (pathname only), `session_id` (random per
+browser tab session). The app can only INSERT (batched every 5 s / 10 events and
+on page hide); there are no select/update/delete policies, so read it from the
+Supabase SQL editor or with the service role. Not written in the public demo,
+in tests, or when `VITE_SUPABASE_URL` is the example host. Delivery is
+best-effort: events can be lost to ad blockers, offline tabs or an abrupt close,
+so treat counts as lower bounds and keep `todos` / `moments` SQL canonical.
+
+```sql
+-- Daily core_loop_completed (distinct users)
+select date_trunc('day', created_at)::date as day, count(distinct user_id) as users
+from public.app_events
+where event = 'core_loop_completed' and user_id is not null
+group by 1 order by 1 desc;
+
+-- timer_completed by source, last 30 days
+select props->>'source' as source, count(*) as sessions
+from public.app_events
+where event = 'timer_completed' and created_at > now() - interval '30 days'
+group by 1 order by 2 desc;
+
+-- Top client_error messages, last 7 days
+select props->>'message' as message, props->>'source' as source, count(*) as n
+from public.app_events
+where event = 'client_error' and created_at > now() - interval '7 days'
+group by 1, 2 order by n desc limit 20;
+
+-- Signup funnel by session (landing -> sign-up click -> account)
+select count(distinct session_id) filter (where event = 'landing_page_view') as landed,
+       count(distinct session_id) filter (where event = 'sign_up_clicked') as clicked,
+       count(distinct session_id) filter (where event = 'account_created') as created
+from public.app_events
+where created_at > now() - interval '7 days';
+```
 
 ## Related
 
