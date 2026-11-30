@@ -573,6 +573,9 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
             .select('id, title, is_completed, sort_order, parent_due_id, timer_started_at, timer_seconds, plan_started_at, plan_ended_at, links')
             .eq('date', '_step_')
             .in('parent_due_id', parentIds);
+          // A newer fetch (or a local step edit) may have landed while this
+          // query was in flight; don't overwrite it with an older snapshot.
+          if (gen !== fetchGen.current) return;
           if (!stepError && stepData) {
             const grouped: Record<string, TodoStep[]> = {};
             for (const s of stepData as StepSelectRow[]) {
