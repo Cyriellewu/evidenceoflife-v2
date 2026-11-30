@@ -201,7 +201,11 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   } = useMoments();
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
   const prevDateStr = format(subDays(selectedDate, 1), 'yyyy-MM-dd');
-  const { todos, pastDayOpenTodos, updateTodo: updateTodoBase, addTodo, deleteTodo, toggleRecurring, refetch: refetchTodos } = useTodos(selectedDateStr);
+  const {
+    todos, pastDayOpenTodos, stepsByParent, updateTodo: updateTodoBase, addTodo, deleteTodo, restoreTodo, toggleRecurring,
+    addStep, toggleStep, deleteStep, startStepTimer, stopStepTimer, updateStepPlanTime, updateStepTitle, updateStepLink,
+    refetch: refetchTodos,
+  } = useTodos(selectedDateStr);
   const { todos: prevDayTodos, patch: patchPrevDayTodo } = usePrevDayTodos(prevDateStr);
   // Yesterday's todos are a separate read-only copy (cross-midnight tails). A
   // timer stopped while viewing today must stop there too, or the stale copy
@@ -645,9 +649,20 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 date={selectedDateStr}
                 todos={todos}
                 pastDayOpenTodos={pastDayOpenTodos}
+                stepsByParent={stepsByParent}
                 toggleRecurring={toggleRecurring}
                 addTodo={addTodo}
                 updateTodo={updateTodo}
+                deleteTodo={deleteTodo}
+                restoreTodo={restoreTodo}
+                addStep={addStep}
+                toggleStep={toggleStep}
+                deleteStep={deleteStep}
+                startStepTimer={startStepTimer}
+                stopStepTimer={stopStepTimer}
+                updateStepPlanTime={updateStepPlanTime}
+                updateStepTitle={updateStepTitle}
+                updateStepLink={updateStepLink}
                 importedEvents={dateImportedEvents}
                 prevDayTodos={prevDayTodos}
                 prevDayMoments={prevDayMoments}

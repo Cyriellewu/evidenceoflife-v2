@@ -13,7 +13,9 @@ import { isElapsedSlot } from '@/lib/elapsedSlot';
 import { isDailyRepeatTodo } from '@/lib/recurringTodos';
 import { extractLeadingEmoji } from '@/lib/emoji';
 import { computeStepSession } from '@/lib/stepSession';
-import { useTodos, Todo, TodoStep, type AddTodoOptions } from '@/hooks/useTodos';
+import type { useTodos, Todo, TodoStep, AddTodoOptions } from '@/hooks/useTodos';
+
+type TodosApi = ReturnType<typeof useTodos>;
 import { useImportedEvents, type ImportedEvent } from '@/hooks/useImportedEvents';
 import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
@@ -1389,14 +1391,25 @@ export function PlanView({
   onSwitchToRecap,
   firstRunGuide,
   moments = [],
-  todos: todosProp,
-  pastDayOpenTodos: pastDayOpenTodosProp,
+  todos,
+  pastDayOpenTodos = [],
+  stepsByParent,
   importedEvents: importedEventsProp = [],
   prevDayTodos = [],
   prevDayMoments = [],
-  toggleRecurring: toggleRecurringProp,
+  toggleRecurring,
   addTodo: addTodoProp,
   updateTodo: updateTodoProp,
+  deleteTodo: deleteTodoProp,
+  restoreTodo,
+  addStep: rawAddStep,
+  toggleStep: rawToggleStep,
+  deleteStep: rawDeleteStep,
+  startStepTimer: rawStartStepTimer,
+  stopStepTimer: rawStopStepTimer,
+  updateStepPlanTime: rawUpdateStepPlanTime,
+  updateStepTitle: rawUpdateStepTitle,
+  updateStepLink: rawUpdateStepLink,
   onAddMoment,
   onEditMoment,
   onDeleteMoment,
@@ -1412,19 +1425,26 @@ export function PlanView({
   /** New-account checklist; when set it replaces the empty-list placeholder. */
   firstRunGuide?: { steps: FirstRunSteps; onDismiss: () => void };
   moments?: Moment[];
-  todos?: Todo[];
+  /** Index's single useTodos instance: Plan never fetches or keeps its own copy. */
+  todos: Todo[];
   pastDayOpenTodos?: Todo[];
+  stepsByParent: TodosApi['stepsByParent'];
   importedEvents?: ImportedEvent[];
   prevDayTodos?: Todo[];
   prevDayMoments?: Moment[];
-  toggleRecurring?: (id: string, next: boolean) => Promise<void> | void;
-  addTodo?: (
-    title: string,
-    timeSegment?: Todo['time_segment'],
-    dueDate?: string,
-    options?: AddTodoOptions,
-  ) => Promise<Todo | null>;
-  updateTodo?: (id: string, updates: Partial<Todo>) => void | Promise<void | boolean>;
+  toggleRecurring: TodosApi['toggleRecurring'];
+  addTodo: TodosApi['addTodo'];
+  updateTodo: (id: string, updates: Partial<Todo>) => void | Promise<void | boolean>;
+  deleteTodo: TodosApi['deleteTodo'];
+  restoreTodo: TodosApi['restoreTodo'];
+  addStep: TodosApi['addStep'];
+  toggleStep: TodosApi['toggleStep'];
+  deleteStep: TodosApi['deleteStep'];
+  startStepTimer: TodosApi['startStepTimer'];
+  stopStepTimer: TodosApi['stopStepTimer'];
+  updateStepPlanTime: TodosApi['updateStepPlanTime'];
+  updateStepTitle: TodosApi['updateStepTitle'];
+  updateStepLink: TodosApi['updateStepLink'];
   onAddMoment?: (data: {
     text?: string;
     emoji?: string;
@@ -1442,34 +1462,7 @@ export function PlanView({
   onDeleteMoment?: (id: string) => void;
 }) {
   const todayStr = date || format(new Date(), 'yyyy-MM-dd');
-  // Index owns the list + day rollover. This instance only needs steps/mutations —
-  // running side effects here races Index and can skip the real carry-over.
-  const isControlledByIndex = todosProp !== undefined;
-  const {
-    todos: hookTodos,
-    pastDayOpenTodos: hookPastDayOpenTodos,
-    stepsByParent,
-    addTodo: rawAddTodo,
-    updateTodo: rawUpdateTodo,
-    deleteTodo: rawDeleteTodo,
-    restoreTodo: rawRestoreTodo,
-    toggleComplete: rawToggleComplete,
-    addStep: rawAddStep,
-    toggleStep: rawToggleStep,
-    deleteStep: rawDeleteStep,
-    startStepTimer: rawStartStepTimer,
-    stopStepTimer: rawStopStepTimer,
-    updateStepPlanTime: rawUpdateStepPlanTime,
-    updateStepTitle: rawUpdateStepTitle,
-    updateStepLink: rawUpdateStepLink,
-    toggleRecurring,
-  } = useTodos(todayStr, { sideEffects: !isControlledByIndex });
-  
   const { events: importedEvents } = useImportedEvents();
-  const todos = todosProp ?? hookTodos;
-  // Prefer the same useTodos instance that owns `todos` (Index) so carried
-  // unfinished rows stay in sync with the prop-driven list.
-  const pastDayOpenTodos = pastDayOpenTodosProp ?? hookPastDayOpenTodos;
   const dateMoments = moments;
   const dateImportedEvents = useMemo(() => {
     if (importedEventsProp.length > 0) return importedEventsProp;
@@ -1497,22 +1490,22 @@ export function PlanView({
     options?: AddTodoOptions,
   ) => {
     const cleanTitle = tidyTaskTitle(title);
-    const result = await (addTodoProp ?? rawAddTodo)(cleanTitle, timeSegment, dueDate, options);
+    const result = await addTodoProp(cleanTitle, timeSegment, dueDate, options);
     // Auto-classify tag if none assigned
     if (result && (!result.tags || result.tags.length === 0)) {
       const autoTag = autoClassifyTag(cleanTitle);
       if (autoTag) {
-        await rawUpdateTodo(result.id, { tags: [autoTag] });
+        await updateTodoProp(result.id, { tags: [autoTag] });
       }
     }
     if (!isDemo) onTodosChanged?.();
     return result;
-  }, [addTodoProp, rawAddTodo, rawUpdateTodo, onTodosChanged, isDemo]);
+  }, [addTodoProp, updateTodoProp, onTodosChanged, isDemo]);
 
   const updateTodo = useCallback(async (id: string, updates: Partial<Todo>) => {
-    await (updateTodoProp ?? rawUpdateTodo)(id, updates);
+    await updateTodoProp(id, updates);
     if (!isDemo) onTodosChanged?.();
-  }, [updateTodoProp, rawUpdateTodo, onTodosChanged, isDemo]);
+  }, [updateTodoProp, onTodosChanged, isDemo]);
 
   const { stop: stopFocus } = useFocusTimer({
     viewedDate: todayStr,
@@ -1533,9 +1526,9 @@ export function PlanView({
     });
     setShowOverlayForId(prev => prev === id ? null : prev);
     clearPauseStateRef.current(id);
-    await rawDeleteTodo(id);
+    await deleteTodoProp(id);
     onTodosChanged?.();
-  }, [rawDeleteTodo, onTodosChanged]);
+  }, [deleteTodoProp, onTodosChanged]);
 
   // Delete with an Undo affordance: remove immediately (no blocking dialog),
   // then offer a brief window to restore the exact task that was removed.
@@ -1546,9 +1539,9 @@ export function PlanView({
     showUndoToast({
       description: lang === 'zh' ? `已删除“${snapshot.title}”` : `Deleted “${snapshot.title}”`,
       undoLabel: lang === 'zh' ? '撤销' : 'Undo',
-      onUndo: () => { rawRestoreTodo(snapshot); onTodosChanged?.(); },
+      onUndo: () => { restoreTodo(snapshot); onTodosChanged?.(); },
     });
-  }, [todos, pastDayOpenTodos, deleteTodo, rawRestoreTodo, lang, onTodosChanged]);
+  }, [todos, pastDayOpenTodos, deleteTodo, restoreTodo, lang, onTodosChanged]);
 
   const showDoneUndo = useCallback((opts: {
     todo: Pick<Todo, 'id' | 'title' | 'parent_due_id'>;
@@ -1631,10 +1624,10 @@ export function PlanView({
   }, [todos, pastDayOpenTodos, updateTodo, showDoneUndo, stopFocus]);
 
   const handleToggleRecurring = useCallback(async (todoId: string, next: boolean) => {
-    await (toggleRecurringProp ?? toggleRecurring)(todoId, next);
+    await toggleRecurring(todoId, next);
     if (!isDemo) onTodosChanged?.();
     toast(next ? tLang('plan.repeatDailyOn') : tLang('plan.repeatDailyOff'));
-  }, [toggleRecurringProp, toggleRecurring, onTodosChanged, isDemo, tLang]);
+  }, [toggleRecurring, onTodosChanged, isDemo, tLang]);
 
   const [newTitle, setNewTitle] = useState('');
   const [selectedEmoji, setSelectedEmoji] = useState<string | null>(null);
