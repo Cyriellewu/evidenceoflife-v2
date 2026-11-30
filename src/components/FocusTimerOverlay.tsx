@@ -6,7 +6,7 @@ import { Todo } from '@/hooks/useTodos';
 import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { useLanguage } from '@/hooks/useLanguage';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
-import { LONG_BREAK_MINUTES, togglePause } from '@/lib/focusTimer';
+import { LONG_BREAK_MINUTES, suggestForgottenEnd, togglePause } from '@/lib/focusTimer';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -176,23 +176,10 @@ export function FocusTimerOverlay({
   const startedDate = Number.isFinite(startedAt) ? new Date(startedAt) : null;
   const crossedDay = startedDate ? startedDate.toDateString() !== new Date().toDateString() : false;
   const looksForgotten = !previewMode && !isPaused && (sessionWorkingSec >= 4 * 3600 || crossedDay);
-  const suggestedEndDate = (() => {
-    if (!startedDate) return null;
-    const plannedEnd = todo.plan_ended_at ? new Date(todo.plan_ended_at) : null;
-    // Only trust the planned end when it sits on the SAME calendar day the
-    // session actually started. A timer forgotten overnight gets its plan
-    // window rolled forward to today by rollOverYesterdayTodos, so an
-    // unguarded plan end would wrongly suggest "today" for yesterday's work.
-    if (
-      plannedEnd &&
-      plannedEnd.getTime() > startedAt &&
-      plannedEnd.getTime() < Date.now() &&
-      plannedEnd.toDateString() === startedDate.toDateString()
-    ) {
-      return plannedEnd;
-    }
-    return new Date(startedAt + DEFAULT_SESSION_SEC * 1000);
-  })();
+  // Same day → "now" (never shortens real work); overnight → plan end or start + 25m.
+  const suggestedEndDate = startedDate
+    ? suggestForgottenEnd({ startedAt, now, planEndedAtISO: todo.plan_ended_at, defaultSessionSec: DEFAULT_SESSION_SEC })
+    : null;
   const suggestedEndLabel = suggestedEndDate
     ? `${String(suggestedEndDate.getHours()).padStart(2, '0')}:${String(suggestedEndDate.getMinutes()).padStart(2, '0')}`
     : null;
@@ -299,9 +286,11 @@ export function FocusTimerOverlay({
   // Re-seeds when the suggestion changes (e.g. plan window updated) but never
   // clobbers a value the user is currently editing.
   useEffect(() => {
-    if (!suggestedEndLabel) return;
+    // Same-day suggestion is the live clock: leave the input empty so the
+    // button always means "now" instead of freezing the time it first showed.
+    if (!suggestedEndLabel || !crossedDay) return;
     setForgottenEndInput((prev) => (prev ? prev : suggestedEndLabel));
-  }, [suggestedEndLabel]);
+  }, [suggestedEndLabel, crossedDay]);
 
   // Partial slider (< 100%) → primary becomes "Record" and saves progress without
   // completing. At 100% (default), "Complete" still means fully done.
