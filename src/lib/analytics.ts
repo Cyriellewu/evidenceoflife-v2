@@ -280,14 +280,20 @@ export function flushAppEvents() {
   }
 }
 
+// Mirrors the app_events table checks: one bad row would reject the whole batch.
+const APP_EVENT_NAME = /^[a-z][a-z0-9_]{0,63}$/;
+// Only known routes are stored; anything else (e.g. a typed 404 URL) is 'other'.
+const APP_EVENT_PATHS = new Set(['/', '/app', '/auth', '/auth/callback']);
+
 function queueAppEvent(eventName: string, payload: Record<string, unknown>) {
   try {
     if (!appEventsEnabled()) return;
+    if (!APP_EVENT_NAME.test(eventName)) return;
     if (appEventQueue.length >= APP_EVENTS_MAX_QUEUE) return;
     appEventQueue.push({
-      event: eventName.slice(0, 64),
+      event: eventName,
       props: capProps(payload),
-      path: window.location.pathname.slice(0, 200),
+      path: APP_EVENT_PATHS.has(window.location.pathname) ? window.location.pathname : 'other',
       session_id: getSessionId(),
     });
     if (!appEventListenersInstalled) {
