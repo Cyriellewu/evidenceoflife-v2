@@ -236,15 +236,21 @@ function appEventsEnabled(): boolean {
   return true;
 }
 
+function randomSessionId(): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
 function getSessionId(): string {
   try {
     const existing = window.sessionStorage.getItem(SESSION_ID_KEY);
     if (existing) return existing;
-    const id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    const id = randomSessionId();
     window.sessionStorage.setItem(SESSION_ID_KEY, id);
     return id;
   } catch {
-    memorySessionId ??= Math.random().toString(36).slice(2, 12);
+    memorySessionId ??= randomSessionId();
     return memorySessionId;
   }
 }
