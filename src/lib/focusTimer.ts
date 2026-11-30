@@ -401,3 +401,32 @@ export function planStop(input: PlanStopInput): PlanStopResult {
     analyticsSource: kind === 'save_continue' ? 'save_continue' : 'complete',
   };
 }
+
+/**
+ * Default end time offered by the "maybe left running" card.
+ * Same day: the real current time. A long same-day session is usually real
+ * work, so the one-tap default must never shorten it; the user can still type
+ * an earlier time. Only a session that crossed midnight (truly forgotten)
+ * falls back to its planned end (same start day) or start + defaultSessionSec.
+ */
+export function suggestForgottenEnd(input: {
+  startedAt: number;
+  now: number;
+  planEndedAtISO?: string | null;
+  defaultSessionSec: number;
+}): Date {
+  const { startedAt, now, planEndedAtISO, defaultSessionSec } = input;
+  const startDate = new Date(startedAt);
+  if (startDate.toDateString() === new Date(now).toDateString()) return new Date(now);
+  const plannedEnd = planEndedAtISO ? new Date(planEndedAtISO) : null;
+  if (
+    plannedEnd &&
+    Number.isFinite(plannedEnd.getTime()) &&
+    plannedEnd.getTime() > startedAt &&
+    plannedEnd.getTime() < now &&
+    plannedEnd.toDateString() === startDate.toDateString()
+  ) {
+    return plannedEnd;
+  }
+  return new Date(startedAt + defaultSessionSec * 1000);
+}
