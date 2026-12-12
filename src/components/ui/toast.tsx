@@ -55,7 +55,7 @@ const ToastAction = React.forwardRef<
   <ToastPrimitives.Action
     ref={ref}
     className={cn(
-      "inline-flex h-7 shrink-0 items-center justify-center rounded-md border bg-transparent px-2.5 text-[12px] font-normal ring-offset-background transition-colors group-[.capsule]:h-auto group-[.capsule]:border-0 group-[.capsule]:px-1 group-[.capsule]:text-[14px] group-[.capsule]:font-semibold group-[.capsule]:text-primary group-[.capsule]:hover:bg-transparent group-[.capsule]:active:opacity-60 group-[.destructive]:border-muted/40 hover:bg-secondary group-[.destructive]:hover:border-destructive/30 group-[.destructive]:hover:bg-destructive group-[.destructive]:hover:text-destructive-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 group-[.destructive]:focus:ring-destructive disabled:pointer-events-none disabled:opacity-50",
+      "inline-flex h-7 shrink-0 items-center justify-center rounded-md border bg-transparent px-2.5 text-caption font-normal ring-offset-background transition-colors group-[.capsule]:h-auto group-[.capsule]:border-0 group-[.capsule]:px-1 group-[.capsule]:text-subhead group-[.capsule]:font-semibold group-[.capsule]:text-primary group-[.capsule]:hover:bg-transparent group-[.capsule]:active:opacity-60 group-[.destructive]:border-muted/40 hover:bg-secondary group-[.destructive]:hover:border-destructive/30 group-[.destructive]:hover:bg-destructive group-[.destructive]:hover:text-destructive-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 group-[.destructive]:focus:ring-destructive disabled:pointer-events-none disabled:opacity-50",
       className,
     )}
     {...props}
@@ -93,7 +93,7 @@ const ToastDescription = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Description>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Description>
 >(({ className, ...props }, ref) => (
-  <ToastPrimitives.Description ref={ref} className={cn("text-[12px] font-normal opacity-90 group-[.capsule]:truncate group-[.capsule]:text-[14px] group-[.capsule]:opacity-100", className)} {...props} />
+  <ToastPrimitives.Description ref={ref} className={cn("text-caption font-normal opacity-90 group-[.capsule]:truncate group-[.capsule]:text-subhead group-[.capsule]:opacity-100", className)} {...props} />
 ));
 ToastDescription.displayName = ToastPrimitives.Description.displayName;
 

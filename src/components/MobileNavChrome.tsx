@@ -108,11 +108,11 @@ export function MobileNavChrome({
         <SheetContent
           side="left"
           expandable={false}
-          overlayClassName="!z-[210]"
+          overlayClassName="!z-[210] !bg-background/20 !backdrop-blur-md dark:!bg-black/30 motion-reduce:!animate-none nav-drawer-scrim"
           className={cn(
-            '!z-[220] w-[min(74vw,260px)] gap-0 border-r border-border/50 p-0 shadow-[12px_0_40px_-20px_hsl(var(--foreground)/0.25)] sm:max-w-[260px] sm:rounded-none',
-            // Plain app background, like an iOS sidebar — light, not a heavy wash.
-            'bg-background',
+            '!z-[220] w-[min(80vw,300px)] gap-0 border-r border-border/30 p-0 shadow-[12px_0_40px_-20px_hsl(var(--foreground)/0.25)] sm:max-w-[300px] sm:rounded-none',
+            // Frosted glass like the ChatGPT / Claude apps; opaque where blur is unsupported or transparency is reduced (index.css .nav-drawer).
+            'nav-drawer bg-background/70 backdrop-blur-xl backdrop-saturate-150 supports-[not(backdrop-filter)]:bg-background motion-reduce:!animate-none',
             '[&>div.absolute]:hidden',
           )}
         >
@@ -135,7 +135,7 @@ export function MobileNavChrome({
                   alt="Evidence of life"
                   className="h-9 w-9 flex-shrink-0"
                 />
-                <span className="font-brand min-w-0 flex-1 truncate text-[19px] font-medium leading-none tracking-tight text-foreground">
+                <span className="font-brand min-w-0 flex-1 truncate text-title2 font-medium leading-none tracking-tight text-foreground">
                   Evidence of life
                 </span>
               </div>

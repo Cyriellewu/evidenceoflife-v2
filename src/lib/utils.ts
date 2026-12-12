@@ -1,5 +1,22 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/** Keys of `theme.extend.fontSize` in tailwind.config.ts (the app type scale). */
+export const TYPE_SCALE_KEYS = [
+  "caption2", "caption", "footnote", "subhead", "body",
+  "headline", "title3", "title2", "title1", "display",
+] as const;
+
+// Teach tailwind-merge that the custom scale keys are font sizes, so
+// `text-caption text-body` collapses to the last one while colours
+// (`text-muted-foreground`) are left alone.
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [{ text: [...TYPE_SCALE_KEYS] }],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

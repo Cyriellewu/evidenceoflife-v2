@@ -1072,3 +1072,16 @@
 @media (prefers-reduced-motion: reduce) {
   .eol-check-pop, .eol-strike-draw { animation: none; }
 }
+
+/* Frosted nav drawer: opaque, no blur for people who reduce transparency. */
+@media (prefers-reduced-transparency: reduce) {
+  .nav-drawer {
+    background-color: hsl(var(--background)) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .nav-drawer-scrim {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
