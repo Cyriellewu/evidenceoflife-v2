@@ -31,7 +31,7 @@ export default {
       },
       fontFamily: {
         sans: ['Figtree', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', 'system-ui', 'sans-serif'],
-        serif: ['Crimson Pro', 'Georgia', 'serif'],
+        serif: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
         handwriting: ['LXGW WenKai TC', 'cursive'],
       },
       colors: {

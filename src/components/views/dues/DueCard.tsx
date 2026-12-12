@@ -272,9 +272,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 }
                 if (e.key === 'Escape') { setEditTitle(due.title); setIsEditingTitle(false); }
               }}
-              className="text-subhead font-semibold w-full bg-transparent border-b focus:outline-none" style={{ borderColor: accentColor }} autoFocus />
+              className="font-serif text-subhead font-semibold w-full bg-transparent border-b focus:outline-none" style={{ borderColor: accentColor }} autoFocus />
           ) : (
-            <h3 className={cn("text-subhead font-semibold text-foreground cursor-pointer line-clamp-2 leading-snug hover:opacity-70 transition-opacity", due.is_completed && "line-through")}
+            <h3 className={cn("font-serif text-subhead font-semibold text-foreground cursor-pointer line-clamp-2 leading-snug hover:opacity-70 transition-opacity", due.is_completed && "line-through")}
               onClick={() => { setEditTitle(due.title); setIsEditingTitle(true); }}>
               {due.title}
             </h3>

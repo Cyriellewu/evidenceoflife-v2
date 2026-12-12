@@ -174,7 +174,7 @@ export function Composer({
           autoFocus={autoFocus}
           rows={1}
           enterKeyHint={isTouchComposer() ? 'enter' : 'send'}
-          className={cn('block w-full resize-none bg-transparent px-4 pt-3 text-body leading-[22px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50 sm:text-subhead', listening && '!hidden')}
+          className={cn('block w-full resize-none bg-transparent px-4 pt-3 font-serif text-body leading-[22px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50 sm:text-subhead', listening && '!hidden')}
           style={{ minHeight: LINE_HEIGHT_PX, overflowY: 'hidden' }}
         />
         {below && !listening && <div className="px-4 pt-2" data-testid="composer-below">{below}</div>}

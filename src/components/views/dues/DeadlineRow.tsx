@@ -39,7 +39,7 @@ export function DeadlineRow({
           {emoji}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn('block truncate text-subhead font-semibold', completed ? 'text-muted-foreground line-through decoration-muted-foreground/50' : 'text-foreground')}>{due.title}</span>
+          <span className={cn('block truncate font-serif text-subhead font-semibold', completed ? 'text-muted-foreground line-through decoration-muted-foreground/50' : 'text-foreground')}>{due.title}</span>
           <span className={cn('block truncate text-footnote', !completed && info?.urgent ? 'text-[hsl(var(--deadline))]' : 'text-muted-foreground')}>
             {completed ? (lang === 'zh' ? '已完成' : 'Done') : info ? info.text : (lang === 'zh' ? '没有日期' : 'No date')}
             {steps > 0 && <span className="text-muted-foreground"> · {stepsDone}/{steps}</span>}
