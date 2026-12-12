@@ -13,6 +13,7 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
 import { momentTitle } from "@/components/views/today/todayHelpers";
+import { useSlotCreateGuard, defaultSlotRange } from '@/components/Calendar/useSlotCreateGuard';
 
 const getSubtitle = (text?: string | null): string => momentTitle(text);
 
@@ -337,24 +338,47 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
   // opened this day (or any stray tap) created an event.
   const openedAtRef = useRef(Date.now());
   const dragOriginYRef = useRef<number | null>(null);
+  // Touch/pen never drag-creates (a drag is a scroll): tap shows a ghost chip,
+  // a second tap on it or a ~350ms long-press creates. See useSlotCreateGuard.
+  const touchPressRef = useRef(false);
+  const createDefault = useCallback((_t: null, startMin: number) => {
+    if (!onAddEvent) return;
+    const { startMin: s, endMin: en } = defaultSlotRange(startMin);
+    onAddEvent(date, Math.floor(s / 60), s % 60, Math.floor(en / 60), en % 60);
+  }, [date, onAddEvent]);
+  const guard = useSlotCreateGuard<null>(scrollRef, createDefault);
+  const { ghost, clearGhost } = guard;
+
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (draftRange) return; // Don't start new drag while popover is open
     if (Date.now() - openedAtRef.current < 400) return; // carry-over from the click that opened Day view
+    if (e.pointerType !== 'mouse') {
+      touchPressRef.current = true;
+      if (onAddEvent) guard.onPressStart(e, null, getMinuteFromY(e.clientY));
+      return;
+    }
+    touchPressRef.current = false;
     const min = getMinuteFromY(e.clientY);
     dragOriginYRef.current = e.clientY;
     setDragStart(min);
     setDragEnd(min);
     isDragging.current = true;
-  }, [getMinuteFromY, draftRange]);
+  }, [getMinuteFromY, draftRange, onAddEvent, guard]);
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    if (touchPressRef.current) { guard.onPressMove(e); return; }
     if (!isDragging.current || dragStart === null) return;
     if (dragOriginYRef.current != null && Math.abs(e.clientY - dragOriginYRef.current) < 8) return;
     const min = getMinuteFromY(e.clientY);
     setDragEnd(min);
-  }, [dragStart, getMinuteFromY]);
+  }, [dragStart, getMinuteFromY, guard]);
 
   const handlePointerUp = useCallback(() => {
+    if (touchPressRef.current) {
+      touchPressRef.current = false;
+      guard.onPressEnd();
+      return;
+    }
     if (!isDragging.current || dragStart === null || dragEnd === null) {
       isDragging.current = false;
       setDragStart(null);
@@ -372,7 +396,15 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
     }
     setDragStart(null);
     setDragEnd(null);
-  }, [dragStart, dragEnd, onAddEvent]);
+  }, [dragStart, dragEnd, onAddEvent, guard]);
+
+  const handlePointerCancel = useCallback(() => {
+    touchPressRef.current = false;
+    guard.onPressCancel();
+    isDragging.current = false;
+    setDragStart(null);
+    setDragEnd(null);
+  }, [guard]);
 
   const confirmDraft = useCallback(() => {
     if (!draftRange || !onAddEvent) return;
@@ -397,13 +429,14 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {/* Time grid */}
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto" onScroll={guard.onScroll}>
         <div
           className="relative select-none"
           style={{ height: `${24 * HOUR_HEIGHT}px` }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
         >
           <div
             ref={initialScrollAnchorRef}
@@ -498,6 +531,19 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                 </div>
               );
             })}
+
+            {/* Ghost chip: first tap on an empty slot; tapping it creates */}
+            {ghost && (
+              <button
+                type="button"
+                className="absolute left-0 z-20 h-8 -translate-y-1/2 rounded-full border border-dashed border-primary/50 bg-card px-3 text-[13px] font-medium tabular-nums text-primary shadow-sm"
+                style={{ top: `${(ghost.minute / 60) * HOUR_HEIGHT}px` }}
+                onPointerDown={(ev) => ev.stopPropagation()}
+                onClick={(ev) => { ev.stopPropagation(); createDefault(null, ghost.minute); clearGhost(); }}
+              >
+                + {format(new Date(2000, 0, 1, Math.floor(ghost.minute / 60), ghost.minute % 60), 'HH:mm')}
+              </button>
+            )}
 
             {/* Drag preview */}
             {dragStart !== null && dragEnd !== null && Math.abs(dragEnd - dragStart) >= 15 && (
