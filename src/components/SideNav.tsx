@@ -164,13 +164,13 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                   />
                 </span>
               ) : (
-                <span className="text-[12px] leading-none text-[hsl(var(--text-soft))]">◌</span>
+                <span className="text-caption leading-none text-[hsl(var(--text-soft))]">◌</span>
               )}
             </span>
             {expanded && (
               <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
                 <span
-                  className="font-brand min-w-0 flex-1 text-[19px] text-foreground leading-none truncate"
+                  className="font-brand min-w-0 flex-1 text-title3 font-normal text-foreground leading-none truncate"
                 >
                   Evidence of life
                 </span>
@@ -189,9 +189,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
           {/* Daily loop: full-page core surfaces (plan → live → capture → revisit) */}
           {expanded && (
             <span className={cn(
-              isPanel
-                ? 'mb-1 mt-1 px-2.5 text-[12px] font-medium text-muted-foreground/70'
-                : 'mb-0.5 px-3 text-[11px] font-semibold text-muted-foreground/45',
+              'text-caption font-semibold text-muted-foreground/70',
+              isPanel ? 'mb-1 mt-1 px-2.5' : 'mb-0.5 px-3',
             )}>
               {t('sidenav.dailyLoop')}
             </span>
@@ -245,9 +244,9 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                   )}
                 />
               )}
-              <Icon size={isPanel ? 18 : 20} strokeWidth={activeTab === id ? 2.2 : 1.85} />
+              <Icon size={20} strokeWidth={activeTab === id ? 2.2 : 1.85} />
               {expanded && (
-                <span className={cn('font-medium text-inherit', isPanel ? 'text-[15px]' : 'text-[16px]')}>
+                <span className={cn('text-headline text-inherit', activeTab === id ? 'font-semibold' : 'font-normal')}>
                   {t(labelKey)}
                 </span>
               )}
@@ -264,9 +263,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                 <div key={group.labelKey}>
                   <span className={cn(
                     'mb-0.5 block',
-                    isPanel
-                      ? 'mt-1 px-2.5 text-[12px] font-medium text-muted-foreground/70'
-                      : 'px-3 text-[11px] font-semibold text-muted-foreground/45',
+                    'text-caption font-semibold text-muted-foreground/70',
+                    isPanel ? 'mt-1 px-2.5' : 'px-3',
                   )}>
                     {t(group.labelKey)}
                   </span>
@@ -282,7 +280,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                         aria-current={isOpen ? 'true' : undefined}
                         className={cn(
                           "group/lib flex w-full items-center rounded-[10px] text-left transition-colors",
-                          isPanel ? 'h-9 gap-2.5 px-2.5' : 'h-9 gap-2.5 px-3',
+                          isPanel ? 'h-10 gap-2.5 px-2.5' : 'h-10 gap-2.5 px-3',
                           isOpen
                             ? "bg-primary/10 text-primary"
                             : isPanel
@@ -290,11 +288,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                               : "text-[hsl(var(--text-soft))] hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-[hsl(var(--surface-soft-hover))]"
                         )}
                       >
-                        <Icon size={isPanel ? 16 : 17} strokeWidth={isOpen ? 2 : 1.6} className="flex-shrink-0" />
-                        <span className={cn(
-                          'truncate font-medium leading-tight text-inherit',
-                          isPanel ? 'text-[14px]' : 'text-[14px]',
-                        )}>
+                        <Icon size={18} strokeWidth={isOpen ? 2 : 1.6} className="flex-shrink-0" />
+                        <span className="truncate text-subhead font-medium leading-tight text-inherit">
                           {shortLabel}
                         </span>
                       </button>
@@ -347,24 +342,24 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               className="w-full rounded-[14px] border border-border bg-card px-4 py-3.5 text-left transition-colors hover:bg-[hsl(var(--surface-soft-hover))]"
             >
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] text-muted-foreground/50 font-medium">
+                <span className="text-caption2 text-muted-foreground/70">
                   {t('plan.comingUp')}
                 </span>
                 <ChevronRight size={12} className="text-muted-foreground/40" />
               </div>
-              <p className="text-[12px] font-semibold leading-snug text-foreground truncate">
+              <p className="text-caption font-semibold text-foreground truncate">
                 {nextDue.title}
               </p>
               <div className="mt-1.5 flex items-center gap-2 flex-wrap">
                 {nextDueDateLabel && (
-                  <span className="text-[11px] text-muted-foreground/70">{nextDueDateLabel}</span>
+                  <span className="text-caption2 text-muted-foreground/70">{nextDueDateLabel}</span>
                 )}
                 {nextDueRemainingLabel && (
-                  <span className="text-[11px] font-medium text-primary/80">{nextDueRemainingLabel}</span>
+                  <span className="text-caption2 text-primary/80">{nextDueRemainingLabel}</span>
                 )}
               </div>
               {nextDue.links?.[0] && (
-                <p className="mt-1.5 truncate text-[11px] text-primary/70">
+                <p className="mt-1.5 truncate text-caption2 text-primary/70">
                   {nextDue.links[0].label || nextDue.links[0].url?.replace(/^https?:\/\//, '')}
                 </p>
               )}
@@ -399,7 +394,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               <User size={isPanel ? 17 : 18} className="text-[hsl(var(--text-soft))]" />
             )}
             {(expanded || isPanel) && (
-              <span className={cn('font-medium text-foreground', isPanel ? 'text-[14px]' : 'text-[16px]')}>
+              <span className="text-subhead font-medium text-foreground">
                 {displayName}
               </span>
             )}
