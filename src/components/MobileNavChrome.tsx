@@ -6,7 +6,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
 import { BrandLogo } from '@/components/BrandLogo';
 import { StorageImage } from '@/components/StorageImage';
-import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey } from '@/components/navConfig';
+import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 import { AXIS_LOCK_PX, lockAxis, openProgress, shouldClose } from '@/lib/navSwipe';
 import { cn } from '@/lib/utils';
 
@@ -17,13 +17,7 @@ const NAV_SETTLE_MS = 380;
 
 // Icon tint per section (classes in index.css), and parent/child pages for the
 // two sheets that genuinely have sub-pages.
-const TAB_TINT: Record<string, string> = {
-  today: 'nav-tint-peach',
-  calendar: 'nav-tint-sage',
-  map: 'nav-tint-dusty',
-  notes: 'nav-tint-lavender',
-  dues: 'nav-tint-cream',
-};
+const TAB_TINT = NAV_TINT;
 const SHEET_CHILDREN: Record<string, { tab: TabType; sheet: SheetKey; icon: LucideIcon; en: string; zh: string }[]> = {
   notes: [
     { tab: 'notes', sheet: 'notes', icon: StickyNote, en: 'Notes', zh: '笔记' },
