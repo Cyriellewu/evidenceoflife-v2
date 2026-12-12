@@ -8,7 +8,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useDues } from '@/hooks/useDues';
 import { format } from 'date-fns';
 import { StorageImage } from '@/components/StorageImage';
-import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey } from '@/components/navConfig';
+import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 
 interface SideNavProps {
   activeTab: TabType;
@@ -201,6 +201,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                 isPanel ? 'h-10 w-full justify-start gap-2.5 px-2.5' : 'h-10',
                 !isPanel && (expanded ? 'w-full justify-start gap-2.5 px-3' : 'w-10 justify-center self-center'),
                 expanded && !isPanel && 'cursor-grab active:cursor-grabbing',
+                NAV_TINT[id],
                 draggedTab === id && 'opacity-60',
                 activeTab === id
                   ? (isPanel ? 'bg-primary/10 font-semibold text-primary' : 'bg-primary/12 text-primary')
@@ -217,7 +218,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                   )}
                 />
               )}
-              <Icon size={20} strokeWidth={activeTab === id ? 2.2 : 1.85} />
+              <Icon size={20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
               {expanded && (
                 <span className={cn('text-headline text-inherit', activeTab === id ? 'font-semibold' : 'font-normal')}>
                   {t(labelKey)}
@@ -253,6 +254,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                         aria-current={isOpen ? 'true' : undefined}
                         className={cn(
                           "group/lib flex w-full items-center rounded-[10px] text-left transition-colors",
+                          NAV_TINT[id],
                           isPanel ? 'h-10 gap-2.5 px-2.5' : 'h-10 gap-2.5 px-3',
                           isOpen
                             ? "bg-primary/10 text-primary"
@@ -261,7 +263,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                               : "text-[hsl(var(--text-soft))] hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-[hsl(var(--surface-soft-hover))]"
                         )}
                       >
-                        <Icon size={20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" />
+                        <Icon size={20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
                         <span className={cn('truncate text-headline leading-tight text-inherit', isOpen ? 'font-semibold' : 'font-normal')}>
                           {shortLabel}
                         </span>
@@ -286,6 +288,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                       aria-current={isOpen ? 'true' : undefined}
                       className={cn(
                         "relative flex h-10 w-10 items-center justify-center self-center rounded-[10px] transition-colors",
+                        NAV_TINT[id],
                         isOpen
                           ? "bg-primary/12 text-primary"
                           : "text-muted-foreground hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
@@ -297,7 +300,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                           className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 -translate-x-1.5 rounded-full bg-primary"
                         />
                       )}
-                      <Icon size={19} strokeWidth={isOpen ? 2.2 : 1.85} />
+                      <Icon size={19} strokeWidth={isOpen ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
                     </button>
                   );
                 })
