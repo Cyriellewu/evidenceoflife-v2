@@ -54,7 +54,14 @@ export function capturePlaceOptions(
   for (const { p } of nearby) push({ name: p.name, lat: p.lat, lng: p.lng, category: asCategory(p.category) });
   if (reverse) push(reverse);
 
-  const snapped = nearby[0] && nearby[0].d <= SNAP_METERS ? options[0] : null;
+  // Within snapping range, prefer the place you go to most, not the nearest
+  // pin: a one-off place saved "here" (say, a restaurant typed in at home)
+  // would otherwise take over every later capture at home.
+  const snapTarget = nearby
+    .filter(x => x.d <= SNAP_METERS)
+    .sort((a, b) => (b.p.visits ?? 0) - (a.p.visits ?? 0) || a.d - b.d)[0];
+  const snapKey = snapTarget?.p.name.trim().toLowerCase();
+  const snapped = snapKey ? options.find(o => o.name.trim().toLowerCase() === snapKey) ?? null : null;
   const chosen = snapped ?? reverse ?? options[0] ?? null;
   // Keep the chosen place first so the chip row reads "current choice, then others".
   const ordered = chosen ? [chosen, ...options.filter(o => o !== chosen)] : options;
