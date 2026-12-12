@@ -135,7 +135,7 @@ export function MobileNavChrome({
                   alt="Evidence of life"
                   className="h-9 w-9 flex-shrink-0"
                 />
-                <span className="font-brand min-w-0 flex-1 truncate text-[19px] font-medium leading-none tracking-tight text-foreground">
+                <span className="font-brand min-w-0 flex-1 truncate text-title2 font-medium leading-none tracking-tight text-foreground">
                   Evidence of life
                 </span>
               </div>
