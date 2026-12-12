@@ -536,7 +536,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
             {ghost && (
               <button
                 type="button"
-                className="absolute left-0 z-20 h-8 -translate-y-1/2 rounded-full border border-dashed border-primary/50 bg-card px-3 text-[13px] font-medium tabular-nums text-primary shadow-sm"
+                className="absolute left-0 z-20 h-8 -translate-y-1/2 rounded-full border border-dashed border-primary/50 bg-card px-3 text-footnote font-medium tabular-nums text-primary shadow-sm"
                 style={{ top: `${(ghost.minute / 60) * HOUR_HEIGHT}px` }}
                 onPointerDown={(ev) => ev.stopPropagation()}
                 onClick={(ev) => { ev.stopPropagation(); createDefault(null, ghost.minute); clearGhost(); }}

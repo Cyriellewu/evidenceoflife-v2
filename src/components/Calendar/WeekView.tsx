@@ -509,7 +509,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                   {ghost && format(ghost.target, 'yyyy-MM-dd') === dateStr && (
                     <button
                       type="button"
-                      className="absolute left-0.5 right-0.5 z-20 h-7 -translate-y-1/2 truncate rounded-full border border-dashed border-primary/50 bg-card px-1 text-[12px] font-medium tabular-nums text-primary shadow-sm"
+                      className="absolute left-0.5 right-0.5 z-20 h-7 -translate-y-1/2 truncate rounded-full border border-dashed border-primary/50 bg-card px-1 text-caption font-medium tabular-nums text-primary shadow-sm"
                       style={{ top: `${(ghost.minute / 60) * HOUR_HEIGHT}px` }}
                       onPointerDown={(ev) => ev.stopPropagation()}
                       onClick={(ev) => { ev.stopPropagation(); createDefault(ghost.target, ghost.minute); clearGhost(); }}
