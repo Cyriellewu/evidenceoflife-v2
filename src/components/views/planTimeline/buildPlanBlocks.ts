@@ -5,6 +5,7 @@ import { Moment } from '@/types';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { PLAN_TIMELINE_WAKE_TOTAL_MIN as WAKE_TOTAL_MIN } from '@/lib/planTimelineDayBounds';
 import { TimeBlock, getTagIcon } from './planTimelinePrimitives';
+import { isGoogleImportedEvent } from '@/lib/googleCalendarTimeline';
 import { buildStepSegmentsByParent } from '@/lib/stepTimelineSegments';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 
@@ -449,6 +450,8 @@ function buildRawBlocks(
       source: 'imported',
       emoji: '📅',
       isCompleted: ev.is_completed,
+      // Google Calendar events are read-only mirrors: no rename/delete/complete.
+      ...(isGoogleImportedEvent(ev) ? { readOnly: true } : {}),
     });
   });
 

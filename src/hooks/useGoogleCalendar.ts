@@ -254,6 +254,7 @@ export function useGoogleCalendar({ loadCalendars = false }: UseGoogleCalendarOp
       setShowInApp(show);
       if (typeof window !== 'undefined') {
         window.localStorage.setItem('gcal.showInApp', show ? 'true' : 'false');
+        window.dispatchEvent(new Event('eol-gcal-show-in-app-changed'));
       }
       if (!show) {
         setEvents([]);
