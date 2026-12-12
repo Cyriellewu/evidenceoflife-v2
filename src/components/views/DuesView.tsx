@@ -568,7 +568,7 @@ export function DuesView({
         <p className="mb-6 px-1 text-[13px] text-muted-foreground">
           {isDeadlineMode
             ? (lang === 'zh' ? '暂时没有要赶的截止任务。' : 'Nothing due right now.')
-            : (lang === 'zh' ? '还没有习惯。在上面输入想坚持的小事，比如「跑步」。' : 'No habits yet. Type something repeatable above, like “run”.')}
+            : (lang === 'zh' ? '还没有习惯。在上面输入想坚持的小事，比如「跑步」。' : 'No habits yet. Type something repeatable below, like “run”.')}
         </p>
       )}
 
@@ -620,189 +620,6 @@ export function DuesView({
           )}
           </div>
         </div>
-      )}
-
-      {/* Bottom composer — shared by Deadlines and Habits */}
-      <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoUploadForNew} />
-      {!voiceSheetOpen && (
-        <SheetComposer
-          value={title}
-          onChange={handleTitleInputChange}
-          onSubmit={handleAdd}
-          placeholder={isDeadlineMode ? t('dues.deadlinePlaceholder') : t('dues.habitPlaceholder')}
-          onPaste={(e) => {
-            const imageItem = Array.from(e.clipboardData.items).find(item => item.type.startsWith('image/'));
-            if (imageItem) {
-              e.preventDefault();
-              const file = imageItem.getAsFile();
-              if (file) void uploadPhotoFile(file).then(url => { if (url) setPendingPhotos(prev => [...prev, url]); });
-              return;
-            }
-            const pastedText = e.clipboardData.getData('text/plain');
-            const pastedUrl = extractFirstUrl(pastedText);
-            if (pastedUrl && isStandaloneUrl(pastedUrl)) {
-              e.preventDefault();
-              void handleAddPendingLink(pastedUrl);
-            }
-          }}
-          className="static order-first mb-4 mt-1 max-w-none"
-          leading={
-            <ComposerPlusMenu
-              open={showPlusMenu}
-              onOpenChange={setShowPlusMenu}
-              active={pendingPhotos.length > 0}
-              label={lang === 'zh' ? '添加' : 'Add'}
-              width="w-60"
-            >
-              <div className="space-y-1.5 p-2">
-                <button onClick={() => { photoInputRef.current?.click(); setShowPlusMenu(false); }}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] hover:bg-secondary transition-colors">
-                  <Camera size={14} className="text-muted-foreground" />{t('dues.photo')}
-                </button>
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 px-3 py-1">
-                    <Link size={14} className="text-muted-foreground flex-shrink-0" />
-                    <span className="text-[12px] text-muted-foreground">{t('dues.link')}</span>
-                  </div>
-                  <input value={newLinkUrl} onChange={e => setNewLinkUrl(e.target.value)} placeholder="https://..."
-                    className="w-full bg-secondary rounded-lg px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                    onKeyDown={e => { const ne = e.nativeEvent as KeyboardEvent; if (e.key === 'Enter' && !isImeEnter(ne)) void handleAddPendingLink(); }} />
-                  <input value={newLinkLabel} onChange={e => setNewLinkLabel(e.target.value)} placeholder={t('dues.labelOptional')}
-                    className="w-full bg-secondary rounded-lg px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                    onKeyDown={e => { const ne = e.nativeEvent as KeyboardEvent; if (e.key === 'Enter' && !isImeEnter(ne)) void handleAddPendingLink(); }} />
-                  {newLinkUrl.trim() && (
-                    <button onClick={() => void handleAddPendingLink()} className="text-[12px] text-primary hover:underline w-full text-left px-1" disabled={addingPendingLink}>{t('dues.addBtn')}</button>
-                  )}
-                </div>
-              </div>
-            </ComposerPlusMenu>
-          }
-          dictation
-          dictationLang={lang === 'zh' ? 'zh-CN' : 'en-US'}
-          onSortDictation={onOpenVoiceSheet}
-          attachments={(pendingLinks.length > 0 || pendingPhotos.length > 0) ? (
-            <div className="flex flex-wrap gap-2 pb-2">
-              {pendingLinks.map((link, i) => (
-                isDeadlineMode ? (
-                  <LightweightLinkItem
-                    key={`${link.url}-${i}`}
-                    link={link}
-                    compact
-                    onRemove={() => setPendingLinks(prev => prev.filter((_, idx) => idx !== i))}
-                    onRename={(nextLabel) => updatePendingLinkLabel(i, nextLabel)}
-                  />
-                ) : (
-                  <LinkPreviewCard
-                    key={`${link.url}-${i}`}
-                    preview={{
-                      url: link.url,
-                      title: link.title || link.label,
-                      description: link.description,
-                      image: link.image,
-                      siteName: link.siteName,
-                    }}
-                    compact
-                    className="max-w-[320px]"
-                    onRemove={() => setPendingLinks(prev => prev.filter((_, idx) => idx !== i))}
-                  />
-                )
-              ))}
-              {pendingPhotos.map((photo, i) => (
-                <div key={i} className="relative w-8 h-8 rounded-lg overflow-hidden">
-                  <StorageImage src={photo} alt="" className="w-full h-full object-cover" />
-                  <button onClick={() => setPendingPhotos(prev => prev.filter((_, idx) => idx !== i))} aria-label="Remove photo"
-                    className="absolute top-0 right-0 bg-black/50 text-white p-0.5 rounded-bl"><X size={8} /></button>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          expand={isDeadlineMode ? ((title.trim() || dueDate) ? (
-            (() => {
-              const typed = !dueDate ? parseQuickDue(title) : null;
-              const parts = typed?.date ? { date: typed.date, time: typed.time } : getNativeDueParts();
-              const now = new Date();
-              const ymd = (d: Date) => format(d, 'yyyy-MM-dd');
-              const weekend = isSaturday(now) || isSunday(now) ? now : nextSaturday(now);
-              const quick = [
-                { key: 'today', label: lang === 'zh' ? '今天' : 'Today', date: ymd(now) },
-                { key: 'tomorrow', label: lang === 'zh' ? '明天' : 'Tomorrow', date: ymd(addDays(now, 1)) },
-                { key: 'weekend', label: lang === 'zh' ? '这周末' : 'This weekend', date: ymd(weekend) },
-                { key: 'nextweek', label: lang === 'zh' ? '下周' : 'Next week', date: ymd(nextMonday(now)) },
-              ];
-              const matched = quick.find(q => q.date === parts.date);
-              const chip = (active: boolean) => cn(
-                'shrink-0 rounded-full px-3 py-1 text-[12.5px] font-medium transition-colors',
-                active
-                  ? 'bg-[hsl(var(--deadline))] font-semibold text-white'
-                  : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft))] hover:text-foreground',
-              );
-              return (
-                <div className="flex items-center gap-1 overflow-x-auto">
-                  <Calendar size={14} className="mx-1.5 shrink-0 text-muted-foreground/70" aria-hidden />
-                  {quick.map(q => (
-                    <button
-                      key={q.key}
-                      type="button"
-                      aria-pressed={matched?.key === q.key}
-                      onClick={() => applyNativeDueDate(matched?.key === q.key ? '' : q.date, parts.time)}
-                      className={chip(matched?.key === q.key)}
-                    >
-                      {q.label}
-                    </button>
-                  ))}
-                  <label className={cn(chip(!!parts.date && !matched), 'relative cursor-pointer')}>
-                    {parts.date && !matched ? format(parseISO(parts.date), lang === 'zh' ? 'M月d日' : 'MMM d') : (lang === 'zh' ? '选日期…' : 'Pick a date…')}
-                    <input
-                      ref={dueDateInputRef}
-                      type="date"
-                      value={parts.date}
-                      onChange={(e) => applyNativeDueDate(e.target.value, parts.time)}
-                      onClick={(e) => e.currentTarget.showPicker?.()}
-                      className="absolute inset-0 cursor-pointer opacity-0"
-                      aria-label={lang === 'zh' ? '选择日期' : 'Pick a date'}
-                    />
-                  </label>
-                  {parts.date && (
-                    <label className="ml-auto shrink-0">
-                      <span className="sr-only">{lang === 'zh' ? '时间' : 'Time'}</span>
-                      <input
-                        ref={dueTimeInputRef}
-                        type="time"
-                        value={parts.time}
-                        onChange={(e) => applyNativeDueDate(parts.date, e.target.value)}
-                        className="datetime-input-iconless w-[84px] bg-transparent text-right text-[12.5px] font-medium text-muted-foreground focus:outline-none"
-                      />
-                    </label>
-                  )}
-                </div>
-              );
-            })()
-          ) : null) : (
-            <div className="flex items-center gap-2 px-1 py-0.5">
-              <span className="text-[11px] text-muted-foreground/65">Category</span>
-              <div className="flex gap-1.5 flex-1 flex-wrap">
-                {PRESET_CATEGORIES.map(cat => (
-                  <button key={cat} onClick={() => setHabitCategory(habitCategory === cat ? '' : cat)}
-                    className={cn("px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors",
-                      habitCategory === cat ? "bg-primary/12 text-primary" : "bg-secondary text-muted-foreground hover:text-foreground"
-                    )}>{cat}</button>
-                ))}
-                <input value={habitCategory && !PRESET_CATEGORIES.includes(habitCategory) ? habitCategory : ''}
-                  onChange={e => setHabitCategory(e.target.value)}
-                  placeholder="Custom..."
-                  className="bg-transparent text-[12px] text-muted-foreground focus:outline-none w-20"
-                  onKeyDown={e => {
-                    const ne = e.nativeEvent as KeyboardEvent;
-                    if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) {
-                      if (isImeComposing(ne)) return;
-                      handleAdd();
-                    }
-                  }}
-                />
-              </div>
-            </div>
-          )}
-        />
       )}
 
       <div className="mb-8">
@@ -948,6 +765,190 @@ export function DuesView({
         </div>
       )}
 
+      </div>
+
+      <div className="flex-shrink-0 bg-gradient-to-t from-background via-background/95 to-background/0 px-4 pb-4 pt-3">
+        {/* Bottom composer — shared by Deadlines and Habits */}
+        <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoUploadForNew} />
+        {!voiceSheetOpen && (
+          <SheetComposer
+            value={title}
+            onChange={handleTitleInputChange}
+            onSubmit={handleAdd}
+            placeholder={isDeadlineMode ? t('dues.deadlinePlaceholder') : t('dues.habitPlaceholder')}
+            onPaste={(e) => {
+              const imageItem = Array.from(e.clipboardData.items).find(item => item.type.startsWith('image/'));
+              if (imageItem) {
+                e.preventDefault();
+                const file = imageItem.getAsFile();
+                if (file) void uploadPhotoFile(file).then(url => { if (url) setPendingPhotos(prev => [...prev, url]); });
+                return;
+              }
+              const pastedText = e.clipboardData.getData('text/plain');
+              const pastedUrl = extractFirstUrl(pastedText);
+              if (pastedUrl && isStandaloneUrl(pastedUrl)) {
+                e.preventDefault();
+                void handleAddPendingLink(pastedUrl);
+              }
+            }}
+              leading={
+              <ComposerPlusMenu
+                open={showPlusMenu}
+                onOpenChange={setShowPlusMenu}
+                active={pendingPhotos.length > 0}
+                label={lang === 'zh' ? '添加' : 'Add'}
+                width="w-60"
+              >
+                <div className="space-y-1.5 p-2">
+                  <button onClick={() => { photoInputRef.current?.click(); setShowPlusMenu(false); }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] hover:bg-secondary transition-colors">
+                    <Camera size={14} className="text-muted-foreground" />{t('dues.photo')}
+                  </button>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 px-3 py-1">
+                      <Link size={14} className="text-muted-foreground flex-shrink-0" />
+                      <span className="text-[12px] text-muted-foreground">{t('dues.link')}</span>
+                    </div>
+                    <input value={newLinkUrl} onChange={e => setNewLinkUrl(e.target.value)} placeholder="https://..."
+                      className="w-full bg-secondary rounded-lg px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      onKeyDown={e => { const ne = e.nativeEvent as KeyboardEvent; if (e.key === 'Enter' && !isImeEnter(ne)) void handleAddPendingLink(); }} />
+                    <input value={newLinkLabel} onChange={e => setNewLinkLabel(e.target.value)} placeholder={t('dues.labelOptional')}
+                      className="w-full bg-secondary rounded-lg px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      onKeyDown={e => { const ne = e.nativeEvent as KeyboardEvent; if (e.key === 'Enter' && !isImeEnter(ne)) void handleAddPendingLink(); }} />
+                    {newLinkUrl.trim() && (
+                      <button onClick={() => void handleAddPendingLink()} className="text-[12px] text-primary hover:underline w-full text-left px-1" disabled={addingPendingLink}>{t('dues.addBtn')}</button>
+                    )}
+                  </div>
+                </div>
+              </ComposerPlusMenu>
+            }
+            dictation
+            dictationLang={lang === 'zh' ? 'zh-CN' : 'en-US'}
+            onSortDictation={onOpenVoiceSheet}
+            attachments={(pendingLinks.length > 0 || pendingPhotos.length > 0) ? (
+              <div className="flex flex-wrap gap-2 pb-2">
+                {pendingLinks.map((link, i) => (
+                  isDeadlineMode ? (
+                    <LightweightLinkItem
+                      key={`${link.url}-${i}`}
+                      link={link}
+                      compact
+                      onRemove={() => setPendingLinks(prev => prev.filter((_, idx) => idx !== i))}
+                      onRename={(nextLabel) => updatePendingLinkLabel(i, nextLabel)}
+                    />
+                  ) : (
+                    <LinkPreviewCard
+                      key={`${link.url}-${i}`}
+                      preview={{
+                        url: link.url,
+                        title: link.title || link.label,
+                        description: link.description,
+                        image: link.image,
+                        siteName: link.siteName,
+                      }}
+                      compact
+                      className="max-w-[320px]"
+                      onRemove={() => setPendingLinks(prev => prev.filter((_, idx) => idx !== i))}
+                    />
+                  )
+                ))}
+                {pendingPhotos.map((photo, i) => (
+                  <div key={i} className="relative w-8 h-8 rounded-lg overflow-hidden">
+                    <StorageImage src={photo} alt="" className="w-full h-full object-cover" />
+                    <button onClick={() => setPendingPhotos(prev => prev.filter((_, idx) => idx !== i))} aria-label="Remove photo"
+                      className="absolute top-0 right-0 bg-black/50 text-white p-0.5 rounded-bl"><X size={8} /></button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            expand={isDeadlineMode ? ((title.trim() || dueDate) ? (
+              (() => {
+                const typed = !dueDate ? parseQuickDue(title) : null;
+                const parts = typed?.date ? { date: typed.date, time: typed.time } : getNativeDueParts();
+                const now = new Date();
+                const ymd = (d: Date) => format(d, 'yyyy-MM-dd');
+                const weekend = isSaturday(now) || isSunday(now) ? now : nextSaturday(now);
+                const quick = [
+                  { key: 'today', label: lang === 'zh' ? '今天' : 'Today', date: ymd(now) },
+                  { key: 'tomorrow', label: lang === 'zh' ? '明天' : 'Tomorrow', date: ymd(addDays(now, 1)) },
+                  { key: 'weekend', label: lang === 'zh' ? '这周末' : 'This weekend', date: ymd(weekend) },
+                  { key: 'nextweek', label: lang === 'zh' ? '下周' : 'Next week', date: ymd(nextMonday(now)) },
+                ];
+                const matched = quick.find(q => q.date === parts.date);
+                const chip = (active: boolean) => cn(
+                  'shrink-0 rounded-full px-3 py-1 text-[12.5px] font-medium transition-colors',
+                  active
+                    ? 'bg-[hsl(var(--deadline))] font-semibold text-white'
+                    : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft))] hover:text-foreground',
+                );
+                return (
+                  <div className="flex items-center gap-1 overflow-x-auto">
+                    <Calendar size={14} className="mx-1.5 shrink-0 text-muted-foreground/70" aria-hidden />
+                    {quick.map(q => (
+                      <button
+                        key={q.key}
+                        type="button"
+                        aria-pressed={matched?.key === q.key}
+                        onClick={() => applyNativeDueDate(matched?.key === q.key ? '' : q.date, parts.time)}
+                        className={chip(matched?.key === q.key)}
+                      >
+                        {q.label}
+                      </button>
+                    ))}
+                    <label className={cn(chip(!!parts.date && !matched), 'relative cursor-pointer')}>
+                      {parts.date && !matched ? format(parseISO(parts.date), lang === 'zh' ? 'M月d日' : 'MMM d') : (lang === 'zh' ? '选日期…' : 'Pick a date…')}
+                      <input
+                        ref={dueDateInputRef}
+                        type="date"
+                        value={parts.date}
+                        onChange={(e) => applyNativeDueDate(e.target.value, parts.time)}
+                        onClick={(e) => e.currentTarget.showPicker?.()}
+                        className="absolute inset-0 cursor-pointer opacity-0"
+                        aria-label={lang === 'zh' ? '选择日期' : 'Pick a date'}
+                      />
+                    </label>
+                    {parts.date && (
+                      <label className="ml-auto shrink-0">
+                        <span className="sr-only">{lang === 'zh' ? '时间' : 'Time'}</span>
+                        <input
+                          ref={dueTimeInputRef}
+                          type="time"
+                          value={parts.time}
+                          onChange={(e) => applyNativeDueDate(parts.date, e.target.value)}
+                          className="datetime-input-iconless w-[84px] bg-transparent text-right text-[12.5px] font-medium text-muted-foreground focus:outline-none"
+                        />
+                      </label>
+                    )}
+                  </div>
+                );
+              })()
+            ) : null) : (
+              <div className="flex items-center gap-2 px-1 py-0.5">
+                <span className="text-[11px] text-muted-foreground/65">Category</span>
+                <div className="flex gap-1.5 flex-1 flex-wrap">
+                  {PRESET_CATEGORIES.map(cat => (
+                    <button key={cat} onClick={() => setHabitCategory(habitCategory === cat ? '' : cat)}
+                      className={cn("px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors",
+                        habitCategory === cat ? "bg-primary/12 text-primary" : "bg-secondary text-muted-foreground hover:text-foreground"
+                      )}>{cat}</button>
+                  ))}
+                  <input value={habitCategory && !PRESET_CATEGORIES.includes(habitCategory) ? habitCategory : ''}
+                    onChange={e => setHabitCategory(e.target.value)}
+                    placeholder="Custom..."
+                    className="bg-transparent text-[12px] text-muted-foreground focus:outline-none w-20"
+                    onKeyDown={e => {
+                      const ne = e.nativeEvent as KeyboardEvent;
+                      if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) {
+                        if (isImeComposing(ne)) return;
+                        handleAdd();
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          />
+        )}
       </div>
     </div>
   );

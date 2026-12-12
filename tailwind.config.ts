@@ -14,8 +14,23 @@ export default {
       },
     },
     extend: {
+      // Type scale in px so sizes ignore the 18px root font-size (text-xs/sm/base
+      // stay rem-based and untouched). Weight is set only where the role implies
+      // one, so `font-*` classes can still override it.
+      fontSize: {
+        caption2: ['11px', { lineHeight: '14px', letterSpacing: '0.01em', fontWeight: '500' }],
+        caption: ['12px', { lineHeight: '16px' }],
+        footnote: ['13px', { lineHeight: '18px', letterSpacing: '-0.005em' }],
+        subhead: ['15px', { lineHeight: '20px', letterSpacing: '-0.01em' }],
+        body: ['16px', { lineHeight: '24px', letterSpacing: '-0.01em' }],
+        headline: ['17px', { lineHeight: '22px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        title3: ['20px', { lineHeight: '26px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        title2: ['22px', { lineHeight: '28px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        title1: ['28px', { lineHeight: '34px', letterSpacing: '-0.03em', fontWeight: '700' }],
+        display: ['34px', { lineHeight: '40px', letterSpacing: '-0.03em', fontWeight: '700' }],
+      },
       fontFamily: {
-        sans: ['Nunito', 'LXGW WenKai TC', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', 'system-ui', 'sans-serif'],
+        sans: ['Figtree', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', 'system-ui', 'sans-serif'],
         serif: ['Crimson Pro', 'Georgia', 'serif'],
         handwriting: ['LXGW WenKai TC', 'cursive'],
       },

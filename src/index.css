@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Nunito:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Figtree:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -239,7 +239,7 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
     letter-spacing: -0.01em;
     font-size: 0.9375rem; /* 15px — iOS Body */
     font-weight: 400;
@@ -289,24 +289,24 @@
   body.lang-zh .font-display { font-size: 1.5rem; font-weight: 700; }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
     font-weight: 700;
     letter-spacing: -0.03em;
   }
 
   .font-display {
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
     font-weight: 800;
   }
 
   .font-brand {
-    font-family: "Nanum Pen Script", "Nunito", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", cursive;
+    font-family: "Nanum Pen Script", "Figtree", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", cursive;
     font-weight: 400;
     letter-spacing: 0;
   }
   
   .font-month {
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
     font-weight: 500;
     letter-spacing: 0.02em;
   }
@@ -339,6 +339,87 @@
   .surface-elevated {
     background: hsl(var(--surface-elevated));
     box-shadow: var(--shadow-soft);
+  }
+
+  /* Glass material — see --glass-* in styles/tokens.css. */
+  .glass-thin {
+    background: hsl(var(--glass-thin-bg));
+    border: 1px solid hsl(var(--glass-thin-border));
+    box-shadow: var(--glass-thin-hi), var(--shadow-soft);
+    -webkit-backdrop-filter: blur(var(--glass-thin-blur)) saturate(var(--glass-thin-sat));
+    backdrop-filter: blur(var(--glass-thin-blur)) saturate(var(--glass-thin-sat));
+  }
+
+  .glass {
+    background: hsl(var(--glass-base-bg));
+    border: 1px solid hsl(var(--glass-base-border));
+    box-shadow: var(--glass-base-hi), var(--shadow-soft);
+    -webkit-backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
+    backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
+  }
+
+  .glass-thick {
+    background: hsl(var(--glass-thick-bg));
+    border: 1px solid hsl(var(--glass-thick-border));
+    box-shadow: var(--glass-thick-hi), var(--shadow-elevated);
+    -webkit-backdrop-filter: blur(var(--glass-thick-blur)) saturate(var(--glass-thick-sat));
+    backdrop-filter: blur(var(--glass-thick-blur)) saturate(var(--glass-thick-sat));
+  }
+
+  /* Highlight-only variant (no blur) for list items inside scrollers. */
+  .glass-sheen {
+    background: hsl(var(--glass-base-bg));
+    border: 1px solid hsl(var(--glass-base-border));
+    box-shadow: var(--glass-base-hi), var(--shadow-soft);
+  }
+
+  /* Fallbacks: no backdrop-filter support, reduced transparency, or opt-out. */
+  @supports not ((backdrop-filter: none) or (-webkit-backdrop-filter: none)) {
+    .glass-thin, .glass, .glass-thick { background: hsl(var(--popover)); }
+    .glass-sheen { background: hsl(var(--card)); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-thin, .glass, .glass-thick {
+      background: hsl(var(--popover));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .glass-sheen { background: hsl(var(--card)); }
+  }
+  html[data-glass="off"] .glass-thin,
+  html[data-glass="off"] .glass,
+  html[data-glass="off"] .glass-thick {
+    background: hsl(var(--popover));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-glass="off"] .glass-sheen { background: hsl(var(--card)); }
+
+  /* Ambient gradient under the app so glass has something to refract.
+     Fixed, non-interactive, static. Mounted once in the app shell. */
+  .app-ambient {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 50% at 15% 0%, hsl(var(--primary) / 0.05), transparent 70%),
+      radial-gradient(50% 45% at 100% 30%, hsl(var(--accent) / 0.04), transparent 70%),
+      radial-gradient(60% 50% at 40% 100%, hsl(var(--primary) / 0.04), transparent 70%);
+  }
+  .dark .app-ambient {
+    background:
+      radial-gradient(60% 50% at 15% 0%, hsl(var(--primary) / 0.08), transparent 70%),
+      radial-gradient(50% 45% at 100% 30%, hsl(var(--accent) / 0.06), transparent 70%),
+      radial-gradient(60% 50% at 40% 100%, hsl(var(--primary) / 0.06), transparent 70%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) .app-ambient {
+      background:
+        radial-gradient(60% 50% at 15% 0%, hsl(var(--primary) / 0.08), transparent 70%),
+        radial-gradient(50% 45% at 100% 30%, hsl(var(--accent) / 0.06), transparent 70%),
+        radial-gradient(60% 50% at 40% 100%, hsl(var(--primary) / 0.06), transparent 70%);
+    }
   }
 
   .surface-soft {
@@ -1040,6 +1121,38 @@
   }
 }
 
+
+/* ── Toast capsule + task-done feel ─────────────────────────────────────
+   Keyframes only; usage lives in ui/toast.tsx and PlanView TodoItem. */
+@keyframes eol-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes eol-toast-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes eol-check-pop {
+  0% { transform: scale(0.85); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes eol-strike-draw {
+  from { background-size: 0% 1.5px; }
+  to { background-size: 100% 1.5px; }
+}
+.eol-check-pop { animation: eol-check-pop 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.eol-strike-draw {
+  text-decoration: none !important;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 58%;
+  background-size: 100% 1.5px;
+  animation: eol-strike-draw 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eol-check-pop, .eol-strike-draw { animation: none; }
+}
 
 /* Frosted nav drawer: opaque, no blur for people who reduce transparency. */
 @media (prefers-reduced-transparency: reduce) {

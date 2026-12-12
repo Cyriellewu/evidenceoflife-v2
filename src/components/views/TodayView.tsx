@@ -76,6 +76,7 @@ import { TodayModeToggle } from '@/components/TodayModeToggle';
 import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
 import { PlanDrift } from '@/components/today/PlanDrift';
 import { StorageImage } from "@/components/StorageImage";
+import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 
 type TimeBreakdownRange = 'today' | 'week' | 'month';
 
@@ -1363,19 +1364,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         )}
           {/* Photo previews */}
           {selectedPhotos.length > 0 && (
-            <div className="flex gap-2 px-2.5 pt-2.5 overflow-x-auto">
-              {selectedPhotos.map((photo, i) => (
-                <div key={i} className="relative flex-shrink-0">
-                  <StorageImage src={photo} alt="" className="w-14 h-14 object-cover rounded-lg" />
-                  <button
-                    onClick={() => removePhoto(i)}
-                    className="absolute -top-1 -right-1 w-5 h-5 bg-foreground text-background rounded-full flex items-center justify-center"
-                  >
-                    <X size={12} />
-                  </button>
-                </div>
-              ))}
-            </div>
+            <SortablePhotoStrip
+              photos={selectedPhotos}
+              onReorder={setSelectedPhotos}
+              onRemove={removePhoto}
+              className="px-2.5 pt-2.5"
+            />
           )}
 
           {(selectedLinks.length > 0 || isResolvingLink) && (
@@ -2298,14 +2292,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       <div className="space-y-2">
                                         {/* Same strip size as the view card's photo row. */}
                                         {editPhotos.length > 0 && (
-                                          <div className="flex gap-2 overflow-x-auto">
-                                            {editPhotos.map((photo, pi) => (
-                                              <div key={pi} className="relative flex-shrink-0">
-                                                <StorageImage src={photo} alt="" className="h-[132px] w-[108px] rounded-xl object-cover sm:h-[148px] sm:w-[120px]" />
-                                                <button type="button" onClick={() => removeEditPhoto(pi)} aria-label={lang === 'zh' ? '移除照片' : 'Remove photo'} className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background"><X size={12} /></button>
-                                              </div>
-                                            ))}
-                                          </div>
+                                          <SortablePhotoStrip photos={editPhotos} onReorder={setEditPhotos} onRemove={removeEditPhoto} size="lg" />
                                         )}
                                         <div className="flex flex-wrap items-center gap-2">
                                           {editTimeStart !== null && (
