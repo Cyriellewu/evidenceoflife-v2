@@ -204,7 +204,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
   const prevDateStr = format(subDays(selectedDate, 1), 'yyyy-MM-dd');
   const {
-    todos, pastDayOpenTodos, stepsByParent, updateTodo: updateTodoBase, addTodo, deleteTodo, restoreTodo, toggleRecurring,
+    todos, pastDayOpenTodos, stepsByParent, updateTodo: updateTodoBase, stopTimerGuarded: stopTimerGuardedBase, addTodo, deleteTodo, restoreTodo, toggleRecurring,
     addStep, toggleStep, deleteStep, startStepTimer, stopStepTimer, updateStepPlanTime, updateStepTitle, updateStepLink,
     refetch: refetchTodos,
   } = useTodos(selectedDateStr);
@@ -217,6 +217,11 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     patchPrevDayTodo(id, updates);
     return saved;
   }, [updateTodoBase, patchPrevDayTodo]);
+  const stopTimerGuarded = useCallback(async (id: string, snapStart: string, patch: Partial<Todo>) => {
+    const result = await stopTimerGuardedBase(id, snapStart, patch);
+    if (result === 'applied') patchPrevDayTodo(id, patch);
+    return result;
+  }, [stopTimerGuardedBase, patchPrevDayTodo]);
   const { events: importedEvents, updateEvent: updateImportedEvent } = useImportedEvents();
   const { profile } = useProfile();
   const { addDue, dues } = useDues();
@@ -464,6 +469,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     timer_ended_at?: string | null;
     timer_seconds?: number | null;
     date?: string;
+    /** deterministic id (focus-session moments) so a retry hits one row */
+    id?: string;
   }) => {
     const newMoment = await addMoment({
       date: selectedDateStr,
@@ -481,6 +488,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     isDemo,
     userId: user?.id,
     updateTodo,
+    stopTimerGuarded,
     addMoment: handleAddMoment,
     onSaveFailed: () => toast.error(lang === 'zh'
       ? '这段计时没有完全保存，请检查网络后再看一下'
@@ -661,6 +669,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 toggleRecurring={toggleRecurring}
                 addTodo={addTodo}
                 updateTodo={updateTodo}
+                stopTimerGuarded={stopTimerGuarded}
                 deleteTodo={deleteTodo}
                 restoreTodo={restoreTodo}
                 addStep={addStep}
@@ -770,7 +779,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             onComplete={async (workingSec, progress) => {
               setGlobalFocusId(null);
               const r = await stopFocus('complete', focusTodo, { workingSec, progress });
-              if (workingSec > 0) {
+              if (workingSec > 0 && !r.stale) {
                 setFocusRecap({ momentId: r.momentId, title: focusTodo.title, workingSec, completed: r.completed });
               }
             }}
@@ -778,7 +787,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               // Close immediately — don't wait for the DB round-trip
               setGlobalFocusId(null);
               const r = await stopFocus('save_continue', focusTodo, { workingSec, progress });
-              if (workingSec > 0) {
+              if (workingSec > 0 && !r.stale) {
                 setFocusRecap({ momentId: r.momentId, title: focusTodo.title, workingSec, completed: false });
               }
             }}

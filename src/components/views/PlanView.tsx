@@ -61,6 +61,7 @@ import { FirstRunChecklist } from '@/components/FirstRunChecklist';
 import type { FirstRunSteps } from '@/lib/firstRun';
 import { trackEvent } from '@/lib/analytics';
 import { useFocusTimer } from '@/hooks/useFocusTimer';
+import type { GuardedStopResult } from '@/lib/guardedTimerWrite';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
 import { createTodoDoneUndoSnapshot, restoreTodoDoneFromUndo } from '@/lib/todoDoneUndo';
 import {
@@ -1400,6 +1401,7 @@ export function PlanView({
   toggleRecurring,
   addTodo: addTodoProp,
   updateTodo: updateTodoProp,
+  stopTimerGuarded: stopTimerGuardedProp,
   deleteTodo: deleteTodoProp,
   restoreTodo,
   addStep: rawAddStep,
@@ -1435,6 +1437,8 @@ export function PlanView({
   toggleRecurring: TodosApi['toggleRecurring'];
   addTodo: TodosApi['addTodo'];
   updateTodo: (id: string, updates: Partial<Todo>) => void | Promise<void | boolean>;
+  /** conditional stop write (same session only); falls back to updateTodo when absent */
+  stopTimerGuarded?: (id: string, snapStart: string, patch: Partial<Todo>) => Promise<GuardedStopResult>;
   deleteTodo: TodosApi['deleteTodo'];
   restoreTodo: TodosApi['restoreTodo'];
   addStep: TodosApi['addStep'];
@@ -1507,11 +1511,19 @@ export function PlanView({
     if (!isDemo) onTodosChanged?.();
   }, [updateTodoProp, onTodosChanged, isDemo]);
 
+  const stopTimerGuarded = useCallback(async (id: string, snapStart: string, patch: Partial<Todo>) => {
+    if (!stopTimerGuardedProp) return 'applied' as const;
+    const result = await stopTimerGuardedProp(id, snapStart, patch);
+    if (!isDemo && result === 'applied') onTodosChanged?.();
+    return result;
+  }, [stopTimerGuardedProp, onTodosChanged, isDemo]);
+
   const { stop: stopFocus } = useFocusTimer({
     viewedDate: todayStr,
     isDemo,
     userId: user?.id,
     updateTodo,
+    stopTimerGuarded: stopTimerGuardedProp ? stopTimerGuarded : undefined,
     addMoment: async (draft) => (await onAddMoment?.(draft)) as { id: string } | null | undefined,
     onSaveFailed: () => toast.error(lang === 'zh'
       ? '这段计时没有完全保存，请检查网络后再看一下'

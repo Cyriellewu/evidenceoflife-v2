@@ -18,6 +18,7 @@ import {
 } from '@/lib/recurringTodos';
 import { type DueLink, parseDueLinks, serializeDueLinks } from '@/lib/dueLinks';
 import { stableWriteUuid } from '@/lib/writeSafety';
+import { guardedTimerWrite, type GuardedStopResult } from '@/lib/guardedTimerWrite';
 
 export interface Todo {
   id: string;
@@ -720,6 +721,27 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     return !error;
   }, [isDemo, targetDate, user?.id]);
 
+  /**
+   * Stop or complete a running timer only if the row is still the session this
+   * tab saw (same timer_started_at, not ended). On 'stale' (another tab, device
+   * or the Claude connector already stopped or restarted it) nothing is written
+   * and the todos are refetched silently. Demo mode never touches supabase.
+   */
+  const stopTimerGuarded = useCallback(async (id: string, snapStart: string, patch: Partial<Todo>): Promise<GuardedStopResult> => {
+    const applyLocal = () => {
+      setTodos(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t));
+      setPastDayOpenTodos(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t).filter(t => !t.is_completed));
+    };
+    if (isDemo) {
+      applyLocal();
+      return 'applied';
+    }
+    const result = await guardedTimerWrite(supabase, id, snapStart, patch as Record<string, unknown>);
+    if (result === 'applied') applyLocal();
+    else if (result === 'stale') void fetchTodos();
+    return result;
+  }, [isDemo, fetchTodos]);
+
   const deleteTodo = useCallback(async (id: string) => {
     if (isDemo) {
       setTodos(prev => prev.filter(t => t.id !== id));
@@ -1048,5 +1070,5 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
   }, [user, isDemo, todos, pastDayOpenTodos]);
 
 
-  return { todos, pastDayOpenTodos, loading, stepsByParent, addTodo, updateTodo, deleteTodo, restoreTodo, toggleComplete, addStep, toggleStep, deleteStep, updateStepPlanTime, updateStepTitle, updateStepLink, startStepTimer, stopStepTimer, toggleRecurring, refetch: fetchTodos };
+  return { todos, pastDayOpenTodos, loading, stepsByParent, addTodo, updateTodo, stopTimerGuarded, deleteTodo, restoreTodo, toggleComplete, addStep, toggleStep, deleteStep, updateStepPlanTime, updateStepTitle, updateStepLink, startStepTimer, stopStepTimer, toggleRecurring, refetch: fetchTodos };
 }
