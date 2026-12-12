@@ -127,8 +127,24 @@ Deno.serve(async (req) => {
 
     if (action === "list") {
       // List events for a specific date
-      const timeMin = `${date}T00:00:00Z`;
-      const timeMax = `${date}T23:59:59Z`;
+      // Prefer client-supplied local-day bounds (so evening events for users
+      // away from UTC land on the right day). Fall back to UTC day bounds when
+      // missing, unparseable, inverted, or spanning more than 48h.
+      let timeMin = `${date}T00:00:00Z`;
+      let timeMax = `${date}T23:59:59Z`;
+      if (typeof body.timeMin === "string" && typeof body.timeMax === "string") {
+        const minMs = Date.parse(body.timeMin);
+        const maxMs = Date.parse(body.timeMax);
+        if (
+          Number.isFinite(minMs) &&
+          Number.isFinite(maxMs) &&
+          maxMs > minMs &&
+          maxMs - minMs <= 48 * 60 * 60 * 1000
+        ) {
+          timeMin = new Date(minMs).toISOString();
+          timeMax = new Date(maxMs).toISOString();
+        }
+      }
       const params = new URLSearchParams({
         timeMin,
         timeMax,
