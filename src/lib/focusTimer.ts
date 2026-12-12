@@ -98,11 +98,24 @@ export function timelineDropPatch(o: {
   return { plan_started_at: o.startISO, plan_ended_at: o.endISO };
 }
 
+/**
+ * The pause that applies to the session starting at `startMs`. A pause that
+ * began BEFORE the session started belongs to an earlier session (the timer was
+ * stopped and restarted elsewhere, e.g. by the Claude connector, leaving this
+ * device's stored pause behind), so it is ignored. A pause at exactly the start
+ * still counts.
+ */
+export function livePausedAt(pause: PauseState | undefined, startMs: number): number | null {
+  const at = pause?.pausedAt;
+  return at != null && at >= startMs ? at : null;
+}
+
 /** Seconds of real work in the current session (pauses excluded, never negative). */
 export function sessionElapsedSec(startISO: string | null | undefined, pause: PauseState | undefined, now: number): number {
   const start = toMs(startISO);
   if (start == null) return 0;
-  const ongoingPause = pause?.pausedAt != null ? Math.max(0, now - pause.pausedAt) : 0;
+  const pausedAt = livePausedAt(pause, start);
+  const ongoingPause = pausedAt != null ? Math.max(0, now - pausedAt) : 0;
   const paused = Math.max(0, pause?.totalPausedMs ?? 0) + ongoingPause;
   return Math.max(0, Math.floor((now - start - paused) / 1000));
 }
@@ -145,11 +158,12 @@ export function planAutoStop(
   if (!isTimerRunning(t, now)) return null;
   const start = toMs(t.timer_started_at)!;
   const capMs = capHours * 3600 * 1000;
-  const longBreak = pause?.pausedAt != null && now - pause.pausedAt >= breakMinutes * 60_000;
+  const pausedAt = livePausedAt(pause, start);
+  const longBreak = pausedAt != null && now - pausedAt >= breakMinutes * 60_000;
   if (now - start < capMs && !longBreak) return null;
 
   const finishedPauses = Math.max(0, pause?.totalPausedMs ?? 0);
-  const lastWork = pause?.pausedAt != null ? Math.min(pause.pausedAt, now) : now;
+  const lastWork = pausedAt != null ? Math.min(pausedAt, now) : now;
   const workedMs = Math.max(0, lastWork - start - finishedPauses);
   const cappedWorkMs = Math.min(workedMs, capMs);
   const endMs = Math.min(lastWork, start + finishedPauses + cappedWorkMs);

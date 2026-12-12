@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { fetchAllMoments, isMissingMomentLinksColumn, uploadPhotos } from '@/hooks/moments/data';
 import { hasTrackedFirstAction, markFirstActionTracked, trackEvent } from '@/lib/analytics';
 import { markCoreLoopSignal } from '@/lib/coreLoop';
+import { isUniqueViolation } from '@/lib/writeSafety';
 import dailyPaintingImage from '@/assets/daily-painting.jpg';
 import monetPaintingImage from '@/assets/monet-impression-sunrise.jpg';
 import footprintLogoImage from '@/assets/footprint-logo.png';
@@ -213,7 +214,7 @@ export function useMoments() {
   }, [user, isDemo, authReady]);
 
 
-  const addMoment = useCallback(async (moment: Omit<Moment, 'id' | 'createdAt'>) => {
+  const addMoment = useCallback(async (moment: Omit<Moment, 'id' | 'createdAt'> & { id?: string }) => {
     if (!user) return;
     // One focus session = one moment (see src/lib/focusTimer.ts). Several stop
     // paths can log the same session, so reuse the saved one.
@@ -259,6 +260,9 @@ export function useMoments() {
       }
     }
     const baseInsert = {
+      // Caller-supplied deterministic id (focus-session moments): a retry or a
+      // second writer hits the same row instead of adding a duplicate.
+      ...(moment.id ? { id: moment.id } : {}),
       user_id: user.id,
       date: moment.date,
       text: moment.text || null,
@@ -295,6 +299,21 @@ export function useMoments() {
         .single());
     }
 
+    if (error && moment.id && isUniqueViolation(error)) {
+      // Already written (this session was logged by another tab or the connector).
+      const known = momentsRef.current.find(m => m.id === moment.id);
+      if (known) return known;
+      const stored: Moment = {
+        id: moment.id, date: moment.date, text: moment.text, emoji: moment.emoji,
+        photos: [], links: [], tags: moment.tags || [], isSpecial: false,
+        createdAt: new Date().toISOString(),
+        timer_started_at: moment.timer_started_at || null,
+        timer_ended_at: moment.timer_ended_at || null,
+        timer_seconds: moment.timer_seconds ?? 0,
+      };
+      setMoments(prev => (prev.some(m => m.id === stored.id) ? prev : [stored, ...prev]));
+      return stored;
+    }
     if (error) { console.error('Failed to add moment:', error); toast.error('Failed to save moment'); return; }
     const row = data as {
       id: string; date: string; text: string | null; emoji: string | null;
