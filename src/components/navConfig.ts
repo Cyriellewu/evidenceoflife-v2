@@ -1,6 +1,15 @@
 import { Calendar, Clock3, Library, MapPin, Pin } from 'lucide-react';
 import type { TabType } from '@/types';
 
+// Icon tint per section (nav-tint-* classes in index.css set --nav-tint).
+export const NAV_TINT: Record<string, string> = {
+  today: 'nav-tint-peach',
+  calendar: 'nav-tint-sage',
+  map: 'nav-tint-dusty',
+  notes: 'nav-tint-lavender',
+  dues: 'nav-tint-cream',
+};
+
 export type SheetKey = 'notes' | 'dues' | 'habits' | 'links';
 
 // Maps a sheet-opener tab id to the Index activeSheet keys it covers. Notes +
