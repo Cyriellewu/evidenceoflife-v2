@@ -303,7 +303,7 @@ async function photonReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
   };
 }
 
-async function edgeSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
+export async function edgeSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
   const body: Record<string, unknown> = {
     type: 'search',
     q: opts.q,

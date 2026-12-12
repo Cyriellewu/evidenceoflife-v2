@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { isUniqueViolation, stableWriteUuid } from '@/lib/writeSafety';
+import { SNAP_METERS, metersBetween } from '@/lib/capturePlace';
 
 export interface City {
   id: string;
@@ -37,6 +38,18 @@ export interface PlaceWithVisits extends Place {
 export interface CityWithPlaces extends City {
   places: PlaceWithVisits[];
   totalVisits: number;
+}
+
+/**
+ * Coordinates to store when a same-named place is saved again. A re-save from
+ * elsewhere (typed name at a different spot) must not drag the pin across town,
+ * so only a nudge within SNAP_METERS (an address correction) moves it.
+ */
+export function resolvePlaceCoords(
+  old: { lat: number; lng: number },
+  next: { lat: number; lng: number },
+): { lat: number; lng: number } {
+  return metersBetween(old, next) <= SNAP_METERS ? next : { lat: old.lat, lng: old.lng };
 }
 
 function sameName(a: string, b: string): boolean {
@@ -147,11 +160,12 @@ export function usePlaces() {
     const existing = city?.places.find(p => sameName(p.name, name));
     if (existing) {
       // If the user corrected the address, keep the place row aligned so map pins move.
-      const moved = Math.abs(existing.lat - lat) > 0.00001 || Math.abs(existing.lng - lng) > 0.00001;
+      const kept = resolvePlaceCoords(existing, { lat, lng });
+      const moved = Math.abs(existing.lat - kept.lat) > 0.00001 || Math.abs(existing.lng - kept.lng) > 0.00001;
       if (moved || existing.category !== category || existing.name !== name) {
         await supabase
           .from('places')
-          .update({ name, category, lat, lng })
+          .update({ name, category, lat: kept.lat, lng: kept.lng })
           .eq('id', existing.id)
           .eq('user_id', user.id);
       }
@@ -165,11 +179,12 @@ export function usePlaces() {
       .eq('city_id', cityId);
     const existingFromDb = ((existingRows || []) as Pick<Place, 'id' | 'name' | 'lat' | 'lng' | 'category'>[]).find(p => sameName(p.name, name));
     if (existingFromDb) {
-      const moved = Math.abs(existingFromDb.lat - lat) > 0.00001 || Math.abs(existingFromDb.lng - lng) > 0.00001;
+      const kept = resolvePlaceCoords(existingFromDb, { lat, lng });
+      const moved = Math.abs(existingFromDb.lat - kept.lat) > 0.00001 || Math.abs(existingFromDb.lng - kept.lng) > 0.00001;
       if (moved || existingFromDb.category !== category || existingFromDb.name !== name) {
         await supabase
           .from('places')
-          .update({ name, category, lat, lng })
+          .update({ name, category, lat: kept.lat, lng: kept.lng })
           .eq('id', existingFromDb.id)
           .eq('user_id', user.id);
       }
