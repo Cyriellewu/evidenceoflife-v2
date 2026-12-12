@@ -1856,16 +1856,11 @@ export function PlanView({
         mood?: (typeof CAPTURE_MOODS)[number] | null;
         photos?: string[];
         links?: MomentLinkPreview[];
-        location?: { name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' } | null;
       };
       setCaptureDraft(parsed.draft || '');
       setCaptureMood(parsed.mood || null);
       setCapturePhotos(Array.isArray(parsed.photos) ? parsed.photos : []);
       setCaptureLinks(Array.isArray(parsed.links) ? parsed.links : []);
-      setCaptureLocation(parsed.location || null);
-      // A location restored from a saved draft is a USER choice, not auto-filled —
-      // it should look like a normal chip, not the muted "auto" variant.
-      if (parsed.location) setCaptureLocationAutoFilled(false);
     } catch {
       localStorage.removeItem(captureDraftStorageKey);
     }
@@ -1912,8 +1907,7 @@ export function PlanView({
       captureDraft.trim() ||
       captureMood ||
       capturePhotos.length > 0 ||
-      captureLinks.length > 0 ||
-      captureLocation
+      captureLinks.length > 0
     );
     if (!hasDraft) {
       localStorage.removeItem(captureDraftStorageKey);
@@ -1926,10 +1920,11 @@ export function PlanView({
         mood: captureMood,
         photos: capturePhotos,
         links: captureLinks,
-        location: captureLocation,
+        // No location: coordinates don't belong in plain localStorage, and the
+        // sheet re-detects the place when it reopens.
       })
     );
-  }, [captureDraft, captureDraftStorageKey, captureLocation, captureMood, capturePhotos, captureLinks]);
+  }, [captureDraft, captureDraftStorageKey, captureMood, capturePhotos, captureLinks]);
   void pauseStateVersion;
 
   const getElapsed = (todo: Todo) => {
