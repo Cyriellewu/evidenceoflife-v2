@@ -1,0 +1,455 @@
+{
+  "_generated_by": "planStop/buildSessionMomentDraft in src/lib/focusTimer.ts run under TZ=America/New_York; sessionSec/endISO are hand-specified rules (wall clock, 8h cap)",
+  "cases": [
+    {
+      "name": "save_continue same day",
+      "tz": "America/New_York",
+      "nowISO": "2026-06-10T18:00:00.000Z",
+      "complete": false,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": null,
+        "plan_ended_at": null,
+        "timer_started_at": "2026-06-10T15:00:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": "2026-06-10T16:30:00.000Z",
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 5400,
+        "endISO": "2026-06-10T16:30:00.000Z",
+        "todoPatch": {
+          "timer_started_at": null,
+          "timer_ended_at": "2026-06-10T16:30:00.000Z",
+          "timer_seconds": 5400,
+          "progress": 20,
+          "is_completed": false
+        },
+        "momentDraft": {
+          "date": "2026-06-10",
+          "text": "Write report",
+          "tags": [
+            "focus-session",
+            "todo-session:11111111-1111-4111-8111-111111111111"
+          ],
+          "timer_started_at": "2026-06-10T15:00:00.000Z",
+          "timer_ended_at": "2026-06-10T16:30:00.000Z",
+          "timer_seconds": 5400
+        },
+        "parentPatch": null
+      }
+    },
+    {
+      "name": "complete same day, no plan",
+      "tz": "America/New_York",
+      "nowISO": "2026-06-10T18:00:00.000Z",
+      "complete": true,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": null,
+        "plan_ended_at": null,
+        "timer_started_at": "2026-06-10T15:00:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": "2026-06-10T16:00:00.000Z",
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 3600,
+        "endISO": "2026-06-10T16:00:00.000Z",
+        "todoPatch": {
+          "timer_started_at": "2026-06-10T15:00:00.000Z",
+          "timer_ended_at": "2026-06-10T16:00:00.000Z",
+          "timer_seconds": 3600,
+          "is_completed": true,
+          "progress": 100
+        },
+        "momentDraft": null,
+        "parentPatch": null
+      }
+    },
+    {
+      "name": "complete inherits plan range and banks earlier seconds",
+      "tz": "America/New_York",
+      "nowISO": "2026-06-10T18:00:00.000Z",
+      "complete": true,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "📚 Study",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": "2026-06-10T15:00:00.000Z",
+        "plan_ended_at": "2026-06-10T16:00:00.000Z",
+        "timer_started_at": "2026-06-10T15:05:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": "2026-06-10T16:00:00.000Z",
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 3300,
+        "endISO": "2026-06-10T16:00:00.000Z",
+        "todoPatch": {
+          "timer_started_at": "2026-06-10T15:00:00.000Z",
+          "timer_ended_at": "2026-06-10T16:00:00.000Z",
+          "timer_seconds": 3300,
+          "is_completed": true,
+          "progress": 100
+        },
+        "momentDraft": null,
+        "parentPatch": null
+      }
+    },
+    {
+      "name": "save_continue with plan and tags",
+      "tz": "America/New_York",
+      "nowISO": "2026-06-10T18:00:00.000Z",
+      "complete": false,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [
+          "work"
+        ],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": "2026-06-10T15:00:00.000Z",
+        "plan_ended_at": "2026-06-10T16:00:00.000Z",
+        "timer_started_at": "2026-06-10T15:00:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 600
+      },
+      "endedAt": "2026-06-10T15:40:00.000Z",
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 2400,
+        "endISO": "2026-06-10T15:40:00.000Z",
+        "todoPatch": {
+          "timer_started_at": null,
+          "timer_ended_at": "2026-06-10T15:40:00.000Z",
+          "timer_seconds": 3000,
+          "progress": 20,
+          "is_completed": false
+        },
+        "momentDraft": {
+          "date": "2026-06-10",
+          "text": "Write report",
+          "tags": [
+            "focus-session",
+            "todo-session:11111111-1111-4111-8111-111111111111",
+            "work"
+          ],
+          "timer_started_at": "2026-06-10T15:00:00.000Z",
+          "timer_ended_at": "2026-06-10T15:40:00.000Z",
+          "timer_seconds": 2400
+        },
+        "parentPatch": null
+      }
+    },
+    {
+      "name": "minutes_worked shorter than elapsed",
+      "tz": "America/New_York",
+      "nowISO": "2026-06-10T18:00:00.000Z",
+      "complete": false,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": null,
+        "plan_ended_at": null,
+        "timer_started_at": "2026-06-10T15:00:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": null,
+      "minutesWorked": 45,
+      "expected": {
+        "sessionSec": 2700,
+        "endISO": "2026-06-10T18:00:00.000Z",
+        "todoPatch": {
+          "timer_started_at": null,
+          "timer_ended_at": "2026-06-10T18:00:00.000Z",
+          "timer_seconds": 2700,
+          "progress": 20,
+          "is_completed": false
+        },
+        "momentDraft": {
+          "date": "2026-06-10",
+          "text": "Write report",
+          "tags": [
+            "focus-session",
+            "todo-session:11111111-1111-4111-8111-111111111111"
+          ],
+          "timer_started_at": "2026-06-10T15:00:00.000Z",
+          "timer_ended_at": "2026-06-10T18:00:00.000Z",
+          "timer_seconds": 2700
+        },
+        "parentPatch": null
+      }
+    },
+    {
+      "name": "complete with parent due",
+      "tz": "America/New_York",
+      "nowISO": "2026-06-10T18:00:00.000Z",
+      "complete": true,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": "22222222-2222-4222-8222-222222222222",
+        "plan_started_at": null,
+        "plan_ended_at": null,
+        "timer_started_at": "2026-06-10T15:00:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": "2026-06-10T15:30:00.000Z",
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 1800,
+        "endISO": "2026-06-10T15:30:00.000Z",
+        "todoPatch": {
+          "timer_started_at": "2026-06-10T15:00:00.000Z",
+          "timer_ended_at": "2026-06-10T15:30:00.000Z",
+          "timer_seconds": 1800,
+          "is_completed": true,
+          "progress": 100
+        },
+        "momentDraft": null,
+        "parentPatch": {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "progress": 100,
+          "is_completed": true
+        }
+      }
+    },
+    {
+      "name": "complete across midnight detaches to a moment on the start day",
+      "tz": "America/New_York",
+      "nowISO": "2026-06-10T05:00:00.000Z",
+      "complete": true,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": null,
+        "plan_ended_at": null,
+        "timer_started_at": "2026-06-10T03:30:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": "2026-06-10T04:40:00.000Z",
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 4200,
+        "endISO": "2026-06-10T04:40:00.000Z",
+        "todoPatch": {
+          "timer_started_at": null,
+          "timer_ended_at": null,
+          "timer_seconds": 4200,
+          "is_completed": true,
+          "progress": 100
+        },
+        "momentDraft": {
+          "date": "2026-06-09",
+          "text": "Write report",
+          "tags": [
+            "focus-session",
+            "todo-session:11111111-1111-4111-8111-111111111111"
+          ],
+          "timer_started_at": "2026-06-10T03:30:00.000Z",
+          "timer_ended_at": "2026-06-10T04:40:00.000Z",
+          "timer_seconds": 4200
+        },
+        "parentPatch": null
+      }
+    },
+    {
+      "name": "spring forward 2026-03-08 same local day",
+      "tz": "America/New_York",
+      "nowISO": "2026-03-08T09:00:00.000Z",
+      "complete": false,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": null,
+        "plan_ended_at": null,
+        "timer_started_at": "2026-03-08T06:30:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": "2026-03-08T07:30:00.000Z",
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 3600,
+        "endISO": "2026-03-08T07:30:00.000Z",
+        "todoPatch": {
+          "timer_started_at": null,
+          "timer_ended_at": "2026-03-08T07:30:00.000Z",
+          "timer_seconds": 3600,
+          "progress": 20,
+          "is_completed": false
+        },
+        "momentDraft": {
+          "date": "2026-03-08",
+          "text": "Write report",
+          "tags": [
+            "focus-session",
+            "todo-session:11111111-1111-4111-8111-111111111111"
+          ],
+          "timer_started_at": "2026-03-08T06:30:00.000Z",
+          "timer_ended_at": "2026-03-08T07:30:00.000Z",
+          "timer_seconds": 3600
+        },
+        "parentPatch": null
+      }
+    },
+    {
+      "name": "fall back 2026-11-01 across midnight",
+      "tz": "America/New_York",
+      "nowISO": "2026-11-01T08:00:00.000Z",
+      "complete": true,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": null,
+        "plan_ended_at": null,
+        "timer_started_at": "2026-11-01T03:30:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": "2026-11-01T05:30:00.000Z",
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 7200,
+        "endISO": "2026-11-01T05:30:00.000Z",
+        "todoPatch": {
+          "timer_started_at": null,
+          "timer_ended_at": null,
+          "timer_seconds": 7200,
+          "is_completed": true,
+          "progress": 100
+        },
+        "momentDraft": {
+          "date": "2026-10-31",
+          "text": "Write report",
+          "tags": [
+            "focus-session",
+            "todo-session:11111111-1111-4111-8111-111111111111"
+          ],
+          "timer_started_at": "2026-11-01T03:30:00.000Z",
+          "timer_ended_at": "2026-11-01T05:30:00.000Z",
+          "timer_seconds": 7200
+        },
+        "parentPatch": null
+      }
+    },
+    {
+      "name": "fall back 2026-11-01 repeated hour stays on one day",
+      "tz": "America/New_York",
+      "nowISO": "2026-11-01T09:00:00.000Z",
+      "complete": false,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": null,
+        "plan_ended_at": null,
+        "timer_started_at": "2026-11-01T05:30:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": "2026-11-01T06:30:00.000Z",
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 3600,
+        "endISO": "2026-11-01T06:30:00.000Z",
+        "todoPatch": {
+          "timer_started_at": null,
+          "timer_ended_at": "2026-11-01T06:30:00.000Z",
+          "timer_seconds": 3600,
+          "progress": 20,
+          "is_completed": false
+        },
+        "momentDraft": {
+          "date": "2026-11-01",
+          "text": "Write report",
+          "tags": [
+            "focus-session",
+            "todo-session:11111111-1111-4111-8111-111111111111"
+          ],
+          "timer_started_at": "2026-11-01T05:30:00.000Z",
+          "timer_ended_at": "2026-11-01T06:30:00.000Z",
+          "timer_seconds": 3600
+        },
+        "parentPatch": null
+      }
+    },
+    {
+      "name": "forgotten timer capped at 8 hours",
+      "tz": "America/New_York",
+      "nowISO": "2026-06-10T22:00:00.000Z",
+      "complete": false,
+      "todo": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Write report",
+        "tags": [],
+        "progress": 20,
+        "parent_due_id": null,
+        "plan_started_at": null,
+        "plan_ended_at": null,
+        "timer_started_at": "2026-06-10T12:00:00.000Z",
+        "timer_ended_at": null,
+        "timer_seconds": 0
+      },
+      "endedAt": null,
+      "minutesWorked": null,
+      "expected": {
+        "sessionSec": 28800,
+        "endISO": "2026-06-10T20:00:00.000Z",
+        "todoPatch": {
+          "timer_started_at": null,
+          "timer_ended_at": "2026-06-10T20:00:00.000Z",
+          "timer_seconds": 28800,
+          "progress": 20,
+          "is_completed": false
+        },
+        "momentDraft": {
+          "date": "2026-06-10",
+          "text": "Write report",
+          "tags": [
+            "focus-session",
+            "todo-session:11111111-1111-4111-8111-111111111111"
+          ],
+          "timer_started_at": "2026-06-10T12:00:00.000Z",
+          "timer_ended_at": "2026-06-10T20:00:00.000Z",
+          "timer_seconds": 28800
+        },
+        "parentPatch": null
+      }
+    }
+  ]
+}

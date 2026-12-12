@@ -33,3 +33,8 @@ verify_jwt = false
 # widget calls carry x-widget-token, checked against hashed keys in the function.
 [functions.widget-api]
 verify_jwt = false
+
+# Claude connector (MCP over Streamable HTTP): callers send
+# Authorization: Bearer eolm_... checked against hashed keys in the function.
+[functions.eol-mcp]
+verify_jwt = false
