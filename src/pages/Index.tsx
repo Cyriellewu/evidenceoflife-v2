@@ -36,6 +36,8 @@ import { isTodoTimerRunning as isActivelyRunningTodo } from '@/lib/focusTimer';
 import { onPauseChange, pauseStates as sharedPauseStates } from '@/lib/pauseStore';
 import { usePrevDayTodos } from '@/hooks/usePrevDayTodos';
 import { useImportedEvents } from '@/hooks/useImportedEvents';
+import { useGoogleCalendarEvents } from '@/hooks/useGoogleCalendarEvents';
+import { mergeGoogleWithImported } from '@/lib/googleCalendarTimeline';
 import { useProfile } from '@/hooks/useProfile';
 import { Moment, TabType, TodayMode } from '@/types';
 import { showUndoToast } from '@/lib/undoToast';
@@ -427,6 +429,12 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       return localDate === selectedDateStr;
     });
   }, [importedEvents, selectedDateStr]);
+  // Google Calendar events are read-only and only feed the Plan timeline.
+  const googleDayEvents = useGoogleCalendarEvents(selectedDateStr);
+  const planImportedEvents = useMemo(
+    () => mergeGoogleWithImported(dateImportedEvents, googleDayEvents),
+    [dateImportedEvents, googleDayEvents],
+  );
   const activeTimerTodos = useMemo(() => todos.filter(isActivelyRunningTodo), [todos]);
   const landingDemoFocusTodo = useMemo(() => {
     if (!landingDemoMode || forcedDemoStep !== 'focus') return null;
@@ -663,7 +671,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 updateStepPlanTime={updateStepPlanTime}
                 updateStepTitle={updateStepTitle}
                 updateStepLink={updateStepLink}
-                importedEvents={dateImportedEvents}
+                importedEvents={planImportedEvents}
                 prevDayTodos={prevDayTodos}
                 prevDayMoments={prevDayMoments}
                 onViewDues={openDues}
