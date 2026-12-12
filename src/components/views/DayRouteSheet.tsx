@@ -127,6 +127,8 @@ function useRouteMap(
 ) {
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
+  // Last view we fitted, so a resize can re-apply it.
+  const fitRef = useRef<L.LatLngBounds | null>(null);
 
   useEffect(() => {
     if (!mapEl.current || mapRef.current) return;
@@ -143,7 +145,18 @@ function useRouteMap(
     addBasemap(map);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
-    return () => { map.remove(); mapRef.current = null; layerRef.current = null; };
+    // Leaflet caches its container size. If the map mounted while hidden or
+    // mid-layout (sheet animating in, pane collapsed), tiles stay grey and the
+    // view never follows a day change; re-measure whenever the box resizes.
+    const el = mapEl.current;
+    const ro = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => {
+          map.invalidateSize({ animate: false });
+          if (fitRef.current) map.fitBounds(fitRef.current, { padding: [28, 28], maxZoom: 16, animate: false });
+        })
+      : null;
+    ro?.observe(el);
+    return () => { ro?.disconnect(); map.stop(); map.remove(); mapRef.current = null; layerRef.current = null; };
   }, [mapEl, interactive]);
 
   useEffect(() => {
@@ -151,8 +164,11 @@ function useRouteMap(
     const layer = layerRef.current;
     if (!map || !layer) return;
     layer.clearLayers();
+    map.stop(); // cancel a zoom/pan still animating from the previous day
+    map.invalidateSize({ animate: false });
     if (path.length === 0) {
-      if (fallbackCenter) map.setView(fallbackCenter, 13);
+      fitRef.current = null;
+      if (fallbackCenter) map.setView(fallbackCenter, 13, { animate: false });
       return;
     }
     const latlngs = path.map(p => L.latLng(p.lat, p.lng));
@@ -173,7 +189,8 @@ function useRouteMap(
       dot(latlngs[0]);
       if (latlngs.length > 1) dot(latlngs[latlngs.length - 1]);
     }
-    map.fitBounds(L.latLngBounds(latlngs), { padding: [28, 28], maxZoom: 16 });
+    fitRef.current = L.latLngBounds(latlngs);
+    map.fitBounds(fitRef.current, { padding: [28, 28], maxZoom: 16, animate: false });
   }, [path, stops, fallbackCenter]);
 }
 
