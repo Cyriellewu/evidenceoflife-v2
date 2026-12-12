@@ -7,6 +7,7 @@ import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
 import { Plus, Trash2, Timer, Circle, CheckCircle2, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, ListTodo, CalendarDays, NotebookPen, Camera, MapPin, List, LayoutGrid, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
+import { hapticTap, playDoneTick } from '@/lib/feedback';
 import { mergeCarriedTodos, presentCarryOnTimeline } from '@/lib/carryTodos';
 import { buildTodoOrderUpdates, compareTodoListOrder } from '@/lib/todoOrdering';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
@@ -367,6 +368,11 @@ function fmtSec(sec: number): string {
   return rh > 0 ? `${d}d${rh}h` : `${d}d`;
 }
 
+// Rows can remount when a completed task moves lists, so remember (briefly)
+// which ids were just checked off by the user and animate those on arrival.
+const recentlyChecked = new Map<string, number>();
+const wasJustChecked = (id: string) => Date.now() - (recentlyChecked.get(id) ?? 0) < 1500;
+
 function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen }: {
   todo: Todo; onToggle: () => void; onDelete: () => void; onFocus: () => void;
   onUpdateTitle: (title: string) => void; onUpdateTime: (startTime: string, endTime: string) => void;
@@ -392,6 +398,15 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const [isEditingTime, setIsEditingTime] = useState(false);
   const [editStart, setEditStart] = useState('');
   const [editEnd, setEditEnd] = useState('');
+  const [doneAnim, setDoneAnim] = useState(() => todo.is_completed && wasJustChecked(todo.id));
+  useEffect(() => {
+    if (todo.is_completed && wasJustChecked(todo.id)) {
+      setDoneAnim(true);
+      const t = setTimeout(() => setDoneAnim(false), 320);
+      return () => clearTimeout(t);
+    }
+    setDoneAnim(false);
+  }, [todo.is_completed, todo.id]);
   const [isExpanded, setIsExpanded] = useState(false);
   const [newStepTitle, setNewStepTitle] = useState('');
   const [showAddStepInput, setShowAddStepInput] = useState(false);
@@ -661,8 +676,18 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         setDaily(!isDaily);
       }}
     >
-      <button onClick={onToggleWithProgress} className="mt-0.5 flex-shrink-0 md:mt-0">
-        {todo.is_completed ? <CheckCircle2 size={18} className="text-primary/85" /> : <Circle size={18} className="text-muted-foreground/45" />}
+      <button
+        onClick={() => {
+          if (!todo.is_completed) {
+            recentlyChecked.set(todo.id, Date.now());
+            playDoneTick();
+            hapticTap();
+          }
+          onToggleWithProgress();
+        }}
+        className="mt-0.5 flex-shrink-0 md:mt-0"
+      >
+        {todo.is_completed ? <CheckCircle2 size={18} className={cn("text-primary/85", doneAnim && "eol-check-pop")} /> : <Circle size={18} className="text-muted-foreground/45" />}
       </button>
       {/* Phone: title owns the width; chips move to a second row so long titles
           are not truncated by date/Resume badges in the same flex line. */}
@@ -678,7 +703,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               className={cn(
                 "text-[15px] font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-[16px] md:truncate md:leading-tight",
                 todo.is_completed
-                  ? "text-muted-foreground line-through decoration-muted-foreground/40"
+                  ? cn("text-muted-foreground transition-colors duration-200", !doneAnim && "line-through decoration-muted-foreground/40")
                   : isDaily
                       ? "text-primary"
                     : isOngoing
@@ -699,7 +724,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 }, 240);
               }}
             >
-              {todo.title}
+              {doneAnim ? <span className="eol-strike-draw [box-decoration-break:clone]">{todo.title}</span> : todo.title}
             </p>
           </div>
         )}
