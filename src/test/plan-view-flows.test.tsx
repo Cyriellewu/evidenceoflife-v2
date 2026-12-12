@@ -1,0 +1,171 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useRef, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// PlanView (Tasks) with the real useTodos hook in demo mode, so adds, updates,
+// deletes and restores run the app's real state logic without a backend. The
+// action spies wrap the real functions, so we can assert what PlanView called.
+const { authValue } = vi.hoisted(() => ({
+  authValue: { user: { id: 'demo-user' }, isDemo: true, authReady: true },
+}));
+vi.mock('@/integrations/supabase/client', async () => {
+  const { createSupabaseMock } = await import('./helpers/supabaseMock');
+  const mock = createSupabaseMock();
+  return { supabase: { ...mock.supabase, storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: { message: 'offline' } }) }) } } };
+});
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => authValue }));
+// The timeline pane is covered separately; here we only need the Tasks pane.
+vi.mock('@/components/views/PlanTimelineView', () => ({ PlanTimelineView: () => <div data-testid="timeline-stub" /> }));
+
+import { PlanView } from '@/components/views/PlanView';
+import { useTodos } from '@/hooks/useTodos';
+import { LanguageProvider } from '@/hooks/useLanguage';
+import { Toaster } from '@/components/ui/toaster';
+
+const DATE = '2026-06-10';
+type Spies = Record<'addTodo' | 'updateTodo' | 'deleteTodo' | 'restoreTodo', ReturnType<typeof vi.fn>>;
+let spies: Spies;
+
+function Harness() {
+  const api = useTodos(DATE, { sideEffects: false });
+  const apiRef = useRef(api);
+  apiRef.current = api;
+  // Created once per render tree so call history survives re-renders.
+  const [stable] = useState(() => {
+    const wrap = <K extends keyof Spies>(key: K) =>
+      vi.fn((...args: unknown[]) => (apiRef.current[key] as (...a: unknown[]) => unknown)(...args));
+    return { addTodo: wrap('addTodo'), updateTodo: wrap('updateTodo'), deleteTodo: wrap('deleteTodo'), restoreTodo: wrap('restoreTodo') };
+  });
+  Object.assign(spies, stable);
+  return (
+    <>
+      <PlanView
+        date={DATE}
+        todos={api.todos}
+        pastDayOpenTodos={api.pastDayOpenTodos}
+        stepsByParent={api.stepsByParent}
+        toggleRecurring={api.toggleRecurring}
+        addTodo={spies.addTodo as unknown as typeof api.addTodo}
+        updateTodo={spies.updateTodo as unknown as typeof api.updateTodo}
+        deleteTodo={spies.deleteTodo as unknown as typeof api.deleteTodo}
+        restoreTodo={spies.restoreTodo as unknown as typeof api.restoreTodo}
+        addStep={api.addStep}
+        toggleStep={api.toggleStep}
+        deleteStep={api.deleteStep}
+        startStepTimer={api.startStepTimer}
+        stopStepTimer={api.stopStepTimer}
+        updateStepPlanTime={api.updateStepPlanTime}
+        updateStepTitle={api.updateStepTitle}
+        updateStepLink={api.updateStepLink}
+      />
+      <Toaster />
+    </>
+  );
+}
+
+function renderPlan() {
+  spies = {} as Spies;
+  render(<LanguageProvider><Harness /></LanguageProvider>);
+}
+
+/** The row's leading circle button (the task checkbox). */
+function checkboxFor(title: string) {
+  const row = screen.getByText(title).closest('[draggable]') as HTMLElement;
+  return within(row).getAllByRole('button')[0];
+}
+
+beforeEach(() => {
+  // jsdom has no layout: give the task column a real width so the docked composer renders.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+    { x: 0, y: 0, left: 0, top: 0, right: 600, bottom: 800, width: 600, height: 800, toJSON: () => ({}) } as DOMRect,
+  );
+  localStorage.setItem('app-language', 'en');
+  localStorage.setItem('plan-list-default', 'grouped');
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe('PlanView tasks', () => {
+  it('lists the day\'s tasks from the shared todos', async () => {
+    renderPlan();
+    expect(await screen.findByText('Draft project notes')).toBeInTheDocument();
+    // Finished tasks ("Morning reset", "Call home") are filed under the collapsed archive.
+    expect(screen.queryByText('Call home')).not.toBeInTheDocument();
+  });
+
+  it('adds a task into a time segment from the segment "+" row', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByTitle('Add to Morning'));
+    const input = await screen.findByRole('textbox', { name: 'Add to Morning' });
+    fireEvent.change(input, { target: { value: 'Stretch for ten minutes' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(spies.addTodo).toHaveBeenCalledTimes(1));
+    expect(spies.addTodo.mock.calls[0].slice(0, 2)).toEqual(['Stretch for ten minutes', 'morning']);
+    const added = await screen.findByText('Stretch for ten minutes');
+    expect(added).toBeInTheDocument();
+    // The new row sits under the Morning header, not Afternoon/Evening.
+    const morningHeader = screen.getByText('Morning');
+    const afternoonHeader = screen.getByText('Afternoon');
+    expect(morningHeader.compareDocumentPosition(added) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(added.compareDocumentPosition(afternoonHeader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('adds a task from the composer into the default segment', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const input = screen.getByPlaceholderText('Add a task...');
+    fireEvent.change(input, { target: { value: 'Water the plants' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(spies.addTodo).toHaveBeenCalledTimes(1));
+    expect(spies.addTodo.mock.calls[0][0]).toBe('Water the plants');
+    expect(await screen.findByText('Water the plants')).toBeInTheDocument();
+    expect(input).toHaveValue('');
+  });
+
+  it('does not add a blank task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByTitle('Add to Morning'));
+    const input = await screen.findByRole('textbox', { name: 'Add to Morning' });
+    fireEvent.change(input, { target: { value: '   ' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(spies.addTodo).not.toHaveBeenCalled();
+  });
+
+  it('checking a task complete updates it, shows the undo toast, and Undo restores it', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(checkboxFor('Draft project notes'));
+
+    await waitFor(() => expect(spies.updateTodo).toHaveBeenCalled());
+    const [id, updates] = spies.updateTodo.mock.calls[0];
+    expect(id).toBe(`demo-todo-2-${DATE}`);
+    expect(updates).toMatchObject({ is_completed: true, progress: 100 });
+
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    expect(screen.getByText('Completed "Draft project notes"')).toBeInTheDocument();
+    spies.updateTodo.mockClear();
+    fireEvent.click(undo);
+
+    await waitFor(() => expect(spies.updateTodo).toHaveBeenCalled());
+    const [undoId, undoUpdates] = spies.updateTodo.mock.calls[0];
+    expect(undoId).toBe(`demo-todo-2-${DATE}`);
+    expect(undoUpdates).toMatchObject({ is_completed: false, progress: 65 });
+  });
+
+  it('deleting a task removes it, offers Undo, and Undo restores the same task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const row = screen.getByText('Draft project notes').closest('[draggable]') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(screen.queryByText('Draft project notes')).not.toBeInTheDocument());
+    expect(spies.deleteTodo).toHaveBeenCalledWith(`demo-todo-2-${DATE}`);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Draft project notes')).toBeInTheDocument();
+    expect(spies.restoreTodo).toHaveBeenCalledTimes(1);
+    expect(spies.restoreTodo.mock.calls[0][0]).toMatchObject({ id: `demo-todo-2-${DATE}`, title: 'Draft project notes' });
+  });
+});

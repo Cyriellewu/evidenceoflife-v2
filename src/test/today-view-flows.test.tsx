@@ -1,0 +1,255 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Moment } from '@/types';
+
+// Integration tests for TodayView's daily capture flows. The real component is
+// rendered; only the network edge (supabase, auth, geolocation) is faked.
+vi.mock('@/integrations/supabase/client', async () => {
+  const { createSupabaseMock } = await import('./helpers/supabaseMock');
+  const mock = createSupabaseMock();
+  return { supabase: { ...mock.supabase, storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: { message: 'offline' } }) }) } } };
+});
+// Stable identity: hooks key effects on `user`, a fresh object per render would loop.
+const { authValue } = vi.hoisted(() => ({
+  authValue: { user: { id: '00000000-0000-4000-8000-000000000001' }, isDemo: false, authReady: true },
+}));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => authValue }));
+vi.mock('@/lib/geolocation', () => ({
+  getGeoPosition: vi.fn(async () => ({ lat: 40.8, lng: -73.96 })),
+  classifyGeoError: () => 'other',
+}));
+vi.mock('@/lib/geoClient', () => ({
+  reversePlace: vi.fn(async () => ({ name: 'Joe Coffee', lat: 40.8, lng: -73.96, category: 'coffee' })),
+}));
+
+// The day-route card draws a Leaflet map, which needs real layout; not testable in jsdom.
+vi.mock('@/components/views/DayRouteSheet', () => ({ DayRouteCard: () => null }));
+
+import { TodayView } from '@/components/views/TodayView';
+import { LanguageProvider, useLanguage } from '@/hooks/useLanguage';
+import { useMoments } from '@/hooks/useMoments';
+import { showUndoToast } from '@/lib/undoToast';
+import { Toaster } from '@/components/ui/toaster';
+
+const NOW = new Date('2026-06-10T15:00:00');
+const DATE = '2026-06-10';
+const DEMO_DAY = new Date('2026-04-08T12:00:00');
+
+function moment(over: Partial<Moment> & { id: string }): Moment {
+  return {
+    date: DATE,
+    text: 'Morning coffee',
+    photos: [],
+    tags: [],
+    createdAt: new Date(`${DATE}T09:00:00`).toISOString(),
+    timer_started_at: null,
+    timer_ended_at: null,
+    timer_seconds: 0,
+    ...over,
+  } as Moment;
+}
+
+function renderToday(props: Partial<React.ComponentProps<typeof TodayView>> = {}, moments: Moment[] = []) {
+  const handlers = {
+    onAddMoment: vi.fn(async () => undefined),
+    onEditMoment: vi.fn(),
+    onDeleteMoment: vi.fn(),
+  };
+  const utils = render(
+    <LanguageProvider>
+      <TodayView
+        selectedDate={NOW}
+        onSelectedDateChange={vi.fn()}
+        getMomentsForDate={(d: string) => moments.filter(m => m.date === d)}
+        todayMode="recap"
+        historyMoments={moments}
+        allMoments={moments}
+        {...handlers}
+        {...props}
+      />
+    </LanguageProvider>,
+  );
+  return { ...utils, ...handlers };
+}
+
+beforeEach(() => {
+  authValue.isDemo = false;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  localStorage.setItem('app-language', 'en');
+  sessionStorage.clear();
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {} });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('TodayView quick capture', () => {
+  it('sends typed text with the auto-attached place chip to onAddMoment', async () => {
+    const { onAddMoment } = renderToday();
+    const input = screen.getByPlaceholderText('What happened?');
+    fireEvent.change(input, { target: { value: 'Iced latte by the window' } });
+
+    // The place chip is attached automatically once a draft exists.
+    await screen.findByText('Joe Coffee');
+    await waitFor(() => expect(screen.getByText(/· here/)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as {
+      text?: string; location?: { name: string; lat: number; lng: number; category: string }; photos: string[];
+    };
+    expect(payload.text).toContain('Iced latte by the window');
+    expect(payload.location).toMatchObject({ name: 'Joe Coffee', lat: 40.8, lng: -73.96, category: 'coffee' });
+    expect(payload.photos).toEqual([]);
+
+    // Draft clears after a send.
+    await waitFor(() => expect(screen.getByPlaceholderText('What happened?')).toHaveValue(''));
+  });
+
+  it('does not send an empty draft', () => {
+    const { onAddMoment } = renderToday();
+    const send = screen.getByRole('button', { name: 'Send' });
+    expect(send).toBeDisabled();
+    fireEvent.click(send);
+    expect(onAddMoment).not.toHaveBeenCalled();
+  });
+
+  it('removing the place chip sends the moment without a location', async () => {
+    const { onAddMoment } = renderToday();
+    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'Quiet walk' } });
+    await screen.findByText('Joe Coffee');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove place' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    expect(((onAddMoment.mock.calls[0] as unknown[])[0] as { location?: unknown }).location).toBeUndefined();
+  });
+});
+
+describe('TodayView moment editing', () => {
+  const moments = [moment({ id: 'm1', text: 'Morning coffee', photos: ['user/photo-1.jpg'] })];
+
+  it('opens the edit card with the text area before the photo strip, and Save calls the update', async () => {
+    const { onEditMoment } = renderToday({}, moments);
+    fireEvent.click(await screen.findByText('Morning coffee'));
+
+    const textarea = await screen.findByTestId('moment-edit-text');
+    expect(textarea).toHaveValue('Morning coffee');
+    const below = await screen.findByTestId('composer-below');
+    // Text area is first in document order, the photo strip comes after it.
+    expect(textarea.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.change(textarea, { target: { value: 'Morning coffee and a pastry' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onEditMoment).toHaveBeenCalledTimes(1);
+    const [id, updates] = onEditMoment.mock.calls[0] as unknown as [string, { text?: string; photos?: string[] }];
+    expect(id).toBe('m1');
+    expect(updates.text).toBe('Morning coffee and a pastry');
+    expect(updates.photos).toEqual(['user/photo-1.jpg']);
+    // Edit card closes after saving.
+    await waitFor(() => expect(screen.queryByTestId('moment-edit-text')).not.toBeInTheDocument());
+  });
+
+  it('Escape leaves the moment untouched', async () => {
+    const { onEditMoment } = renderToday({}, moments);
+    fireEvent.click(await screen.findByText('Morning coffee'));
+    const textarea = await screen.findByTestId('moment-edit-text');
+    fireEvent.change(textarea, { target: { value: 'changed' } });
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('moment-edit-text')).not.toBeInTheDocument());
+    expect(onEditMoment).not.toHaveBeenCalled();
+  });
+
+  it('Delete in the edit card calls onDeleteMoment with the id and closes the card', async () => {
+    const { onDeleteMoment } = renderToday({}, moments);
+    fireEvent.click(await screen.findByText('Morning coffee'));
+    await screen.findByTestId('moment-edit-text');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onDeleteMoment).toHaveBeenCalledWith('m1');
+    await waitFor(() => expect(screen.queryByTestId('moment-edit-text')).not.toBeInTheDocument());
+  });
+});
+
+describe('TodayView inline "+ Log"', () => {
+  it('opens an inline composer, hides the bottom dock, and logs through onAddMoment', async () => {
+    const moments = [moment({ id: 'm1' })];
+    const { onAddMoment } = renderToday({}, moments);
+
+    // Bottom dock is visible first.
+    expect(screen.getByPlaceholderText('What happened?')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Send' })).toHaveLength(1);
+
+    fireEvent.click(await screen.findByRole('button', { name: /\+\s*Log/ }));
+
+    // The inline composer replaced the dock: still exactly one "What happened?" box,
+    // now with the inline "Log" button and a Cancel affordance, and no dock Send.
+    const input = await screen.findByPlaceholderText('What happened?');
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
+    expect(screen.getAllByPlaceholderText('What happened?')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: 'Later that afternoon' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    expect(((onAddMoment.mock.calls[0] as unknown[])[0] as { text?: string }).text).toBe('Later that afternoon');
+  });
+
+  it('cancel restores the bottom dock', async () => {
+    renderToday({}, [moment({ id: 'm1' })]);
+    fireEvent.click(await screen.findByRole('button', { name: /\+\s*Log/ }));
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('button', { name: 'Send' })).toBeInTheDocument();
+  });
+});
+
+describe('TodayView delete then undo (real useMoments + undo toast)', () => {
+  // Index wires TodayView's onDeleteMoment to deleteMoment + showUndoToast
+  // (handleDeleteMoment). This harness uses the same wiring with the real
+  // demo-mode useMoments hook, the real toast util and the real Toaster.
+  function Harness() {
+    const { moments, getMomentsForDate, deleteMoment, restoreMoment } = useMoments();
+    const { lang } = useLanguage();
+    const onDelete = (id: string) => {
+      const snapshot = moments.find(m => m.id === id);
+      deleteMoment(id);
+      if (!snapshot) return;
+      showUndoToast({
+        description: `Deleted \u201c${snapshot.text}\u201d`,
+        undoLabel: lang === 'zh' ? '撤销' : 'Undo',
+        onUndo: () => { void restoreMoment(snapshot); },
+      });
+    };
+    return (
+      <>
+        <TodayView
+          selectedDate={DEMO_DAY}
+          onSelectedDateChange={vi.fn()}
+          getMomentsForDate={getMomentsForDate}
+          historyMoments={moments}
+          allMoments={moments}
+          todayMode="recap"
+          onAddMoment={vi.fn()}
+          onDeleteMoment={onDelete}
+        />
+        <Toaster />
+      </>
+    );
+  }
+
+  it('Delete removes the card, the Undo toast appears, and Undo restores it', async () => {
+    authValue.isDemo = true;
+    render(<LanguageProvider><Harness /></LanguageProvider>);
+    const text = 'Sat by the river for ten quiet minutes before heading back to campus.';
+    fireEvent.click(await screen.findByText(text));
+    await screen.findByTestId('moment-edit-text');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(screen.queryByText(text)).not.toBeInTheDocument());
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    fireEvent.click(undo);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+});

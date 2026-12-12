@@ -27,8 +27,10 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # Same run as `npm test`, plus the coverage floor in vitest.config.ts:
+      # the job fails if line/branch/function coverage drops below it.
       - name: Test
-        run: npm test
+        run: npm run test:coverage
 
       - name: Build
         run: npm run build

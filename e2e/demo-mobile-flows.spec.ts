@@ -1,0 +1,136 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// Core daily flows on the backend-free /demo-app at a phone viewport (390x844).
+// Selectors are roles and visible text; test ids are only the ones the app
+// already ships (moment-edit-text, composer-below).
+test.use({ viewport: { width: 390, height: 844 } });
+
+async function openDemo(page: Page) {
+  await page.goto('/demo-app');
+  await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+}
+
+async function goViaDrawer(page: Page, name: 'Today' | 'Calendar' | 'Places' | 'Upcoming') {
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  // Choosing a destination closes the drawer.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+test.describe('demo mobile flows (390x844)', () => {
+  test('drawer navigates to Calendar, Places and Upcoming', async ({ page }) => {
+    await openDemo(page);
+
+    await goViaDrawer(page, 'Calendar');
+    await expect(page.getByText('Wednesday, Apr 8')).toBeVisible();
+    await expect(page.getByText('7 events')).toBeVisible();
+
+    await goViaDrawer(page, 'Places');
+    await expect(page.getByText('Life Map', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Visited cities')).toBeVisible();
+
+    await goViaDrawer(page, 'Upcoming');
+    await expect(page.getByText('Deadlines', { exact: true })).toBeVisible();
+    await expect(page.getByText('Nothing due right now.')).toBeVisible();
+
+    await goViaDrawer(page, 'Today');
+    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Upcoming deadline composer is fully on screen and not covered by the top bar', async ({ page }) => {
+    await openDemo(page);
+    await goViaDrawer(page, 'Upcoming');
+
+    const composer = page.getByPlaceholder(/Add a deadline/i);
+    await expect(composer).toBeVisible();
+    const box = await composer.boundingBox();
+    const viewport = page.viewportSize()!;
+    expect(box).not.toBeNull();
+    // Inside the viewport with the full width of the phone to type in.
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+    expect(box!.y).toBeGreaterThan(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+    // Below the sticky menu bar, and nothing is painted over it.
+    const menuBar = await page.getByRole('button', { name: 'Open menu' }).boundingBox();
+    expect(box!.y).toBeGreaterThanOrEqual(menuBar!.y + menuBar!.height);
+    const topmostIsComposer = await composer.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return !!hit && (hit === el || el.contains(hit) || hit.contains(el));
+    });
+    expect(topmostIsComposer).toBe(true);
+
+    // And it works: the text lands in the composer.
+    await composer.fill('essay due Friday');
+    await expect(composer).toHaveValue('essay due Friday');
+  });
+
+  test('Today: the moment edit card puts the text area above the photo strip', async ({ page }) => {
+    await openDemo(page);
+    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+
+    // "cathedral steps" is a demo moment that has a photo.
+    await page.getByText(/cathedral steps/).first().click();
+
+    const textarea = page.getByTestId('moment-edit-text');
+    await expect(textarea).toBeVisible();
+    const strip = page.getByTestId('composer-below');
+    await expect(strip).toBeVisible();
+    await expect(strip.locator('img').first()).toBeVisible();
+
+    const textBox = await textarea.boundingBox();
+    const stripBox = await strip.boundingBox();
+    expect(textBox).not.toBeNull();
+    expect(stripBox).not.toBeNull();
+    expect(textBox!.y + textBox!.height).toBeLessThanOrEqual(stripBox!.y + 1);
+    // Same column: the strip sits under the text, not beside it.
+    expect(Math.abs(textBox!.x - stripBox!.x)).toBeLessThan(stripBox!.width);
+
+    // The card closes again on Escape and leaves the moment as it was.
+    await textarea.press('Escape');
+    await expect(textarea).toHaveCount(0);
+  });
+
+  test('completing a task shows the Undo capsule above the composer, not hidden by the header', async ({ page }) => {
+    await openDemo(page);
+    await page.getByRole('tab', { name: 'Plan', exact: true }).filter({ visible: true }).click();
+    await expect(page.getByText('Draft project notes').first()).toBeVisible();
+
+    // The row's leading circle is the complete control.
+    const row = page.getByText('Draft project notes').first().locator('xpath=ancestor::div[@draggable="true"]');
+    await row.getByRole('button').first().click();
+
+    const undo = page.getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeVisible();
+    await expect(page.getByText('Completed "Draft project notes"', { exact: true })).toBeVisible();
+
+    // The toast slides in; wait for it to settle on screen before measuring.
+    await expect.poll(async () => (await undo.boundingBox())?.y ?? -999).toBeGreaterThanOrEqual(0);
+    const undoBox = await undo.boundingBox();
+    const composerBox = await page.getByPlaceholder(/Add a task/i).first().boundingBox();
+    expect(undoBox).not.toBeNull();
+    expect(composerBox).not.toBeNull();
+    // On screen, and above the composer (smaller y = higher up).
+    expect(undoBox!.y).toBeGreaterThanOrEqual(0);
+    expect(undoBox!.y + undoBox!.height).toBeLessThan(composerBox!.y);
+
+    // Not under the header: the Undo button is the topmost thing at its own
+    // centre, even where it overlaps the sticky menu bar's rows.
+    const menuBar = await page.getByRole('button', { name: 'Open menu' }).boundingBox();
+    expect(menuBar).not.toBeNull();
+    const reachable = await undo.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return !!hit && el.contains(hit);
+    });
+    expect(reachable).toBe(true);
+
+    // Undo puts the task back: the toast goes away and the row is open again.
+    await undo.click();
+    await expect(page.getByText('Completed "Draft project notes"', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Draft project notes').first()).toBeVisible();
+  });
+});
