@@ -4,7 +4,7 @@ import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
-import { Plus, Trash2, Timer, Circle, CheckCircle2, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, ListTodo, CalendarDays, NotebookPen, Camera, MapPin, List, LayoutGrid, CornerDownLeft, Clock } from 'lucide-react';
+import { Plus, Trash2, Timer, Circle, CheckCircle2, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, ListTodo, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
 import { hapticTap, playDoneTick } from '@/lib/feedback';
@@ -71,6 +71,7 @@ import {
   type PlanMobilePane,
   writePlanMobilePane,
 } from '@/components/PlanPaneSwitcher';
+import { PLAN_LIST_MODE_EVENT, readPlanListMode, writePlanListMode } from '@/components/PlanListModeToggle';
 import {
   getPlanTimelineRhythmPreset,
   loadPlanTimelineRhythmPresetId,
@@ -80,12 +81,6 @@ import { StorageImage } from '@/components/StorageImage';
 
 
 
-const PLAN_LIST_MODE_KEY = 'plan-list-default';
-
-function readPlanListMode(): 'grouped' | 'flat' {
-  if (typeof window === 'undefined') return 'flat';
-  return localStorage.getItem(PLAN_LIST_MODE_KEY) === 'grouped' ? 'grouped' : 'flat';
-}
 
 /** Above this movement (px, L1) we treat as dock drag and call setPointerCapture — below, leave click to FloatingTimer */
 const TIMER_DOCK_DRAG_COMMIT_PX = 10;
@@ -1688,10 +1683,7 @@ export function PlanView({
   const [listMode, setListModeState] = useState<'grouped' | 'flat'>(() => readPlanListMode());
   const setListMode = useCallback((mode: 'grouped' | 'flat') => {
     setListModeState(mode);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(PLAN_LIST_MODE_KEY, mode);
-      window.dispatchEvent(new CustomEvent('plan-list-mode-change', { detail: mode }));
-    }
+    writePlanListMode(mode);
   }, []);
   // Phone/tablet: one pane at a time (list ↔ timeline). Side-by-side 50/50
   // squeezes both columns until titles and blocks are unreadable. The switcher
@@ -1722,7 +1714,7 @@ export function PlanView({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(PLAN_LIST_MODE_KEY, listMode);
+    writePlanListMode(listMode);
   }, [listMode]);
 
   useEffect(() => {
@@ -1741,8 +1733,8 @@ export function PlanView({
       const next = (event as CustomEvent<'grouped' | 'flat'>).detail;
       if (next === 'grouped' || next === 'flat') setListModeState(next);
     };
-    window.addEventListener('plan-list-mode-change', handleListModeChange);
-    return () => window.removeEventListener('plan-list-mode-change', handleListModeChange);
+    window.addEventListener(PLAN_LIST_MODE_EVENT, handleListModeChange);
+    return () => window.removeEventListener(PLAN_LIST_MODE_EVENT, handleListModeChange);
   }, []);
 
   // The shared pause store (src/lib/pauseStore.ts) — the same Map the global
@@ -3010,7 +3002,7 @@ export function PlanView({
           <div className="flex-1 overflow-y-auto min-h-0">
           <div
             className={cn(
-              'px-2 space-y-1 md:pb-28',
+              'flex min-h-full flex-col px-2 space-y-1 md:pb-28',
               // Extra room when a floating timer sits above the composer.
               isMobile
                 ? (activeTimerTodos.some(t => t.id !== showOverlayForId) ? 'pb-56' : 'pb-40')
@@ -3034,13 +3026,6 @@ export function PlanView({
                   }}
                   onDismiss={firstRunGuide.onDismiss}
                 />
-              )}
-              {/* Empty state — when no active tasks, invite the first action rather
-                  than leaving the column a black void next to a busy timeline. */}
-              {!firstRunGuide && mainListTodos.filter(t => !t.is_completed).length === 0 && (
-                <p className="px-1 pb-2 pt-1 text-[13px] text-muted-foreground/70">
-                  {lang === 'zh' ? '今天还没有任务。在下面写一件，或拖到右边的时间轴上。' : 'Nothing planned yet. Type one below, or drag it onto the timeline.'}
-                </p>
               )}
               {/* Flat list mode */}
               {listMode === 'flat' ? (
@@ -3110,19 +3095,18 @@ export function PlanView({
                   ))}
                 </div>
               ) : (
-                <div className="space-y-2">
-                {grouped.map((seg, segIdx) => (
-                  <div key={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}
-                    className={cn(segIdx > 0 && "pt-2 border-t border-border/20")}>
+                <div className="space-y-1">
+                {grouped.map((seg) => (
+                  <div key={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
-                    <div className="flex items-center justify-between px-0.5 py-1.5">
+                    <div className="flex items-center justify-between px-0.5 py-0.5">
                       <button
                         onClick={() => toggleSegment(seg.id)}
                         className="flex items-center gap-2 min-w-0"
                       >
-                        <seg.Icon size={14} strokeWidth={1.9} className="opacity-80 text-muted-foreground/80" />
-                        <span className="text-[14px] font-semibold tracking-[-0.01em] text-foreground/70">{seg.label}</span>
-                        {seg.todos.length > 0 && <span className="text-[12px] tabular-nums text-muted-foreground/55 font-normal">{seg.todos.length}</span>}
+                        <seg.Icon size={13} strokeWidth={1.9} className="opacity-80 text-muted-foreground/80" />
+                        <span className="text-footnote font-semibold text-foreground/70">{seg.label}</span>
+                        {seg.todos.length > 0 && <span className="text-caption tabular-nums text-muted-foreground/55 font-normal">{seg.todos.length}</span>}
                         {collapsedSegments.has(seg.id)
                           ? <ChevronRight size={14} className="text-muted-foreground/55" />
                           : <ChevronDown size={14} className="text-muted-foreground/55" />}
@@ -3148,7 +3132,7 @@ export function PlanView({
                         title={lang === 'zh' ? `添加到${seg.label}` : `Add to ${seg.label}`}
                         className="p-1 text-muted-foreground/40 hover:text-foreground transition-colors rounded-md hover:bg-[hsl(var(--surface-soft-hover))]"
                       >
-                        <Plus size={15} />
+                        <Plus size={14} />
                       </button>
                     </div>
 
@@ -3250,6 +3234,17 @@ export function PlanView({
                 </div>
               )}
 
+              {/* Empty state — centred in the space the list leaves, with the
+                  composer below as the one call to action (Reminders / Things
+                  style), instead of a stray line at the top of a blank column. */}
+              {!firstRunGuide && mainListTodos.filter(t => !t.is_completed).length === 0 && (
+                <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center" data-testid="plan-empty-state">
+                  <p className="max-w-[18rem] text-subhead text-muted-foreground/70">
+                    {lang === 'zh' ? '今天还没有任务，在下面写一件吧。' : 'Nothing planned yet. Add a task below.'}
+                  </p>
+                </div>
+              )}
+
               {/* Archive: completed todos */}
               {archivedTodos.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/20">
@@ -3321,7 +3316,7 @@ export function PlanView({
 
               {/* Day footer — a calm two-tier block:
                     1) PlanDrift compact line carries the day's status (the metric)
-                    2) a single quieter row underneath with view-toggle + recap CTA
+                    (the list/grouped toggle lives in the date header)
                   No border-t separators, no shadowed pills — visual hierarchy
                   comes from typography & opacity alone. */}
               <div className="mt-4 space-y-1">
@@ -3334,38 +3329,6 @@ export function PlanView({
                   rhythmPresetId={timelineRhythmPresetId}
                   rhythmPalette={timelineRhythmPalette}
                 />
-
-                <div className="flex items-center justify-end gap-2 px-3">
-                  <div
-                    role="toolbar"
-                    aria-label={lang === 'zh' ? '列表布局' : 'List layout'}
-                    className="inline-flex items-center gap-px rounded-full border border-border/30 bg-muted/20 p-[3px]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setListMode('flat')}
-                      title={tLang('plan.flat') || 'Flat list'}
-                      className={cn(
-                        'rounded-full p-[5px] transition-colors text-muted-foreground/55 hover:text-foreground/75',
-                        listMode === 'flat' && 'bg-background text-foreground shadow-[0_0_0_1px_hsl(var(--border)/0.22)]',
-                      )}
-                    >
-                      <List size={14} strokeWidth={2} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setListMode('grouped')}
-                      title={tLang('plan.grouped') || 'Grouped by segment'}
-                      className={cn(
-                        'rounded-full p-[5px] transition-colors text-muted-foreground/55 hover:text-foreground/75',
-                        listMode === 'grouped' && 'bg-background text-foreground shadow-[0_0_0_1px_hsl(var(--border)/0.22)]',
-                      )}
-                    >
-                      <LayoutGrid size={14} strokeWidth={2} />
-                    </button>
-                  </div>
-
-                </div>
               </div>
 
           </div>
