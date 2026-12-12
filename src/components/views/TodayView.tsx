@@ -1327,7 +1327,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
       {/* Floating bottom input bar */}
       {/* Hidden while a moment is being edited so it never covers the card's Save. */}
-      {!voiceSheetOpen && recapInputDock && !editingMoment && <div
+      {!voiceSheetOpen && recapInputDock && !editingMoment && inlineInsertTime === null && <div
         className="fixed z-20 pointer-events-none"
         style={{
           left: recapInputDock.left,
@@ -1954,35 +1954,23 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
                               </div>
                               <div className="flex-1 pl-2 pr-1 py-2">
-                                <div className="flex items-center gap-2">
-                                  <input
-                                    ref={inlineInsertRef}
-                                    autoFocus
-                                    value={inlineInsertText}
-                                    onChange={e => setInlineInsertText(e.target.value)}
-                                    onKeyDown={e => {
-                                      if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && inlineInsertText.trim()) {
-                                        handleInlineInsert(midpointStr);
-                                      }
-                                      if (e.key === 'Escape') { setInlineInsertTime(null); setInlineInsertText(''); }
-                                    }}
-                                    placeholder={t('capture.placeholderThen')}
-                                    className="flex-1 min-w-0 bg-secondary/50 rounded-lg px-3 py-1.5 text-[14px] focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/30"
-                                  />
-                                  <button
-                                    onClick={() => { if (inlineInsertText.trim()) handleInlineInsert(midpointStr); }}
-                                    disabled={!inlineInsertText.trim() || inlineInsertSubmitting}
-                                    className="p-1.5 rounded-full bg-primary text-primary-foreground disabled:opacity-30 flex-shrink-0"
-                                  >
-                                    <ArrowUp size={12} />
-                                  </button>
-                                  <button
-                                    onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }}
-                                    className="p-1 text-muted-foreground/40 hover:text-muted-foreground flex-shrink-0"
-                                  >
-                                    <X size={12} />
-                                  </button>
-                                </div>
+                                <Composer
+                                value={inlineInsertText}
+                                onChange={setInlineInsertText}
+                                onSubmit={() => handleInlineInsert(midpointStr)}
+                                canSubmit={!!inlineInsertText.trim()}
+                                loading={inlineInsertSubmitting}
+                                autoFocus
+                                placeholder={t('capture.placeholderThen')}
+                                sendLabel={lang === 'zh' ? '记录' : 'Log'}
+                                maxRows={{ phone: 6, desktop: 8 }}
+                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setInlineInsertTime(null); setInlineInsertText(''); } }}
+                                trailing={
+                                  <ComposerIconButton onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'}>
+                                    <X size={18} />
+                                  </ComposerIconButton>
+                                }
+                              />
                               </div>
                             </div>
                           ) : (
@@ -2213,7 +2201,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       />
                                     ) : (
                                       <span
-                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-[15px] font-medium leading-[1.4] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:text-[16px] sm:font-semibold"
+                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-[16px] font-medium leading-[22px] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:font-semibold"
                                         onClick={() => {
                                           setEditingImportedEventId(event.id);
                                           setEditingImportedEventTitle(event.title);
@@ -2306,14 +2294,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       }
                                     }}
                                     onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setEditingMoment(null); } }}
-                                    attachments={(editPhotos.length > 0 || editLocation || editTimeStart !== null || editTags.length > 0) ? (
+                                    below={(editPhotos.length > 0 || editLocation || editTimeStart !== null || editTags.length > 0) ? (
                                       <div className="space-y-2">
-                                        {/* Same photo thumbnails as when writing a moment. */}
+                                        {/* Same strip size as the view card's photo row. */}
                                         {editPhotos.length > 0 && (
                                           <div className="flex gap-2 overflow-x-auto">
                                             {editPhotos.map((photo, pi) => (
                                               <div key={pi} className="relative flex-shrink-0">
-                                                <StorageImage src={photo} alt="" className="h-14 w-14 rounded-lg object-cover" />
+                                                <StorageImage src={photo} alt="" className="h-[132px] w-[108px] rounded-xl object-cover sm:h-[148px] sm:w-[120px]" />
                                                 <button type="button" onClick={() => removeEditPhoto(pi)} aria-label={lang === 'zh' ? '移除照片' : 'Remove photo'} className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background"><X size={12} /></button>
                                               </div>
                                             ))}
@@ -2321,28 +2309,36 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                         )}
                                         <div className="flex flex-wrap items-center gap-2">
                                           {editTimeStart !== null && (
-                                      // Native time fields: iOS shows its wheel picker, so nobody has to type ":".
-                                      <div className="inline-flex h-8 items-center gap-1 rounded-full bg-secondary/40 pl-2.5 pr-2 text-[12px] tabular-nums text-foreground">
-                                        <Clock size={13} className="flex-shrink-0 text-muted-foreground" />
-                                        <input
-                                          type="time"
-                                          value={editTimeStart}
-                                          onChange={e => e.target.value && setEditTimeStart(e.target.value)}
-                                          aria-label={lang === 'zh' ? '开始时间' : 'Start time'}
-                                          className="min-w-[5rem] bg-transparent text-[12px] focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
-                                        />
-                                        <span className="text-muted-foreground">–</span>
-                                        <input
-                                          type="time"
-                                          value={editTimeEnd}
-                                          onChange={e => setEditTimeEnd(e.target.value)}
-                                          aria-label={lang === 'zh' ? '结束时间' : 'End time'}
-                                          className="min-w-[5rem] bg-transparent text-[12px] focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
-                                        />
-                                      </div>
-                                    )}
+                                            // Chips look like the place chip; the native time input sits invisibly on top so iOS still shows its wheel.
+                                            <>
+                                              <label className="relative inline-flex h-7 items-center gap-1.5 rounded-full bg-[hsl(var(--surface-inset))] px-2.5 text-[13px] tabular-nums text-foreground">
+                                                <Clock size={12} className="flex-shrink-0 text-muted-foreground" />
+                                                <span>{editTimeStart}</span>
+                                                <input
+                                                  type="time"
+                                                  value={editTimeStart}
+                                                  onChange={e => e.target.value && setEditTimeStart(e.target.value)}
+                                                  aria-label={lang === 'zh' ? '开始时间' : 'Start time'}
+                                                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                                                />
+                                              </label>
+                                              <label className={cn(
+                                                'relative inline-flex h-7 items-center rounded-full px-2.5 text-[13px] tabular-nums',
+                                                editTimeEnd ? 'bg-[hsl(var(--surface-inset))] text-foreground' : 'bg-[hsl(var(--surface-inset))]/60 text-muted-foreground',
+                                              )}>
+                                                <span>{editTimeEnd || (lang === 'zh' ? '+ 结束' : '+ End')}</span>
+                                                <input
+                                                  type="time"
+                                                  value={editTimeEnd}
+                                                  onChange={e => setEditTimeEnd(e.target.value)}
+                                                  aria-label={lang === 'zh' ? '结束时间' : 'End time'}
+                                                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                                                />
+                                              </label>
+                                            </>
+                                          )}
                                           {editLocation && (
-                                            <div className="flex items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-[13px]">
+                                            <div className="flex h-7 items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-[13px]">
                                               <button type="button" onClick={() => setEditLocationOpen(true)} className="flex min-w-0 items-center gap-1.5 py-1" title={lang === 'zh' ? '换个地点' : 'Change place'}>
                                                 <MapPin size={12} className="flex-shrink-0 text-primary/80" />
                                                 <span className="max-w-[55vw] truncate sm:max-w-[220px]">{editLocation.name}</span>
@@ -2578,34 +2574,23 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
                           </div>
                           <div className="flex-1 pl-2 pr-1 py-2">
-                            <div className="flex items-center gap-2">
-                              <input
-                                autoFocus
+                            <Composer
                                 value={inlineInsertText}
-                                onChange={e => setInlineInsertText(e.target.value)}
-                                onKeyDown={e => {
-                                  if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && inlineInsertText.trim()) {
-                                    handleInlineInsert(nowTime);
-                                  }
-                                  if (e.key === 'Escape') { setInlineInsertTime(null); setInlineInsertText(''); }
-                                }}
+                                onChange={setInlineInsertText}
+                                onSubmit={() => handleInlineInsert(nowTime)}
+                                canSubmit={!!inlineInsertText.trim()}
+                                loading={inlineInsertSubmitting}
+                                autoFocus
                                 placeholder={t('today.placeholder')}
-                                className="flex-1 min-w-0 bg-secondary/50 rounded-lg px-3 py-1.5 text-[14px] focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/30"
+                                sendLabel={lang === 'zh' ? '记录' : 'Log'}
+                                maxRows={{ phone: 6, desktop: 8 }}
+                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setInlineInsertTime(null); setInlineInsertText(''); } }}
+                                trailing={
+                                  <ComposerIconButton onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'}>
+                                    <X size={18} />
+                                  </ComposerIconButton>
+                                }
                               />
-                              <button
-                                onClick={() => { if (inlineInsertText.trim()) handleInlineInsert(nowTime); }}
-                                disabled={!inlineInsertText.trim() || inlineInsertSubmitting}
-                                className="p-1.5 rounded-full bg-primary text-primary-foreground disabled:opacity-30 flex-shrink-0"
-                              >
-                                <ArrowUp size={12} />
-                              </button>
-                              <button
-                                onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }}
-                                className="p-1 text-muted-foreground/40 hover:text-muted-foreground flex-shrink-0"
-                              >
-                                <X size={12} />
-                              </button>
-                            </div>
                           </div>
                         </div>
                       ) : (

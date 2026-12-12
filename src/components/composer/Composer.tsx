@@ -42,6 +42,8 @@ export interface ComposerProps {
   attachments?: ReactNode;
   /** Shown outside, just above the box (e.g. suggestions). */
   above?: ReactNode;
+  /** Inside the box, after the text and before the toolbar (edit cards put time/place/photos here). */
+  below?: ReactNode;
   /** Shown inside the box below the bottom row (e.g. a date editor). */
   expand?: ReactNode;
   /** Send is enabled when this is true (defaults to "has text"). */
@@ -91,6 +93,7 @@ export function Composer({
   trailing,
   attachments,
   above,
+  below,
   expand,
   canSubmit,
   loading,
@@ -174,6 +177,7 @@ export function Composer({
           className={cn('block w-full resize-none bg-transparent px-4 pt-3 text-[16px] leading-[22px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50 sm:text-[15px]', listening && '!hidden')}
           style={{ minHeight: LINE_HEIGHT_PX, overflowY: 'hidden' }}
         />
+        {below && !listening && <div className="px-4 pt-2" data-testid="composer-below">{below}</div>}
         <div className="flex items-center gap-1 px-2 pb-2 pt-1">
           {listening ? (
             <>
