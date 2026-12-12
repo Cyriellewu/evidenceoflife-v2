@@ -1,13 +1,39 @@
 import { useEffect, type ReactNode } from 'react';
-import { Menu, X } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { Link2, Menu, Mic, Repeat, StickyNote, User, X, CalendarClock, type LucideIcon } from 'lucide-react';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { SideNav } from '@/components/SideNav';
+import { useProfile } from '@/hooks/useProfile';
 import { BrandLogo } from '@/components/BrandLogo';
+import { StorageImage } from '@/components/StorageImage';
+import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey } from '@/components/navConfig';
+import { AXIS_LOCK_PX, lockAxis, openProgress, shouldClose } from '@/lib/navSwipe';
 import { cn } from '@/lib/utils';
 
-type SheetKey = 'notes' | 'dues' | 'habits' | 'links';
+/** Drawer width as a share of the viewport; keep in sync with --nav-w in index.css. */
+const NAV_WIDTH_RATIO = 0.8;
+/** The pushed card takes this long to settle; html[data-nav-active] outlives it. */
+const NAV_SETTLE_MS = 380;
+
+// Icon tint per section (classes in index.css), and parent/child pages for the
+// two sheets that genuinely have sub-pages.
+const TAB_TINT: Record<string, string> = {
+  today: 'nav-tint-peach',
+  calendar: 'nav-tint-sage',
+  map: 'nav-tint-dusty',
+  notes: 'nav-tint-lavender',
+  dues: 'nav-tint-cream',
+};
+const SHEET_CHILDREN: Record<string, { tab: TabType; sheet: SheetKey; icon: LucideIcon; en: string; zh: string }[]> = {
+  notes: [
+    { tab: 'notes', sheet: 'notes', icon: StickyNote, en: 'Notes', zh: '笔记' },
+    { tab: 'linkup', sheet: 'links', icon: Link2, en: 'Links', zh: '链接' },
+  ],
+  dues: [
+    { tab: 'dues', sheet: 'dues', icon: CalendarClock, en: 'Deadlines', zh: '截止' },
+    { tab: 'habits', sheet: 'habits', icon: Repeat, en: 'Habits', zh: '习惯' },
+  ],
+};
 
 interface MobileNavChromeProps {
   open: boolean;
@@ -17,13 +43,16 @@ interface MobileNavChromeProps {
   onTabChange: (tab: TabType) => void;
   /** Optional center control (e.g. Tasks | Timeline), like Chat | Work in the reference. */
   centerSlot?: ReactNode;
+  /** Opens the app's voice input sheet; omit to hide the mic button. */
+  onOpenVoice?: () => void;
 }
 
 /**
- * Phone chrome patterned after ChatGPT / GenAI drawers:
- * - Narrow left drawer (not a near-full-screen white sheet)
- * - Light panel with brand logo, dense nav; swipe from the left edge to open
- * - Sits above composers so "Add a task" never floats on top of the menu
+ * Phone chrome with a push-style drawer: the app shell (.nav-shell in Index)
+ * slides right and scales into a rounded card while the nav sits underneath.
+ * - Swipe right from the left edge opens it
+ * - Swipe left on the nav or the pushed card follows the finger and closes it
+ * - Tapping the visible sliver of the card closes it (Radix outside-press)
  */
 export function MobileNavChrome({
   open,
@@ -32,8 +61,11 @@ export function MobileNavChrome({
   activeSheet,
   onTabChange,
   centerSlot,
+  onOpenVoice,
 }: MobileNavChromeProps) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
+  const { profile } = useProfile();
+  const displayName = profile?.display_name?.trim() || 'Demo User';
 
   // Swipe right from the left edge opens the drawer (phones only; the chrome is md:hidden).
   useEffect(() => {
@@ -68,6 +100,144 @@ export function MobileNavChrome({
       document.removeEventListener('touchend', onEnd);
     };
   }, [open, onOpenChange]);
+
+  // html[data-nav-active] paints the warm backdrop; it outlives the close
+  // animation so the card never reveals the plain page behind it.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (open) {
+      root.removeAttribute('data-nav-dragging');
+      root.style.removeProperty('--nav-p');
+      root.setAttribute('data-nav-active', '');
+      root.style.touchAction = 'pan-y';
+      return;
+    }
+    root.style.removeProperty('touch-action');
+    const timer = window.setTimeout(() => {
+      root.removeAttribute('data-nav-active');
+      root.style.removeProperty('--nav-p');
+    }, NAV_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  // Swipe left anywhere (nav column or pushed card) closes the drawer. The axis
+  // locks after AXIS_LOCK_PX so vertical scrolling in the nav is untouched.
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const travel = () => window.innerWidth * NAV_WIDTH_RATIO;
+    let tracking = false;
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastT = 0;
+    let velocity = 0;
+    let progress = 1;
+    const onStart = (e: TouchEvent) => {
+      tracking = e.touches.length === 1 && window.innerWidth < 768;
+      dragging = false;
+      const t = e.touches[0];
+      startX = lastX = t.clientX;
+      startY = t.clientY;
+      lastT = e.timeStamp;
+      velocity = 0;
+      progress = 1;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!tracking) return;
+      const t = e.touches[0];
+      const dx = t.clientX - startX;
+      if (!dragging) {
+        const axis = lockAxis(dx, t.clientY - startY);
+        if (axis === null) return;
+        if (axis === 'y' || dx > 0) { tracking = false; return; }
+        dragging = true;
+        root.setAttribute('data-nav-dragging', '');
+      }
+      const dt = Math.max(1, e.timeStamp - lastT);
+      velocity = 0.6 * velocity + 0.4 * ((t.clientX - lastX) / dt);
+      lastX = t.clientX;
+      lastT = e.timeStamp;
+      progress = openProgress(dx + AXIS_LOCK_PX, travel());
+      root.style.setProperty('--nav-p', String(progress));
+    };
+    const onEnd = () => {
+      const wasDragging = dragging;
+      tracking = false;
+      dragging = false;
+      if (!wasDragging) return;
+      root.removeAttribute('data-nav-dragging');
+      if (shouldClose(progress, velocity)) {
+        root.style.setProperty('--nav-p', '0');
+        onOpenChange(false);
+      } else {
+        root.style.setProperty('--nav-p', '1');
+      }
+    };
+    document.addEventListener('touchstart', onStart, { passive: true });
+    document.addEventListener('touchmove', onMove, { passive: true });
+    document.addEventListener('touchend', onEnd, { passive: true });
+    document.addEventListener('touchcancel', onEnd, { passive: true });
+    return () => {
+      document.removeEventListener('touchstart', onStart);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onEnd);
+      document.removeEventListener('touchcancel', onEnd);
+    };
+  }, [open, onOpenChange]);
+
+  const go = (tab: TabType) => {
+    onTabChange(tab);
+    onOpenChange(false);
+  };
+
+  const row = (opts: {
+    key: string;
+    icon: LucideIcon;
+    tint?: string;
+    label: string;
+    hint?: string;
+    active: boolean;
+    child?: boolean;
+    ariaLabel?: string;
+    onClick: () => void;
+  }) => {
+    const Icon = opts.icon;
+    return (
+      <button
+        key={opts.key}
+        type="button"
+        onClick={opts.onClick}
+        aria-label={opts.ariaLabel}
+        aria-current={opts.active ? 'true' : undefined}
+        className={cn(
+          'flex w-full items-center gap-3.5 rounded-2xl px-3 text-left transition-colors active:bg-foreground/[0.1]',
+          opts.child ? 'min-h-[52px]' : 'min-h-14',
+          opts.active ? 'bg-foreground/[0.07]' : 'hover:bg-foreground/[0.04]',
+          opts.tint,
+        )}
+      >
+        <Icon
+          size={opts.child ? 24 : 26}
+          strokeWidth={1.9}
+          className="flex-shrink-0"
+          style={{ color: 'hsl(var(--nav-tint, var(--muted-foreground)))' }}
+          aria-hidden
+        />
+        <span className="min-w-0 flex-1">
+          <span className={cn('block truncate font-semibold leading-tight text-foreground', opts.child ? 'text-headline' : 'text-title3')}>
+            {opts.label}
+          </span>
+          {opts.hint && (
+            <span className="block truncate text-footnote text-muted-foreground">{opts.hint}</span>
+          )}
+        </span>
+      </button>
+    );
+  };
+
+  const glassButton = 'glass flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-foreground/85 transition-transform active:scale-95';
 
   return (
     <>
@@ -104,56 +274,118 @@ export function MobileNavChrome({
         </div>
       </div>
 
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          side="left"
-          expandable={false}
-          overlayClassName="!z-[210] !bg-background/20 !backdrop-blur-md dark:!bg-black/30 motion-reduce:!animate-none nav-drawer-scrim"
-          className={cn(
-            '!z-[220] w-[min(80vw,300px)] gap-0 border-r border-border/30 p-0 shadow-[12px_0_40px_-20px_hsl(var(--foreground)/0.25)] sm:max-w-[300px] sm:rounded-none',
-            // Frosted glass like the ChatGPT / Claude apps; opaque where blur is unsupported or transparency is reduced (index.css .nav-drawer).
-            'nav-drawer bg-background/70 backdrop-blur-xl backdrop-saturate-150 supports-[not(backdrop-filter)]:bg-background motion-reduce:!animate-none',
-            '[&>div.absolute]:hidden',
-          )}
-        >
-          <SheetTitle className="sr-only">
-            {lang === 'zh' ? '导航' : 'Navigation'}
-          </SheetTitle>
-          <div className="flex h-full flex-col">
-            <div className="relative px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
-              <button
-                type="button"
-                onClick={() => onOpenChange(false)}
-                className="absolute right-2 top-[max(0.55rem,env(safe-area-inset-top))] flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+      <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="nav-drawer-content fixed inset-y-0 left-0 z-[220] flex w-[80vw] flex-col outline-none"
+          >
+            <DialogPrimitive.Title className="sr-only">
+              {lang === 'zh' ? '导航' : 'Navigation'}
+            </DialogPrimitive.Title>
+            <div className="flex items-center gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <BrandLogo variant="mark" alt="Evidence of life" className="h-10 w-10 flex-shrink-0" />
+              <span className="min-w-0 flex-1" />
+              {onOpenVoice && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false);
+                    window.setTimeout(onOpenVoice, 160);
+                  }}
+                  className={glassButton}
+                  aria-label={lang === 'zh' ? '语音输入' : 'Voice input'}
+                >
+                  <Mic size={19} strokeWidth={1.9} />
+                </button>
+              )}
+              <DialogPrimitive.Close
+                className={glassButton}
                 aria-label={lang === 'zh' ? '关闭' : 'Close'}
               >
-                <X size={16} />
-              </button>
-              <div className="flex min-w-0 items-center gap-2 pr-8">
-                <BrandLogo
-                  variant="mark"
-                  alt="Evidence of life"
-                  className="h-9 w-9 flex-shrink-0"
-                />
-                <span className="font-brand min-w-0 flex-1 truncate text-title2 font-medium leading-none tracking-tight text-foreground">
-                  Evidence of life
-                </span>
+                <X size={19} strokeWidth={1.9} />
+              </DialogPrimitive.Close>
+            </div>
+            <div className="mx-4 border-t border-border/60" />
+            <nav
+              aria-label={lang === 'zh' ? '导航' : 'Navigation'}
+              className="min-h-0 flex-1 touch-pan-y overflow-y-auto px-3 pb-28 pt-4"
+            >
+              <div className="space-y-1">
+                {tabConfig.map(({ id, icon, labelKey }) =>
+                  row({
+                    key: id,
+                    icon,
+                    tint: TAB_TINT[id],
+                    label: t(labelKey),
+                    active: activeTab === id && !activeSheet,
+                    onClick: () => go(id),
+                  }),
+                )}
               </div>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <SideNav
-                variant="panel"
-                activeTab={activeTab}
-                activeSheet={activeSheet}
-                onTabChange={(tab) => {
-                  onTabChange(tab);
-                  onOpenChange(false);
-                }}
-              />
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+              <div className="mt-3 space-y-1 border-t border-border/50 pt-3">
+                {sheetGroups.flatMap((group) => group.items).map(({ id, icon, shortLabel, hint }) => {
+                  const children = SHEET_CHILDREN[id] ?? [];
+                  const sheetOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
+                  return (
+                    <div key={id}>
+                      {row({
+                        key: id,
+                        icon,
+                        tint: TAB_TINT[id],
+                        label: shortLabel,
+                        hint,
+                        ariaLabel: `${shortLabel}: ${hint}`,
+                        active: false,
+                        onClick: () => go(id),
+                      })}
+                      {children.length > 0 && (
+                        <ul className="ml-[24px] mt-0.5 space-y-0.5">
+                          {children.map((c) => (
+                            <li key={c.tab} className="relative pl-9">
+                              <span
+                                aria-hidden
+                                className="pointer-events-none absolute -top-3 left-0 h-[calc(50%+12px)] w-8 rounded-bl-[18px] border-b-2 border-l-2 border-muted-foreground/30"
+                              />
+                              {row({
+                                key: c.tab,
+                                icon: c.icon,
+                                tint: TAB_TINT[id],
+                                label: lang === 'zh' ? c.zh : c.en,
+                                active: sheetOpen && activeSheet === c.sheet,
+                                child: true,
+                                onClick: () => go(c.tab),
+                              })}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </nav>
+            <button
+              type="button"
+              onClick={() => go('profile')}
+              title={displayName}
+              aria-label={displayName}
+              aria-current={activeTab === 'profile' ? 'true' : undefined}
+              className={cn(
+                glassButton,
+                'absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 h-14 w-14 overflow-hidden',
+                activeTab === 'profile' && 'ring-2 ring-foreground/20',
+              )}
+            >
+              {profile?.avatar_url ? (
+                <StorageImage src={profile.avatar_url} alt="" className="h-full w-full rounded-full object-cover" />
+              ) : (
+                <User size={24} strokeWidth={1.8} />
+              )}
+            </button>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </>
   );
 }

@@ -581,7 +581,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   }, []);
 
   return (
-    <div className="h-screen flex overflow-hidden">
+    <div className="nav-shell relative h-screen flex overflow-hidden" data-nav-open={mobileNavOpen ? 'true' : 'false'}>
       <div aria-hidden className="app-ambient" />
       <div className="flex min-w-0 flex-1 h-full min-h-0">
         <AppSectionErrorBoundary label="SideNav">
@@ -604,6 +604,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             <MobileNavChrome
               open={mobileNavOpen}
               onOpenChange={setMobileNavOpen}
+              onOpenVoice={() => openVoiceSheet()}
               activeTab={activeSheet ? (activeSheet === 'notes' || activeSheet === 'links' ? 'notes' : 'dues') : activeTab}
               activeSheet={activeSheet}
               onTabChange={(tab) => {
