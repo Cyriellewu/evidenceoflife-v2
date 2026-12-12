@@ -140,13 +140,9 @@ describe('PlanTimelineView planning a block', () => {
     expect(Math.floor(startMin / 60)).toBe(15);
   });
 
-  // KNOWN BUG (reported, not fixed here): confirmSlotCreate decides "past" from
-  // nowMin, which is END_TOTAL_MIN on any day that is not today. So planning a
-  // block on TOMORROW's timeline (the card even says "Task name…") writes
-  // timer_* + is_completed instead of plan_*: it logs the task as already done.
-  // `it.fails` passes while the bug exists and starts failing once it is fixed,
-  // at which point change it to a plain `it`.
-  it.fails('planning a block on a future day writes plan times, not a completed log', async () => {
+  // Regression: confirmSlotCreate used to treat any non-today day as past, so
+  // planning a block on a future day logged it as already done.
+  it('planning a block on a future day writes plan times, not a completed log', async () => {
     cleanup();
     const { onAddTodo } = setup({ todos: [], date: '2026-06-11' });
     pickRangeAt(14);
