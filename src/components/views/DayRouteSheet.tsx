@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 import { addDays, format, parseISO } from 'date-fns';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { Switch } from '@/components/ui/switch';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
 import { StorageImage } from '@/components/StorageImage';
 import { addBasemap, LIFE_MAP_COLOR } from '@/lib/mapBasemap';
@@ -53,21 +55,31 @@ function stopsForDay(moments: Moment[], dayKey: string): Stop[] {
     .sort((a, b) => a.t - b.t);
 }
 
-/** Numbered stop pin. Inherits the app font; white ring like the other map pins. */
-const stopIconHtml = (label: string) => {
-  const w = label.length > 2 ? 30 : 22;
-  return `<div style="min-width:${w}px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:${LIFE_MAP_COLOR};color:#fff;font:600 12px/18px inherit;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)">${label}</div>`;
-};
+/** Pin width for a label like "2" or "2·3", so grouped stops never clip. */
+export const stopPinWidth = (label: string) => Math.max(24, 12 + label.length * 7);
 
-/** Stops within ~80 m share one pin ("2–3") instead of stacking on top of each other. */
-function groupStops(stops: Stop[]): { lat: number; lng: number; label: string }[] {
-  const groups: { lat: number; lng: number; first: number; last: number }[] = [];
+/** Numbered stop pin. Inherits the app font; white ring like the other map pins. */
+const stopIconHtml = (label: string) =>
+  `<div style="width:${stopPinWidth(label)}px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:${LIFE_MAP_COLOR};color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:20px;text-align:center;white-space:nowrap;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)">${label}</div>`;
+
+/**
+ * Stops within ~80 m share one pin instead of stacking on top of each other.
+ * The label lists every stop number at that spot ("2·3", "1·4"), so a return
+ * visit isn't hidden behind a range; long runs collapse to "2–6".
+ */
+export function groupStops(stops: { lat: number; lng: number }[]): { lat: number; lng: number; label: string }[] {
+  const groups: { lat: number; lng: number; nums: number[] }[] = [];
   stops.forEach((s, i) => {
     const near = groups.find(g => distanceM(g, s) < 80);
-    if (near) near.last = i + 1;
-    else groups.push({ lat: s.lat, lng: s.lng, first: i + 1, last: i + 1 });
+    if (near) near.nums.push(i + 1);
+    else groups.push({ lat: s.lat, lng: s.lng, nums: [i + 1] });
   });
-  return groups.map(g => ({ lat: g.lat, lng: g.lng, label: g.first === g.last ? String(g.first) : `${g.first}–${g.last}` }));
+  return groups.map(g => {
+    const { nums } = g;
+    const consecutive = nums.every((n, k) => k === 0 || n === nums[k - 1] + 1);
+    const label = nums.length <= 3 ? nums.join('·') : consecutive ? `${nums[0]}–${nums[nums.length - 1]}` : `${nums.slice(0, 2).join('·')}+${nums.length - 2}`;
+    return { lat: g.lat, lng: g.lng, label };
+  });
 }
 
 /** The demo must never read or start a real track on this device. */
@@ -176,9 +188,9 @@ function useRouteMap(
       L.polyline(latlngs, { color: LIFE_MAP_COLOR, weight: 4, opacity: 0.85, lineJoin: 'round' }).addTo(layer);
     }
     groupStops(stops).forEach(g => {
-      const w = g.label.length > 2 ? 30 : 22;
+      const w = stopPinWidth(g.label);
       L.marker([g.lat, g.lng], {
-        icon: L.divIcon({ className: '', html: stopIconHtml(g.label), iconSize: [w, 22], iconAnchor: [w / 2, 11] }),
+        icon: L.divIcon({ className: '', html: stopIconHtml(g.label), iconSize: [w, 24], iconAnchor: [w / 2, 12] }),
         interactive: false,
       }).addTo(layer);
     });
@@ -256,6 +268,13 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   const todayKey = localDayKey(Date.now());
   const [dayKey, setDayKey] = useState(initialDayKey ?? todayKey);
   const [recording, setRecording] = useState(() => isRouteRecordingEnabled(owner));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // Days that have at least one place, highlighted in the picker.
+  const routeDays = useMemo(() => {
+    const keys = new Set<string>();
+    for (const m of moments) if (m.location && m.date) keys.add(m.date.slice(0, 10));
+    return [...keys].map(k => parseISO(k));
+  }, [moments]);
   const mapEl = useRef<HTMLDivElement | null>(null);
   const { stops, tracked, path, refresh } = useDayRoute(moments, dayKey, owner, recording);
 
@@ -316,15 +335,42 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
             <ChevronLeft size={20} />
           </button>
           <h2>
-            <button
-              type="button"
-              onClick={() => setDayKey(todayKey)}
-              disabled={isToday}
-              title={isToday ? undefined : (zh ? '回到今天' : 'Back to today')}
-              className="min-w-[7.5rem] text-center text-[17px] font-semibold text-foreground disabled:cursor-default"
-            >
-              {dayLabel}
-            </button>
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={zh ? `选择日期，当前 ${dayLabel}` : `Choose a day, showing ${dayLabel}`}
+                  className="inline-flex min-w-[7.5rem] items-center justify-center gap-1.5 rounded-full px-2 py-1 text-headline text-foreground active:opacity-60"
+                >
+                  {dayLabel}
+                  <CalendarDays size={15} className="text-primary" aria-hidden />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="center" className="z-[250] w-auto p-0">
+                <Calendar
+                  mode="single"
+                  selected={parseISO(dayKey)}
+                  defaultMonth={parseISO(dayKey)}
+                  onSelect={d => {
+                    if (!d) return;
+                    setDayKey(format(d, 'yyyy-MM-dd'));
+                    setPickerOpen(false);
+                  }}
+                  disabled={{ after: new Date() }}
+                  modifiers={{ hasRoute: routeDays }}
+                  modifiersClassNames={{ hasRoute: 'font-bold text-primary' }}
+                />
+                {!isToday && (
+                  <button
+                    type="button"
+                    onClick={() => { setDayKey(todayKey); setPickerOpen(false); }}
+                    className="mb-3 ml-3 rounded-full px-3 py-1 text-footnote font-medium text-primary active:opacity-60"
+                  >
+                    {zh ? '回到今天' : 'Today'}
+                  </button>
+                )}
+              </PopoverContent>
+            </Popover>
           </h2>
           <button type="button" onClick={() => shiftDay(1)} disabled={isToday} aria-label={zh ? '后一天' : 'Next day'} className="flex h-9 w-9 items-center justify-center text-primary active:opacity-50 disabled:opacity-25">
             <ChevronRight size={20} />
