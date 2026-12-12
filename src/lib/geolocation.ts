@@ -71,12 +71,23 @@ const CACHED_OPTS: PositionOptions = {
 };
 
 const FRESH_OPTS: PositionOptions = {
-  enableHighAccuracy: false,
   // A user-initiated retry must not reuse the failed reading that iOS Safari
-  // can retain after the website permission changes in Settings.
+  // can retain after the website permission changes in Settings. Only this
+  // explicit (user-tap) path asks for high accuracy; effects never do.
+  enableHighAccuracy: true,
   maximumAge: 0,
   timeout: 18_000,
 };
+
+/** Good enough: stop refining once a fix is this tight (metres). */
+export const GOOD_ACCURACY_M = 50;
+/** Longest we keep refining a user-tapped fix. */
+export const REFINE_MS = 8_000;
+/** Fixes looser than this are not cached for the session. */
+export const MAX_CACHE_ACCURACY_M = 150;
+
+/** Coordinates plus the reported accuracy radius in metres, when known. */
+export type GeoFix = GeoCoords & { accuracy?: number };
 
 function requestPosition(options: PositionOptions): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
@@ -93,6 +104,62 @@ function requestPosition(options: PositionOptions): Promise<GeolocationPosition>
   });
 }
 
+function toFix(pos: GeolocationPosition): GeoFix {
+  const fix: GeoFix = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+  const acc = pos.coords.accuracy;
+  if (typeof acc === 'number' && Number.isFinite(acc)) fix.accuracy = acc;
+  return fix;
+}
+
+/**
+ * Keep the best fix from watchPosition until it is <= GOOD_ACCURACY_M or
+ * REFINE_MS passes. Always clears the watch; never rejects (keeps `first`).
+ */
+function refineWithWatch(first: GeoFix): Promise<GeoFix> {
+  const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined;
+  if (!geo || typeof geo.watchPosition !== 'function') return Promise.resolve(first);
+  return new Promise((resolve) => {
+    let best = first;
+    let done = false;
+    let watchId: number | null = null;
+    const timer = setTimeout(() => finish(), REFINE_MS);
+    function finish() {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (watchId != null) geo.clearWatch(watchId);
+      resolve(best);
+    }
+    try {
+      watchId = geo.watchPosition(
+        (pos) => {
+          const fix = toFix(pos);
+          if (fix.accuracy != null && (best.accuracy == null || fix.accuracy < best.accuracy)) best = fix;
+          if (best.accuracy != null && best.accuracy <= GOOD_ACCURACY_M) finish();
+        },
+        () => finish(),
+        { enableHighAccuracy: true, maximumAge: 0, timeout: REFINE_MS },
+      );
+      // The callback may have fired synchronously before watchId was assigned.
+      if (done) geo.clearWatch(watchId);
+    } catch {
+      finish();
+    }
+  });
+}
+
+async function resolveFix(options: PositionOptions, refine: boolean): Promise<GeoFix> {
+  let fix = toFix(await requestPosition(options));
+  if (refine && fix.accuracy != null && fix.accuracy > GOOD_ACCURACY_M) {
+    fix = await refineWithWatch(fix);
+  }
+  // Don't poison the session cache with a coarse (cell / IP-grade) fix.
+  if (fix.accuracy == null || fix.accuracy <= MAX_CACHE_ACCURACY_M) {
+    writeCachedGeoCoords({ lat: fix.lat, lng: fix.lng });
+  }
+  return fix;
+}
+
 /**
  * iOS-friendly getCurrentPosition:
  * 1) return session cache when allowed
@@ -100,12 +167,14 @@ function requestPosition(options: PositionOptions): Promise<GeolocationPosition>
  * 3) one fresh retry on transient failures, including a stale iOS permission
  *    callback after the user has just changed Safari Settings
  *
+ * The forced (user-tap) path asks for high accuracy and refines with a short
+ * watchPosition; background callers keep the cheap low-accuracy behaviour.
  * Never conflates timeout with permission denial.
  */
 export async function getGeoPosition(opts?: {
   force?: boolean;
   allowCache?: boolean;
-}): Promise<GeoCoords> {
+}): Promise<GeoFix> {
   const allowCache = opts?.allowCache !== false;
   const force = opts?.force === true;
 
@@ -115,10 +184,7 @@ export async function getGeoPosition(opts?: {
   }
 
   try {
-    const pos = await requestPosition(force ? FRESH_OPTS : CACHED_OPTS);
-    const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    writeCachedGeoCoords(next);
-    return next;
+    return await resolveFix(force ? FRESH_OPTS : CACHED_OPTS, force);
   } catch (err) {
     const kind = classifyGeoError(err);
     // A permission callback is normally final. On an explicit user retry,
@@ -132,10 +198,10 @@ export async function getGeoPosition(opts?: {
       || (force && kind === 'permission');
     if (shouldRetry) {
       try {
-        const pos = await requestPosition(FRESH_OPTS);
-        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        writeCachedGeoCoords(next);
-        return next;
+        return await resolveFix(
+          force ? FRESH_OPTS : { ...FRESH_OPTS, enableHighAccuracy: false },
+          force,
+        );
       } catch (retryErr) {
         throw new GeoPositionError(classifyGeoError(retryErr));
       }

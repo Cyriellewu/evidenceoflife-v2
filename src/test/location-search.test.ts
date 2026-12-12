@@ -11,7 +11,16 @@ import {
   sanitizePlaceName,
   splitPlaceLabel,
 } from '@/lib/geoPlaceName';
-import { mapOverpassElements, overpassCategory } from '@/lib/geoClient';
+import {
+  buildNearbyOverpassQuery,
+  mapOverpassElements,
+  nearbyRecommendations,
+  overpassCategory,
+} from '@/lib/geoClient';
+
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: { functions: { invoke: vi.fn(async () => ({ data: null, error: new Error('no backend') })) } },
+}));
 
 describe('geoCoords cache', () => {
   beforeEach(() => {
@@ -196,5 +205,162 @@ describe('overpass nearby POI mapping (free, no API key)', () => {
     expect(results[0].category).toBe('coffee');
     expect(results[1].category).toBe('park');
     expect(results[0].distance_m).toBeLessThan(results[2].distance_m!);
+  });
+});
+
+describe('nearby overpass query + fallback', () => {
+  const here = { lat: 40.71, lng: -74.0 };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('builds one named-feature clause at 150 m, capped at 600 m', () => {
+    const q = buildNearbyOverpassQuery(here);
+    expect(q).toContain('nwr["name"][~"^(amenity|shop|tourism|leisure)$"~"."](around:150,40.71,-74)');
+    expect(q).toContain('out center 80;');
+    expect((q.match(/around:/g) ?? []).length).toBe(1);
+    expect(buildNearbyOverpassQuery(here, 5_000)).toContain('around:600,');
+  });
+
+  it('maps bar/pub/bakery/ice_cream sensibly', () => {
+    expect(overpassCategory({ amenity: 'pub' })).toBe('coffee');
+    expect(overpassCategory({ amenity: 'bar' })).toBe('coffee');
+    expect(overpassCategory({ shop: 'bakery' })).toBe('restaurant');
+    expect(overpassCategory({ amenity: 'ice_cream' })).toBe('restaurant');
+  });
+
+  it('falls back to the next mirror on abort and widens to 600 m when thin', async () => {
+    const calls: { url: string; data: string }[] = [];
+    const el = (n: string, dlat: number) => ({
+      type: 'node', lat: here.lat + dlat, lon: here.lng, tags: { name: n, amenity: 'cafe' },
+    });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      const data = String((init?.body as URLSearchParams | undefined)?.get('data') ?? '');
+      calls.push({ url, data });
+      if (url.includes('overpass') && !data) return Promise.reject(new Error('x'));
+      if (url.includes('photon') || url.includes('komoot')) {
+        return Promise.resolve({ ok: true, json: async () => ({ features: [] }) });
+      }
+      // first mirror hangs until aborted
+      if (url.includes('kumi')) {
+        return new Promise((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        });
+      }
+      const wide = data.includes('around:600');
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          elements: wide
+            ? [el('A', 0.0001), el('B', 0.0002), el('C', 0.0003), el('D', 0.0004), el('E', 0.0005)]
+            : [el('A', 0.0001)],
+        }),
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.useFakeTimers();
+    const p = nearbyRecommendations(here, 'en');
+    await vi.advanceTimersByTimeAsync(2_600);
+    await vi.advanceTimersByTimeAsync(2_600);
+    const out = await p;
+    const overpassData = calls.filter(c => c.data).map(c => c.data);
+    expect(overpassData.some(d => d.includes('around:150'))).toBe(true);
+    expect(overpassData.some(d => d.includes('around:600'))).toBe(true);
+    expect(out.map(r => r.name)).toEqual(expect.arrayContaining(['A', 'B', 'C', 'D', 'E']));
+    // sorted by distance
+    const d = out.map(r => r.distance_m ?? 0);
+    expect(d).toEqual([...d].sort((a, b) => a - b));
+  });
+
+  it('still returns nearby places when reverse geocoding fails', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (init?.body) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            elements: [1, 2, 3, 4, 5].map(i => ({
+              type: 'node', lat: 40.71 + i * 0.0001, lon: -74.0, tags: { name: `P${i}`, shop: 'bakery' },
+            })),
+          }),
+        });
+      }
+      // photon reverse + search both fail
+      return Promise.resolve({ ok: false, status: 500, json: async () => ({}) });
+    }));
+    const out = await nearbyRecommendations(here, 'en');
+    expect(out.length).toBe(5);
+    expect(out[0].name).toBe('P1');
+  });
+
+  it('fails only when everything fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 500, json: async () => ({}) })));
+    await expect(nearbyRecommendations(here, 'en')).rejects.toBeTruthy();
+  });
+});
+
+describe('getGeoPosition accuracy', () => {
+  type Cb = (p: GeolocationPosition) => void;
+  const pos = (acc: number, lat = 40.7): GeolocationPosition =>
+    ({ coords: { latitude: lat, longitude: -74, accuracy: acc } }) as GeolocationPosition;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('forced path uses high accuracy, watches until <= 50 m, keeps best, clears watch', async () => {
+    let watchCb: Cb = () => {};
+    const getCurrentPosition = vi.fn((ok: Cb, _e?: unknown, _o?: PositionOptions) => ok(pos(400, 40.1)));
+    const watchPosition = vi.fn((cb: Cb) => { watchCb = cb; return 7; });
+    const clearWatch = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true, value: { getCurrentPosition, watchPosition, clearWatch },
+    });
+    const { getGeoPosition } = await import('@/lib/geolocation');
+    const p = getGeoPosition({ force: true, allowCache: false });
+    await vi.waitFor(() => expect(watchPosition).toHaveBeenCalled());
+    watchCb(pos(120, 40.2));
+    watchCb(pos(30, 40.3));
+    const fix = await p;
+    expect(fix).toEqual({ lat: 40.3, lng: -74, accuracy: 30 });
+    expect(getCurrentPosition.mock.calls[0][2]).toMatchObject({ enableHighAccuracy: true });
+    expect(clearWatch).toHaveBeenCalledWith(7);
+  });
+
+  it('stops watching after 8 s and keeps the best fix, not caching > 150 m', async () => {
+    vi.useFakeTimers();
+    let watchCb: Cb = () => {};
+    const clearWatch = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: vi.fn((ok: Cb) => ok(pos(900))),
+        watchPosition: vi.fn((cb: Cb) => { watchCb = cb; return 3; }),
+        clearWatch,
+      },
+    });
+    const { getGeoPosition } = await import('@/lib/geolocation');
+    const p = getGeoPosition({ force: true, allowCache: false });
+    await vi.advanceTimersByTimeAsync(10);
+    watchCb(pos(300));
+    await vi.advanceTimersByTimeAsync(8_000);
+    await expect(p).resolves.toMatchObject({ accuracy: 300 });
+    expect(clearWatch).toHaveBeenCalledWith(3);
+    expect(readCachedGeoCoords()).toBeNull();
+  });
+
+  it('non-forced path stays low accuracy, never watches, and caches good fixes', async () => {
+    const getCurrentPosition = vi.fn((ok: Cb, _e?: unknown, _o?: PositionOptions) => ok(pos(60)));
+    const watchPosition = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true, value: { getCurrentPosition, watchPosition, clearWatch: vi.fn() },
+    });
+    const { getGeoPosition } = await import('@/lib/geolocation');
+    await expect(getGeoPosition({ allowCache: false })).resolves.toMatchObject({ accuracy: 60 });
+    expect(getCurrentPosition.mock.calls[0][2]).toMatchObject({ enableHighAccuracy: false });
+    expect(watchPosition).not.toHaveBeenCalled();
+    expect(readCachedGeoCoords()).toEqual({ lat: 40.7, lng: -74 });
   });
 });
