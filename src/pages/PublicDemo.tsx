@@ -71,7 +71,7 @@ export default function PublicDemo() {
   }
 
   return (
-    <div className="relative min-h-screen bg-background">
+    <div className="relative min-h-screen">
       {!isEmbedded && (
         <>
           {/* Phone: thin in-flow strip above the app so it never covers the

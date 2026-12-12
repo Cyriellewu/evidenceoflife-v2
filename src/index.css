@@ -341,6 +341,87 @@
     box-shadow: var(--shadow-soft);
   }
 
+  /* Glass material — see --glass-* in styles/tokens.css. */
+  .glass-thin {
+    background: hsl(var(--glass-thin-bg));
+    border: 1px solid hsl(var(--glass-thin-border));
+    box-shadow: var(--glass-thin-hi), var(--shadow-soft);
+    -webkit-backdrop-filter: blur(var(--glass-thin-blur)) saturate(var(--glass-thin-sat));
+    backdrop-filter: blur(var(--glass-thin-blur)) saturate(var(--glass-thin-sat));
+  }
+
+  .glass {
+    background: hsl(var(--glass-base-bg));
+    border: 1px solid hsl(var(--glass-base-border));
+    box-shadow: var(--glass-base-hi), var(--shadow-soft);
+    -webkit-backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
+    backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
+  }
+
+  .glass-thick {
+    background: hsl(var(--glass-thick-bg));
+    border: 1px solid hsl(var(--glass-thick-border));
+    box-shadow: var(--glass-thick-hi), var(--shadow-elevated);
+    -webkit-backdrop-filter: blur(var(--glass-thick-blur)) saturate(var(--glass-thick-sat));
+    backdrop-filter: blur(var(--glass-thick-blur)) saturate(var(--glass-thick-sat));
+  }
+
+  /* Highlight-only variant (no blur) for list items inside scrollers. */
+  .glass-sheen {
+    background: hsl(var(--glass-base-bg));
+    border: 1px solid hsl(var(--glass-base-border));
+    box-shadow: var(--glass-base-hi), var(--shadow-soft);
+  }
+
+  /* Fallbacks: no backdrop-filter support, reduced transparency, or opt-out. */
+  @supports not ((backdrop-filter: none) or (-webkit-backdrop-filter: none)) {
+    .glass-thin, .glass, .glass-thick { background: hsl(var(--popover)); }
+    .glass-sheen { background: hsl(var(--card)); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-thin, .glass, .glass-thick {
+      background: hsl(var(--popover));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .glass-sheen { background: hsl(var(--card)); }
+  }
+  html[data-glass="off"] .glass-thin,
+  html[data-glass="off"] .glass,
+  html[data-glass="off"] .glass-thick {
+    background: hsl(var(--popover));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-glass="off"] .glass-sheen { background: hsl(var(--card)); }
+
+  /* Ambient gradient under the app so glass has something to refract.
+     Fixed, non-interactive, static. Mounted once in the app shell. */
+  .app-ambient {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 50% at 15% 0%, hsl(var(--primary) / 0.05), transparent 70%),
+      radial-gradient(50% 45% at 100% 30%, hsl(var(--accent) / 0.04), transparent 70%),
+      radial-gradient(60% 50% at 40% 100%, hsl(var(--primary) / 0.04), transparent 70%);
+  }
+  .dark .app-ambient {
+    background:
+      radial-gradient(60% 50% at 15% 0%, hsl(var(--primary) / 0.08), transparent 70%),
+      radial-gradient(50% 45% at 100% 30%, hsl(var(--accent) / 0.06), transparent 70%),
+      radial-gradient(60% 50% at 40% 100%, hsl(var(--primary) / 0.06), transparent 70%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) .app-ambient {
+      background:
+        radial-gradient(60% 50% at 15% 0%, hsl(var(--primary) / 0.08), transparent 70%),
+        radial-gradient(50% 45% at 100% 30%, hsl(var(--accent) / 0.06), transparent 70%),
+        radial-gradient(60% 50% at 40% 100%, hsl(var(--primary) / 0.06), transparent 70%);
+    }
+  }
+
   .surface-soft {
     background: hsl(var(--surface-soft));
   }

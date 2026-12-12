@@ -581,7 +581,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   }, []);
 
   return (
-    <div className="h-screen bg-background flex overflow-hidden">
+    <div className="h-screen flex overflow-hidden">
+      <div aria-hidden className="app-ambient" />
       <div className="flex min-w-0 flex-1 h-full min-h-0">
         <AppSectionErrorBoundary label="SideNav">
           <SideNav

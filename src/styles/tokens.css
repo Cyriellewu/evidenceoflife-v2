@@ -208,6 +208,28 @@
   /* macOS traffic-light dots (#ff5f57 / #febc2e / #28c840) are intentionally
      left as literal hex in Landing.tsx — they are universal OS chrome, not
      brand colors, so they are deliberately NOT tokenized here. */
+
+  /* ─────────────────────────────────────────────
+     Glass material (frosted surfaces). Three levels.
+     bg is an HSL triplet + alpha: use hsl(var(--glass-base-bg)).
+     ───────────────────────────────────────────── */
+  --glass-thin-bg: 0 0% 100% / 0.62;
+  --glass-thin-border: 0 0% 100% / 0.6;
+  --glass-thin-hi: inset 0 1px 0 hsl(0 0% 100% / 0.5);
+  --glass-thin-blur: 8px;
+  --glass-thin-sat: 1.4;
+
+  --glass-base-bg: 0 0% 100% / 0.72;
+  --glass-base-border: 0 0% 100% / 0.7;
+  --glass-base-hi: inset 0 1px 0 hsl(0 0% 100% / 0.6);
+  --glass-base-blur: 16px;
+  --glass-base-sat: 1.6;
+
+  --glass-thick-bg: 30 20% 98% / 0.84;
+  --glass-thick-border: 0 0% 100% / 0.8;
+  --glass-thick-hi: inset 0 1px 0 hsl(0 0% 100% / 0.7);
+  --glass-thick-blur: 24px;
+  --glass-thick-sat: 1.8;
 }
 
 /* Habit hue overrides for dark theme — mirrors the .dark class in
@@ -222,6 +244,15 @@
   --habit-hue-lavender: var(--habit-hue-lavender-dark);
   --habit-hue-rose: var(--habit-hue-rose-dark);
   --habit-hue-dusty: var(--habit-hue-dusty-dark);
+  --glass-thin-bg: 0 0% 100% / 0.07;
+  --glass-thin-border: 0 0% 100% / 0.1;
+  --glass-thin-hi: inset 0 1px 0 hsl(0 0% 100% / 0.08);
+  --glass-base-bg: 24 6% 14% / 0.62;
+  --glass-base-border: 0 0% 100% / 0.12;
+  --glass-base-hi: inset 0 1px 0 hsl(0 0% 100% / 0.1);
+  --glass-thick-bg: 24 7% 10% / 0.78;
+  --glass-thick-border: 0 0% 100% / 0.14;
+  --glass-thick-hi: inset 0 1px 0 hsl(0 0% 100% / 0.12);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -231,5 +262,21 @@
     --habit-hue-lavender: var(--habit-hue-lavender-dark);
     --habit-hue-rose: var(--habit-hue-rose-dark);
     --habit-hue-dusty: var(--habit-hue-dusty-dark);
+    --glass-thin-bg: 0 0% 100% / 0.07;
+    --glass-thin-border: 0 0% 100% / 0.1;
+    --glass-thin-hi: inset 0 1px 0 hsl(0 0% 100% / 0.08);
+    --glass-base-bg: 24 6% 14% / 0.62;
+    --glass-base-border: 0 0% 100% / 0.12;
+    --glass-base-hi: inset 0 1px 0 hsl(0 0% 100% / 0.1);
+    --glass-thick-bg: 24 7% 10% / 0.78;
+    --glass-thick-border: 0 0% 100% / 0.14;
+    --glass-thick-hi: inset 0 1px 0 hsl(0 0% 100% / 0.12);
+  }
+}
+
+/* Thick glass blur is capped on small screens (perf). */
+@media (max-width: 767px) {
+  :root {
+    --glass-thick-blur: 20px;
   }
 }
