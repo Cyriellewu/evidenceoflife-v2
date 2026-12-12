@@ -40,7 +40,7 @@ export function TodayModeToggle({
             data-testid={`today-mode-toggle-${option.value}`}
             onClick={() => { if (!selected) onChange(option.value); }}
             className={cn(
-              'rounded-full px-4 py-1.5 text-[13px] font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'rounded-full px-4 py-1.5 text-footnote font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               selected
                 ? 'bg-background text-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]'
                 : 'text-foreground/50 hover:text-foreground/80',

@@ -117,10 +117,10 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
   return (
     <div className="min-w-0">
       {showHeader && <div className="flex items-baseline justify-between gap-3 mb-2">
-        <p className="text-[12px] font-medium text-muted-foreground/70">
+        <p className="text-footnote font-medium text-muted-foreground/70">
           Life heatmap
         </p>
-        <p className="text-[11px] tabular-nums text-muted-foreground/60">
+        <p className="text-caption tabular-nums text-muted-foreground/60">
           {totalDays} active days
         </p>
       </div>}
@@ -132,7 +132,7 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
             {monthLabels.map((ml, i) => (
               <span
                 key={i}
-                className="text-[9px] tabular-nums absolute top-0"
+                className="text-caption2 tabular-nums absolute top-0"
                 style={{
                   color: 'hsl(var(--muted-foreground) / 0.5)',
                   left: ml.weekIdx * (CELL + GAP),
@@ -148,7 +148,7 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
             <div className="flex flex-col flex-shrink-0" style={{ gap: GAP, width: LABEL_W }}>
               {['', 'M', '', 'W', '', 'F', ''].map((label, i) => (
                 <div key={i} className="flex items-center" style={{ height: CELL }}>
-                  <span className="text-[8px] tabular-nums text-muted-foreground/50">{label}</span>
+                  <span className="text-caption2 tabular-nums text-muted-foreground/50">{label}</span>
                 </div>
               ))}
             </div>
@@ -178,7 +178,7 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
 
       {/* Legend */}
       <div className="flex items-center gap-1 mt-2" style={{ paddingLeft: LABEL_W }}>
-        <span className="text-[9px] text-muted-foreground/50">Less</span>
+        <span className="text-caption2 text-muted-foreground/50">Less</span>
         {[0, 0.25, 0.5, 0.75, 1].map((v, i) => (
           <div
             key={i}
@@ -186,7 +186,7 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
             style={{ width: CELL, height: CELL, backgroundColor: getColor(v * (maxVal || 1)) }}
           />
         ))}
-        <span className="text-[9px] text-muted-foreground/50">More</span>
+        <span className="text-caption2 text-muted-foreground/50">More</span>
       </div>
     </div>
   );

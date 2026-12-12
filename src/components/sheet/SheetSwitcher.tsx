@@ -30,7 +30,7 @@ export function SheetSwitcher<K extends string>({
             aria-selected={active}
             onClick={() => onChange(option.key)}
             className={cn(
-              'rounded-full px-3.5 py-1 text-[15px] font-semibold tracking-[-0.01em] transition-colors',
+              'rounded-full px-3.5 py-1 text-subhead font-semibold tracking-[-0.01em] transition-colors',
               active
                 ? 'bg-background text-foreground shadow-[0_0_0_1px_hsl(var(--border)/0.35)]'
                 : 'text-muted-foreground/70 hover:text-foreground/85',

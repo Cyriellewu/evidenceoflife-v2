@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // Arbitrary pixel sizes like `text-[13px]` are being migrated to the named scale
 // (`text-caption`, `text-body`, ...). Future PRs LOWER this baseline as they
 // migrate more files; it must never go up.
-const BASELINE = 651;
+const BASELINE = 51;
 
 const SRC = resolve(__dirname, '..');
 const ARBITRARY_SIZE = /text-\[\d/g;

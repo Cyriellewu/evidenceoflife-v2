@@ -36,7 +36,7 @@ export function ViewSwitcher({ viewMode, onViewModeChange, onSetDefault }: ViewS
             key={v.key}
             onClick={() => onViewModeChange(v.key)}
             className={cn(
-              'px-3.5 py-1 rounded-md text-[13px] font-medium transition-all',
+              'px-3.5 py-1 rounded-md text-footnote font-medium transition-all',
               viewMode === v.key
                 ? 'bg-card text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -49,7 +49,7 @@ export function ViewSwitcher({ viewMode, onViewModeChange, onSetDefault }: ViewS
       <button
         onClick={handleSetDefault}
         className={cn(
-          'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-[15px] transition-all',
+          'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-subhead transition-all',
           savedDefault === viewMode
             ? 'text-primary bg-primary/10'
             : 'text-muted-foreground hover:text-foreground hover:bg-secondary'

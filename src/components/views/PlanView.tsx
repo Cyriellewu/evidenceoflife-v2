@@ -691,12 +691,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           <input value={editTitle} onChange={e => setEditTitle(e.target.value)}
             onBlur={handleSaveTitle}
             onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveTitle(); if (e.key === 'Escape') { setEditTitle(todo.title); setIsEditing(false); } }}
-            className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 text-[15px] font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-[16px] md:leading-tight" autoFocus />
+            className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 text-subhead font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
         ) : (
           <div className="min-w-0 w-full md:flex-1">
             <p
               className={cn(
-                "text-[15px] font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-[16px] md:truncate md:leading-tight",
+                "text-subhead font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-body md:truncate md:leading-tight",
                 todo.is_completed
                   ? cn("text-muted-foreground transition-colors duration-200", !doneAnim && "line-through decoration-muted-foreground/40")
                   : isDaily
@@ -732,7 +732,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   e.stopPropagation();
                   setDaily(false);
                 }}
-                className="flex-shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/[0.12] px-1.5 py-0.5 text-[11px] font-semibold text-primary/90 transition-colors hover:bg-primary/[0.2]"
+                className="flex-shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/[0.12] px-1.5 py-0.5 text-caption font-semibold text-primary/90 transition-colors hover:bg-primary/[0.2]"
                 title={tLang('plan.dailyBadgeHint')}
                 aria-label={tLang('plan.stopRepeatDaily')}
               >
@@ -742,7 +742,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             )}
             {carriedFromDate && (
               <span
-                className="flex-shrink-0 rounded-full bg-amber-500/[0.14] px-1.5 py-0.5 font-mono text-[11px] text-amber-600/90 dark:text-amber-400/85"
+                className="flex-shrink-0 rounded-full bg-amber-500/[0.14] px-1.5 py-0.5 font-mono text-caption text-amber-600/90 dark:text-amber-400/85"
                 title={lang === 'zh' ? '从往日延续 · 还没做' : 'Carried over from a past day'}
               >
                 {format(new Date(`${carriedFromDate}T00:00:00`), lang === 'zh' ? 'M月d日' : 'MMM d')}
@@ -764,7 +764,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </span>
                 <span
                   className={cn(
-                    "font-mono text-[11px] tabular-nums transition-colors",
+                    "font-mono text-caption tabular-nums transition-colors",
                     stepsDone === stepCount ? "text-primary/80" : "text-muted-foreground/75"
                   )}
                 >
@@ -772,7 +772,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </span>
               </span>
             )}
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground/45 md:flex-nowrap">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-footnote text-muted-foreground/45 md:flex-nowrap">
               {statusLabel && (
                 isResting ? (
                   <button
@@ -818,7 +818,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               )}
               {!isResting && tagLabel && (
                 <span
-                  className="inline-flex max-w-[88px] min-w-0 items-center gap-1 rounded-full px-1.5 py-[2px] text-[12px] font-medium dark:saturate-[0.78] dark:opacity-90"
+                  className="inline-flex max-w-[88px] min-w-0 items-center gap-1 rounded-full px-1.5 py-[2px] text-footnote font-medium dark:saturate-[0.78] dark:opacity-90"
                   style={{ backgroundColor: hexWithAlpha(tagPillStyle.bg, '20'), color: tagPillStyle.color }}
                 >
                   <ListTodo size={11} strokeWidth={2} />
@@ -830,7 +830,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   <button
                     type="button"
                     className={cn(
-                      "items-center gap-1 rounded-full px-1.5 py-[2px] text-[12px] font-medium transition-colors hover:brightness-95 dark:saturate-[0.85] dark:!text-foreground/80 dark:!bg-white/[0.06]",
+                      "items-center gap-1 rounded-full px-1.5 py-[2px] text-footnote font-medium transition-colors hover:brightness-95 dark:saturate-[0.85] dark:!text-foreground/80 dark:!bg-white/[0.06]",
                       workTypeMatchesTag
                         ? "hidden"
                         : hasExplicitWorkType ? "inline-flex" : "hidden group-hover:inline-flex"
@@ -842,7 +842,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-40 rounded-2xl p-1.5">
-                  <div className="mb-1 px-2 py-1 text-[11px] font-semibold text-muted-foreground/70">
+                  <div className="mb-1 px-2 py-1 text-caption font-semibold text-muted-foreground/70">
                     Work Type
                   </div>
                   <div className="space-y-1">
@@ -868,7 +868,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </PopoverContent>
               </Popover>
               {hasProgress && (
-                <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-primary/8 px-1.5 py-0.5 text-[9px] font-medium text-primary">
+                <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-primary/8 px-1.5 py-0.5 text-caption2 font-medium text-primary">
                   <span className="inline-block h-1 w-4 overflow-hidden rounded-full bg-primary/14">
                     <span className="block h-full rounded-full bg-primary/60" style={{ width: `${todo.progress}%` }} />
                   </span>
@@ -1035,12 +1035,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   {stepRunning ? (
                     <>
                       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-primary/80" />
-                      <span className="text-[12px] tabular-nums leading-none">{stepLiveLabel}</span>
+                      <span className="text-footnote tabular-nums leading-none">{stepLiveLabel}</span>
                     </>
                   ) : (
                     <>
                       <Timer size={11} strokeWidth={1.75} />
-                      <span className="text-[12px] tabular-nums leading-none">{fmtSec(stepElapsed)}</span>
+                      <span className="text-footnote tabular-nums leading-none">{fmtSec(stepElapsed)}</span>
                     </>
                   )}
                 </button>
@@ -1053,7 +1053,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   aria-label={lang === 'zh' ? '编辑计划时间' : 'Edit planned time'}
                 >
                   <Clock size={11} strokeWidth={1.75} />
-                  <span className="text-[12px] tabular-nums leading-none">{planLabel}</span>
+                  <span className="text-footnote tabular-nums leading-none">{planLabel}</span>
                 </button>
               ) : null}
 
@@ -1112,7 +1112,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   {confirmDeleteStepId === step.id ? (
                     <>
                       <Trash2 size={11} strokeWidth={1.75} />
-                      <span className="text-[10px] font-medium leading-none">
+                      <span className="text-caption2 font-medium leading-none">
                         {lang === 'zh' ? '确认' : 'Delete'}
                       </span>
                     </>
@@ -1145,7 +1145,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 target="_blank"
                 rel="noreferrer"
                 className={cn(
-                  "group/lp inline-flex min-w-0 max-w-full flex-1 items-center gap-1.5 rounded-md border border-border/55 bg-[hsl(var(--surface-soft))] px-2 py-1 text-[12px] text-foreground/85 transition-colors hover:border-border hover:text-foreground",
+                  "group/lp inline-flex min-w-0 max-w-full flex-1 items-center gap-1.5 rounded-md border border-border/55 bg-[hsl(var(--surface-soft))] px-2 py-1 text-footnote text-foreground/85 transition-colors hover:border-border hover:text-foreground",
                   step.is_completed && "opacity-60 line-through decoration-foreground/25"
                 )}
                 title={stepLink.url}
@@ -1195,14 +1195,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   }
                   setEditingStepId(null);
                 }}
-                className="flex-1 min-w-0 bg-transparent p-0 text-[13px] leading-relaxed text-foreground caret-primary focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent p-0 text-footnote leading-relaxed text-foreground caret-primary focus:outline-none"
               />
             ) : (
               <button
                 type="button"
                 onClick={() => { setEditingStepId(step.id); setEditingStepTitle(step.title); }}
                 className={cn(
-                  "flex-1 min-w-0 truncate text-left text-[13px] leading-relaxed bg-transparent border-none p-0",
+                  "flex-1 min-w-0 truncate text-left text-footnote leading-relaxed bg-transparent border-none p-0",
                   "cursor-text hover:text-foreground transition-colors",
                   step.is_completed
                     // Line-through + foreground/45 keeps text ≥4.5:1 on both light
@@ -1226,14 +1226,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           )}
           {isEditingPlan && (
             <div className="flex items-center gap-2 pl-6 pb-1.5" onClick={e => e.stopPropagation()}>
-              <div className="inline-flex h-7 items-center gap-1 rounded-full bg-secondary/40 pl-2.5 pr-2 text-[12px] tabular-nums text-foreground">
+              <div className="inline-flex h-7 items-center gap-1 rounded-full bg-secondary/40 pl-2.5 pr-2 text-footnote tabular-nums text-foreground">
                 <Clock size={12} className="flex-shrink-0 text-muted-foreground" />
                 <input
                   type="time"
                   value={planStart}
                   onChange={e => setPlanStart(e.target.value)}
                   aria-label={lang === 'zh' ? '开始时间' : 'Start time'}
-                  className="min-w-[4.75rem] bg-transparent text-[12px] focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
+                  className="min-w-[4.75rem] bg-transparent text-footnote focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
                 />
                 <span className="text-muted-foreground">–</span>
                 <input
@@ -1241,7 +1241,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   value={planEnd}
                   onChange={e => setPlanEnd(e.target.value)}
                   aria-label={lang === 'zh' ? '结束时间' : 'End time'}
-                  className="min-w-[4.75rem] bg-transparent text-[12px] focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
+                  className="min-w-[4.75rem] bg-transparent text-footnote focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
                 />
               </div>
               <button
@@ -1256,7 +1256,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 <button
                   type="button"
                   onClick={() => { onUpdateStepPlanTime(step.id, '', ''); setPlanTimeStepId(null); }}
-                  className="text-[11px] text-muted-foreground/70 hover:text-destructive"
+                  className="text-caption text-muted-foreground/70 hover:text-destructive"
                 >
                   {lang === 'zh' ? '清除' : 'Clear'}
                 </button>
@@ -1370,7 +1370,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 if (stepCount > 0) setShowAddStepInput(false);
               }}
               placeholder={lang === 'zh' ? '添加步骤或粘贴链接…' : 'Add step or paste a link…'}
-              className="flex-1 min-w-0 bg-transparent text-[13px] placeholder:text-muted-foreground/40 focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent text-footnote placeholder:text-muted-foreground/40 focus:outline-none"
               autoFocus={showAddStepInput}
             />
           </div>
@@ -1378,7 +1378,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           <button
             type="button"
             onClick={() => setShowAddStepInput(true)}
-            className="flex items-center gap-2.5 py-1.5 text-[13px] text-muted-foreground/55 transition-colors hover:text-foreground/70 self-start"
+            className="flex items-center gap-2.5 py-1.5 text-footnote text-muted-foreground/55 transition-colors hover:text-foreground/70 self-start"
           >
             <Plus size={14} strokeWidth={1.75} className="text-muted-foreground/40" />
             <span>{lang === 'zh' ? '添加步骤' : 'Add step'}</span>
@@ -3164,7 +3164,7 @@ export function PlanView({
                                 setSegmentNewTitle('');
                                 setAddingSegment(null);
                               }}
-                              className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground/50 focus:outline-none" />
+                              className="min-w-0 flex-1 bg-transparent text-subhead text-foreground placeholder:text-muted-foreground/50 focus:outline-none" />
                           </div>
                         )}
                         <div className="space-y-0.5">
@@ -3251,8 +3251,8 @@ export function PlanView({
                   <div className="flex items-center px-0.5 py-1.5">
                     <button onClick={() => setArchiveCollapsed(v => !v)} className="flex items-center gap-1.5 flex-1 min-w-0">
                       <Check size={11} className="text-muted-foreground/40 shrink-0" />
-                      <span className="text-[12px] font-semibold text-muted-foreground/60">{tLang('plan.done') || 'Done'}</span>
-                      <span className="text-[11px] text-muted-foreground/35">{archivedTodos.length}</span>
+                      <span className="text-footnote font-semibold text-muted-foreground/60">{tLang('plan.done') || 'Done'}</span>
+                      <span className="text-caption text-muted-foreground/35">{archivedTodos.length}</span>
                       {archiveCollapsed ? <ChevronRight size={11} className="text-muted-foreground/30" /> : <ChevronDown size={11} className="text-muted-foreground/30" />}
                     </button>
                   </div>
@@ -3349,19 +3349,19 @@ export function PlanView({
               <div className="relative">
                 {taskSuggestions.length > 0 && (
                   <div className="absolute bottom-full left-0 mb-1.5 w-full max-w-[320px] bg-card border border-border rounded-xl shadow-xl p-1 z-[70] animate-scale-in">
-                    <p className="px-2 pt-1 pb-0.5 text-[13px] text-muted-foreground">
+                    <p className="px-2 pt-1 pb-0.5 text-footnote text-muted-foreground">
                       {lang === 'zh' ? '之前写过' : 'You wrote before'}
                     </p>
                     {taskSuggestions.map(s => (
                       <button
                         key={s.title}
                         onClick={() => acceptSuggestion(s.title)}
-                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[13px] text-foreground text-left hover:bg-secondary transition-colors"
+                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-footnote text-foreground text-left hover:bg-secondary transition-colors"
                       >
                         <CornerDownLeft size={13} className="flex-shrink-0 text-muted-foreground/50" />
                         <span className="truncate">{s.title}</span>
                         {s.count > 1 && (
-                          <span className="ml-auto flex-shrink-0 text-[10px] text-muted-foreground/50">×{s.count}</span>
+                          <span className="ml-auto flex-shrink-0 text-caption2 text-muted-foreground/50">×{s.count}</span>
                         )}
                       </button>
                     ))}
@@ -3392,7 +3392,7 @@ export function PlanView({
                     width="w-[280px]"
                   >
                     <div className="p-2.5 font-normal" onClick={e => e.stopPropagation()}>
-                        <p className="px-1 pb-1.5 text-[13px] font-medium text-muted-foreground">
+                        <p className="px-1 pb-1.5 text-footnote font-medium text-muted-foreground">
                           {tLang('plan.timeSlot') || 'Time slot'}
                         </p>
                         <div className="grid grid-cols-2 gap-1.5">
@@ -3404,7 +3404,7 @@ export function PlanView({
                                 onClick={() => setQuickSegmentOverride(seg.id)}
                                 aria-pressed={isSelected}
                                 className={cn(
-                                  "flex items-center gap-2 rounded-xl border px-2.5 py-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
+                                  "flex items-center gap-2 rounded-xl border px-2.5 py-2 text-footnote transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
                                   isSelected
                                     ? "border-primary/40 bg-primary/10 text-primary font-medium"
                                     : "border-border/60 bg-transparent text-foreground hover:bg-secondary"
@@ -3419,12 +3419,12 @@ export function PlanView({
                         <div className="border-t border-border/40 my-2.5" />
                         {reminders.length > 0 && (
                           <div className="mb-1.5 max-h-36 space-y-1 overflow-y-auto px-1">
-                            <p className="px-1 text-[13px] font-medium text-muted-foreground">
+                            <p className="px-1 text-footnote font-medium text-muted-foreground">
                               {lang === 'zh' ? '已有提醒' : 'Your reminders'}
                             </p>
                             {reminders.map(r => (
                               <div key={r.id} className="flex items-center gap-2 px-1 py-1">
-                                <span className={cn("min-w-0 flex-1 truncate text-[12px]", r.is_active ? "text-foreground" : "text-muted-foreground/55 line-through")}>
+                                <span className={cn("min-w-0 flex-1 truncate text-footnote", r.is_active ? "text-foreground" : "text-muted-foreground/55 line-through")}>
                                   {r.title}
                                 </span>
                                 <button
@@ -3442,7 +3442,7 @@ export function PlanView({
                           </div>
                         )}
                         <button onClick={() => setReminderConfig(prev => ({ ...prev, enabled: !prev.enabled }))}
-                          className={cn("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
+                          className={cn("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-footnote transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
                             reminderConfig.enabled ? "bg-primary/10 text-primary font-medium" : "hover:bg-secondary text-foreground"
                           )}>
                           <Bell size={15} className={reminderConfig.enabled ? "text-primary" : "text-muted-foreground"} />
@@ -3452,18 +3452,18 @@ export function PlanView({
                         {reminderConfig.enabled && (
                           <div className="px-2.5 pt-1.5 pb-1 space-y-1.5">
                             <div className="flex gap-1.5">
-                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'browser' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-[12px] transition-colors", reminderConfig.type === 'browser' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Web</button>
-                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'email' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-[12px] transition-colors", reminderConfig.type === 'email' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Email</button>
+                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'browser' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.type === 'browser' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Web</button>
+                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'email' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.type === 'email' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Email</button>
                             </div>
                             <div className="flex gap-1.5">
                               {[1, 3, 7, 30].map(d => (
-                                <button key={d} onClick={() => setReminderConfig(prev => ({ ...prev, intervalDays: d }))} className={cn("flex-1 px-2 py-1.5 rounded-lg text-[12px] transition-colors", reminderConfig.intervalDays === d ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>{d}d</button>
+                                <button key={d} onClick={() => setReminderConfig(prev => ({ ...prev, intervalDays: d }))} className={cn("flex-1 px-2 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.intervalDays === d ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>{d}d</button>
                               ))}
                             </div>
                           </div>
                         )}
                         <button onClick={() => { setRecurringUntilDone(prev => !prev); }}
-                          className={cn("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
+                          className={cn("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-footnote transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
                             recurringUntilDone ? "bg-primary/10 text-primary font-medium" : "hover:bg-secondary text-foreground"
                           )}>
                           <Repeat size={15} className={recurringUntilDone ? "text-primary" : "text-muted-foreground"} />
@@ -3534,7 +3534,7 @@ export function PlanView({
       {!showOverlayForId && !voiceSheetOpen && !captureSheetOpen && !overlayOpen && showTimelinePane && recapDock && (
         <button
           onClick={() => setCaptureSheetOpen(true)}
-          className="fixed z-[55] inline-flex items-center gap-1.5 rounded-full border border-[#dccfc1]/60 bg-[#fbf8f4]/82 px-3 py-1.5 text-[11.5px] font-medium tracking-[-0.005em] text-[#8a7465]/90 shadow-[0_4px_14px_rgba(94,79,65,0.06)] backdrop-blur-md transition-all hover:border-[#c9b9a8]/85 hover:bg-[#f6efe8]/92 hover:text-[#725d50] dark:border-foreground/[0.14] dark:bg-foreground/[0.06] dark:text-foreground/72 dark:shadow-[0_4px_14px_rgba(0,0,0,0.32)] dark:hover:border-foreground/22 dark:hover:bg-foreground/[0.10] dark:hover:text-foreground/90"
+          className="fixed z-[55] inline-flex items-center gap-1.5 rounded-full border border-[#dccfc1]/60 bg-[#fbf8f4]/82 px-3 py-1.5 text-caption font-medium tracking-[-0.005em] text-[#8a7465]/90 shadow-[0_4px_14px_rgba(94,79,65,0.06)] backdrop-blur-md transition-all hover:border-[#c9b9a8]/85 hover:bg-[#f6efe8]/92 hover:text-[#725d50] dark:border-foreground/[0.14] dark:bg-foreground/[0.06] dark:text-foreground/72 dark:shadow-[0_4px_14px_rgba(0,0,0,0.32)] dark:hover:border-foreground/22 dark:hover:bg-foreground/[0.10] dark:hover:text-foreground/90"
           style={{ right: recapDock.right, bottom: recapDock.bottom }}
           title={lang === 'zh' ? '添加到 Recap' : 'Add to recap'}
         >
@@ -3562,7 +3562,7 @@ export function PlanView({
           )}
         >
           <SheetHeader className="border-b border-border/60 px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))] sm:pt-4">
-            <SheetTitle className="text-[15px] font-semibold">
+            <SheetTitle className="text-subhead font-semibold">
               {lang === 'zh' ? '记录此刻' : 'Log a moment'}
             </SheetTitle>
           </SheetHeader>
@@ -3604,7 +3604,7 @@ export function PlanView({
                     />
                   ))}
                   {isResolvingCaptureLink && (
-                    <div className="flex items-center gap-2 rounded-xl bg-[hsl(var(--surface-contrast))]/70 px-3 py-2 text-[12px] text-muted-foreground">
+                    <div className="flex items-center gap-2 rounded-xl bg-[hsl(var(--surface-contrast))]/70 px-3 py-2 text-footnote text-muted-foreground">
                       <Loader2 size={13} className="animate-spin" />
                       <span>{lang === 'zh' ? '正在解析链接…' : 'Loading link preview…'}</span>
                     </div>
@@ -3654,7 +3654,7 @@ export function PlanView({
                   }
                 }}
                 placeholder={lang === 'zh' ? '刚刚做了什么？' : 'What just happened?'}
-                className="min-h-[168px] resize-none border-0 bg-transparent px-4 py-3.5 text-[15px] leading-[1.6] placeholder:text-muted-foreground/45 focus-visible:ring-0"
+                className="min-h-[168px] resize-none border-0 bg-transparent px-4 py-3.5 text-subhead leading-[1.6] placeholder:text-muted-foreground/45 focus-visible:ring-0"
               />
 
               {/* Bottom toolbar: attach actions (left) + send (right).
@@ -3675,7 +3675,7 @@ export function PlanView({
                   onClick={() => setShowCaptureLocationPopover(v => !v)}
                   aria-label={lang === 'zh' ? '选择地点' : 'Choose location'}
                   className={cn(
-                    "inline-flex h-9 min-w-0 max-w-[38%] items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium transition-colors",
+                    "inline-flex h-9 min-w-0 max-w-[38%] items-center gap-1 rounded-full border px-2.5 text-footnote font-medium transition-colors",
                     captureLocation && !captureLocationAutoFilled
                       ? "border-primary/40 bg-primary/10 text-primary"
                       : captureLocation && captureLocationAutoFilled
@@ -3725,13 +3725,13 @@ export function PlanView({
                   onClick={() => setShowMoodDrawer(v => !v)}
                   aria-expanded={showMoodDrawer}
                   className={cn(
-                    "inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors",
+                    "inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-footnote font-medium transition-colors",
                     captureMood
                       ? "border-primary/40 bg-primary/10 text-primary"
                       : "border-border/55 bg-transparent text-muted-foreground hover:border-border hover:text-foreground"
                   )}
                 >
-                  <span className="text-[14px] leading-none">
+                  <span className="text-subhead leading-none">
                     {captureMood ? CAPTURE_MOOD_EMOJIS[captureMood] : '🙂'}
                   </span>
                   <span>
@@ -3766,13 +3766,13 @@ export function PlanView({
                         if (captureMood !== mood) setShowMoodDrawer(false);
                       }}
                       className={cn(
-                        "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors",
+                        "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-footnote font-medium transition-colors",
                         captureMood === mood
                           ? "border-primary/45 bg-primary/12 text-primary"
                           : "border-border/45 bg-[hsl(var(--surface-contrast))]/40 text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      <span className="text-[13px] leading-none">{CAPTURE_MOOD_EMOJIS[mood]}</span>
+                      <span className="text-footnote leading-none">{CAPTURE_MOOD_EMOJIS[mood]}</span>
                       <span>{mood.charAt(0).toUpperCase() + mood.slice(1)}</span>
                     </button>
                   ))}
@@ -3782,16 +3782,16 @@ export function PlanView({
 
             {/* Keyboard shortcut hint — desktop only; phone has the send button. */}
             {!isMobile && (
-              <p className="px-1 text-center text-[11px] text-muted-foreground/45">
+              <p className="px-1 text-center text-caption text-muted-foreground/45">
                 {lang === 'zh' ? (
                   <>
-                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Enter</kbd> 保存 ·{' '}
-                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Shift</kbd>+<kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Enter</kbd> 换行
+                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Enter</kbd> 保存 ·{' '}
+                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Shift</kbd>+<kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Enter</kbd> 换行
                   </>
                 ) : (
                   <>
-                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Enter</kbd> to save ·{' '}
-                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Shift</kbd>+<kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Enter</kbd> for newline
+                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Enter</kbd> to save ·{' '}
+                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Shift</kbd>+<kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Enter</kbd> for newline
                   </>
                 )}
               </p>

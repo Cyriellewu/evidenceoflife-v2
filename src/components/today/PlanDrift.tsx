@@ -480,12 +480,12 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
             />
           )}
           <span
-            className="text-[15px] leading-none tabular-nums text-foreground"
+            className="text-subhead leading-none tabular-nums text-foreground"
             style={{ fontWeight: 600, letterSpacing: '-0.01em' }}
           >
             {focusedDur ?? '0m'}
           </span>
-          <span className={cn('text-[13px] leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
+          <span className={cn('text-footnote leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
             {focusWord}
           </span>
         </span>
@@ -498,7 +498,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                 style={{ width: `${Math.min(100, Math.max(2, planRatio ?? 0))}%` }}
               />
             </span>
-            <span className="tabular-nums text-[13px] leading-none text-muted-foreground">
+            <span className="tabular-nums text-footnote leading-none text-muted-foreground">
               {planRatio}%
             </span>
           </span>
@@ -507,7 +507,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
         {!hasPlan && <span className="flex-1" />}
 
         {drift.totalMissed > 0 && (
-          <span className="inline-flex flex-shrink-0 items-center text-[13px] leading-none tabular-nums text-muted-foreground">
+          <span className="inline-flex flex-shrink-0 items-center text-footnote leading-none tabular-nums text-muted-foreground">
             {drift.totalMissed} {missedLabel}
           </span>
         )}
@@ -556,7 +556,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                 size={13}
                 className="flex-shrink-0 text-muted-foreground/42 transition-transform duration-200 group-hover:-translate-y-px"
               />
-              <span className="truncate text-[13px] font-medium leading-none text-muted-foreground">
+              <span className="truncate text-footnote font-medium leading-none text-muted-foreground">
                 {lang === 'zh' ? '执行情况' : 'Execution'}
               </span>
             </div>
@@ -568,10 +568,10 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                   title={lang === 'zh' ? '计时进行中' : 'Timer running'}
                 />
               )}
-              <span className="text-[13px] font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground/85">
+              <span className="text-footnote font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground/85">
                 {focusedDur ?? '0m'}
               </span>
-              <span className={cn('text-[13px] leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
+              <span className={cn('text-footnote leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
                 {focusWord}
               </span>
             </div>
@@ -581,13 +581,13 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
               {planRatio != null && totalPlannedMin > 0 && (
                 <span
                   title={lang === 'zh' ? '计划的事情里实际做了多少' : 'How much of your plan you actually did'}
-                  className="inline-flex items-center rounded-full border border-border/35 bg-background/45 px-2 py-0.5 tabular-nums text-[10px] font-medium text-muted-foreground/58"
+                  className="inline-flex items-center rounded-full border border-border/35 bg-background/45 px-2 py-0.5 tabular-nums text-caption2 font-medium text-muted-foreground/58"
                 >
                   {lang === 'zh' ? `计划完成 ${planRatio}%` : `${planRatio}% of plan`}
                 </span>
               )}
               {remainingStr && (
-                <span className="inline-flex items-center rounded-full border border-border/30 bg-background/32 px-2 py-0.5 tabular-nums text-[10px] font-medium text-muted-foreground/50">
+                <span className="inline-flex items-center rounded-full border border-border/30 bg-background/32 px-2 py-0.5 tabular-nums text-caption2 font-medium text-muted-foreground/50">
                   {remainingStr} {leftWord}
                 </span>
               )}
@@ -616,7 +616,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
             rhythmPalette={rhythmPalette}
           />
           {bestStretchLabel && (
-            <p className="mt-1.5 border-t border-border/15 pt-1.5 text-center text-[11px] font-medium leading-snug text-foreground/70">
+            <p className="mt-1.5 border-t border-border/15 pt-1.5 text-center text-caption font-medium leading-snug text-foreground/70">
               {lang === 'zh' ? <>最佳时段 {bestStretchLabel}</> : <>Best stretch {bestStretchLabel}</>}
             </p>
           )}
@@ -626,11 +626,11 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
       {/* Missed tasks — kept; the histogram only shows what happened, not what didn't */}
       {drift.missedTasks.length > 0 && (
         <div className="mt-2 space-y-0.5">
-          <p className="text-[11px] text-muted-foreground/40 mb-0.5">{t('drift.missed')}</p>
+          <p className="text-caption text-muted-foreground/40 mb-0.5">{t('drift.missed')}</p>
           {drift.missedTasks.slice(0, 3).map((task, i) => (
             <div key={i} className="flex items-center gap-1.5">
               <span className="w-[4px] h-[4px] rounded-full flex-shrink-0" style={{ backgroundColor: task.tag ? TAG_CATEGORY_COLORS[task.tag] || '#8E8E93' : '#8E8E93' }} />
-              <span className="text-[11px] text-muted-foreground/50 truncate">{task.title}</span>
+              <span className="text-caption text-muted-foreground/50 truncate">{task.title}</span>
             </div>
           ))}
         </div>

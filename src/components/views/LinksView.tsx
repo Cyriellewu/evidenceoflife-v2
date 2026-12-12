@@ -140,11 +140,11 @@ function LinkRow({ link, onRemove, onRename, onDragStart, onDragEnd }: {
       <a href={link.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate">
         <InlineEditableText
           value={link.title} onSave={onRename}
-          className="block w-full truncate text-left text-[12px] font-medium text-foreground/85 hover:text-primary transition-colors"
-          inputClassName="w-full bg-transparent text-[12px] font-medium text-foreground border-b border-primary/40 focus:outline-none"
+          className="block w-full truncate text-left text-footnote font-medium text-foreground/85 hover:text-primary transition-colors"
+          inputClassName="w-full bg-transparent text-footnote font-medium text-foreground border-b border-primary/40 focus:outline-none"
         />
       </a>
-      <span className="flex-shrink-0 text-[10px] text-muted-foreground/30 max-w-[56px] truncate hidden group-hover/lk:inline">
+      <span className="flex-shrink-0 text-caption2 text-muted-foreground/30 max-w-[56px] truncate hidden group-hover/lk:inline">
         {getDomain(link.url)}
       </span>
       <div className="flex flex-shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/lk:opacity-100">
@@ -246,14 +246,14 @@ function SectionCard({
           </button>
           <InlineEditableText
             value={section.title} onSave={onRename}
-            className="flex-1 truncate text-left text-[11px] font-semibold text-foreground/70"
-            inputClassName="flex-1 bg-transparent border-b border-primary/40 text-[11px] font-semibold focus:outline-none"
+            className="flex-1 truncate text-left text-caption font-semibold text-foreground/70"
+            inputClassName="flex-1 bg-transparent border-b border-primary/40 text-caption font-semibold focus:outline-none"
             placeholder="Section name"
           />
           <button
             onClick={() => { if (confirmDelete) onDelete(); else { setConfirmDelete(true); setTimeout(() => setConfirmDelete(false), 2500); } }}
             aria-label={confirmDelete ? 'Confirm delete section' : 'Delete section'}
-            className={cn('text-[9px] transition-colors', confirmDelete ? 'text-destructive font-semibold' : 'text-muted-foreground/20 hover:text-muted-foreground/55')}
+            className={cn('text-caption2 transition-colors', confirmDelete ? 'text-destructive font-semibold' : 'text-muted-foreground/20 hover:text-muted-foreground/55')}
           >
             {confirmDelete ? 'Delete?' : <X size={10} />}
           </button>
@@ -306,7 +306,7 @@ function SectionCard({
               onKeyDown={e => { if (isEnterSubmit(e) && linkDraft.trim()) void handleAddLink(); }}
               onPaste={handlePaste}
               placeholder="Paste a link..."
-              className="flex-1 bg-transparent text-[10.5px] text-foreground focus:outline-none placeholder:text-muted-foreground/35"
+              className="flex-1 bg-transparent text-caption2 text-foreground focus:outline-none placeholder:text-muted-foreground/35"
             />
             {fetchingLink ? (
               <Loader2 size={10} className="flex-shrink-0 animate-spin" />
@@ -393,7 +393,7 @@ function GroupCard({
         </div>
 
         {/* Number badge */}
-        <div className={cn('flex h-[18px] min-w-[18px] flex-shrink-0 items-center justify-center rounded-full border px-1 text-[9px] font-bold tabular-nums', accent.chip)}>
+        <div className={cn('flex h-[18px] min-w-[18px] flex-shrink-0 items-center justify-center rounded-full border px-1 text-caption2 font-bold tabular-nums', accent.chip)}>
           {groupIndex + 1}
         </div>
 
@@ -401,15 +401,15 @@ function GroupCard({
         <div className="flex-1 min-w-0" onClick={e => e.stopPropagation()}>
           <InlineEditableText
             value={group.title} onSave={onRename}
-            className="block w-full truncate text-left text-[13px] font-semibold text-foreground leading-snug"
-            inputClassName="w-full bg-transparent border-b border-primary/40 text-[13px] font-semibold text-foreground focus:outline-none"
+            className="block w-full truncate text-left text-footnote font-semibold text-foreground leading-snug"
+            inputClassName="w-full bg-transparent border-b border-primary/40 text-footnote font-semibold text-foreground focus:outline-none"
             placeholder="Collection name"
           />
         </div>
 
         {/* Subtitle pill */}
         {subtitle && (
-          <div className={cn('flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium whitespace-nowrap', accent.soft)}>
+          <div className={cn('flex-shrink-0 rounded-full px-1.5 py-0.5 text-caption2 font-medium whitespace-nowrap', accent.soft)}>
             {subtitle}
           </div>
         )}
@@ -418,7 +418,7 @@ function GroupCard({
         <button
           onClick={e => { e.stopPropagation(); onDelete(); }}
           aria-label="Delete collection"
-          className={cn('flex-shrink-0 text-[10px] transition-all opacity-0 group-hover/card:opacity-100', 'text-muted-foreground/35 hover:text-muted-foreground/70')}
+          className={cn('flex-shrink-0 text-caption2 transition-all opacity-0 group-hover/card:opacity-100', 'text-muted-foreground/35 hover:text-muted-foreground/70')}
         >
           <X size={12} />
         </button>
@@ -455,13 +455,13 @@ function GroupCard({
                 onBlur={submitSection}
                 onKeyDown={e => { if (isEnterSubmit(e)) submitSection(); if (e.key === 'Escape') { setSectionDraft(''); setAddingSection(false); } }}
                 placeholder="Section name..."
-                className="flex-1 bg-transparent text-[11px] text-foreground focus:outline-none placeholder:text-muted-foreground/35"
+                className="flex-1 bg-transparent text-caption text-foreground focus:outline-none placeholder:text-muted-foreground/35"
               />
             </div>
           ) : (
             <button
               onClick={() => setAddingSection(true)}
-              className="flex w-full items-center gap-1 px-1 py-0.5 text-[10px] text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors opacity-0 group-hover/card:opacity-100"
+              className="flex w-full items-center gap-1 px-1 py-0.5 text-caption2 text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors opacity-0 group-hover/card:opacity-100"
             >
               <Plus size={10} />
               <span>Add section</span>

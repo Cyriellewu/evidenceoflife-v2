@@ -45,7 +45,7 @@ export function PageHeader({
           {leading && <div className="flex-shrink-0">{leading}</div>}
           <div className="min-w-0">
             {eyebrow && (
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/45">
+              <p className="text-caption font-semibold uppercase tracking-[0.22em] text-muted-foreground/45">
                 {eyebrow}
               </p>
             )}
@@ -63,7 +63,7 @@ export function PageHeader({
               <p
                 className={cn(
                   'font-medium text-muted-foreground/60',
-                  isSheet ? 'mt-1 text-[12px]' : 'mt-1.5 text-[13px]',
+                  isSheet ? 'mt-1 text-footnote' : 'mt-1.5 text-footnote',
                 )}
               >
                 {subtitle}

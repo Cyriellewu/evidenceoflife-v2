@@ -445,7 +445,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
         <div className="flex flex-col px-4 pb-4 pt-2" style={{ maxHeight: 'calc(80vh - 40px)' }}>
           {/* Header: label + explicit close so the sheet is obviously dismissible */}
           <div className="flex items-center justify-between pb-1.5">
-            <span className="text-[13px] font-medium text-muted-foreground">{t('chatbot.title') || '语音输入'}</span>
+            <span className="text-footnote font-medium text-muted-foreground">{t('chatbot.title') || '语音输入'}</span>
             <button
               type="button"
               onClick={() => onOpenChange(false)}
@@ -470,7 +470,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
               if (msg.queryAnswer) {
                 return (
                   <div key={msg.id} className="flex justify-start">
-                    <div className="max-w-[95%] rounded-2xl rounded-bl-sm border border-primary/20 bg-primary/5 px-3 py-2.5 text-[13px] text-foreground/80 leading-relaxed">
+                    <div className="max-w-[95%] rounded-2xl rounded-bl-sm border border-primary/20 bg-primary/5 px-3 py-2.5 text-footnote text-foreground/80 leading-relaxed">
                       {msg.queryAnswer}
                     </div>
                   </div>
@@ -487,13 +487,13 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                       {/* Type badge */}
                       <div className="flex items-center gap-2">
                         <button onClick={() => !item.confirmed && toggleItemType(item.id)}
-                          className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full transition-colors", getTypeColor(item.result.type), !item.confirmed && "cursor-pointer hover:opacity-80")}>
+                          className={cn("text-caption font-semibold px-2 py-0.5 rounded-full transition-colors", getTypeColor(item.result.type), !item.confirmed && "cursor-pointer hover:opacity-80")}>
                           {getTypeLabel(item.result.type, item.result.is_habit)}
                         </button>
                         {item.result.emoji && <span className="text-base">{item.result.emoji}</span>}
                         {item.result.type === 'due' && !item.confirmed && (
                           <button onClick={() => toggleHabit(item.id)}
-                            className={cn("text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-0.5 transition-colors",
+                            className={cn("text-caption2 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 transition-colors",
                               item.result.is_habit ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary")}>
                             <Repeat size={8} />
                             {item.result.is_habit ? t('chatbot.habit') : t('chatbot.oneTime')}
@@ -517,15 +517,15 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
 
                       {/* Due date */}
                       {item.result.type === 'due' && !item.confirmed && (
-                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
                           <Calendar size={10} />
                           <input type="datetime-local" value={item.result.due_date || ''}
                             onChange={e => updateItem(item.id, i => ({ ...i, result: { ...i.result, due_date: e.target.value || undefined } }))}
-                            className="bg-transparent text-[11px] text-muted-foreground focus:outline-none border-b border-transparent hover:border-border focus:border-primary w-[160px]" />
+                            className="bg-transparent text-caption text-muted-foreground focus:outline-none border-b border-transparent hover:border-border focus:border-primary w-[160px]" />
                         </div>
                       )}
                       {item.result.type === 'due' && item.confirmed && item.result.due_date && (
-                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
                           <Calendar size={10} /><span>Due: {formatDueDate(item.result.due_date)}</span>
                         </div>
                       )}
@@ -536,7 +536,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                           {item.result.type === 'plan' && (
                             <select value={item.result.time_segment || 'anytime'}
                               onChange={e => updateItem(item.id, i => ({ ...i, result: { ...i.result, time_segment: e.target.value } }))}
-                              className="text-[10px] px-1.5 py-0.5 rounded border border-border bg-transparent text-foreground">
+                              className="text-caption2 px-1.5 py-0.5 rounded border border-border bg-transparent text-foreground">
                               <option value="morning">☀ 上午</option>
                               <option value="afternoon">🌤 下午</option>
                               <option value="evening">🌙 晚上</option>
@@ -547,19 +547,19 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                             <Clock size={10} className="text-muted-foreground/50" />
                             <input type="time" value={item.result.start_time || ''}
                               onChange={e => updateItem(item.id, i => ({ ...i, result: { ...i.result, start_time: e.target.value } }))}
-                              className="text-[10px] px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
-                            <span className="text-[10px] text-muted-foreground/40">→</span>
+                              className="text-caption2 px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
+                            <span className="text-caption2 text-muted-foreground/40">→</span>
                             <input type="time" value={item.result.end_time || ''}
                               onChange={e => updateItem(item.id, i => ({ ...i, result: { ...i.result, end_time: e.target.value } }))}
-                              className="text-[10px] px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
+                              className="text-caption2 px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
                           </div>
                           {item.result.duration_minutes && (
-                            <span className="text-[10px] text-muted-foreground/50">({item.result.duration_minutes}分钟)</span>
+                            <span className="text-caption2 text-muted-foreground/50">({item.result.duration_minutes}分钟)</span>
                           )}
                         </div>
                       )}
                       {item.confirmed && item.result.start_time && (
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-caption2 text-muted-foreground">
                           ⏰ {item.result.start_time}{item.result.end_time && ` → ${item.result.end_time}`}{item.result.duration_minutes ? ` (${item.result.duration_minutes}分钟)` : ''}
                         </p>
                       )}
@@ -573,17 +573,17 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                         return (
                           <>
                             <button onClick={() => setShowOriginalId(showOriginalId === item.id ? null : item.id)}
-                              className="flex items-center gap-1 text-[10px] text-muted-foreground/60 hover:text-muted-foreground">
+                              className="flex items-center gap-1 text-caption2 text-muted-foreground/60 hover:text-muted-foreground">
                               {showOriginalId === item.id ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
                               {showOriginalId === item.id ? t('chatbot.collapseDetail') : t('chatbot.expandDetail')}
                             </button>
                             {showOriginalId === item.id && (
                               item.confirmed ? (
-                                <p className="text-[11px] text-muted-foreground/70 bg-secondary/50 rounded-lg px-2 py-1.5">{orig}</p>
+                                <p className="text-caption text-muted-foreground/70 bg-secondary/50 rounded-lg px-2 py-1.5">{orig}</p>
                               ) : (
                                 <textarea value={item.editedOriginal || orig}
                                   onChange={e => updateItem(item.id, i => ({ ...i, editedOriginal: e.target.value }))}
-                                  className="text-[11px] text-muted-foreground/70 bg-secondary/50 rounded-lg px-2 py-1.5 w-full resize-none focus:outline-none focus:ring-1 focus:ring-primary/30 min-h-[40px]" rows={3} />
+                                  className="text-caption text-muted-foreground/70 bg-secondary/50 rounded-lg px-2 py-1.5 w-full resize-none focus:outline-none focus:ring-1 focus:ring-primary/30 min-h-[40px]" rows={3} />
                               )
                             )}
                           </>
@@ -594,7 +594,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                       {item.result.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {item.result.tags.map(tag => (
-                            <span key={tag} className="text-[10px] px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">#{tag}</span>
+                            <span key={tag} className="text-caption2 px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">#{tag}</span>
                           ))}
                         </div>
                       )}

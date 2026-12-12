@@ -97,14 +97,14 @@ export function FocusRecapPrompt({ title, workingSec, completed, onSave, onSkip 
           placeholder={t('focusRecap.notePlaceholder')}
           rows={2}
           autoFocus
-          className="mt-2 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-[16px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-[hsl(var(--primary))] sm:text-sm"
+          className="mt-2 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-body text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-[hsl(var(--primary))] sm:text-sm"
         />
 
         <div className="mt-5 flex items-center gap-3">
           <button
             type="button"
             onClick={onSkip}
-            className="flex-1 rounded-2xl border border-border bg-card py-3.5 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-muted active:scale-[0.99]"
+            className="flex-1 rounded-2xl border border-border bg-card py-3.5 text-subhead font-medium text-muted-foreground transition-colors hover:bg-muted active:scale-[0.99]"
           >
             {t('focusRecap.skip')}
           </button>
@@ -112,7 +112,7 @@ export function FocusRecapPrompt({ title, workingSec, completed, onSave, onSkip 
             type="button"
             onClick={handleSave}
             disabled={!canSave}
-            className="flex flex-[1.4] items-center justify-center gap-2 rounded-2xl bg-[hsl(var(--primary))] py-3.5 text-[15px] font-semibold text-[hsl(var(--primary-foreground))] transition-opacity disabled:opacity-40 active:scale-[0.99]"
+            className="flex flex-[1.4] items-center justify-center gap-2 rounded-2xl bg-[hsl(var(--primary))] py-3.5 text-subhead font-semibold text-[hsl(var(--primary-foreground))] transition-opacity disabled:opacity-40 active:scale-[0.99]"
           >
             <Check size={16} />
             {t('focusRecap.save')}

@@ -513,30 +513,30 @@ export function DuesView({
           <div className="rounded-3xl border border-border/70 bg-[hsl(var(--surface-soft))] px-5 py-4 shadow-[0_10px_28px_hsl(var(--foreground)/0.05)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="max-w-2xl">
-                <p className="text-[11px] font-medium text-muted-foreground/55">
+                <p className="text-caption font-medium text-muted-foreground/55">
                   Future Commitments
                 </p>
                 <h1 className="mt-1 text-[22px] font-semibold tracking-[-0.03em] text-foreground">
                   Deadlines and habits
                 </h1>
-                <p className="mt-1 max-w-[54ch] text-[14px] leading-6 text-muted-foreground">
+                <p className="mt-1 max-w-[54ch] text-subhead leading-6 text-muted-foreground">
                   Future work stays visible. Pull the next thing into Today.
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
                 <div className="min-w-[132px] rounded-2xl border border-[hsl(var(--deadline)/0.18)] bg-[hsl(var(--deadline)/0.07)] px-3 py-2.5">
-                  <p className="text-[11px] text-[hsl(var(--deadline)/0.78)]">Deadlines</p>
+                  <p className="text-caption text-[hsl(var(--deadline)/0.78)]">Deadlines</p>
                   <div className="mt-1 flex items-end gap-2">
                     <p className="text-[20px] font-semibold leading-none text-foreground">{activeDeadlines.length}</p>
-                    <p className="text-[11px] text-muted-foreground">{todayUrgent.length} urgent</p>
+                    <p className="text-caption text-muted-foreground">{todayUrgent.length} urgent</p>
                   </div>
                 </div>
                 <div className="min-w-[132px] rounded-2xl border border-[hsl(var(--habit)/0.18)] bg-[hsl(var(--habit)/0.07)] px-3 py-2.5">
-                  <p className="text-[11px] text-[hsl(var(--habit)/0.78)]">Habits</p>
+                  <p className="text-caption text-[hsl(var(--habit)/0.78)]">Habits</p>
                   <div className="mt-1 flex items-end gap-2">
                     <p className="text-[20px] font-semibold leading-none text-foreground">{activeHabits.length}</p>
-                    <p className="text-[11px] text-muted-foreground">repeatable</p>
+                    <p className="text-caption text-muted-foreground">repeatable</p>
                   </div>
                 </div>
               </div>
@@ -544,11 +544,11 @@ export function DuesView({
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {noDateDeadlines.length > 0 ? (
-                <div className="rounded-full bg-[hsl(var(--deadline)/0.10)] px-3 py-1.5 text-[12px] text-[hsl(var(--deadline))] shadow-[inset_0_0_0_1px_hsl(var(--deadline)/0.20)]">
+                <div className="rounded-full bg-[hsl(var(--deadline)/0.10)] px-3 py-1.5 text-footnote text-[hsl(var(--deadline))] shadow-[inset_0_0_0_1px_hsl(var(--deadline)/0.20)]">
                   {noDateDeadlines.length} deadline{noDateDeadlines.length > 1 ? 's' : ''} without a date
                 </div>
               ) : (
-                <div className="rounded-full bg-background px-3 py-1.5 text-[12px] text-muted-foreground shadow-[inset_0_0_0_1px_hsl(var(--border)/0.7)]">
+                <div className="rounded-full bg-background px-3 py-1.5 text-footnote text-muted-foreground shadow-[inset_0_0_0_1px_hsl(var(--border)/0.7)]">
                   {upcoming.length} upcoming deadline{upcoming.length === 1 ? '' : 's'}
                 </div>
               )}
@@ -558,14 +558,14 @@ export function DuesView({
       )}
 
       {lastAdded && isDeadlineMode && (
-        <p role="status" className="mb-3 px-1 text-[13px] font-medium text-[hsl(var(--deadline))]">
+        <p role="status" className="mb-3 px-1 text-footnote font-medium text-[hsl(var(--deadline))]">
           {lang === 'zh' ? `已添加「${lastAdded.title}」` : `Added “${lastAdded.title}”`}
           {lastAdded.due ? ` · ${format(parseISO(lastAdded.due), lang === 'zh' ? 'M月d日 HH:mm' : 'EEE MMM d, HH:mm')}` : (lang === 'zh' ? ' · 无日期' : ' · no date')}
         </p>
       )}
 
       {!hasFutureCommitments && lockedMode && !lastAdded && (
-        <p className="mb-6 px-1 text-[13px] text-muted-foreground">
+        <p className="mb-6 px-1 text-footnote text-muted-foreground">
           {isDeadlineMode
             ? (lang === 'zh' ? '暂时没有要赶的截止任务。' : 'Nothing due right now.')
             : (lang === 'zh' ? '还没有习惯。在上面输入想坚持的小事，比如「跑步」。' : 'No habits yet. Type something repeatable below, like “run”.')}
@@ -583,7 +583,7 @@ export function DuesView({
             <button
               onClick={() => setInputMode('deadline')}
               className={cn(
-                'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all',
+                'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-footnote font-medium transition-all',
                 isDeadlineMode
                   ? 'border-[hsl(var(--deadline)/0.32)] bg-[hsl(var(--deadline)/0.11)] text-[hsl(var(--deadline))] shadow-sm'
                   : 'border-border bg-card text-muted-foreground hover:text-foreground'
@@ -592,7 +592,7 @@ export function DuesView({
               <Clock size={14} />
               <span>{t('dues.deadline')}</span>
               <span className={cn(
-                'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold',
+                'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-caption2 font-semibold',
                 isDeadlineMode ? 'bg-background/85 text-[hsl(var(--deadline))]' : 'bg-muted text-muted-foreground'
               )}>
                 {activeDeadlines.length}
@@ -601,7 +601,7 @@ export function DuesView({
             <button
               onClick={() => setInputMode('habit')}
               className={cn(
-                'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all',
+                'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-footnote font-medium transition-all',
                 !isDeadlineMode
                   ? 'border-[hsl(var(--habit)/0.32)] bg-[hsl(var(--habit)/0.11)] text-[hsl(var(--habit))] shadow-sm'
                   : 'border-border bg-card text-muted-foreground hover:text-foreground'
@@ -610,7 +610,7 @@ export function DuesView({
               <Repeat size={14} />
               <span>{t('dues.habit')}</span>
               <span className={cn(
-                'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold',
+                'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-caption2 font-semibold',
                 !isDeadlineMode ? 'bg-background/85 text-[hsl(var(--habit))]' : 'bg-muted text-muted-foreground'
               )}>
                 {activeHabits.length}
@@ -629,7 +629,7 @@ export function DuesView({
             <section key={group.key} className="mb-5">
               <h3 className="mb-2 flex items-baseline gap-2 px-1 text-[17px] font-semibold text-foreground">
                 {group.label}
-                <span className="text-[13px] font-normal text-muted-foreground">{group.items.length}</span>
+                <span className="text-footnote font-normal text-muted-foreground">{group.items.length}</span>
               </h3>
               <div className="divide-y divide-border/60 overflow-hidden rounded-[18px] bg-card shadow-[0_1px_2px_hsl(var(--foreground)/0.04)] ring-1 ring-border/50">
                 {group.items.map(due => (
@@ -723,7 +723,7 @@ export function DuesView({
       {/* Empty */}
       {visibleActiveCount === 0 && !lockedMode && (
         <div>
-          <p className="text-[13px] text-muted-foreground/65 text-center py-10">
+          <p className="text-footnote text-muted-foreground/65 text-center py-10">
             {t('dues.empty')}
           </p>
         </div>
@@ -733,7 +733,7 @@ export function DuesView({
       {completedDues.length > 0 && (
         <div className="mb-8">
           <button onClick={() => setCompletedCollapsed(!completedIsCollapsed)}
-            className="mb-2 flex w-full items-center justify-between px-1 text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground" >
+            className="mb-2 flex w-full items-center justify-between px-1 text-subhead font-semibold text-muted-foreground transition-colors hover:text-foreground" >
             <span>{t('dues.completed')} <span className="font-normal">{completedDues.length}</span></span>
             {completedIsCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
           </button>
@@ -801,22 +801,22 @@ export function DuesView({
               >
                 <div className="space-y-1.5 p-2">
                   <button onClick={() => { photoInputRef.current?.click(); setShowPlusMenu(false); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] hover:bg-secondary transition-colors">
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-footnote hover:bg-secondary transition-colors">
                     <Camera size={14} className="text-muted-foreground" />{t('dues.photo')}
                   </button>
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 px-3 py-1">
                       <Link size={14} className="text-muted-foreground flex-shrink-0" />
-                      <span className="text-[12px] text-muted-foreground">{t('dues.link')}</span>
+                      <span className="text-footnote text-muted-foreground">{t('dues.link')}</span>
                     </div>
                     <input value={newLinkUrl} onChange={e => setNewLinkUrl(e.target.value)} placeholder="https://..."
-                      className="w-full bg-secondary rounded-lg px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full bg-secondary rounded-lg px-2.5 py-1.5 text-footnote focus:outline-none focus:ring-1 focus:ring-primary"
                       onKeyDown={e => { const ne = e.nativeEvent as KeyboardEvent; if (e.key === 'Enter' && !isImeEnter(ne)) void handleAddPendingLink(); }} />
                     <input value={newLinkLabel} onChange={e => setNewLinkLabel(e.target.value)} placeholder={t('dues.labelOptional')}
-                      className="w-full bg-secondary rounded-lg px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full bg-secondary rounded-lg px-2.5 py-1.5 text-footnote focus:outline-none focus:ring-1 focus:ring-primary"
                       onKeyDown={e => { const ne = e.nativeEvent as KeyboardEvent; if (e.key === 'Enter' && !isImeEnter(ne)) void handleAddPendingLink(); }} />
                     {newLinkUrl.trim() && (
-                      <button onClick={() => void handleAddPendingLink()} className="text-[12px] text-primary hover:underline w-full text-left px-1" disabled={addingPendingLink}>{t('dues.addBtn')}</button>
+                      <button onClick={() => void handleAddPendingLink()} className="text-footnote text-primary hover:underline w-full text-left px-1" disabled={addingPendingLink}>{t('dues.addBtn')}</button>
                     )}
                   </div>
                 </div>
@@ -876,7 +876,7 @@ export function DuesView({
                 ];
                 const matched = quick.find(q => q.date === parts.date);
                 const chip = (active: boolean) => cn(
-                  'shrink-0 rounded-full px-3 py-1 text-[12.5px] font-medium transition-colors',
+                  'shrink-0 rounded-full px-3 py-1 text-footnote font-medium transition-colors',
                   active
                     ? 'bg-[hsl(var(--deadline))] font-semibold text-white'
                     : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft))] hover:text-foreground',
@@ -915,7 +915,7 @@ export function DuesView({
                           type="time"
                           value={parts.time}
                           onChange={(e) => applyNativeDueDate(parts.date, e.target.value)}
-                          className="datetime-input-iconless w-[84px] bg-transparent text-right text-[12.5px] font-medium text-muted-foreground focus:outline-none"
+                          className="datetime-input-iconless w-[84px] bg-transparent text-right text-footnote font-medium text-muted-foreground focus:outline-none"
                         />
                       </label>
                     )}
@@ -924,18 +924,18 @@ export function DuesView({
               })()
             ) : null) : (
               <div className="flex items-center gap-2 px-1 py-0.5">
-                <span className="text-[11px] text-muted-foreground/65">Category</span>
+                <span className="text-caption text-muted-foreground/65">Category</span>
                 <div className="flex gap-1.5 flex-1 flex-wrap">
                   {PRESET_CATEGORIES.map(cat => (
                     <button key={cat} onClick={() => setHabitCategory(habitCategory === cat ? '' : cat)}
-                      className={cn("px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors",
+                      className={cn("px-2 py-0.5 rounded-full text-caption font-medium transition-colors",
                         habitCategory === cat ? "bg-primary/12 text-primary" : "bg-secondary text-muted-foreground hover:text-foreground"
                       )}>{cat}</button>
                   ))}
                   <input value={habitCategory && !PRESET_CATEGORIES.includes(habitCategory) ? habitCategory : ''}
                     onChange={e => setHabitCategory(e.target.value)}
                     placeholder="Custom..."
-                    className="bg-transparent text-[12px] text-muted-foreground focus:outline-none w-20"
+                    className="bg-transparent text-footnote text-muted-foreground focus:outline-none w-20"
                     onKeyDown={e => {
                       const ne = e.nativeEvent as KeyboardEvent;
                       if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) {

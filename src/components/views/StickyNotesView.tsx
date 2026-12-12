@@ -67,7 +67,7 @@ type StyleConfig = {
 
 const STICKY_TYPE = {
   noteTitle: 'text-sm font-semibold',
-  itemBody: 'text-[13px] leading-snug',
+  itemBody: 'text-footnote leading-snug',
   meta: 'text-xs',
   tabLabel: 'text-xs font-medium',
   tabCount: 'text-xs font-semibold',

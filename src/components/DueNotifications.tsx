@@ -147,10 +147,10 @@ export function DueNotifications({ dues, onNavigateToDues }: DueNotificationsPro
         </div>
 
         <div className="flex-1 min-w-0">
-          <p className="text-[12px] font-semibold truncate text-foreground leading-tight">
+          <p className="text-footnote font-semibold truncate text-foreground leading-tight">
             {notif.title}
           </p>
-          <p className={cn('text-[11px] leading-tight mt-0.5', accent)}>
+          <p className={cn('text-caption leading-tight mt-0.5', accent)}>
             {notif.timeLabel}
             <span className="text-muted-foreground/60 ml-1">· {notif.dateLabel}</span>
           </p>
@@ -173,7 +173,7 @@ export function DueNotifications({ dues, onNavigateToDues }: DueNotificationsPro
           )}>
             <Clock size={13} />
           </div>
-          <p className="flex-1 text-[12px] font-medium truncate text-foreground">{activeNotifications[1].title}</p>
+          <p className="flex-1 text-footnote font-medium truncate text-foreground">{activeNotifications[1].title}</p>
           <button
             onClick={e => { e.stopPropagation(); handleDismiss(activeNotifications[1].id); }}
             className="shrink-0 w-5 h-5 rounded-full bg-muted/60 flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors"

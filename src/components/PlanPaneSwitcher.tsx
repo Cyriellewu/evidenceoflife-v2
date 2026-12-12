@@ -59,7 +59,7 @@ export function PlanPaneSwitcher({
             aria-selected={pane === 'list'}
             onClick={() => writePlanMobilePane('list')}
             className={cn(
-              'rounded-full px-2.5 py-1 text-[12px] font-semibold tracking-tight transition-colors',
+              'rounded-full px-2.5 py-1 text-footnote font-semibold tracking-tight transition-colors',
               pane === 'list'
                 ? 'bg-background text-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]'
                 : 'text-foreground/50 hover:text-foreground/80',
@@ -73,7 +73,7 @@ export function PlanPaneSwitcher({
             aria-selected={pane === 'timeline'}
             onClick={() => writePlanMobilePane('timeline')}
             className={cn(
-              'rounded-full px-2.5 py-1 text-[12px] font-semibold tracking-tight transition-colors',
+              'rounded-full px-2.5 py-1 text-footnote font-semibold tracking-tight transition-colors',
               pane === 'timeline'
                 ? 'bg-background text-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]'
                 : 'text-foreground/50 hover:text-foreground/80',
@@ -88,7 +88,7 @@ export function PlanPaneSwitcher({
               data-testid="today-mode-recap"
               aria-selected={false}
               onClick={() => onTodayModeChange('recap')}
-              className="rounded-full px-2.5 py-1 text-[12px] font-semibold tracking-tight text-foreground/50 transition-colors hover:text-foreground/80"
+              className="rounded-full px-2.5 py-1 text-footnote font-semibold tracking-tight text-foreground/50 transition-colors hover:text-foreground/80"
             >
               {lang === 'zh' ? '回顾' : 'Recap'}
             </button>
@@ -101,7 +101,7 @@ export function PlanPaneSwitcher({
             role="tab"
             aria-selected={false}
             onClick={() => onTodayModeChange?.('plan')}
-            className="rounded-full px-3 py-1 text-[12px] font-semibold tracking-tight text-foreground/50 transition-colors hover:text-foreground/80"
+            className="rounded-full px-3 py-1 text-footnote font-semibold tracking-tight text-foreground/50 transition-colors hover:text-foreground/80"
           >
             {lang === 'zh' ? '计划' : 'Plan'}
           </button>
@@ -110,7 +110,7 @@ export function PlanPaneSwitcher({
             role="tab"
             data-testid="today-mode-recap"
             aria-selected="true"
-            className="rounded-full bg-background px-3 py-1 text-[12px] font-semibold tracking-tight text-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]"
+            className="rounded-full bg-background px-3 py-1 text-footnote font-semibold tracking-tight text-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]"
           >
             {lang === 'zh' ? '回顾' : 'Recap'}
           </button>

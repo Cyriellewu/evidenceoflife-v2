@@ -59,7 +59,7 @@ export function ComposerPlusMenu({
             overlayClassName="z-[190] bg-black/50"
           >
             <DrawerTitle className="sr-only">{title ?? label}</DrawerTitle>
-            <div className="overflow-y-auto px-2 pt-2 text-[16px]">{children}</div>
+            <div className="overflow-y-auto px-2 pt-2 text-body">{children}</div>
           </DrawerContent>
         </Drawer>
       </>

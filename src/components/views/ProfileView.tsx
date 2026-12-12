@@ -222,7 +222,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
           <Section
             title={zh ? '照片' : 'Photos'}
             action={
-              <button type="button" onClick={() => setAlbumOpen(true)} className="inline-flex items-center gap-0.5 text-[14px] text-primary">
+              <button type="button" onClick={() => setAlbumOpen(true)} className="inline-flex items-center gap-0.5 text-subhead text-primary">
                 {zh ? `全部 ${recentPhotos.length}` : `All ${recentPhotos.length}`} <ChevronRight size={15} />
               </button>
             }
@@ -248,7 +248,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
         <Section
           title={zh ? '活跃日历' : 'Activity'}
           action={
-            <button type="button" onClick={() => setPage('calendar')} className="inline-flex items-center gap-0.5 text-[14px] text-primary">
+            <button type="button" onClick={() => setPage('calendar')} className="inline-flex items-center gap-0.5 text-subhead text-primary">
               {zh ? '全年' : 'Year'} <ChevronRight size={15} />
             </button>
           }
@@ -262,14 +262,14 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
               {upcomingDues.map(due => (
                 <div key={due.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] text-foreground">{due.title}</p>
+                    <p className="truncate text-subhead text-foreground">{due.title}</p>
                     {due.steps?.length > 0 && (
-                      <p className="text-[12px] text-muted-foreground">
+                      <p className="text-footnote text-muted-foreground">
                         {due.steps.filter(s => s.is_completed).length}/{due.steps.length} {zh ? '步' : 'steps'}
                       </p>
                     )}
                   </div>
-                  <span className="flex-shrink-0 text-[13px] tabular-nums text-muted-foreground">
+                  <span className="flex-shrink-0 text-footnote tabular-nums text-muted-foreground">
                     {due.due_date ? shortDate(due.due_date) : ''}
                   </span>
                 </div>
@@ -287,11 +287,11 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                   return (
                     <div key={memory.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
                       <div className="min-w-0 flex-1">
-                        <p className="text-[12px] tabular-nums text-muted-foreground">
+                        <p className="text-footnote tabular-nums text-muted-foreground">
                           {shortDate(memory.createdAt || memory.date)}
                           {displayTags[0] && <span> · {TAG_CATEGORY_ICONS[displayTags[0]] || ''} {displayTags[0]}</span>}
                         </p>
-                        <p className="mt-0.5 line-clamp-2 text-[15px] leading-snug text-foreground">
+                        <p className="mt-0.5 line-clamp-2 text-subhead leading-snug text-foreground">
                           {memory.emoji && <span className="mr-1">{memory.emoji}</span>}
                           {momentTitle(memory.text) || (zh ? '一条记录' : 'A moment')}
                         </p>
@@ -313,7 +313,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                 <button
                   type="button"
                   onClick={() => setShowAllEvidence(v => !v)}
-                  className="mt-3 w-full rounded-full bg-secondary/50 py-2 text-[14px] text-foreground/80"
+                  className="mt-3 w-full rounded-full bg-secondary/50 py-2 text-subhead text-foreground/80"
                 >
                   {showAllEvidence ? (zh ? '收起' : 'Show less') : (zh ? `再看 ${Math.min(recentEvidence.length, 24) - 3} 条` : `Show ${Math.min(recentEvidence.length, 24) - 3} more`)}
                 </button>
@@ -331,26 +331,26 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
         <Section
           title={zh ? '回顾' : 'Look back'}
           action={
-            <button type="button" onClick={generateLifeReplay} disabled={replayLoading} className="inline-flex items-center gap-1 text-[14px] text-primary disabled:opacity-50">
+            <button type="button" onClick={generateLifeReplay} disabled={replayLoading} className="inline-flex items-center gap-1 text-subhead text-primary disabled:opacity-50">
               <RefreshCw size={13} className={replayLoading ? 'animate-spin' : ''} />
               {zh ? '讲讲今天' : 'Replay today'}
             </button>
           }
         >
           {lifeReplay || replayLoading ? (
-            <p className="text-[15px] leading-7 text-foreground/85">
+            <p className="text-subhead leading-7 text-foreground/85">
               {replayLoading ? (zh ? '正在整理…' : 'Putting it together…') : lifeReplay}
             </p>
           ) : randomMemory ? (
             <div>
-              <p className="text-[12px] tabular-nums text-muted-foreground">{t('profile.memory')} · {randomMemory.date}</p>
-              <p className="mt-1 text-[15px] leading-relaxed text-foreground/85">
+              <p className="text-footnote tabular-nums text-muted-foreground">{t('profile.memory')} · {randomMemory.date}</p>
+              <p className="mt-1 text-subhead leading-relaxed text-foreground/85">
                 {randomMemory.emoji && <span className="mr-1.5">{randomMemory.emoji}</span>}
                 {momentTitle(randomMemory.text)}
               </p>
             </div>
           ) : (
-            <p className="text-[14px] text-muted-foreground">
+            <p className="text-subhead text-muted-foreground">
               {zh ? '把今天的记录连成一小段话。' : 'Turn today\'s moments into a short paragraph.'}
             </p>
           )}
@@ -418,7 +418,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div className="min-w-0 px-2 text-center">
       <p className="truncate text-[18px] font-semibold tabular-nums tracking-[-0.02em] text-foreground">{value}</p>
-      <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{label}</p>
+      <p className="mt-0.5 break-words text-footnote leading-tight text-muted-foreground">{label}</p>
     </div>
   );
 }

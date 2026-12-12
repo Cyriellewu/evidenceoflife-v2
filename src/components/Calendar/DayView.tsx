@@ -452,7 +452,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
               style={{ top: `${hour * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
             >
               <div className="w-14 flex-shrink-0 pr-2 -mt-2 text-right">
-                <span className="text-[12px] tabular-nums text-muted-foreground">
+                <span className="text-footnote tabular-nums text-muted-foreground">
                   {hour === 0 ? '' : format(new Date(2000, 0, 1, hour), 'h a')}
                 </span>
               </div>
@@ -510,7 +510,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                       <p
                         className="min-w-0 leading-[1.15] overflow-hidden"
                         style={{
-                          fontSize: compactCard ? '13px' : '15px',
+                          fontSize: compactCard ? '14px' : '15px',
                           fontWeight: 500,
                           color: getActivityTextColor(e.color, isDarkMode, 'strong'),
                           display: titleClamp ? '-webkit-box' : 'block',
@@ -522,7 +522,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                       >
                         {e.title}
                       </p>
-                      <p style={{ fontSize: compactCard ? '12px' : '13px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
+                      <p style={{ fontSize: '14px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
                         {format(new Date(2000, 0, 1, e.startHour, e.startMinute), 'h:mm a')}
                         {e.durationMinutes > 0 && ` – ${format(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes), 'h:mm a')}`}
                       </p>
@@ -578,7 +578,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                     style={{ top: `${topPx + heightPx + 4}px` }}
                     onPointerDown={e => e.stopPropagation()}
                   >
-                    <p className="text-[13px] tabular-nums text-muted-foreground">{startTime} – {endTime}</p>
+                    <p className="text-footnote tabular-nums text-muted-foreground">{startTime} – {endTime}</p>
                     <input
                       ref={draftInputRef}
                       value={draftTitle}
@@ -588,14 +588,14 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                         if (e.key === 'Escape') cancelDraft();
                       }}
                       placeholder={lang === 'zh' ? '输入日程标题...' : 'Event title...'}
-                      className="w-full bg-secondary/50 rounded-lg px-3 py-2 text-[15px] focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/50"
+                      className="w-full bg-secondary/50 rounded-lg px-3 py-2 text-subhead focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/50"
                       autoFocus
                     />
                     <div className="flex items-center gap-2 justify-end">
-                      <button onClick={cancelDraft} className="text-[13px] px-3 py-1.5 rounded-lg text-muted-foreground hover:bg-secondary transition-colors">
+                      <button onClick={cancelDraft} className="text-footnote px-3 py-1.5 rounded-lg text-muted-foreground hover:bg-secondary transition-colors">
                         {lang === 'zh' ? '取消' : 'Cancel'}
                       </button>
-                      <button onClick={confirmDraft} className="text-[13px] px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium">
+                      <button onClick={confirmDraft} className="text-footnote px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium">
                         {lang === 'zh' ? '创建' : 'Create'}
                       </button>
                     </div>

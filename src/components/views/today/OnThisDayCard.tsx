@@ -140,7 +140,7 @@ export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCar
       <div className="flex items-center gap-2">
         <Clock3 size={15} className="text-[#b59a5e] dark:text-foreground/55" />
         <h3 className="text-sm font-semibold text-[#6e5b38] dark:text-foreground/85">{t('onThisDay.title')}</h3>
-        <span className="ml-auto text-[11px] font-medium text-[#9a8a66] dark:text-foreground/45">{label}</span>
+        <span className="ml-auto text-caption font-medium text-[#9a8a66] dark:text-foreground/45">{label}</span>
       </div>
 
       <div className="mt-3 flex gap-3">
@@ -154,12 +154,12 @@ export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCar
         <div className="min-w-0 flex-1">
           {moment.emoji && <span className="mr-1.5 text-base">{moment.emoji}</span>}
           {text ? (
-            <span className="text-[13px] leading-6 text-[#544832] dark:text-foreground/85">{text}</span>
+            <span className="text-footnote leading-6 text-[#544832] dark:text-foreground/85">{text}</span>
           ) : (
-            <span className="text-[13px] leading-6 text-[#9a8a66] dark:text-foreground/50">{t('onThisDay.noText')}</span>
+            <span className="text-footnote leading-6 text-[#9a8a66] dark:text-foreground/50">{t('onThisDay.noText')}</span>
           )}
           {place && (
-            <span className="mt-1 flex items-center gap-1 text-[11px] text-[#9a8a66] dark:text-foreground/50">
+            <span className="mt-1 flex items-center gap-1 text-caption text-[#9a8a66] dark:text-foreground/50">
               <MapPin size={11} />
               {place}
             </span>
@@ -167,7 +167,7 @@ export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCar
         </div>
       </div>
 
-      <span className="mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-[#9a7c3e] group-hover:gap-1.5 dark:text-foreground/70">
+      <span className="mt-3 inline-flex items-center gap-1 text-footnote font-semibold text-[#9a7c3e] group-hover:gap-1.5 dark:text-foreground/70">
         {t('onThisDay.revisit')}
         <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
       </span>
