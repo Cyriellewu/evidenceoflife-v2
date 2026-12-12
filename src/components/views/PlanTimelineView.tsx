@@ -855,7 +855,12 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     const startISO = localMinuteToISOString(targetDay, range.startMin);
     const endISO = localMinuteToISOString(targetDay, range.endMin);
     const diffSec = Math.max(0, (range.endMin - range.startMin) * 60);
-    const isPastRange = range.endMin <= nowMin;
+    const isPastRange = isElapsedSlot({
+      viewingDate: targetDay,
+      today: format(new Date(), 'yyyy-MM-dd'),
+      boundaryMin: range.endMin,
+      nowMin,
+    });
     setSlotAddTitle('');
     setSelectedSlots(new Set());
     setCustomRange(null);

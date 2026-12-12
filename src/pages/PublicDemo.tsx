@@ -76,7 +76,7 @@ export default function PublicDemo() {
         <>
           {/* Phone: thin in-flow strip above the app so it never covers the
               header switcher or the date. */}
-          <div className="flex items-center gap-2 border-b border-border/40 bg-background px-4 py-1.5 pt-[calc(env(safe-area-inset-top)+0.375rem)] md:hidden">
+          <div className="nav-demo-strip flex items-center gap-2 border-b border-border/40 bg-background px-4 py-1.5 pt-[calc(env(safe-area-inset-top)+0.375rem)] md:hidden">
             <p className="min-w-0 flex-1 truncate text-caption text-muted-foreground">
               <span className="font-medium text-foreground">Public demo</span>
               <span className="mx-1.5 text-muted-foreground/40">·</span>

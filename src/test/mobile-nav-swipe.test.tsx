@@ -1,15 +1,15 @@
-import { fireEvent, render } from '@testing-library/react';
+import { createEvent, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/hooks/useLanguage';
 
-vi.mock('@/components/SideNav', () => ({ SideNav: () => null }));
+vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: null }) }));
 import { MobileNavChrome } from '@/components/MobileNavChrome';
 
-function setup() {
+function setup(open = false) {
   const onOpenChange = vi.fn();
   render(
     <LanguageProvider>
-      <MobileNavChrome open={false} onOpenChange={onOpenChange} activeTab="today" onTabChange={vi.fn()} />
+      <MobileNavChrome open={open} onOpenChange={onOpenChange} activeTab="today" onTabChange={vi.fn()} />
     </LanguageProvider>,
   );
   return onOpenChange;
@@ -34,5 +34,41 @@ describe('MobileNavChrome edge swipe', () => {
     fireEvent.touchStart(document, touch(8, 300));
     fireEvent.touchMove(document, touch(40, 420));
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('MobileNavChrome swipe-to-close', () => {
+  const t = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] });
+  // jsdom events all share ~one timestamp; set one so velocity is meaningful.
+  const at = (type: 'touchStart' | 'touchMove', x: number, y: number, ms: number) => {
+    const ev = createEvent[type](document, t(x, y));
+    Object.defineProperty(ev, 'timeStamp', { value: ms });
+    fireEvent(document, ev);
+  };
+
+  it('closes on a long leftward drag and follows the finger', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+    const onOpenChange = setup(true);
+    fireEvent.touchStart(document, t(250, 400));
+    fireEvent.touchMove(document, t(180, 404));
+    expect(document.documentElement.hasAttribute('data-nav-dragging')).toBe(true);
+    expect(Number(document.documentElement.style.getPropertyValue('--nav-p'))).toBeLessThan(1);
+    fireEvent.touchMove(document, t(60, 406));
+    fireEvent.touchEnd(document);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('snaps back on a short drag and ignores vertical scrolls', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+    const onOpenChange = setup(true);
+    at('touchStart', 250, 400, 0);
+    at('touchMove', 250, 460, 50);
+    at('touchMove', 150, 520, 100);
+    fireEvent.touchEnd(document);
+    at('touchStart', 250, 400, 1000);
+    at('touchMove', 225, 402, 1200);
+    fireEvent.touchEnd(document);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(document.documentElement.style.getPropertyValue('--nav-p')).toBe('1');
   });
 });
