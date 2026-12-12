@@ -23,7 +23,7 @@ export const BLOCK_CORNER_PX = 10;
 export const ULTRA_SHORT_OUTER_PX = 30;
 /** Drag a planned block beyond the timeline by this much to unschedule it. */
 export const DRAG_UNSCHEDULE_MARGIN_PX = 18;
-/** Timeline event titles stay ≤ PlanView task list titles (`TodoItem` uses `text-[16px]`). */
+/** Timeline event titles stay ≤ PlanView task list titles (`TodoItem` uses `text-body`). */
 export const MAX_TIMELINE_TITLE_FONT_PX = 16;
 /** Max side-by-side columns. Set high on purpose: the user wants every event
  *  that overlaps in time shown in its OWN parallel column (并排), never folded
@@ -87,7 +87,7 @@ export function TimelineIntervalPill({
     <div
       className={cn(
         'inline-flex max-w-[min(100%,280px)] items-center justify-center truncate rounded-full tabular-nums font-medium tracking-tight',
-        subtle ? 'px-2 py-px text-[11px]' : 'px-2.5 py-[3px] text-[12px] sm:text-[13px]',
+        subtle ? 'px-2 py-px text-caption' : 'px-2.5 py-[3px] text-footnote sm:text-footnote',
         className,
       )}
       style={{
@@ -168,7 +168,7 @@ export function TimelineTodayRemainingPill({
       <span
         className={cn(
           'tabular-nums font-medium',
-          subtle ? 'text-[12px]' : 'text-[14px] sm:text-[15px]',
+          subtle ? 'text-footnote' : 'text-subhead sm:text-subhead',
         )}
         style={{ color: numColor, letterSpacing: '-0.015em', lineHeight: 1 }}
       >
@@ -190,7 +190,7 @@ export function TimelineTodayRemainingPill({
       <span
         className={cn(
           'font-medium',
-          subtle ? 'text-[11px]' : 'text-[12px]',
+          subtle ? 'text-caption' : 'text-footnote',
         )}
         style={{ color: labelColor, lineHeight: 1 }}
       >

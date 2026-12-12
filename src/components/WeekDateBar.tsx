@@ -232,7 +232,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                 )}
                 {isSuccess && (
                   <div className="absolute -top-1.5 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary text-primary-foreground shadow-[0_6px_18px_hsl(var(--primary)/0.35)] animate-scale-in px-1.5 py-0.5 pointer-events-none">
-                    <span className="flex items-center gap-1 text-[10px] font-medium">
+                    <span className="flex items-center gap-1 text-caption2 font-medium">
                       <Check size={10} />
                       {lang === 'zh' ? '已移动' : 'Moved'}
                     </span>
@@ -240,7 +240,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                 )}
                 <span
                   className={cn(
-                    'text-[11px] leading-tight transition-colors',
+                    'text-caption leading-tight transition-colors',
                     isCurrentDay
                       ? 'font-medium text-foreground'
                       : 'font-medium text-muted-foreground/55 group-hover:text-muted-foreground/80'
@@ -251,7 +251,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
 
                 <span
                   className={cn(
-                    'mt-0.5 text-[15px] leading-tight tabular-nums transition-colors',
+                    'mt-0.5 text-subhead leading-tight tabular-nums transition-colors',
                     isCurrentDay
                       ? 'font-semibold text-foreground'
                       : isSelected

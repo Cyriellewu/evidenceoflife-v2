@@ -262,11 +262,11 @@ function SummaryHero({
           <span className="text-[34px] font-semibold tabular-nums tracking-[-0.03em] text-foreground">
             {doneToday}
           </span>
-          <span className="text-[13px] font-medium text-muted-foreground">
+          <span className="text-footnote font-medium text-muted-foreground">
             / {total} {lang === 'zh' ? '已打卡' : 'today'}
           </span>
         </div>
-        <p className="mt-1.5 text-[10.5px] font-semibold text-muted-foreground/70">
+        <p className="mt-1.5 text-caption2 font-semibold text-muted-foreground/70">
           {lang === 'zh' ? '本周节奏' : 'This week'}
         </p>
       </div>
@@ -353,7 +353,7 @@ function HabitTile({
 
       {streak >= 2 && (
         <span
-          className="absolute right-3 top-3 z-[1] inline-flex items-center gap-1 rounded-full bg-foreground/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold leading-none backdrop-blur-sm"
+          className="absolute right-3 top-3 z-[1] inline-flex items-center gap-1 rounded-full bg-foreground/[0.06] px-1.5 py-0.5 text-caption2 font-semibold leading-none backdrop-blur-sm"
           style={{ color: `hsl(${inkVar})` }}
         >
           <Flame size={10} strokeWidth={2.5} />
@@ -380,7 +380,7 @@ function HabitTile({
             <button
               type="button"
               onClick={() => { setMenuOpen(false); onToggleExpand(); }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-foreground/85 transition-colors hover:bg-foreground/5"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-footnote font-medium text-foreground/85 transition-colors hover:bg-foreground/5"
             >
               {expanded
                 ? (habit.title && '收起') || 'Collapse'
@@ -389,7 +389,7 @@ function HabitTile({
             <button
               type="button"
               onClick={() => { setMenuOpen(false); onDelete(); }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-destructive transition-colors hover:bg-destructive/10"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-footnote font-medium text-destructive transition-colors hover:bg-destructive/10"
             >
               <Trash2 size={14} />
               Delete
@@ -414,7 +414,7 @@ function HabitTile({
                 setIsEditing(false);
               }
             }}
-            className="mt-4 block w-full bg-transparent text-[14.5px] font-semibold leading-tight tracking-[-0.005em] text-foreground focus:outline-none"
+            className="mt-4 block w-full bg-transparent text-subhead font-semibold leading-tight tracking-[-0.005em] text-foreground focus:outline-none"
           />
         ) : (
           <button
@@ -422,13 +422,13 @@ function HabitTile({
             onClick={() => setIsEditing(true)}
             className="mt-4 block w-full pr-14 text-left"
           >
-            <p className="truncate text-[14.5px] font-semibold leading-tight tracking-[-0.005em] text-foreground">
+            <p className="truncate text-subhead font-semibold leading-tight tracking-[-0.005em] text-foreground">
               {habit.title}
             </p>
           </button>
         )}
         {habit.habit_category && habit.habit_category !== 'Uncategorized' && (
-          <p className="mt-1 text-[11px] leading-none text-muted-foreground/70">
+          <p className="mt-1 text-caption leading-none text-muted-foreground/70">
             {habit.habit_category}
           </p>
         )}
@@ -450,7 +450,7 @@ function HabitTile({
                   {todayCount}
                 </span>
                 {targetCount > 1 && (
-                  <span className="text-[12px] font-medium text-muted-foreground/70">
+                  <span className="text-footnote font-medium text-muted-foreground/70">
                     /{targetCount}
                   </span>
                 )}
@@ -462,7 +462,7 @@ function HabitTile({
             onClick={(e) => { e.stopPropagation(); onIncrement(); }}
             aria-label={`Check in: ${habit.title}`}
             className={cn(
-              'flex h-9 w-9 items-center justify-center rounded-full text-[16px] font-semibold transition-transform',
+              'flex h-9 w-9 items-center justify-center rounded-full text-body font-semibold transition-transform',
               'hover:scale-[1.06] active:scale-[0.94]',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
             )}

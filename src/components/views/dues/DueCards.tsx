@@ -74,7 +74,7 @@ export function HabitPunchCard({ dueId, totalCount }: { dueId: string; totalCoun
           )} style={{ width: 8, height: 8, gap: 6 }} />
         ))}
       </div>
-      {doneCount > 0 && <span className="text-[12px] font-medium text-muted-foreground">{doneCount} / 28 days</span>}
+      {doneCount > 0 && <span className="text-footnote font-medium text-muted-foreground">{doneCount} / 28 days</span>}
     </div>
   );
 }
@@ -189,7 +189,7 @@ function CheckinRing({
       </svg>
       <span
         className={cn(
-          'absolute inset-0 flex items-center justify-center text-[12px] font-semibold tabular-nums leading-none transition-colors',
+          'absolute inset-0 flex items-center justify-center text-footnote font-semibold tabular-nums leading-none transition-colors',
           met ? 'text-[hsl(var(--habit))]' : 'text-foreground/80',
         )}
       >
@@ -238,12 +238,12 @@ export function CompactHabitCard({
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate text-[14px] font-semibold leading-tight text-foreground">{due.title}</p>
+            <p className="truncate text-subhead font-semibold leading-tight text-foreground">{due.title}</p>
             {hasLinks && (
               <span
                 aria-label={`${links.length} linked actions`}
                 title={`${links.length} linked actions`}
-                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--habit)/0.14)] px-1 text-[10px] font-semibold leading-none text-[hsl(var(--habit))]"
+                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--habit)/0.14)] px-1 text-caption2 font-semibold leading-none text-[hsl(var(--habit))]"
               >
                 {links.length}
               </span>

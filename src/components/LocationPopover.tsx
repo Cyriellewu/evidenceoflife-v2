@@ -72,17 +72,17 @@ function PlaceRow({
         {emphasize ? <Navigation size={15} /> : <MapPin size={15} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-medium leading-snug text-foreground/90 line-clamp-2">
+        <span className="block text-subhead font-medium leading-snug text-foreground/90 line-clamp-2">
           {title || place.name}
         </span>
         {meta && (
-          <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground/70 line-clamp-1">
+          <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground/70 line-clamp-1">
             {meta}
           </span>
         )}
       </span>
       {dist && !subtitle && !place.city && (
-        <span className="mt-1 flex-shrink-0 text-[12px] tabular-nums text-muted-foreground/55">{dist}</span>
+        <span className="mt-1 flex-shrink-0 text-footnote tabular-nums text-muted-foreground/55">{dist}</span>
       )}
     </button>
   );
@@ -293,7 +293,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
             e.stopPropagation();
           }}
           placeholder={lang === 'zh' ? '搜索附近地点…' : 'Search nearby…'}
-          className="min-w-0 flex-1 bg-transparent text-[16px] text-foreground placeholder:text-muted-foreground/40 focus:outline-none sm:text-[15px]"
+          className="min-w-0 flex-1 bg-transparent text-body text-foreground placeholder:text-muted-foreground/40 focus:outline-none sm:text-subhead"
           autoFocus={!asSheet}
         />
       </div>
@@ -311,10 +311,10 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       >
         <MapPin size={15} className="flex-shrink-0 text-muted-foreground/55" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] text-muted-foreground/80">
+          <span className="block truncate text-subhead text-muted-foreground/80">
             {lang === 'zh' ? `把「${typedName}」存在我现在的位置` : `Save “${typedName}” at my current location`}
           </span>
-          <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground/60">
+          <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground/60">
             {canSaveHere
               ? (lang === 'zh' ? '地图上没找到时用' : "Use when it's not on the map")
               : (lang === 'zh' ? '需要先定位，点下方「使用我的位置」' : 'Needs your location first — tap “Use my location” below')}
@@ -341,11 +341,11 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         ) : isSearching || isGettingLocation ? (
           <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-muted-foreground/60">
             <Loader2 size={20} className="animate-spin" />
-            <span className="text-[13px]">{lang === 'zh' ? '正在查找附近地点…' : 'Finding places near you…'}</span>
+            <span className="text-footnote">{lang === 'zh' ? '正在查找附近地点…' : 'Finding places near you…'}</span>
           </div>
         ) : nearbyEmpty ? (
           <div className="flex flex-col gap-1 py-2" data-testid="place-nearby-empty">
-            <p className="px-4 py-2 text-[13px] leading-relaxed text-muted-foreground/60">
+            <p className="px-4 py-2 text-footnote leading-relaxed text-muted-foreground/60">
               {lang === 'zh' ? '附近没找到地点，可以按名字或地址搜索' : 'No places found nearby. Search by name or address.'}
             </p>
             {currentAddress && (
@@ -356,7 +356,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
                 className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft))]"
               >
                 <MapPin size={15} className="flex-shrink-0 text-muted-foreground/55" />
-                <span className="min-w-0 truncate text-[14px] text-muted-foreground/80">
+                <span className="min-w-0 truncate text-subhead text-muted-foreground/80">
                   {lang === 'zh' ? `当前地址：${currentAddress.name}` : `Current address: ${currentAddress.name}`}
                 </span>
               </button>
@@ -364,7 +364,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-            <p className="text-[13px] leading-relaxed text-muted-foreground/60">
+            <p className="text-footnote leading-relaxed text-muted-foreground/60">
               {geoHint
                 || (lang === 'zh'
                   ? '点下方「使用我的位置」，或直接搜索地点名称'
@@ -374,7 +374,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
               <button
                 type="button"
                 onClick={() => { void loadNearby({ forceGps: true }); }}
-                className="text-[13px] font-medium text-primary"
+                className="text-footnote font-medium text-primary"
               >
                 {lang === 'zh' ? '再试一次' : 'Try again'}
               </button>
@@ -389,7 +389,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         type="button"
         onClick={() => { void handleUseCurrentLocation(); }}
         disabled={isGettingLocation}
-        className="flex w-full items-center justify-center gap-2 rounded-full border border-border/55 bg-[hsl(var(--surface-contrast))] px-3 py-3 text-[15px] font-medium text-foreground/85 transition-colors hover:bg-[hsl(var(--surface-soft))] disabled:opacity-60 active:scale-[0.99]"
+        className="flex w-full items-center justify-center gap-2 rounded-full border border-border/55 bg-[hsl(var(--surface-contrast))] px-3 py-3 text-subhead font-medium text-foreground/85 transition-colors hover:bg-[hsl(var(--surface-soft))] disabled:opacity-60 active:scale-[0.99]"
       >
         <Navigation size={15} className="text-primary" />
         {isGettingLocation ? (lang === 'zh' ? '正在定位…' : 'Locating…') : useCurrentLabel}
@@ -420,7 +420,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
               <span className="h-1 w-10 rounded-full bg-border/70" />
             </div>
             <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-2">
-              <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-foreground">{headerTitle}</h2>
+              <h2 className="text-body font-semibold tracking-[-0.02em] text-foreground">{headerTitle}</h2>
               <button
                 type="button"
                 onClick={onClose}

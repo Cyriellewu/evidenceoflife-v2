@@ -15,7 +15,7 @@ import {
   pickReplayLang,
 } from './todayHelpers';
 
-export const recapTimeInputClassName = "min-h-8 w-[84px] rounded-lg border border-border/35 bg-[hsl(var(--surface-soft))] px-2 py-1 text-center tabular-nums text-[15px] tracking-[-0.03em] text-foreground shadow-[inset_0_1px_0_hsl(var(--surface-contrast)/0.65)] focus:outline-none focus:ring-1 focus:ring-primary/35 [&::-webkit-calendar-picker-indicator]:hidden";
+export const recapTimeInputClassName = "min-h-8 w-[84px] rounded-lg border border-border/35 bg-[hsl(var(--surface-soft))] px-2 py-1 text-center tabular-nums text-subhead tracking-[-0.03em] text-foreground shadow-[inset_0_1px_0_hsl(var(--surface-contrast)/0.65)] focus:outline-none focus:ring-1 focus:ring-primary/35 [&::-webkit-calendar-picker-indicator]:hidden";
 
 /* ── Moment Timer Summary ── */
 export function MomentTimerSummary({ title, elapsed, startedAt, onConfirm, onCancel }: {
@@ -101,7 +101,7 @@ export function MomentTimeEditor({ moment, onEditMoment }: { moment: Moment; onE
   if (moment.timer_started_at && moment.timer_ended_at) {
     return (
       <span
-        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/40 px-2.5 text-[12px] tabular-nums text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/40 px-2.5 text-footnote tabular-nums text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
         onClick={handleStartEdit}
       >
         <Clock size={13} className="flex-shrink-0" />
@@ -114,7 +114,7 @@ export function MomentTimeEditor({ moment, onEditMoment }: { moment: Moment; onE
   if (moment.timer_started_at && !moment.timer_ended_at) {
     return (
       <span
-        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/40 px-2.5 text-[12px] tabular-nums text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/40 px-2.5 text-footnote tabular-nums text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
         onClick={handleStartEdit}
       >
         <Clock size={13} className="flex-shrink-0" />
@@ -268,11 +268,11 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     <div className={cn(className, 'rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.04] to-primary/[0.08] px-3.5 py-3')}>
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <span className="text-[12px]">✨</span>
-          <p className="text-[11px] font-medium tracking-wide text-primary/70">{t('recap.lifeReplay')}</p>
+          <span className="text-footnote">✨</span>
+          <p className="text-caption font-medium tracking-wide text-primary/70">{t('recap.lifeReplay')}</p>
         </div>
         {story && !loading && !localOnly && (
-          <button onClick={generate} className="rounded px-1 py-0.5 text-[10px] text-muted-foreground/40 transition-colors hover:bg-secondary/50 hover:text-muted-foreground">
+          <button onClick={generate} className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/40 transition-colors hover:bg-secondary/50 hover:text-muted-foreground">
             ↻ {lang === 'zh' ? '重新生成' : 'Regenerate'}
           </button>
         )}
@@ -280,20 +280,20 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
       {loading && (
         <div className="flex items-center gap-2 py-1.5">
           <div className="h-3 w-3 rounded-full border-2 border-primary/20 border-t-primary/60 animate-spin" />
-          <span className="text-[11px] italic text-muted-foreground/50">
+          <span className="text-caption italic text-muted-foreground/50">
             {lang === 'zh' ? '正在回放你的一天...' : 'Replaying your day...'}
           </span>
         </div>
       )}
       {(localOnly ? localStory : story && !loading ? story : null) && (
-        <p className="text-[12px] leading-[1.55] text-foreground/80 font-light">
+        <p className="text-footnote leading-[1.55] text-foreground/80 font-light">
           {localOnly ? localStory : story}
         </p>
       )}
       {error && !loading && (
         <div className="flex items-center gap-2">
-          <p className="text-[11px] text-muted-foreground/40">{t('recap.generateFailed')}</p>
-          <button onClick={generate} className="text-[10px] text-primary/60 hover:text-primary">
+          <p className="text-caption text-muted-foreground/40">{t('recap.generateFailed')}</p>
+          <button onClick={generate} className="text-caption2 text-primary/60 hover:text-primary">
             {lang === 'zh' ? '重试' : 'Retry'}
           </button>
         </div>

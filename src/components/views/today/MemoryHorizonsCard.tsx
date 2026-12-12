@@ -58,7 +58,7 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
     <section className="rounded-2xl border border-border/40 bg-card p-4">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-[17px] font-semibold tracking-tight text-foreground">{t('horizon.title')}</h3>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-footnote text-muted-foreground">
           {formatRange(digest.startKey, digest.endKey, horizon, lang)}
         </span>
       </div>
@@ -70,7 +70,7 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
             key={id}
             type="button"
             onClick={() => setHorizon(id)}
-            className={`flex-1 rounded-md py-1 text-[13px] font-medium transition-colors ${
+            className={`flex-1 rounded-md py-1 text-footnote font-medium transition-colors ${
               horizon === id
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -82,7 +82,7 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
       </div>
 
       {digest.moments === 0 ? (
-        <p className="mt-4 text-[15px] text-muted-foreground">{t('horizon.empty')}</p>
+        <p className="mt-4 text-subhead text-muted-foreground">{t('horizon.empty')}</p>
       ) : (
         <>
           {/* Plain numbers, no tiles: the count of stats varies, so a wrapping
@@ -91,17 +91,17 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
             {stats.map(({ value, labelKey }) => (
               <div key={labelKey}>
                 <dd className="text-[22px] font-semibold leading-none tabular-nums text-foreground">{value}</dd>
-                <dt className="mt-1 text-[13px] text-muted-foreground">{t(labelKey)}</dt>
+                <dt className="mt-1 text-footnote text-muted-foreground">{t(labelKey)}</dt>
               </div>
             ))}
           </dl>
 
           {digest.kept.length > 0 && (
             <div className="mt-4 border-t border-border/40 pt-3">
-              <p className="text-[13px] text-muted-foreground">{t('horizon.keptLabel')}</p>
+              <p className="text-footnote text-muted-foreground">{t('horizon.keptLabel')}</p>
               <ul className="mt-1.5 space-y-1.5">
                 {digest.kept.slice(-3).map(({ dateStr, text }) => (
-                  <li key={dateStr + text.slice(0, 8)} className="line-clamp-2 text-[15px] leading-snug text-foreground">
+                  <li key={dateStr + text.slice(0, 8)} className="line-clamp-2 text-subhead leading-snug text-foreground">
                     {text}
                   </li>
                 ))}

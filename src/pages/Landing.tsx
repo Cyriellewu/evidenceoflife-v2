@@ -239,13 +239,13 @@ export default function Landing() {
                 <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-                <div className="ml-3 flex-1 truncate rounded-full bg-[rgb(var(--lp-mockup-input))] px-4 py-1 text-center text-[11px] text-[rgb(var(--lp-mockup-url))]">
+                <div className="ml-3 flex-1 truncate rounded-full bg-[rgb(var(--lp-mockup-input))] px-4 py-1 text-center text-caption text-[rgb(var(--lp-mockup-url))]">
                   evidenceoflife-v2.vercel.app/demo-app
                 </div>
               </div>
 
               <div className="relative aspect-[16/10] overflow-hidden bg-[rgb(var(--lp-mockup-viewport))]">
-                <div className="absolute left-4 top-4 z-10 inline-flex items-center gap-2 rounded-full border border-[rgb(var(--lp-terracotta-soft)/0.24)] bg-[rgb(var(--lp-mockup-viewport)/0.82)] px-3 py-1.5 text-[11px] font-medium text-[rgb(var(--lp-cream-200))] backdrop-blur-sm">
+                <div className="absolute left-4 top-4 z-10 inline-flex items-center gap-2 rounded-full border border-[rgb(var(--lp-terracotta-soft)/0.24)] bg-[rgb(var(--lp-mockup-viewport)/0.82)] px-3 py-1.5 text-caption font-medium text-[rgb(var(--lp-cream-200))] backdrop-blur-sm">
                   <span className="text-[rgb(var(--lp-terracotta))]">{activeStep.number}</span>
                   <span className="h-1 w-1 rounded-full bg-[rgb(var(--lp-brown-300)/0.6)]" />
                   {t(activeStep.labelKey)}
@@ -262,7 +262,7 @@ export default function Landing() {
                     transformOrigin: 'top left',
                   }}
                 />
-                <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-full border border-[rgb(var(--lp-terracotta-soft)/0.18)] bg-[rgb(var(--lp-mockup-viewport)/0.82)] px-3 py-1 text-[10px] font-medium text-[rgb(var(--lp-cream-200))] backdrop-blur-sm">
+                <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-full border border-[rgb(var(--lp-terracotta-soft)/0.18)] bg-[rgb(var(--lp-mockup-viewport)/0.82)] px-3 py-1 text-caption2 font-medium text-[rgb(var(--lp-cream-200))] backdrop-blur-sm">
                   {t('landing.demo.caption')}
                 </div>
               </div>
@@ -291,7 +291,7 @@ export default function Landing() {
                     )}
                   >
                     <span className="relative z-10 inline-flex items-center gap-1.5">
-                      <span className={cn('text-[10px] font-semibold tracking-[0.1em]', isActive ? 'text-white/80' : 'text-[rgb(var(--lp-brown-300))]')}>
+                      <span className={cn('text-caption2 font-semibold tracking-[0.1em]', isActive ? 'text-white/80' : 'text-[rgb(var(--lp-brown-300))]')}>
                         {step.number}
                       </span>
                       {t(step.labelKey)}
@@ -308,7 +308,7 @@ export default function Landing() {
               })}
             </div>
 
-            <p id="demo-step-caption" className="mt-3 text-center text-[15px] leading-7 text-[rgb(var(--lp-brown-550))]">
+            <p id="demo-step-caption" className="mt-3 text-center text-subhead leading-7 text-[rgb(var(--lp-brown-550))]">
               <span className="font-semibold text-[rgb(var(--lp-ink-strong))]">{t(activeStep.titleKey)}.</span>{' '}
               {t(activeStep.bodyKey)}
             </p>
@@ -398,7 +398,7 @@ export default function Landing() {
               {faqKeys.map(([qKey, aKey]) => (
                 <div key={qKey} className="py-5">
                   <dt className="text-base font-semibold text-[rgb(var(--lp-ink-strong))]">{t(qKey)}</dt>
-                  <dd className="mt-2 text-[15px] leading-7 text-[rgb(var(--lp-brown-600))]">{t(aKey)}</dd>
+                  <dd className="mt-2 text-subhead leading-7 text-[rgb(var(--lp-brown-600))]">{t(aKey)}</dd>
                 </div>
               ))}
             </dl>

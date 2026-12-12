@@ -87,7 +87,7 @@ const STREAM_TIME_RAIL_PAD = 'pt-1 text-right pr-0.5 sm:pt-[3px] sm:pr-3';
 // One way to reach notes on every item: an existing note is always shown
 // under it (tap to edit); an item without one gets this quiet "Add note",
 // shown on hover with a mouse and always on touch screens.
-const RECAP_ADD_NOTE_CLASS = 'ml-auto flex items-center gap-1 text-[13px] font-normal leading-5 text-muted-foreground/60 transition-[color,opacity] hover:text-foreground opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
+const RECAP_ADD_NOTE_CLASS = 'ml-auto flex items-center gap-1 text-footnote font-normal leading-5 text-muted-foreground/60 transition-[color,opacity] hover:text-foreground opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 
 type MomentEditUpdates = Partial<Omit<Moment, 'location'>> & {
   location?: Moment['location'] | null;
@@ -1176,7 +1176,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 >
                   <ChevronLeft size={18} />
                 </button>
-                <span className="min-w-[4.5rem] text-center tabular-nums text-[12px] text-muted-foreground">
+                <span className="min-w-[4.5rem] text-center tabular-nums text-footnote text-muted-foreground">
                   {lightboxPhotos.index + 1} / {lightboxPhotos.photos.length}
                 </span>
                 <button
@@ -1267,7 +1267,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 href={dailyArtwork.artworkUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-12px)] truncate rounded-full bg-background/78 px-2 py-1 text-[9px] font-medium text-foreground/75 backdrop-blur-md transition-colors hover:text-foreground sm:bottom-2 sm:left-2 sm:text-[10px]"
+                className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-12px)] truncate rounded-full bg-background/78 px-2 py-1 text-caption2 font-medium text-foreground/75 backdrop-blur-md transition-colors hover:text-foreground sm:bottom-2 sm:left-2 sm:text-caption2"
                 title={`${dailyArtwork.title} — ${dailyArtwork.artist}, ${dailyArtwork.year}`}
               >
                 {dailyArtwork.title} · {dailyArtwork.artist}
@@ -1281,10 +1281,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               {format(today, 'd')}
             </span>
             <div className="min-w-0 border-l border-border/55 pl-2.5 sm:pl-3">
-              <span className="block truncate text-[14px] font-semibold leading-tight tracking-[-0.01em] text-primary sm:text-[19px] lg:text-[23px]">
+              <span className="block truncate text-subhead font-semibold leading-tight tracking-[-0.01em] text-primary sm:text-[19px] lg:text-[23px]">
                 {formatDate(today, 'MMMM')}
               </span>
-              <div className="mt-1 flex min-w-0 items-center gap-1 text-[11px] leading-none text-muted-foreground/80 sm:gap-1.5 sm:text-[15px] lg:text-[18px]">
+              <div className="mt-1 flex min-w-0 items-center gap-1 text-caption leading-none text-muted-foreground/80 sm:gap-1.5 sm:text-subhead lg:text-[18px]">
                 <span className="shrink-0 tabular-nums">{formatDate(today, 'yyyy')}</span>
                 <span className="text-muted-foreground/55">·</span>
                 <span className="min-w-0 truncate">{formatDate(today, 'EEE')}</span>
@@ -1383,7 +1383,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 />
               ))}
               {isResolvingLink && (
-                <div className="flex items-center gap-2 rounded-[16px] bg-[hsl(var(--surface-soft))] px-3 py-2 text-[12px] text-muted-foreground">
+                <div className="flex items-center gap-2 rounded-[16px] bg-[hsl(var(--surface-soft))] px-3 py-2 text-footnote text-muted-foreground">
                   <Loader2 size={13} className="animate-spin" />
                   <span>Loading link preview…</span>
                 </div>
@@ -1394,7 +1394,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           {/* Selected location badge */}
           {selectedLocation && (
             <div className="flex flex-wrap gap-2 px-3 pt-2">
-              <div className="flex items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-[13px] animate-fade-in">
+              <div className="flex items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-footnote animate-fade-in">
                 <button
                   type="button"
                   onClick={() => setLocationOpen(true)}
@@ -1404,7 +1404,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                   <MapPin size={12} className="flex-shrink-0 text-primary/80" />
                   <span className="max-w-[60vw] truncate sm:max-w-[220px]">{selectedLocation.name}</span>
                   {locationAutoFilled && (
-                    <span className="flex-shrink-0 text-[11px] text-muted-foreground">{lang === 'zh' ? '· 当前位置' : '· here'}</span>
+                    <span className="flex-shrink-0 text-caption text-muted-foreground">{lang === 'zh' ? '· 当前位置' : '· here'}</span>
                   )}
                 </button>
                 <button
@@ -1539,7 +1539,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                   <p className="text-[17px] font-normal text-[hsl(var(--text-soft))]">
                     {lang === 'zh' ? '今天的回看' : 'Recap my day'}
                   </p>
-                  <p className="mt-3 text-[12px] leading-6 text-muted-foreground/70">
+                  <p className="mt-3 text-footnote leading-6 text-muted-foreground/70">
                     {isSelectedToday && hasYesterdayMoments
                       ? buildYesterdayNudge(lang)
                       : lang === 'zh' ? '还没有记录。在下方添加一条 moment。' : 'Nothing logged yet. Add a moment below.'}
@@ -1625,13 +1625,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             <>
                {/* ─── Today Summary (compact) ─── */}
                <div className="mb-2 pb-2 border-b border-border/30">
-                 <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] leading-5">
-                   <span className="text-[13px] font-semibold text-foreground">{realItemCount}</span>
+                 <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-footnote leading-5">
+                   <span className="text-footnote font-semibold text-foreground">{realItemCount}</span>
                    <span className="text-muted-foreground/65">{realItemCount === 1 ? t('recap.moment') : t('recap.moments')}</span>
                    {totalActiveMin > 0 && (
                      <>
                        <span className="text-muted-foreground/30">·</span>
-                       <span className="text-[13px] font-semibold text-foreground">
+                       <span className="text-footnote font-semibold text-foreground">
                          {activeHours > 0 ? `${activeHours}h` : ''}{activeMins > 0 ? `${activeMins}m` : activeHours > 0 ? '' : '0m'}
                        </span>
                        <span className="text-muted-foreground/65">{t('recap.active')}</span>
@@ -1658,7 +1658,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                <span className="text-muted-foreground/30">·</span>
                                <span className="w-[5px] h-[5px] rounded-full flex-shrink-0" style={{ backgroundColor: info.color }} />
                                <span className="text-muted-foreground/50 ml-0.5">{tag}</span>
-                               <span className="tabular-nums text-muted-foreground/40 text-[11px]">
+                               <span className="tabular-nums text-muted-foreground/40 text-caption">
                                  {h > 0 ? `${h}h` : ''}{m > 0 ? `${m}m` : h > 0 ? '' : '0m'}
                                </span>
                              </span>
@@ -1667,7 +1667,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                          {extraCount > 0 && (
                            <span className="inline-flex flex-shrink-0 items-center gap-0.5 whitespace-nowrap">
                              <span className="text-muted-foreground/30">·</span>
-                             <span className="text-muted-foreground/45 text-[11px]">+{extraCount} more</span>
+                             <span className="text-muted-foreground/45 text-caption">+{extraCount} more</span>
                            </span>
                          )}
                        </>
@@ -1706,7 +1706,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               {!isMobile && shouldShowTimeBreakdownCard && (
                  <div className="mt-4 px-1">
                    <div className="flex items-center justify-between gap-2">
-                     <p className="text-[15px] font-semibold text-foreground">
+                     <p className="text-subhead font-semibold text-foreground">
                        {lang === 'zh' ? '时间分布' : 'Time breakdown'}
                      </p>
                      <div className="inline-flex rounded-lg bg-secondary/60 p-0.5">
@@ -1722,7 +1722,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                              type="button"
                              onClick={() => setTimeBreakdownRange(range.key)}
                              className={cn(
-                               'rounded-md px-2.5 py-0.5 text-[13px] font-medium transition-colors',
+                               'rounded-md px-2.5 py-0.5 text-footnote font-medium transition-colors',
                                active
                                  ? 'bg-background text-foreground shadow-sm'
                                  : 'text-muted-foreground hover:text-foreground/90',
@@ -1753,7 +1753,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                              ? `${hour}h${minute > 0 ? ` ${minute}m` : ''}`
                              : `${minute}m`;
                            return (
-                             <span key={item.type} className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                             <span key={item.type} className="inline-flex items-center gap-1.5 text-footnote text-muted-foreground">
                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: WORK_TYPE_META[item.type].color }} />
                                <span className="text-foreground">{WORK_TYPE_META[item.type].label}</span>
                                <span className="tabular-nums">{item.pct}% · {durationLabel}</span>
@@ -1763,7 +1763,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                        </div>
                      </>
                    ) : (
-                     <p className="mt-2 text-[13px] text-muted-foreground">
+                     <p className="mt-2 text-footnote text-muted-foreground">
                        {lang === 'zh'
                          ? '这个时间范围内还没有可聚合的计时记录。'
                          : 'No aggregate-able timed records in this range yet.'}
@@ -1782,8 +1782,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                )}
                {!isMobile && priorityAlignment && (
                  <div className="mt-3 px-1">
-                   <p className="text-[15px] font-semibold text-foreground">{lang === 'zh' ? '优先级' : 'Priorities'}</p>
-                   <p className="mt-1 text-[15px] leading-snug text-foreground/90">
+                   <p className="text-subhead font-semibold text-foreground">{lang === 'zh' ? '优先级' : 'Priorities'}</p>
+                   <p className="mt-1 text-subhead leading-snug text-foreground/90">
                          {lang === 'zh'
                            ? priorityAlignment.tone === 'aligned'
                              ? `列表前 ${priorityAlignment.topCount} 件事吃下了 ${priorityAlignment.sharePct}% 的任务计时，今天的执行基本跟着优先级走。`
@@ -1796,7 +1796,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                ? `Your first ${priorityAlignment.topCount} tasks still got ${priorityAlignment.sharePct}% of tracked task time, but the day spread wider than planned.`
                                : `More tracked task time drifted to lower-ranked work than to the top of today's list.`}
                    </p>
-                   <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
+                   <p className="mt-0.5 text-footnote leading-snug text-muted-foreground">
                          {lang === 'zh'
                            ? priorityAlignment.firstUntouchedTitle
                              ? `前排还落着 ${priorityAlignment.firstUntouchedTitle}；如果它明天仍最重要，尽量更早开做。`
@@ -1813,7 +1813,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                )}
                   {/* ─── Timeline ─── */}
                   <div className="mb-1.5">
-                    <p className="mb-1 mt-4 px-1 text-[15px] font-semibold text-foreground">{t('recap.timeline')}</p>
+                    <p className="mb-1 mt-4 px-1 text-subhead font-semibold text-foreground">{t('recap.timeline')}</p>
                   </div>
 
             {/* Life Stream: flowing vertical line with dots, threads, phase labels */}
@@ -1942,7 +1942,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           inlineInsertTime === midpointStr ? (
                             <div className="flex items-stretch gap-0">
                               <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-                              <span className="tabular-nums text-[12px] text-primary/60 sm:text-[13px]">{midpointStr}</span>
+                              <span className="tabular-nums text-footnote text-primary/60 sm:text-footnote">{midpointStr}</span>
                               </div>
                               <div className="z-10 flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
                                 <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
@@ -1979,7 +1979,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
                                   {/* A gap with nothing logged — an invitation to fill it in, not a
                                       duration that was recorded. Say so, so "1h 13m" isn't read as time spent. */}
-                                  <span className="text-[11px] text-primary/45 group-hover/insert:text-primary/65 whitespace-nowrap transition-colors">
+                                  <span className="text-caption text-primary/45 group-hover/insert:text-primary/65 whitespace-nowrap transition-colors">
                                     + {lang === 'zh' ? '补记' : 'Fill in'}
                                     {gapMinutes >= 45 && (
                                       <span className="ml-1 text-muted-foreground/45">
@@ -1997,10 +1997,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                         {/* Phase label — TimelineView section header style */}
                         {showPhase && (
                           <div className="relative z-10 flex items-center gap-2 bg-background pb-2 pl-1 pr-2 pt-4 sm:pl-[5.375rem] sm:pr-3">
-                            <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-[13px] leading-none">
+                            <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-footnote leading-none">
                               {phaseIcon}
                             </span>
-                            <span data-testid="recap-phase" className="text-[12px] font-medium text-muted-foreground/60">
+                            <span data-testid="recap-phase" className="text-footnote font-medium text-muted-foreground/60">
                               {phase}
                             </span>
                             <div className="flex-1 h-px bg-border/50" />
@@ -2011,7 +2011,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                         {isThread && (
                           <div className="flex items-stretch gap-0">
                             <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-                              <span className="tabular-nums text-[12px] text-muted-foreground sm:text-[13px]">
+                              <span className="tabular-nums text-footnote text-muted-foreground sm:text-footnote">
                                 {format(thread.startTime, 'HH:mm')}
                               </span>
                             </div>
@@ -2023,10 +2023,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             </div>
                             <div className="flex-1 py-1.5 pl-1.5 pr-1 sm:pl-2">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-[13px] font-medium" style={{ color: thread.color }}>
+                                <span className="text-footnote font-medium" style={{ color: thread.color }}>
                                   {thread.icon || ''} {thread.threadName || `${thread.tag} block`}
                                 </span>
-                                <span className="text-[11px] font-normal tabular-nums text-muted-foreground/45">
+                                <span className="text-caption font-normal tabular-nums text-muted-foreground/45">
                                   {durLabel}
                                 </span>
                               </div>
@@ -2059,7 +2059,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               >
                                 <div className="group/card relative">
                                   <div className={cn("flex min-w-0 items-start gap-2", isPlanOutline && "opacity-50")}>
-                                    {item.tagIcon && <span className="flex-shrink-0 text-[14px] leading-[1.4]">{item.tagIcon}</span>}
+                                    {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]">{item.tagIcon}</span>}
                                     {editingTodoId === todo.id && !isPlanOutline ? (
                                       <input
                                         autoFocus
@@ -2084,7 +2084,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     ) : (
                                       <span
                                         className={cn(
-                                          "min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-[15px] font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-[16px] sm:font-semibold",
+                                          "min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
                                           isPlanOutline ? "text-muted-foreground" : "text-foreground hover:text-primary/80",
                                           !isPlanOutline && todo.is_completed && "text-foreground/80"
                                         )}
@@ -2092,17 +2092,17 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       >{todo.title}</span>
                                     )}
                                     {isPlanOutline && (
-                                      <span className="inline-flex items-center text-[10px] font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
+                                      <span className="inline-flex items-center text-caption2 font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
                                         {t('recap.missed')}
                                       </span>
                                     )}
                                     {!isPlanOutline && todo.is_completed && (
-                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
+                                      <span className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
                                         <Check size={8} strokeWidth={2.5} />
                                       </span>
                                     )}
                                     {isSavedSession && (
-                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
+                                      <span className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
                                         <Timer size={8} strokeWidth={2.2} /> <span className="hidden sm:inline">saved</span>
                                       </span>
                                     )}
@@ -2112,18 +2112,18 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
                                         <div className="h-full rounded-full bg-primary/50" style={{ width: `${todo.progress}%` }} />
                                       </div>
-                                      <span className="text-[11px] text-muted-foreground/60">{todo.progress}%</span>
+                                      <span className="text-caption text-muted-foreground/60">{todo.progress}%</span>
                                     </div>
                                   )}
                                   {/* Meta row */}
                                   <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
                                     {!isPlanOutline && hasTime && durationMin > 0 && (
-                                      <span className="text-[12px] font-normal tabular-nums text-muted-foreground/65 sm:text-[13px]">
+                                      <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
                                         ⏱ {todoDurLabel}
                                       </span>
                                     )}
                                     {editingTodoId === todo.id && hasTime && durationMin > 0 && (
-                                      <span className="tabular-nums text-[12px] text-muted-foreground/45 sm:text-[13px]">
+                                      <span className="tabular-nums text-footnote text-muted-foreground/45 sm:text-footnote">
                                         {format(parseISO(todo.timer_started_at!), 'HH:mm')} → {format(parseISO(todo.timer_ended_at!), 'HH:mm')}
                                       </span>
                                     )}
@@ -2171,7 +2171,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               >
                                 <div className="group/card relative">
                                   <div className="flex min-w-0 items-start gap-2">
-                                    <span className="text-[14px] flex-shrink-0">📅</span>
+                                    <span className="text-subhead flex-shrink-0">📅</span>
                                     {editingImportedEventId === event.id ? (
                                       <input
                                         autoFocus
@@ -2195,7 +2195,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       />
                                     ) : (
                                       <span
-                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-[16px] font-medium leading-[22px] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:font-semibold"
+                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-body font-medium leading-[22px] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:font-semibold"
                                         onClick={() => {
                                           setEditingImportedEventId(event.id);
                                           setEditingImportedEventTitle(event.title);
@@ -2205,26 +2205,26 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       </span>
                                     )}
                                     {event.source_file === 'manual' && (
-                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground/60 bg-muted/40 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
+                                      <span className="inline-flex items-center gap-0.5 text-caption2 font-medium text-muted-foreground/60 bg-muted/40 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
                                         calendar
                                       </span>
                                     )}
                                   </div>
                                   <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
                                     {hasTimer && durationMin > 0 && (
-                                      <span className="text-[12px] font-normal tabular-nums text-muted-foreground/65 sm:text-[13px]">
+                                      <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
                                         ⏱ {durationLabel}
                                       </span>
                                     )}
                                     <ImportedEventTimeEditor event={event} onUpdate={onUpdateImportedEvent} />
                                     {event.location && (
-                                      <span className="flex items-center gap-1 text-muted-foreground/75 truncate" style={{ fontSize: '14px' }} title={event.location}>
+                                      <span className="flex items-center gap-1 text-muted-foreground/75 truncate" style={{ fontSize: '15px' }} title={event.location}>
                                         <MapPin size={14} className="flex-shrink-0" />
                                         <span className="truncate max-w-[180px]">{event.location}</span>
                                       </span>
                                     )}
                                     <button
-                                      className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] text-muted-foreground/45 hover:bg-primary/10 hover:text-primary transition-colors"
+                                      className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-caption2 text-muted-foreground/45 hover:bg-primary/10 hover:text-primary transition-colors"
                                       onClick={() => startImportedEventTimer(event)}
                                     >
                                       <Timer size={10} />
@@ -2298,7 +2298,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           {editTimeStart !== null && (
                                             // Chips look like the place chip; the native time input sits invisibly on top so iOS still shows its wheel.
                                             <>
-                                              <label className="relative inline-flex h-7 items-center gap-1.5 rounded-full bg-[hsl(var(--surface-inset))] px-2.5 text-[13px] tabular-nums text-foreground">
+                                              <label className="relative inline-flex h-7 items-center gap-1.5 rounded-full bg-[hsl(var(--surface-inset))] px-2.5 text-footnote tabular-nums text-foreground">
                                                 <Clock size={12} className="flex-shrink-0 text-muted-foreground" />
                                                 <span>{editTimeStart}</span>
                                                 <input
@@ -2310,7 +2310,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                                 />
                                               </label>
                                               <label className={cn(
-                                                'relative inline-flex h-7 items-center rounded-full px-2.5 text-[13px] tabular-nums',
+                                                'relative inline-flex h-7 items-center rounded-full px-2.5 text-footnote tabular-nums',
                                                 editTimeEnd ? 'bg-[hsl(var(--surface-inset))] text-foreground' : 'bg-[hsl(var(--surface-inset))]/60 text-muted-foreground',
                                               )}>
                                                 <span>{editTimeEnd || (lang === 'zh' ? '+ 结束' : '+ End')}</span>
@@ -2325,7 +2325,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                             </>
                                           )}
                                           {editLocation && (
-                                            <div className="flex h-7 items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-[13px]">
+                                            <div className="flex h-7 items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-footnote">
                                               <button type="button" onClick={() => setEditLocationOpen(true)} className="flex min-w-0 items-center gap-1.5 py-1" title={lang === 'zh' ? '换个地点' : 'Change place'}>
                                                 <MapPin size={12} className="flex-shrink-0 text-primary/80" />
                                                 <span className="max-w-[55vw] truncate sm:max-w-[220px]">{editLocation.name}</span>
@@ -2336,7 +2336,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                             </div>
                                           )}
                                           {editTags.map((tag, ti) => (
-                                            <span key={ti} className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[12px] text-primary">
+                                            <span key={ti} className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-footnote text-primary">
                                               {tag}
                                               <button type="button" onClick={() => setEditTags(prev => prev.filter((_, i) => i !== ti))} aria-label={lang === 'zh' ? '去掉标签' : 'Remove tag'}><X size={10} /></button>
                                             </span>
@@ -2391,16 +2391,16 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   <div className="min-w-0">
                                     {/* Title — full content width; ~16px is normal mobile “medium-large” */}
                                     <div className="relative flex items-start gap-2 min-w-0 pr-0 sm:pr-16">
-                                      {!item.tagIcon && moment.emoji && <span className="flex-shrink-0 text-[15px] leading-[1.4]">{moment.emoji}</span>}
-                                      {item.tagIcon && <span className="flex-shrink-0 text-[14px] leading-[1.4]">{item.tagIcon}</span>}
+                                      {!item.tagIcon && moment.emoji && <span className="flex-shrink-0 text-subhead leading-[1.4]">{moment.emoji}</span>}
+                                      {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]">{item.tagIcon}</span>}
                                       <span
-                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-[15px] font-medium leading-[1.4] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:text-[16px] sm:font-semibold"
+                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-subhead font-medium leading-[1.4] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:text-body sm:font-semibold"
                                         onClick={() => startEdit(moment)}
                                       >
                                         {subtitle || moment.emoji || 'Moment'}
                                       </span>
                                       {moment.isSpecial && (
-                                        <span className="flex-shrink-0 text-[13px] leading-[1.35]" title={lang === 'zh' ? '已留住' : 'Kept'}>💛</span>
+                                        <span className="flex-shrink-0 text-footnote leading-[1.35]" title={lang === 'zh' ? '已留住' : 'Kept'}>💛</span>
                                       )}
                                       <div className="pointer-events-none absolute right-0 top-0 hidden items-center gap-0.5 opacity-0 transition-opacity group-hover/card:pointer-events-auto group-hover/card:opacity-100 sm:flex">
                                         <button type="button" onClick={() => startMomentTimer(moment)} className="p-1 text-muted-foreground/30 hover:text-primary transition-colors"><Timer size={12} /></button>
@@ -2414,7 +2414,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     {/* Meta row */}
                                     <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
                                       {hasTimer && durationMin > 0 && (
-                                        <span className="text-[12px] font-normal tabular-nums text-muted-foreground/65 sm:text-[13px]">
+                                        <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
                                           ⏱ {momentDurLabel}
                                         </span>
                                       )}
@@ -2423,14 +2423,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           <button
                                             type="button"
                                             onClick={() => onFocusLocationOnMap({ name: moment.location!.name, lat: moment.location!.lat, lng: moment.location!.lng })}
-                                            className="flex min-w-0 max-w-full items-center gap-1 text-[12px] text-muted-foreground/75 transition-colors hover:text-primary sm:text-[13px]"
+                                            className="flex min-w-0 max-w-full items-center gap-1 text-footnote text-muted-foreground/75 transition-colors hover:text-primary sm:text-footnote"
                                             title={lang === 'zh' ? `在地图上查看·${moment.location.name}` : `View on map · ${moment.location.name}`}
                                           >
                                             <MapPin size={13} className="flex-shrink-0" />
                                             <span className="min-w-0 truncate underline-offset-2 hover:underline">{moment.location.name}</span>
                                           </button>
                                         ) : (
-                                          <span className="flex min-w-0 max-w-full items-center gap-1 text-[12px] text-muted-foreground/75 sm:text-[13px]" title={moment.location.name}>
+                                          <span className="flex min-w-0 max-w-full items-center gap-1 text-footnote text-muted-foreground/75 sm:text-footnote" title={moment.location.name}>
                                             <MapPin size={13} className="flex-shrink-0" />
                                             <span className="min-w-0 truncate">{moment.location.name}</span>
                                           </span>
@@ -2464,9 +2464,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                             return (
                                               <span
                                                 key={tag}
-                                                className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted-foreground/70"
+                                                className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.04] px-2 py-0.5 text-caption font-medium text-muted-foreground/70"
                                               >
-                                                {icon && <span className="text-[10px] leading-none">{icon}</span>}
+                                                {icon && <span className="text-caption2 leading-none">{icon}</span>}
                                                 {tag}
                                               </span>
                                             );
@@ -2555,7 +2555,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                       inlineInsertTime === endInsertKey ? (
                         <div className="flex items-stretch gap-0">
                           <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-                            <span className="tabular-nums text-[12px] text-primary/60 sm:text-[13px]">{nowTime}</span>
+                            <span className="tabular-nums text-footnote text-primary/60 sm:text-footnote">{nowTime}</span>
                           </div>
                           <div className="z-10 flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
                             <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
@@ -2590,7 +2590,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               className="w-full py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 transition-opacity duration-200"
                             >
                               <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
-                              <span className="text-[11px] text-primary/40 group-hover/insert:text-primary/60 whitespace-nowrap transition-colors">
+                              <span className="text-caption text-primary/40 group-hover/insert:text-primary/60 whitespace-nowrap transition-colors">
                                 + {t('capture.log')}
                               </span>
                               <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
@@ -2618,7 +2618,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 {isMobile && (
                   <LifeReplay items={timelineItems} lang={lang} dateKey={selectedDateStr} localOnly className="" />
                 )}
-                <p className="text-center text-[12px] text-muted-foreground/60">
+                <p className="text-center text-footnote text-muted-foreground/60">
                   {buildRecapClosing(lang, isSelectedToday)}
                 </p>
               </div>
@@ -2644,7 +2644,7 @@ function StreamNode({ timeStr, color, isPlanOutline, isLast, children }: {
       {/* Time column — narrow on mobile so Chinese body copy gets the width */}
       <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
         {timeStr && (
-          <span className="tabular-nums text-[12px] font-medium text-muted-foreground/80 sm:text-[14px] sm:font-normal">
+          <span className="tabular-nums text-footnote font-medium text-muted-foreground/80 sm:text-subhead sm:font-normal">
             {timeStr}
           </span>
         )}
@@ -2690,16 +2690,16 @@ function renderMarkdown(text: string): string {
   let html = esc(text);
 
   // Headings
-  html = html.replace(/^### (.+)$/gm, '<strong style="font-size:13px">$1</strong>');
-  html = html.replace(/^## (.+)$/gm, '<strong style="font-size:14px">$1</strong>');
-  html = html.replace(/^# (.+)$/gm, '<strong style="font-size:15px">$1</strong>');
+  html = html.replace(/^### (.+)$/gm, '<strong style="font-size:14px">$1</strong>');
+  html = html.replace(/^## (.+)$/gm, '<strong style="font-size:15px">$1</strong>');
+  html = html.replace(/^# (.+)$/gm, '<strong style="font-size:16px">$1</strong>');
 
   // Bold / italic
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
 
   // Inline code
-  html = html.replace(/`([^`]+)`/g, '<code style="font-family:monospace;font-size:11px;background:rgba(0,0,0,0.06);padding:1px 4px;border-radius:3px">$1</code>');
+  html = html.replace(/`([^`]+)`/g, '<code style="font-family:monospace;font-size:13px;background:rgba(0,0,0,0.06);padding:1px 4px;border-radius:3px">$1</code>');
 
   // Markdown links [text](url)
   html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:hsl(var(--primary));text-decoration:underline;text-decoration-color:hsl(var(--primary)/0.4)">$1</a>');
@@ -2754,12 +2754,12 @@ function NoteCard({ content, onSave, onCollapse, onOpen }: {
           value={value}
           onChange={e => setValue(e.target.value)}
           placeholder={zh ? '写点什么…' : 'Write a note…'}
-          className="w-full bg-transparent px-3 pt-2.5 pb-1 text-[15px] text-foreground focus:outline-none resize-none leading-relaxed placeholder:text-muted-foreground/55"
+          className="w-full bg-transparent px-3 pt-2.5 pb-1 text-subhead text-foreground focus:outline-none resize-none leading-relaxed placeholder:text-muted-foreground/55"
           rows={3}
         />
         <div className="flex items-center justify-end gap-2 px-2 pb-2">
-          <button onClick={handleCancel} className="px-3 py-1.5 text-[13px] text-muted-foreground hover:text-foreground">{zh ? '取消' : 'Cancel'}</button>
-          <button onClick={handleSave} className="rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-primary-foreground hover:opacity-90">{zh ? '保存' : 'Save'}</button>
+          <button onClick={handleCancel} className="px-3 py-1.5 text-footnote text-muted-foreground hover:text-foreground">{zh ? '取消' : 'Cancel'}</button>
+          <button onClick={handleSave} className="rounded-full bg-primary px-4 py-1.5 text-footnote font-medium text-primary-foreground hover:opacity-90">{zh ? '保存' : 'Save'}</button>
         </div>
       </div>
     );
@@ -2773,7 +2773,7 @@ function NoteCard({ content, onSave, onCollapse, onOpen }: {
       onClick={() => { if (onOpen) { onOpen(); return; } setValue(content ?? ''); setEditing(true); }}
     >
       <div
-        className="max-h-[180px] overflow-y-auto text-[14px] leading-relaxed text-muted-foreground"
+        className="max-h-[180px] overflow-y-auto text-subhead leading-relaxed text-muted-foreground"
         dangerouslySetInnerHTML={{ __html: renderMarkdown(content ?? '') }}
       />
     </button>

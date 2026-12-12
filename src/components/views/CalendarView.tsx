@@ -525,11 +525,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                     onClick={() => { setCurrentDate(day); setViewMode('day'); }}
                     className="flex-1 flex items-center justify-center gap-1.5 py-1 hover:bg-secondary/30 transition-colors"
                   >
-                    <span className="text-[13px] font-medium text-muted-foreground">
+                    <span className="text-footnote font-medium text-muted-foreground">
                       {lang === 'zh' ? WEEKDAYS_CN[day.getDay()] : format(day, 'EEE')}
                     </span>
                     <span className={cn(
-                      'w-7 h-7 rounded-full flex items-center justify-center text-[15px] font-semibold',
+                      'w-7 h-7 rounded-full flex items-center justify-center text-subhead font-semibold',
                       dayIsToday && 'bg-primary text-primary-foreground',
                     )}>
                       {format(day, 'd')}
@@ -550,7 +550,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search moments & tasks..."
-                className="flex-1 bg-transparent text-[15px] focus:outline-none placeholder:text-muted-foreground"
+                className="flex-1 bg-transparent text-subhead focus:outline-none placeholder:text-muted-foreground"
                 autoFocus
               />
               <button onClick={() => { setShowSearch(false); setSearchQuery(''); }} className="text-muted-foreground hover:text-foreground">
@@ -560,7 +560,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             {searchQuery.trim() && (
               <div className="mt-2 max-h-60 overflow-y-auto space-y-1">
                 {searchResults.length === 0 ? (
-                  <p className="text-[13px] text-muted-foreground/60 text-center py-3">No results</p>
+                  <p className="text-footnote text-muted-foreground/60 text-center py-3">No results</p>
                 ) : (
                   searchResults.map((r, i) => (
                     <div
@@ -576,11 +576,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                           setViewMode('month');
                         }}
                       >
-                        <span className="text-[13px] tabular-nums text-muted-foreground w-24 flex-shrink-0">{r.date}</span>
-                        <span className={cn("text-[13px]", r.type === 'todo' ? 'text-primary' : 'text-foreground')}>
+                        <span className="text-footnote tabular-nums text-muted-foreground w-24 flex-shrink-0">{r.date}</span>
+                        <span className={cn("text-footnote", r.type === 'todo' ? 'text-primary' : 'text-foreground')}>
                           {r.type === 'todo' ? '☑️' : r.type === 'imported' ? '📅' : '📝'}
                         </span>
-                        <span className="text-[15px] truncate">{r.text}</span>
+                        <span className="text-subhead truncate">{r.text}</span>
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); handleDeleteEvent(r.id, r.type); }}
@@ -667,7 +667,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           <div className="shrink-0 px-2 sm:px-3 lg:min-w-0 lg:flex-1 lg:px-0">
             <div className="grid grid-cols-7 mb-0.5">
               {(lang === 'zh' ? WEEKDAYS_CN : weekDays).map((day, i) => (
-                <div key={i} className="py-1.5 text-center text-[13px] font-medium text-muted-foreground/60">
+                <div key={i} className="py-1.5 text-center text-footnote font-medium text-muted-foreground/60">
                   {day}
                 </div>
               ))}
@@ -708,7 +708,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                   >
                     <span
                       className={cn(
-                        'flex h-8 w-8 items-center justify-center rounded-full text-[15px] transition-colors',
+                        'flex h-8 w-8 items-center justify-center rounded-full text-subhead transition-colors',
                         dayIsToday && 'bg-primary font-semibold text-primary-foreground',
                         !dayIsToday && isFocused && 'ring-2 ring-primary/55 ring-offset-1 ring-offset-background',
                         !dayIsToday && !isFocused && 'text-foreground/90',
@@ -741,7 +741,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                     ? format(monthFocusDate, 'M月d日')
                     : format(monthFocusDate, 'EEEE, MMM d')}
                 </p>
-                <p className="text-[13px] text-muted-foreground/70">
+                <p className="text-footnote text-muted-foreground/70">
                   {monthFocusEvents.length === 0
                     ? (lang === 'zh' ? '这一天还没有记录' : 'No events')
                     : lang === 'zh'
@@ -755,7 +755,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                   setCurrentDate(monthFocusDate);
                   setViewMode('day');
                 }}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/40 px-3 py-1 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground"
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/40 px-3 py-1 text-footnote font-medium text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground"
               >
                 {lang === 'zh' ? '日视图' : 'Day'}
                 <ChevronRight size={12} />
@@ -769,7 +769,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 className="flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed border-border/45 bg-secondary/20 px-4 py-8 text-center text-muted-foreground/70 transition-colors hover:bg-secondary/35"
               >
                 <CalendarDays size={18} className="opacity-60" />
-                <span className="text-[13px]">
+                <span className="text-footnote">
                   {lang === 'zh' ? '点这里添加一条记录' : 'Tap to add something'}
                 </span>
               </button>
@@ -790,15 +790,15 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                         style={{ backgroundColor: ev.color }}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-medium leading-snug text-foreground">
+                        <span className="block text-subhead font-medium leading-snug text-foreground">
                           {ev.label}
                         </span>
                         {ev.detail && (
-                          <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted-foreground">
+                          <span className="mt-0.5 line-clamp-2 block text-footnote leading-snug text-muted-foreground">
                             {ev.detail}
                           </span>
                         )}
-                        <span className="mt-0.5 block text-[13px] text-muted-foreground/65">
+                        <span className="mt-0.5 block text-footnote text-muted-foreground/65">
                           {[
                             ev.timeLabel,
                             ev.type === 'todo'
@@ -814,7 +814,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                               <span key={`${photo}-${i}`} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-secondary/50">
                                 <StorageImage src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                                 {i === 3 && ev.photos!.length > 4 && (
-                                  <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[12px] font-medium text-white">
+                                  <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-footnote font-medium text-white">
                                     +{ev.photos!.length - 4}
                                   </span>
                                 )}
@@ -892,7 +892,7 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
       <button
         onClick={onMonthClick}
         className={cn(
-          'self-start text-[15px] font-semibold tracking-tight mb-2 transition-colors hover:opacity-60',
+          'self-start text-subhead font-semibold tracking-tight mb-2 transition-colors hover:opacity-60',
           isCurrentMonthCard ? 'text-primary' : 'text-foreground',
         )}
       >
@@ -901,7 +901,7 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
 
       <div className="grid grid-cols-7 mb-1">
         {(lang === 'zh' ? WEEKDAYS_CN : ['S','M','T','W','T','F','S']).map((day, i) => (
-          <div key={`${day}-${i}`} className="text-center text-[9px] font-medium text-muted-foreground/40">
+          <div key={`${day}-${i}`} className="text-center text-caption2 font-medium text-muted-foreground/40">
             {day}
           </div>
         ))}
@@ -922,7 +922,7 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
               onClick={() => isCurrentMonth && onDayClick(day)}
               disabled={!isCurrentMonth}
               className={cn(
-                'relative h-5 flex items-center justify-center text-[10px] transition-colors',
+                'relative h-5 flex items-center justify-center text-caption2 transition-colors',
                 !isCurrentMonth && 'opacity-0 pointer-events-none',
                 isCurrentMonth && !hasEvents && day.getDay() === 0 && 'text-destructive/70',
                 isCurrentMonth && !hasEvents && 'text-foreground/80',

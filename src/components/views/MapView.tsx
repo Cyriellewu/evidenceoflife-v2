@@ -228,7 +228,7 @@ class MapDetailErrorBoundary extends Component<
               <h2 className="font-semibold text-sm truncate">
                 {this.props.lang === 'zh' ? '地点详情' : 'Place details'}
               </h2>
-              <p className="text-[11px] text-muted-foreground/60">
+              <p className="text-caption text-muted-foreground/60">
                 {this.props.lang === 'zh' ? '详情暂时打不开' : "This detail card couldn't load."}
               </p>
             </div>
@@ -238,7 +238,7 @@ class MapDetailErrorBoundary extends Component<
               <p className="text-sm font-medium text-foreground/85">
                 {this.props.lang === 'zh' ? '详情加载失败' : 'Detail failed to load'}
               </p>
-              <p className="mt-2 text-[12px] leading-6 text-muted-foreground/65">
+              <p className="mt-2 text-footnote leading-6 text-muted-foreground/65">
                 {this.props.lang === 'zh' ? '请返回列表重新打开该地点' : 'Go back and reopen the place.'}
               </p>
             </div>
@@ -1357,8 +1357,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
 
       marker.bindTooltip(
         `<div style="text-align:center;font-family:inherit;">
-          <div style="font-weight:600;font-size:13px;">${escapeHtml(title)}</div>
-          <div style="color:#888;font-size:11px;margin-top:2px;">${group.totalVisits} ${visitLabel} · ${group.totalPlaces} ${placeLabel}</div>
+          <div style="font-weight:600;font-size:14px;">${escapeHtml(title)}</div>
+          <div style="color:#888;font-size:13px;margin-top:2px;">${group.totalVisits} ${visitLabel} · ${group.totalPlaces} ${placeLabel}</div>
         </div>`,
         { direction: 'top', offset: [0, -8], className: 'life-map-tooltip' }
       );
@@ -1431,8 +1431,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
       } as L.GeoJSONOptions & { renderer: L.Renderer });
       shape.bindPopup(
         `<div style="font-family:inherit;padding:2px 1px;">` +
-        `<p style="font-weight:650;font-size:13px;margin:0;">${escapeHtml(label)}</p>` +
-        `<p style="color:#888;font-size:11px;margin:2px 0 0;">${escapeHtml(area.borough || 'New York City')} · ${countText}</p>` +
+        `<p style="font-weight:650;font-size:14px;margin:0;">${escapeHtml(label)}</p>` +
+        `<p style="color:#888;font-size:13px;margin:2px 0 0;">${escapeHtml(area.borough || 'New York City')} · ${countText}</p>` +
         `</div>`,
         { className: 'map-popup-minimal' },
       );
@@ -1579,8 +1579,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
       const marker = L.marker([renderLat, renderLng], { icon })
         .addTo(mapRef.current!)
         .bindPopup(`<div style="text-align:center;font-family:inherit;padding:4px 2px;">
-          <p style="font-weight:600;font-size:13px;margin:0 0 2px;">${escapeHtml(place.name)}</p>
-          <p style="color:#888;font-size:11px;margin:0;">${place.visits} ${place.visits === 1 ? t('map.visit') : t('map.visits')}</p>
+          <p style="font-weight:600;font-size:14px;margin:0 0 2px;">${escapeHtml(place.name)}</p>
+          <p style="color:#888;font-size:13px;margin:0;">${place.visits} ${place.visits === 1 ? t('map.visit') : t('map.visits')}</p>
         </div>`, { closeButton: false, className: 'map-popup-minimal' });
 
       marker.on('click', () => {
@@ -1817,10 +1817,10 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           }
           right={
             <span
-              className="inline-flex items-baseline gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium"
+              className="inline-flex items-baseline gap-1 rounded-full px-2.5 py-1 text-footnote font-medium"
               style={{ backgroundColor: `${LIFE_MAP_COLOR}1F`, color: LIFE_MAP_COLOR }}
             >
-              <span className="text-[13px] font-semibold tabular-nums">{cityPlaces.length}</span>
+              <span className="text-footnote font-semibold tabular-nums">{cityPlaces.length}</span>
               <span className="opacity-75">{t('map.places')}</span>
             </span>
           }
@@ -1832,7 +1832,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           {mobileNavSlot && createPortal(
             <div className="flex min-w-0 items-center gap-2">
               <LifeMapMark className="h-6 w-6 flex-shrink-0 overflow-hidden rounded-md" />
-              <span className="truncate text-[16px] font-semibold tracking-[-0.02em] text-foreground">
+              <span className="truncate text-body font-semibold tracking-[-0.02em] text-foreground">
                 {lang === 'zh' ? '生活足迹' : 'Life Map'}
               </span>
             </div>,
@@ -1847,7 +1847,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                 </h1>
                 <span className="h-px min-w-6 flex-1 bg-gradient-to-r from-border/65 to-transparent" />
               </div>
-              <p className={cn('flex items-center gap-2 whitespace-nowrap text-[11px] font-medium text-muted-foreground/60 sm:text-[12px]', mobileNavSlot ? 'text-[13px]' : 'mt-1.5')}>
+              <p className={cn('flex items-center gap-2 whitespace-nowrap text-caption font-medium text-muted-foreground/60 sm:text-footnote', mobileNavSlot ? 'text-footnote' : 'mt-1.5')}>
                 <span><strong className="font-semibold tabular-nums text-foreground/72">{cities.length}</strong> {lang === 'zh' ? '座城市' : (cities.length === 1 ? 'city' : 'cities')}</span>
                 <span className="h-1 w-1 rounded-full bg-primary/45" />
                 <span><strong className="font-semibold tabular-nums text-foreground/72">{totalPlaces}</strong> {lang === 'zh' ? '个地点' : t('map.places').toLowerCase()}</span>
@@ -1860,7 +1860,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
               variant="ghost"
               onClick={() => setShowDayRoute(true)}
               className={cn(
-                'h-8 flex-shrink-0 gap-1.5 rounded-full border border-border/55 text-[12px] font-medium text-muted-foreground hover:text-foreground',
+                'h-8 flex-shrink-0 gap-1.5 rounded-full border border-border/55 text-footnote font-medium text-muted-foreground hover:text-foreground',
                 mobileNavSlot ? 'w-8 px-0' : 'px-3',
               )}
               aria-label={lang === 'zh' ? '一天的路线' : 'Day route'}
@@ -1891,7 +1891,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                   }
                 }}
                 className={cn(
-                  'h-8 flex-shrink-0 gap-1.5 rounded-full border border-border/55 text-[12px] font-medium text-muted-foreground hover:text-foreground',
+                  'h-8 flex-shrink-0 gap-1.5 rounded-full border border-border/55 text-footnote font-medium text-muted-foreground hover:text-foreground',
                   mobileNavSlot ? 'w-8 px-0' : 'px-3',
                 )}
                 title={lang === 'zh' ? '连接 iPhone 桌面小组件' : 'Connect the iPhone home-screen widget'}
@@ -1947,7 +1947,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                           <span>{t(labelKey)}</span>
                           <span
                             className={cn(
-                              'tabular-nums text-[11px]',
+                              'tabular-nums text-caption',
                               !isActive && 'text-muted-foreground/55',
                             )}
                             style={isActive ? { color: accent, opacity: 0.7 } : undefined}
@@ -2015,7 +2015,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                     onClick={() => setNeighborhoodsVisible(visible => !visible)}
                     aria-pressed={neighborhoodsVisible}
                     className={cn(
-                      'h-8 flex-shrink-0 gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold',
+                      'h-8 flex-shrink-0 gap-1.5 rounded-full border px-2.5 text-caption font-semibold',
                       neighborhoodsVisible
                         ? 'border-primary/35 bg-primary/10 text-primary'
                         : 'border-border/55 text-muted-foreground/75',
@@ -2048,7 +2048,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                   ? (lang === 'zh' ? '地图预览加载失败' : 'Map preview failed to load')
                   : (lang === 'zh' ? '地图预览暂时关闭' : 'Map preview is temporarily off')}
               </p>
-              <p className="mt-2 text-[12px] leading-6 text-muted-foreground/65">
+              <p className="mt-2 text-footnote leading-6 text-muted-foreground/65">
                 {mapPreviewFailed
                   ? (lang === 'zh'
                     ? '地点列表和详情仍可用'
@@ -2083,7 +2083,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
       {/* World view: city cards */}
       {viewMode === 'world' && (
         <div className="px-5 mt-4 flex-1 overflow-y-auto">
-          <h2 className="text-[13px] font-medium text-muted-foreground mb-2.5">
+          <h2 className="text-footnote font-medium text-muted-foreground mb-2.5">
             {lang === 'zh' ? '到访城市' : 'Visited cities'}
           </h2>
           {cities.length === 0 ? (
@@ -2139,7 +2139,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                       )}
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm">{city.cityName || `Area ${i + 1}`}</p>
-                        <p className="text-[11px] text-muted-foreground/60 mt-0.5">
+                        <p className="text-caption text-muted-foreground/60 mt-0.5">
                           {city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')} · {city.totalVisits} {lang === 'zh' ? '次访问' : (city.totalVisits === 1 ? 'visit' : 'visits')}
                         </p>
                         {/* Category mix — small coloured dots, one per place kind */}
@@ -2147,7 +2147,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                           {breakdown.map(([cat, count]) => (
                             <span
                               key={cat}
-                              className="inline-flex items-center gap-1 text-[10px] tabular-nums text-muted-foreground/50"
+                              className="inline-flex items-center gap-1 text-caption2 tabular-nums text-muted-foreground/50"
                             >
                               <span
                                 className="w-1.5 h-1.5 rounded-full"
@@ -2159,7 +2159,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                         </div>
                       </div>
                       <span
-                        className="text-[11px] font-bold tabular-nums px-2 py-1 rounded-lg flex-shrink-0"
+                        className="text-caption font-bold tabular-nums px-2 py-1 rounded-lg flex-shrink-0"
                         style={{ color: accent, backgroundColor: `${accent}1A` }}
                       >
                         {city.totalVisits}
@@ -2181,7 +2181,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
       {/* City view: places list */}
       {viewMode === 'city' && (
         <div className="px-5 mt-4 flex-1 overflow-y-auto">
-          <h2 className="text-[13px] font-medium text-muted-foreground mb-2.5">
+          <h2 className="text-footnote font-medium text-muted-foreground mb-2.5">
             {activeCategory === 'all'
               ? t('map.allPlaces')
               : t(categoryKeys.find(k => k.id === activeCategory)?.labelKey ?? 'map.allPlaces')
@@ -2243,8 +2243,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-[13px] truncate leading-tight">{place.name}</p>
-                      <p className="text-[11px] text-muted-foreground/60 mt-0.5">
+                      <p className="font-medium text-footnote truncate leading-tight">{place.name}</p>
+                      <p className="text-caption text-muted-foreground/60 mt-0.5">
                         {place.visits} {place.visits === 1 ? t('map.visit') : t('map.visits')}
                         {place.photos.length > 0 && ` · ${place.photos.length} ${place.photos.length === 1 ? t('map.photo') : t('map.photos')}`}
                       </p>
@@ -2285,7 +2285,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                     </Button>
                     <div className="flex-1 min-w-0">
                       <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-foreground">{showPlaceDetail.name}</h2>
-                      <p className="truncate text-[12px] text-muted-foreground">
+                      <p className="truncate text-footnote text-muted-foreground">
                         {showPlaceDetail.visits} {showPlaceDetail.visits === 1 ? t('map.visit') : t('map.visits')}
                         {showPlaceDetail.lastVisit && <> · {lang === 'zh' ? '最近 ' : 'last '}{formatVisitDateLabel(showPlaceDetail.lastVisit, formatDate)}</>}
                         {allPhotos.length > 0 && <> · {allPhotos.length} {allPhotos.length === 1 ? t('map.photo') : t('map.photos')}</>}
@@ -2311,12 +2311,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="text-sm font-semibold text-foreground">{showPlaceDetail.name}</p>
-                                <p className="mt-1 text-[12px] leading-5 text-muted-foreground/70">
+                                <p className="mt-1 text-footnote leading-5 text-muted-foreground/70">
                                   {showPlaceDetail.visits} {showPlaceDetail.visits === 1 ? t('map.visit') : t('map.visits')}
                                   {' · '}
                                   {showPlaceDetail.photos.length} {showPlaceDetail.photos.length === 1 ? t('map.photo') : t('map.photos')}
                                 </p>
-                                <p className="mt-2 text-[12px] leading-5 text-muted-foreground/65">
+                                <p className="mt-2 text-footnote leading-5 text-muted-foreground/65">
                                   {lang === 'zh' ? '地图预览暂时关闭' : 'Map preview unavailable'}
                                 </p>
                               </div>
@@ -2324,7 +2324,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                           ) : (
                             <div className="text-center">
                               <p className="text-sm font-medium text-foreground/85">{showPlaceDetail.name}</p>
-                              <p className="mt-2 text-[12px] leading-5 text-muted-foreground/65">
+                              <p className="mt-2 text-footnote leading-5 text-muted-foreground/65">
                                 {lang === 'zh' ? '地图预览暂时关闭' : 'Map preview unavailable'}
                               </p>
                             </div>
@@ -2336,7 +2336,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                         >
                           <div>
                             <p className="text-sm font-medium text-foreground/85">{showPlaceDetail.name}</p>
-                            <p className="mt-1 text-[12px] text-muted-foreground/65">
+                            <p className="mt-1 text-footnote text-muted-foreground/65">
                               {lang === 'zh' ? '地图预览暂时不可用' : 'Map preview unavailable'}
                             </p>
                           </div>
@@ -2385,14 +2385,14 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                                 className="rounded-2xl border border-border/40 bg-card/70 px-4 py-3.5"
                               >
                                 <div className="flex items-center justify-between gap-3">
-                                  <p className="text-[13px] font-medium text-foreground/90">
+                                  <p className="text-footnote font-medium text-foreground/90">
                                     {visit.date ? formatVisitDateLabel(visit.date, formatDate) : (lang === 'zh' ? '未标注日期' : 'Undated')}
                                   </p>
                                   {canOpen && (
                                     <button
                                       type="button"
                                       onClick={() => onOpenDate!(visit.date)}
-                                      className="inline-flex flex-shrink-0 items-center gap-0.5 text-[13px] text-primary"
+                                      className="inline-flex flex-shrink-0 items-center gap-0.5 text-footnote text-primary"
                                     >
                                       {lang === 'zh' ? '查看这一天' : 'View that day'}
                                       <ChevronRight size={14} />
@@ -2400,7 +2400,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                                   )}
                                 </div>
                                 {visit.text && (
-                                  <p className="mt-1.5 whitespace-pre-wrap text-[14px] leading-6 text-foreground/80">
+                                  <p className="mt-1.5 whitespace-pre-wrap text-subhead leading-6 text-foreground/80">
                                     {/* Title, then the note on its own line — never the raw marker. */}
                                     {[momentTitle(visit.text), parseSubtitleDetail(visit.text).detail?.trim()].filter(Boolean).join('\n')}
                                   </p>

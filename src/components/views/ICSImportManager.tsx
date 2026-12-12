@@ -129,7 +129,7 @@ export function ICSImportManager({ events, batches, loading, onImport, onDeleteB
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder={lang === 'zh' ? '过滤...' : 'Filter...'}
-              className="bg-transparent text-[11px] w-20 focus:outline-none placeholder:text-muted-foreground/40"
+              className="bg-transparent text-caption w-20 focus:outline-none placeholder:text-muted-foreground/40"
             />
             {searchQuery && <button onClick={() => setSearchQuery('')}><X size={10} className="text-muted-foreground" /></button>}
           </div>
@@ -165,7 +165,7 @@ export function ICSImportManager({ events, batches, loading, onImport, onDeleteB
                 {selectedIds.has(ev.id) ? <CheckSquare size={12} className="text-primary flex-shrink-0" /> : <Square size={12} className="text-muted-foreground/40 flex-shrink-0" />}
                 <div className="flex-1 min-w-0">
                   <p className="truncate font-medium">{ev.title}</p>
-                  <p className="text-[10px] text-muted-foreground font-mono">{format(parseISO(ev.start_time), 'yyyy-MM-dd HH:mm')}</p>
+                  <p className="text-caption2 text-muted-foreground font-mono">{format(parseISO(ev.start_time), 'yyyy-MM-dd HH:mm')}</p>
                 </div>
               </div>
             ))}
@@ -181,7 +181,7 @@ export function ICSImportManager({ events, batches, loading, onImport, onDeleteB
                 <FileText size={14} className="text-muted-foreground flex-shrink-0" />
                 <div className="min-w-0">
                   <p className="text-xs font-medium truncate">{b.source_file}</p>
-                  <p className="text-[10px] text-muted-foreground">{b.count} events</p>
+                  <p className="text-caption2 text-muted-foreground">{b.count} events</p>
                 </div>
               </div>
               <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive hover:text-destructive" onClick={() => onDeleteBatch(b.batch_id)}>

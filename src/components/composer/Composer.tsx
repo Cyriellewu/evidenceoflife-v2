@@ -174,7 +174,7 @@ export function Composer({
           autoFocus={autoFocus}
           rows={1}
           enterKeyHint={isTouchComposer() ? 'enter' : 'send'}
-          className={cn('block w-full resize-none bg-transparent px-4 pt-3 text-[16px] leading-[22px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50 sm:text-[15px]', listening && '!hidden')}
+          className={cn('block w-full resize-none bg-transparent px-4 pt-3 text-body leading-[22px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50 sm:text-subhead', listening && '!hidden')}
           style={{ minHeight: LINE_HEIGHT_PX, overflowY: 'hidden' }}
         />
         {below && !listening && <div className="px-4 pt-2" data-testid="composer-below">{below}</div>}
@@ -187,7 +187,7 @@ export function Composer({
                 onClick={() => dict.setLang(dict.lang === 'zh-CN' ? 'en-US' : 'zh-CN')}
                 aria-label={dict.lang === 'zh-CN' ? 'Listening for Chinese. Switch to English' : 'Listening for English. Switch to Chinese'}
                 data-testid="dictation-lang"
-                className="ml-1 inline-flex h-8 items-center rounded-full bg-[hsl(var(--surface-inset))] px-3 text-[13px] font-medium text-foreground/80 transition-colors hover:text-foreground"
+                className="ml-1 inline-flex h-8 items-center rounded-full bg-[hsl(var(--surface-inset))] px-3 text-footnote font-medium text-foreground/80 transition-colors hover:text-foreground"
               >
                 {dict.lang === 'zh-CN' ? '中文' : 'English'}
               </button>
@@ -198,7 +198,7 @@ export function Composer({
                   onClick={() => { const spoken = dict.finish(); if (spoken) onSortDictation(spoken); }}
                   aria-label="Sort it for me"
                   data-testid="dictation-sort"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground/80 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-footnote font-medium text-foreground/80 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
                 >
                   <Sparkles size={14} />
                   {dict.lang === 'zh-CN' ? '帮我分类' : 'Sort it'}
@@ -313,7 +313,7 @@ function DictationPanel({ finals, interim, pulse, error }: { finals: string; int
           />
         ))}
       </div>
-      <p className="mt-2 min-h-[22px] text-[16px] leading-[22px] text-foreground sm:text-[15px]">
+      <p className="mt-2 min-h-[22px] text-body leading-[22px] text-foreground sm:text-subhead">
         {error ? (
           <span className="text-muted-foreground">Mic unavailable — check the browser permission.</span>
         ) : finals || interim ? (

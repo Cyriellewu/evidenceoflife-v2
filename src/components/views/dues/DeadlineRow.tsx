@@ -39,8 +39,8 @@ export function DeadlineRow({
           {emoji}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn('block truncate text-[15px] font-semibold', completed ? 'text-muted-foreground line-through decoration-muted-foreground/50' : 'text-foreground')}>{due.title}</span>
-          <span className={cn('block truncate text-[13px]', !completed && info?.urgent ? 'text-[hsl(var(--deadline))]' : 'text-muted-foreground')}>
+          <span className={cn('block truncate text-subhead font-semibold', completed ? 'text-muted-foreground line-through decoration-muted-foreground/50' : 'text-foreground')}>{due.title}</span>
+          <span className={cn('block truncate text-footnote', !completed && info?.urgent ? 'text-[hsl(var(--deadline))]' : 'text-muted-foreground')}>
             {completed ? (lang === 'zh' ? '已完成' : 'Done') : info ? info.text : (lang === 'zh' ? '没有日期' : 'No date')}
             {steps > 0 && <span className="text-muted-foreground"> · {stepsDone}/{steps}</span>}
           </span>
@@ -55,7 +55,7 @@ export function DeadlineRow({
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {completed ? (
-          <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[hsl(var(--habit))] text-[12px] font-bold text-background">✓</span>
+          <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[hsl(var(--habit))] text-footnote font-bold text-background">✓</span>
         ) : (
           <span className="h-[22px] w-[22px] rounded-full border-2 border-muted-foreground/35 transition-colors hover:border-[hsl(var(--deadline))]" />
         )}

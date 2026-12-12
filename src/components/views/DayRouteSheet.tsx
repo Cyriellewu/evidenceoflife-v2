@@ -207,7 +207,7 @@ export function DayRouteCard({ moments, allMoments, dayKey }: { moments: Moment[
       >
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-[17px] font-semibold tracking-tight text-foreground">{zh ? (isToday ? '今天的路线' : '这天的路线') : (isToday ? "Today's route" : 'Route')}</span>
-          <span className="text-[13px] text-muted-foreground">{summary}</span>
+          <span className="text-footnote text-muted-foreground">{summary}</span>
         </div>
         <div className="mt-3 overflow-hidden rounded-xl">
           <RouteMiniMap path={path} stops={stops} />
@@ -226,7 +226,7 @@ function RouteMiniMap({ path, stops }: { path: { lat: number; lng: number }[]; s
   return (
     <div
       ref={mapEl}
-      className="pointer-events-none h-40 w-full !bg-background [&_.leaflet-tile-pane]:opacity-70 [&_.leaflet-tile-pane]:saturate-50 [&_.leaflet-control-attribution]:!bg-background/60 [&_.leaflet-control-attribution]:!text-[9px] [&_.leaflet-control-attribution]:!leading-tight [&_.leaflet-control-attribution]:!text-muted-foreground"
+      className="pointer-events-none h-40 w-full !bg-background [&_.leaflet-tile-pane]:opacity-70 [&_.leaflet-tile-pane]:saturate-50 [&_.leaflet-control-attribution]:!bg-background/60 [&_.leaflet-control-attribution]:!text-caption2 [&_.leaflet-control-attribution]:!leading-tight [&_.leaflet-control-attribution]:!text-muted-foreground"
     />
   );
 }
@@ -322,8 +322,8 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 lg:mx-auto lg:w-full lg:max-w-[720px]">
         <label className={`flex items-center justify-between gap-4 rounded-2xl bg-secondary/40 px-4 py-3 ${owner ? '' : 'opacity-60'}`}>
           <span className="min-w-0">
-            <span className="block text-[15px] text-foreground">{zh ? '打开 App 时记录位置' : 'Record location while the app is open'}</span>
-            <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
+            <span className="block text-subhead text-foreground">{zh ? '打开 App 时记录位置' : 'Record location while the app is open'}</span>
+            <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground">
               {!owner
                 ? (zh ? '演示里不能记录位置。' : 'Not available in the demo.')
                 : zh
@@ -335,7 +335,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
         </label>
 
         {tracked.length > 0 && (
-          <div className="mt-3 flex items-center justify-between px-1 text-[12px] text-muted-foreground">
+          <div className="mt-3 flex items-center justify-between px-1 text-footnote text-muted-foreground">
             <span>{zh ? `这天记录了 ${tracked.length} 个位置点` : `${tracked.length} recorded ${tracked.length === 1 ? 'point' : 'points'} this day`}</span>
             <button type="button" onClick={clearDay} className="text-destructive active:opacity-50">
               {zh ? '清除' : 'Clear'}
@@ -344,7 +344,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
         )}
 
         {path.length === 0 && (
-          <p className="mt-6 text-center text-[13px] text-muted-foreground">
+          <p className="mt-6 text-center text-footnote text-muted-foreground">
             {zh ? '这天还没有位置记录' : 'No locations for this day yet'}
           </p>
         )}
@@ -353,12 +353,12 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
           <ol className="mt-3 divide-y divide-border/30">
             {stops.map((s, i) => (
               <li key={s.id} className="flex items-center gap-3 py-2.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-semibold text-primary-foreground">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-footnote font-semibold text-primary-foreground">
                   {i + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] text-foreground">{s.place}</span>
-                  <span className="block truncate text-[12px] text-muted-foreground">
+                  <span className="block truncate text-subhead text-foreground">{s.place}</span>
+                  <span className="block truncate text-footnote text-muted-foreground">
                     {[s.t ? formatDate(new Date(s.t), 'p') : '', s.text].filter(Boolean).join(' · ')}
                   </span>
                 </span>
