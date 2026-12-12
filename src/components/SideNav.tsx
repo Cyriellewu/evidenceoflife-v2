@@ -170,7 +170,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             {expanded && (
               <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
                 <span
-                  className="font-brand min-w-0 flex-1 text-title3 font-normal text-foreground leading-none truncate"
+                  className="font-brand min-w-0 flex-1 text-title2 font-normal text-foreground leading-none truncate"
                 >
                   Evidence of life
                 </span>
@@ -288,8 +288,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                               : "text-[hsl(var(--text-soft))] hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-[hsl(var(--surface-soft-hover))]"
                         )}
                       >
-                        <Icon size={18} strokeWidth={isOpen ? 2 : 1.6} className="flex-shrink-0" />
-                        <span className="truncate text-subhead font-medium leading-tight text-inherit">
+                        <Icon size={20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" />
+                        <span className={cn('truncate text-headline leading-tight text-inherit', isOpen ? 'font-semibold' : 'font-normal')}>
                           {shortLabel}
                         </span>
                       </button>
@@ -391,10 +391,10 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             {profile?.avatar_url ? (
               <StorageImage src={profile.avatar_url} alt="" className={cn(expanded || isPanel ? 'h-7 w-7' : 'h-9 w-9', 'rounded-full object-cover')} />
             ) : (
-              <User size={isPanel ? 17 : 18} className="text-[hsl(var(--text-soft))]" />
+              <User size={20} className="text-[hsl(var(--text-soft))]" />
             )}
             {(expanded || isPanel) && (
-              <span className="text-subhead font-medium text-foreground">
+              <span className="text-headline font-normal text-foreground">
                 {displayName}
               </span>
             )}
