@@ -73,6 +73,7 @@ import {
 } from './today/TodayRecapParts';
 import { OnThisDayCard } from './today/OnThisDayCard';
 import { TodayModeToggle } from '@/components/TodayModeToggle';
+import { PlanListModeToggle } from '@/components/PlanListModeToggle';
 import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
 import { PlanDrift } from '@/components/today/PlanDrift';
 import { StorageImage } from "@/components/StorageImage";
@@ -1235,7 +1236,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative w-[46%] flex-shrink-0 overflow-hidden rounded-2xl select-none sm:w-[58%] lg:w-[66%]"
+            className="relative w-[42%] flex-shrink-0 overflow-hidden rounded-2xl select-none sm:w-[50%] lg:w-[62%]"
             style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
@@ -1275,28 +1276,35 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             )}
           </div>
 
-          {/* Right: day leads; month/year follow as one compact metadata block. */}
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:w-[38%] sm:flex-none sm:gap-3 lg:w-[32%]">
-            <span className="text-[26px] font-light tabular-nums leading-none tracking-[-0.03em] text-foreground sm:text-[30px] lg:text-[36px]">
-              {format(today, 'd')}
-            </span>
-            <div className="min-w-0 border-l border-border/55 pl-2.5 sm:pl-3">
-              <span className="block truncate text-subhead font-semibold leading-tight tracking-[-0.01em] text-primary sm:text-[19px] lg:text-[23px]">
-                {formatDate(today, 'MMMM')}
+          {/* Right: a clear date title (day, month, weekday + year) with the view
+              controls on the same row, so nothing hangs on a row of its own. */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <span className="text-display font-light tabular-nums">
+                {format(today, 'd')}
               </span>
-              <div className="mt-1 flex min-w-0 items-center gap-1 text-caption leading-none text-muted-foreground/80 sm:gap-1.5 sm:text-subhead lg:text-[18px]">
-                <span className="shrink-0 tabular-nums">{formatDate(today, 'yyyy')}</span>
-                <span className="text-muted-foreground/55">·</span>
-                <span className="min-w-0 truncate">{formatDate(today, 'EEE')}</span>
+              <div className="min-w-0 border-l border-border/55 pl-2.5 sm:pl-3">
+                <span className="block truncate text-title2 text-primary">
+                  {formatDate(today, 'MMMM')}
+                </span>
+                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-subhead text-muted-foreground/80">
+                  <span className="min-w-0 truncate sm:hidden">{formatDate(today, 'EEE')}</span>
+                  <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, 'EEEE')}</span>
+                  <span className="text-muted-foreground/55">·</span>
+                  <span className="shrink-0 tabular-nums">{formatDate(today, 'yyyy')}</span>
+                </div>
               </div>
             </div>
-            {onTodayModeChange && (
-              <TodayModeToggle
-                mode={todayMode === 'plan' ? 'plan' : 'recap'}
-                onChange={onTodayModeChange}
-                className="ml-auto hidden shrink-0 md:inline-flex"
-              />
-            )}
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {todayMode === 'plan' && <PlanListModeToggle compact={isMobile} />}
+              {onTodayModeChange && (
+                <TodayModeToggle
+                  mode={todayMode === 'plan' ? 'plan' : 'recap'}
+                  onChange={onTodayModeChange}
+                  className="hidden shrink-0 md:inline-flex"
+                />
+              )}
+            </div>
           </div>
         </div>
       </div>
