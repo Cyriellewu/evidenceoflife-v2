@@ -2086,13 +2086,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           }
                                           setEditingTodoId(null);
                                         }}
-                                        className="flex-1 min-w-0 bg-transparent font-medium focus:outline-none border-b border-primary/30"
+                                        className="flex-1 min-w-0 bg-transparent font-serif font-medium focus:outline-none border-b border-primary/30"
                                         style={{ fontSize: '16px' }}
                                       />
                                     ) : (
                                       <span
                                         className={cn(
-                                          "min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
+                                          "min-w-0 flex-1 break-words whitespace-normal cursor-pointer font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
                                           isPlanOutline ? "text-muted-foreground" : "text-foreground hover:text-primary/80",
                                           !isPlanOutline && todo.is_completed && "text-foreground/80"
                                         )}
@@ -2402,7 +2402,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       {!item.tagIcon && moment.emoji && <span className="flex-shrink-0 text-subhead leading-[1.4]">{moment.emoji}</span>}
                                       {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]">{item.tagIcon}</span>}
                                       <span
-                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-subhead font-medium leading-[1.4] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:text-body sm:font-semibold"
+                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:text-body sm:font-semibold"
                                         onClick={() => startEdit(moment)}
                                       >
                                         {subtitle || moment.emoji || 'Moment'}
@@ -2762,7 +2762,7 @@ function NoteCard({ content, onSave, onCollapse, onOpen }: {
           value={value}
           onChange={e => setValue(e.target.value)}
           placeholder={zh ? '写点什么…' : 'Write a note…'}
-          className="w-full bg-transparent px-3 pt-2.5 pb-1 text-subhead text-foreground focus:outline-none resize-none leading-relaxed placeholder:text-muted-foreground/55"
+          className="w-full bg-transparent px-3 pt-2.5 pb-1 font-serif text-subhead text-foreground focus:outline-none resize-none leading-relaxed placeholder:text-muted-foreground/55"
           rows={3}
         />
         <div className="flex items-center justify-end gap-2 px-2 pb-2">
@@ -2781,7 +2781,7 @@ function NoteCard({ content, onSave, onCollapse, onOpen }: {
       onClick={() => { if (onOpen) { onOpen(); return; } setValue(content ?? ''); setEditing(true); }}
     >
       <div
-        className="max-h-[180px] overflow-y-auto text-subhead leading-relaxed text-muted-foreground"
+        className="max-h-[180px] overflow-y-auto font-serif text-subhead leading-relaxed text-muted-foreground"
         dangerouslySetInnerHTML={{ __html: renderMarkdown(content ?? '') }}
       />
     </button>

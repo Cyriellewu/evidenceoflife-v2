@@ -238,7 +238,7 @@ export function CompactHabitCard({
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate text-subhead font-semibold leading-tight text-foreground">{due.title}</p>
+            <p className="truncate font-serif text-subhead font-semibold leading-tight text-foreground">{due.title}</p>
             {hasLinks && (
               <span
                 aria-label={`${links.length} linked actions`}

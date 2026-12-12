@@ -140,8 +140,8 @@ function LinkRow({ link, onRemove, onRename, onDragStart, onDragEnd }: {
       <a href={link.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate">
         <InlineEditableText
           value={link.title} onSave={onRename}
-          className="block w-full truncate text-left text-footnote font-medium text-foreground/85 hover:text-primary transition-colors"
-          inputClassName="w-full bg-transparent text-footnote font-medium text-foreground border-b border-primary/40 focus:outline-none"
+          className="block w-full truncate text-left font-serif text-footnote font-medium text-foreground/85 hover:text-primary transition-colors"
+          inputClassName="w-full bg-transparent font-serif text-footnote font-medium text-foreground border-b border-primary/40 focus:outline-none"
         />
       </a>
       <span className="flex-shrink-0 text-caption2 text-muted-foreground/30 max-w-[56px] truncate hidden group-hover/lk:inline">

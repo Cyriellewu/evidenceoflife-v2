@@ -66,8 +66,8 @@ type StyleConfig = {
 };
 
 const STICKY_TYPE = {
-  noteTitle: 'text-sm font-semibold',
-  itemBody: 'text-footnote leading-snug',
+  noteTitle: 'font-serif text-subhead font-semibold',
+  itemBody: 'font-serif text-subhead leading-snug',
   meta: 'text-xs',
   tabLabel: 'text-xs font-medium',
   tabCount: 'text-xs font-semibold',
@@ -544,7 +544,7 @@ function NoteCard({
           onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => { if (isEnterSubmit(e)) submitItem(); }}
           onPaste={(e) => { void handleAddItemPaste(e); }}
           placeholder={config.addItem}
-          className={cn('flex-1 bg-transparent placeholder:text-current/45', STICKY_TYPE.meta, focusField, config.text)}
+          className={cn('flex-1 bg-transparent font-serif placeholder:text-current/45', STICKY_TYPE.meta, focusField, config.text)}
         />
         <button
           onClick={submitItem}

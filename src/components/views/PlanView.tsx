@@ -691,12 +691,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           <input value={editTitle} onChange={e => setEditTitle(e.target.value)}
             onBlur={handleSaveTitle}
             onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveTitle(); if (e.key === 'Escape') { setEditTitle(todo.title); setIsEditing(false); } }}
-            className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 text-subhead font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
+            className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 font-serif text-subhead font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
         ) : (
           <div className="min-w-0 w-full md:flex-1">
             <p
               className={cn(
-                "text-subhead font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-body md:truncate md:leading-tight",
+                "font-serif text-subhead font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-body md:truncate md:leading-tight",
                 todo.is_completed
                   ? cn("text-muted-foreground transition-colors duration-200", !doneAnim && "line-through decoration-muted-foreground/40")
                   : isDaily
@@ -1195,14 +1195,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   }
                   setEditingStepId(null);
                 }}
-                className="flex-1 min-w-0 bg-transparent p-0 text-footnote leading-relaxed text-foreground caret-primary focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent p-0 font-serif text-subhead leading-relaxed text-foreground caret-primary focus:outline-none"
               />
             ) : (
               <button
                 type="button"
                 onClick={() => { setEditingStepId(step.id); setEditingStepTitle(step.title); }}
                 className={cn(
-                  "flex-1 min-w-0 truncate text-left text-footnote leading-relaxed bg-transparent border-none p-0",
+                  "flex-1 min-w-0 truncate text-left font-serif text-subhead leading-relaxed bg-transparent border-none p-0",
                   "cursor-text hover:text-foreground transition-colors",
                   step.is_completed
                     // Line-through + foreground/45 keeps text ≥4.5:1 on both light
@@ -1370,7 +1370,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 if (stepCount > 0) setShowAddStepInput(false);
               }}
               placeholder={lang === 'zh' ? '添加步骤或粘贴链接…' : 'Add step or paste a link…'}
-              className="flex-1 min-w-0 bg-transparent text-footnote placeholder:text-muted-foreground/40 focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent font-serif text-subhead placeholder:text-muted-foreground/40 focus:outline-none"
               autoFocus={showAddStepInput}
             />
           </div>
@@ -3164,7 +3164,7 @@ export function PlanView({
                                 setSegmentNewTitle('');
                                 setAddingSegment(null);
                               }}
-                              className="min-w-0 flex-1 bg-transparent text-subhead text-foreground placeholder:text-muted-foreground/50 focus:outline-none" />
+                              className="min-w-0 flex-1 bg-transparent font-serif text-subhead text-foreground placeholder:text-muted-foreground/50 focus:outline-none" />
                           </div>
                         )}
                         <div className="space-y-0.5">
@@ -3654,7 +3654,7 @@ export function PlanView({
                   }
                 }}
                 placeholder={lang === 'zh' ? '刚刚做了什么？' : 'What just happened?'}
-                className="min-h-[168px] resize-none border-0 bg-transparent px-4 py-3.5 text-subhead leading-[1.6] placeholder:text-muted-foreground/45 focus-visible:ring-0"
+                className="min-h-[168px] resize-none border-0 bg-transparent px-4 py-3.5 font-serif text-subhead leading-[1.6] placeholder:text-muted-foreground/45 focus-visible:ring-0"
               />
 
               {/* Bottom toolbar: attach actions (left) + send (right).
