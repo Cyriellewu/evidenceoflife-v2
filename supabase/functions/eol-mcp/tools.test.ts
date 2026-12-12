@@ -318,7 +318,7 @@ Deno.test("stop_timer: saves session, writes the deterministic focus-session mom
   assertEquals(db.tables.todos[1].timer_started_at, "2026-12-12T19:00:00.000Z");
 });
 
-Deno.test("stop_timer: a stale snapshot (0 rows matched) is not_found and writes no moment", async () => {
+Deno.test("stop_timer: a stale snapshot (0 rows after the moment) says already stopped and keeps the moment", async () => {
   const { deps, db } = setup();
   db.tables.todos.push(todo({ id: T1, timer_started_at: "2026-12-12T18:30:00.000Z" }));
   // simulate another client restarting the timer between our read and write
@@ -340,7 +340,9 @@ Deno.test("stop_timer: a stale snapshot (0 rows matched) is not_found and writes
   };
   const r = await rpc(deps, call("stop_timer", { todo_id: T1 }));
   assertEquals(r.json.result.structuredContent.error, "not_found");
-  assertEquals(db.tables.moments.length, 0);
+  assert(r.json.result.content[0].text.includes("already stopped"));
+  assertEquals(r.json.result.structuredContent.moment_saved, true);
+  assertEquals(db.tables.moments.length, 1); // same deterministic id the other writer uses; kept
   assertEquals(db.tables.todos[0].timer_started_at, "2026-12-12T19:45:00.000Z");
 });
 
@@ -443,4 +445,28 @@ Deno.test("focus-session moment id is canonical-UTC and matches the client (gold
   await rpc(later, call("stop_timer", { todo_id: T1 }));
   // Expected value computed with stableWriteUuid from src/lib/writeSafety.ts (vitest, origin/main).
   assertEquals(db.tables.moments[0].id, "cae9f1af-2d8a-5a33-829c-ad49adb0dfdc");
+});
+
+Deno.test("stop_timer: moment insert failure means no todo update and a retry message; retry repairs", async () => {
+  const { deps, db } = setup();
+  db.tables.todos.push(todo({ id: T1, timer_started_at: "2026-12-12T18:30:00.000Z" }));
+  db.failTables.add("moments");
+  const r = await rpc(deps, call("stop_timer", { todo_id: T1 }));
+  assertEquals(r.json.result.isError, true);
+  assert(r.json.result.content[0].text.includes("try again"));
+  assertEquals(r.json.result.structuredContent.moment_saved, false);
+  assertEquals(db.tables.todos[0].timer_started_at, "2026-12-12T18:30:00.000Z"); // untouched, still running
+  assert(!db.calls.some((c) => c.table === "todos" && c.op === "update"));
+  db.failTables.clear();
+  const again = await rpc(deps, call("stop_timer", { todo_id: T1 }));
+  assert(!again.json.result.isError);
+  assertEquals(again.json.result.structuredContent.moment_saved, true);
+  assertEquals(db.tables.moments.length, 1);
+  // a pre-existing moment (23505) counts as saved
+  db.tables.todos.push(todo({ id: T2, timer_started_at: "2026-12-12T18:30:00.000Z" }));
+  db.tables.moments.length = 0;
+  db.tables.moments.push({ id: await stableWriteUuid("focus-session", T2, "2026-12-12T18:30:00.000Z"), user_id: USER_A });
+  const dup = await rpc(deps, call("stop_timer", { todo_id: T2 }));
+  assertEquals(dup.json.result.structuredContent.moment_saved, true);
+  assertEquals(db.tables.moments.length, 1);
 });

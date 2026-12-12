@@ -280,30 +280,37 @@ async function stopCore(
   const { plan } = res;
   const stamp = new Date(ctx.nowMs).toISOString();
 
-  // Guarded by the snapshot: a stale or duplicate stop matches 0 rows.
+  // 1. Session moment first, under its deterministic id (23505 = already saved).
+  //    If the guarded update below then matches 0 rows, another writer stopped
+  //    this same session with the identical id, so the moment is kept.
+  let momentSaved: boolean | null = null;
+  if (plan.momentDraft) {
+    const momentId = await stableWriteUuid("focus-session", todo.id, new Date(plan.momentDraft.timer_started_at).toISOString());
+    const { error: mErr } = await ctx.db.from("moments").insert({ id: momentId, user_id: ctx.owner, ...plan.momentDraft })
+      .select("id");
+    if (mErr && !isUniqueViolation(mErr)) {
+      return { ...err("db_error", "I couldn't save that session. Nothing was changed, so try again."), data: { error: "db_error", moment_saved: false } };
+    }
+    momentSaved = true;
+  }
+
+  // 2. Guarded by the snapshot: a stale or duplicate stop matches 0 rows.
   const { data, error } = await ctx.db.from("todos").update({ ...plan.todoPatch, updated_at: stamp })
     .eq("user_id", ctx.owner).eq("id", todo.id).eq("timer_started_at", todo.timer_started_at!).is("timer_ended_at", null)
     .select("id");
-  if (error) return dbErr();
-  if (!data || data.length === 0) return notFound(`${todo.title} was already stopped or changed.`);
+  if (error) return { ...dbErr(), data: { error: "db_error", moment_saved: momentSaved } };
+  if (!data || data.length === 0) {
+    return { ...notFound(`${todo.title} was already stopped.`), data: { error: "not_found", already_stopped: true, moment_saved: momentSaved } };
+  }
 
   if (plan.parentPatch) {
     const { id, ...patch } = plan.parentPatch;
     await ctx.db.from("todos").update({ ...patch, updated_at: stamp }).eq("user_id", ctx.owner).eq("id", id).select("id");
   }
 
-  let momentSaved: boolean | null = null;
-  if (plan.momentDraft) {
-    const momentId = await stableWriteUuid("focus-session", todo.id, new Date(plan.momentDraft.timer_started_at).toISOString());
-    const { error: mErr } = await ctx.db.from("moments").insert({ id: momentId, user_id: ctx.owner, ...plan.momentDraft })
-      .select("id");
-    momentSaved = !mErr || isUniqueViolation(mErr);
-  }
-
   const dur = fmtDuration(plan.sessionSec);
   let text = o.complete ? `Done. ${todo.title}, ${dur}.` : `Stopped ${todo.title} at ${dur}.`;
   if (plan.capped) text += " I capped it at 8 hours.";
-  if (momentSaved === false) text += " The timeline note didn't save.";
   return {
     text,
     data: {
