@@ -77,7 +77,7 @@ function SortablePhoto({ id, photo, index, size, sortable, showCover, coverLabel
         )}
       />
       {showCover && (
-        <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-foreground/70 px-1 text-[11px] leading-4 text-background">
+        <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-foreground/70 px-1 text-caption2 text-background">
           {coverLabel}
         </span>
       )}
