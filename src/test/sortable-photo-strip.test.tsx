@@ -1,0 +1,54 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { SortablePhotoStrip } from '@/components/composer/SortablePhotoStrip';
+import { photoIds, reorderPhotos } from '@/components/composer/photoReorder';
+
+vi.mock('@/components/StorageImage', () => ({
+  StorageImage: ({ src }: { src: string }) => <img data-src={src} alt="" />,
+}));
+vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en' }) }));
+
+describe('reorderPhotos', () => {
+  const list = ['a', 'b', 'c', 'd'];
+  it('moves an item forward and backward without mutating the input', () => {
+    expect(reorderPhotos(list, 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(reorderPhotos(list, 3, 0)).toEqual(['d', 'a', 'b', 'c']);
+    expect(list).toEqual(['a', 'b', 'c', 'd']);
+  });
+  it('ignores no-op and out-of-range moves', () => {
+    expect(reorderPhotos(list, 1, 1)).toBe(list);
+    expect(reorderPhotos(list, -1, 2)).toBe(list);
+    expect(reorderPhotos(list, 1, 9)).toBe(list);
+  });
+});
+
+describe('photoIds', () => {
+  it('uses the URL and disambiguates repeats', () => {
+    expect(photoIds(['a', 'b', 'a'])).toEqual(['a', 'b', 'a#1']);
+  });
+});
+
+describe('SortablePhotoStrip', () => {
+  const photos = ['u1', 'u2', 'u3'];
+
+  it('renders one thumb per photo in order', () => {
+    render(<SortablePhotoStrip photos={photos} onReorder={() => {}} onRemove={() => {}} />);
+    const srcs = screen.getAllByTestId('photo-thumb').map(el => el.querySelector('img')?.getAttribute('data-src'));
+    expect(srcs).toEqual(photos);
+  });
+
+  it('x calls onRemove with the right index', () => {
+    const onRemove = vi.fn();
+    render(<SortablePhotoStrip photos={photos} onReorder={() => {}} onRemove={onRemove} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove photo' })[1]);
+    expect(onRemove).toHaveBeenCalledWith(1);
+  });
+
+  it('shows the cover label only on the first of 2+ photos', () => {
+    const { rerender } = render(<SortablePhotoStrip photos={photos} onReorder={() => {}} onRemove={() => {}} />);
+    expect(screen.getAllByText('Cover')).toHaveLength(1);
+    expect(screen.getAllByTestId('photo-thumb')[0]).toHaveTextContent('Cover');
+    rerender(<SortablePhotoStrip photos={['u1']} onReorder={() => {}} onRemove={() => {}} />);
+    expect(screen.queryByText('Cover')).toBeNull();
+  });
+});

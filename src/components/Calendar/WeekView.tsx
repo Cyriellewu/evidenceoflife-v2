@@ -12,6 +12,7 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from '@/components/StorageImage';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { useSlotCreateGuard, defaultSlotRange, SLOT_MOVE_THRESHOLD_PX } from '@/components/Calendar/useSlotCreateGuard';
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -200,6 +201,10 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
   const initialScrollAnchorRef = useRef<HTMLDivElement>(null);
   const [dragCreate, setDragCreate] = useState<{ day: Date; startMin: number; endMin: number } | null>(null);
   const isCreatingRef = useRef(false);
+  // Touch/pen: tap shows a ghost chip, a second tap or a long-press creates;
+  // a move or scroll never does. Mouse keeps drag-to-create.
+  const touchPressRef = useRef(false);
+  const mouseOriginRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [draftRange, setDraftRange] = useState<{ day: Date; startMin: number; endMin: number } | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const draftInputRef = useRef<HTMLInputElement>(null);
@@ -319,8 +324,23 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [weekKey]);
 
+  const createDefault = useCallback((day: Date, startMin: number) => {
+    if (!onAddEvent) return;
+    const { startMin: s, endMin: en } = defaultSlotRange(startMin);
+    onAddEvent(day, Math.floor(s / 60), s % 60, Math.floor(en / 60), en % 60);
+  }, [onAddEvent]);
+  const guard = useSlotCreateGuard<Date>(scrollRef, createDefault);
+  const { ghost, clearGhost } = guard;
+
   const handleColumnPointerDown = (day: Date, e: React.PointerEvent) => {
     if (draftRange) return; // Don't start new drag while popover is open
+    if (e.pointerType !== 'mouse') {
+      touchPressRef.current = true;
+      if (onAddEvent) guard.onPressStart(e, day, clientYToMinute(e.clientY));
+      return;
+    }
+    touchPressRef.current = false;
+    mouseOriginRef.current = { x: e.clientX, y: e.clientY, moved: false };
     if (!onAddEvent) {
       onTimeSlotClick?.(day, 9);
       return;
@@ -348,16 +368,33 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {/* Time grid */}
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto" onScroll={guard.onScroll}>
         <div
           className="relative"
           style={{ height: `${24 * HOUR_HEIGHT}px` }}
+          onPointerCancel={() => {
+            touchPressRef.current = false;
+            guard.onPressCancel();
+            isCreatingRef.current = false;
+            setDragCreate(null);
+          }}
           onPointerMove={(e) => {
+            if (touchPressRef.current) { guard.onPressMove(e); return; }
             if (!isCreatingRef.current || !dragCreate) return;
+            const o = mouseOriginRef.current;
+            if (o && !o.moved) {
+              if (Math.hypot(e.clientX - o.x, e.clientY - o.y) <= SLOT_MOVE_THRESHOLD_PX) return;
+              o.moved = true;
+            }
             const minute = clientYToMinute(e.clientY);
             setDragCreate(prev => prev ? { ...prev, endMin: minute } : prev);
           }}
           onPointerUp={() => {
+            if (touchPressRef.current) {
+              touchPressRef.current = false;
+              guard.onPressEnd();
+              return;
+            }
             if (!isCreatingRef.current || !dragCreate) return;
             const startMin = Math.min(dragCreate.startMin, dragCreate.endMin);
             const endMin = Math.max(dragCreate.startMin, dragCreate.endMin);
@@ -468,6 +505,18 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                       </div>
                     );
                   })}
+
+                  {ghost && format(ghost.target, 'yyyy-MM-dd') === dateStr && (
+                    <button
+                      type="button"
+                      className="absolute left-0.5 right-0.5 z-20 h-7 -translate-y-1/2 truncate rounded-full border border-dashed border-primary/50 bg-card px-1 text-caption font-medium tabular-nums text-primary shadow-sm"
+                      style={{ top: `${(ghost.minute / 60) * HOUR_HEIGHT}px` }}
+                      onPointerDown={(ev) => ev.stopPropagation()}
+                      onClick={(ev) => { ev.stopPropagation(); createDefault(ghost.target, ghost.minute); clearGhost(); }}
+                    >
+                      + {format(new Date(2000, 0, 1, Math.floor(ghost.minute / 60), ghost.minute % 60), 'HH:mm')}
+                    </button>
+                  )}
 
                   {dragCreate && format(dragCreate.day, 'yyyy-MM-dd') === dateStr && (() => {
                     const startMin = Math.min(dragCreate.startMin, dragCreate.endMin);
