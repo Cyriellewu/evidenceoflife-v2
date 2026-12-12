@@ -224,7 +224,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   }, [stopTimerGuardedBase, patchPrevDayTodo]);
   const { events: importedEvents, updateEvent: updateImportedEvent } = useImportedEvents();
   const { profile } = useProfile();
-  const { addDue, dues } = useDues();
+  const { addDue, deleteDue, dues } = useDues();
   const placesData = usePlaces();
   const momentStats = useMemo(() => getStats(), [getStats]);
   const showFirstRunGuide = isFirstRun && !guideDismissed;
@@ -581,7 +581,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   }, []);
 
   return (
-    <div className="h-screen bg-background flex overflow-hidden">
+    <div className="h-screen flex overflow-hidden">
+      <div aria-hidden className="app-ambient" />
       <div className="flex min-w-0 flex-1 h-full min-h-0">
         <AppSectionErrorBoundary label="SideNav">
           <SideNav
@@ -887,8 +888,11 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           onOpenChange={setVoiceSheetOpen}
           seedText={voiceSeed}
           onAddMoment={handleAddMoment}
-          onAddTodo={(title, seg) => addTodo(title, seg as Parameters<typeof addTodo>[1])}
+          onAddTodo={(title, seg, options) => addTodo(title, seg as Parameters<typeof addTodo>[1], undefined, options)}
           onAddDue={(title, dueDate, _isHabit) => addDue(title, _isHabit ? undefined : dueDate)}
+          onDeleteMoment={deleteMoment}
+          onDeleteTodo={deleteTodo}
+          onDeleteDue={deleteDue}
           selectedDate={selectedDateStr}
           todayEvents={[
             ...completedTodos

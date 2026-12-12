@@ -7,20 +7,13 @@ import { cn, isImeEnter } from '@/lib/utils';
 import { format, parseISO } from 'date-fns';
 import { useLanguage } from '@/hooks/useLanguage';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
+import { useAuth } from '@/hooks/useAuth';
+import { showUndoToast } from '@/lib/undoToast';
+import { mapAssistantItem, parseDemoInput, type SmartInputResult } from '@/lib/assistantActions';
+import type { AddTodoOptions } from '@/hooks/useTodos';
 
-interface SmartInputResult {
-  type: 'recap' | 'plan' | 'due';
-  title: string;
-  original_text?: string;
-  tags: string[];
-  emoji?: string;
-  time_segment?: string;
-  start_time?: string;
-  end_time?: string;
-  duration_minutes?: number;
-  due_date?: string;
-  is_habit?: boolean;
-}
+type Created = { kind: 'moment' | 'todo' | 'due'; id: string; itemId: string };
+type MaybeId = { id: string } | string | null | undefined | void;
 
 interface ParsedItem {
   id: string;
@@ -82,17 +75,23 @@ type SpeechCapableWindow = Window & {
 export interface VoiceInputSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddMoment: (data: { text?: string; emoji?: string; photos: string[]; links?: import('@/types').MomentLinkPreview[]; tags?: string[] }) => void;
-  onAddTodo: (title: string, timeSegment: string) => void;
-  onAddDue?: (title: string, dueDate?: string, isHabit?: boolean) => void;
+  onAddMoment: (data: { text?: string; emoji?: string; photos: string[]; links?: import('@/types').MomentLinkPreview[]; tags?: string[] }) => MaybeId | Promise<MaybeId>;
+  onAddTodo: (title: string, timeSegment: string, options?: AddTodoOptions) => MaybeId | Promise<MaybeId>;
+  onAddDue?: (title: string, dueDate?: string, isHabit?: boolean) => MaybeId | Promise<MaybeId>;
+  /** Used only by Undo, to remove what Confirm just created. */
+  onDeleteMoment?: (id: string) => void | Promise<void>;
+  onDeleteTodo?: (id: string) => void | Promise<void>;
+  onDeleteDue?: (id: string) => void | Promise<void>;
   selectedDate: string;
   todayEvents?: { time: string; title: string; duration?: string }[];
   /** Words already dictated in a composer: sort these instead of listening again. */
   seedText?: string | null;
 }
 
-export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, onAddDue, selectedDate, todayEvents, seedText }: VoiceInputSheetProps) {
-  const { t } = useLanguage();
+export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, onAddDue, onDeleteMoment, onDeleteTodo, onDeleteDue, selectedDate, todayEvents, seedText }: VoiceInputSheetProps) {
+  const { t, lang } = useLanguage();
+  const { isDemo } = useAuth();
+  const inFlightRef = useRef<Set<string>>(new Set());
   const [isListening, setIsListening] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -152,6 +151,18 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     setChatMessages(prev => [...prev, { id: userMsgId, role: 'user', userText: text.trim() }]);
     setLoading(true);
     try {
+      if (isDemo) {
+        // Public demo: no backend, so no network. A canned local parser stands in.
+        const parsed = parseDemoInput(text.trim(), { selectedDate });
+        const items = parsed.map(r => ({
+          id: crypto.randomUUID(),
+          role: 'assistant' as const,
+          item: { id: crypto.randomUUID(), result: r, editedTitle: r.title, editedOriginal: r.original_text, confirmed: false },
+        }));
+        setChatMessages(prev => [...prev, ...items]);
+        conversationHistoryRef.current.push({ userText: text.trim(), result: parsed[0] });
+        return;
+      }
       const { data, error } = await supabase.functions.invoke('smart-input', {
         body: {
           text: text.trim(),
@@ -231,7 +242,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, todayEvents]);
+  }, [selectedDate, todayEvents, isDemo]);
 
   useEffect(() => { classifyRef.current = (text: string) => { void classify(text); }; }, [classify]);
 
@@ -334,36 +345,82 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     });
   }, [updateItem]);
 
-  const confirmItem = useCallback((itemId: string) => {
-    const msg = chatMessages.find(m => m.item?.id === itemId);
-    const item = msg?.item;
-    if (!item) return;
+  /** Write one item. Returns what was created (for Undo), null when nothing was written. */
+  const commitItem = useCallback(async (item: ParsedItem): Promise<Created | null> => {
     const title = item.editedTitle || item.result.title;
     const orig = cleanFillerWords(item.editedOriginal || item.result.original_text || '');
     const shouldIncludeDetail = orig.length > title.length * 1.3 && orig.length - title.length > 10;
     const finalText = shouldIncludeDetail ? `${title}\n---DETAIL---\n${orig}` : title;
+    const toId = (v: MaybeId) => (typeof v === 'string' ? v : v && typeof v === 'object' ? v.id : undefined);
 
-    if (item.result.type === 'recap') {
-      onAddMoment({ text: finalText, emoji: item.result.emoji || undefined, photos: [], tags: item.result.tags });
-      toast.success('已添加到 Recap ✨');
-    } else if (item.result.type === 'due') {
-      if (onAddDue) {
-        onAddDue(finalText, item.result.due_date || undefined, item.result.is_habit);
-        toast.success(item.result.is_habit ? '已添加习惯 🔄' : '已添加 Due 📌');
-      } else {
-        onAddTodo(finalText, item.result.time_segment || 'anytime');
-        toast.success('已添加到 Plan 📋');
-      }
-    } else {
-      onAddTodo(finalText, item.result.time_segment || 'anytime');
-      toast.success('已添加到 Plan 📋');
+    const action = mapAssistantItem(item.result, { text: finalText, selectedDate, nowMs: Date.now() });
+    if (action.kind === 'rejected') {
+      toast.error(lang === 'zh' ? '这个时间段无法记录（不能是未来的时间）' : "Can't log that time (it can't be in the future)");
+      return null;
     }
-    updateItem(itemId, i => ({ ...i, confirmed: true }));
-  }, [chatMessages, onAddMoment, onAddTodo, onAddDue, updateItem]);
+    if (action.kind === 'moment') {
+      const id = toId(await onAddMoment({ text: action.text, emoji: action.emoji, photos: [], tags: action.tags }));
+      return id ? { kind: 'moment', id, itemId: item.id } : { kind: 'moment', id: '', itemId: item.id };
+    }
+    if (action.kind === 'due') {
+      if (onAddDue) {
+        const id = toId(await onAddDue(action.title, action.dueDate, action.isHabit));
+        return { kind: 'due', id: id || '', itemId: item.id };
+      }
+      const id = toId(await onAddTodo(action.title, item.result.time_segment || 'anytime'));
+      if (!id) toast.error(lang === 'zh' ? '添加失败' : 'Could not add that');
+      return id ? { kind: 'todo', id, itemId: item.id } : null;
+    }
+    const id = toId(await onAddTodo(action.title, action.segment, action.options));
+    if (!id) toast.error(lang === 'zh' ? '添加失败' : 'Could not add that');
+    return id ? { kind: 'todo', id, itemId: item.id } : null;
+  }, [selectedDate, lang, onAddMoment, onAddTodo, onAddDue]);
+
+  const undoCreated = useCallback(async (created: Created[]) => {
+    for (const c of created) {
+      if (!c.id) continue;
+      if (c.kind === 'moment') await onDeleteMoment?.(c.id);
+      else if (c.kind === 'todo') await onDeleteTodo?.(c.id);
+      else await onDeleteDue?.(c.id);
+    }
+    const ids = new Set(created.map(c => c.itemId));
+    setChatMessages(prev => prev.map(m => (m.item && ids.has(m.item.id) ? { ...m, item: { ...m.item, confirmed: false } } : m)));
+  }, [onDeleteMoment, onDeleteTodo, onDeleteDue]);
+
+  /** Confirm the given items (never called without a user tap), then offer one Undo. */
+  const confirmItems = useCallback(async (items: ParsedItem[]) => {
+    const todo = items.filter(i => !i.confirmed && !inFlightRef.current.has(i.id));
+    if (todo.length === 0) return;
+    todo.forEach(i => inFlightRef.current.add(i.id));
+    const created: Created[] = [];
+    for (const item of todo) {
+      try {
+        const c = await commitItem(item);
+        if (c) {
+          created.push(c);
+          updateItem(item.id, i => ({ ...i, confirmed: true }));
+        }
+      } finally {
+        inFlightRef.current.delete(item.id);
+      }
+    }
+    if (created.length === 0) return;
+    const n = created.length;
+    showUndoToast({
+      description: lang === 'zh' ? `已添加 ${n} 项` : `Added ${n} ${n === 1 ? 'item' : 'items'}`,
+      undoLabel: lang === 'zh' ? '撤销' : 'Undo',
+      onUndo: () => { void undoCreated(created); },
+    });
+  }, [commitItem, undoCreated, updateItem, lang]);
+
+  const confirmItem = useCallback((itemId: string) => {
+    const item = chatMessages.find(m => m.item?.id === itemId)?.item;
+    if (item) void confirmItems([item]);
+  }, [chatMessages, confirmItems]);
 
   const confirmAll = useCallback(() => {
-    allItems.filter(i => !i.confirmed).forEach(i => confirmItem(i.id));
-  }, [allItems, confirmItem]);
+    void confirmItems(allItems);
+  }, [allItems, confirmItems]);
 
   const getTypeLabel = (type: string, isHabit?: boolean) => {
     if (type === 'recap') return '📖 Recap';
