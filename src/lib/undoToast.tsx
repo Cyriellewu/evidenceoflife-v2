@@ -14,6 +14,7 @@ export function showUndoToast(opts: {
   duration?: number;
 }) {
   const { dismiss } = toast({
+    variant: 'capsule',
     description: opts.description,
     action: (
       <ToastAction altText={opts.undoLabel} onClick={() => { opts.onUndo(); dismiss(); }}>
