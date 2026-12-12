@@ -74,7 +74,7 @@ Deno.test("spoken formats", () => {
 });
 
 // ---- golden vectors from the client (planStop / buildSessionMomentDraft)
-const fixtures = JSON.parse(await Deno.readTextFile(new URL("./fixtures/stop-cases.json", import.meta.url)));
+import fixtures from "./fixtures/stop-cases.json" with { type: "json" };
 
 for (const c of fixtures.cases) {
   Deno.test(`stop maths matches client planStop: ${c.name}`, () => {
