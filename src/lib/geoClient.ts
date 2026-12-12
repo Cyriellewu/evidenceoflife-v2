@@ -122,7 +122,13 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
 ] as const;
 
-const NEARBY_RADIUS_M = 1_500;
+/** Nearby search: walking distance first, widen once if the first pass is thin. */
+const NEARBY_RADIUS_M = 150;
+const NEARBY_WIDE_RADIUS_M = 600;
+const NEARBY_MIN_NAMED = 5;
+const NEARBY_MIRROR_MS = 2_500;
+const NEARBY_BUDGET_MS = 6_000;
+const NAME_SEARCH_RADIUS_M = 4_000;
 
 function photonLabel(props: PhotonProps): string {
   const primary =
@@ -155,9 +161,10 @@ export function overpassCategory(tags: Record<string, string | undefined>): stri
   const leisure = (tags.leisure || '').toLowerCase();
   const shop = (tags.shop || '').toLowerCase();
   const tourism = (tags.tourism || '').toLowerCase();
-  if (/restaurant|fast_food|food_court/.test(amenity)) return 'restaurant';
+  if (/restaurant|fast_food|food_court|ice_cream/.test(amenity)) return 'restaurant';
   if (/cafe|coffee|bar|pub|biergarten/.test(amenity)) return 'coffee';
-  if (/supermarket|convenience|mall|grocery/.test(shop)) return 'grocery';
+  if (/bakery|pastry|ice_cream|confectionery/.test(shop)) return 'restaurant';
+  if (/supermarket|convenience|mall|grocery|greengrocer|department_store/.test(shop)) return 'grocery';
   if (/park|garden|nature_reserve/.test(leisure)) return 'park';
   if (/museum|gallery/.test(tourism) || amenity === 'library' || amenity === 'theatre' || amenity === 'cinema') {
     return 'museum';
@@ -344,30 +351,26 @@ async function edgeReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
   };
 }
 
-function buildNearbyOverpassQuery(coords: GeoCoords, radiusM = NEARBY_RADIUS_M): string {
+export function buildNearbyOverpassQuery(coords: GeoCoords, radiusM = NEARBY_RADIUS_M): string {
   const { lat, lng } = coords;
-  // Named POIs only — cafe / restaurant / park within walking distance.
+  const r = Math.min(Math.max(1, Math.round(radiusM)), NEARBY_WIDE_RADIUS_M);
+  // One clause: any named amenity / shop / tourism / leisure feature (node,
+  // way or relation) around the person.
   return `
-[out:json][timeout:8];
-(
-  node["name"]["amenity"="cafe"](around:${radiusM},${lat},${lng});
-  node["name"]["amenity"="restaurant"](around:${radiusM},${lat},${lng});
-  node["name"]["amenity"="fast_food"](around:${radiusM},${lat},${lng});
-  node["name"]["leisure"="park"](around:${radiusM},${lat},${lng});
-  way["name"]["leisure"="park"](around:${radiusM},${lat},${lng});
-  node["name"]["shop"~"supermarket|convenience"](around:${radiusM},${lat},${lng});
-);
-out center 24;
+[out:json][timeout:6];
+nwr["name"][~"^(amenity|shop|tourism|leisure)$"~"."](around:${r},${lat},${lng});
+out center 80;
 `.trim();
 }
 
-async function overpassNearby(coords: GeoCoords, limit = 8): Promise<GeoPlaceResult[]> {
+async function overpassQuery(query: string, coords: GeoCoords, limit: number): Promise<GeoPlaceResult[]> {
   // Simple urlencoded POST (no custom headers) so browsers skip CORS preflight.
-  const body = new URLSearchParams({ data: buildNearbyOverpassQuery(coords) });
+  const body = new URLSearchParams({ data: query });
   let lastErr: unknown;
-  for (const endpoint of OVERPASS_ENDPOINTS) {
+  // ~2.5 s per mirror so two mirrors fit inside the caller's 6 s budget.
+  for (const endpoint of OVERPASS_ENDPOINTS.slice(0, 2)) {
     try {
-      const json = (await fetchJson(endpoint, { method: 'POST', body }, 8_000)) as {
+      const json = (await fetchJson(endpoint, { method: 'POST', body }, NEARBY_MIRROR_MS)) as {
         elements?: OverpassElement[];
       };
       return mapOverpassElements(json.elements ?? [], coords, limit);
@@ -376,6 +379,17 @@ async function overpassNearby(coords: GeoCoords, limit = 8): Promise<GeoPlaceRes
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error('Overpass nearby failed');
+}
+
+async function overpassNearby(coords: GeoCoords, limit = 12): Promise<GeoPlaceResult[]> {
+  const near = await overpassQuery(buildNearbyOverpassQuery(coords, NEARBY_RADIUS_M), coords, limit);
+  if (near.length >= NEARBY_MIN_NAMED) return near;
+  // Thin area: widen once. Keep what we had if the retry fails.
+  try {
+    return await overpassQuery(buildNearbyOverpassQuery(coords, NEARBY_WIDE_RADIUS_M), coords, limit);
+  } catch {
+    return near;
+  }
 }
 
 async function photonNearby(coords: GeoCoords, lang?: string): Promise<GeoPlaceResult[]> {
@@ -396,13 +410,13 @@ async function photonNearby(coords: GeoCoords, lang?: string): Promise<GeoPlaceR
  * Prefer free no-key Photon; fall back to the Nominatim edge proxy.
  * Neither path requires a paid API key.
  */
-/** Named places matching the query within ~30 km, from OSM directly (catches hotels/clubs Photon misses). */
+/** Named places matching the query within ~4 km, from OSM directly (catches hotels/clubs Photon misses). */
 async function overpassNameSearch(q: string, coords: GeoCoords, limit = 10): Promise<GeoPlaceResult[]> {
   // Only letters, digits, spaces, ' and - reach the Overpass query: nothing
   // that could end the string or act as a regex operator, so no escaping needed.
   const safe = q.replace(/[^\p{L}\p{N}\s'-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   if (safe.length < 2) return [];
-  const r = 30_000;
+  const r = NAME_SEARCH_RADIUS_M;
   // Match each real word of the query against the name AND the brand /
   // operator / other-name tags, then rank by how many words matched.
   const words = queryWords(safe).slice(0, 3);
@@ -475,21 +489,28 @@ export async function nearbyRecommendations(
   coords: GeoCoords,
   lang?: string,
 ): Promise<GeoPlaceResult[]> {
-  const here = await reversePlace({ ...coords, lang });
-
+  // Reverse and the nearby lookups run in parallel; a failing reverse must not
+  // hide the places around the person.
+  const herePromise = reversePlace({ ...coords, lang });
   const photonPromise = photonNearby(coords, lang);
-  const overpassPromise = overpassNearby(coords, 8).catch(() => [] as GeoPlaceResult[]);
+  const overpassPromise = within(
+    overpassNearby(coords, 12),
+    NEARBY_BUDGET_MS,
+    [] as GeoPlaceResult[],
+  );
 
-  // Don't wait forever on Overpass — Photon alone is enough for a good first paint.
-  const overpassRace = Promise.race([
+  const [hereRes, photonRes, overpassRes] = await Promise.allSettled([
+    herePromise,
+    photonPromise,
     overpassPromise,
-    new Promise<GeoPlaceResult[]>((resolve) => {
-      setTimeout(() => resolve([]), 6_000);
-    }),
   ]);
-
-  const [photonHits, overpassHits] = await Promise.all([photonPromise, overpassRace]);
-  const nearby = [...overpassHits, ...photonHits];
+  const here = hereRes.status === 'fulfilled' ? hereRes.value : null;
+  const photonHits = photonRes.status === 'fulfilled' ? photonRes.value : [];
+  const overpassHits = overpassRes.status === 'fulfilled' ? overpassRes.value : [];
+  if (!here && photonHits.length === 0 && overpassHits.length === 0) {
+    if (hereRes.status === 'rejected') throw hereRes.reason;
+    throw new Error('Nearby lookup failed');
+  }
 
   const seen = new Set<string>();
   const out: GeoPlaceResult[] = [];
@@ -500,10 +521,10 @@ export async function nearbyRecommendations(
     out.push(r);
   };
 
-  push({ ...here, distance_m: 0 });
-  for (const r of nearby) push(r);
+  if (here) push({ ...here, distance_m: 0 });
+  for (const r of [...overpassHits, ...photonHits]) push(r);
 
   return out
     .sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0))
-    .slice(0, 8);
+    .slice(0, 12);
 }
