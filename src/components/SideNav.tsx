@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calendar, ChevronRight, Clock3, Library, MapPin, Pin, User } from 'lucide-react';
+import { ChevronRight, User } from 'lucide-react';
 import { TabType } from '@/types';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -8,8 +8,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useDues } from '@/hooks/useDues';
 import { format } from 'date-fns';
 import { StorageImage } from '@/components/StorageImage';
-
-type SheetKey = 'notes' | 'dues' | 'habits' | 'links';
+import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey } from '@/components/navConfig';
 
 interface SideNavProps {
   activeTab: TabType;
@@ -19,32 +18,6 @@ interface SideNavProps {
   variant?: 'rail' | 'panel';
 }
 
-// Maps a sheet-opener tab id to the Index activeSheet keys it covers. Notes +
-// Links share the Library sheet; Deadlines + Habits share the Upcoming sheet.
-const SHEET_KEYS_BY_TAB: Partial<Record<TabType, SheetKey[]>> = {
-  notes: ['notes', 'links'],
-  dues: ['dues', 'habits'],
-};
-
-// Primary navigation tabs (full-page views)
-const tabConfig: { id: TabType; icon: typeof Clock3; labelKey: string }[] = [
-  { id: 'today', icon: Clock3, labelKey: 'nav.today' },
-  { id: 'calendar', icon: Calendar, labelKey: 'nav.calendar' },
-  { id: 'map', icon: MapPin, labelKey: 'nav.places' },
-];
-
-// Sheet-opener quick-access buttons: Library (notes + quick links) and
-// Upcoming (deadlines + habits), each opening one shared sheet.
-type SheetItem = { id: TabType; icon: typeof Clock3; shortLabel: string; hint: string };
-const sheetGroups: { labelKey: string; items: SheetItem[] }[] = [
-  {
-    labelKey: 'sidenav.more',
-    items: [
-      { id: 'notes', icon: Library, shortLabel: 'Library', hint: 'Notes & quick links' },
-      { id: 'dues', icon: Pin, shortLabel: 'Upcoming', hint: 'Deadlines & habits' },
-    ],
-  },
-];
 const TAB_ORDER_KEY = 'side-nav-tab-order';
 
 export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' }: SideNavProps) {
