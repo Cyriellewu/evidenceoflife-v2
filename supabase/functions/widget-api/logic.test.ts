@@ -6,25 +6,28 @@ import {
   decodePhoto,
   hashToken,
   isDateKey,
+  isExpired,
   looksLikeToken,
   newRawToken,
+  shouldTouchLastUsed,
+  TOKEN_PREFIXES,
 } from "./logic.ts";
 
 Deno.test("tokens are random, prefixed, and hashed deterministically", async () => {
   const a = newRawToken();
   const b = newRawToken();
   assert(a !== b);
-  assert(looksLikeToken(a));
+  assert(looksLikeToken(a, TOKEN_PREFIXES.widget));
   assertEquals(await hashToken(a), await hashToken(a));
   assert((await hashToken(a)) !== (await hashToken(b)));
   assertEquals((await hashToken(a)).length, 64);
 });
 
 Deno.test("rejects malformed tokens", () => {
-  assert(!looksLikeToken("Bearer abc"));
-  assert(!looksLikeToken("eolw_short"));
-  assert(!looksLikeToken("eolw_" + "a".repeat(40) + "!"));
-  assert(!looksLikeToken(undefined));
+  assert(!looksLikeToken("Bearer abc", TOKEN_PREFIXES.widget));
+  assert(!looksLikeToken("eolw_short", TOKEN_PREFIXES.widget));
+  assert(!looksLikeToken("eolw_" + "a".repeat(40) + "!", TOKEN_PREFIXES.widget));
+  assert(!looksLikeToken(undefined, TOKEN_PREFIXES.widget));
 });
 
 Deno.test("validates dates, titles and locations", () => {
@@ -47,4 +50,32 @@ Deno.test("decodes photos and enforces type", () => {
   if (ok && !("error" in ok)) assertEquals(ok.ext, "jpg");
   assertEquals(decodePhoto({ contentType: "text/html", base64: "YQ==" }), { error: "unsupported photo type" });
   assertEquals(decodePhoto(null), null);
+});
+
+Deno.test("token kinds mint their own prefix and default to widget", () => {
+  assert(newRawToken().startsWith("eolw_"));
+  assert(newRawToken("widget").startsWith("eolw_"));
+  assert(newRawToken("mcp").startsWith("eolm_"));
+});
+
+Deno.test("an eolm_ key fails the widget check and an eolw_ key fails the mcp check", () => {
+  const widget = newRawToken("widget");
+  const mcp = newRawToken("mcp");
+  assert(looksLikeToken(widget, TOKEN_PREFIXES.widget));
+  assert(looksLikeToken(mcp, TOKEN_PREFIXES.mcp));
+  assert(!looksLikeToken(mcp, TOKEN_PREFIXES.widget));
+  assert(!looksLikeToken(widget, TOKEN_PREFIXES.mcp));
+  assert(!looksLikeToken(mcp, ""));
+});
+
+Deno.test("expiry and last_used_at refresh rules", () => {
+  const now = Date.parse("2026-12-12T12:00:00Z");
+  assert(!isExpired(null, now));
+  assert(!isExpired("2026-12-12T12:00:01Z", now));
+  assert(isExpired("2026-12-12T12:00:00Z", now));
+  assert(isExpired("2026-01-01T00:00:00Z", now));
+  assert(isExpired("garbage", now));
+  assert(shouldTouchLastUsed(null, now));
+  assert(shouldTouchLastUsed("2026-12-12T10:59:59Z", now));
+  assert(!shouldTouchLastUsed("2026-12-12T11:30:00Z", now));
 });
