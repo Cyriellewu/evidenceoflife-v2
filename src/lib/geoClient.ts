@@ -112,6 +112,7 @@ type PhotonProps = {
   district?: string;
   locality?: string;
   county?: string;
+  postcode?: string;
   state?: string;
   country?: string;
   osm_value?: string;
@@ -133,6 +134,25 @@ const NEARBY_MIN_NAMED = 5;
 const NEARBY_MIRROR_MS = 2_500;
 const NEARBY_BUDGET_MS = 6_000;
 const NAME_SEARCH_RADIUS_M = 4_000;
+
+/**
+ * Photon only accepts lang = default | en | de | fr; anything else (zh) is an
+ * HTTP 400. Chinese falls back to "default" (the place's local-language name).
+ */
+export function photonLang(lang?: string): 'default' | 'en' | 'de' | 'fr' {
+  const l = (lang ?? '').slice(0, 2).toLowerCase();
+  if (l === 'de' || l === 'fr') return l;
+  if (l === 'zh' || l === 'ja' || l === 'ko') return 'default';
+  return 'en';
+}
+
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+
+/** Street / neighbourhood / postcode text of a Photon hit, so "3333 Broadway" matches a building named otherwise. */
+function photonAddressAlias(props: PhotonProps, label: string): string {
+  const street = [props.housenumber, props.street].filter(Boolean).join(' ').trim();
+  return [...new Set([street, props.suburb, props.district, props.postcode].map(v => (v ?? '').trim()).filter(v => v && !label.toLowerCase().includes(v.toLowerCase())))].join(' · ');
+}
 
 function photonLabel(props: PhotonProps): string {
   const primary =
@@ -244,7 +264,7 @@ async function photonSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
   const params = new URLSearchParams({
     q: opts.q,
     limit: String(limit),
-    lang: 'en',
+    lang: CJK.test(opts.q) ? 'default' : 'en',
   });
   if (opts.coords) {
     params.set('lat', String(opts.coords.lat));
@@ -270,12 +290,14 @@ async function photonSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
       const distance_m = origin
         ? Math.round(haversineMeters(origin, { lat, lng }))
         : undefined;
+      const alias = photonAddressAlias(props, name);
       return {
         name,
         lat,
         lng,
         category: photonCategory(props),
         ...(distance_m !== undefined ? { distance_m } : {}),
+        ...(alias ? { alias } : {}),
         city: props.city || props.town || props.village || '',
       } as GeoPlaceResult;
     })
@@ -311,7 +333,7 @@ async function photonReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
   const params = new URLSearchParams({
     lat: String(opts.lat),
     lon: String(opts.lng),
-    lang: opts.lang?.startsWith('zh') ? 'zh' : 'en',
+    lang: photonLang(opts.lang),
   });
   const json = (await fetchJson(`https://photon.komoot.io/reverse?${params.toString()}`)) as {
     features?: Array<{
@@ -478,6 +500,8 @@ export async function searchPlaces(opts: SearchOpts): Promise<GeoPlaceResult[]> 
       within(overpassNameSearch(q, opts.coords), 4_500, [] as GeoPlaceResult[]),
       within(photonSearch({ ...opts, q, limit: 8 }), 5_000, [] as GeoPlaceResult[]),
     ]);
+    // Photon hits carry their street / neighbourhood in `alias`, so an address
+    // query ("3333 Broadway") still matches a building named something else.
     const relevant = (list: GeoPlaceResult[]) => list.filter(r => placeMatchesQuery(r.name, q, r.alias));
     // OSM-by-name first so its brand/operator alias survives de-duplication.
     const merged = mergeSearchResults([relevant(nameNear), relevant(local), relevant(global)], opts.coords, limit, LOCAL_SEARCH_RADIUS_M, q);
@@ -495,10 +519,12 @@ export async function searchPlaces(opts: SearchOpts): Promise<GeoPlaceResult[]> 
 
 export async function reversePlace(opts: ReverseOpts): Promise<GeoPlaceResult> {
   try {
-    return await photonReverse(opts);
+    const r = await photonReverse(opts);
+    if (r.name || r.city) return r;
   } catch {
-    return edgeReverse(opts);
+    /* fall through to the edge proxy */
   }
+  return edgeReverse(opts);
 }
 
 /**
@@ -543,7 +569,7 @@ export async function nearbyRecommendations(
   };
 
   // A reverse result with no real name is not a place to offer.
-  if (here?.name) push({ ...here, distance_m: 0 });
+  if (here && (here.name || here.city)) push({ ...here, name: here.name || here.city || '', distance_m: 0 });
   for (const r of [...overpassHits, ...photonHits]) push(r);
 
   return out

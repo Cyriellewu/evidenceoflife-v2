@@ -9,7 +9,8 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { useAuth } from '@/hooks/useAuth';
 import { showUndoToast } from '@/lib/undoToast';
-import { mapAssistantItem, parseDemoInput, type SmartInputResult } from '@/lib/assistantActions';
+import { mapAssistantItem, type SmartInputResult } from '@/lib/assistantActions';
+import { parseVoicePlan, planHasSignal, looksLikeQuestionOrEdit, withDuration, withEnd } from '@/lib/voicePlan';
 import type { AddTodoOptions } from '@/hooks/useTodos';
 
 type Created = { kind: 'moment' | 'todo' | 'due'; id: string; itemId: string };
@@ -115,6 +116,11 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     try { rec.abort(); } catch { /* already stopped */ }
   };
   const classifyRef = useRef<(text: string) => void>(() => {});
+  /** The public demo is pinned to one day (noon), so "two hours ago" is measured from that, not the real clock. */
+  const clockNow = useCallback(
+    () => (isDemo ? new Date(`${selectedDate}T12:00:00`).getTime() : Date.now()),
+    [isDemo, selectedDate],
+  );
   const conversationHistoryRef = useRef<ConversationEntry[]>([]);
   const isSupported = 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window;
 
@@ -162,18 +168,22 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     setChatMessages(prev => [...prev, { id: userMsgId, role: 'user', userText: text.trim() }]);
     setLoading(true);
     try {
-      if (isDemo) {
-        // Public demo: no backend, so no network. A canned local parser stands in.
-        const parsed = parseDemoInput(text.trim(), { selectedDate });
-        const items = parsed.map(r => ({
+      // Speak-your-plan: times, durations, "done two hours ago" and several items in one
+      // breath are parsed here, on the device. Plain single items, questions and edits to
+      // an earlier item still go to smart-input. The public demo has no backend, so it
+      // always parses locally.
+      const local = parseVoicePlan(text.trim(), { now: clockNow(), selectedDate });
+      if (local.length > 0 && (isDemo || (!looksLikeQuestionOrEdit(text) && planHasSignal(local)))) {
+        const items = local.map(r => ({
           id: crypto.randomUUID(),
           role: 'assistant' as const,
           item: { id: crypto.randomUUID(), result: r, editedTitle: r.title, editedOriginal: r.original_text, confirmed: false },
         }));
         setChatMessages(prev => [...prev, ...items]);
-        conversationHistoryRef.current.push({ userText: text.trim(), result: parsed[0] });
+        conversationHistoryRef.current.push({ userText: text.trim(), result: local[0] });
         return;
       }
+      if (isDemo) return; // nothing parseable (no words), and the demo has no backend
       const { data, error } = await supabase.functions.invoke('smart-input', {
         body: {
           text: text.trim(),
@@ -253,7 +263,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, todayEvents, isDemo]);
+  }, [selectedDate, todayEvents, isDemo, clockNow]);
 
   useEffect(() => { classifyRef.current = (text: string) => { void classify(text); }; }, [classify]);
 
@@ -367,6 +377,10 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     });
   }, [updateItem]);
 
+  const removeItem = useCallback((messageId: string) => {
+    setChatMessages(prev => prev.filter(m => m.id !== messageId));
+  }, []);
+
   const toggleHabit = useCallback((itemId: string) => {
     updateItem(itemId, item => {
       if (item.confirmed) return item;
@@ -382,7 +396,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     const finalText = shouldIncludeDetail ? `${title}\n---DETAIL---\n${orig}` : title;
     const toId = (v: MaybeId) => (typeof v === 'string' ? v : v && typeof v === 'object' ? v.id : undefined);
 
-    const action = mapAssistantItem(item.result, { text: finalText, selectedDate, nowMs: Date.now() });
+    const action = mapAssistantItem(item.result, { text: finalText, selectedDate, nowMs: clockNow() });
     if (action.kind === 'rejected') {
       toast.error(lang === 'zh' ? '这个时间段无法记录（不能是未来的时间）' : "Can't log that time (it can't be in the future)");
       return null;
@@ -403,7 +417,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     const id = toId(await onAddTodo(action.title, action.segment, action.options));
     if (!id) toast.error(lang === 'zh' ? '添加失败' : 'Could not add that');
     return id ? { kind: 'todo', id, itemId: item.id } : null;
-  }, [selectedDate, lang, onAddMoment, onAddTodo, onAddDue]);
+  }, [selectedDate, lang, onAddMoment, onAddTodo, onAddDue, clockNow]);
 
   const undoCreated = useCallback(async (created: Created[]) => {
     for (const c of created) {
@@ -452,9 +466,9 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
   }, [allItems, confirmItems]);
 
   const getTypeLabel = (type: string, isHabit?: boolean) => {
-    if (type === 'recap') return '📖 Recap';
+    if (type === 'recap') return lang === 'zh' ? '📖 已完成' : '📖 Done';
     if (type === 'due') return isHabit ? '🔄 Habit' : '📌 Due';
-    return '📋 Plan';
+    return lang === 'zh' ? '📋 待办' : '📋 To-do';
   };
 
   const getTypeColor = (type: string) => {
@@ -529,6 +543,13 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                           </button>
                         )}
                         {item.confirmed && <Check size={12} className="text-primary ml-auto" />}
+                        {!item.confirmed && (
+                          <button type="button" onClick={() => removeItem(msg.id)}
+                            aria-label={lang === 'zh' ? '移除' : 'Remove'}
+                            className="ml-auto flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground/60 hover:bg-muted hover:text-foreground">
+                            <X size={12} />
+                          </button>
+                        )}
                       </div>
 
                       {/* Title */}
@@ -579,11 +600,18 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                               className="text-caption2 px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
                             <span className="text-caption2 text-muted-foreground/40">→</span>
                             <input type="time" value={item.result.end_time || ''}
-                              onChange={e => updateItem(item.id, i => ({ ...i, result: { ...i.result, end_time: e.target.value } }))}
+                              onChange={e => updateItem(item.id, i => ({ ...i, result: withEnd(i.result, e.target.value) }))}
                               className="text-caption2 px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
                           </div>
-                          {item.result.duration_minutes && (
-                            <span className="text-caption2 text-muted-foreground/50">({item.result.duration_minutes}分钟)</span>
+                          {item.result.type !== 'due' && (item.result.type === 'recap' || !!item.result.start_time) && (
+                            <label className="flex items-center gap-1 text-caption2 text-muted-foreground">
+                              <input type="number" inputMode="numeric" min={1} max={1440}
+                                aria-label={lang === 'zh' ? '时长（分钟）' : 'Duration (minutes)'}
+                                value={item.result.duration_minutes ?? ''}
+                                onChange={e => updateItem(item.id, i => ({ ...i, result: withDuration(i.result, e.target.value === '' ? undefined : Number(e.target.value)) }))}
+                                className="w-12 rounded border border-border bg-transparent px-1 py-0.5 text-caption2 text-foreground" />
+                              {lang === 'zh' ? '分钟' : 'min'}
+                            </label>
                           )}
                         </div>
                       )}

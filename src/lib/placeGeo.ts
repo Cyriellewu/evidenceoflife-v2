@@ -263,10 +263,55 @@ const GENERIC_NAME = /^(unknown|未知|untitled place|current location|当前位
  * Name for a cluster nobody has named yet. A city card only ever carries a
  * city name: never "Area N" and never "Near <some place>".
  * 1. nearest known city name from saved data ("Reno")
- * 2. a neutral placeholder ("Unnamed city"), replaced once reverse geocoding lands
+ * 2. the bundled world-city gazetteer (loaded lazily via `loadGazetteer`)
+ * 3. a neutral placeholder ("Unnamed city"), only when nothing is in range
  */
 /** How far a saved city may be from a cluster's centre and still name it. */
 export const FALLBACK_CITY_RADIUS_KM = 40;
+
+/** Gazetteer cities this close to a point may name it; farther is "unnamed". */
+export const GAZETTEER_RADIUS_KM = 50;
+/** Within this distance the largest city wins, so suburbs roll up to the metro. */
+export const GAZETTEER_ROLLUP_KM = 30;
+
+type GazetteerRow = readonly [string, number, number];
+let gazetteer: ReadonlyArray<GazetteerRow> | null = null;
+
+/** Load the bundled gazetteer (a separate chunk; only map code calls this). */
+export async function loadGazetteer(): Promise<void> {
+  if (gazetteer) return;
+  try {
+    gazetteer = (await import('./worldCities')).WORLD_CITIES;
+  } catch {
+    /* offline chunk fetch failed: names fall back to the placeholder */
+  }
+}
+
+function distanceKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const r = Math.PI / 180;
+  const h = Math.sin(((bLat - aLat) * r) / 2) ** 2
+    + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(((bLng - aLng) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * Real city name for a point from the bundled gazetteer, '' when none within
+ * range or it is not loaded yet. Rows are ordered by population, so the first
+ * row within the roll-up radius is the biggest nearby city (Brooklyn -> New
+ * York); otherwise the nearest city within the wider radius.
+ */
+export function gazetteerCityName(lat: number, lng: number): string {
+  if (!gazetteer) return '';
+  let nearest = '';
+  let nearestKm = GAZETTEER_RADIUS_KM + 1;
+  for (const [name, cLat, cLng] of gazetteer) {
+    if (Math.abs(cLat - lat) > 0.5) continue; // ~55 km of latitude: cheap prefilter
+    const d = distanceKm(lat, lng, cLat, cLng);
+    if (d <= GAZETTEER_ROLLUP_KM) return name;
+    if (d < nearestKm) { nearest = name; nearestKm = d; }
+  }
+  return nearest;
+}
 
 export function fallbackClusterName(
   _places: Array<{ name: string; lat: number; lng: number }>,
@@ -288,5 +333,7 @@ export function fallbackClusterName(
     .filter((p) => p.name?.trim() && !GENERIC_NAME.test(p.name.trim()) && km(p) <= FALLBACK_CITY_RADIUS_KM)
     .sort((a, b) => km(a) - km(b))[0];
   if (city) return city.name.trim();
+  const gazetteerName = gazetteerCityName(center.lat, center.lng);
+  if (gazetteerName) return gazetteerName;
   return lang.startsWith('zh') ? '未命名城市' : 'Unnamed city';
 }
