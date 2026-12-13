@@ -1,0 +1,59 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// Map tab, city view, on the backend-free /demo-app (390x844).
+test.use({ viewport: { width: 390, height: 844 } });
+
+async function openCityView(page: Page) {
+  await page.goto('/demo-app');
+  await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('button', { name: /^Map/ }).click();
+  await expect(page.getByText('Visited cities')).toBeVisible();
+  await page.getByText(/^\d+ places?$/).first().click();
+  await expect(page.getByTestId('places-heading-row')).toBeVisible();
+}
+
+test.describe('Map city view', () => {
+  test('opens framed on the places, not on the Atlantic or North Africa', async ({ page }) => {
+    await openCityView(page);
+    const container = page.locator('.leaflet-container');
+    await expect(container).toBeVisible();
+    const markers = page.locator('.leaflet-marker-icon');
+    await expect(markers.first()).toBeVisible();
+    // Give the first fit (and its retries) time to land, then every pin must sit inside the frame.
+    await page.waitForTimeout(1800);
+    const frame = (await container.boundingBox())!;
+    expect(frame.width).toBeGreaterThan(100);
+    expect(frame.height).toBeGreaterThan(100);
+    const boxes = await markers.evaluateAll((els) => els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }));
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const b of boxes) {
+      expect(b.x).toBeGreaterThanOrEqual(frame.x);
+      expect(b.x).toBeLessThanOrEqual(frame.x + frame.width);
+      expect(b.y).toBeGreaterThanOrEqual(frame.y);
+      expect(b.y).toBeLessThanOrEqual(frame.y + frame.height);
+    }
+  });
+
+  test('search pill sits in the places row, and campus places are grouped', async ({ page }) => {
+    await openCityView(page);
+    const row = page.getByTestId('places-heading-row');
+    await expect(row.getByRole('button', { name: 'Search places' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Search places' })).toHaveCount(1);
+
+    const columbia = page.getByRole('button', { name: /Columbia University/ });
+    await expect(columbia).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByText('Lerner Hall')).toBeVisible();
+    await columbia.click();
+    await expect(columbia).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByText('Lerner Hall')).toHaveCount(0);
+
+    await row.getByRole('button', { name: 'Search places' }).click();
+    await page.getByRole('textbox', { name: 'Search places' }).fill('joe');
+    await expect(page.getByText('Joe Coffee').first()).toBeVisible();
+  });
+});

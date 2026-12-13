@@ -868,11 +868,22 @@
   .leaflet-container .leaflet-control-attribution {
     font-size: 12px;
     line-height: 1.4;
-    max-width: 70%;
+    max-width: 55%;
     padding: 1px 6px;
-    background: hsl(var(--background) / 0.7);
+    background: hsl(var(--background) / 0.55);
     color: hsl(var(--muted-foreground));
     border-top-left-radius: 6px;
+    /* One quiet line; the full credit shows on hover / focus. */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0.75;
+  }
+  .leaflet-container .leaflet-control-attribution:hover,
+  .leaflet-container .leaflet-control-attribution:focus-within {
+    max-width: 100%;
+    white-space: normal;
+    opacity: 1;
   }
 
   /* Everyday area names ("Upper West Side") drawn as quiet map type. */
