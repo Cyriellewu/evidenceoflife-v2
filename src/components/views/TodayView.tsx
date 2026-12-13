@@ -2021,7 +2021,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
                         {/* Phase label — TimelineView section header style */}
                         {showPhase && (
-                          <div className={cn('relative z-10 flex items-center gap-2 bg-background pb-2 pl-1 pr-2 sm:pl-[5.375rem] sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
+                          <div className={cn('relative z-10 flex items-center gap-2 pb-2 pl-[3.125rem] pr-2 sm:pl-[5.375rem] sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
                             <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-footnote leading-none">
                               {phaseIcon}
                             </span>
