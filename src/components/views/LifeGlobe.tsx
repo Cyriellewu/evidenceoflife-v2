@@ -116,6 +116,15 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       mapRef.current = map;
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+      // MapLibre opens the compact credits by default; keep them collapsed to the (i) button.
+      const collapseAttribution = () => {
+        const el = container.querySelector('.maplibregl-ctrl-attrib');
+        el?.classList.remove('maplibregl-compact-show');
+        el?.removeAttribute('open');
+      };
+      collapseAttribution();
+      map.once('load', collapseAttribution);
+      map.on('styledata', collapseAttribution);
       popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10, className: 'life-globe-popup' });
       const m = map;
 

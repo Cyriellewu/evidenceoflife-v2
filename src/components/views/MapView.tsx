@@ -1896,7 +1896,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); } }}
-                    aria-label={`${city.cityName} — ${city.places.length} ${lang === 'zh' ? '个地点' : 'places'}, ${city.totalVisits} ${lang === 'zh' ? '次访问' : 'visits'}`}
+                    aria-label={`${city.cityName} — ${city.places.length} ${lang === 'zh' ? '个地点' : 'places'}`}
                     className="group p-4 rounded-2xl bg-card shadow-sm border border-border/30 hover:shadow-md hover:border-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-all life-map-card-enter"
                     style={{ animationDelay: `${i * 60}ms` }}
                   >
@@ -1917,7 +1917,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm">{city.cityName}</p>
                         <p className="text-caption text-muted-foreground/60 mt-0.5">
-                          {city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')} · {city.totalVisits} {lang === 'zh' ? '次访问' : (city.totalVisits === 1 ? 'visit' : 'visits')}
+                          {city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
                         </p>
                         {/* Category mix — small coloured dots, one per place kind */}
                         <div className="flex items-center gap-1 mt-1.5">
