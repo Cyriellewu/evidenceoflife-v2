@@ -183,6 +183,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const [inlineInsertText, setInlineInsertText] = useState('');
   const [inlineInsertSubmitting, setInlineInsertSubmitting] = useState(false);
   const inlineInsertRef = useRef<HTMLInputElement>(null);
+  // Photos attached to the inline "Fill in" composer: data URLs, same shape as the main composer's selectedPhotos.
+  const [inlineInsertPhotos, setInlineInsertPhotos] = useState<string[]>([]);
+  const inlineInsertFileRef = useRef<HTMLInputElement>(null);
   const [reminderConfig, setReminderConfig] = useState<{ enabled: boolean; intervalDays: number }>({ enabled: false, intervalDays: 30 });
   const { addReminder } = useReminders();
 
@@ -715,13 +718,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
   // Inline timeline insertion handler
   const handleInlineInsert = useCallback(async (timeStr: string) => {
-    if (inlineInsertSubmitting || !inlineInsertText.trim()) return;
+    if (inlineInsertSubmitting || (!inlineInsertText.trim() && inlineInsertPhotos.length === 0)) return;
     setInlineInsertSubmitting(true);
     try {
       // If no emoji provided, classify mood from text
       const insertText = inlineInsertText.trim();
       const moodEmoji = insertText ? classifyMood(insertText).emoji : null;
-      const result = await onAddMoment({ text: insertText, photos: [], emoji: moodEmoji || undefined });
+      const result = await onAddMoment({ text: insertText, photos: inlineInsertPhotos, emoji: moodEmoji || undefined });
       if (result && result.id && onEditMoment) {
         const dateStr = format(selectedDate, 'yyyy-MM-dd');
         const startISO = new Date(`${dateStr}T${timeStr}:00`).toISOString();
@@ -732,11 +735,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         } as Partial<Moment>));
       }
       setInlineInsertText('');
+      setInlineInsertPhotos([]);
       setInlineInsertTime(null);
     } finally {
       setInlineInsertSubmitting(false);
     }
-  }, [inlineInsertSubmitting, inlineInsertText, onAddMoment, onEditMoment, selectedDate]);
+  }, [inlineInsertSubmitting, inlineInsertText, inlineInsertPhotos, onAddMoment, onEditMoment, selectedDate]);
 
   const handleSend = useCallback(async () => {
     if (isSubmitting || (!text.trim() && !selectedLocation && !selectedEmoji && selectedPhotos.length === 0 && selectedLinks.length === 0 && selectedTags.length === 0)) return;
@@ -925,6 +929,41 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       e.preventDefault();
       void addLinkPreview(pastedUrl);
     }
+  };
+
+  const addInlineInsertFiles = (files: File[]) => {
+    const validFiles = files.filter(f => validatePhotoFile(f));
+    if (!validFiles.length || !canAddMorePhotos(inlineInsertPhotos.length, validFiles.length)) return;
+    validFiles.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const dataUrl = event.target?.result as string;
+        if (dataUrl) setInlineInsertPhotos(prev => [...prev, dataUrl]);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleInlineInsertFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.currentTarget.files || []);
+    e.currentTarget.value = '';
+    addInlineInsertFiles(files);
+  };
+
+  const handleInlineInsertPaste = (e: React.ClipboardEvent) => {
+    const files = Array.from(e.clipboardData?.items || [])
+      .filter(item => item.type.startsWith('image/'))
+      .map(item => item.getAsFile())
+      .filter((f): f is File => !!f);
+    if (!files.length) return;
+    e.preventDefault();
+    addInlineInsertFiles(files);
+  };
+
+  const closeInlineInsert = () => {
+    setInlineInsertTime(null);
+    setInlineInsertText('');
+    setInlineInsertPhotos([]);
   };
 
   const handlePhotoClick = () => {
@@ -1262,7 +1301,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative w-[60%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
+            className="relative w-[55%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
             style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
@@ -1304,16 +1343,16 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
           {/* Right: date on top, Plan/Recap switch below. On phone the date
               sits low and to the right instead of matching the image height. */}
-          <div className="flex min-w-0 flex-1 flex-col items-end justify-end gap-2 md:items-start md:justify-center">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <span className="text-display font-bold tabular-nums">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 md:items-start md:justify-center">
+            <div className="flex min-h-full min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3">
+              <span className="self-start text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {format(today, 'd')}
               </span>
-              <div className="min-w-0 border-l border-border/55 pl-2.5 sm:pl-3">
-                <span className="block truncate text-title2 font-normal text-primary">
+              <div className="min-w-0 max-w-full self-end text-right sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
+                <span className="block truncate text-title2 font-normal italic text-primary">
                   {formatDate(today, 'MMMM')}
                 </span>
-                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-subhead text-muted-foreground/80">
+                <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
                   <span className="min-w-0 truncate sm:hidden">{formatDate(today, 'EEE')}</span>
                   <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, 'EEEE')}</span>
                   <span className="text-muted-foreground/55">·</span>
@@ -1826,7 +1865,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                    </p>
                  </div>
                )}
-                  <div className="mt-3" />
 
             {/* Life Stream: flowing vertical line with dots, threads, phase labels */}
             {(() => {
@@ -1921,7 +1959,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               let lastPhase = '';
 
               return (
-                <div data-testid="recap-stream" className="relative min-w-0 w-full max-w-full overflow-hidden px-0 before:pointer-events-none before:absolute before:bottom-1 before:left-[40px] before:top-11 before:w-px before:bg-border/70 before:content-[''] sm:px-2 sm:before:left-[calc(0.5rem+3.5rem+0.625rem)]">
+                <div data-testid="recap-stream" className="relative min-w-0 w-full max-w-full overflow-hidden px-0 before:pointer-events-none before:absolute before:bottom-1 before:left-[40px] before:top-8 before:w-px before:bg-border/70 before:content-[''] sm:px-2 sm:before:left-[calc(0.5rem+3.5rem+0.625rem)]">
                   {threads.map((thread, gi) => {
                     const isThread = thread.tag && thread.items.length > 1;
                     const firstHour = thread.startTime.getHours();
@@ -1960,21 +1998,42 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
                               </div>
                               <div className="flex-1 pl-2 pr-1 py-2">
+                                <input ref={inlineInsertFileRef} type="file" accept="image/*" multiple data-testid="inline-insert-file" onChange={handleInlineInsertFileChange} className="hidden" />
                                 <Composer
                                 value={inlineInsertText}
                                 onChange={setInlineInsertText}
                                 onSubmit={() => handleInlineInsert(midpointStr)}
-                                canSubmit={!!inlineInsertText.trim()}
+                                canSubmit={!!inlineInsertText.trim() || inlineInsertPhotos.length > 0}
                                 loading={inlineInsertSubmitting}
                                 autoFocus
+                                onPaste={handleInlineInsertPaste}
                                 placeholder={t('capture.placeholderThen')}
                                 sendLabel={lang === 'zh' ? '记录' : 'Log'}
                                 maxRows={{ phone: 6, desktop: 8 }}
-                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setInlineInsertTime(null); setInlineInsertText(''); } }}
+                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeInlineInsert(); } }}
+                                attachments={inlineInsertPhotos.length > 0 ? (
+                                  <SortablePhotoStrip
+                                    photos={inlineInsertPhotos}
+                                    onReorder={setInlineInsertPhotos}
+                                    onRemove={(index) => setInlineInsertPhotos(prev => prev.filter((_, i) => i !== index))}
+                                    className="px-2.5 pt-2.5"
+                                  />
+                                ) : undefined}
                                 trailing={
-                                  <ComposerIconButton onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'}>
-                                    <X size={18} />
-                                  </ComposerIconButton>
+                                  <>
+                                    <ComposerIconButton
+                                      testId="inline-insert-photo"
+                                      onClick={() => inlineInsertFileRef.current?.click()}
+                                      active={inlineInsertPhotos.length > 0}
+                                      ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'}
+                                      className="h-11 w-11"
+                                    >
+                                      <Camera size={18} />
+                                    </ComposerIconButton>
+                                    <ComposerIconButton onClick={closeInlineInsert} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'} className="h-11 w-11">
+                                      <X size={18} />
+                                    </ComposerIconButton>
+                                  </>
                                 }
                               />
                               </div>
@@ -1985,7 +2044,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               <div className="w-[12px] flex-shrink-0 sm:w-5" />
                               <div className="flex-1 pl-2 pr-1">
                                 <button
-                                  onClick={() => { setInlineInsertTime(midpointStr); setInlineInsertText(''); }}
+                                  onClick={() => { setInlineInsertTime(midpointStr); setInlineInsertText(''); setInlineInsertPhotos([]); }}
                                   className="w-full py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 transition-opacity duration-200"
                                 >
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
@@ -2008,7 +2067,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
                         {/* Phase label — TimelineView section header style */}
                         {showPhase && (
-                          <div className="relative z-10 flex items-center gap-2 bg-background pb-2 pl-1 pr-2 pt-4 sm:pl-[5.375rem] sm:pr-3">
+                          <div className={cn('relative z-10 flex items-center gap-2 pb-2 pl-[3.125rem] pr-2 sm:pl-[5.375rem] sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
                             <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-footnote leading-none">
                               {phaseIcon}
                             </span>

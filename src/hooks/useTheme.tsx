@@ -12,22 +12,33 @@ function resolveEffective(mode: ThemeMode): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-function applyTheme(effective: 'light' | 'dark') {
+/**
+ * Always sets exactly one of `.dark` / `.light` on <html>. The `.light` class is
+ * what makes the `@media (prefers-color-scheme: dark)` blocks in the CSS back
+ * off (`:root:not(.light)`), and `color-scheme` keeps native controls, scrollbars
+ * and the canvas in step with the chosen theme instead of the OS.
+ */
+export function applyTheme(effective: 'light' | 'dark') {
   const root = document.documentElement;
-  if (effective === 'dark') root.classList.add('dark');
-  else root.classList.remove('dark');
+  root.classList.toggle('dark', effective === 'dark');
+  root.classList.toggle('light', effective === 'light');
+  root.style.colorScheme = effective;
 }
 
 interface ThemeContextType {
   mode: ThemeMode;
   effective: 'light' | 'dark';
+  /** Persists the choice. */
   setMode: (mode: ThemeMode) => void;
+  /** Live-previews a mode without saving it; pass null to drop the preview. */
+  previewMode: (mode: ThemeMode | null) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
   mode: DEFAULT_MODE,
   effective: 'light',
   setMode: () => {},
+  previewMode: () => {},
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -38,16 +49,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch { /* ignore */ }
     return DEFAULT_MODE;
   });
-  const [effective, setEffective] = useState<'light' | 'dark'>(() => resolveEffective(mode));
+  const [preview, setPreview] = useState<ThemeMode | null>(null);
+  const active = preview ?? mode;
+  const [effective, setEffective] = useState<'light' | 'dark'>(() => resolveEffective(active));
 
   useLayoutEffect(() => {
-    const next = resolveEffective(mode);
+    const next = resolveEffective(active);
     setEffective(next);
     applyTheme(next);
-  }, [mode]);
+  }, [active]);
 
   useEffect(() => {
-    if (mode !== 'system' || typeof window === 'undefined' || !window.matchMedia) return;
+    if (active !== 'system' || typeof window === 'undefined' || !window.matchMedia) return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => {
       const next = mq.matches ? 'dark' : 'light';
@@ -56,14 +69,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, [mode]);
+  }, [active]);
 
   const setMode = useCallback((next: ThemeMode) => {
     setModeState(next);
     try { localStorage.setItem(STORAGE_KEY, next); } catch { /* ignore */ }
   }, []);
 
-  const value = useMemo(() => ({ mode, effective, setMode }), [mode, effective, setMode]);
+  const previewMode = useCallback((next: ThemeMode | null) => setPreview(next), []);
+
+  const value = useMemo(() => ({ mode, effective, setMode, previewMode }), [mode, effective, setMode, previewMode]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

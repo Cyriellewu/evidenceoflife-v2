@@ -18,6 +18,12 @@ type TaskMovedDetail = { taskId: string; oldDate: string; newDate: string };
 
 const SWIPE_THRESHOLD = 40;
 
+/** Horizontal swipe → week direction; ignores short or mostly-vertical drags. */
+export function weekSwipeDirection(dx: number, dy: number, threshold = 40): 'next' | 'prev' | null {
+  if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.2) return null;
+  return dx < 0 ? 'next' : 'prev';
+}
+
 export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskMove }: WeekDateBarProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
@@ -112,11 +118,24 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
     }, 160);
 
     if (Math.abs(accumRef.current) >= SWIPE_THRESHOLD) {
-      if (accumRef.current > 0) {
-        navigate('next');
-      }
+      navigate(accumRef.current > 0 ? 'next' : 'prev');
       accumRef.current = 0;
     }
+  }, [navigate]);
+
+  // Phone: swipe the strip left/right to change week (the arrows are desktop-only).
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStartRef.current = t ? { x: t.clientX, y: t.clientY } : null;
+  }, []);
+  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const t = e.changedTouches[0];
+    if (!start || !t) return;
+    const dir = weekSwipeDirection(t.clientX - start.x, t.clientY - start.y);
+    if (dir) navigate(dir);
   }, [navigate]);
 
   const animClass =
@@ -131,7 +150,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
       <button
         type="button"
         onClick={() => navigate('prev')}
-        className="flex h-3 w-3 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
+        className="hidden h-3 w-3 flex-shrink-0 items-center justify-center rounded-full sm:flex text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
         aria-label="Previous week"
       >
         <ChevronLeft size={15} />
@@ -145,6 +164,9 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
           touchAction: 'pan-y',
         }}
         onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        data-testid="week-date-strip"
       >
         <div
           key={format(weekDays[0], 'yyyy-MM-dd')}
@@ -280,7 +302,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
       <button
         type="button"
         onClick={() => navigate('next')}
-        className="flex h-3 w-3 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
+        className="hidden h-3 w-3 flex-shrink-0 items-center justify-center rounded-full sm:flex text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
         aria-label="Next week"
       >
         <ChevronRight size={15} />
