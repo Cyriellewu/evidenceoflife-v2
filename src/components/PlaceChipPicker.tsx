@@ -104,6 +104,8 @@ export function PlaceChipPicker({
         align="start"
         collisionPadding={16}
         data-testid={testId}
+        // Portaled outside the editor: a tap here must not count as click-outside (which saves and closes it).
+        data-edit-popover="true"
         // Portaled content still bubbles to the card, which starts editing on tap.
         onClick={(e) => e.stopPropagation()}
         className="w-[min(20rem,calc(100vw-2rem))] p-0"

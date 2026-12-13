@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
+vi.mock('@/components/LocationMapPicker', () => ({ LocationMapPicker: () => null }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/lib/geolocation', () => ({
   classifyGeoError: () => 'unknown',
@@ -47,6 +48,13 @@ beforeEach(() => {
   reversePlace.mockReset().mockResolvedValue({ name: '12 Main St', lat: home.lat, lng: home.lng, category: 'other' });
 });
 afterEach(() => sessionStorage.clear());
+
+describe('LocationPopover choose on map', () => {
+  it('offers a Choose on map row', () => {
+    setup();
+    expect(screen.getByTestId('place-choose-on-map').textContent).toContain('Choose on map');
+  });
+});
 
 describe('LocationPopover typed-name safety', () => {
   it('lists real results first and the typed-name row last, labelled as secondary', async () => {
@@ -113,15 +121,17 @@ describe('LocationPopover typed-name safety', () => {
     expect(addr.textContent).toBe('Current address: 12 Main St');
   });
 
-  it('never saves a placeholder name: a nameless result asks for a typed name', async () => {
+  it('never saves a placeholder name: a nameless result is saved under its coordinates', async () => {
     nearbyRecommendations.mockResolvedValue([{ name: 'Current location', lat: home.lat, lng: home.lng, category: 'other' }]);
     sessionStorage.clear();
     writeCachedGeoCoords(home);
     const onSelect = vi.fn();
     render(<LocationPopover presentation="sheet" onSelect={onSelect} onClose={vi.fn()} />);
     fireEvent.click(await screen.findByText('Current location'));
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    const saved = onSelect.mock.calls[0][0];
+    expect(saved.name).not.toMatch(/current location/i);
+    expect(saved.name).toBeTruthy();
   });
 
   it('uses the city when the result has no real name', async () => {

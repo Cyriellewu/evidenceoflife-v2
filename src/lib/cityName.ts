@@ -94,8 +94,17 @@ async function fetchJson(url: string, ms: number): Promise<unknown> {
   }
 }
 
+/**
+ * Photon /reverse only accepts lang = default|en|de|fr; anything else (zh!)
+ * is HTTP 400, which used to fail every Chinese lookup.
+ */
+export function photonLang(lang: string): 'en' | 'de' | 'fr' | 'default' {
+  const l = lang.toLowerCase().split(/[-_]/)[0];
+  return l === 'en' || l === 'de' || l === 'fr' ? l : 'default';
+}
+
 async function photonCity(lat: number, lng: number, lang: string): Promise<string> {
-  const params = new URLSearchParams({ lat: String(lat), lon: String(lng), lang: lang.startsWith('zh') ? 'zh' : 'en' });
+  const params = new URLSearchParams({ lat: String(lat), lon: String(lng), lang: photonLang(lang) });
   const json = (await fetchJson(`https://photon.komoot.io/reverse?${params.toString()}`, 6_000)) as {
     features?: Array<{ properties?: PhotonCityProps }>;
   };
