@@ -90,9 +90,21 @@ export function SlidingSegmented<T extends string>({
       if (drag.current?.active) return;
       if (progress != null) place(progress, false);
       else if (selectedIndex >= 0) place(selectedIndex, true);
+      // Bring the selected option into view horizontally inside the track only.
+      // scrollIntoView also scrolls every ancestor, including the document, so a
+      // switcher in a sticky/hiding bar used to push the whole page down.
       const sel = buttonRefs.current[selectedIndex];
-      if (sel && typeof sel.scrollIntoView === 'function' && rootRef.current && rootRef.current.scrollWidth > rootRef.current.clientWidth + 1) {
-        sel.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      const root = rootRef.current;
+      if (sel && root && root.scrollWidth > root.clientWidth + 1) {
+        const left = sel.offsetLeft;
+        const right = left + sel.offsetWidth;
+        let target: number | null = null;
+        if (left < root.scrollLeft) target = left;
+        else if (right > root.scrollLeft + root.clientWidth) target = right - root.clientWidth;
+        if (target != null) {
+          if (typeof root.scrollTo === 'function') root.scrollTo({ left: target, behavior: reducedMotion() ? 'auto' : 'smooth' });
+          else root.scrollLeft = target;
+        }
       }
     };
     apply();

@@ -227,8 +227,9 @@ test('Profile has no empty top bar strip above its content', async ({ page }) =>
   await expect(page.getByText('Recent', { exact: true }).first()).toBeVisible();
   // The bar has nothing to show on Profile, so it is not rendered at all.
   await expect(page.getByTestId('mobile-top-bar')).toHaveCount(0);
-  // Other tabs still get it.
-  await goViaDrawer(page, 'Map');
+  // Tabs with something in the bar still get it. (Map's world view has an empty
+  // bar, which now collapses to zero height; see demo-map-city.spec.ts.)
+  await goViaDrawer(page, 'Calendar');
   await expect(page.getByTestId('mobile-top-bar')).toBeVisible();
 });
 

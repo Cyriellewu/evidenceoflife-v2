@@ -79,3 +79,36 @@ describe('shared glass segmented control', () => {
     expect(onChange).toHaveBeenCalledWith('links');
   });
 });
+
+describe('SlidingSegmented overflow scroll stays inside the track', () => {
+  it('scrolls only the track horizontally and never calls scrollIntoView (which also scrolled the page)', () => {
+    const intoView = vi.fn();
+    const origIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = intoView;
+    // Buttons at 0, 60, 120 (60px wide each) in a 100px-wide track that is 180px long.
+    Object.defineProperty(HTMLElement.prototype, 'offsetLeft', {
+      configurable: true,
+      get(this: HTMLElement) { return Number(this.dataset.idx ?? 0) * 60; },
+    });
+    const scrollTo = vi.fn();
+    const origScrollTo = HTMLElement.prototype.scrollTo;
+    HTMLElement.prototype.scrollTo = scrollTo as unknown as typeof HTMLElement.prototype.scrollTo;
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get() { return 180; } });
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return 100; } });
+    try {
+      const opts = ['a', 'b', 'c'].map(v => ({ value: v, label: v.toUpperCase(), onSelect: () => {} }));
+      const { rerender } = render(<SlidingSegmented ariaLabel="x" value="a" options={opts} />);
+      screen.getAllByRole('tab').forEach((b, i) => { (b as HTMLElement).dataset.idx = String(i); });
+      rerender(<SlidingSegmented ariaLabel="x" value="c" options={opts} />);
+      expect(intoView).not.toHaveBeenCalled();
+      // "C" spans 120..180, so the track scrolls to 180 - 100 = 80.
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 80 }));
+      expect(scrollTo.mock.calls.every(([arg]) => !('top' in (arg as object)))).toBe(true);
+    } finally {
+      Element.prototype.scrollIntoView = origIntoView;
+      HTMLElement.prototype.scrollTo = origScrollTo;
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollWidth;
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+    }
+  });
+});
