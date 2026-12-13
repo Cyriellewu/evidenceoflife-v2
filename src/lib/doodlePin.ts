@@ -26,19 +26,24 @@ export interface DoodlePinOptions {
   variant?: number;
   /** Selected pins draw a soft ring under the tip. */
   selected?: boolean;
+  /** Solid fill with a thin outline (globe pins); default is the soft wash. */
+  outline?: string;
 }
 
 export function doodlePinSize(width = 22): { width: number; height: number } {
   return { width, height: Math.round((width * DOODLE_PIN_VIEWBOX.h) / DOODLE_PIN_VIEWBOX.w) };
 }
 
-export function doodlePinSvg({ color, width = 22, variant = 0, selected = false }: DoodlePinOptions): string {
+export function doodlePinSvg({ color, width = 22, variant = 0, selected = false, outline }: DoodlePinOptions): string {
   const { height } = doodlePinSize(width);
   const p = DOODLE_PIN_PATHS[((variant % DOODLE_PIN_PATHS.length) + DOODLE_PIN_PATHS.length) % DOODLE_PIN_PATHS.length];
   const ring = selected ? `<ellipse cx="12" cy="28.4" rx="7.5" ry="1.8" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" data-doodle-pin="true" width="${width}" height="${height}" viewBox="0 0 ${DOODLE_PIN_VIEWBOX.w} ${DOODLE_PIN_VIEWBOX.h}" fill="none" style="overflow:visible">`
-    + `<path d="${p.body}" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`
-    + `<path d="${p.eye}" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
+    + (outline
+      ? `<path d="${p.body}" fill="${color}" stroke="${outline}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" data-pin-outline="true"/>`
+        + `<path d="${p.body}" fill="${color}" stroke="${color}" stroke-width="1" stroke-linejoin="round"/>`
+      : `<path d="${p.body}" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`)
+    + `<path d="${p.eye}" stroke="${outline ? outline : color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
     + ring
     + `</svg>`;
 }

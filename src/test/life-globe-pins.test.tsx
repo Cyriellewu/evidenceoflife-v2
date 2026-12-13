@@ -69,7 +69,9 @@ describe('Life globe marks', () => {
     const pin = layers.find((l) => l.id === 'life-clusters-dot')!;
     expect(pin.type).toBe('symbol');
     expect((pin.layout as Record<string, unknown>)['icon-image']).toBe('life-doodle-pin');
-    expect(layers.some((l) => l.type === 'circle')).toBe(false);
+    // Only the invisible tap-target circle exists; no visible dots.
+    expect(layers.filter((l) => l.type === 'circle').every((l) => (l.paint as Record<string, unknown>)['circle-opacity'] === 0)).toBe(true);
+    expect(layers.find((l) => l.id === 'life-clusters-hit')).toBeTruthy();
     expect(images).toContain('life-doodle-pin');
     const click = handlers.find((h) => h.type === 'click' && h.layer === 'life-clusters-dot')!;
     click.fn({ features: [{ properties: { index: 0 } }] });
@@ -80,9 +82,36 @@ describe('Life globe marks', () => {
 describe('globe pin size', () => {
   it('keeps globe pins small (owner: stamps on the globe too big)', async () => {
     const { globePinScale } = await import('@/components/views/LifeGlobe');
-    expect(globePinScale(false, 0)).toBeCloseTo(0.6);
-    expect(globePinScale(true, 1)).toBeCloseTo(0.85);
-    expect(globePinScale(true, 5)).toBeLessThanOrEqual(0.85);
-    expect(globePinScale(false, 1)).toBeLessThan(0.8);
+    expect(globePinScale(false, 0)).toBeCloseTo(0.42);
+    expect(globePinScale(true, 1)).toBeCloseTo(0.6);
+    expect(globePinScale(true, 5)).toBeLessThanOrEqual(0.6);
+    expect(globePinScale(false, 1)).toBeLessThan(0.55);
+  });
+});
+
+describe('globe pin colour', () => {
+  it('uses the --globe-pin token (not the accent) with a thin outline', async () => {
+    document.documentElement.style.setProperty('--globe-pin', '40 90% 58%');
+    document.documentElement.style.setProperty('--background', '0 0% 0%');
+    const { globePinColors } = await import('@/components/views/LifeGlobe');
+    expect(globePinColors()).toEqual({ fill: 'hsl(40, 90%, 58%)', outline: 'hsl(0, 0%, 0%)' });
+    const { doodlePinSvg } = await import('@/lib/doodlePin');
+    const svg = doodlePinSvg({ color: 'hsl(40, 90%, 58%)', outline: 'hsl(0, 0%, 0%)' });
+    expect(svg).toContain('data-pin-outline');
+    expect(svg).not.toContain('fill-opacity');
+  });
+  it('defines the token in light and dark themes', async () => {
+    const css = (await import('node:fs')).readFileSync('src/index.css', 'utf8');
+    expect(css.match(/--globe-pin:/g)?.length).toBe(3);
+  });
+});
+
+describe('globe map options', () => {
+  it('uses compact attribution and no MapLibre logo', async () => {
+    const { GLOBE_ATTRIBUTION } = await import('@/lib/mapBasemap');
+    expect(GLOBE_ATTRIBUTION.compact).toBe(true);
+    const src = (await import('node:fs')).readFileSync('src/components/views/LifeGlobe.tsx', 'utf8');
+    expect(src).toContain('attributionControl: { ...GLOBE_ATTRIBUTION }');
+    expect(src).toContain('maplibreLogo: false');
   });
 });
