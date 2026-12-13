@@ -17,3 +17,19 @@ test('mobile drawer shows hand-drawn doodle nav icons', async ({ page }) => {
   await page.waitForTimeout(800);
   await page.screenshot({ path: process.env.NAV_SHOT ?? 'test-results/nav-drawer.png' });
 });
+
+test('drawer labels use the handwritten brand font', async ({ page }) => {
+  await page.goto('/demo-app');
+  await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  const btn = page.getByRole('button', { name: 'Open menu' });
+  await btn.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  const labels = dialog.getByTestId('nav-label');
+  await expect(labels.first()).toBeVisible();
+  const families = await labels.evaluateAll(els => els.map(el => getComputedStyle(el).fontFamily));
+  expect(families.length).toBeGreaterThanOrEqual(7);
+  for (const f of families) expect(f).toContain('Nanum Pen Script');
+  const brand = await dialog.getByTestId('drawer-wordmark').evaluate(el => getComputedStyle(el).fontFamily);
+  expect(families[0]).toBe(brand);
+});
