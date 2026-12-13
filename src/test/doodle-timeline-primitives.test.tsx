@@ -46,3 +46,15 @@ describe('DoodleNowLine', () => {
     expect(path.getAttribute('stroke')).toBe('hsl(var(--destructive))');
   });
 });
+
+import { DoodleBlockOutline, DoodleWobbleDefs } from '@/components/DoodleCircle';
+describe('DoodleBlockOutline', () => {
+  it('draws a thin outline that points at the shared wobble filter', () => {
+    render(<><DoodleWobbleDefs /><DoodleBlockOutline color="red" radius={6} /></>);
+    const o = screen.getByTestId('doodle-block-outline');
+    expect(o.getAttribute('style')).toContain(`url(#doodle-block-wobble)`);
+    expect(o.style.pointerEvents || o.className).toBeTruthy();
+    expect(o.getAttribute('aria-hidden')).toBe('true');
+    expect(document.getElementById('doodle-block-wobble')?.querySelector('feDisplacementMap')).toBeTruthy();
+  });
+});

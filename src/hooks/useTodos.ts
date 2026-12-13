@@ -30,6 +30,9 @@ export interface Todo {
   due_date: string | null;
   sort_order: number;
   created_at: string;
+  /** Last write to the row. For a completed task it is the best available
+   *  completion time (there is no completed_at column); set locally on tick. */
+  updated_at?: string;
   timer_started_at: string | null;
   timer_ended_at: string | null;
   timer_seconds: number;
@@ -682,30 +685,35 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
   }, [user, targetDate, todos.length, isDemo]);
 
   const updateTodo = useCallback(async (id: string, updates: Partial<Todo>) => {
+    // Local-only: stamp the completion moment so the timeline can place a
+    // completed task that has no plan/timer. Never sent to the database.
+    const localUpdates: Partial<Todo> = updates.is_completed === true
+      ? { ...updates, updated_at: new Date().toISOString() }
+      : updates;
     if (isDemo) {
       setTodos(prev => {
-        const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
+        const next = prev.map(t => t.id === id ? { ...t, ...localUpdates } : t);
         if (updates.date && updates.date !== targetDate) {
           return next.filter(t => t.id !== id);
         }
         return next;
       });
       setPastDayOpenTodos(prev => {
-        const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
+        const next = prev.map(t => t.id === id ? { ...t, ...localUpdates } : t);
         return next.filter(t => !t.is_completed);
       });
       return true;
     }
     // Optimistic update — apply immediately so UI reflects changes without DB round-trip delay
     setTodos(prev => {
-      const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
+      const next = prev.map(t => t.id === id ? { ...t, ...localUpdates } : t);
       if (updates.date && updates.date !== targetDate) {
         return next.filter(t => t.id !== id);
       }
       return next;
     });
     setPastDayOpenTodos(prev => {
-      const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
+      const next = prev.map(t => t.id === id ? { ...t, ...localUpdates } : t);
       return next.filter(t => !t.is_completed);
     });
     // A task placed on the timeline: a patch that sets only the plan range.

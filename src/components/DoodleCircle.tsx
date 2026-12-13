@@ -474,3 +474,44 @@ export function DoodleNowLine({ variant = 0, className, style, color = 'hsl(var(
     </div>
   );
 }
+
+const DOODLE_WOBBLE_FILTER_ID = 'doodle-block-wobble';
+
+/**
+ * Shared SVG filter for hand-drawn outlines: nudges whatever it is applied to by
+ * a pixel or two, so edges look pencilled while the fill stays solid. Render once
+ * per surface; `DoodleBlockOutline` references it by id.
+ */
+export function DoodleWobbleDefs() {
+  return (
+    <svg width="0" height="0" aria-hidden className="absolute pointer-events-none" data-testid="doodle-wobble-defs">
+      <defs>
+        <filter id={DOODLE_WOBBLE_FILTER_ID} x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="1" seed="7" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+    </svg>
+  );
+}
+
+/**
+ * A thin, slightly wobbly outline laid over a block (absolutely positioned to its
+ * parent, pointer-transparent). Purely decorative: the block keeps its own solid
+ * fill. Pass the stroke colour so it follows the block's task colour.
+ */
+export function DoodleBlockOutline({ color, radius = 8, className }: { color: string; radius?: number; className?: string }) {
+  return (
+    <div
+      data-testid="doodle-block-outline"
+      aria-hidden
+      className={cn('pointer-events-none absolute inset-0', className)}
+      style={{
+        border: `1.5px solid ${color}`,
+        borderRadius: `${radius}px`,
+        filter: `url(#${DOODLE_WOBBLE_FILTER_ID})`,
+        boxSizing: 'border-box',
+      }}
+    />
+  );
+}
