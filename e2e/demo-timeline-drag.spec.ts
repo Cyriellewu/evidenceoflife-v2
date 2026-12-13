@@ -78,3 +78,9 @@ test.describe('plan timeline drag', () => {
     expect(scrollAfter).not.toBe(scrollBefore);
   });
 });
+
+test('timeline blocks carry a hand-drawn outline over their solid fill', async ({ page }) => {
+  const block = await open(page);
+  await expect(block.getByTestId('doodle-block-outline').first()).toBeAttached();
+  await expect(page.getByTestId('doodle-wobble-defs')).toBeAttached();
+});

@@ -431,6 +431,50 @@ function buildRawBlocks(
       });
     });
 
+  // Completed todos with NO block above: never planned/timed (just ticked off),
+  // or carried over — plan/timer stamped on an earlier day, then completed here
+  // (date moved to this day). The passes above only paint a completed task when
+  // its plan/timer anchor lands on this day, so these vanished from the
+  // timeline. Show a short "done" block at the completion time (the row's
+  // updated_at; there is no completed_at column), else at its time segment.
+  if (dayKey) {
+    const SEGMENT_START_MIN: Record<Todo['time_segment'], number> = {
+      morning: 9 * 60,
+      afternoon: 14 * 60,
+      evening: 19 * 60,
+      anytime: 12 * 60,
+    };
+    const done = new Set(blocks.map(b => (b.id.startsWith('plan-') ? b.id.slice(5) : b.id)));
+    todos
+      .filter(t => t.is_completed && !t.parent_due_id && t.date === dayKey && !done.has(t.id))
+      .forEach(t => {
+        let startMin = SEGMENT_START_MIN[t.time_segment] ?? SEGMENT_START_MIN.anytime;
+        if (t.updated_at && isoDayKey(t.updated_at) === dayKey) {
+          const d = parseISO(t.updated_at);
+          startMin = d.getHours() * 60 + d.getMinutes();
+        }
+        startMin = Math.min(startMin, DAY_MIN - 15);
+        const endMin = startMin + 15;
+        blocks.push({
+          id: t.id,
+          title: t.title,
+          startMin,
+          endMin,
+          type: 'plan',
+          source: 'todo',
+          isCompleted: true,
+          tags: t.tags,
+          photos: t.photos,
+          emoji: extractLeadingEmoji(t.title),
+          progress: t.progress,
+          actualStartMin: startMin,
+          actualEndMin: endMin,
+          hasActual: true,
+          sessionGroupKey: `todo-session:${t.id}`,
+        });
+      });
+  }
+
   // Imported events
   (importedEvents || []).forEach(ev => {
     const d = new Date(ev.start_time);

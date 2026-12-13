@@ -85,7 +85,7 @@ import {
 } from './planTimeline/planTimelineLayout';
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME } from './planTimeline/planTimelineConstants';
-import { DoodleNode, DoodleStrikeText, DoodleTick } from '@/components/DoodleCircle';
+import { DoodleBlockOutline, DoodleNode, DoodleStrikeText, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
 
 interface PlanTimelineViewProps {
   todos: Todo[];
@@ -2061,6 +2061,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   : editingGlow || liveGlow || actualShell.shadow,
               }}
             >
+              <DoodleBlockOutline color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.5 : 0.42))} radius={blockRadius} />
               {/* Actual fill overlay */}
               {actualFillPct > 0 && !block.isCompleted && (
                 <div
@@ -2875,6 +2876,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         handlePointerUp(e.clientX, e.clientY);
       }}
     >
+      <DoodleWobbleDefs />
       {/* Timeline area. The maxHeight used to be a flat 600px which, on
           common laptop windows (~800px tall), often cut tasks off mid-block
           even though there was empty space below. Switching to a viewport-
