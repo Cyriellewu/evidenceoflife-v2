@@ -170,3 +170,32 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByTestId('today-mode-recap')).toBeVisible();
   });
 });
+
+test.describe('calendar view switcher stays reachable (390x844)', () => {
+  test('Week and Day keep the Day/Week/Month switcher on screen after scrolling the timeline', async ({ page }) => {
+    await openDemo(page);
+    await goViaDrawer(page, 'Calendar');
+
+    const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+    const bar = page.getByTestId('mobile-top-bar');
+    const expectSwitcherOnScreen = async () => {
+      await expect(tab('Month')).toBeVisible();
+      const box = await tab('Month').boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect((await bar.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+      // The document itself must never scroll; that is what hid the bar.
+      expect(await page.evaluate(() => document.scrollingElement?.scrollTop ?? 0)).toBe(0);
+    };
+
+    for (const view of ['Week', 'Day']) {
+      await tab(view).click();
+      await page.waitForTimeout(1000); // auto-scroll to current time settles
+      await expectSwitcherOnScreen();
+      await page.mouse.move(200, 500);
+      await page.mouse.wheel(0, 400);
+      await page.mouse.wheel(0, -150);
+      await expectSwitcherOnScreen();
+    }
+  });
+});

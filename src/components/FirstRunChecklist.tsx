@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, ChevronDown, Circle, X } from 'lucide-react';
-import { DoodleCheck } from '@/components/DoodleCircle';
+import { ArrowRight, CheckCircle2, ChevronDown, X } from 'lucide-react';
+import { DoodleCheckbox } from '@/components/DoodleCircle';
 import { cn } from '@/lib/utils';
 import type { FirstRunSteps } from '@/lib/firstRun';
 
@@ -101,11 +101,7 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
         {rows.map(row => {
           const content = (
             <>
-              {row.done ? (
-                <DoodleCheck className="h-3.5 w-3.5" animate={false} />
-              ) : (
-                <Circle size={14} strokeWidth={2} className="flex-shrink-0 text-muted-foreground/40" />
-              )}
+              <DoodleCheckbox checked={row.done} size={13} />
               <span
                 className={cn(
                   'min-w-0 flex-1 truncate text-footnote',
