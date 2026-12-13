@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HAPTICS_KEY, __resetHapticsForTests, swipeHaptic } from '@/lib/haptics';
+import { HAPTICS_KEY, __resetHapticsForTests, swipeHaptic, warmUpHaptics } from '@/lib/haptics';
 
 function setReducedMotion(on: boolean) {
   window.matchMedia = vi.fn().mockImplementation((q: string) => ({
@@ -51,10 +51,28 @@ describe('swipeHaptic', () => {
     expect(document.querySelector('input[switch]')).toBeNull();
   });
 
-  it('does nothing under prefers-reduced-motion', () => {
+  it('is not gated on prefers-reduced-motion (that is about animation, not haptics)', () => {
     setReducedMotion(true);
     swipeHaptic();
-    expect(clickSpy).not.toHaveBeenCalled();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the switch as a real on-screen control (not display:none, not off-screen)', () => {
+    swipeHaptic();
+    const label = document.querySelector('input[switch]')!.closest('label') as HTMLLabelElement;
+    expect(label.style.display).not.toBe('none');
+    expect(label.style.left).not.toBe('-9999px');
+    expect(label.style.width).toBe('44px');
+    expect(label.isConnected).toBe(true);
+  });
+
+  it('warmUpHaptics builds the switch before the first swipe and skips it when vibrate exists', () => {
+    warmUpHaptics();
+    expect(document.querySelectorAll('input[switch]')).toHaveLength(1);
+    __resetHapticsForTests();
+    Object.defineProperty(navigator, 'vibrate', { value: vi.fn(), configurable: true, writable: true });
+    warmUpHaptics();
+    expect(document.querySelector('input[switch]')).toBeNull();
   });
 
   it('never throws', () => {
