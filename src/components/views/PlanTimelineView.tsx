@@ -86,7 +86,7 @@ import {
 } from './planTimeline/planTimelineLayout';
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME } from './planTimeline/planTimelineConstants';
-import { DoodleBlockOutline, DoodleNode, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleBlockOutline, DoodleHatchOverlay, DoodleNode, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
 
 interface PlanTimelineViewProps {
   todos: Todo[];
@@ -1692,6 +1692,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               boxShadow: eventShell.shadow,
             }}
           >
+          {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={blockRadius} />}
           {isInProgress && <div className="absolute top-0 left-0 right-0 pointer-events-none transition-all duration-1000" style={{ height: `${fillPct}%`, backgroundColor: tintedCard(isDarkMode ? 0.1 : 0.075), borderRadius: `${blockRadius}px ${blockRadius}px 0 0` }} />}
           {compactSessionLayout ? (
             <div className="absolute inset-0 z-10 flex items-center px-3">
@@ -1998,6 +1999,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     : {}),
                 }}
               >
+                {isCompletedPlanOnly && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={blockRadius} />}
                 {!isCompletedPlanOnly && (
                   // SVG dashes (not CSS `dashed`) so the dash is long and the gaps
                   // open — a 1px CSS dash read as a dense dotted line. The stroke is
@@ -2063,6 +2065,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               }}
             >
               <DoodleBlockOutline color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.5 : 0.42))} radius={blockRadius} />
+              {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={blockRadius} />}
               {/* Actual fill overlay */}
               {actualFillPct > 0 && !block.isCompleted && (
                 <div
