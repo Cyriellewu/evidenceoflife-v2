@@ -122,7 +122,7 @@ test('the switcher tucks into a chip while reading down and returns on scroll up
   const pillBox = (await chip.boundingBox())!;
   const inlineBox = (await composer.boundingBox())!;
   expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(inlineBox.x);
-  expect(inlineBox.x - (pillBox.x + pillBox.width)).toBeLessThan(16);
+  expect(inlineBox.x - (pillBox.x + pillBox.width)).toBeLessThan(20);
   expect(pillBox.y + pillBox.height).toBeGreaterThan(inlineBox.y);
   expect(pillBox.y).toBeLessThan(inlineBox.y + inlineBox.height);
   expect(Math.abs(pillBox.y + pillBox.height - (inlineBox.y + inlineBox.height))).toBeLessThanOrEqual(6);

@@ -34,6 +34,7 @@ export function SlidingSegmented<T extends string>({
   value,
   ariaLabel,
   className,
+  thumbClassName,
   buttonClassName,
   pad = 2,
   progress = null,
@@ -42,6 +43,8 @@ export function SlidingSegmented<T extends string>({
   value: T;
   ariaLabel: string;
   className?: string;
+  /** Overrides the selected-segment thumb's default tint (e.g. a brighter glass). */
+  thumbClassName?: string;
   buttonClassName?: string;
   /** Inner padding in px around the options; the thumb is inset by the same amount. */
   pad?: number;
@@ -173,7 +176,7 @@ export function SlidingSegmented<T extends string>({
         ref={thumbRef}
         aria-hidden
         data-testid="sliding-thumb"
-        className="pointer-events-none absolute left-0 rounded-full bg-foreground/10 shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] ring-1 ring-inset ring-foreground/10"
+        className={cn('pointer-events-none absolute left-0 rounded-full', thumbClassName ?? 'bg-foreground/10 shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] ring-1 ring-inset ring-foreground/10')}
         style={{ top: pad, bottom: pad, width: 0, opacity: measured ? 1 : 0 }}
       />
       {options.map((option, i) => {

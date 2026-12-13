@@ -3,6 +3,13 @@
 
 /** Scroll distance (px) in one direction before the state flips; avoids jitter. */
 export const SCROLL_DIRECTION_THRESHOLD = 8;
+/**
+ * Upward scroll (px, cumulative) needed to bring the dock back. Deliberately
+ * larger than the collapse threshold (hysteresis): lifting a finger, iOS
+ * momentum or a rubber-band bounce produces small upward deltas that must not
+ * pop the tabs back out.
+ */
+export const SCROLL_EXPAND_THRESHOLD = 24;
 
 export type SwitcherState = 'expanded' | 'collapsed';
 
@@ -18,6 +25,6 @@ export function nextSwitcherState(
 ): SwitcherState {
   if (scrollTop <= 0) return 'expanded';
   if (delta >= threshold) return 'collapsed';
-  if (delta <= -threshold) return 'expanded';
+  if (delta <= -Math.max(threshold, SCROLL_EXPAND_THRESHOLD)) return 'expanded';
   return current;
 }

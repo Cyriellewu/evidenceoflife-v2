@@ -29,6 +29,10 @@ export function useScrollDirectionState(enabled: boolean, resetKey: unknown): Sw
       const el = target === document ? document.scrollingElement : (target as Element);
       if (!el || typeof (el as Element).scrollTop !== 'number') return;
       const top = (el as Element).scrollTop;
+      // Rubber-band overscroll (iOS) briefly reports out-of-range offsets whose
+      // bounce-back looks like a scroll in the opposite direction: ignore them.
+      const max = (el as Element).scrollHeight - (el as Element).clientHeight;
+      if (top < 0 || top > max) { lastTop.set(target, Math.min(Math.max(top, 0), Math.max(max, 0))); return; }
       const prev = lastTop.get(target) ?? top;
       lastTop.set(target, top);
       const d = top - prev;

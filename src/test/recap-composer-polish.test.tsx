@@ -78,11 +78,7 @@ describe('Recap composer', () => {
   it('the box is frosted glass, not an opaque surface', () => {
     renderToday();
     const cls = screen.getByTestId('composer-box').className;
-    expect(cls).toContain('glass-thin');
-    // Heavier glass tint + stronger blur and a hairline ring, drawn from the glass tokens.
-    expect(cls).toContain('--glass-thin-bg:var(--glass-base-bg)');
-    expect(cls).toContain('--glass-thin-blur:20px');
-    expect(cls).toContain('ring-1');
+    expect(cls).toContain('glass-capsule'); // shared utility in index.css (see glass-capsule.test.tsx)
   });
 
   it('has a visible + button that opens the menu', async () => {
