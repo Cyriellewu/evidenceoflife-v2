@@ -21,6 +21,9 @@
     --primary: 18 45% 55%;
     --primary-foreground: 36 33% 97%;
 
+    /* Globe pins: warm gold that reads on the blue-green globe (deeper in light mode). */
+    --globe-pin: 38 92% 46%;
+
     /* Soft neutral */
     --secondary: 30 12% 95%;
     --secondary-foreground: 30 8% 24%;
@@ -108,6 +111,8 @@
       --primary: 18 45% 57%;
       --primary-foreground: 0 0% 7%;
 
+      --globe-pin: 40 90% 58%;
+
       --secondary: 0 0% 12%;
       --secondary-foreground: 0 0% 92%;
 
@@ -171,6 +176,8 @@
 
     --primary: 18 45% 57%;
     --primary-foreground: 0 0% 7%;
+
+    --globe-pin: 40 90% 58%;
 
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 92%;

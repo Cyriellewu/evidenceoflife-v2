@@ -58,6 +58,19 @@ export function formatCountryCount(count: number, lang: Lang): string {
   return `${count} ${count === 1 ? 'country' : 'countries'}`;
 }
 
+/** "3 cities" / "3 个城市". */
+export function formatCityCount(count: number, lang: Lang): string {
+  if (isZh(lang)) return `${count} 个城市`;
+  return `${count} ${count === 1 ? 'city' : 'cities'}`;
+}
+
+/** Map header: "5 cities \u00b7 2 countries" (countries omitted when unknown). */
+export function formatCityCountryLine(cities: number, countries: number, lang: Lang): string {
+  const parts = [formatCityCount(cities, lang)];
+  if (countries > 0) parts.push(formatCountryCount(countries, lang));
+  return parts.join(' \u00b7 ');
+}
+
 /**
  * Header line: "42 places · 3 countries · 2024–2026". Parts without data are
  * left out (no countries before any is known, no years without dates).

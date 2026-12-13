@@ -40,6 +40,17 @@ describe('Visited cities list', () => {
     expect(within(beijing).getByText(/China · 1 place/)).toBeTruthy();
   });
 
+  it('shows the header as "N cities · M countries" and separates city groups', async () => {
+    render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
+    await screen.findByRole('button', { name: /^Seattle / });
+    expect(screen.getByText('6 cities \u00b7 4 countries')).toBeTruthy();
+    expect(screen.queryByText(/\d+ places? \u00b7/)).toBeNull();
+    const seps = screen.getAllByTestId('city-group-separator');
+    expect(seps.length).toBeGreaterThanOrEqual(2);
+    expect(seps[0].className).toContain('border-t');
+    expect(seps[0].className).toContain('border-border/40');
+  });
+
   it('gives each city a tile: a landmark where drawn, otherwise an accent monogram', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     const budapest = await screen.findByRole('button', { name: /^Budapest / });
