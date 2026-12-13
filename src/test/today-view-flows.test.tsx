@@ -376,11 +376,11 @@ describe('TodayView recap timeline doodles', () => {
 });
 
 describe('TodayView hero date', () => {
-  it('shows the month name bold, not italic (owner: "December 加粗")', () => {
+  it('shows the month name bold and italic (owner: "December 月份要斜体")', () => {
     renderToday();
     const month = screen.getByTestId('today-month');
     expect(month.className).toContain('font-bold');
-    expect(month.className).not.toContain('italic');
+    expect(month.className).toContain('italic');
     expect(month.className).not.toContain('font-normal');
   });
 });
