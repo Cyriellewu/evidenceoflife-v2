@@ -103,7 +103,11 @@ test.describe('synthetic demo', () => {
 
     await expect(page.getByTestId('recap-phase').first()).toHaveText('Morning');
     await expect(page.getByText('☀', { exact: true }).first()).toBeVisible();
-    expect(await page.getByTestId('recap-phase').first().evaluate((element) => element.getBoundingClientRect().left)).toBeLessThan(55);
+    // The phase label sits just right of the timeline axis — it no longer needs an
+    // opaque backing box to hide the line, so it must not overlap it.
+    const phaseLeft = await page.getByTestId('recap-phase').first().evaluate((element) => element.getBoundingClientRect().left);
+    expect(phaseLeft).toBeGreaterThan(axisX);
+    expect(phaseLeft).toBeLessThan(axisX + 50);
     expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('15px');
     expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontWeight)).toBe('500');
     expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('14px');

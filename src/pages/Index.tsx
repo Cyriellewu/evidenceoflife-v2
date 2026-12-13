@@ -19,6 +19,7 @@ import { useScrollDirectionState } from '@/hooks/useScrollDirectionState';
 import { useTodayPaneSwipe } from '@/hooks/useTodayPaneSwipe';
 import { markPaneDirection } from '@/lib/todayPaneSwipe';
 import { useAuth } from '@/hooks/useAuth';
+import { useTabNavigation } from '@/hooks/useTabNavigation';
 import { dismissFirstRunGuide, getFirstRunFunnelEvents, getFirstRunSteps, isFirstRunAccount, isFirstRunGuideDismissed } from '@/lib/firstRun';
 import { trackEvent, trackOncePerUser } from '@/lib/analytics';
 import { reportClientError } from '@/lib/errorReporting';
@@ -195,6 +196,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       setTodayMode('plan');
     },
   );
+  const mainScrollRef = useRef<HTMLElement>(null);
+  useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo });
   const openDues = useCallback(() => setActiveSheet('dues'), []);
   const librarySwitcher = (
     <SheetSwitcher<'notes' | 'links'>
@@ -639,7 +642,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             }}
           />
         </AppSectionErrorBoundary>
-        <main className="flex-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 md:pb-0 lg:px-4">
+        <main ref={mainScrollRef} className="flex-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 md:pb-0 lg:px-4">
           <AppSectionErrorBoundary label="MainContent">
           {(publicDemo || !landingDemoMode) && (
             <MobileNavChrome

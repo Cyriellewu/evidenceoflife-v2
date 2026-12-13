@@ -1,5 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 
+// The menu button is hidden on phone (edge-swipe opens the drawer); keyboard users can still focus it.
+async function openDrawer(page: import('@playwright/test').Page) {
+  const btn = page.getByRole('button', { name: 'Open menu' });
+  await btn.focus();
+  await page.keyboard.press('Enter');
+}
+
 // Core daily flows on the backend-free /demo-app at a phone viewport (390x844).
 // Selectors are roles and visible text; test ids are only the ones the app
 // already ships (moment-edit-text, composer-below).
@@ -11,7 +18,7 @@ async function openDemo(page: Page) {
 }
 
 async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Upcoming') {
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await openDrawer(page);
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
   await drawer.getByRole('button', { name: new RegExp(`^${name}`) }).click();
@@ -133,5 +140,33 @@ test.describe('demo mobile flows (390x844)', () => {
     await undo.click();
     await expect(page.getByText('Completed "Draft project notes"', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Draft project notes').first()).toBeVisible();
+  });
+  test('Calendar: one view switcher, header fits the phone, Back returns to Day', async ({ page }) => {
+    await openDemo(page);
+    await goViaDrawer(page, 'Calendar');
+
+    // The switcher is the only place that says Day: no "Day >" jump under the heading.
+    await expect(page.getByText('Wednesday, Apr 8')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Day\b/ })).toHaveCount(0);
+    const switcher = page.getByRole('tablist', { name: 'Calendar view' });
+    await expect(switcher.getByRole('tab', { name: 'Month' })).toHaveAttribute('aria-selected', 'true');
+
+    // Nothing in the header runs off the 390px screen.
+    const viewport = page.viewportSize()!;
+    for (const name of ['Set as default view', 'More']) {
+      const box = await page.getByRole('button', { name: new RegExp(name, 'i') }).first().boundingBox();
+      expect(box, name).not.toBeNull();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    // Switching views goes through the switcher only.
+    await switcher.getByRole('tab', { name: 'Week' }).click();
+    await expect(switcher.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
+
+    // Back (the phone's back gesture) returns to the page we came from.
+    await page.goBack();
+    await expect(page.getByTestId('today-mode-recap')).toBeVisible();
   });
 });

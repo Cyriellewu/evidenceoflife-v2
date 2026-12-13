@@ -17,6 +17,7 @@ export function useIsDarkMode(): boolean {
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof document === 'undefined') return false;
     if (document.documentElement.classList.contains('dark')) return true;
+    if (document.documentElement.classList.contains('light')) return false;
     if (typeof window !== 'undefined' && window.matchMedia) {
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
@@ -27,8 +28,8 @@ export function useIsDarkMode(): boolean {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const recompute = () => {
-      const hasClass = document.documentElement.classList.contains('dark');
-      setIsDark(hasClass || mq.matches);
+      const cl = document.documentElement.classList;
+      setIsDark(cl.contains('dark') || (!cl.contains('light') && mq.matches));
     };
     recompute();
     mq.addEventListener('change', recompute);

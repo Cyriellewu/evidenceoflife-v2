@@ -3095,7 +3095,7 @@ export function PlanView({
                   ))}
                 </div>
               ) : (
-                <div className="space-y-5">
+                <div className="space-y-8">
                 {grouped.map((seg) => (
                   <div key={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
