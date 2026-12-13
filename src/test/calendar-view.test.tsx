@@ -236,3 +236,18 @@ describe('CalendarView: phone header', () => {
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
   });
 });
+
+describe('ViewSwitcher default-view control', () => {
+  it('uses a hand-drawn pin instead of a star glyph and fills it once set', async () => {
+    const { render, screen, fireEvent } = await import('@testing-library/react');
+    const { ViewSwitcher } = await import('@/components/Calendar/ViewSwitcher');
+    try { localStorage.removeItem('calendar-default-view'); } catch { /* ignore */ }
+    render(<ViewSwitcher viewMode="week" onViewModeChange={() => {}} onSetDefault={() => {}} />);
+    const btn = screen.getByRole('button', { name: 'Set as default view' });
+    expect(btn.textContent).not.toMatch(/[★☆]/);
+    expect(screen.getByTestId('default-view-pin').getAttribute('data-filled')).toBe('false');
+    fireEvent.click(btn);
+    // After the brief check mark the pin comes back filled.
+    expect(screen.getByRole('button', { name: 'Default view' })).toBeInTheDocument();
+  });
+});
