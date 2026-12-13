@@ -6,13 +6,13 @@ const COL_W = 10;
 const H = 56;
 
 /** Deterministic wobble in [-1, 1] so the sketch is stable between renders (no flicker, testable). */
-function wobble(i: number, k: number): number {
+export function wobble(i: number, k: number): number {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return (x - Math.floor(x)) * 2 - 1;
 }
 
 /** One marker-filled block: a slightly off-square quad, hand-inked edges. */
-function sketchBlock(col: number, seg: number, x0: number, x1: number, yTop: number, yBot: number): string {
+export function sketchBlock(col: number, seg: number, x0: number, x1: number, yTop: number, yBot: number): string {
   const j = (k: number, amp: number) => wobble(col * 31 + seg, k) * amp;
   const a = [x0 + j(1, 0.6), yBot + j(2, 0.4)];
   const b = [x0 + j(3, 0.7), yTop + j(4, 0.7)];
