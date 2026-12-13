@@ -84,14 +84,41 @@ describe('Recap composer', () => {
     expect(await screen.findByText('Photo')).toBeInTheDocument();
   });
 
-  it('empty Recap has no floating doodle arrow', () => {
+  it('empty Recap: the animated arrow sits outside the card and is bigger', () => {
     renderToday();
-    expect(screen.queryByTestId('doodle-arrow')).toBeNull();
+    const arrow = screen.getByTestId('doodle-arrow');
+    expect(screen.getByTestId('recap-empty-card')).not.toContainElement(arrow);
+    expect(arrow.getAttribute('class')).toMatch(/doodle-nudge/);
+    expect(arrow.getAttribute('class')).toMatch(/h-9 w-8/);
   });
 
-  it('tapping a photo opens the viewer without opening the editor or focusing a field', async () => {
-    renderToday([moment({ id: 'm1', photos: ['user/photo-1.jpg'] })]);
-    const thumb = await screen.findByTestId('photo-thumb');
+  it('the stats line is one nowrap row; extra categories sit behind a tap', async () => {
+    renderToday([
+      moment({ id: 'a', text: 'Run', tags: ['fitness'], timer_started_at: `${DATE}T07:00:00`, timer_ended_at: `${DATE}T08:00:00`, timer_seconds: 3600 }),
+      moment({ id: 'b', text: 'Read', tags: ['study'], timer_started_at: `${DATE}T09:00:00`, timer_ended_at: `${DATE}T09:30:00`, timer_seconds: 1800 }),
+    ]);
+    const line = await screen.findByTestId('recap-stats-line');
+    expect(line.className).toContain('flex-nowrap');
+    expect(line.className).not.toContain('flex-wrap');
+    const more = screen.getByTestId('recap-stats-more');
+    expect(screen.queryByTestId('recap-stats-rest')).toBeNull();
+    fireEvent.click(more);
+    expect(screen.getByTestId('recap-stats-rest')).toBeInTheDocument();
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('the hero photo is wider than the date column on phone', () => {
+    const { container } = renderToday();
+    const hero = container.querySelector('div.relative.flex-shrink-0.overflow-hidden.rounded-2xl');
+    expect(hero?.className).toContain('w-[64%]');
+  });
+
+  it.each([
+    ['a single photo', ['user/photo-1.jpg']],
+    ['several photos', ['user/photo-1.jpg', 'user/photo-2.jpg', 'user/photo-3.jpg']],
+  ])('tapping %s opens the viewer without opening the editor or focusing a field', async (_label, photos) => {
+    renderToday([moment({ id: 'm1', photos })]);
+    const thumb = (await screen.findAllByTestId('photo-thumb'))[0];
     const img = thumb.querySelector('img') ?? thumb;
     fireEvent.click(img);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();

@@ -229,7 +229,7 @@ export function Composer({
         data-testid="composer-box"
         data-layout={flatRow ? 'slim' : 'expanded'}
         // Only the text field expands the box: focusing the "+" (or mic) in the slim row would swap the layout and remount the button mid-tap.
-        onFocusCapture={(e) => { if (e.target === innerRef.current) setFocused(true); }}
+        onFocusCapture={(e) => { if ((e.target as Node) === innerRef.current) setFocused(true); }}
         onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
         className="glass-thin overflow-hidden rounded-[24px] [--glass-thin-blur:16px]"
       >
