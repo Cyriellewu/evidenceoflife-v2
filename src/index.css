@@ -751,7 +751,9 @@
     .animate-keep-rise,
     .animate-fade-in,
     .animate-slide-up,
-    .animate-scale-in {
+    .animate-scale-in,
+    .animate-today-rule-breathe,
+    .animate-today-label-breathe {
       animation: none !important;
     }
   }
@@ -1189,7 +1191,7 @@
 }
 @keyframes doodle-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
 @media (prefers-reduced-motion: no-preference) {
-  .doodle-nudge { animation: doodle-nudge 1.6s ease-in-out 900ms infinite; }
+  .doodle-nudge { animation: doodle-nudge 1.6s ease-in-out 900ms 3; }
 }
 @keyframes doodle-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 /* Stretched doodles (underline, strike) wipe in left to right; the negative
@@ -1220,6 +1222,22 @@
   .doodle-lightbox-photo { animation: doodle-lightbox-in 220ms ease-out both; }
   .doodle-x-in path { animation-duration: 250ms; animation-delay: 0ms; }
   .doodle-underline-once { animation-duration: 500ms; animation-delay: 150ms; }
+}
+
+/* Micro-effects, batch 2. Nav icon: redraw once when it becomes the active
+   route, and tilt 4deg on hover (hover-capable pointers only). City stamp:
+   a quick press. Drawer connectors: wipe in top to bottom, 40ms apart per row
+   (--connector-i); they are stretched, so a clip wipe (like .doodle-wipe-y)
+   rather than a dash, which Chrome measures in screen pixels. */
+@keyframes doodle-stamp-press { 0% { transform: scale(0.94); } 55% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .doodle-icon-draw path { stroke-dasharray: 1; animation: doodle-draw 360ms cubic-bezier(0.45, 0, 0.2, 1) both; }
+  .doodle-nav-icon { transition: transform 150ms ease-out; }
+  .doodle-stamp-press { transform-box: fill-box; transform-origin: center; animation: doodle-stamp-press 220ms ease-out both; }
+  .doodle-connector-draw { animation: doodle-wipe-y 300ms cubic-bezier(0.45, 0, 0.2, 1) calc(var(--connector-i, 0) * 40ms) both; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  button:hover > .doodle-nav-icon { transform: rotate(4deg); }
 }
 
 

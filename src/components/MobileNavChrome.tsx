@@ -1,7 +1,7 @@
 import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { DoodleClock, DoodleHabit, DoodleLink, DoodleNote, DoodleProfile, type DoodleIcon } from '@/components/DoodleIcons';
+import { DoodleClock, DoodleHabit, DoodleLink, DoodleNote, DoodleProfile, NavDoodleIcon, type DoodleIcon } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
@@ -218,7 +218,9 @@ export function MobileNavChrome({
           opts.tint,
         )}
       >
-        <Icon
+        <NavDoodleIcon
+          icon={Icon}
+          active={opts.active}
           size={opts.child ? 20 : opts.secondary ? 24 : 26}
           strokeWidth={1.9}
           className="flex-shrink-0"
@@ -236,6 +238,10 @@ export function MobileNavChrome({
       </button>
     );
   };
+
+  // Drawer-wide row order, so the connectors draw on one after another.
+  const connectorIndex = new Map<TabType, number>();
+  sheetGroups.flatMap((g) => g.items).forEach(({ id }) => (SHEET_CHILDREN[id] ?? []).forEach((c) => connectorIndex.set(c.tab, connectorIndex.size)));
 
   const glassButton = 'glass flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-foreground/85 transition-transform active:scale-95';
 
@@ -336,6 +342,7 @@ export function MobileNavChrome({
                                 aria-hidden
                                 focusable="false"
                                 data-testid="drawer-connector"
+                                style={{ '--connector-i': connectorIndex.get(c.tab) } as CSSProperties}
                                 viewBox="0 0 32 34"
                                 preserveAspectRatio="none"
                                 fill="none"
@@ -343,7 +350,7 @@ export function MobileNavChrome({
                                 strokeWidth={2}
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
-                                className="pointer-events-none absolute -top-3 left-0 h-[calc(50%+12px)] w-8 overflow-visible text-muted-foreground/30"
+                                className="doodle-connector-draw pointer-events-none absolute -top-3 left-0 h-[calc(50%+12px)] w-8 overflow-visible text-muted-foreground/30"
                               >
                                 <path vectorEffect="non-scaling-stroke" d="M1.6 0 C0.6 7 2.6 13 1.7 19 C1.1 27 7 31.6 13 30.8 C19 30 25 32.4 31 31.4" />
                               </svg>
