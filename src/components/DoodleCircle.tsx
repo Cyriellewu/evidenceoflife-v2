@@ -572,3 +572,26 @@ export function DoodleBlockOutline({ color, radius = 8, className }: { color: st
     />
   );
 }
+
+/**
+ * Completed timeline blocks: thin 45-degree pencil hatching, the same mark the
+ * Month calendar and the Recap chart use for "done". Plain CSS (no SVG pattern,
+ * filter or animation), sits behind the title and never crosses text out.
+ * Pass the block's own edge colour at a low alpha.
+ */
+export const doodleHatchBackground = (color: string) =>
+  `repeating-linear-gradient(135deg, ${color} 0, ${color} 1px, transparent 1px, transparent 6px)`;
+
+export function DoodleHatchOverlay({ color, radius = 8, className }: { color: string; radius?: number; className?: string }) {
+  return (
+    <div
+      data-testid="timeline-done-hatch"
+      aria-hidden
+      className={cn('pointer-events-none absolute inset-0 z-0', className)}
+      style={{
+        backgroundImage: doodleHatchBackground(color),
+        borderRadius: `${radius}px`,
+      }}
+    />
+  );
+}

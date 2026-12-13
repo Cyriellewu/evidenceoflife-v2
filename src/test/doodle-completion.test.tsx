@@ -17,7 +17,7 @@ vi.mock('@/lib/geolocation', () => ({ getGeoPosition: vi.fn(async () => ({ lat: 
 vi.mock('@/lib/geoClient', () => ({ reversePlace: vi.fn(async () => null) }));
 vi.mock('@/components/views/DayRouteSheet', () => ({ DayRouteCard: () => null }));
 
-import { DoodleCheckbox, DoodleStrikeText, DoodleTick } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrikeText, DoodleTick, doodleHatchBackground } from '@/components/DoodleCircle';
 import { PlanTimelineView } from '@/components/views/PlanTimelineView';
 import { TodayView } from '@/components/views/TodayView';
 import { LanguageProvider } from '@/hooks/useLanguage';
@@ -117,6 +117,25 @@ describe('Plan timeline blocks on completion', () => {
     expect(within(title).queryByTestId('doodle-strike')).toBeNull();
     expect(within(title).queryByTestId('doodle-strike-text')).toBeNull();
     expect(title.className).not.toMatch(/line-through/);
+  });
+
+  it('a completed block wears diagonal pencil hatching; an open block has none', () => {
+    const { rerender } = render(view([todo()]));
+    expect(screen.queryByTestId('timeline-done-hatch')).toBeNull();
+    rerender(view([todo({ is_completed: true, progress: 100, timer_started_at: `${DATE}T09:00:00`, timer_ended_at: `${DATE}T10:00:00`, timer_seconds: 3600 })]));
+    const hatch = screen.getByTestId('timeline-done-hatch');
+    expect(screen.getAllByTestId('timeline-done-hatch')).toHaveLength(1);
+    expect(hatch).toHaveAttribute('aria-hidden', 'true');
+    expect(hatch).toHaveClass('pointer-events-none');
+    // jsdom drops gradients with var() colours from inline style, so check the generator too.
+    const bg = doodleHatchBackground('hsl(var(--primary) / 0.4)');
+    expect(bg).toContain('repeating-linear-gradient(135deg');
+    expect(bg).not.toContain('--background');
+    expect(bg).not.toMatch(/rgba\(0,\s*0,\s*0/);
+    expect(hatch.getAttribute('style') ?? '').not.toMatch(/--background|rgba\(0,\s*0,\s*0/);
+    const title = screen.getByText('Write report').closest('[data-block-title="true"]') as HTMLElement;
+    expect(within(title).queryByTestId('doodle-strike')).toBeNull();
+    expect(title.contains(hatch)).toBe(false);
   });
 
   it('no block shows a text check glyph', () => {

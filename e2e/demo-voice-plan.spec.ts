@@ -56,4 +56,7 @@ test('spoken plan becomes a reviewable list, edits, and Confirm all adds it', as
   // The done item is a completed block on the timeline (the demo day is pinned to noon)
   await page.getByRole('tab', { name: /^(Timeline|时间轴)$/ }).click();
   await expect(page.getByText('写报告').filter({ visible: true }).first()).toBeVisible();
+  // ...and it wears the diagonal pencil hatching of a finished block, not a strike-through
+  await expect(page.getByTestId('timeline-done-hatch').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByTestId('doodle-strike')).toHaveCount(0);
 });
