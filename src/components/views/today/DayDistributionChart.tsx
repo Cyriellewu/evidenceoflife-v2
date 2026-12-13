@@ -12,7 +12,7 @@ function wobble(i: number, k: number): number {
 }
 
 /** One marker-filled block: a slightly off-square quad, hand-inked edges. */
-function sketchBlock(col: number, seg: number, x0: number, x1: number, yTop: number, yBot: number): string {
+export function sketchBlock(col: number, seg: number, x0: number, x1: number, yTop: number, yBot: number): string {
   const j = (k: number, amp: number) => wobble(col * 31 + seg, k) * amp;
   const a = [x0 + j(1, 0.6), yBot + j(2, 0.4)];
   const b = [x0 + j(3, 0.7), yTop + j(4, 0.7)];
