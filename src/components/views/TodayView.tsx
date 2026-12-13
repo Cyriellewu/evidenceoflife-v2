@@ -83,6 +83,7 @@ import { TodayModeToggle } from '@/components/TodayModeToggle';
 import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
 import { PlanDrift } from '@/components/today/PlanDrift';
 import { StorageImage } from "@/components/StorageImage";
+import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { InlineMomentEdit } from "@/components/views/today/InlineMomentEdit";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
@@ -525,6 +526,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     return !(moment.text || '').includes('(sample)');
   };
 
+  // Moments that appeared after the day was first shown get the doodle entrance
+  // (the same pop + draw-in as a new task); rows present on load stay still.
+  const freshTrack = useRef<{ date: string; seen: Set<string>; fresh: Set<string>; primed: boolean } | null>(null);
+
   const timelineItems = useMemo(() => {
     type TimelineItem =
       | { type: 'todo'; data: Todo; time: Date; endTime?: Date; isPlanOutline?: boolean }
@@ -580,6 +585,19 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     items.sort((a, b) => a.time.getTime() - b.time.getTime());
     return items;
   }, [completedTodos, allTodos, sortedMoments, importedEvents]);
+
+  const freshMomentIds = (() => {
+    const ids = timelineItems.filter(it => it.type === 'moment').map(it => (it.data as Moment).id);
+    let tr = freshTrack.current;
+    if (!tr || tr.date !== selectedDateStr) tr = freshTrack.current = { date: selectedDateStr, seen: new Set(), fresh: new Set(), primed: false };
+    if (!tr.primed) {
+      // Baseline: whatever is there when the day first has content is not "new".
+      if (ids.length > 0) { ids.forEach(id => tr!.seen.add(id)); tr.primed = true; }
+    } else {
+      for (const id of ids) if (!tr.seen.has(id)) { tr.seen.add(id); tr.fresh.add(id); }
+    }
+    return tr.fresh;
+  })();
 
   const todayTimeBreakdownRows = useMemo(() => {
     return timelineItems
@@ -1212,80 +1230,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       {/* Photo lightbox — swipe / arrows; counter instead of N dots for large sets */}
       <input ref={quickPhotoInputRef} type="file" accept="image/*" multiple onChange={(e) => { void handleQuickPhotoChange(e); }} className="hidden" />
       {lightboxPhotos && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-background/95 backdrop-blur-sm animate-fade-in"
-          onClick={() => setLightboxPhotos(null)}
-          onKeyDown={(e) => {
-            if (!lightboxPhotos) return;
-            if (e.key === 'Escape') setLightboxPhotos(null);
-            if (e.key === 'ArrowRight' && lightboxPhotos.index < lightboxPhotos.photos.length - 1) {
-              setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index + 1 });
-            }
-            if (e.key === 'ArrowLeft' && lightboxPhotos.index > 0) {
-              setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index - 1 });
-            }
-          }}
-          role="dialog"
-          aria-modal="true"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxPhotos(null)}
-            className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-10 rounded-full bg-background/70 p-2 text-muted-foreground hover:text-foreground"
-            aria-label="Close"
-          >
-            <X size={22} />
-          </button>
-          <div
-            className="relative flex w-full max-w-[96vw] flex-col items-center gap-3 px-2"
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={(e) => {
-              (e.currentTarget as HTMLElement).dataset.touchX = String(e.touches[0]?.clientX ?? 0);
-            }}
-            onTouchEnd={(e) => {
-              const start = Number((e.currentTarget as HTMLElement).dataset.touchX || 0);
-              const end = e.changedTouches[0]?.clientX ?? start;
-              const dx = end - start;
-              if (Math.abs(dx) < 48) return;
-              if (dx < 0 && lightboxPhotos.index < lightboxPhotos.photos.length - 1) {
-                setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index + 1 });
-              } else if (dx > 0 && lightboxPhotos.index > 0) {
-                setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index - 1 });
-              }
-            }}
-          >
-            <StorageImage
-              src={lightboxPhotos.photos[lightboxPhotos.index]}
-              alt=""
-              className="max-h-[78vh] max-w-full rounded-xl object-contain"
-            />
-            {lightboxPhotos.photos.length > 1 && (
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  disabled={lightboxPhotos.index === 0}
-                  onClick={() => setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index - 1 })}
-                  className="rounded-full border border-border/50 bg-background/80 p-2 text-foreground disabled:opacity-30"
-                  aria-label="Previous photo"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                <span className="min-w-[4.5rem] text-center tabular-nums text-footnote text-muted-foreground">
-                  {lightboxPhotos.index + 1} / {lightboxPhotos.photos.length}
-                </span>
-                <button
-                  type="button"
-                  disabled={lightboxPhotos.index >= lightboxPhotos.photos.length - 1}
-                  onClick={() => setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index + 1 })}
-                  className="rounded-full border border-border/50 bg-background/80 p-2 text-foreground disabled:opacity-30"
-                  aria-label="Next photo"
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <PhotoLightbox
+          photos={lightboxPhotos.photos}
+          index={lightboxPhotos.index}
+          onIndexChange={(index) => setLightboxPhotos({ ...lightboxPhotos, index })}
+          onClose={() => setLightboxPhotos(null)}
+          closeLabel={lang === 'zh' ? '关闭' : 'Close'}
+          className="z-[60]"
+        />
       )}
 
       {/* Moment timer summary */}
@@ -1638,11 +1590,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                       <DoodleUnderline className="doodle-underline-once" />
                     </span>
                   </p>
-                  <p className="mt-3 text-footnote leading-6 text-muted-foreground/70">
-                    {isSelectedToday && hasYesterdayMoments
-                      ? buildYesterdayNudge(lang)
-                      : lang === 'zh' ? '还没有记录。在下方添加一条 moment。' : 'Nothing logged yet. Add a moment below.'}
-                  </p>
+                  {isSelectedToday && hasYesterdayMoments && (
+                    <p className="mt-3 text-footnote leading-6 text-muted-foreground/70">{buildYesterdayNudge(lang)}</p>
+                  )}
                 </div>
                 {/* Outside the card, pointing down at the composer; a gentle looping nudge (off for reduced motion). */}
                 <DoodleArrow className="doodle-nudge mt-10 h-9 w-8" />
@@ -1782,6 +1732,20 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                    );
                  })()}
                </div>
+              {(() => {
+                const dayChart = bucketDayDistribution(distributionItems, {
+                  wakeMin: WAKE_HOUR * 60 + WAKE_MINUTE,
+                  bedMin: BEDTIME_HOUR * 60 + BEDTIME_MINUTE,
+                });
+                // No recorded minutes -> no chart, so no orphaned heading either.
+                if (!dayChart.buckets.some(bk => bk.totalMin > 0)) return null;
+                return (
+                  <div data-testid="recap-distribution" className="mb-3 border-b border-border/30 px-1 pb-3">
+                    <p className="text-subhead font-semibold text-foreground/75">{lang === 'zh' ? '今天怎么过的' : 'Your day'}</p>
+                    <DayDistributionChart distribution={dayChart} />
+                  </div>
+                );
+              })()}
               {!isMobile && shouldShowTimeBreakdownCard && (
                  <div className="mt-4 px-1">
                    <div className="flex items-center justify-between gap-2">
@@ -2091,12 +2055,15 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
                         {/* Phase label — TimelineView section header style */}
                         {showPhase && (
-                          <div className={cn('relative z-10 flex items-center gap-2 pb-2 pl-[3.125rem] pr-2 sm:pl-[5.375rem] sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
-                            <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-footnote leading-none">
-                              <DoodleNode variant={gi} color="hsl(var(--muted-foreground) / 0.5)" className="mx-auto h-[9px] w-[9px]" />
-                            </span>
-                            <span data-testid="recap-phase" className="text-footnote font-medium text-muted-foreground/60">
-                              {phase}
+                          <div className={cn('relative z-10 flex items-center pb-2 pl-0.5 pr-2 sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
+                            {/* Flush left under the time column; the backing patch interrupts the timeline line behind the label. */}
+                            <span className="flex items-center gap-2 bg-background pr-2">
+                              <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-footnote leading-none">
+                                <DoodleNode variant={gi} color="hsl(var(--muted-foreground) / 0.7)" className="mx-auto h-[10px] w-[10px]" />
+                              </span>
+                              <span data-testid="recap-phase" className="text-headline text-foreground/70">
+                                {phase}
+                              </span>
                             </span>
                             <div className="flex-1 h-px bg-border/50" />
                           </div>
@@ -2345,6 +2312,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           return (
                             <StreamNode
                               key={`moment-${moment.id}`}
+                              fresh={freshMomentIds.has(moment.id)}
                               timeStr={timeStr}
                               color={item.dotColor}
                               isLast={isLastItem}
@@ -2702,17 +2670,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 </p>
               </div>
             )}
-            {rhythmSegments.length > 0 && (
-              <div data-testid="recap-distribution" className="mt-6 px-1 pb-4">
-                <p className="text-footnote text-muted-foreground/70">{lang === 'zh' ? '一天的分布' : 'Distribution'}</p>
-                <DayDistributionChart
-                  distribution={bucketDayDistribution(distributionItems, {
-                    wakeMin: WAKE_HOUR * 60 + WAKE_MINUTE,
-                    bedMin: BEDTIME_HOUR * 60 + BEDTIME_MINUTE,
-                  })}
-                />
-              </div>
-            )}
             </>
           );
         })()}
@@ -2726,11 +2683,11 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 }
 
 /* ── Life Stream helper components ── */
-function StreamNode({ timeStr, color, isPlanOutline, isLast, nodeVariant = 0, nodeIndex, children }: {
-  nodeVariant?: number; nodeIndex?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: React.ReactNode;
+function StreamNode({ timeStr, color, isPlanOutline, isLast, nodeVariant = 0, nodeIndex, fresh = false, children }: {
+  fresh?: boolean; nodeVariant?: number; nodeIndex?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: React.ReactNode;
 }) {
   return (
-    <div className="group flex min-w-0 w-full max-w-full items-stretch gap-0">
+    <div data-fresh={fresh ? 'true' : undefined} className="group flex min-w-0 w-full max-w-full items-stretch gap-0">
       {/* Time column — narrow on mobile so Chinese body copy gets the width */}
       <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
         {timeStr && (
@@ -2741,7 +2698,7 @@ function StreamNode({ timeStr, color, isPlanOutline, isLast, nodeVariant = 0, no
       </div>
       {/* Dot + line column */}
       <div className="relative flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-        <span data-testid="recap-stream-dot" className="z-10 mt-[5px] flex flex-shrink-0 sm:mt-[6px]">
+        <span data-testid="recap-stream-dot" className={cn('z-10 mt-[5px] flex flex-shrink-0 sm:mt-[6px]', fresh && 'doodle-pop')}>
           <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} animate staggerIndex={nodeIndex} />
         </span>
       </div>

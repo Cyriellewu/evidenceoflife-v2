@@ -51,4 +51,21 @@ describe('SortablePhotoStrip', () => {
     rerender(<SortablePhotoStrip photos={['u1']} onReorder={() => {}} onRemove={() => {}} />);
     expect(screen.queryByText('Cover')).toBeNull();
   });
+
+  it('recap sizes get a doodle frame with alternating tilt; edit sizes do not', () => {
+    const { rerender } = render(<SortablePhotoStrip photos={photos} onReorder={() => {}} size="view" />);
+    expect(screen.getAllByTestId('photo-doodle-frame')).toHaveLength(3);
+    expect(screen.getAllByTestId('photo-doodle-tilt').map(el => el.style.transform)).toEqual(['rotate(-1deg)', 'rotate(1deg)', 'rotate(-1deg)']);
+    rerender(<SortablePhotoStrip photos={photos} onReorder={() => {}} onRemove={() => {}} size="sm" />);
+    expect(screen.queryByTestId('photo-doodle-frame')).toBeNull();
+  });
+
+  it('only photos added after mount draw in (doodle-wipe)', () => {
+    const { rerender } = render(<SortablePhotoStrip photos={['u1']} onReorder={() => {}} size="single" />);
+    expect(screen.getByTestId('photo-doodle-frame').getAttribute('class')).not.toContain('doodle-wipe');
+    rerender(<SortablePhotoStrip photos={['u1', 'u2']} onReorder={() => {}} size="view" />);
+    const frames = screen.getAllByTestId('photo-doodle-frame');
+    expect(frames[0].getAttribute('class')).not.toContain('doodle-wipe');
+    expect(frames[1].getAttribute('class')).toContain('doodle-wipe');
+  });
 });

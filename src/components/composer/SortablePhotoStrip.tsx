@@ -15,7 +15,7 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { StorageImage } from '@/components/StorageImage';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -31,6 +31,36 @@ const IMAGE_SIZE: Record<PhotoStripSize, string> = {
   view: 'h-[132px] w-[108px] rounded-xl border border-border/25 bg-muted/20 sm:h-[148px] sm:w-[120px]',
   single: 'h-[168px] w-[min(70vw,280px)] rounded-xl border border-border/25 bg-muted/20 sm:h-[200px] sm:w-[320px]',
 };
+
+/** Read-mode (Recap) sizes get the hand-drawn frame. */
+const DOODLE_SIZES: PhotoStripSize[] = ['view', 'single'];
+
+/**
+ * A slightly uneven, hand-drawn outline around a recap photo. Decorative only:
+ * pointer-transparent, sits just outside the image box so layout never moves.
+ * `fresh` wipes it in once (reduced-motion: no animation, see .doodle-wipe).
+ */
+function PhotoDoodleFrame({ fresh }: { fresh: boolean }) {
+  return (
+    <svg
+      data-testid="photo-doodle-frame"
+      aria-hidden
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      className={cn('pointer-events-none absolute -inset-[3px] h-[calc(100%+6px)] w-[calc(100%+6px)] text-primary/45', fresh && 'doodle-wipe')}
+    >
+      <path
+        d="M4 2.5 C28 0.8 62 3.2 96 1.6 C98.4 20 97.2 62 98.2 97 C70 98.8 34 96.6 2.4 98.4 C1 66 2.8 30 1.8 5.5 C2.4 3.6 3 3 4 2.5 Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
 
 interface SortablePhotoStripProps {
   photos: string[];
@@ -52,18 +82,38 @@ interface ItemProps {
   size: PhotoStripSize;
   sortable: boolean;
   showCover: boolean;
+  fresh: boolean;
   coverLabel: string;
   removeLabel: string;
   onRemove?: (index: number) => void;
   onOpen?: (index: number) => void;
 }
 
-function SortablePhoto({ id, photo, index, size, sortable, showCover, coverLabel, removeLabel, onRemove, onOpen }: ItemProps) {
+function SortablePhoto({ id, photo, index, size, sortable, showCover, fresh, coverLabel, removeLabel, onRemove, onOpen }: ItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
     disabled: !sortable,
   });
   const style = { transform: CSS.Translate.toString(transform), transition };
+  const doodle = DOODLE_SIZES.includes(size);
+  const image = (
+    <StorageImage
+      src={photo}
+      alt=""
+      draggable={false}
+      onClick={onOpen ? () => onOpen(index) : undefined}
+      {...(sortable ? attributes : {})}
+      {...(sortable ? listeners : {})}
+      className={cn(
+        'object-cover transition-transform duration-150 motion-reduce:transition-none',
+        IMAGE_SIZE[size],
+        (sortable || onOpen) && 'cursor-pointer',
+        sortable && 'cursor-grab',
+        isDragging && 'scale-105 cursor-grabbing shadow-lg motion-reduce:scale-100',
+      )}
+    />
+  );
+
 
   return (
     <div
@@ -73,21 +123,12 @@ function SortablePhoto({ id, photo, index, size, sortable, showCover, coverLabel
       className={cn('relative flex-shrink-0', isDragging && 'z-10')}
     >
       {/* Drag listeners live on the image only, so the remove button never starts a drag. */}
-      <StorageImage
-        src={photo}
-        alt=""
-        draggable={false}
-        onClick={onOpen ? () => onOpen(index) : undefined}
-        {...(sortable ? attributes : {})}
-        {...(sortable ? listeners : {})}
-        className={cn(
-          'object-cover transition-transform duration-150 motion-reduce:transition-none',
-          IMAGE_SIZE[size],
-          (sortable || onOpen) && 'cursor-pointer',
-          sortable && 'cursor-grab',
-          isDragging && 'scale-105 cursor-grabbing shadow-lg motion-reduce:scale-100',
-        )}
-      />
+      {doodle ? (
+        <div data-testid="photo-doodle-tilt" style={{ transform: `rotate(${index % 2 === 0 ? -1 : 1}deg)` }}>
+          {image}
+          <PhotoDoodleFrame fresh={fresh} />
+        </div>
+      ) : image}
       {showCover && (
         <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-foreground/70 px-1 text-caption2 text-background">
           {coverLabel}
@@ -117,6 +158,8 @@ export function SortablePhotoStrip({ photos, onReorder, onRemove, onOpen, size =
   );
   const ids = photoIds(photos);
   const sortable = photos.length > 1;
+  // Photos present on first render are not "new"; only later additions draw in.
+  const initialIds = useRef(new Set(ids));
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
@@ -146,6 +189,7 @@ export function SortablePhotoStrip({ photos, onReorder, onRemove, onOpen, size =
               size={size}
               sortable={sortable}
               showCover={sortable && i === 0}
+              fresh={!initialIds.current.has(ids[i])}
               coverLabel={lang === 'zh' ? '封面' : 'Cover'}
               removeLabel={lang === 'zh' ? '删除照片' : 'Remove photo'}
               onRemove={onRemove}

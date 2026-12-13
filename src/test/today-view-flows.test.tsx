@@ -332,7 +332,8 @@ describe('TodayView delete then undo (real useMoments + undo toast)', () => {
 describe('TodayView empty recap', () => {
   it('points down with the hand-drawn arrow instead of a bouncing chevron', () => {
     renderToday();
-    expect(screen.getByText(/Nothing logged yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing logged yet/)).toBeNull();
+    expect(screen.getByTestId('recap-empty-card')).toBeInTheDocument();
     const arrow = screen.getByTestId('doodle-arrow');
     expect(screen.getByTestId('recap-empty-card')).not.toContainElement(arrow);
     expect(arrow.getAttribute('class')).toContain('doodle-nudge');
@@ -365,13 +366,14 @@ describe('TodayView recap timeline doodles', () => {
     for (const time of ['09:30', '12:00', '13:00']) expect(within(stream).getByText(time)).toBeInTheDocument();
   });
 
-  it('puts the doodle distribution chart last, after the stream and closing line', () => {
+  it('puts the doodle day chart at the top, before the stream', () => {
     renderToday({}, entries);
     const block = screen.getByTestId('recap-distribution');
     expect(within(block).getByTestId('doodle-distribution')).toBeInTheDocument();
-    expect(block.parentElement?.lastElementChild).toBe(block);
+    expect(block).toHaveTextContent('Your day');
+    expect(block).not.toHaveTextContent(/distribution/i);
     const stream = screen.getByTestId('recap-stream');
-    expect(stream.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(stream.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 });
 
