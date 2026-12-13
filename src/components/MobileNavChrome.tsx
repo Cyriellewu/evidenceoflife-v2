@@ -192,6 +192,8 @@ export function MobileNavChrome({
     hint?: string;
     active: boolean;
     child?: boolean;
+    /** Library / Upcoming: one step smaller than the main tabs. */
+    secondary?: boolean;
     ariaLabel?: string;
     onClick: () => void;
   }) => {
@@ -205,24 +207,24 @@ export function MobileNavChrome({
         aria-current={opts.active ? 'true' : undefined}
         className={cn(
           'flex w-full items-center gap-3.5 rounded-2xl px-3 text-left transition-colors active:bg-foreground/[0.1]',
-          opts.child ? 'min-h-[52px]' : 'min-h-14',
-          opts.active ? 'bg-foreground/[0.07]' : 'hover:bg-foreground/[0.04]',
+          opts.child ? 'min-h-11' : opts.secondary ? 'min-h-[52px]' : 'min-h-14',
+          opts.active ? 'glass-thin' : 'hover:bg-foreground/[0.04]',
           opts.tint,
         )}
       >
         <Icon
-          size={opts.child ? 24 : 26}
+          size={opts.child ? 20 : opts.secondary ? 24 : 26}
           strokeWidth={1.9}
           className="flex-shrink-0"
           style={{ color: 'hsl(var(--nav-tint, var(--muted-foreground)))' }}
           aria-hidden
         />
         <span className="min-w-0 flex-1">
-          <span className={cn('block truncate font-semibold leading-tight text-foreground', opts.child ? 'text-headline' : 'text-title3')}>
+          <span className={cn('block truncate font-semibold leading-tight text-foreground', opts.child ? 'text-subhead' : opts.secondary ? 'text-headline' : 'text-title3')}>
             {opts.label}
           </span>
           {opts.hint && (
-            <span className="block truncate text-footnote text-muted-foreground">{opts.hint}</span>
+            <span className={cn('block truncate text-muted-foreground', opts.secondary ? 'text-caption' : 'text-footnote')}>{opts.hint}</span>
           )}
         </span>
       </button>
@@ -249,7 +251,7 @@ export function MobileNavChrome({
             <button
               type="button"
               onClick={() => onOpenChange(true)}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-[hsl(var(--surface-soft))]"
+              className="sr-only flex h-8 w-8 items-center justify-center rounded-full text-foreground/85 transition-colors focus-visible:not-sr-only hover:bg-[hsl(var(--surface-soft))]"
               aria-label={lang === 'zh' ? '打开菜单' : 'Open menu'}
               aria-haspopup="dialog"
               aria-expanded={open}
@@ -275,8 +277,11 @@ export function MobileNavChrome({
             <DialogPrimitive.Title className="sr-only">
               {lang === 'zh' ? '导航' : 'Navigation'}
             </DialogPrimitive.Title>
-            <div className="flex items-center gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-              <BrandLogo variant="mark" alt="Evidence of life" className="h-10 w-10 flex-shrink-0" />
+            <div className="flex items-center gap-3.5 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <BrandLogo variant="mark" alt="" className="h-11 w-11 flex-shrink-0" />
+              <span data-testid="drawer-wordmark" className="font-brand truncate text-title1 font-normal leading-none tracking-normal text-foreground">
+                Evidence of life
+              </span>
             </div>
             <div className="mx-4 border-t border-border/60" />
             <nav
@@ -309,6 +314,7 @@ export function MobileNavChrome({
                         hint,
                         ariaLabel: `${shortLabel}: ${hint}`,
                         active: false,
+                        secondary: true,
                         onClick: () => go(id),
                       })}
                       {children.length > 0 && (

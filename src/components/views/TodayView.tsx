@@ -1262,7 +1262,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative w-[60%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
+            className="relative w-[55%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
             style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
@@ -1304,16 +1304,16 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
           {/* Right: date on top, Plan/Recap switch below. On phone the date
               sits low and to the right instead of matching the image height. */}
-          <div className="flex min-w-0 flex-1 flex-col items-end justify-end gap-2 md:items-start md:justify-center">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <span className="text-display font-bold tabular-nums">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 md:items-start md:justify-center">
+            <div className="flex min-h-full min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3">
+              <span className="self-start text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {format(today, 'd')}
               </span>
-              <div className="min-w-0 border-l border-border/55 pl-2.5 sm:pl-3">
-                <span className="block truncate text-title2 font-normal text-primary">
+              <div className="min-w-0 max-w-full self-end text-right sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
+                <span className="block truncate text-title2 font-normal italic text-primary">
                   {formatDate(today, 'MMMM')}
                 </span>
-                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-subhead text-muted-foreground/80">
+                <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
                   <span className="min-w-0 truncate sm:hidden">{formatDate(today, 'EEE')}</span>
                   <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, 'EEEE')}</span>
                   <span className="text-muted-foreground/55">·</span>
@@ -1826,7 +1826,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                    </p>
                  </div>
                )}
-                  <div className="mt-3" />
 
             {/* Life Stream: flowing vertical line with dots, threads, phase labels */}
             {(() => {
@@ -1921,7 +1920,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               let lastPhase = '';
 
               return (
-                <div data-testid="recap-stream" className="relative min-w-0 w-full max-w-full overflow-hidden px-0 before:pointer-events-none before:absolute before:bottom-1 before:left-[40px] before:top-11 before:w-px before:bg-border/70 before:content-[''] sm:px-2 sm:before:left-[calc(0.5rem+3.5rem+0.625rem)]">
+                <div data-testid="recap-stream" className="relative min-w-0 w-full max-w-full overflow-hidden px-0 before:pointer-events-none before:absolute before:bottom-1 before:left-[40px] before:top-8 before:w-px before:bg-border/70 before:content-[''] sm:px-2 sm:before:left-[calc(0.5rem+3.5rem+0.625rem)]">
                   {threads.map((thread, gi) => {
                     const isThread = thread.tag && thread.items.length > 1;
                     const firstHour = thread.startTime.getHours();
@@ -2008,7 +2007,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
                         {/* Phase label — TimelineView section header style */}
                         {showPhase && (
-                          <div className="relative z-10 flex items-center gap-2 bg-background pb-2 pl-1 pr-2 pt-4 sm:pl-[5.375rem] sm:pr-3">
+                          <div className={cn('relative z-10 flex items-center gap-2 pb-2 pl-[3.125rem] pr-2 sm:pl-[5.375rem] sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
                             <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-footnote leading-none">
                               {phaseIcon}
                             </span>

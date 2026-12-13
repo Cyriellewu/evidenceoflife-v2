@@ -72,3 +72,36 @@ describe('MobileNavChrome swipe-to-close', () => {
     expect(document.documentElement.style.getPropertyValue('--nav-p')).toBe('1');
   });
 });
+
+describe('MobileNavChrome drawer hierarchy', () => {
+  it('sets Library and Upcoming a step smaller than the main tabs, and their children smaller again', async () => {
+    setup(true);
+    const { screen } = await import('@testing-library/react');
+    const label = (name: RegExp) => screen.getAllByText(name)[0];
+    expect(label(/^Day$/).className).toContain('text-title3');
+    expect(label(/^Library$/).className).toContain('text-headline');
+    expect(label(/^Upcoming$/).className).toContain('text-headline');
+    // A Library child such as Notes sits a size below its parent.
+    expect(label(/^Notes$/).className).toContain('text-subhead');
+  });
+});
+
+describe('MobileNavChrome drawer wordmark', () => {
+  it('shows the app name next to the logo in the theme foreground colour', async () => {
+    setup(true);
+    const { screen } = await import('@testing-library/react');
+    const mark = screen.getByTestId('drawer-wordmark');
+    expect(mark.textContent).toContain('Evidence of life');
+    expect(mark.className).toContain('text-foreground');
+  });
+});
+
+describe('MobileNavChrome menu button', () => {
+  it('is visually hidden (edge swipe opens the drawer) but stays reachable by keyboard', async () => {
+    setup(false);
+    const { screen } = await import('@testing-library/react');
+    const btn = screen.getByRole('button', { name: 'Open menu' });
+    expect(btn.className).toMatch(/\bsr-only\b/);
+    expect(btn.className).toContain('focus-visible:not-sr-only');
+  });
+});
