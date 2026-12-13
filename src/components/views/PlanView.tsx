@@ -681,7 +681,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           <div className="flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
             <p
               className={cn(
-                "min-w-0 font-serif text-subhead font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-body md:truncate md:leading-tight",
+                "min-w-0 font-serif text-subhead font-semibold leading-snug cursor-pointer truncate transition-colors md:text-body md:leading-tight",
                 todo.is_completed
                   ? "text-muted-foreground transition-colors duration-200"
                   : isDaily

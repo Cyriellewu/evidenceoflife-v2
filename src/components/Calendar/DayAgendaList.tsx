@@ -15,7 +15,6 @@ interface DayAgendaListProps {
   items: DayAgendaItem[];
   /** Seed for the line's wobble; the day of the month, like the Recap timeline. */
   variant: number;
-  zh: boolean;
   /** Tapping a row hands back that one item (the parent shows its card). */
   onSelectItem?: (item: DayAgendaItem) => void;
 }
@@ -25,9 +24,7 @@ interface DayAgendaListProps {
  * down the left, a doodle node per item, the time beside it, then what happened.
  * Items arrive already in time order.
  */
-export function DayAgendaList({ items, variant, zh, onSelectItem }: DayAgendaListProps) {
-  const kind = (t: DayAgendaItem['type']) =>
-    t === 'todo' ? (zh ? '任务' : 'Task') : t === 'imported' ? (zh ? '日程' : 'Event') : (zh ? '瞬间' : 'Moment');
+export function DayAgendaList({ items, variant, onSelectItem }: DayAgendaListProps) {
   return (
     <ol data-testid="month-day-agenda" className="relative pb-4">
       <DoodleWavyLine
@@ -48,7 +45,6 @@ export function DayAgendaList({ items, variant, zh, onSelectItem }: DayAgendaLis
               {ev.detail && (
                 <span className="mt-0.5 line-clamp-2 block text-footnote leading-snug text-muted-foreground">{ev.detail}</span>
               )}
-              <span className="mt-0.5 block text-footnote text-muted-foreground/65">{kind(ev.type)}</span>
               {ev.photos && ev.photos.length > 0 && (
                 <span className="mt-2 flex gap-1.5">
                   {ev.photos.slice(0, 4).map((photo, pi) => (

@@ -224,6 +224,17 @@ describe('PlanView type and carried-over marker', () => {
   });
 });
 
+describe('PlanView task row title height', () => {
+  it('keeps the title on one line (truncate, never line-clamp) with the full title in the title attribute', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const p = title.closest('p') as HTMLElement;
+    expect(p).toHaveClass('truncate', 'min-w-0');
+    expect(p.className).not.toMatch(/line-clamp/);
+    expect(p).toHaveAttribute('title', 'Draft project notes');
+  });
+});
+
 describe('PlanView reopened task with logged time', () => {
   it('shows no "Resume 20m" chip and no "… ago" rest time', async () => {
     restingExtra = true;
