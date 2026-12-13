@@ -29,7 +29,9 @@ const IMAGE_SIZE: Record<PhotoStripSize, string> = {
   sm: 'h-14 w-14 rounded-lg',
   lg: 'h-[132px] w-[108px] rounded-xl sm:h-[148px] sm:w-[120px]',
   view: 'h-[132px] w-[108px] rounded-xl border border-border/25 bg-muted/20 sm:h-[148px] sm:w-[120px]',
-  single: 'h-[168px] w-[min(70vw,280px)] rounded-xl border border-border/25 bg-muted/20 sm:h-[200px] sm:w-[320px]',
+  // One photo shows whole, at its own aspect ratio (a fixed landscape box cut the
+  // top and bottom off portrait shots). Bounded so a tall photo stays a card.
+  single: 'block h-auto w-auto max-h-[340px] max-w-[min(78vw,320px)] rounded-xl border border-border/25 bg-muted/20 sm:max-h-[400px] sm:max-w-[400px]',
 };
 
 /** Read-mode (Recap) sizes get the hand-drawn frame. */
@@ -105,7 +107,8 @@ function SortablePhoto({ id, photo, index, size, sortable, showCover, fresh, cov
       {...(sortable ? attributes : {})}
       {...(sortable ? listeners : {})}
       className={cn(
-        'object-cover transition-transform duration-150 motion-reduce:transition-none',
+        size === 'single' ? 'object-contain' : 'object-cover',
+        'transition-transform duration-150 motion-reduce:transition-none',
         IMAGE_SIZE[size],
         (sortable || onOpen) && 'cursor-pointer',
         sortable && 'cursor-grab',
