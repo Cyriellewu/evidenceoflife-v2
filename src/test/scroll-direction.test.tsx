@@ -35,7 +35,7 @@ describe('TodaySwitcherDock', () => {
     render(<TodaySwitcherDock {...props} onExpand={onExpand} state="collapsed" />);
     expect(screen.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'collapsed');
     const chip = screen.getByTestId('today-switcher-chip');
-    expect(chip).toHaveTextContent('Timeline');
+    expect(chip).toHaveAccessibleName(/Timeline/);
     expect(chip).toHaveAttribute('aria-hidden', 'false');
     fireEvent.click(chip);
     expect(onExpand).toHaveBeenCalled();

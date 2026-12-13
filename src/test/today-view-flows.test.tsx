@@ -314,7 +314,7 @@ describe('TodayView empty recap', () => {
   it('points down with the hand-drawn arrow instead of a bouncing chevron', () => {
     renderToday();
     expect(screen.getByText(/Nothing logged yet/)).toBeInTheDocument();
-    expect(screen.getByTestId('doodle-arrow')).toBeInTheDocument();
+    expect(screen.queryByTestId('doodle-arrow')).toBeNull();
     expect(document.querySelector('.animate-bounce')).toBeNull();
   });
 

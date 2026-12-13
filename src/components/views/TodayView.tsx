@@ -42,7 +42,7 @@ import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
 import { WeekDateBar } from '@/components/WeekDateBar';
-import { DoodleArrow, DoodleNode, DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleNode, DoodleWavyLine } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
@@ -1518,9 +1518,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             </div>
           ) : undefined}
           onSendLongPress={() => setRecapMenuOpen(true)}
-          above={
+          leading={
             <InputPlusMenu
-              hideTrigger
               open={recapMenuOpen}
               onOpenChange={setRecapMenuOpen}
               emojis={emojis}
@@ -1637,7 +1636,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                       ? buildYesterdayNudge(lang)
                       : lang === 'zh' ? '还没有记录。在下方添加一条 moment。' : 'Nothing logged yet. Add a moment below.'}
                   </p>
-                  <DoodleArrow className="mx-auto mt-3" />
                 </div>
               </div>
             );
@@ -2492,7 +2490,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   // small action buttons keep their own taps.
                                   onClick={(e) => {
                                     const target = e.target as HTMLElement;
-                                    if (target.closest('button, a, input, textarea, [role="button"]')) return;
+                                    // A photo tap opens the viewer only; it must not open the editor (which focuses a textarea and raises the keyboard).
+                                    if (target.closest('button, a, input, textarea, img, [data-testid="photo-thumb"], [role="button"]')) return;
                                     startEdit(moment);
                                   }}
                                 >

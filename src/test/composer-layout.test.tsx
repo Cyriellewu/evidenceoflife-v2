@@ -22,6 +22,16 @@ function Harness({ initial = '', longPress }: { initial?: string; longPress?: ()
 
 const layout = () => screen.getByTestId('composer-box').getAttribute('data-layout');
 
+describe('Composer leading + button', () => {
+  it('focusing the leading button does not swap the layout (so its tap is not lost)', () => {
+    render(<Composer value="" onChange={() => {}} onSubmit={() => {}} placeholder="Write" leading={<button type="button" aria-label="Add">+</button>} />);
+    expect(layout()).toBe('slim');
+    fireEvent.focus(screen.getByLabelText('Add'));
+    expect(layout()).toBe('slim');
+    expect(screen.getByTestId('composer-leading')).toContainElement(screen.getByLabelText('Add'));
+  });
+});
+
 describe('Composer layout', () => {
   it('is a slim single row by default with exactly two trailing buttons: mic and send', () => {
     render(<Harness />);

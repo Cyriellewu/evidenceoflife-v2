@@ -1326,7 +1326,7 @@
 
 /* Phone Today: height the bottom Tasks | Timeline | Recap switcher takes, so
    the fixed composers and timer dock sit above it. Set by Index (data-today-switcher). */
-html[data-today-switcher] { --today-switcher-h: 2.75rem; }
+html[data-today-switcher] { --today-switcher-h: 2.5rem; }
 
 /* Composer glass: the soft blur strip just above a docked composer. Content
    blurs and dims gradually as it scrolls under, instead of a hard edge. */
