@@ -212,9 +212,9 @@ export function MobileNavChrome({
         aria-label={opts.ariaLabel}
         aria-current={opts.active ? 'true' : undefined}
         className={cn(
-          'flex w-full items-center gap-3.5 rounded-2xl px-3 text-left transition-colors active:bg-foreground/[0.1]',
+          'flex w-full items-center gap-3.5 rounded-full px-4 text-left transition-colors active:bg-foreground/[0.12]',
           opts.child ? 'min-h-11' : opts.secondary ? 'min-h-[52px]' : 'min-h-14',
-          opts.active ? 'glass-thin' : 'hover:bg-foreground/[0.04]',
+          opts.active ? 'bg-foreground/[0.09]' : 'hover:bg-foreground/[0.04]',
           opts.tint,
         )}
       >
@@ -299,7 +299,7 @@ export function MobileNavChrome({
                 Evidence of life
               </span>
             </div>
-            <div className="mx-4 border-t border-border/60" />
+            <div data-testid="drawer-header-divider" className="mx-4 border-t border-border" />
             <nav
               aria-label={lang === 'zh' ? '导航' : 'Navigation'}
               className="min-h-0 flex-1 touch-pan-y overflow-y-auto px-3 pb-28 pt-4"

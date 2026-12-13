@@ -71,3 +71,38 @@ test.describe('push drawer (390x844)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
+
+test.describe('drawer redesign (390x844)', () => {
+  test('dims the pushed card and shows divider and pill selection', async ({ page }) => {
+    await openDemo(page);
+    await openDrawer(page);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const shell = page.locator('.nav-shell');
+    await expect.poll(async () => (await shell.boundingBox())!.x, { timeout: 3000 }).toBeGreaterThan(250);
+    await expect
+      .poll(() => page.evaluate(() => Number(getComputedStyle(document.querySelector('.nav-shell')!, '::after').opacity)))
+      .toBeGreaterThan(0.9);
+    await expect(dialog.getByTestId('drawer-header-divider')).toBeVisible();
+    const current = dialog.locator('button[aria-current="true"]').first();
+    await expect(current).toBeVisible();
+    expect(await current.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).not.toBe('0px');
+  });
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`pushed page stays flush with the top edge, no strip (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await openDemo(page);
+    await openDrawer(page);
+    const shell = page.locator('.nav-shell');
+    await expect.poll(async () => (await shell.boundingBox())!.x, { timeout: 3000 }).toBeGreaterThan(300);
+    await page.waitForTimeout(200);
+    const box = (await shell.boundingBox())!;
+    expect(Math.abs(box.y)).toBeLessThan(0.5);
+    expect(box.height).toBeCloseTo(844, 0);
+    expect(await shell.evaluate((el) => getComputedStyle(el).transform)).toMatch(/^matrix\(1, 0, 0, 1, [\d.]+, 0\)$/);
+    // The demo strip no longer leaves an empty band above the card.
+    expect((await page.locator('.nav-demo-strip').boundingBox())!.height).toBe(0);
+  });
+}
