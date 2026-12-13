@@ -394,6 +394,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
 }) {
   const { t: tLang, lang } = useLanguage();
   const { getWorkType, setWorkType, overrides } = useWorkTypes();
+  // The work-type chip is hidden until row hover (or when it duplicates the tag).
+  // Radix anchors the popover to it, so while the popover is open the chip must stay
+  // laid out, otherwise moving the pointer into the portal (row no longer hovered)
+  // or picking a type that matches the tag makes the anchor display:none and the
+  // popover jumps to the top-left corner.
+  const [workTypeOpen, setWorkTypeOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(todo.title);
   const [isEditingTime, setIsEditingTime] = useState(false);
@@ -785,15 +791,18 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   <span className="truncate">{tagLabel}</span>
                 </span>
               )}
-              <Popover>
+              <Popover open={workTypeOpen} onOpenChange={setWorkTypeOpen}>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
+                    data-testid="work-type-chip"
                     className={cn(
                       "items-center gap-1 rounded-full px-1.5 py-[2px] text-footnote font-medium transition-colors hover:brightness-95 dark:saturate-[0.85] dark:!text-foreground/80 dark:!bg-white/[0.06]",
-                      workTypeMatchesTag
-                        ? "hidden"
-                        : hasExplicitWorkType ? "inline-flex" : "hidden group-hover:inline-flex"
+                      workTypeOpen
+                        ? "inline-flex"
+                        : workTypeMatchesTag
+                          ? "hidden"
+                          : hasExplicitWorkType ? "inline-flex" : "hidden group-hover:inline-flex"
                     )}
                     style={{ color: hexWithAlpha(workTypeMeta.color, 'B3'), backgroundColor: `${workTypeMeta.bg}73` }}
                     title="Work type"
