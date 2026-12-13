@@ -141,3 +141,44 @@ describe('Recap inline insert photos', () => {
     await waitFor(() => expect(screen.getAllByTestId('photo-thumb')).toHaveLength(1));
   });
 });
+
+describe('Recap inline "Fill in" box: tapping elsewhere', () => {
+  const moments = [
+    moment({ id: 'a', text: 'Morning coffee', createdAt: new Date(`${DATE}T09:00:00`).toISOString() }),
+    moment({ id: 'b', text: 'Lunch with Sam', createdAt: new Date(`${DATE}T12:00:00`).toISOString() }),
+  ];
+  async function openInsert() {
+    renderToday({}, moments);
+    fireEvent.click(await screen.findByRole('button', { name: /Fill in/ }));
+    return screen.findByPlaceholderText('What happened then?');
+  }
+
+  it('closes the box when it is empty', async () => {
+    await openInsert();
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByPlaceholderText('What happened then?')).toBeNull());
+  });
+
+  it('keeps the box (and the draft) once something is typed; × still closes it', async () => {
+    const field = await openInsert();
+    fireEvent.change(field, { target: { value: 'Walked the dog' } });
+    fireEvent.pointerDown(document.body);
+    expect(screen.getByPlaceholderText('What happened then?')).toHaveValue('Walked the dog');
+    fireEvent.click(within(screen.getByTestId('inline-insert')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByPlaceholderText('What happened then?')).toBeNull());
+  });
+
+  it('keeps the box when a photo is attached', async () => {
+    await openInsert();
+    fireEvent.change(screen.getByTestId('inline-insert-file'), { target: { files: [new File(['a'], 'a.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(screen.getAllByTestId('photo-thumb')).toHaveLength(1));
+    fireEvent.pointerDown(document.body);
+    expect(screen.getByPlaceholderText('What happened then?')).toBeInTheDocument();
+  });
+
+  it('a tap inside the box does not close it', async () => {
+    const field = await openInsert();
+    fireEvent.pointerDown(field);
+    expect(screen.getByPlaceholderText('What happened then?')).toBeInTheDocument();
+  });
+});
