@@ -18,6 +18,9 @@ type LandmarkKey =
   | 'portland'
   | 'los-angeles';
 
+/** Size of a city stamp (landmark or monogram) on the Visited cities cards. */
+export const CITY_STAMP_CLASS = 'h-8 w-8 flex-shrink-0 transition-transform group-hover:scale-105';
+
 const IVORY = '#F3F0E8';
 
 const ART: Record<LandmarkKey, ReactNode> = {
@@ -229,7 +232,7 @@ export function CityMonogram({ name, className }: { name: string | null | undefi
       // Slightly irregular outline, like a stamp drawn by hand.
       style={{ borderRadius: '46% 54% 48% 52% / 54% 46% 54% 46%' }}
     >
-      <span className="text-base font-semibold leading-none">{initial}</span>
+      <span className="text-footnote font-semibold leading-none">{initial}</span>
     </div>
   );
 }

@@ -48,3 +48,29 @@ export function wobblePath(points: LatLng[], samples = 16): LatLng[] {
   }
   return out;
 }
+
+/** Points closer than this (about 25 m) are the same place: GPS noise or a stop sitting on the track. */
+const MERGE_DEGREES = 0.00022;
+
+/** Drops points that sit on top of the previous kept point, so a standing-still jitter is one point. */
+export function dedupeNearby(points: LatLng[], eps = MERGE_DEGREES): LatLng[] {
+  const out: LatLng[] = [];
+  for (const p of points) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.lat - p.lat) < eps && Math.abs(last.lng - p.lng) < eps) continue;
+    out.push(p);
+  }
+  return out;
+}
+
+/**
+ * The one line drawn for a day: near-duplicate points merged first (otherwise
+ * every tiny hop gets its own bow and the line piles up on itself), then the
+ * hand-drawn wobble for a short path. A dense GPS track is already irregular
+ * and stays as recorded. Fewer than two distinct places draw nothing.
+ */
+export function dayRouteLine(path: LatLng[]): LatLng[] {
+  const pts = dedupeNearby(path);
+  if (pts.length < 2) return [];
+  return pts.length <= 40 ? wobblePath(pts) : pts;
+}

@@ -76,3 +76,13 @@ describe('Life globe marks', () => {
     expect(onEnterCity).toHaveBeenCalledWith(0);
   });
 });
+
+describe('globe pin size', () => {
+  it('keeps globe pins small (owner: stamps on the globe too big)', async () => {
+    const { globePinScale } = await import('@/components/views/LifeGlobe');
+    expect(globePinScale(false, 0)).toBeCloseTo(0.6);
+    expect(globePinScale(true, 1)).toBeCloseTo(0.85);
+    expect(globePinScale(true, 5)).toBeLessThanOrEqual(0.85);
+    expect(globePinScale(false, 1)).toBeLessThan(0.8);
+  });
+});

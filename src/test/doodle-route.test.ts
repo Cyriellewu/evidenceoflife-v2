@@ -44,3 +44,23 @@ describe('wobblePath', () => {
     expect(pts[20]).toEqual(c);
   });
 });
+
+import { dayRouteLine, dedupeNearby } from '@/lib/doodleRoute';
+
+describe('dayRouteLine', () => {
+  it('merges standing-still jitter so it cannot pile up into scribbles', () => {
+    const jitter = Array.from({ length: 12 }, (_, i) => ({ lat: 40.7 + (i % 2) * 0.00005, lng: -74 + (i % 3) * 0.00004 }));
+    expect(dedupeNearby(jitter)).toHaveLength(1);
+    expect(dayRouteLine(jitter)).toEqual([]);
+  });
+  it('wobbles a short path between distinct places and keeps its endpoints', () => {
+    const line = dayRouteLine([a, b]);
+    expect(line.length).toBeGreaterThan(2);
+    expect(line[0]).toEqual(a);
+    expect(line[line.length - 1]).toEqual(b);
+  });
+  it('leaves a dense recorded track as recorded', () => {
+    const track = Array.from({ length: 60 }, (_, i) => ({ lat: 40 + i * 0.001, lng: -74 + i * 0.001 }));
+    expect(dayRouteLine(track)).toEqual(track);
+  });
+});

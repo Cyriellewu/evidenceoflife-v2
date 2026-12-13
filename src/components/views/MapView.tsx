@@ -26,7 +26,7 @@ import { CityWithPlaces } from '@/hooks/usePlaces';
 import { StorageImage } from "@/components/StorageImage";
 import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
-import { CityLandmark, CityMonogram, LifeMapMark, landmarkFor } from "@/components/CityLandmark";
+import { CityLandmark, CityMonogram, LifeMapMark, landmarkFor, CITY_STAMP_CLASS } from "@/components/CityLandmark";
 import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
 import { isNewYorkCity, loadNewYorkNeighborhoods, areaColorIndexes, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
 import { momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
@@ -1890,16 +1890,16 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                       {landmark ? (
                         <CityLandmark
                           landmark={landmark}
-                          className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg transition-transform group-hover:scale-105"
+                          className={`${CITY_STAMP_CLASS} overflow-hidden rounded-lg`}
                         />
                       ) : (
                         <CityMonogram
                           name={city.cityName}
-                          className="flex h-10 w-10 flex-shrink-0 items-center justify-center transition-transform group-hover:scale-105"
+                          className={`flex items-center justify-center ${CITY_STAMP_CLASS}`}
                         />
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-sm">{city.cityName}</p>
+                        <p className="font-semibold text-footnote">{city.cityName}</p>
                         <p className="text-caption text-muted-foreground/60 mt-0.5">
                           {countryName ? `${countryName} · ` : ''}{city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
                         </p>
