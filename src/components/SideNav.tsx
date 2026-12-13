@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { DoodleProfile } from '@/components/DoodleIcons';
+import { DoodleProfile, NavDoodleIcon } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -221,7 +221,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                   )}
                 />
               )}
-              <Icon size={20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
+              <NavDoodleIcon icon={Icon} active={activeTab === id} size={20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
               {expanded && (
                 <span data-testid="nav-label" className="font-brand text-title3 font-normal text-inherit">
                   {t(labelKey)}

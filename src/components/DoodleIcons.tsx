@@ -1,4 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+import { useJustTurnedOn } from '@/components/DoodleCircle';
 
 // Hand-drawn navigation icons in the same marker language as DoodleCircle:
 // slightly wobbly paths, round caps and joins, currentColor, 24x24 viewBox.
@@ -9,12 +11,17 @@ export interface DoodleIconProps {
   strokeWidth?: number;
   className?: string;
   style?: CSSProperties;
+  /** Replay the draw-on (`.doodle-icon-draw`, under reduced motion it just shows). */
+  draw?: boolean;
 }
 
 export type DoodleIcon = (props: DoodleIconProps) => JSX.Element;
 
 function make(name: string, children: ReactNode): DoodleIcon {
-  const Icon: DoodleIcon = ({ size = 24, strokeWidth = 1.8, className, style }) => (
+  // pathLength 1 on every stroke so one dash animation fits any icon.
+  const fragment = children as ReactElement<{ children: ReactNode }>;
+  const paths = Children.map(fragment.props.children, c => (isValidElement(c) ? cloneElement(c as ReactElement<{ pathLength?: number }>, { pathLength: 1 }) : c));
+  const Icon: DoodleIcon = ({ size = 24, strokeWidth = 1.8, className, style, draw }) => (
     <svg
       data-testid={`doodle-icon-${name}`}
       xmlns="http://www.w3.org/2000/svg"
@@ -26,12 +33,12 @@ function make(name: string, children: ReactNode): DoodleIcon {
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={className}
+      className={cn(className, draw && 'doodle-icon-draw')}
       style={style}
       aria-hidden="true"
       focusable="false"
     >
-      {children}
+      {paths}
     </svg>
   );
   return Icon;
@@ -150,3 +157,15 @@ export const DoodleMoon = make(
     <path d="M19.8 14.6 C18.4 15.5 16.7 16 14.9 15.9 C10.9 15.6 7.9 12.4 8.1 8.5 C8.2 7 8.7 5.6 9.5 4.5 C6.4 5.3 4.1 8.2 4.3 11.7 C4.5 15.9 8 19.3 12.2 19.2 C15.5 19.1 18.5 17.3 19.8 14.6" />
   </>,
 );
+
+interface NavDoodleIconProps extends Omit<DoodleIconProps, 'draw'> {
+  icon: DoodleIcon;
+  /** Whether this icon's route is the active one. Redraws once when it turns on while mounted, never on first render. */
+  active: boolean;
+}
+
+/** A nav icon that redraws itself once when its route becomes active, and tilts on hover. */
+export function NavDoodleIcon({ icon: Icon, active, className, ...rest }: NavDoodleIconProps) {
+  const justActive = useJustTurnedOn(active);
+  return <Icon {...rest} className={cn('doodle-nav-icon', className)} draw={active && justActive} />;
+}

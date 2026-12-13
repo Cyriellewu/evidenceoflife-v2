@@ -434,6 +434,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
   const { accentHsl } = useAccentColor();
   syncMapPalette(accentHsl);
   const [viewMode, setViewMode] = useState<ViewMode>('world');
+  // City row whose stamp is mid-press (pointer down); cleared when the animation ends.
+  const [pressedStamp, setPressedStamp] = useState<number | null>(null);
   const [showDayRoute, setShowDayRoute] = useState(false);
   const { user: routeUser } = useAuth();
   const [routeRecording, setRouteRecording] = useState(() => isRouteRecordingEnabled(routeUser?.id));
@@ -1879,6 +1881,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                   <div
                     key={i}
                     onClick={() => { setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); }}
+                    onPointerDown={() => setPressedStamp(i)}
+                    onAnimationEnd={(e) => { if (e.animationName === 'doodle-stamp-press') setPressedStamp(null); }}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); } }}
@@ -1890,12 +1894,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                       {landmark ? (
                         <CityLandmark
                           landmark={landmark}
-                          className={`${CITY_STAMP_CLASS} overflow-hidden rounded-lg`}
+                          className={`${CITY_STAMP_CLASS} overflow-hidden rounded-lg${pressedStamp === i ? ' doodle-stamp-press' : ''}`}
                         />
                       ) : (
                         <CityMonogram
                           name={city.cityName}
-                          className={`flex items-center justify-center ${CITY_STAMP_CLASS}`}
+                          className={`flex items-center justify-center ${CITY_STAMP_CLASS}${pressedStamp === i ? ' doodle-stamp-press' : ''}`}
                         />
                       )}
                       <div className="flex-1 min-w-0">
