@@ -7,6 +7,7 @@ import {
   nextPane,
   shouldSwitch,
 } from '@/lib/todayPaneSwipe';
+import { swipeHaptic } from '@/lib/haptics';
 import { setPaneProgress } from '@/lib/todayPaneProgress';
 import { TODAY_PANES } from '@/lib/todayPaneSwipe';
 import { paneSwipeFraction } from '@/lib/segmentSnap';
@@ -74,7 +75,10 @@ export function useTodayPaneSwipe(
       tracking = false;
       // Switch first, then release the live progress, so the thumb glides from
       // the finger straight to the new segment instead of via the old one.
-      if (next) onSwitchRef.current(next);
+      if (next) {
+        swipeHaptic();
+        onSwitchRef.current(next);
+      }
       setPaneProgress(null);
     };
     const onCancel = () => { tracking = false; setPaneProgress(null); };

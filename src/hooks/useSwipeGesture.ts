@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { EDGE_GUARD_PX, resolveSwipe, type SwipeAxis, type SwipeDir } from '@/lib/calendarSwipe';
 import { lockAxis } from '@/lib/navSwipe';
+import { swipeHaptic } from '@/lib/haptics';
 
 interface Options {
   axis: SwipeAxis;
@@ -78,7 +79,10 @@ export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = t
       const dir = t ? resolveSwipe(t.clientX - startX, t.clientY - startY, performance.now() - startT, axis) : null;
       // A committed swipe swaps the content, so only a cancelled drag springs back.
       reset(wasLocked && !dir);
-      if (dir) onSwipeRef.current(dir);
+      if (dir) {
+        swipeHaptic();
+        onSwipeRef.current(dir);
+      }
     };
     const onCancel = () => {
       tracking = false;

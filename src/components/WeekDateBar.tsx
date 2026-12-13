@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { useLanguage } from '@/hooks/useLanguage';
 import { DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
+import { swipeHaptic } from '@/lib/haptics';
 
 interface WeekDateBarProps {
   selectedDate: Date;
@@ -140,7 +141,10 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
     const t = e.changedTouches[0];
     if (!start || !t) return;
     const dir = weekSwipeDirection(t.clientX - start.x, t.clientY - start.y);
-    if (dir) navigate(dir);
+    if (dir) {
+      swipeHaptic();
+      navigate(dir);
+    }
   }, [navigate]);
 
   const animClass =

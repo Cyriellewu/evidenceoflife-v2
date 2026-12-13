@@ -9,6 +9,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { StorageImage } from '@/components/StorageImage';
 import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 import { AXIS_LOCK_PX, lockAxis, openProgress, shouldClose } from '@/lib/navSwipe';
+import { swipeHaptic } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 
 /** Drawer width as a share of the viewport; keep in sync with --nav-w in index.css. */
@@ -69,8 +70,10 @@ export function MobileNavChrome({
     let startX = 0;
     let startY = 0;
     let tracking = false;
+    let committed = false;
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0];
+      committed = false;
       tracking = e.touches.length === 1 && t.clientX <= 24 && window.innerWidth < 768;
       startX = t.clientX;
       startY = t.clientY;
@@ -83,10 +86,15 @@ export function MobileNavChrome({
       if (dy > 40) { tracking = false; return; }
       if (dx > 56 && dx > dy * 1.5) {
         tracking = false;
+        committed = true;
         onOpenChange(true);
       }
     };
-    const onEnd = () => { tracking = false; };
+    // touchmove is not a user activation on iOS, so the tick waits for release.
+    const onEnd = () => {
+      tracking = false;
+      if (committed) { committed = false; swipeHaptic(); }
+    };
     document.addEventListener('touchstart', onStart, { passive: true });
     document.addEventListener('touchmove', onMove, { passive: true });
     document.addEventListener('touchend', onEnd, { passive: true });
@@ -168,6 +176,7 @@ export function MobileNavChrome({
       root.removeAttribute('data-nav-dragging');
       if (shouldClose(progress, velocity)) {
         root.style.setProperty('--nav-p', '0');
+        swipeHaptic();
         onOpenChange(false);
       } else {
         root.style.setProperty('--nav-p', '1');
