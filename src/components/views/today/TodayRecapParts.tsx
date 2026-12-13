@@ -201,6 +201,8 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
   const [story, setStory] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  // null = automatic (follows the language the moments are written in).
+  const [storyLang, setStoryLang] = useState<'zh' | 'en' | null>(null);
   const lastDateKey = useRef(dateKey);
   const autoTriggered = useRef(false);
 
@@ -231,24 +233,26 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     }));
   }, [items]);
 
+  const replayLang = storyLang ?? pickReplayLang(events.map(e => e.title), lang);
   const localStory = useMemo(
-    () => (localOnly ? buildLocalLifeReplay(events, lang) : null),
-    [localOnly, events, lang],
+    () => (localOnly ? buildLocalLifeReplay(events, lang, replayLang) : null),
+    [localOnly, events, lang, replayLang],
   );
 
-  const generate = useCallback(async () => {
+  const generate = useCallback(async (target: 'zh' | 'en' = replayLang) => {
     if (localOnly || events.length < 3 || loading) return;
     setLoading(true);
     setError(false);
     try {
       const { data, error: fnError } = await supabase.functions.invoke('life-replay', {
-        // Story language follows what the moments are written in.
-        body: { events, lang: pickReplayLang(events.map(e => e.title), lang) },
+        // Story language follows what the moments are written in, unless the
+        // person switched it with the translate toggle.
+        body: { events, lang: target },
       });
       if (fnError) throw fnError;
-      setStory(data?.story || buildLocalLifeReplay(events, lang));
+      setStory(data?.story || buildLocalLifeReplay(events, lang, target));
     } catch {
-      const fallbackStory = buildLocalLifeReplay(events, lang);
+      const fallbackStory = buildLocalLifeReplay(events, lang, target);
       if (fallbackStory) {
         setStory(fallbackStory);
         setError(false);
@@ -258,7 +262,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     } finally {
       setLoading(false);
     }
-  }, [events, lang, loading, localOnly]);
+  }, [events, lang, loading, localOnly, replayLang]);
 
   // Auto-generate when there are enough events
   useEffect(() => {
@@ -279,11 +283,28 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
           <span className="text-footnote"><DoodleEmoji emoji="✨" /></span>
           <p className="text-caption font-medium tracking-wide text-primary/70">{t('recap.lifeReplay')}</p>
         </div>
-        {story && !loading && !localOnly && (
-          <button onClick={generate} className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/40 transition-colors hover:bg-secondary/50 hover:text-muted-foreground">
-            ↻ {lang === 'zh' ? '重新生成' : 'Regenerate'}
-          </button>
-        )}
+        <div className="flex items-center gap-1">
+          {(localOnly ? localStory : story) && !loading && (
+            <button
+              type="button"
+              data-testid="life-replay-translate"
+              onClick={() => {
+                const next = replayLang === 'zh' ? 'en' : 'zh';
+                setStoryLang(next);
+                if (!localOnly) generate(next);
+              }}
+              aria-label={replayLang === 'zh' ? 'Show in English' : '显示中文'}
+              className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/60 transition-colors hover:bg-secondary/50 hover:text-muted-foreground"
+            >
+              {replayLang === 'zh' ? 'EN' : '中文'}
+            </button>
+          )}
+          {story && !loading && !localOnly && (
+            <button onClick={() => generate()} className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/40 transition-colors hover:bg-secondary/50 hover:text-muted-foreground">
+              ↻ {lang === 'zh' ? '重新生成' : 'Regenerate'}
+            </button>
+          )}
+        </div>
       </div>
       {loading && (
         <div className="flex items-center gap-2 py-1.5">
@@ -301,7 +322,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
       {error && !loading && (
         <div className="flex items-center gap-2">
           <p className="text-caption text-muted-foreground/40">{t('recap.generateFailed')}</p>
-          <button onClick={generate} className="text-caption2 text-primary/60 hover:text-primary">
+          <button onClick={() => generate()} className="text-caption2 text-primary/60 hover:text-primary">
             {lang === 'zh' ? '重试' : 'Retry'}
           </button>
         </div>

@@ -316,7 +316,9 @@ export function sortReplayEvents<T extends { time: string }>(events: T[]): T[] {
 
 export function buildLocalLifeReplay(
   events: { time: string; title: string; duration?: string }[],
-  lang: string
+  lang: string,
+  // Set when the person picked a language with the replay's translate toggle.
+  forceLang?: 'zh' | 'en'
 ): string | null {
   if (events.length < 3) return null;
 
@@ -328,7 +330,7 @@ export function buildLocalLifeReplay(
     .filter(event => event.title.length > 0);
 
   if (cleaned.length < 3) return null;
-  lang = pickReplayLang(cleaned.map(event => event.title), lang);
+  lang = forceLang ?? pickReplayLang(cleaned.map(event => event.title), lang);
 
   const first = cleaned[0];
   const middle = cleaned[Math.floor(cleaned.length / 2)];
