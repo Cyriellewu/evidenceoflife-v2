@@ -3095,11 +3095,11 @@ export function PlanView({
                   ))}
                 </div>
               ) : (
-                <div className="space-y-1">
+                <div className="space-y-5">
                 {grouped.map((seg) => (
                   <div key={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
-                    <div className="flex items-center justify-between px-0.5 py-0.5">
+                    <div className="mb-1 flex items-center justify-between px-0.5 py-1.5">
                       <button
                         onClick={() => toggleSegment(seg.id)}
                         className="flex items-center gap-2 min-w-0"
@@ -3231,17 +3231,6 @@ export function PlanView({
                     )}
                   </div>
                 ))}
-                </div>
-              )}
-
-              {/* Empty state — centred in the space the list leaves, with the
-                  composer below as the one call to action (Reminders / Things
-                  style), instead of a stray line at the top of a blank column. */}
-              {!firstRunGuide && mainListTodos.filter(t => !t.is_completed).length === 0 && (
-                <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center" data-testid="plan-empty-state">
-                  <p className="max-w-[18rem] text-subhead text-muted-foreground/70">
-                    {lang === 'zh' ? '今天还没有任务，在下面写一件吧。' : 'Nothing planned yet. Add a task below.'}
-                  </p>
                 </div>
               )}
 
@@ -3474,16 +3463,6 @@ export function PlanView({
                   </ComposerPlusMenu>
                   </>
                 }
-                trailing={
-                  <>
-                    <ComposerIconButton
-                      onClick={() => { if (!isAddingQuick && newTitle.trim()) handleAdd(true); }}
-                      ariaLabel={tLang('plan.addAndStart') || (lang === 'zh' ? '添加并开始计时' : 'Add & start timer')}
-                    >
-                      <Timer size={16} />
-                    </ComposerIconButton>
-                  </>
-                }
               />
               </div>
               </div>
@@ -3531,18 +3510,6 @@ export function PlanView({
         </div>
       </div>
 
-      {!showOverlayForId && !voiceSheetOpen && !captureSheetOpen && !overlayOpen && showTimelinePane && recapDock && (
-        <button
-          onClick={() => setCaptureSheetOpen(true)}
-          className="fixed z-[55] inline-flex items-center gap-1.5 rounded-full border border-[#dccfc1]/60 bg-[#fbf8f4]/82 px-3 py-1.5 text-caption font-medium tracking-[-0.005em] text-[#8a7465]/90 shadow-[0_4px_14px_rgba(94,79,65,0.06)] backdrop-blur-md transition-all hover:border-[#c9b9a8]/85 hover:bg-[#f6efe8]/92 hover:text-[#725d50] dark:border-foreground/[0.14] dark:bg-foreground/[0.06] dark:text-foreground/72 dark:shadow-[0_4px_14px_rgba(0,0,0,0.32)] dark:hover:border-foreground/22 dark:hover:bg-foreground/[0.10] dark:hover:text-foreground/90"
-          style={{ right: recapDock.right, bottom: recapDock.bottom }}
-          title={lang === 'zh' ? '添加到 Recap' : 'Add to recap'}
-        >
-          <NotebookPen size={13} strokeWidth={1.85} className="opacity-80" />
-          {/* Not "Recap": that label already means "switch to the Recap pane". */}
-          <span>{lang === 'zh' ? '记录' : 'Log'}</span>
-        </button>
-      )}
 
       <input ref={captureFileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleCaptureFileChange} />
       <Sheet open={captureSheetOpen} onOpenChange={setCaptureSheetOpen}>
