@@ -7,7 +7,8 @@ import { useProfile } from '@/hooks/useProfile';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme, ThemeMode } from '@/hooks/useTheme';
-import { useAccentColor } from '@/hooks/useAccentColor';
+import { useAccentColor, AccentChoice, sameAccent } from '@/hooks/useAccentColor';
+import { AccentPicker } from '@/components/profile/AccentPicker';
 import { CircularTimeRing } from '@/components/CircularTimeRing';
 import { GoogleCalendarButton } from '@/components/GoogleCalendarButton';
 import { RouteRecordingToggle } from '@/components/RouteRecordingToggle';
@@ -68,8 +69,8 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   const { profile, updateProfile, uploadHomepageImage } = useProfile();
   const { lang, setLang } = useLanguage();
   const { user, isDemo, signOut } = useAuth();
-  const { mode, setMode } = useTheme();
-  const { accentId, setAccentId, options: accentOptions } = useAccentColor();
+  const { mode, setMode, previewMode } = useTheme();
+  const { saved: savedAccent, setAccent, previewAccent, options: accentOptions } = useAccentColor();
   const navigate = useNavigate();
   const zh = lang === 'zh';
 
@@ -80,6 +81,36 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   const [bedtimeMinute, setBedtimeMinute] = useState(profile?.bedtime_minute ?? 30);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  // Appearance is a draft: changes preview live and are committed by Apply.
+  const [draftMode, setDraftMode] = useState<ThemeMode>(mode);
+  const [draftAccent, setDraftAccent] = useState<AccentChoice>(savedAccent);
+  const [justSaved, setJustSaved] = useState(false);
+  const dirty = draftMode !== mode || !sameAccent(draftAccent, savedAccent);
+
+  const chooseMode = (m: ThemeMode) => { setDraftMode(m); setJustSaved(false); previewMode(m); };
+  const chooseAccent = (c: AccentChoice) => { setDraftAccent(c); setJustSaved(false); previewAccent(c); };
+  const applyAppearance = () => {
+    setMode(draftMode);
+    setAccent(draftAccent);
+    previewMode(null);
+    previewAccent(null);
+    setJustSaved(true);
+  };
+  const cancelAppearance = () => {
+    setDraftMode(mode);
+    setDraftAccent(savedAccent);
+    previewMode(null);
+    previewAccent(null);
+  };
+
+  // Leaving Settings with unsaved changes reverts the preview.
+  useEffect(() => () => { previewMode(null); previewAccent(null); }, [previewMode, previewAccent]);
+  useEffect(() => {
+    if (!justSaved) return;
+    const t = window.setTimeout(() => setJustSaved(false), 2200);
+    return () => window.clearTimeout(t);
+  }, [justSaved]);
+
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
 
@@ -164,19 +195,19 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   ];
 
   return (
-    <div className="flex-1 w-full overflow-y-auto bg-[hsl(var(--surface-soft))] px-4 pb-16 pt-2 sm:px-5">
+    <div className="flex-1 w-full overflow-y-auto bg-[hsl(var(--surface-soft))] px-4 pb-28 pt-2 sm:px-5">
       <div className="mx-auto max-w-[620px] space-y-6">
-        <div className="flex items-center gap-1 pt-2">
+        <header className="flex items-center gap-2 pt-2">
           <button
             type="button"
             onClick={onBack}
-            className="-ml-2 inline-flex h-9 items-center gap-0.5 rounded-full pl-1 pr-3 text-subhead text-primary hover:bg-secondary/50"
+            aria-label={zh ? '返回' : 'Back'}
+            className="-ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-secondary/50"
           >
-            <ChevronLeft size={20} />
-            {zh ? '我的' : 'Profile'}
+            <ChevronLeft size={22} />
           </button>
-        </div>
-        <h1 className="-mt-3 px-1 text-[28px] font-semibold tracking-[-0.03em] text-foreground">{zh ? '设置' : 'Settings'}</h1>
+          <h1 className="text-title1 text-foreground">{zh ? '设置' : 'Settings'}</h1>
+        </header>
 
         <Group>
           <div className="flex items-center gap-3.5 px-4 py-3.5">
@@ -215,32 +246,11 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
 
         <Group title={zh ? '外观' : 'Appearance'}>
           <Row label={zh ? '主题' : 'Theme'}>
-            <Segmented value={mode} options={themeOptions} onChange={setMode} />
+            <Segmented value={draftMode} options={themeOptions} onChange={chooseMode} />
           </Row>
           <div className="px-4 py-3">
             <p className="mb-2.5 text-subhead text-foreground">{zh ? '强调色' : 'Accent color'}</p>
-            <div className="flex flex-wrap gap-3">
-              {accentOptions.map(opt => {
-                const selected = opt.id === accentId;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setAccentId(opt.id)}
-                    title={zh ? opt.labelZh : opt.labelEn}
-                    aria-label={`${opt.labelEn} accent`}
-                    aria-pressed={selected}
-                    className="relative h-8 w-8 rounded-full"
-                    style={{
-                      backgroundColor: `hsl(${opt.hsl})`,
-                      ...(selected ? { boxShadow: `0 0 0 2px hsl(var(--card)), 0 0 0 4px hsl(${opt.hsl})` } : {}),
-                    }}
-                  >
-                    {selected && <Check size={14} strokeWidth={2.6} className="absolute inset-0 m-auto text-white" />}
-                  </button>
-                );
-              })}
-            </div>
+            <AccentPicker value={draftAccent} options={accentOptions} onChange={chooseAccent} zh={zh} />
           </div>
           <Row label={zh ? '封面图' : 'Cover image'}>
             <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={e => upload(e, 'homepage_image_url', setUploadingCover)} />
@@ -321,6 +331,28 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
           </Group>
         )}
       </div>
+
+      {(dirty || justSaved) && (
+        <div className="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-[620px]" role="region" aria-label={zh ? '外观更改' : 'Appearance changes'}>
+          <div className="glass-thick flex items-center gap-2 rounded-full p-2 pl-4">
+            {dirty ? (
+              <>
+                <span className="flex-1 text-footnote text-muted-foreground">{zh ? '有未保存的更改' : 'Unsaved changes'}</span>
+                <button type="button" onClick={cancelAppearance} className="h-10 rounded-full bg-secondary/70 px-4 text-subhead font-medium text-foreground">
+                  {zh ? '取消' : 'Cancel'}
+                </button>
+                <button type="button" onClick={applyAppearance} className="h-10 rounded-full bg-primary px-5 text-subhead font-medium text-primary-foreground">
+                  {zh ? '应用' : 'Apply'}
+                </button>
+              </>
+            ) : (
+              <span role="status" className="flex flex-1 items-center justify-center gap-1.5 py-2 text-subhead text-foreground">
+                <Check size={16} /> {zh ? '已保存' : 'Saved'}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

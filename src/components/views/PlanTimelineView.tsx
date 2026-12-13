@@ -164,6 +164,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   const [isDarkMode, setIsDarkMode] = useState(() => {
     if (typeof document === 'undefined') return false;
     if (document.documentElement.classList.contains('dark')) return true;
+    if (document.documentElement.classList.contains('light')) return false;
     if (typeof window !== 'undefined' && window.matchMedia) {
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
@@ -174,8 +175,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const recompute = () => {
-      const hasClass = document.documentElement.classList.contains('dark');
-      setIsDarkMode(hasClass || mq.matches);
+      const cl = document.documentElement.classList;
+      setIsDarkMode(cl.contains('dark') || (!cl.contains('light') && mq.matches));
     };
     recompute();
     mq.addEventListener('change', recompute);

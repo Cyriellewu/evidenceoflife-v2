@@ -255,7 +255,7 @@
   --glass-thick-hi: inset 0 1px 0 hsl(0 0% 100% / 0.12);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.light) {
     --habit-hue-peach: var(--habit-hue-peach-dark);
     --habit-hue-sage: var(--habit-hue-sage-dark);
     --habit-hue-cream: var(--habit-hue-cream-dark);
