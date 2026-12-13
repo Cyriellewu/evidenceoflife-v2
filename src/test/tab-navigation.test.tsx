@@ -115,3 +115,30 @@ describe('tab navigation (switch to Calendar and back)', () => {
     expect(result.current.activeTab).toBe('today');
   });
 });
+
+describe('tab navigation on a touch phone', () => {
+  const realMatchMedia = window.matchMedia;
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/demo-app');
+    window.matchMedia = ((query: string) => ({
+      ...realMatchMedia(query),
+      matches: query.includes('pointer: coarse'),
+    })) as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+    vi.restoreAllMocks();
+  });
+
+  it('switching tabs adds no history entry, so the edge-swipe Back preview has no home page to flash', () => {
+    const push = vi.spyOn(window.history, 'pushState');
+    const before = window.history.length;
+    const { result } = renderHook(() => useShell());
+    act(() => result.current.setActiveTab('calendar'));
+    act(() => result.current.setActiveTab('map'));
+    expect(push).not.toHaveBeenCalled();
+    expect(window.history.length).toBe(before);
+    expect(tabFromHistoryState(window.history.state)).toBe('map');
+    expect(result.current.activeTab).toBe('map');
+  });
+});

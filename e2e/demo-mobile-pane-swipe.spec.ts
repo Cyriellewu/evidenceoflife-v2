@@ -157,8 +157,10 @@ test('dragging the switcher thumb follows the finger and snaps to a segment; swi
   await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('swiping the drawer open and closed on Calendar keeps Calendar (browser Back from the edge swipe is swallowed)', async ({ page }) => {
+test('swiping the drawer open and closed on Calendar keeps Calendar, with no home page behind it', async ({ page }) => {
   await openDemo(page);
+  const historyLength = () => page.evaluate(() => window.history.length);
+  const startLength = await historyLength();
   const cdp = await page.context().newCDPSession(page);
   const dialog = page.getByRole('dialog');
   const calendarShown = () => expect(page.getByTestId('calendar-view-switcher').filter({ visible: true })).toBeVisible();
@@ -170,9 +172,11 @@ test('swiping the drawer open and closed on Calendar keeps Calendar (browser Bac
   await expect(dialog).toHaveCount(0);
   await calendarShown();
 
-  // Phones read an edge swipe as Back too: emulate that popstate right after the touch.
+  // Phones read an edge swipe as Back too, and Safari previews the previous
+  // history entry while swiping. Switching tabs on a phone adds no entry, so
+  // there is no home page behind Calendar to flash.
+  expect(await historyLength()).toBe(startLength);
   await swipe(cdp, [6, 400], [200, 404]);
-  await page.evaluate(() => window.history.back());
   await expect(dialog).toBeVisible();
   await calendarShown();
 

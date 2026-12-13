@@ -7,6 +7,20 @@ const EDGE_TOUCH_PX = 24;
 /** How long after such a touch a popstate still counts as that gesture. */
 const EDGE_BACK_WINDOW_MS = 1500;
 
+/**
+ * Touch phones keep ONE history entry for the app's tabs. Their edge swipe opens
+ * the nav drawer but is also the browser's Back gesture, and Safari previews the
+ * previous entry while swiping: with one entry per tab that preview flashed the
+ * home page even when the tab itself was then kept. Desktop keeps per-tab Back.
+ */
+export function isTouchPhone(): boolean {
+  try {
+    return window.matchMedia('(pointer: coarse) and (hover: none)').matches;
+  } catch {
+    return false;
+  }
+}
+
 /** The tab a history entry was pushed for, if it was one of ours. */
 export function tabFromHistoryState(state: unknown): TabType | null {
   if (state && typeof state === 'object' && STATE_KEY in state) {
@@ -91,6 +105,10 @@ export function useTabNavigation({
     try {
       const prev = window.history.state ?? {};
       const idx = typeof prev.idx === 'number' ? prev.idx + 1 : undefined;
+      if (isTouchPhone()) {
+        window.history.replaceState({ ...prev, [STATE_KEY]: activeTab }, '');
+        return;
+      }
       window.history.pushState({ ...prev, ...(idx !== undefined ? { idx } : {}), [STATE_KEY]: activeTab }, '');
     } catch { /* sandboxed frames */ }
   }, [activeTab, enabled]);
