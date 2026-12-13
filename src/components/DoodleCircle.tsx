@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { cn } from '@/lib/utils';
 
 // Hand-drawn feel: a few slightly different marker loops so neighbouring uses
@@ -158,5 +159,50 @@ export function DoodleArrow({ variant = 0, animate = true, className, strokeWidt
     >
       <DoodlePath d={pick(ARROW_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} linejoin />
     </svg>
+  );
+}
+
+interface DoodleCheckboxProps {
+  checked: boolean;
+  /** Box edge in px. */
+  size?: number;
+  variant?: number;
+  className?: string;
+}
+
+/**
+ * A small square box; when checked, a hand-drawn tick that spills out of its
+ * top-right corner, like ticking a box on paper. The tick draws itself only
+ * when `checked` flips on while mounted, never for rows that load already done.
+ * Decorative: the surrounding button carries the label and state.
+ */
+export function DoodleCheckbox({ checked, size = 18, variant = 0, className }: DoodleCheckboxProps) {
+  const prev = useRef(checked);
+  const justChecked = useRef(false);
+  if (prev.current !== checked) {
+    justChecked.current = checked;
+    prev.current = checked;
+  }
+  return (
+    <span
+      aria-hidden
+      data-testid="doodle-checkbox"
+      data-checked={checked ? 'true' : 'false'}
+      className={cn(
+        'relative inline-flex shrink-0 rounded-[28%] border-[1.5px] transition-colors',
+        checked ? 'border-muted-foreground/30' : 'border-muted-foreground/45',
+        className,
+      )}
+      style={{ width: size, height: size }}
+    >
+      {checked && (
+        <DoodleCheck
+          variant={variant}
+          animate={justChecked.current}
+          strokeWidth={2.2}
+          className="absolute -right-[30%] -top-[38%] h-[130%] w-[130%]"
+        />
+      )}
+    </span>
   );
 }
