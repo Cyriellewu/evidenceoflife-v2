@@ -53,8 +53,6 @@ import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { getActivityAccentColor, getActivityTagIcon } from '@/lib/activityColors';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
-import { DoodleBreakdownBar } from './today/DoodleBreakdownBar';
-import { buildTodayWorkTypeBreakdown } from '@/lib/todayTimeBreakdown';
 import { toast } from 'sonner';
 
 import {
@@ -82,7 +80,6 @@ import {
 import { OnThisDayCard } from './today/OnThisDayCard';
 import { TodayModeToggle } from '@/components/TodayModeToggle';
 import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
-import { PlanDrift } from '@/components/today/PlanDrift';
 import { StorageImage } from "@/components/StorageImage";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { InlineMomentEdit } from "@/components/views/today/InlineMomentEdit";
@@ -90,7 +87,6 @@ import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
 
-type TimeBreakdownRange = 'today' | 'week' | 'month';
 
 /** Mobile Recap type grid: 34px time + 12px axis, then the content column. */
 const STREAM_TIME_RAIL = 'w-[34px] flex-shrink-0 sm:w-14';
@@ -385,7 +381,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const [recapInputDock, setRecapInputDock] = useState<{ left: number; width: number } | null>(null);
   const dailyArtwork = useMemo(() => getDailyArtwork(selectedDate), [selectedDate]);
   const [headerImageSrc, setHeaderImageSrc] = useState(homepageImageUrl || dailyArtwork.imageUrl);
-  const [timeBreakdownRange, setTimeBreakdownRange] = useState<TimeBreakdownRange>('today');
   
   
   const today = selectedDate;
@@ -600,136 +595,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     return tr.fresh;
   })();
 
-  const todayTimeBreakdownRows = useMemo(() => {
-    return timelineItems
-      .filter((item) => !item.isPlanOutline && !!item.endTime)
-      .map((item) => {
-        const title = item.type === 'todo'
-          ? item.data.title
-          : item.type === 'moment'
-            ? item.data.text
-            : item.data.title;
-        const tags = item.type === 'todo' ? item.data.tags : item.type === 'moment' ? item.data.tags : undefined;
-        const workType = item.type === 'todo'
-          ? getWorkType({ entity: 'todo', id: item.data.id, title, tags })
-          : item.type === 'moment'
-            ? getWorkType({ entity: 'moment', id: item.data.id, title, text: title, tags })
-            : 'shallow';
-        const startMs = item.time.getTime();
-        const endMs = item.endTime ? item.endTime.getTime() : startMs;
-        const durationMin = Math.max(0, Math.round((endMs - startMs) / 60000));
-        return { workType, durationMin };
-      });
-  }, [timelineItems, getWorkType]);
-
-  const todayTimeBreakdown = useMemo(() => {
-    return buildTodayWorkTypeBreakdown(todayTimeBreakdownRows);
-  }, [todayTimeBreakdownRows]);
-
-  const rangedMomentTimeBreakdown = useMemo(() => {
-    if (!historyMoments?.length) return [];
-    const selectedDateKey = format(selectedDate, 'yyyy-MM-dd');
-    const rangeStart = timeBreakdownRange === 'week'
-      ? startOfWeek(selectedDate, { weekStartsOn: 1 })
-      : new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
-    const rangeEnd = timeBreakdownRange === 'week'
-      ? addDays(rangeStart, 6)
-      : new Date(selectedDate.getFullYear(), selectedDate.getMonth() + 1, 0);
-    const startKey = format(rangeStart, 'yyyy-MM-dd');
-    const endKey = format(rangeEnd, 'yyyy-MM-dd');
-
-    const historicalRows = historyMoments
-        .filter((moment) => {
-          if (moment.date < startKey || moment.date > endKey) return false;
-          if (moment.date === selectedDateKey) return false;
-          return true;
-        })
-        .map((moment) => {
-          const title = parseSubtitleDetail(moment.text).subtitle || '';
-          const workType = getWorkType({
-            entity: 'moment',
-            id: moment.id,
-            title,
-            text: title,
-            tags: moment.tags,
-          });
-          let durationMin = 0;
-          if (moment.timer_started_at && moment.timer_ended_at) {
-            const startMs = parseISO(moment.timer_started_at).getTime();
-            const endMs = parseISO(moment.timer_ended_at).getTime();
-            if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
-              durationMin = Math.max(0, Math.round((endMs - startMs) / 60000));
-            }
-          } else if ((moment.timer_seconds || 0) > 0) {
-            durationMin = Math.max(0, Math.round((moment.timer_seconds || 0) / 60));
-          }
-          return { workType, durationMin };
-        });
-
-    return buildTodayWorkTypeBreakdown([
-      ...todayTimeBreakdownRows,
-      ...historicalRows,
-    ]);
-  }, [historyMoments, selectedDate, timeBreakdownRange, getWorkType, todayTimeBreakdownRows]);
-
-  const activeTimeBreakdown = timeBreakdownRange === 'today' ? todayTimeBreakdown : rangedMomentTimeBreakdown;
-  // Don't keep a tall empty "Time Breakdown" card on mobile days with no timed
-  // aggregates — it pushes Timeline off-screen for almost no information.
-  const shouldShowTimeBreakdownCard = activeTimeBreakdown.length > 0;
-  const priorityAlignment = useMemo(() => {
-    const rankedTodos = [...(allTodos ?? [])]
-      .filter((todo) => !todo.parent_due_id && todo.date === selectedDateStr)
-      .sort((a, b) => a.sort_order - b.sort_order);
-
-    if (rankedTodos.length === 0) return null;
-
-    const topTodos = rankedTodos.slice(0, Math.min(2, rankedTodos.length));
-    if (topTodos.length === 0) return null;
-
-    const actualMinutesForTodo = (todo: Todo) => {
-      if ((todo.timer_seconds || 0) > 0) {
-        return Math.max(0, Math.round((todo.timer_seconds || 0) / 60));
-      }
-      if (!todo.timer_started_at || !todo.timer_ended_at) return 0;
-      const startMs = parseISO(todo.timer_started_at).getTime();
-      const endMs = parseISO(todo.timer_ended_at).getTime();
-      if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 0;
-      return Math.max(0, Math.round((endMs - startMs) / 60000));
-    };
-
-    const topTodoIds = new Set(topTodos.map((todo) => todo.id));
-    const timedTodos = rankedTodos.map((todo) => ({ todo, actualMin: actualMinutesForTodo(todo) }));
-    const totalTrackedMin = timedTodos.reduce((sum, entry) => sum + entry.actualMin, 0);
-    const topTrackedMin = timedTodos
-      .filter((entry) => topTodoIds.has(entry.todo.id))
-      .reduce((sum, entry) => sum + entry.actualMin, 0);
-    const touchedTopCount = topTodos.filter((todo) => actualMinutesForTodo(todo) > 0 || todo.is_completed).length;
-    const completedTopCount = topTodos.filter((todo) => todo.is_completed).length;
-    const sharePct = totalTrackedMin > 0 ? Math.round((topTrackedMin / totalTrackedMin) * 100) : 0;
-    const firstUntouched = topTodos.find((todo) => actualMinutesForTodo(todo) <= 0 && !todo.is_completed) ?? null;
-    const strongestLowerPriority = timedTodos
-      .filter((entry) => !topTodoIds.has(entry.todo.id) && entry.actualMin > 0)
-      .sort((a, b) => b.actualMin - a.actualMin)[0] ?? null;
-
-    if (totalTrackedMin === 0 && completedTopCount === 0) return null;
-
-    const tone = sharePct >= 60 && touchedTopCount === topTodos.length
-      ? 'aligned'
-      : sharePct >= 40 || touchedTopCount > 0
-        ? 'mixed'
-        : 'drifted';
-
-    return {
-      tone,
-      topCount: topTodos.length,
-      sharePct,
-      touchedTopCount,
-      completedTopCount,
-      firstUntouchedTitle: firstUntouched?.title ?? null,
-      strongestLowerPriorityTitle: strongestLowerPriority?.todo.title ?? null,
-      strongestLowerPriorityMin: strongestLowerPriority?.actualMin ?? 0,
-    };
-  }, [allTodos, selectedDateStr]);
 
   // Click outside saves, through the same saveEdit as the Save button (so time edits aren't dropped).
   const saveEditRef = useRef<() => void>(() => {});
@@ -1278,7 +1143,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         className="hidden"
       />
       {/* Date + painting — balanced split on phone (image leads, date breathes). */}
-      <div className="overflow-hidden px-3 pb-1.5 pt-2 sm:px-6">
+      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header">
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
@@ -1325,7 +1190,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           {/* Right: date on top, Plan/Recap switch below. On phone the date
               sits low and to the right instead of matching the image height. */}
           <div className="flex min-w-0 flex-1 flex-col gap-2 md:items-start md:justify-center">
-            <div className="flex min-h-full min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3">
+            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3">
               <span className="self-start text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {format(today, 'd')}
               </span>
@@ -1747,113 +1612,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                   </div>
                 );
               })()}
-              {!isMobile && shouldShowTimeBreakdownCard && (
-                 <div className="mt-4 px-1">
-                   <div className="flex items-center justify-between gap-2">
-                     <p className="text-subhead font-semibold text-foreground">
-                       {lang === 'zh' ? '时间分布' : 'Time breakdown'}
-                     </p>
-                     <div className="inline-flex rounded-lg bg-secondary/60 p-0.5">
-                       {([
-                         { key: 'today', zh: '今日', en: 'Today' },
-                         { key: 'week', zh: '本周', en: 'Week' },
-                         { key: 'month', zh: '本月', en: 'Month' },
-                       ] as const).map((range) => {
-                         const active = timeBreakdownRange === range.key;
-                         return (
-                           <button
-                             key={range.key}
-                             type="button"
-                             onClick={() => setTimeBreakdownRange(range.key)}
-                             className={cn(
-                               'rounded-md px-2.5 py-0.5 text-footnote font-medium transition-colors',
-                               active
-                                 ? 'bg-background text-foreground shadow-sm'
-                                 : 'text-muted-foreground hover:text-foreground/90',
-                             )}
-                           >
-                             {lang === 'zh' ? range.zh : range.en}
-                           </button>
-                         );
-                       })}
-                     </div>
-                   </div>
-                   {activeTimeBreakdown.length > 0 ? (
-                     <>
-                       <DoodleBreakdownBar
-                         items={activeTimeBreakdown.map((item) => ({
-                           key: item.type,
-                           pct: item.pct,
-                           color: WORK_TYPE_META[item.type].color,
-                           title: `${WORK_TYPE_META[item.type].label} · ${item.pct}%`,
-                         }))}
-                       />
-                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                         {activeTimeBreakdown.map((item) => {
-                           const hour = Math.floor(item.min / 60);
-                           const minute = item.min % 60;
-                           const durationLabel = hour > 0
-                             ? `${hour}h${minute > 0 ? ` ${minute}m` : ''}`
-                             : `${minute}m`;
-                           return (
-                             <span key={item.type} className="inline-flex items-center gap-1.5 text-footnote text-muted-foreground">
-                               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: WORK_TYPE_META[item.type].color }} />
-                               <span className="text-foreground">{WORK_TYPE_META[item.type].label}</span>
-                               <span className="tabular-nums">{item.pct}% · {durationLabel}</span>
-                             </span>
-                           );
-                         })}
-                       </div>
-                     </>
-                   ) : (
-                     <p className="mt-2 text-footnote text-muted-foreground">
-                       {lang === 'zh'
-                         ? '这个时间范围内还没有可聚合的计时记录。'
-                         : 'No aggregate-able timed records in this range yet.'}
-                     </p>
-                   )}
-                 </div>
-               )}
-               {!isMobile && (
-                 <PlanDrift
-                   allTodos={allTodos}
-                   completedTodos={completedTodos}
-                   allMoments={todayMoments}
-                   todayDateStr={selectedDateStr}
-                   defaultCollapsed
-                 />
-               )}
-               {!isMobile && priorityAlignment && (
-                 <div className="mt-3 px-1">
-                   <p className="text-subhead font-semibold text-foreground">{lang === 'zh' ? '优先级' : 'Priorities'}</p>
-                   <p className="mt-1 text-subhead leading-snug text-foreground/90">
-                         {lang === 'zh'
-                           ? priorityAlignment.tone === 'aligned'
-                             ? `列表前 ${priorityAlignment.topCount} 件事吃下了 ${priorityAlignment.sharePct}% 的任务计时，今天的执行基本跟着优先级走。`
-                             : priorityAlignment.tone === 'mixed'
-                               ? `列表前 ${priorityAlignment.topCount} 件事拿到 ${priorityAlignment.sharePct}% 的任务计时，优先级有跟上，但还不算稳。`
-                               : `今天更多任务计时流向了列表后面的事，前排优先事项还没有真正占住时间。`
-                           : priorityAlignment.tone === 'aligned'
-                             ? `Your first ${priorityAlignment.topCount} tasks captured ${priorityAlignment.sharePct}% of tracked task time today.`
-                             : priorityAlignment.tone === 'mixed'
-                               ? `Your first ${priorityAlignment.topCount} tasks still got ${priorityAlignment.sharePct}% of tracked task time, but the day spread wider than planned.`
-                               : `More tracked task time drifted to lower-ranked work than to the top of today's list.`}
-                   </p>
-                   <p className="mt-0.5 text-footnote leading-snug text-muted-foreground">
-                         {lang === 'zh'
-                           ? priorityAlignment.firstUntouchedTitle
-                             ? `前排还落着 ${priorityAlignment.firstUntouchedTitle}；如果它明天仍最重要，尽量更早开做。`
-                             : priorityAlignment.strongestLowerPriorityTitle
-                               ? `${priorityAlignment.strongestLowerPriorityTitle} 分走了 ${priorityAlignment.strongestLowerPriorityMin}m，但前排任务至少都已经启动。`
-                               : `前排任务里已经有 ${priorityAlignment.completedTopCount}/${priorityAlignment.topCount} 件完成。`
-                           : priorityAlignment.firstUntouchedTitle
-                             ? `${priorityAlignment.firstUntouchedTitle} is still sitting near the top; if it stays important tomorrow, start it earlier.`
-                             : priorityAlignment.strongestLowerPriorityTitle
-                               ? `${priorityAlignment.strongestLowerPriorityTitle} still pulled ${priorityAlignment.strongestLowerPriorityMin}m, but the top of the list was at least started.`
-                               : `${priorityAlignment.completedTopCount}/${priorityAlignment.topCount} of today's top tasks were completed.`}
-                   </p>
-                 </div>
-               )}
 
             {/* Life Stream: flowing vertical line with dots, threads, phase labels */}
             {(() => {
