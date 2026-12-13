@@ -28,19 +28,24 @@
       flip the CSS custom properties (background, foreground …) but
       every `dark:bg-…` / `dark:border-…` utility would silently no-op,
       leaving white-card surfaces stuck on a dark canvas.
-      We sync the class with system preference here, BEFORE any CSS or
-      React loads, so the very first paint is correct (no flash).
+      We apply the saved theme (localStorage `app-theme`, default: system
+      preference) here, BEFORE any CSS or React loads, so the very first
+      paint is correct (no flash).
     -->
     <script>
       (function () {
         try {
-          var mq = window.matchMedia('(prefers-color-scheme: dark)');
-          var apply = function (isDark) {
-            document.documentElement.classList.toggle('dark', isDark);
-          };
-          apply(mq.matches);
-          if (mq.addEventListener) mq.addEventListener('change', function (e) { apply(e.matches); });
-          else if (mq.addListener) mq.addListener(function (e) { apply(e.matches); });
+          var mode = 'system';
+          try { mode = localStorage.getItem('app-theme') || 'system'; } catch (_) {}
+          var dark = mode === 'dark' ||
+            (mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.classList.toggle('dark', dark);
+          root.classList.toggle('light', !dark);
+          root.style.colorScheme = dark ? 'dark' : 'light';
+          /* No media listener here: ThemeProvider (src/hooks/useTheme.tsx)
+             follows OS changes only while the mode is "system". A listener
+             here kept re-adding .dark after the user picked Light. */
         } catch (_) { /* non-fatal: fall back to light theme */ }
       })();
     </script>

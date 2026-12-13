@@ -2,6 +2,7 @@ import lightLogo from '@/assets/evidence-logo-light.png';
 import darkLogo from '@/assets/evidence-logo-dark.png';
 import markLogo from '@/assets/evidence-logo-mark.png';
 import { cn } from '@/lib/utils';
+import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 
 interface BrandLogoProps {
   alt?: string;
@@ -18,6 +19,8 @@ export function BrandLogo({
   className,
   variant = 'full',
 }: BrandLogoProps) {
+  // Follows the chosen theme (.dark/.light on <html>), not just the OS setting.
+  const isDark = useIsDarkMode();
   if (variant === 'mark') {
     return (
       <img
@@ -30,14 +33,11 @@ export function BrandLogo({
   }
 
   return (
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcSet={darkLogo} />
-      <img
-        src={lightLogo}
-        alt={alt}
-        className={cn('object-contain', className)}
-        draggable={false}
-      />
-    </picture>
+    <img
+      src={isDark ? darkLogo : lightLogo}
+      alt={alt}
+      className={cn('object-contain', className)}
+      draggable={false}
+    />
   );
 }

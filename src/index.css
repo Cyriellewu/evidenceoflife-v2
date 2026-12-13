@@ -95,7 +95,7 @@
        primary / accent  unchanged → stay as branded color accents
   ───────────────────────────────────────────────────────────────── */
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not(.light) {
       --background: 0 0% 0%;
       --foreground: 0 0% 97%;
 
