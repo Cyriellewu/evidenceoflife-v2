@@ -819,6 +819,32 @@
     border-top-color: hsl(var(--card)) !important;
   }
 
+  /* Life map globe hover card (MapLibre popup) */
+  .life-globe-popup .maplibregl-popup-content {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border) / 0.4);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    color: hsl(var(--foreground));
+    font-family: inherit;
+    padding: 6px 10px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .life-globe-popup .maplibregl-popup-tip { border-top-color: hsl(var(--card)) !important; border-bottom-color: hsl(var(--card)) !important; }
+  /* Globe credits: collapsed (i) button, translucent in both themes. */
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    background: hsl(var(--card) / 0.7) !important;
+    color: hsl(var(--muted-foreground));
+    border-radius: 999px;
+  }
+  .maplibregl-ctrl-attrib.maplibregl-compact-show { border-radius: 14px; }
+  .maplibregl-ctrl-attrib a { color: hsl(var(--foreground) / 0.8); }
+  .dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
+
+  .life-globe-popup-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .life-globe-popup-sub { color: hsl(var(--muted-foreground)); font-size: 13px; margin: 2px 0 0; }
+
   .neighborhood-label {
     background: hsl(var(--background) / 0.76) !important;
     border: 1px solid hsl(var(--primary) / 0.18) !important;
@@ -1236,6 +1262,38 @@
 }
 @keyframes nav-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nav-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Sticky-note tones: one --note-hue (an existing habit hue, which already
+   flips for dark mode) mixed into paper/ink so the six note colours stay
+   calm and low-chroma. Light: near-white paper, deep same-hue ink. Dark:
+   lifted neutral surface with a gentle hue cast, pale same-hue ink. */
+.note-peach { --note-hue: var(--habit-hue-peach); }
+.note-sage { --note-hue: var(--habit-hue-sage); }
+.note-cream { --note-hue: var(--habit-hue-cream); }
+.note-rose { --note-hue: var(--habit-hue-rose); }
+.note-lavender { --note-hue: var(--habit-hue-lavender); }
+.note-dusty { --note-hue: var(--habit-hue-dusty); }
+.note-tone {
+  --note-surface: color-mix(in oklab, hsl(var(--note-hue)) 8%, white);
+  --note-ink: color-mix(in oklab, hsl(var(--note-hue)) 58%, black);
+  --note-line: hsl(var(--note-hue) / 0.22);
+  --note-wash: hsl(var(--note-hue) / 0.16);
+  --note-dot: hsl(var(--note-hue) / 0.8);
+}
+.dark .note-tone {
+  --note-surface: color-mix(in oklab, hsl(var(--note-hue)) 9%, hsl(0 0% 12%));
+  --note-ink: color-mix(in oklab, hsl(var(--note-hue)) 26%, white);
+  --note-line: hsl(var(--note-hue) / 0.2);
+  --note-wash: hsl(var(--note-hue) / 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .note-tone {
+    --note-surface: color-mix(in oklab, hsl(var(--note-hue)) 9%, hsl(0 0% 12%));
+    --note-ink: color-mix(in oklab, hsl(var(--note-hue)) 26%, white);
+    --note-line: hsl(var(--note-hue) / 0.2);
+    --note-wash: hsl(var(--note-hue) / 0.18);
+  }
+}
 
 /* Icon tints for drawer rows: existing habit hues, with their dark steps. */
 .nav-tint-peach { --nav-tint: var(--habit-hue-peach); }

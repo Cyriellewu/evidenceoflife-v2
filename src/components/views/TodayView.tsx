@@ -23,6 +23,7 @@ import type { CityWithPlaces } from '@/hooks/usePlaces';
 import { EmojiGrid } from '@/components/today/EmojiGrid';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
 
+import { displayPlaceName } from '@/lib/geoPlaceName';
 import { supabase } from '@/integrations/supabase/client';
 // MiniTimeline removed from recap sidebar
 import {
@@ -393,7 +394,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     let cancelled = false;
     void (async () => {
       try {
-        const [{ getGeoPosition, classifyGeoError }, { reversePlace }, { capturePlaceOptions }] = await Promise.all([
+        const [{ getGeoPosition, classifyGeoError }, { reversePlace }, { autoFillCapturePlace }] = await Promise.all([
           import('@/lib/geolocation'), import('@/lib/geoClient'), import('@/lib/capturePlace'),
         ]);
         let here: { lat: number; lng: number };
@@ -405,17 +406,17 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           }
           return;
         }
-        let reverse: { name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' } | null = null;
+        let place: Awaited<ReturnType<typeof reversePlace>> | null = null;
         try {
-          const place = await reversePlace({ lat: here.lat, lng: here.lng, lang });
-          reverse = { name: place.name || (lang === 'zh' ? '当前位置' : 'Current location'), lat: place.lat, lng: place.lng, category: (place.category || 'other') as 'other' };
+          place = await reversePlace({ lat: here.lat, lng: here.lng, lang });
         } catch {
-          reverse = { name: lang === 'zh' ? '当前位置' : 'Current location', lat: here.lat, lng: here.lng, category: 'other' };
+          place = null;
         }
         const known = (historyMoments ?? [])
           .filter(m => m.location && Number.isFinite(m.location.lat) && Number.isFinite(m.location.lng))
           .map(m => ({ name: m.location!.name, lat: m.location!.lat, lng: m.location!.lng, category: m.location!.category }));
-        const { chosen } = capturePlaceOptions(here, known, reverse);
+        // No real name from reverse geocoding: leave the place empty (a known place in range may still match).
+        const chosen = autoFillCapturePlace(here, known, place);
         if (cancelled || !chosen || autoLocDismissedRef.current) return;
         setSelectedLocation(prev => prev ?? chosen);
         setLocationAutoFilled(true);
@@ -2491,10 +2492,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                             type="button"
                                             data-testid="recap-place-chip"
                                             className="flex min-w-0 max-w-full items-center gap-1 text-footnote text-muted-foreground/75 transition-colors hover:text-primary"
-                                            title={lang === 'zh' ? `换个地点·${moment.location.name}` : `Change place · ${moment.location.name}`}
+                                            title={lang === 'zh' ? `换个地点·${displayPlaceName(moment.location.name, lang).text}` : `Change place · ${displayPlaceName(moment.location.name, lang).text}`}
                                           >
                                             <MapPin size={13} className="flex-shrink-0" />
-                                            <span className="min-w-0 truncate underline-offset-2 hover:underline">{moment.location.name}</span>
+                                            <span className={cn('min-w-0 truncate underline-offset-2 hover:underline', displayPlaceName(moment.location.name, lang).unnamed && 'italic text-muted-foreground/55')}>{displayPlaceName(moment.location.name, lang).text}</span>
                                           </button>
                                         </PlaceChipPicker>
                                       )}
