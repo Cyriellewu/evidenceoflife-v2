@@ -83,10 +83,11 @@ describe('CalendarView: one place to switch views', () => {
     expect(thumb.style.transform).toBe('translateX(0%)');
   });
 
-  it('the thumb uses the glass-thin surface and a transform transition that reduced motion turns off', () => {
+  it('the track is the shared glass pill and the thumb slides with a transition reduced motion turns off', () => {
     render(<CalendarView {...baseProps} />);
+    expect(screen.getByTestId('calendar-view-switcher')).toHaveClass('glass-thin');
     const thumb = screen.getByTestId('view-switcher-thumb');
-    expect(thumb).toHaveClass('glass-thin', 'transition-transform', 'motion-reduce:transition-none');
+    expect(thumb).toHaveClass('bg-foreground/10', 'transition-transform', 'motion-reduce:transition-none');
   });
 
   it('swiping sideways on the Month and Year body steps views; Day and Week keep their own mode', () => {
@@ -128,6 +129,16 @@ describe('CalendarView: month by swipe', () => {
     swipe(grid, [200, 160], [198, 320]);
     swipe(grid, [200, 160], [198, 320]);
     expect(heading()).toBe('March 2026');
+  });
+
+  it('hides the Week chevrons on phones and keeps them from md up', () => {
+    render(<CalendarView {...baseProps} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
+    for (const name of ['Next', 'Previous']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('hidden', 'md:inline-flex');
+    }
+    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
+    expect(screen.getByRole('button', { name: 'Next' })).not.toHaveClass('hidden');
   });
 
   it('keeps the quiet chevrons for keyboards and screen readers', () => {

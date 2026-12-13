@@ -49,12 +49,12 @@ export function ViewSwitcher({ viewMode, onViewModeChange, onSetDefault, classNa
         role="tablist"
         aria-label="Calendar view"
         data-testid="calendar-view-switcher"
-        className="relative grid min-w-0 grid-flow-col auto-cols-fr rounded-full border border-border/40 bg-secondary/40 p-0.5"
+        className="glass-thin relative grid min-w-0 grid-flow-col auto-cols-fr rounded-full p-0.5"
       >
         <span
           aria-hidden
           data-testid="view-switcher-thumb"
-          className="glass-thin pointer-events-none absolute inset-y-0.5 left-0.5 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-y-0.5 left-0.5 rounded-full bg-foreground/10 shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] ring-1 ring-inset ring-foreground/10 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
           style={{
             width: `calc((100% - 0.25rem) / ${VIEW_ORDER.length})`,
             transform: `translateX(${index * 100}%)`,
@@ -71,7 +71,7 @@ export function ViewSwitcher({ viewMode, onViewModeChange, onSetDefault, classNa
               onClick={() => { if (!selected) onViewModeChange(key); }}
               className={cn(
                 'relative z-10 rounded-full px-2.5 py-1 text-footnote font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5',
-                selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                selected ? 'text-foreground' : 'text-foreground/50 hover:text-foreground/80',
               )}
             >
               {LABELS[key]}

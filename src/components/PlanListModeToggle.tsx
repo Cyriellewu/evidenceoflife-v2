@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LayoutGrid, List } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
+import { SlidingSegmented } from '@/components/SlidingSegmented';
 
 export type PlanListMode = 'grouped' | 'flat';
 
@@ -66,27 +67,22 @@ export function PlanListModeToggle({ className, compact = false }: { className?:
   }
 
   return (
-    <div
-      role="toolbar"
-      aria-label={lang === 'zh' ? '列表布局' : 'List layout'}
-      className={cn('inline-flex items-center gap-px rounded-full border border-border/40 bg-muted/30 p-[2px]', className)}
-    >
-      {options.map(({ value, title, Icon }) => (
-        <button
-          key={value}
-          type="button"
-          onClick={() => { setMode(value); writePlanListMode(value); }}
-          title={title}
-          aria-label={title}
-          aria-pressed={mode === value}
-          className={cn(
-            'rounded-full p-[6px] text-muted-foreground/60 transition-colors hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            mode === value && 'bg-background text-foreground shadow-[0_0_0_1px_hsl(var(--border)/0.22)]',
-          )}
-        >
-          <Icon size={14} strokeWidth={2} />
-        </button>
-      ))}
-    </div>
+    <SlidingSegmented<PlanListMode>
+      ariaLabel={lang === 'zh' ? '列表布局' : 'List layout'}
+      value={mode}
+      className={className}
+      buttonClassName="flex items-center px-[7px] py-[6px]"
+      options={options.map(({ value, title, Icon }) => ({
+        value,
+        testId: `plan-list-mode-${value}`,
+        label: (
+          <>
+            <Icon size={14} strokeWidth={2} aria-hidden />
+            <span className="sr-only">{title}</span>
+          </>
+        ),
+        onSelect: () => { setMode(value); writePlanListMode(value); },
+      }))}
+    />
   );
 }
