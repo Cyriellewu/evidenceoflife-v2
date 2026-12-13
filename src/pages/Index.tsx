@@ -662,7 +662,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 setActiveSheet(null);
                 goToTab(tab);
               }}
-              hideBar={!activeSheet && activeTab === 'today'}
+              hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile')}
               centerSlot={
                 activeSheet
                   ? (activeSheet === 'notes' || activeSheet === 'links' ? librarySwitcher : upcomingSwitcher)

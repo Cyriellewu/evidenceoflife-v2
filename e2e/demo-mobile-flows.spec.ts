@@ -200,6 +200,21 @@ test.describe('calendar view switcher stays reachable (390x844)', () => {
   });
 });
 
+test('Profile has no empty top bar strip above its content', async ({ page }) => {
+  await openDemo(page);
+  await openDrawer(page);
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('button', { name: 'Demo User' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Recent', { exact: true }).first()).toBeVisible();
+  // The bar has nothing to show on Profile, so it is not rendered at all.
+  await expect(page.getByTestId('mobile-top-bar')).toHaveCount(0);
+  // Other tabs still get it.
+  await goViaDrawer(page, 'Map');
+  await expect(page.getByTestId('mobile-top-bar')).toBeVisible();
+});
+
 test.describe('calendar switcher hides while reading (390x844)', () => {
   test('Month: scroll down hides it, a little up shows it, switching view shows it', async ({ page }) => {
     await openDemo(page);
