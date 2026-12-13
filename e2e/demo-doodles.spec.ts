@@ -22,4 +22,20 @@ test.describe('demo doodles', () => {
     const box = await stream.getByTestId('doodle-wavy-line').boundingBox();
     expect(box?.height ?? 0).toBeGreaterThan(100);
   });
+
+  test('the distribution chart is hand-drawn and sits below the recap stream', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    const stream = page.getByTestId('recap-stream').first();
+    await expect(stream).toBeVisible({ timeout: 20_000 });
+    const block = page.getByTestId('recap-distribution').first();
+    await block.scrollIntoViewIfNeeded();
+    await expect(block).toBeVisible();
+    await expect(block.getByTestId('doodle-distribution')).toBeVisible();
+    expect(await block.getByTestId('day-distribution-seg').count()).toBeGreaterThan(0);
+    const streamBox = await stream.boundingBox();
+    const blockBox = await block.boundingBox();
+    expect(blockBox!.y).toBeGreaterThan(streamBox!.y + streamBox!.height - 1);
+  });
 });

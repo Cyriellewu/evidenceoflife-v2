@@ -1765,14 +1765,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                      );
                    })()}
                  </div>
-                 {rhythmSegments.length > 0 && (
-                   <DayDistributionChart
-                     distribution={bucketDayDistribution(distributionItems, {
-                       wakeMin: WAKE_HOUR * 60 + WAKE_MINUTE,
-                       bedMin: BEDTIME_HOUR * 60 + BEDTIME_MINUTE,
-                     })}
-                   />
-                 )}
                </div>
               {!isMobile && shouldShowTimeBreakdownCard && (
                  <div className="mt-4 px-1">
@@ -2698,6 +2690,17 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 <p className="text-center text-footnote text-muted-foreground/60">
                   {buildRecapClosing(lang, isSelectedToday)}
                 </p>
+              </div>
+            )}
+            {rhythmSegments.length > 0 && (
+              <div data-testid="recap-distribution" className="mt-6 px-1 pb-4">
+                <p className="text-footnote text-muted-foreground/70">{lang === 'zh' ? '一天的分布' : 'Distribution'}</p>
+                <DayDistributionChart
+                  distribution={bucketDayDistribution(distributionItems, {
+                    wakeMin: WAKE_HOUR * 60 + WAKE_MINUTE,
+                    bedMin: BEDTIME_HOUR * 60 + BEDTIME_MINUTE,
+                  })}
+                />
               </div>
             )}
             </>

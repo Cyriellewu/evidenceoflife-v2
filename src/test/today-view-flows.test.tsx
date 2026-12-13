@@ -343,4 +343,13 @@ describe('TodayView recap timeline doodles', () => {
     for (const dot of dots) expect(within(dot).getAllByTestId('doodle-node')).toHaveLength(1);
     for (const time of ['09:30', '12:00', '13:00']) expect(within(stream).getByText(time)).toBeInTheDocument();
   });
+
+  it('puts the doodle distribution chart last, after the stream and closing line', () => {
+    renderToday({}, entries);
+    const block = screen.getByTestId('recap-distribution');
+    expect(within(block).getByTestId('doodle-distribution')).toBeInTheDocument();
+    expect(block.parentElement?.lastElementChild).toBe(block);
+    const stream = screen.getByTestId('recap-stream');
+    expect(stream.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
