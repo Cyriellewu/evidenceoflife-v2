@@ -58,4 +58,25 @@ describe('DayDistributionChart', () => {
     rerender(<DayDistributionChart distribution={bucketDayDistribution([])} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('draws one doodle segment per category with proportional heights and a hand-drawn baseline', () => {
+    const d = bucketDayDistribution(
+      [it_(9 * 60, 9 * 60 + 20, 'focus', 'red'), it_(9 * 60 + 20, 10 * 60, 'life', 'blue')],
+      { wakeMin: 6 * 60, bedMin: 24 * 60 },
+    );
+    render(<DayDistributionChart distribution={d} />);
+    expect(screen.getByTestId('day-distribution')).toHaveAttribute('data-style', 'doodle');
+    expect(screen.getByTestId('doodle-distribution')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByTestId('doodle-distribution-baseline')).toHaveClass('doodle-wipe');
+    const segs = screen.getAllByTestId('day-distribution-seg');
+    expect(segs.map(s => [s.getAttribute('data-tag'), s.getAttribute('data-min'), s.getAttribute('data-col')])).toEqual([
+      ['life', '40', '3'],
+      ['focus', '20', '3'],
+    ]);
+    expect(segs[0].querySelector('path')).toHaveAttribute('fill', 'blue');
+    expect(segs[1].querySelector('path')).toHaveAttribute('fill', 'red');
+    // Accessible summary and per-column labels carry the same values.
+    expect(screen.getByText(/1h recorded between 06:00 and 24:00; busiest 09:00–10:00/)).toBeInTheDocument();
+    expect(screen.getAllByTestId('day-distribution-col')[3]).toHaveAttribute('aria-label', '09:00–10:00 · 1h (life 40m, focus 20m)');
+  });
 });
