@@ -1,6 +1,6 @@
 import { Composer } from '@/components/composer/Composer';
 import { KeyboardEvent, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronUp, FolderInput, GripVertical, Link2, Pencil, Plus, X } from 'lucide-react';
+import { FolderInput, GripVertical, Link2, Pencil, Plus, X } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -11,6 +11,9 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { DoodleCheckbox, DoodleStrike } from '@/components/DoodleCircle';
+import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useNoteCategories } from '@/hooks/useNoteCategories';
 import { UNSORTED_ID, effectiveCategory, fallbackCategoryId, type NoteCategory } from '@/lib/noteCategories';
@@ -80,6 +83,31 @@ async function getPastedImages(clipboardItems: DataTransferItemList): Promise<st
 
   if (imageFiles.length === 0) return [];
   return Promise.all(imageFiles.map(fileToDataUrl));
+}
+
+/**
+ * One checklist row: drag left to delete; long-press, right-click or the menu
+ * key opens a menu with the same action in words, plus links & images.
+ */
+function ItemMenu({ children, onDelete, onToggleLinks, linksOpen }: {
+  children: ReactNode;
+  onDelete: () => void;
+  onToggleLinks?: () => void;
+  linksOpen?: boolean;
+}) {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger className="block">
+        <SwipeToDeleteRow onDelete={onDelete}>{children}</SwipeToDeleteRow>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        {onToggleLinks && (
+          <ContextMenuItem onSelect={onToggleLinks}>{linksOpen ? 'Hide links & images' : 'Add link or image'}</ContextMenuItem>
+        )}
+        <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">Delete item</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
 }
 
 function NoteCard({
@@ -326,12 +354,19 @@ function NoteCard({
             : item.text;
           return (
             <div key={item.id} className="group/item">
-              <div className="flex items-start gap-2">
+              <ItemMenu
+                onDelete={() => onDeleteItem(item.id)}
+                onToggleLinks={() => setExpandedItemId(prev => prev === item.id ? null : item.id)}
+                linksOpen={expandedItemId === item.id}
+              >
+              <div className="flex items-start gap-2 py-0.5">
                 <button
                   onClick={() => onToggleItem(item.id)}
                   aria-label="Toggle item"
-                  className={cn('mt-[2px] flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors hover:bg-current/10', focusRing, config.text, 'border-current/60')}
-                />
+                  className={cn('mt-[1px] flex-shrink-0 rounded-sm p-1 -m-1 text-current/60', focusRing, config.text)}
+                >
+                  <DoodleCheckbox checked={false} size={18} />
+                </button>
                 {editingItemId === item.id ? (
                   <input
                     autoFocus
@@ -347,45 +382,24 @@ function NoteCard({
                 ) : (
                   <button
                     onClick={() => { setEditingItemId(item.id); setItemDraft(item.text); }}
+                    onKeyDown={e => { if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); onDeleteItem(item.id); } }}
                     className={cn('flex-1 rounded-sm px-0.5 text-left', STICKY_TYPE.itemBody, focusRing, config.text)}
                   >
                     {itemDisplayText}
                   </button>
                 )}
-                {/* Expand toggle: always visible if has attachments, hover-only otherwise.
-                    sm: prefix keeps hover-only fade on pointer devices; on touch it stays
-                    at opacity-40 so the affordance is discoverable without hover. */}
-                <button
-                  onClick={() => setExpandedItemId(prev => prev === item.id ? null : item.id)}
-                  aria-label="Links & images"
-                  className={cn(
-                    'flex-shrink-0 p-2 -m-2 rounded transition-[opacity,color] relative',
-                    focusRing,
-                    config.text,
-                    hasAttachments
-                      ? 'text-current/70 hover:text-current'
-                      : 'text-current/45 sm:opacity-0 sm:group-hover/item:opacity-100 sm:group-focus-within/item:opacity-100 hover:!text-current/80'
-                  )}
-                  title="Links & images"
-                >
-                  {expandedItemId === item.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                  {hasAttachments && expandedItemId !== item.id && (
-                    <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-current/80" />
-                  )}
-                </button>
-                <button
-                  onClick={() => onDeleteItem(item.id)}
-                  aria-label="Delete item"
-                  className={cn(
-                    'flex-shrink-0 p-2 -m-2 rounded transition-[opacity,color]',
-                    focusRing,
-                    'text-current/45 sm:opacity-0 sm:group-hover/item:opacity-100 sm:group-focus-within/item:opacity-100 hover:!text-destructive',
-                    config.text,
-                  )}
-                >
-                  <X size={14} />
-                </button>
+                {hasAttachments && (
+                  <button
+                    onClick={() => setExpandedItemId(prev => prev === item.id ? null : item.id)}
+                    aria-label="Links & images"
+                    aria-expanded={expandedItemId === item.id}
+                    className={cn('flex-shrink-0 p-2 -m-2 rounded text-current/70 hover:text-current', focusRing, config.text)}
+                  >
+                    <Link2 size={14} />
+                  </button>
+                )}
               </div>
+              </ItemMenu>
               {expandedItemId === item.id && (
                 <div className="ml-[26px] mt-1.5 space-y-1.5">
                   {hasAttachments && (
@@ -464,28 +478,24 @@ function NoteCard({
         {/* Done items */}
         {doneItems.map(item => (
           <div key={item.id} className="group/item">
-            <div className="flex items-start gap-2">
-              <button
-                onClick={() => onToggleItem(item.id)}
-                aria-label="Toggle item"
-                className={cn('mt-[2px] flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border', focusRing, config.text, 'border-current/50 bg-current/10')}
-              >
-                <Check size={10} className={cn('text-current/75', config.text)} />
-              </button>
-              <button
-                onClick={() => { setEditingItemId(item.id); setItemDraft(item.text); }}
-                className={cn('flex-1 rounded-sm px-0.5 text-left line-through text-current/55 hover:text-current/70', STICKY_TYPE.itemBody, focusRing, config.text)}
-              >
-                {item.text}
-              </button>
-              <button
-                onClick={() => onDeleteItem(item.id)}
-                aria-label="Delete item"
-                className={cn('flex-shrink-0 p-2 -m-2 rounded text-current/45 sm:opacity-0 sm:group-hover/item:opacity-100 sm:group-focus-within/item:opacity-100 transition-[opacity,color] hover:text-destructive', focusRing, config.text)}
-              >
-                <X size={14} />
-              </button>
-            </div>
+            <ItemMenu onDelete={() => onDeleteItem(item.id)}>
+              <div className="flex items-start gap-2 py-0.5">
+                <button
+                  onClick={() => onToggleItem(item.id)}
+                  aria-label="Toggle item"
+                  className={cn('mt-[1px] flex-shrink-0 rounded-sm p-1 -m-1 text-current/60', focusRing, config.text)}
+                >
+                  <DoodleCheckbox checked size={18} />
+                </button>
+                <button
+                  onClick={() => { setEditingItemId(item.id); setItemDraft(item.text); }}
+                  onKeyDown={e => { if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); onDeleteItem(item.id); } }}
+                  className={cn('flex-1 rounded-sm px-0.5 text-left line-through text-current/55 hover:text-current/70', STICKY_TYPE.itemBody, focusRing, config.text)}
+                >
+                  {item.text}
+                </button>
+              </div>
+            </ItemMenu>
           </div>
         ))}
       </div>
@@ -669,7 +679,7 @@ function CategoryChip({
 type StyleConfigPalette = (typeof COLOR_PALETTES)[number];
 
 export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
-  const { notes, addNote, deleteNote, restoreNote, renameNote, moveNote, reassignCategory, addItem, renameItem, attachItemLink, removeItemLink, attachItemImage, removeItemImage, toggleItem, deleteItem } = useStickyNotes();
+  const { notes, addNote, deleteNote, restoreNote, renameNote, moveNote, reassignCategory, addItem, renameItem, attachItemLink, removeItemLink, attachItemImage, removeItemImage, toggleItem, deleteItem, restoreItem } = useStickyNotes();
   const { t, lang } = useLanguage();
   const cats = useNoteCategories();
   const sensors = useLibrarySensors();
@@ -684,6 +694,19 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
       description: lang === 'zh' ? `已删除“${label}”` : `Deleted “${label}”`,
       undoLabel: lang === 'zh' ? '撤销' : 'Undo',
       onUndo: () => { restoreNote(snapshot, index); },
+    });
+  };
+
+  const handleDeleteItem = (noteId: string, itemId: string) => {
+    const items = notes.find(n => n.id === noteId)?.items ?? [];
+    const index = items.findIndex(it => it.id === itemId);
+    const snapshot = items[index];
+    deleteItem(noteId, itemId);
+    if (!snapshot) return;
+    showUndoToast({
+      description: lang === 'zh' ? '已删除' : 'Item deleted',
+      undoLabel: lang === 'zh' ? '撤销' : 'Undo',
+      onUndo: () => { restoreItem(noteId, snapshot, index); },
     });
   };
 
@@ -889,7 +912,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
                         onAttachItemImage={(itemId, image) => attachItemImage(note.id, itemId, image)}
                         onRemoveItemImage={(itemId, image) => removeItemImage(note.id, itemId, image)}
                         onToggleItem={itemId => toggleItem(note.id, itemId)}
-                        onDeleteItem={itemId => deleteItem(note.id, itemId)}
+                        onDeleteItem={itemId => handleDeleteItem(note.id, itemId)}
                         onDelete={() => handleDeleteNote(note.id)}
                         onRename={title => renameNote(note.id, title)}
                         dragHandle={handle}

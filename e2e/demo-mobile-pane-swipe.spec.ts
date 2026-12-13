@@ -156,3 +156,31 @@ test('dragging the switcher thumb follows the finger and snaps to a segment; swi
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
 });
+
+test('swiping the drawer open and closed on Calendar keeps Calendar (browser Back from the edge swipe is swallowed)', async ({ page }) => {
+  await openDemo(page);
+  const cdp = await page.context().newCDPSession(page);
+  const dialog = page.getByRole('dialog');
+  const calendarShown = () => expect(page.getByTestId('calendar-view-switcher').filter({ visible: true })).toBeVisible();
+
+  // Go to Calendar through the drawer.
+  await swipe(cdp, [6, 400], [200, 404]);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Calendar' }).click();
+  await expect(dialog).toHaveCount(0);
+  await calendarShown();
+
+  // Phones read an edge swipe as Back too: emulate that popstate right after the touch.
+  await swipe(cdp, [6, 400], [200, 404]);
+  await page.evaluate(() => window.history.back());
+  await expect(dialog).toBeVisible();
+  await calendarShown();
+
+  // Swipe left to close, and sideways swipes in the content: still Calendar.
+  await swipe(cdp, [250, 600], [60, 606]);
+  await expect(dialog).toHaveCount(0);
+  await swipe(cdp, [300, 500], [120, 506]);
+  await swipe(cdp, [120, 500], [300, 506]);
+  await expect(page.getByRole('tab', { name: 'Recap', exact: true })).toHaveCount(0);
+  await calendarShown();
+});

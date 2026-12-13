@@ -5,10 +5,10 @@ import { tabFromHistoryState, useTabNavigation } from '@/hooks/useTabNavigation'
 import type { TabType } from '@/types';
 
 /** Index's tab state, as a hook: switch tabs, and let the hook own history + scroll. */
-function useShell(enabled = true) {
+function useShell(enabled = true, onEdgeBack?: () => void) {
   const [activeTab, setActiveTab] = useState<TabType>('today');
   const scroller = useRef<HTMLElement>(document.createElement('main'));
-  useTabNavigation({ activeTab, setActiveTab, scrollRef: scroller, enabled });
+  useTabNavigation({ activeTab, setActiveTab, scrollRef: scroller, enabled, onEdgeBack });
   return { activeTab, setActiveTab, scroller };
 }
 
@@ -81,5 +81,37 @@ describe('tab navigation (switch to Calendar and back)', () => {
     result.current.scroller.current.scrollTo = scrollTo as unknown as typeof Element.prototype.scrollTo;
     act(() => result.current.setActiveTab('calendar'));
     expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+  });
+
+  /** A finger landing at `x` (what the browser sees before it decides it is Back). */
+  function touchAt(x: number) {
+    const e = new Event('touchstart', { bubbles: true });
+    Object.defineProperty(e, 'touches', { value: [{ clientX: x, clientY: 400 }] });
+    document.body.dispatchEvent(e);
+  }
+
+  it('an edge swipe (drawer gesture) read as Back by the browser keeps the current tab', async () => {
+    const onEdgeBack = vi.fn();
+    const { result } = renderHook(() => useShell(true, onEdgeBack));
+    act(() => result.current.setActiveTab('calendar'));
+
+    touchAt(4);
+    await act(async () => { await back(); });
+    expect(result.current.activeTab).toBe('calendar');
+    expect(onEdgeBack).toHaveBeenCalledTimes(1);
+    expect(tabFromHistoryState(window.history.state)).toBe('calendar');
+
+    // A real Back afterwards (no edge touch) still works.
+    await act(async () => { await back(); });
+    expect(result.current.activeTab).toBe('today');
+    expect(onEdgeBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('a touch away from the edge does not block Back', async () => {
+    const { result } = renderHook(() => useShell());
+    act(() => result.current.setActiveTab('calendar'));
+    touchAt(200);
+    await act(async () => { await back(); });
+    expect(result.current.activeTab).toBe('today');
   });
 });

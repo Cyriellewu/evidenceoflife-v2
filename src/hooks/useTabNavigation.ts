@@ -2,6 +2,10 @@ import { useEffect, useRef, type RefObject } from 'react';
 import type { TabType } from '@/types';
 
 const STATE_KEY = 'eolTab';
+/** A touch starting this close to the left edge is the phone's back gesture too. */
+const EDGE_TOUCH_PX = 24;
+/** How long after such a touch a popstate still counts as that gesture. */
+const EDGE_BACK_WINDOW_MS = 1500;
 
 /** The tab a history entry was pushed for, if it was one of ours. */
 export function tabFromHistoryState(state: unknown): TabType | null {
@@ -25,29 +29,54 @@ export function useTabNavigation({
   setActiveTab,
   scrollRef,
   enabled = true,
+  onEdgeBack,
 }: {
   activeTab: TabType;
   activeSheet?: string | null;
   setActiveTab: (tab: TabType) => void;
   scrollRef: RefObject<HTMLElement>;
   enabled?: boolean;
+  /** The phone's edge-swipe back gesture was swallowed; Index opens the drawer instead. */
+  onEdgeBack?: () => void;
 }) {
+  const onEdgeBackRef = useRef(onEdgeBack);
+  onEdgeBackRef.current = onEdgeBack;
   const lastTab = useRef<TabType>(activeTab);
   const fromPop = useRef(false);
+  const edgeTouchAt = useRef(-Infinity);
+  const undoing = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
     try {
       window.history.replaceState({ ...(window.history.state ?? {}), [STATE_KEY]: lastTab.current }, '');
     } catch { /* sandboxed frames */ }
+    // Swiping in from the left edge opens the nav drawer, but phone browsers
+    // read the same swipe as Back and pop the tab entry (Calendar -> Today).
+    const onTouch = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t && t.clientX <= EDGE_TOUCH_PX) edgeTouchAt.current = performance.now();
+    };
     const onPop = (e: PopStateEvent) => {
+      if (undoing.current) { undoing.current = false; return; }
       const tab = tabFromHistoryState(e.state);
+      if (tab && tab !== lastTab.current && performance.now() - edgeTouchAt.current < EDGE_BACK_WINDOW_MS) {
+        edgeTouchAt.current = -Infinity;
+        undoing.current = true;
+        try { window.history.forward(); } catch { undoing.current = false; }
+        onEdgeBackRef.current?.();
+        return;
+      }
       if (!tab || tab === lastTab.current) return;
       fromPop.current = true;
       setActiveTab(tab);
     };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    document.addEventListener('touchstart', onTouch, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      document.removeEventListener('touchstart', onTouch, { capture: true });
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- registered once; lastTab is a ref
   }, [enabled]);
 

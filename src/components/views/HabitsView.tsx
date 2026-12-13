@@ -1,12 +1,16 @@
 import { Composer } from '@/components/composer/Composer';
-import { useState, useMemo, useRef, useEffect, KeyboardEvent, type ReactNode } from 'react';
+import { useState, useMemo, useRef, useEffect, type ReactNode } from 'react';
 import { format, subDays } from 'date-fns';
-import { Plus, MoreHorizontal, Trash2, Flame } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Trash2, Flame } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { useDues, type DueWithStats } from '@/hooks/useDues';
 import { useDueReminders } from '@/hooks/useDueReminders';
 import { useLanguage } from '@/hooks/useLanguage';
-import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { showUndoToast } from '@/lib/undoToast';
 import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
 import { DueCard } from '@/components/views/dues/DueCard';
@@ -87,7 +91,9 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
   const { getRemindersForDue, upsertReminder, removeReminder, toggleReminder } = useDueReminders();
 
   const [draft, setDraft] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const draftRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -128,7 +134,9 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
 
   const handleDelete = (due: DueWithStats) => {
     deleteDue(due.id);
-    if (expandedId === due.id) setExpandedId(null);
+    setDetailId(null);
+    setEditing(false);
+    setConfirmDeleteId(null);
     showUndoToast({
       description: lang === 'zh' ? `已删除“${due.title}”` : `Deleted "${due.title}"`,
       undoLabel: lang === 'zh' ? '撤销' : 'Undo',
@@ -136,6 +144,13 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         void addDue(due.title, undefined, due.habit_category || 'Uncategorized');
       },
     });
+  };
+
+  const detail = detailId ? habits.find(h => h.id === detailId) ?? null : null;
+
+  const undoToday = async (habit: DueWithStats) => {
+    const count = habit.dailyCounts?.[todayKey] || 0;
+    if (count > 0) await setHabitCount(habit.id, count - 1);
   };
 
   return (
@@ -172,59 +187,19 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
             />
 
             <div className="mt-3 grid grid-cols-2 gap-2.5">
-              {habits.map(habit => {
-                const hue = hueFor(habit.habit_category);
-                const isExpanded = expandedId === habit.id;
-                return (
-                  <HabitTile
-                    key={habit.id}
-                    habit={habit}
-                    hue={hue}
-                    expanded={isExpanded}
-                    onToggleExpand={() =>
-                      setExpandedId(prev => (prev === habit.id ? null : habit.id))
-                    }
-                    onIncrement={() => incrementHabitCount(habit.id)}
-                    onRename={(nextTitle) => {
-                      const trimmed = nextTitle.trim();
-                      if (trimmed && trimmed !== habit.title) {
-                        void updateDue(habit.id, { title: trimmed });
-                      }
-                    }}
-                    onDelete={() => handleDelete(habit)}
-                  />
-                );
-              })}
+              {habits.map(habit => (
+                <HabitTile
+                  key={habit.id}
+                  habit={habit}
+                  hue={hueFor(habit.habit_category)}
+                  lang={lang}
+                  onOpen={() => { setEditing(false); setDetailId(habit.id); }}
+                  onCheckIn={() => { void incrementHabitCount(habit.id); }}
+                  onUndo={() => { void undoToday(habit); }}
+                />
+              ))}
             </div>
 
-            {expandedId && (() => {
-              const expanded = habits.find(h => h.id === expandedId);
-              if (!expanded) return null;
-              return (
-                <div className="mt-3">
-                  <DueCard
-                    due={expanded}
-                    bare
-                    onUpdate={updateDue}
-                    onDelete={(id) => {
-                      setExpandedId(null);
-                      deleteDue(id);
-                    }}
-                    onAddToToday={addToToday}
-                    justAdded={false}
-                    dueReminders={getRemindersForDueTree(expanded)}
-                    onUpsertReminder={upsertReminder}
-                    onRemoveReminder={removeReminder}
-                    onToggleReminder={toggleReminder}
-                    onAddStep={addStep}
-                    onToggleStep={toggleStep}
-                    onDeleteStep={deleteStep}
-                    onIncrementHabitCount={incrementHabitCount}
-                    onSetHabitCount={setHabitCount}
-                  />
-                </div>
-              );
-            })()}
           </>
         )}
       </div>
@@ -240,6 +215,61 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
           className="mb-[env(safe-area-inset-bottom)]"
         />
       </div>
+
+      <HabitDetailsDialog
+        habit={detail}
+        lang={lang}
+        editing={editing}
+        onToggleEditing={() => setEditing(v => !v)}
+        onClose={() => { setDetailId(null); setEditing(false); }}
+        onCheckIn={() => { if (detail) void incrementHabitCount(detail.id); }}
+        onUndo={() => { if (detail) void undoToday(detail); }}
+        onAskDelete={() => { if (detail) setConfirmDeleteId(detail.id); }}
+        editCard={detail ? (
+          <DueCard
+            due={detail}
+            bare
+            onUpdate={updateDue}
+            onDelete={() => setConfirmDeleteId(detail.id)}
+            onAddToToday={addToToday}
+            justAdded={false}
+            dueReminders={getRemindersForDueTree(detail)}
+            onUpsertReminder={upsertReminder}
+            onRemoveReminder={removeReminder}
+            onToggleReminder={toggleReminder}
+            onAddStep={addStep}
+            onToggleStep={toggleStep}
+            onDeleteStep={deleteStep}
+            onIncrementHabitCount={incrementHabitCount}
+            onSetHabitCount={setHabitCount}
+          />
+        ) : null}
+      />
+
+      <AlertDialog open={confirmDeleteId !== null} onOpenChange={open => { if (!open) setConfirmDeleteId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{lang === 'zh' ? '删除整个习惯?' : 'Delete this habit?'}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {lang === 'zh'
+                ? '这会删除习惯及其全部打卡记录。只想撤销今天的打卡,请返回并点“撤销打卡”。'
+                : 'This removes the habit and all its check-ins. To only undo today, go back and tap Undo check-in.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{lang === 'zh' ? '取消' : 'Cancel'}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                const target = habits.find(h => h.id === confirmDeleteId);
+                if (target) handleDelete(target);
+              }}
+            >
+              {lang === 'zh' ? '删除习惯' : 'Delete habit'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -257,8 +287,8 @@ function SummaryHero({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/60 bg-[hsl(var(--surface-soft))] px-5 py-4">
-      <div className="min-w-0">
-        <div className="flex items-baseline gap-1.5 leading-none">
+      <div className="min-w-0 shrink-0">
+        <div className="flex items-baseline gap-1.5 whitespace-nowrap leading-none">
           <span className="text-[34px] font-semibold tabular-nums tracking-[-0.03em] text-foreground">
             {doneToday}
           </span>
@@ -270,7 +300,7 @@ function SummaryHero({
           {lang === 'zh' ? '本周节奏' : 'This week'}
         </p>
       </div>
-      <div className="flex h-11 w-40 items-end gap-1.5">
+      <div className="flex h-11 w-32 min-w-0 items-end gap-1.5">
         {weekBars.map(({ key, ratio, isToday }) => (
           <div
             key={key}
@@ -288,42 +318,26 @@ function SummaryHero({
   );
 }
 
-function HabitTile({
+export function HabitTile({
   habit,
   hue,
-  expanded,
-  onToggleExpand,
-  onIncrement,
-  onRename,
-  onDelete,
+  lang,
+  onOpen,
+  onCheckIn,
+  onUndo,
 }: {
   habit: DueWithStats;
   hue: Hue;
-  expanded: boolean;
-  onToggleExpand: () => void;
-  onIncrement: () => void;
-  onRename: (nextTitle: string) => void;
-  onDelete: () => void;
+  lang: 'zh' | 'en';
+  onOpen: () => void;
+  onCheckIn: () => void;
+  onUndo: () => void;
 }) {
   const todayKey = format(new Date(), 'yyyy-MM-dd');
   const todayCount = habit.dailyCounts?.[todayKey] || 0;
   const targetCount = Math.max(1, habit.targetCount || 1);
   const met = todayCount >= targetCount;
   const streak = habit.currentStreak;
-
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState(habit.title);
-
-  useEffect(() => {
-    if (!isEditing) setDraft(habit.title);
-  }, [habit.title, isEditing]);
-
-  const commit = () => {
-    if (draft.trim() && draft.trim() !== habit.title) onRename(draft);
-    else setDraft(habit.title);
-    setIsEditing(false);
-  };
 
   const inkVar = `var(--habit-hue-${hue})`;
   const hueCls = HUE_CLASSES[hue];
@@ -335,14 +349,19 @@ function HabitTile({
     });
   }, [habit.dailyCounts, targetCount]);
 
+  const checkLabel = met
+    ? (lang === 'zh' ? `撤销打卡:${habit.title}` : `Undo check-in: ${habit.title}`)
+    : (lang === 'zh' ? `打卡:${habit.title}` : `Check in: ${habit.title}`);
+
   return (
     <div
+      data-testid="habit-tile"
+      onClick={onOpen}
       className={cn(
-        'group relative flex min-h-[152px] flex-col justify-between overflow-hidden rounded-2xl border p-3.5 transition-colors',
+        'group relative flex min-h-[152px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-3.5 transition-colors',
         met
           ? `${hueCls.metBg} ${hueCls.metBorder}`
           : 'bg-[hsl(var(--surface-soft))] border-border/60 hover:border-border',
-        expanded && `ring-1 ${hueCls.ring}`,
       )}
     >
       <span
@@ -362,71 +381,18 @@ function HabitTile({
       )}
 
       <div className="relative min-w-0">
-        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label="More"
-              className={cn(
-                'absolute -left-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground/55 opacity-0 transition-opacity hover:bg-foreground/5 hover:text-foreground',
-                'group-hover:opacity-100 focus-visible:opacity-100',
-                menuOpen && 'opacity-100',
-              )}
-            >
-              <MoreHorizontal size={14} />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="start" side="bottom" className="w-40 p-1">
-            <button
-              type="button"
-              onClick={() => { setMenuOpen(false); onToggleExpand(); }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-footnote font-medium text-foreground/85 transition-colors hover:bg-foreground/5"
-            >
-              {expanded
-                ? (habit.title && '收起') || 'Collapse'
-                : 'Edit details'}
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMenuOpen(false); onDelete(); }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-footnote font-medium text-destructive transition-colors hover:bg-destructive/10"
-            >
-              <Trash2 size={14} />
-              Delete
-            </button>
-          </PopoverContent>
-        </Popover>
-
-        {isEditing ? (
-          <input
-            autoFocus
-            value={draft}
-            onChange={e => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => {
-              const ne = e.nativeEvent as unknown as globalThis.KeyboardEvent;
-              if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) {
-                if (isImeComposing(ne)) return;
-                commit();
-              }
-              if (e.key === 'Escape') {
-                setDraft(habit.title);
-                setIsEditing(false);
-              }
-            }}
-            className="mt-4 block w-full bg-transparent text-subhead font-semibold leading-tight tracking-[-0.005em] text-foreground focus:outline-none"
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsEditing(true)}
-            className="mt-4 block w-full pr-14 text-left"
-          >
-            <p className="truncate text-subhead font-semibold leading-tight tracking-[-0.005em] text-foreground">
-              {habit.title}
-            </p>
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label={lang === 'zh' ? `详情:${habit.title}` : `Details: ${habit.title}`}
+          className="absolute inset-0 -m-3.5 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={(e) => { e.stopPropagation(); onOpen(); }}
+        />
+        <p
+          data-testid="habit-name"
+          className="mt-5 line-clamp-2 min-w-0 break-words text-subhead font-semibold leading-tight tracking-[-0.005em] text-foreground"
+        >
+          {habit.title}
+        </p>
         {habit.habit_category && habit.habit_category !== 'Uncategorized' && (
           <p className="mt-1 text-caption leading-none text-muted-foreground/70">
             {habit.habit_category}
@@ -459,10 +425,10 @@ function HabitTile({
           </div>
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); onIncrement(); }}
-            aria-label={`Check in: ${habit.title}`}
+            onClick={(e) => { e.stopPropagation(); if (met) onUndo(); else onCheckIn(); }}
+            aria-label={checkLabel}
             className={cn(
-              'flex h-9 w-9 items-center justify-center rounded-full text-body font-semibold transition-transform',
+              'relative flex h-9 w-9 items-center justify-center rounded-full text-body font-semibold transition-transform',
               'hover:scale-[1.06] active:scale-[0.94]',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
             )}
@@ -490,5 +456,80 @@ function HabitTile({
         </div>
       </div>
     </div>
+  );
+}
+
+function HabitDetailsDialog({
+  habit,
+  lang,
+  editing,
+  onToggleEditing,
+  onClose,
+  onCheckIn,
+  onUndo,
+  onAskDelete,
+  editCard,
+}: {
+  habit: DueWithStats | null;
+  lang: 'zh' | 'en';
+  editing: boolean;
+  onToggleEditing: () => void;
+  onClose: () => void;
+  onCheckIn: () => void;
+  onUndo: () => void;
+  onAskDelete: () => void;
+  editCard: ReactNode;
+}) {
+  const todayKey = format(new Date(), 'yyyy-MM-dd');
+  const todayCount = habit?.dailyCounts?.[todayKey] || 0;
+  const target = Math.max(1, habit?.targetCount || 1);
+  const zh = lang === 'zh';
+  return (
+    <Dialog open={habit !== null} onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="break-words pr-6">{habit?.title}</DialogTitle>
+          <DialogDescription>
+            {zh ? `今日 ${todayCount} / ${target}` : `${todayCount} of ${target} today`}
+            {habit && habit.currentStreak >= 2 ? (zh ? ` · 连续 ${habit.currentStreak} 天` : ` · ${habit.currentStreak}-day streak`) : ''}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onCheckIn}
+            className="h-9 rounded-full bg-primary px-4 text-footnote font-semibold text-primary-foreground"
+          >
+            {zh ? '打卡' : 'Check in'}
+          </button>
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={todayCount === 0}
+            className="h-9 rounded-full bg-secondary px-4 text-footnote font-semibold text-foreground disabled:opacity-40"
+          >
+            {zh ? '撤销打卡' : 'Undo check-in'}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleEditing}
+            className="h-9 rounded-full bg-secondary px-4 text-footnote font-semibold text-foreground"
+          >
+            {editing ? (zh ? '收起' : 'Hide details') : (zh ? '编辑详情' : 'Edit details')}
+          </button>
+        </div>
+        {editing && editCard}
+        <div className="border-t border-border/40 pt-3">
+          <button
+            type="button"
+            onClick={onAskDelete}
+            className="flex items-center gap-2 text-footnote font-medium text-destructive hover:underline"
+          >
+            <Trash2 size={14} />
+            {zh ? '删除习惯' : 'Delete habit'}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
