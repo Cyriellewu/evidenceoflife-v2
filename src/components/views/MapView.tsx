@@ -1639,17 +1639,18 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
             type="button"
             onClick={() => { setViewMode('world'); }}
             aria-label={lang === 'zh' ? `返回${parentCrumb}` : `Back to ${parentCrumb}`}
-            // Soft glass pill: chevron + the parent level's name (44px tap target).
-            className="flex min-h-11 max-w-[30vw] items-center gap-0.5 whitespace-nowrap rounded-full glass-thin py-1 pl-1.5 pr-3 text-subhead font-medium text-primary transition-opacity active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            // Soft glass pill: chevron + globe — this always returns to the globe, and a
+            // truncated country name ("Uni…") read worse than an icon on narrow phones.
+            className="flex min-h-11 items-center gap-0.5 rounded-full glass-thin py-1 pl-1.5 pr-2.5 text-primary transition-opacity active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <ChevronLeft size={20} strokeWidth={2.4} className="flex-shrink-0" />
-            <span className="truncate">{parentCrumb}</span>
+            <Globe size={18} strokeWidth={2} className="flex-shrink-0" aria-hidden="true" />
           </button>,
           mobileNavLeading,
         )}
         {mobileNavSlot && createPortal(
           // iOS nav title: just the name. The place count is in the list header.
-          <span className="max-w-[40vw] truncate text-[17px] font-semibold tracking-[-0.02em] text-foreground">
+          <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">
             {currentCity?.cityName || t('map.places')}
           </span>,
           mobileNavSlot,
