@@ -3502,7 +3502,7 @@ export function PlanView({
           >
           <div
             ref={timelineFrameRef}
-            className="relative flex-1 min-h-0 rounded-3xl border border-[rgba(55,55,62,0.07)] bg-[#f9fafc] px-2.5 py-4 dark:border-border/35 dark:bg-transparent"
+            className="relative flex-1 min-h-0 rounded-3xl glass-thin px-2.5 py-4"
           >
             <PlanTimelineView
               todos={timelineTodos}

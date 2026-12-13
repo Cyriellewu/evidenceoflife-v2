@@ -22,36 +22,42 @@ import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
 const COLOR_PALETTES = [
   {
     bg: 'bg-[hsl(var(--surface-peach-shell-sticky))] dark:bg-[hsl(var(--surface-peach-shell-dark))]',
+    card: 'bg-[hsl(var(--surface-peach-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-peach-shell-dark)/0.72)]',
     border: 'border-[hsl(var(--surface-peach-border))] dark:border-[hsl(var(--surface-peach-accent-dark)/0.22)]',
     header: 'bg-[hsl(var(--surface-peach-header))] dark:bg-[hsl(var(--surface-peach-accent-dark)/0.18)]',
     text: 'text-[hsl(var(--surface-peach-accent))] dark:text-[hsl(var(--surface-peach-accent-dark))]',
   },
   {
     bg: 'bg-[hsl(var(--surface-sage-shell-sticky))] dark:bg-[hsl(var(--surface-sage-shell-dark))]',
+    card: 'bg-[hsl(var(--surface-sage-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-sage-shell-dark)/0.72)]',
     border: 'border-[hsl(var(--surface-sage-border))] dark:border-[hsl(var(--surface-sage-accent-dark)/0.22)]',
     header: 'bg-[hsl(var(--surface-sage-header))] dark:bg-[hsl(var(--surface-sage-accent-dark)/0.18)]',
     text: 'text-[hsl(var(--surface-sage-accent))] dark:text-[hsl(var(--surface-sage-accent-dark))]',
   },
   {
     bg: 'bg-[hsl(var(--surface-cream-shell-sticky))] dark:bg-[hsl(var(--surface-cream-shell-dark))]',
+    card: 'bg-[hsl(var(--surface-cream-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-cream-shell-dark)/0.72)]',
     border: 'border-[hsl(var(--surface-cream-border))] dark:border-[hsl(var(--surface-cream-accent-dark)/0.22)]',
     header: 'bg-[hsl(var(--surface-cream-header))] dark:bg-[hsl(var(--surface-cream-accent-dark)/0.18)]',
     text: 'text-[hsl(var(--surface-cream-accent))] dark:text-[hsl(var(--surface-cream-accent-dark))]',
   },
   {
     bg: 'bg-[hsl(var(--surface-rose-shell-sticky))] dark:bg-[hsl(var(--surface-rose-shell-dark))]',
+    card: 'bg-[hsl(var(--surface-rose-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-rose-shell-dark)/0.72)]',
     border: 'border-[hsl(var(--surface-rose-border))] dark:border-[hsl(var(--surface-rose-accent-dark)/0.22)]',
     header: 'bg-[hsl(var(--surface-rose-header))] dark:bg-[hsl(var(--surface-rose-accent-dark)/0.18)]',
     text: 'text-[hsl(var(--surface-rose-accent))] dark:text-[hsl(var(--surface-rose-accent-dark))]',
   },
   {
     bg: 'bg-[hsl(var(--surface-lavender-shell-sticky))] dark:bg-[hsl(var(--surface-lavender-shell-dark))]',
+    card: 'bg-[hsl(var(--surface-lavender-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-lavender-shell-dark)/0.72)]',
     border: 'border-[hsl(var(--surface-lavender-border))] dark:border-[hsl(var(--surface-lavender-accent-dark)/0.22)]',
     header: 'bg-[hsl(var(--surface-lavender-header))] dark:bg-[hsl(var(--surface-lavender-accent-dark)/0.18)]',
     text: 'text-[hsl(var(--surface-lavender-accent))] dark:text-[hsl(var(--surface-lavender-accent-dark))]',
   },
   {
     bg: 'bg-[hsl(var(--surface-dusty-blue-shell))] dark:bg-[hsl(var(--surface-dusty-blue-shell-dark))]',
+    card: 'bg-[hsl(var(--surface-dusty-blue-shell)/0.62)] dark:bg-[hsl(var(--surface-dusty-blue-shell-dark)/0.72)]',
     border: 'border-[hsl(var(--surface-dusty-blue-border))] dark:border-[hsl(var(--surface-dusty-blue-accent-dark)/0.22)]',
     header: 'bg-[hsl(var(--surface-dusty-blue-header))] dark:bg-[hsl(var(--surface-dusty-blue-accent-dark)/0.18)]',
     text: 'text-[hsl(var(--surface-dusty-blue-accent))] dark:text-[hsl(var(--surface-dusty-blue-accent-dark))]',
@@ -61,7 +67,7 @@ const COLOR_PALETTES = [
 type Tab = { id: string; name: string; colorIndex: number };
 
 type StyleConfig = {
-  bg: string; border: string; header: string; text: string;
+  bg: string; card: string; border: string; header: string; text: string;
   label: string; sublabel: string; notePlaceholder: string; addItem: string; confirmDelete: string;
 };
 
@@ -302,8 +308,8 @@ function NoteCard({
   return (
     <div
       className={cn(
-        'group/card relative flex flex-col gap-2 rounded-lg shadow-sm p-3 transition-shadow duration-200 hover:shadow-md focus-within:ring-2 focus-within:ring-current/15',
-        config.bg, config.border, 'border',
+        'group/card glass-tint relative flex flex-col gap-2 rounded-lg p-3 focus-within:ring-2 focus-within:ring-current/15',
+        config.card, config.border, 'border',
       )}
     >
       {/* Drag handle — a slim strip along the top edge, replaces the
@@ -674,7 +680,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         title={titleSlot ?? t('notes.header')}
         subtitle={lang === 'zh' ? '小清单、图片和需要记住的事。' : 'Small lists, images, and things to remember.'}
         secondaryRow={
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/55 bg-card/60 px-2 py-1.5 dark:border-border/60 dark:bg-card/45">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl glass-thin px-2 py-1.5">
             {tabs.map(tab => {
               const pal = COLOR_PALETTES[tab.colorIndex % COLOR_PALETTES.length];
               const count = notes.filter(n => n.category === tab.id).reduce((s, n) => s + n.items.filter(it => !it.done).length, 0);

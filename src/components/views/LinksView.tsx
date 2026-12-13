@@ -29,28 +29,28 @@ import { StorageImage } from "@/components/StorageImage";
 const ACCENT_STYLES = [
   {
     // Peach
-    shell: 'border-[#EBCFBE] bg-[#FCF7F3] dark:border-[#EBCFBE]/22 dark:bg-[#3A2A22]/55',
+    shell: 'border-[#EBCFBE] bg-[#FCF7F3]/70 dark:border-[#EBCFBE]/22 dark:bg-[#3A2A22]/55',
     chip: 'border-[#E6C2AE] bg-[#F6E7DC] text-[#B66A47] dark:border-[#E6C2AE]/35 dark:bg-[#E6C2AE]/[0.10] dark:text-[#F0CCB4]',
     soft: 'bg-[#F7ECE4] text-[#B66A47] dark:bg-[#E6C2AE]/[0.10] dark:text-[#F0CCB4]',
     line: 'bg-[#E6C2AE] dark:bg-[#E6C2AE]/30',
   },
   {
     // Sage
-    shell: 'border-[#CFE2D8] bg-[#F5FBF7] dark:border-[#CFE2D8]/22 dark:bg-[#1F2D26]/55',
+    shell: 'border-[#CFE2D8] bg-[#F5FBF7]/70 dark:border-[#CFE2D8]/22 dark:bg-[#1F2D26]/55',
     chip: 'border-[#BCD9CA] bg-[#E5F4EA] text-[#4E8B6A] dark:border-[#BCD9CA]/35 dark:bg-[#BCD9CA]/[0.10] dark:text-[#B8DDC6]',
     soft: 'bg-[#EAF5EF] text-[#4E8B6A] dark:bg-[#BCD9CA]/[0.10] dark:text-[#B8DDC6]',
     line: 'bg-[#BCD9CA] dark:bg-[#BCD9CA]/30',
   },
   {
     // Lavender
-    shell: 'border-[#D8D5EC] bg-[#F8F7FD] dark:border-[#D8D5EC]/22 dark:bg-[#26243A]/55',
+    shell: 'border-[#D8D5EC] bg-[#F8F7FD]/70 dark:border-[#D8D5EC]/22 dark:bg-[#26243A]/55',
     chip: 'border-[#C9C2E9] bg-[#EEEAFB] text-[#7565B3] dark:border-[#C9C2E9]/35 dark:bg-[#C9C2E9]/[0.10] dark:text-[#CFC8EE]',
     soft: 'bg-[#F0ECFB] text-[#7565B3] dark:bg-[#C9C2E9]/[0.10] dark:text-[#CFC8EE]',
     line: 'bg-[#C9C2E9] dark:bg-[#C9C2E9]/30',
   },
   {
     // Cream
-    shell: 'border-[#E6DDC6] bg-[#FFFCF4] dark:border-[#E6DDC6]/22 dark:bg-[#3A341F]/55',
+    shell: 'border-[#E6DDC6] bg-[#FFFCF4]/70 dark:border-[#E6DDC6]/22 dark:bg-[#3A341F]/55',
     chip: 'border-[#DDD0A7] bg-[#F7F0D9] text-[#A8852F] dark:border-[#DDD0A7]/35 dark:bg-[#DDD0A7]/[0.10] dark:text-[#EAD89A]',
     soft: 'bg-[#F8F2DE] text-[#A8852F] dark:bg-[#DDD0A7]/[0.10] dark:text-[#EAD89A]',
     line: 'bg-[#DDD0A7] dark:bg-[#DDD0A7]/30',
@@ -374,7 +374,7 @@ function GroupCard({
       onDragOver={e => { if (draggingLink) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
       onDrop={e => { if (draggingLink) return; e.preventDefault(); onGroupDrop(); }}
       className={cn(
-        'group/card overflow-hidden rounded-2xl border shadow-[0_8px_24px_-18px_rgba(80,68,58,0.18)] transition-all',
+        'group/card glass-tint overflow-hidden rounded-2xl border transition-all',
         accent.shell,
         isGroupDropTarget ? 'ring-2 ring-primary/25' : ''
       )}
