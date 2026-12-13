@@ -37,13 +37,20 @@ describe('day blobs', () => {
     expect(dayBlobStyle([{ color: 'red' }, { color: 'blue' }, { color: 'blue' }])).toEqual({ level: 3, color: 'blue' });
     expect(dayBlobStyle([]).color).toBe('hsl(var(--primary))');
   });
-  it('Month: days with records get a filled blob, others a dashed empty one', () => {
+  it('Month: a day with records is pencil-hatched in its activity colour; empty days keep the dashed ring', () => {
     render(<CalendarView {...props} />);
-    const day8 = within(screen.getByRole('button', { name: /^8/ })).getByTestId('doodle-blob');
-    expect(Number(day8.getAttribute('data-level'))).toBeGreaterThan(0);
-    const day9 = within(screen.getByRole('button', { name: /^9/ })).getByTestId('doodle-blob');
-    expect(day9.getAttribute('data-level')).toBe('0');
-    expect(day9.querySelector('path')?.getAttribute('stroke-dasharray')).toBeTruthy();
+    const cell8 = screen.getByRole('button', { name: /^8/ });
+    const hatch = within(cell8).getByTestId('doodle-hatch');
+    expect(Number(hatch.getAttribute('data-level'))).toBe(dayBlobStyle([{ color: 'x' }, { color: 'x' }]).level);
+    const pattern = within(cell8).getByTestId('hatch-pattern');
+    expect(pattern.getAttribute('patternTransform')).toBe('rotate(45)');
+    expect(pattern.querySelector('line')!.getAttribute('stroke')).toBe(hatch.querySelector('path')!.getAttribute('stroke'));
+    expect(hatch.querySelector('path')!.getAttribute('fill')).toBe(`url(#${pattern.id})`);
+    const cell9 = screen.getByRole('button', { name: /^9/ });
+    const empty = within(cell9).getByTestId('doodle-hatch');
+    expect(empty.getAttribute('data-level')).toBe('0');
+    expect(within(cell9).queryByTestId('hatch-pattern')).toBeNull();
+    expect(empty.querySelector('path')?.getAttribute('stroke-dasharray')).toBeTruthy();
   });
   it('Year: record days are hand-drawn blobs, and month titles are underlined', () => {
     render(<CalendarView {...props} />);

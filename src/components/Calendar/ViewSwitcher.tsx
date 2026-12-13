@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useSwipeGesture } from '@/hooks/useSwipeGesture';
-import { stepViewMode, VIEW_ORDER, type CalendarViewMode } from '@/lib/calendarSwipe';
+import { SlidingSegmented } from '@/components/SlidingSegmented';
+import { VIEW_ORDER, type CalendarViewMode } from '@/lib/calendarSwipe';
 
 interface ViewSwitcherProps {
   viewMode: CalendarViewMode;
@@ -14,26 +14,14 @@ interface ViewSwitcherProps {
 const LABELS: Record<CalendarViewMode, string> = { day: 'Day', week: 'Week', month: 'Month', year: 'Year' };
 
 /**
- * The one place to switch Day / Week / Month / Year. A glass thumb slides under
- * the selected segment (transform only, so it stays on the compositor and is
- * switched off by prefers-reduced-motion); swiping the control steps through
- * the views too. Segments are equal width, so the thumb is index * 100%.
+ * The one place to switch Day / Week / Month / Year: the shared glass
+ * SlidingSegmented (draggable thumb, reduced-motion aware) plus the default-view pin.
  */
 export function ViewSwitcher({ viewMode, onViewModeChange, onSetDefault, className }: ViewSwitcherProps) {
   const [savedDefault, setSavedDefault] = useState<string | null>(() => {
     try { return localStorage.getItem('calendar-default-view'); } catch { return null; }
   });
   const [showSaved, setShowSaved] = useState(false);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const index = Math.max(0, VIEW_ORDER.indexOf(viewMode));
-
-  useSwipeGesture(trackRef, {
-    axis: 'x',
-    onSwipe: (dir) => {
-      const next = stepViewMode(viewMode, dir);
-      if (next !== viewMode) onViewModeChange(next);
-    },
-  });
 
   const handleSetDefault = () => {
     onSetDefault?.(viewMode);
@@ -43,42 +31,13 @@ export function ViewSwitcher({ viewMode, onViewModeChange, onSetDefault, classNa
   };
 
   return (
-    <div className={cn('flex min-w-0 items-center gap-1.5', className)}>
-      <div
-        ref={trackRef}
-        role="tablist"
-        aria-label="Calendar view"
-        data-testid="calendar-view-switcher"
-        className="glass-thin relative grid min-w-0 grid-flow-col auto-cols-fr rounded-full p-0.5"
-      >
-        <span
-          aria-hidden
-          data-testid="view-switcher-thumb"
-          className="pointer-events-none absolute inset-y-0.5 left-0.5 rounded-full bg-foreground/10 shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] ring-1 ring-inset ring-foreground/10 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
-          style={{
-            width: `calc((100% - 0.25rem) / ${VIEW_ORDER.length})`,
-            transform: `translateX(${index * 100}%)`,
-          }}
-        />
-        {VIEW_ORDER.map((key) => {
-          const selected = viewMode === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => { if (!selected) onViewModeChange(key); }}
-              className={cn(
-                'relative z-10 rounded-full px-2.5 py-1 text-footnote font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5',
-                selected ? 'text-foreground' : 'text-foreground/50 hover:text-foreground/80',
-              )}
-            >
-              {LABELS[key]}
-            </button>
-          );
-        })}
-      </div>
+    <div data-testid="calendar-view-switcher" className={cn('flex min-w-0 items-center gap-1.5', className)}>
+      <SlidingSegmented
+        ariaLabel="Calendar view"
+        value={viewMode}
+        buttonClassName="px-2.5 py-1 text-footnote sm:px-3.5"
+        options={VIEW_ORDER.map((key) => ({ value: key, label: LABELS[key], onSelect: () => onViewModeChange(key) }))}
+      />
       <button
         type="button"
         onClick={handleSetDefault}
