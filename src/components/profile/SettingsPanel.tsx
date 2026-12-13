@@ -10,6 +10,7 @@ import { useTheme, ThemeMode } from '@/hooks/useTheme';
 import { useAccentColor } from '@/hooks/useAccentColor';
 import { CircularTimeRing } from '@/components/CircularTimeRing';
 import { GoogleCalendarButton } from '@/components/GoogleCalendarButton';
+import { RouteRecordingToggle } from '@/components/RouteRecordingToggle';
 import { PasswordSetting } from '@/components/PasswordSetting';
 import { StorageImage } from '@/components/StorageImage';
 import { buildEvidenceExport, serializeEvidenceExport, evidenceExportFilename } from '@/lib/exportEvidence';
@@ -298,6 +299,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
           <Row label="Google Calendar">
             <GoogleCalendarButton />
           </Row>
+          <RouteRecordingToggle />
         </Group>
 
         <Group
