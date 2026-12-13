@@ -304,7 +304,7 @@ export function MobileNavChrome({
             </DialogPrimitive.Title>
             <div className="flex items-center gap-3.5 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
               <BrandLogo variant="mark" alt="" className="h-10 w-10 flex-shrink-0" />
-              <span data-testid="drawer-wordmark" className="font-brand truncate text-title1 font-normal leading-none tracking-normal text-foreground">
+              <span data-testid="drawer-wordmark" className="font-brand truncate text-display font-normal leading-none tracking-normal text-foreground">
                 Evidence of life
               </span>
             </div>

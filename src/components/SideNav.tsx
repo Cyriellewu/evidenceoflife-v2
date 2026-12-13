@@ -146,7 +146,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
                 <span
                   data-testid="sidenav-wordmark"
-                  className="font-brand min-w-0 flex-1 text-title2 font-normal text-foreground leading-none truncate"
+                  className="font-brand min-w-0 flex-1 text-title1 font-normal text-foreground leading-none truncate"
                 >
                   Evidence of life
                 </span>
