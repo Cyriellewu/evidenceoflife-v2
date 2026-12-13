@@ -43,7 +43,10 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { momentTitle } from '@/components/views/today/todayHelpers';
-import { DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleBlob, DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
+import { EventDetailPopup, type CalendarEvent } from '@/components/Calendar/EventDetailPopup';
+import { useHeaderHideOnScroll } from '@/components/Calendar/useHeaderHideOnScroll';
+import { dayBlobStyle } from '@/components/Calendar/dayBlob';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSwipeGesture } from '@/hooks/useSwipeGesture';
 import { stepMonth, stepViewMode, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
@@ -99,6 +102,8 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const [monthFocusDate, setMonthFocusDate] = useState<Date>(() => initialDate ?? new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showDayDetail, setShowDayDetail] = useState(false);
+  /** Month agenda: the one tapped item, shown as a small card. */
+  const [openItem, setOpenItem] = useState<DayEventChip | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     if (forcedViewMode) return forcedViewMode;
     const saved = localStorage.getItem('calendar-default-view');
@@ -109,6 +114,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   /** Which way the content should slide in after the last change (cleared by the next render of the same view). */
   const [slide, setSlide] = useState<'month-next' | 'month-prev' | 'view-next' | 'view-prev' | undefined>();
   const bodyRef = useRef<HTMLDivElement>(null);
+  const switcherHidden = useHeaderHideOnScroll(viewMode);
   const monthGridRef = useRef<HTMLDivElement>(null);
   // Phones: the month/week title goes in the top bar's empty centre (like Map).
   const [mobileNavSlot, setMobileNavSlot] = useState<HTMLElement | null>(null);
@@ -397,6 +403,10 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     axis: 'x',
     follow: true,
     onSwipe: (dir) => {
+      // Day and Week page through time; only Month and Year swipe between views
+      // (the switcher itself, and its own swipe, change the view from Day/Week).
+      if (viewMode === 'day') { setCurrentDate(prev => (dir === 'left' ? addDays(prev, 1) : subDays(prev, 1))); return; }
+      if (viewMode === 'week') { setCurrentDate(prev => (dir === 'left' ? addWeeks(prev, 1) : subWeeks(prev, 1))); return; }
       const next = stepViewMode(viewMode, dir);
       if (next !== viewMode) changeViewMode(next);
     },
@@ -478,19 +488,24 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         {(() => {
           const titleNav = (
             <div className="flex min-w-0 items-center gap-0.5">
-              <h1 className={cn(
+              <span className="relative min-w-0 pb-1">
+                <h1 className={cn(
                 'min-w-0 truncate whitespace-nowrap font-display font-semibold leading-none tracking-tight',
                 mobileNavSlot ? 'text-title3' : 'text-title3 lg:text-title2',
               )}>
-                {getHeaderTitle()}
-              </h1>
+                  {getHeaderTitle()}
+                </h1>
+                {viewMode === 'month' && <DoodleUnderline variant={currentDate.getMonth()} animate={false} strokeWidth={1.6} className="inset-x-0 w-auto" />}
+              </span>
               {/* Quiet chevrons: Day and Week have no vertical swipe, and keyboards need them. */}
+ {viewMode !== 'day' && (<>
               <button onClick={navigateBack} aria-label="Previous" className="ml-1.5 flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground">
                 <ChevronLeft size={16} />
               </button>
               <button onClick={navigateForward} aria-label="Next" className="flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground">
                 <ChevronRight size={16} />
               </button>
+              </>)}
             </div>
           );
           const toolButton = 'rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground';
@@ -538,7 +553,19 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           if (mobileNavSlot) {
             return (
               <>
-                {createPortal(switcher, mobileNavSlot)}
+                {createPortal(
+                  <div
+                    data-testid="calendar-switcher-wrap"
+                    data-hidden={switcherHidden ? 'true' : 'false'}
+                    className={cn(
+                      'transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
+                      switcherHidden && 'pointer-events-none -translate-y-2 opacity-0',
+                    )}
+                  >
+                    {switcher}
+                  </div>,
+                  mobileNavSlot,
+                )}
                 <div className="flex items-center justify-between gap-2 px-3 pb-1 pt-2">
                   {titleNav}
                   {tools}
@@ -743,7 +770,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 const dayIsToday = isToday(day);
                 const isFocused = isSameDay(day, monthFocusDate);
                 const events = dayEvents.get(dateStr) || [];
-                const dots = events.slice(0, 3);
+                const blob = dayBlobStyle(events);
 
                 return (
                   <button
@@ -766,28 +793,23 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                       isFocused && !dayIsToday && 'bg-secondary/45',
                     )}
                   >
+                    {/* A felt-pen blob per day: fuller the more was logged, in the
+                        day's main activity colour; empty days get a faint dashed ring. */}
+                    <span className="relative flex h-7 w-7 items-center justify-center">
+                      <DoodleBlob variant={day.getDate()} level={blob.level} color={blob.color} />
+                      {dayIsToday && isCurrentMonth && <DoodleCircle variant={day.getDate()} />}
+                    </span>
                     <span
                       className={cn(
-                        'relative flex h-8 w-8 items-center justify-center rounded-full text-subhead transition-colors',
+                        'relative text-footnote leading-none tabular-nums transition-colors',
                         dayIsToday && 'font-semibold text-foreground',
                         !dayIsToday && isFocused && 'font-semibold text-foreground',
-                        !dayIsToday && !isFocused && 'text-foreground/90',
+                        !dayIsToday && !isFocused && 'text-foreground/85',
                         !dayIsToday && day.getDay() === 0 && isCurrentMonth && 'text-destructive/80',
                       )}
                     >
                       {format(day, 'd')}
-                      {/* Today is circled in ink; the day you picked gets a scribble underline. */}
-                      {dayIsToday && isCurrentMonth && <DoodleCircle variant={day.getDate()} />}
-                      {!dayIsToday && isFocused && <DoodleUnderline variant={day.getDate()} className="inset-x-1.5 w-auto" />}
-                    </span>
-                    <span className="flex h-1.5 items-center justify-center gap-[3px]">
-                      {dots.map((ev, i) => (
-                        <span
-                          key={`${ev.id}-${i}`}
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: ev.color }}
-                        />
-                      ))}
+                      {!dayIsToday && isFocused && <DoodleUnderline variant={day.getDate()} className="inset-x-0 w-auto" />}
                     </span>
                   </button>
                 );
@@ -831,7 +853,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 items={monthFocusEvents}
                 variant={monthFocusDate.getDate()}
                 zh={lang === 'zh'}
-                onSelect={() => handleDateSelect(monthFocusDate)}
+                onSelectItem={setOpenItem}
               />
             )}
 
@@ -862,6 +884,29 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
 
       </div>
       </div>
+
+      {openItem && (() => {
+        const [h, m] = (openItem.timeLabel ?? '00:00').split(':').map(Number);
+        const ev: CalendarEvent = {
+          id: openItem.id,
+          title: openItem.label,
+          startHour: h || 0,
+          startMinute: m || 0,
+          durationMinutes: 0,
+          type: openItem.type,
+          photos: openItem.photos,
+          description: openItem.detail,
+        };
+        return (
+          <EventDetailPopup
+            event={ev}
+            eventDate={format(monthFocusDate, 'yyyy-MM-dd')}
+            onClose={() => setOpenItem(null)}
+            onDelete={handleDeleteEvent}
+            onRename={handleRenameEvent}
+          />
+        );
+      })()}
 
       <DayDetailSheet
         open={showDayDetail}
@@ -904,7 +949,10 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
           isCurrentMonthCard ? 'text-primary' : 'text-foreground',
         )}
       >
-        {format(month, 'MMMM')}
+        <span className="relative inline-block pb-1">
+          {format(month, 'MMMM')}
+          <DoodleUnderline variant={month.getMonth()} animate={false} strokeWidth={1.6} className="inset-x-0 w-auto" />
+        </span>
       </button>
 
       <div className="grid grid-cols-7 mb-1">
@@ -921,7 +969,7 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
           const dateStr = format(day, 'yyyy-MM-dd');
           const dayEventItems = dayEvents.get(dateStr) || [];
           const hasEvents = dayEventItems.length > 0;
-          const dotColor = dayEventItems[0]?.color || 'hsl(var(--primary))';
+          const blob = dayBlobStyle(dayEventItems);
           const isTodayDate = isToday(day);
 
           return (
@@ -938,18 +986,15 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
               )}
             >
               <span className={cn(
-                'relative flex items-center justify-center',
-                isTodayDate && 'h-[18px] w-[18px] font-semibold text-foreground',
+                'relative flex h-[18px] w-[18px] items-center justify-center',
+                isTodayDate && 'font-semibold text-foreground',
               )}>
-                {format(day, 'd')}
+                {hasEvents && isCurrentMonth && (
+                  <DoodleBlob variant={day.getDate()} level={blob.level} color={blob.color} />
+                )}
+                <span className="relative">{format(day, 'd')}</span>
                 {isTodayDate && <DoodleCircle variant={day.getDate()} strokeWidth={1.6} />}
               </span>
-              {hasEvents && isCurrentMonth && !isTodayDate && (
-                <span
-                  className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full"
-                  style={{ backgroundColor: dotColor }}
-                />
-              )}
             </button>
           );
         })}

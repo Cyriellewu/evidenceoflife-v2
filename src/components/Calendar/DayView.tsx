@@ -1,4 +1,6 @@
 import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
+import { nowScrollTop } from '@/components/Calendar/nowScroll';
+import { DoodleNowLine } from '@/components/DoodleCircle';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { format, parseISO, isToday } from 'date-fns';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -294,14 +296,11 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
     const applyScroll = () => {
       if (!scrollRef.current || !initialScrollAnchorRef.current) return;
       const now = new Date();
-      const currentHour = now.getHours();
-      const currentMinute = now.getMinutes();
       const viewportHeight = scrollRef.current.clientHeight || 400;
 
       let targetPx: number;
       if (showNowLine) {
-        const nowPx = (currentHour + currentMinute / 60) * HOUR_HEIGHT;
-        targetPx = nowPx - viewportHeight * 0.35;
+        targetPx = nowScrollTop(now, HOUR_HEIGHT, viewportHeight);
       } else {
         const firstEvent = timeEvents.length > 0
           ? timeEvents.reduce((a, b) => (a.startHour * 60 + a.startMinute) < (b.startHour * 60 + b.startMinute) ? a : b)
@@ -608,13 +607,10 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
 
           {/* Now indicator */}
           {showNowLine && (
-            <div
-              className="absolute left-14 right-0 flex items-center z-20 pointer-events-none"
+            <DoodleNowLine
+              className="absolute left-14 right-0 z-20"
               style={{ top: `${(nowHour * 60 + nowMinute) / (24 * 60) * 24 * HOUR_HEIGHT}px` }}
-            >
-              <div className="w-2.5 h-2.5 rounded-full bg-destructive -ml-1.5" />
-              <div className="flex-1 h-[2px] bg-destructive" />
-            </div>
+            />
           )}
         </div>
       </div>

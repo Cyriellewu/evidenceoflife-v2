@@ -13,8 +13,8 @@ const items = [
 
 describe('DayAgendaList', () => {
   it('draws one doodle node per item on one wavy line, in the order given, with time beside each', () => {
-    const onSelect = vi.fn();
-    render(<DayAgendaList items={items} variant={8} zh={false} onSelect={onSelect} />);
+    const onSelectItem = vi.fn();
+    render(<DayAgendaList items={items} variant={8} zh={false} onSelectItem={onSelectItem} />);
     const rows = screen.getAllByTestId('month-day-agenda-item');
     expect(rows).toHaveLength(3);
     for (const r of rows) expect(within(r).getAllByTestId('doodle-node')).toHaveLength(1);
@@ -25,6 +25,14 @@ describe('DayAgendaList', () => {
       expect.stringMatching(/^Pay rent.*Task/),
     ]);
     fireEvent.click(within(rows[1]).getByRole('button'));
-    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelectItem).toHaveBeenCalledTimes(1);
+    expect(onSelectItem).toHaveBeenCalledWith(items[1]);
+  });
+
+  it('has no chevrons, and a row without a handler does nothing', () => {
+    const { container } = render(<DayAgendaList items={items} variant={8} zh={false} />);
+    expect(container.querySelector('.lucide-chevron-right')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button')[0]);
+    expect(screen.getAllByTestId('month-day-agenda-item')).toHaveLength(3);
   });
 });
