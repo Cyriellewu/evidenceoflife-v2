@@ -18,6 +18,8 @@ import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { normalizeUrl, extractFirstUrl } from '@/lib/linkUtils';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { LocationPopover } from '@/components/LocationPopover';
+import { PlaceChipPicker, buildPlaceOptions } from '@/components/PlaceChipPicker';
+import type { CityWithPlaces } from '@/hooks/usePlaces';
 import { EmojiGrid } from '@/components/today/EmojiGrid';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
 
@@ -111,6 +113,8 @@ interface TodayViewProps {
   onEditMoment?: (id: string, data: MomentEditUpdates) => void;
   onDeleteMoment?: (id: string) => void;
   onFocusLocationOnMap?: (location: { name: string; lat: number; lng: number }) => void;
+  /** Saved places already loaded by the app shell; feeds the inline place picker. */
+  savedPlaces?: CityWithPlaces[];
   todayMode?: TodayMode;
   onTodayModeChange?: (mode: TodayMode) => void;
   todosDone?: number;
@@ -140,7 +144,7 @@ const DEFAULT_BEDTIME_MINUTE = 30;
 const DEFAULT_WAKE_HOUR = 8;
 const DEFAULT_WAKE_MINUTE = 0;
 
-export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen }: TodayViewProps) {
+export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen }: TodayViewProps) {
   const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
   const isMobile = useIsMobile();
@@ -334,6 +338,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   // Which field the one moment editor opens on: title (tap title / pencil) or notes ("Add note" / tap note).
   const [editFocus, setEditFocus] = useState<'title' | 'notes'>('title');
   const [editLocationOpen, setEditLocationOpen] = useState(false);
+  // Recap (read) card: which moment is searching for a brand-new place.
+  const [placeSearchMomentId, setPlaceSearchMomentId] = useState<string | null>(null);
+  const placeOptions = useMemo(
+    () => buildPlaceOptions(savedPlaces, historyMoments ?? allMoments),
+    [savedPlaces, historyMoments, allMoments],
+  );
   const [editEmojiOpen, setEditEmojiOpen] = useState(false);
   const editFileInputRef = useRef<HTMLInputElement>(null);
   
@@ -2333,11 +2343,22 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                             </>
                                           )}
                                           {editLocation && (
-                                            <div className="flex h-7 items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-footnote">
-                                              <button type="button" onClick={() => setEditLocationOpen(true)} className="flex min-w-0 items-center gap-1.5 py-1" title={lang === 'zh' ? '换个地点' : 'Change place'}>
-                                                <MapPin size={12} className="flex-shrink-0 text-primary/80" />
-                                                <span className="max-w-[55vw] truncate sm:max-w-[220px]">{editLocation.name}</span>
-                                              </button>
+                                            <div className="flex h-7 items-center gap-1 rounded-full bg-primary/10 pl-2.5 pr-1 text-footnote">
+                                              <PlaceChipPicker
+                                                testId="edit-place-picker"
+                                                current={editLocation}
+                                                options={placeOptions}
+                                                lang={lang}
+                                                onSelect={setEditLocation}
+                                                onClear={() => setEditLocation(null)}
+                                                onSearchNew={() => setEditLocationOpen(true)}
+                                                onViewOnMap={onFocusLocationOnMap ? () => onFocusLocationOnMap({ name: editLocation.name, lat: editLocation.lat, lng: editLocation.lng }) : undefined}
+                                              >
+                                                <button type="button" data-testid="edit-place-chip" className="flex min-w-0 items-center gap-1.5 py-1" title={lang === 'zh' ? '换个地点' : 'Change place'}>
+                                                  <MapPin size={12} className="flex-shrink-0 text-primary/80" />
+                                                  <span className="max-w-[55vw] truncate sm:max-w-[220px]">{editLocation.name}</span>
+                                                </button>
+                                              </PlaceChipPicker>
                                               <button type="button" onClick={() => setEditLocation(null)} className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" aria-label={lang === 'zh' ? '去掉地点' : 'Remove place'}>
                                                 <X size={12} />
                                               </button>
@@ -2427,22 +2448,33 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                         </span>
                                       )}
                                       {moment.location && (
-                                        onFocusLocationOnMap ? (
+                                        <PlaceChipPicker
+                                          testId="recap-place-picker"
+                                          current={moment.location}
+                                          options={placeOptions}
+                                          lang={lang}
+                                          onSelect={(loc) => onEditMoment?.(moment.id, { location: loc } as Partial<Moment>)}
+                                          onClear={() => onEditMoment?.(moment.id, { location: null } as Partial<Moment>)}
+                                          onSearchNew={() => setPlaceSearchMomentId(moment.id)}
+                                          onViewOnMap={onFocusLocationOnMap ? () => onFocusLocationOnMap({ name: moment.location!.name, lat: moment.location!.lat, lng: moment.location!.lng }) : undefined}
+                                        >
                                           <button
                                             type="button"
-                                            onClick={() => onFocusLocationOnMap({ name: moment.location!.name, lat: moment.location!.lat, lng: moment.location!.lng })}
-                                            className="flex min-w-0 max-w-full items-center gap-1 text-footnote text-muted-foreground/75 transition-colors hover:text-primary sm:text-footnote"
-                                            title={lang === 'zh' ? `在地图上查看·${moment.location.name}` : `View on map · ${moment.location.name}`}
+                                            data-testid="recap-place-chip"
+                                            className="flex min-w-0 max-w-full items-center gap-1 text-footnote text-muted-foreground/75 transition-colors hover:text-primary"
+                                            title={lang === 'zh' ? `换个地点·${moment.location.name}` : `Change place · ${moment.location.name}`}
                                           >
                                             <MapPin size={13} className="flex-shrink-0" />
                                             <span className="min-w-0 truncate underline-offset-2 hover:underline">{moment.location.name}</span>
                                           </button>
-                                        ) : (
-                                          <span className="flex min-w-0 max-w-full items-center gap-1 text-footnote text-muted-foreground/75 sm:text-footnote" title={moment.location.name}>
-                                            <MapPin size={13} className="flex-shrink-0" />
-                                            <span className="min-w-0 truncate">{moment.location.name}</span>
-                                          </span>
-                                        )
+                                        </PlaceChipPicker>
+                                      )}
+                                      {placeSearchMomentId === moment.id && (
+                                        <LocationPopover
+                                          presentation="sheet"
+                                          onSelect={(loc) => { onEditMoment?.(moment.id, { location: loc } as Partial<Moment>); setPlaceSearchMomentId(null); }}
+                                          onClose={() => setPlaceSearchMomentId(null)}
+                                        />
                                       )}
                                       {!detail && (
                                         <button
