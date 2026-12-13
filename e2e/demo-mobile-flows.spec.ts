@@ -10,7 +10,7 @@ async function openDemo(page: Page) {
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 
-async function goViaDrawer(page: Page, name: 'Today' | 'Calendar' | 'Places' | 'Upcoming') {
+async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Upcoming') {
   await page.getByRole('button', { name: 'Open menu' }).click();
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
@@ -27,14 +27,14 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByText('Wednesday, Apr 8')).toBeVisible();
     await expect(page.getByText('7 events')).toBeVisible();
 
-    await goViaDrawer(page, 'Places');
+    await goViaDrawer(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
 
     await goViaDrawer(page, 'Upcoming');
     await expect(page.getByText('Deadlines', { exact: true })).toBeVisible();
     await expect(page.getByText('Nothing due right now.')).toBeVisible();
 
-    await goViaDrawer(page, 'Today');
+    await goViaDrawer(page, 'Day');
     await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -71,8 +71,10 @@ test.describe('demo mobile flows (390x844)', () => {
     await openDemo(page);
     await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
 
-    // "cathedral steps" is a demo moment that has a photo.
-    await page.getByText(/cathedral steps/).first().click();
+    // "cathedral steps" is a demo moment that has a photo. Tapping its title now edits
+    // the title in place, so open the full edit card from the card itself (its emoji).
+    const card = page.locator('[class~="group/card"]').filter({ hasText: 'cathedral steps' }).first();
+    await card.getByText('📸', { exact: true }).click();
 
     const textarea = page.getByTestId('moment-edit-text');
     await expect(textarea).toBeVisible();

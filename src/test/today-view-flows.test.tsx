@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Moment } from '@/types';
+import { DETAIL_SEPARATOR } from '@/components/views/today/todayHelpers';
 
 // Integration tests for TodayView's daily capture flows. The real component is
 // rendered; only the network edge (supabase, auth, geolocation) is faked.
@@ -132,7 +133,7 @@ describe('TodayView moment editing', () => {
 
   it('opens the edit card with the text area before the photo strip, and Save calls the update', async () => {
     const { onEditMoment } = renderToday({}, moments);
-    fireEvent.click(await screen.findByText('Morning coffee'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit moment' }));
 
     const textarea = await screen.findByTestId('moment-edit-text');
     expect(textarea).toHaveValue('Morning coffee');
@@ -154,7 +155,7 @@ describe('TodayView moment editing', () => {
 
   it('Escape leaves the moment untouched', async () => {
     const { onEditMoment } = renderToday({}, moments);
-    fireEvent.click(await screen.findByText('Morning coffee'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit moment' }));
     const textarea = await screen.findByTestId('moment-edit-text');
     fireEvent.change(textarea, { target: { value: 'changed' } });
     fireEvent.keyDown(textarea, { key: 'Escape' });
@@ -164,7 +165,7 @@ describe('TodayView moment editing', () => {
 
   it('Delete in the edit card calls onDeleteMoment with the id and closes the card', async () => {
     const { onDeleteMoment } = renderToday({}, moments);
-    fireEvent.click(await screen.findByText('Morning coffee'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit moment' }));
     await screen.findByTestId('moment-edit-text');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(onDeleteMoment).toHaveBeenCalledWith('m1');
@@ -172,36 +173,90 @@ describe('TodayView moment editing', () => {
   });
 });
 
-describe('TodayView inline "+ Log"', () => {
-  it('opens an inline composer, hides the bottom dock, and logs through onAddMoment', async () => {
-    const moments = [moment({ id: 'm1' })];
-    const { onAddMoment } = renderToday({}, moments);
+describe('TodayView moment text edited in place', () => {
+  const plain = [moment({ id: 'm1', text: 'Morning coffee' })];
+  const noted = [moment({ id: 'm2', text: `Morning coffee${DETAIL_SEPARATOR}Oat milk` })];
 
-    // Bottom dock is visible first.
-    expect(screen.getByPlaceholderText('What happened?')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Send' })).toHaveLength(1);
+  it('Add note opens a focused textarea on the card and Enter saves the note via onEditMoment', async () => {
+    const { onEditMoment } = renderToday({}, plain);
+    fireEvent.click(screen.getByTestId('recap-notes-toggle'));
+    const box = await screen.findByLabelText('Edit note');
+    expect(box).toHaveFocus();
+    expect(box).toHaveClass('font-serif');
+    // The full edit card is not opened.
+    expect(screen.queryByTestId('moment-edit-text')).not.toBeInTheDocument();
 
-    fireEvent.click(await screen.findByRole('button', { name: /\+\s*Log/ }));
-
-    // The inline composer replaced the dock: still exactly one "What happened?" box,
-    // now with the inline "Log" button and a Cancel affordance, and no dock Send.
-    const input = await screen.findByPlaceholderText('What happened?');
-    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
-    expect(screen.getAllByPlaceholderText('What happened?')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
-
-    fireEvent.change(input, { target: { value: 'Later that afternoon' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Log' }));
-    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
-    expect(((onAddMoment.mock.calls[0] as unknown[])[0] as { text?: string }).text).toBe('Later that afternoon');
+    fireEvent.change(box, { target: { value: '  Light on the stone.  ' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onEditMoment).toHaveBeenCalledTimes(1);
+    expect(onEditMoment).toHaveBeenCalledWith('m1', { text: `Morning coffee${DETAIL_SEPARATOR}Light on the stone.` });
+    await waitFor(() => expect(screen.queryByLabelText('Edit note')).not.toBeInTheDocument());
   });
 
-  it('cancel restores the bottom dock', async () => {
+  it('Escape cancels the note without saving, and an empty note saves nothing', async () => {
+    const { onEditMoment } = renderToday({}, plain);
+    fireEvent.click(screen.getByTestId('recap-notes-toggle'));
+    const box = await screen.findByLabelText('Edit note');
+    fireEvent.change(box, { target: { value: 'never saved' } });
+    fireEvent.keyDown(box, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByLabelText('Edit note')).not.toBeInTheDocument());
+    expect(onEditMoment).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('recap-notes-toggle'));
+    fireEvent.blur(await screen.findByLabelText('Edit note'));
+    await waitFor(() => expect(screen.queryByLabelText('Edit note')).not.toBeInTheDocument());
+    expect(onEditMoment).not.toHaveBeenCalled();
+  });
+
+  it('blur saves a non-empty note', async () => {
+    const { onEditMoment } = renderToday({}, plain);
+    fireEvent.click(screen.getByTestId('recap-notes-toggle'));
+    const box = await screen.findByLabelText('Edit note');
+    fireEvent.change(box, { target: { value: 'Quiet morning' } });
+    fireEvent.blur(box);
+    expect(onEditMoment).toHaveBeenCalledWith('m1', { text: `Morning coffee${DETAIL_SEPARATOR}Quiet morning` });
+  });
+
+  it('tapping the title edits it in place and keeps the note', async () => {
+    const { onEditMoment } = renderToday({}, noted);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit title: Morning coffee' }));
+    const input = await screen.findByLabelText('Edit title');
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('Morning coffee');
+    expect(screen.queryByTestId('moment-edit-text')).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: 'Flat white' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onEditMoment).toHaveBeenCalledTimes(1);
+    expect(onEditMoment).toHaveBeenCalledWith('m2', { text: `Flat white${DETAIL_SEPARATOR}Oat milk` });
+  });
+
+  it('Escape leaves the title untouched', async () => {
+    const { onEditMoment } = renderToday({}, plain);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit title: Morning coffee' }));
+    const input = await screen.findByLabelText('Edit title');
+    fireEvent.change(input, { target: { value: 'changed' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByLabelText('Edit title')).not.toBeInTheDocument());
+    expect(onEditMoment).not.toHaveBeenCalled();
+    expect(screen.getByText('Morning coffee')).toBeInTheDocument();
+  });
+
+  it('a moment without a title offers "Add title"', async () => {
+    const { onEditMoment } = renderToday({}, [moment({ id: 'm3', text: '', emoji: '☕' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add title' }));
+    const input = await screen.findByLabelText('Edit title');
+    fireEvent.change(input, { target: { value: 'Coffee run' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onEditMoment).toHaveBeenCalledWith('m3', { text: 'Coffee run' });
+  });
+});
+
+describe('TodayView end-of-timeline Log button', () => {
+  it('is gone: the bottom composer is the only way to log', () => {
     renderToday({}, [moment({ id: 'm1' })]);
-    fireEvent.click(await screen.findByRole('button', { name: /\+\s*Log/ }));
-    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByRole('button', { name: 'Send' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /\+\s*Log/ })).not.toBeInTheDocument();
+    expect(screen.getAllByPlaceholderText('What happened?')).toHaveLength(1);
   });
 });
 
@@ -243,7 +298,8 @@ describe('TodayView delete then undo (real useMoments + undo toast)', () => {
     authValue.isDemo = true;
     render(<LanguageProvider><Harness /></LanguageProvider>);
     const text = 'Sat by the river for ten quiet minutes before heading back to campus.';
-    fireEvent.click(await screen.findByText(text));
+    const card = (await screen.findByText(text)).closest('[class~="group/card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Edit moment' }));
     await screen.findByTestId('moment-edit-text');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 

@@ -75,10 +75,10 @@ import {
 } from './today/TodayRecapParts';
 import { OnThisDayCard } from './today/OnThisDayCard';
 import { TodayModeToggle } from '@/components/TodayModeToggle';
-import { PlanListModeToggle } from '@/components/PlanListModeToggle';
 import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
 import { PlanDrift } from '@/components/today/PlanDrift';
 import { StorageImage } from "@/components/StorageImage";
+import { InlineMomentEdit } from "@/components/views/today/InlineMomentEdit";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 
 type TimeBreakdownRange = 'today' | 'week' | 'month';
@@ -340,6 +340,19 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const [editLocationOpen, setEditLocationOpen] = useState(false);
   // Recap (read) card: which moment is searching for a brand-new place.
   const [placeSearchMomentId, setPlaceSearchMomentId] = useState<string | null>(null);
+  // Recap card: a title or note being typed in place (no full edit card).
+  const [inlineEdit, setInlineEdit] = useState<{ id: string; field: 'title' | 'note' } | null>(null);
+  const closeInlineEdit = (viaKeyboard: boolean) => {
+    const prev = inlineEdit;
+    setInlineEdit(null);
+    if (!prev || !viaKeyboard) return; // a click elsewhere keeps focus where the user put it
+    requestAnimationFrame(() => {
+      const root = recapContentRef.current ?? document;
+      const target = root.querySelector<HTMLElement>(`[data-inline-return="${prev.id}:${prev.field}"]`)
+        ?? root.querySelector<HTMLElement>(`[data-inline-return="${prev.id}:title"]`);
+      target?.focus();
+    });
+  };
   const placeOptions = useMemo(
     () => buildPlaceOptions(savedPlaces, historyMoments ?? allMoments),
     [savedPlaces, historyMoments, allMoments],
@@ -1246,7 +1259,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative w-[42%] flex-shrink-0 overflow-hidden rounded-2xl select-none sm:w-[50%] lg:w-[62%]"
+            className="relative w-[60%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
             style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
@@ -1286,15 +1299,15 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             )}
           </div>
 
-          {/* Right: a clear date title (day, month, weekday + year) with the view
-              controls on the same row, so nothing hangs on a row of its own. */}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+          {/* Right: date on top, Plan/Recap switch below. On phone the date
+              sits low and to the right instead of matching the image height. */}
+          <div className="flex min-w-0 flex-1 flex-col items-end justify-end gap-2 md:items-start md:justify-center">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <span className="text-display font-light tabular-nums">
+              <span className="text-display font-bold tabular-nums">
                 {format(today, 'd')}
               </span>
               <div className="min-w-0 border-l border-border/55 pl-2.5 sm:pl-3">
-                <span className="block truncate text-title2 text-primary">
+                <span className="block truncate text-title2 font-normal text-primary">
                   {formatDate(today, 'MMMM')}
                 </span>
                 <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-subhead text-muted-foreground/80">
@@ -1305,16 +1318,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 </div>
               </div>
             </div>
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              {todayMode === 'plan' && <PlanListModeToggle compact={isMobile} />}
-              {onTodayModeChange && (
-                <TodayModeToggle
-                  mode={todayMode === 'plan' ? 'plan' : 'recap'}
-                  onChange={onTodayModeChange}
-                  className="hidden shrink-0 md:inline-flex"
-                />
-              )}
-            </div>
+            {onTodayModeChange && (
+              <TodayModeToggle
+                mode={todayMode === 'plan' ? 'plan' : 'recap'}
+                onChange={onTodayModeChange}
+                className="hidden shrink-0 md:inline-flex"
+              />
+            )}
           </div>
         </div>
       </div>
@@ -1829,10 +1839,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                    </p>
                  </div>
                )}
-                  {/* ─── Timeline ─── */}
-                  <div className="mb-1.5">
-                    <p className="mb-1 mt-4 px-1 text-subhead font-semibold text-foreground">{t('recap.timeline')}</p>
-                  </div>
+                  <div className="mt-3" />
 
             {/* Life Stream: flowing vertical line with dots, threads, phase labels */}
             {(() => {
@@ -2422,18 +2429,40 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     <div className="relative flex items-start gap-2 min-w-0 pr-0 sm:pr-16">
                                       {!item.tagIcon && moment.emoji && <span className="flex-shrink-0 text-subhead leading-[1.4]">{moment.emoji}</span>}
                                       {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]">{item.tagIcon}</span>}
-                                      <span
-                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:text-body sm:font-semibold"
-                                        onClick={() => startEdit(moment)}
-                                      >
-                                        {subtitle || moment.emoji || 'Moment'}
-                                      </span>
+                                      {inlineEdit?.id === moment.id && inlineEdit.field === 'title' ? (
+                                        <InlineMomentEdit
+                                          variant="title"
+                                          initialValue={subtitle}
+                                          ariaLabel={t('recap.editTitle')}
+                                          placeholder={t('recap.addTitle')}
+                                          onSave={(v) => onEditMoment?.(moment.id, { text: detail?.trim() ? v + DETAIL_SEPARATOR + detail.trim() : v } as Partial<Moment>)}
+                                          onClose={closeInlineEdit}
+                                        />
+                                      ) : (
+                                        <span
+                                          role="button"
+                                          tabIndex={0}
+                                          data-inline-return={`${moment.id}:title`}
+                                          aria-label={subtitle ? `${t('recap.editTitle')}: ${subtitle}` : t('recap.addTitle')}
+                                          className={cn(
+                                            "min-w-0 flex-1 break-words whitespace-normal cursor-text font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
+                                            subtitle ? "text-foreground hover:text-primary/80" : "text-muted-foreground/60 hover:text-foreground",
+                                          )}
+                                          onClick={() => setInlineEdit({ id: moment.id, field: 'title' })}
+                                          onKeyDown={(e) => {
+                                            if (e.target !== e.currentTarget) return;
+                                            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setInlineEdit({ id: moment.id, field: 'title' }); }
+                                          }}
+                                        >
+                                          {subtitle || t('recap.addTitle')}
+                                        </span>
+                                      )}
                                       {moment.isSpecial && (
                                         <span className="flex-shrink-0 text-footnote leading-[1.35]" title={lang === 'zh' ? '已留住' : 'Kept'}>💛</span>
                                       )}
                                       <div className="pointer-events-none absolute right-0 top-0 hidden items-center gap-0.5 opacity-0 transition-opacity group-hover/card:pointer-events-auto group-hover/card:opacity-100 sm:flex">
                                         <button type="button" onClick={() => startMomentTimer(moment)} className="p-1 text-muted-foreground/30 hover:text-primary transition-colors"><Timer size={12} /></button>
-                                        <button type="button" onClick={() => startEdit(moment)} className="p-1 text-muted-foreground/30 hover:text-foreground transition-colors"><Pencil size={12} /></button>
+                                        <button type="button" aria-label={t('recap.editMoment')} onClick={() => startEdit(moment)} className="p-1 text-muted-foreground/30 hover:text-foreground transition-colors"><Pencil size={12} /></button>
                                         {onDeleteMoment && (
                                           <button type="button" onClick={() => onDeleteMoment(moment.id)} className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors"><Trash2 size={12} /></button>
                                         )}
@@ -2476,11 +2505,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           onClose={() => setPlaceSearchMomentId(null)}
                                         />
                                       )}
-                                      {!detail && (
+                                      {!detail && !(inlineEdit?.id === moment.id && inlineEdit.field === 'note') && (
                                         <button
+                                          type="button"
                                           data-testid="recap-notes-toggle"
+                                          data-inline-return={`${moment.id}:note`}
                                           className={RECAP_ADD_NOTE_CLASS}
-                                          onClick={() => startEdit(moment, 'notes')}
+                                          onClick={() => setInlineEdit({ id: moment.id, field: 'note' })}
                                         >
                                           <Plus size={13} />
                                           {t('recap.addNote')}
@@ -2516,9 +2547,22 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     })()}
 
                                     {/* Expandable notes/detail */}
-                                    {detail && (
-                                      <NoteCard content={detail} onOpen={() => startEdit(moment, 'notes')} />
-                                    )}
+                                    {inlineEdit?.id === moment.id && inlineEdit.field === 'note' ? (
+                                      <InlineMomentEdit
+                                        variant="note"
+                                        initialValue={detail ?? ''}
+                                        ariaLabel={t('recap.editNote')}
+                                        placeholder={t('recap.notePlaceholder')}
+                                        onSave={(v) => onEditMoment?.(moment.id, { text: (subtitle.trim() ? subtitle.trim() : '') + DETAIL_SEPARATOR + v } as Partial<Moment>)}
+                                        onClose={closeInlineEdit}
+                                      />
+                                    ) : detail ? (
+                                      <NoteCard
+                                        content={detail}
+                                        dataInlineReturn={`${moment.id}:note`}
+                                        onOpen={() => setInlineEdit({ id: moment.id, field: 'note' })}
+                                      />
+                                    ) : null}
 
                                     {moment.links && moment.links.length > 0 && (
                                       <div className="mt-3 space-y-2">
@@ -2586,60 +2630,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                       </div>
                     );
                   })}
-
-                  {/* ── Add at end of timeline ── */}
-                  {(() => {
-                    const nowTime = format(new Date(), 'HH:mm');
-                    const endInsertKey = `end-${nowTime}`;
-                    return (
-                      inlineInsertTime === endInsertKey ? (
-                        <div className="flex items-stretch gap-0">
-                          <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-                            <span className="tabular-nums text-footnote text-primary/60 sm:text-footnote">{nowTime}</span>
-                          </div>
-                          <div className="z-10 flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-                            <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
-                          </div>
-                          <div className="flex-1 pl-2 pr-1 py-2">
-                            <Composer
-                                value={inlineInsertText}
-                                onChange={setInlineInsertText}
-                                onSubmit={() => handleInlineInsert(nowTime)}
-                                canSubmit={!!inlineInsertText.trim()}
-                                loading={inlineInsertSubmitting}
-                                autoFocus
-                                placeholder={t('today.placeholder')}
-                                sendLabel={lang === 'zh' ? '记录' : 'Log'}
-                                maxRows={{ phone: 6, desktop: 8 }}
-                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setInlineInsertTime(null); setInlineInsertText(''); } }}
-                                trailing={
-                                  <ComposerIconButton onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'}>
-                                    <X size={18} />
-                                  </ComposerIconButton>
-                                }
-                              />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="group/insert flex items-stretch gap-0">
-                          <div className={STREAM_TIME_RAIL} />
-                          <div className="w-[12px] flex-shrink-0 sm:w-5" />
-                          <div className="flex-1 pl-2 pr-1">
-                            <button
-                              onClick={() => { setInlineInsertTime(endInsertKey); setInlineInsertText(''); }}
-                              className="w-full py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 transition-opacity duration-200"
-                            >
-                              <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
-                              <span className="text-caption text-primary/40 group-hover/insert:text-primary/60 whitespace-nowrap transition-colors">
-                                + {t('capture.log')}
-                              </span>
-                              <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    );
-                  })()}
 
                   {/* End cap */}
                   <div className="flex items-stretch gap-0">
@@ -2757,12 +2747,13 @@ function renderMarkdown(text: string): string {
   return html;
 }
 
-function NoteCard({ content, onSave, onCollapse, onOpen }: {
+function NoteCard({ content, onSave, onCollapse, onOpen, dataInlineReturn }: {
   content?: string | null;
   onSave?: (v: string) => void;
   onCollapse?: () => void;
-  /** Open the host's editor instead of editing in place (moments use their one edit form). */
+  /** Hand editing to the host (moments type the note in place on the card). */
   onOpen?: () => void;
+  dataInlineReturn?: string;
 }) {
   const { lang } = useLanguage();
   const zh = lang.startsWith('zh');
@@ -2809,6 +2800,7 @@ function NoteCard({ content, onSave, onCollapse, onOpen }: {
     <button
       type="button"
       title={zh ? '编辑备注' : 'Edit note'}
+      data-inline-return={dataInlineReturn}
       className="mt-1.5 block w-full border-l-2 border-border/70 pl-3 text-left transition-colors hover:border-primary/50"
       onClick={() => { if (onOpen) { onOpen(); return; } setValue(content ?? ''); setEditing(true); }}
     >

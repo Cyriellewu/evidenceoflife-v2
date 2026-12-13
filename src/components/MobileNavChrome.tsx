@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { Link2, Menu, Mic, Repeat, StickyNote, User, X, CalendarClock, type LucideIcon } from 'lucide-react';
+import { Link2, Menu, Repeat, StickyNote, User, CalendarClock, type LucideIcon } from 'lucide-react';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
@@ -38,7 +38,6 @@ interface MobileNavChromeProps {
   /** Optional center control (e.g. Tasks | Timeline), like Chat | Work in the reference. */
   centerSlot?: ReactNode;
   /** Opens the app's voice input sheet; omit to hide the mic button. */
-  onOpenVoice?: () => void;
 }
 
 /**
@@ -55,7 +54,6 @@ export function MobileNavChrome({
   activeSheet,
   onTabChange,
   centerSlot,
-  onOpenVoice,
 }: MobileNavChromeProps) {
   const { lang, t } = useLanguage();
   const { profile } = useProfile();
@@ -279,26 +277,6 @@ export function MobileNavChrome({
             </DialogPrimitive.Title>
             <div className="flex items-center gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
               <BrandLogo variant="mark" alt="Evidence of life" className="h-10 w-10 flex-shrink-0" />
-              <span className="min-w-0 flex-1" />
-              {onOpenVoice && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenChange(false);
-                    window.setTimeout(onOpenVoice, 160);
-                  }}
-                  className={glassButton}
-                  aria-label={lang === 'zh' ? '语音输入' : 'Voice input'}
-                >
-                  <Mic size={19} strokeWidth={1.9} />
-                </button>
-              )}
-              <DialogPrimitive.Close
-                className={glassButton}
-                aria-label={lang === 'zh' ? '关闭' : 'Close'}
-              >
-                <X size={19} strokeWidth={1.9} />
-              </DialogPrimitive.Close>
             </div>
             <div className="mx-4 border-t border-border/60" />
             <nav

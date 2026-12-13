@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Figtree:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -239,7 +239,7 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: "Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Source Serif 4", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
     letter-spacing: -0.01em;
     font-size: 0.9375rem; /* 15px — iOS Body */
     font-weight: 400;
@@ -289,24 +289,24 @@
   body.lang-zh .font-display { font-size: 1.5rem; font-weight: 700; }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: "Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Source Serif 4", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
     font-weight: 700;
     letter-spacing: -0.03em;
   }
 
   .font-display {
-    font-family: "Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Source Serif 4", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
     font-weight: 800;
   }
 
   .font-brand {
-    font-family: "Nanum Pen Script", "Figtree", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", cursive;
+    font-family: "Nanum Pen Script", "Source Serif 4", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", cursive;
     font-weight: 400;
     letter-spacing: 0;
   }
   
   .font-month {
-    font-family: "Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Source Serif 4", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
     font-weight: 500;
     letter-spacing: 0.02em;
   }
@@ -1234,6 +1234,38 @@
 }
 @keyframes nav-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nav-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Sticky-note tones: one --note-hue (an existing habit hue, which already
+   flips for dark mode) mixed into paper/ink so the six note colours stay
+   calm and low-chroma. Light: near-white paper, deep same-hue ink. Dark:
+   lifted neutral surface with a gentle hue cast, pale same-hue ink. */
+.note-peach { --note-hue: var(--habit-hue-peach); }
+.note-sage { --note-hue: var(--habit-hue-sage); }
+.note-cream { --note-hue: var(--habit-hue-cream); }
+.note-rose { --note-hue: var(--habit-hue-rose); }
+.note-lavender { --note-hue: var(--habit-hue-lavender); }
+.note-dusty { --note-hue: var(--habit-hue-dusty); }
+.note-tone {
+  --note-surface: color-mix(in oklab, hsl(var(--note-hue)) 8%, white);
+  --note-ink: color-mix(in oklab, hsl(var(--note-hue)) 58%, black);
+  --note-line: hsl(var(--note-hue) / 0.22);
+  --note-wash: hsl(var(--note-hue) / 0.16);
+  --note-dot: hsl(var(--note-hue) / 0.8);
+}
+.dark .note-tone {
+  --note-surface: color-mix(in oklab, hsl(var(--note-hue)) 9%, hsl(0 0% 12%));
+  --note-ink: color-mix(in oklab, hsl(var(--note-hue)) 26%, white);
+  --note-line: hsl(var(--note-hue) / 0.2);
+  --note-wash: hsl(var(--note-hue) / 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .note-tone {
+    --note-surface: color-mix(in oklab, hsl(var(--note-hue)) 9%, hsl(0 0% 12%));
+    --note-ink: color-mix(in oklab, hsl(var(--note-hue)) 26%, white);
+    --note-line: hsl(var(--note-hue) / 0.2);
+    --note-wash: hsl(var(--note-hue) / 0.18);
+  }
+}
 
 /* Icon tints for drawer rows: existing habit hues, with their dark steps. */
 .nav-tint-peach { --nav-tint: var(--habit-hue-peach); }

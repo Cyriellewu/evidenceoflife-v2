@@ -6,11 +6,11 @@ export type Lang = 'zh' | 'en';
 
 const translations: Record<string, Record<Lang, string>> = {
   // Primary nav
-  'nav.today': { zh: '今日', en: 'Today' },
+  'nav.today': { zh: '今天', en: 'Day' },
   'nav.calendar': { zh: '日历', en: 'Calendar' },
   'nav.recap': { zh: '回顾', en: 'Recap' },
   'nav.dues': { zh: 'Dues', en: 'Dues' },
-  'nav.places': { zh: '地点', en: 'Places' },
+  'nav.places': { zh: '地图', en: 'Map' },
   'nav.notes': { zh: '便签', en: 'Notes' },
   'nav.links': { zh: 'Links', en: 'Links' },
   'nav.profile': { zh: '我的', en: 'Me' },
@@ -218,6 +218,11 @@ const translations: Record<string, Record<Lang, string>> = {
   'recap.missed': { zh: '没赶上', en: 'Skipped' },
   'recap.notes': { zh: '备注', en: 'Notes' },
   'recap.addNote': { zh: '加备注', en: 'Add note' },
+  'recap.addTitle': { zh: '加标题', en: 'Add title' },
+  'recap.editTitle': { zh: '编辑标题', en: 'Edit title' },
+  'recap.editNote': { zh: '编辑备注', en: 'Edit note' },
+  'recap.notePlaceholder': { zh: '写点什么…', en: 'Write a note…' },
+  'recap.editMoment': { zh: '编辑瞬间', en: 'Edit moment' },
   'recap.active': { zh: '活跃', en: 'active' },
   'recap.timeline': { zh: '时间线', en: 'Timeline' },
   'recap.moments': { zh: '个瞬间', en: 'moments' },

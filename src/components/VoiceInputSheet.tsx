@@ -63,6 +63,7 @@ interface SimpleSpeechRecognition {
   onerror: ((event: SimpleSpeechRecognitionErrorEvent) => void) | null;
   start: () => void;
   stop: () => void;
+  abort: () => void;
 }
 
 type SpeechRecognitionCtor = new () => SimpleSpeechRecognition;
@@ -103,6 +104,16 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
   const accumulatedRef = useRef('');
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startListeningRef = useRef<() => void>(() => {});
+  /** Detach handlers and abort the current recognizer so a late onend/onerror from it can't touch the next session. */
+  const releaseRecognition = () => {
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (!rec) return;
+    rec.onresult = null;
+    rec.onend = null;
+    rec.onerror = null;
+    try { rec.abort(); } catch { /* already stopped */ }
+  };
   const classifyRef = useRef<(text: string) => void>(() => {});
   const conversationHistoryRef = useRef<ConversationEntry[]>([]);
   const isSupported = 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window;
@@ -119,14 +130,14 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
       if (seedText) setTimeout(() => classifyRef.current(seedText), 0);
       else setTimeout(() => startListeningRef.current(), 100);
     } else {
-      recognitionRef.current?.stop();
+      releaseRecognition();
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
       setIsListening(false);
       setInterimText('');
       accumulatedRef.current = '';
     }
     return () => {
-      recognitionRef.current?.stop();
+      releaseRecognition();
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
     };
   }, [open, seedText]);
@@ -248,8 +259,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
 
   const stopListening = useCallback(() => {
     if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null; }
-    recognitionRef.current?.stop();
-    recognitionRef.current = null;
+    releaseRecognition();
     setIsListening(false);
     setInterimText('');
     const text = accumulatedRef.current;
@@ -267,13 +277,17 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
       toast.error('你的浏览器不支持语音识别');
       return;
     }
+    // A fresh instance per start (Safari can't restart an ended one); drop any previous one first.
+    releaseRecognition();
     const recognition = new SpeechRecognition();
+    const live = () => recognitionRef.current === recognition;
     recognition.lang = 'zh-CN';
     recognition.continuous = true;
     recognition.interimResults = true;
     accumulatedRef.current = '';
 
     recognition.onresult = (event: SimpleSpeechRecognitionEvent) => {
+      if (!live()) return;
       let interim = '';
       let finalText = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -300,24 +314,39 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     };
 
     recognition.onend = () => {
-      if (accumulatedRef.current && recognitionRef.current) {
-        try { recognition.start(); return; } catch {
-          // Restart can fail when browser speech service is not ready.
-        }
+      if (!live()) return;
+      if (accumulatedRef.current) {
+        // Engine ended after a pause mid-dictation: continue with a fresh instance.
+        recognitionRef.current = null;
+        const text = accumulatedRef.current;
+        startListeningRef.current();
+        accumulatedRef.current = text;
+        return;
       }
-      setIsListening(false);
       recognitionRef.current = null;
+      setIsListening(false);
+      setInterimText('');
     };
 
     recognition.onerror = (e: SimpleSpeechRecognitionErrorEvent) => {
-      if (e.error === 'no-speech') return;
-      setIsListening(false);
+      if (!live()) return;
+      if (e.error === 'no-speech' || e.error === 'aborted') return; // onend follows and resets state
       recognitionRef.current = null;
+      setIsListening(false);
+      setInterimText('');
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast.error('请允许麦克风权限后重试');
+      else toast.error('语音识别出错，请再试一次');
     };
 
     recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
+    try {
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      recognitionRef.current = null;
+      setIsListening(false);
+      toast.error('语音识别无法启动，请再试一次');
+    }
   }, [isSupported, stopListening]);
 
   useEffect(() => {
