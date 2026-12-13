@@ -380,3 +380,36 @@ export function buildYesterdayNudge(lang: string): string {
     ? '昨天留下了痕迹。今天的第一个瞬间是什么？'
     : "Yesterday left a trail. What's today's first moment?";
 }
+
+/**
+ * A focus session saves a `focus-session` moment next to its task. When the
+ * task itself is already in the Recap stream and the moment's span sits inside
+ * the task's span, the moment is the same work: drop it so the task doesn't
+ * show twice ("Integration round 1h 12m" + "☺ Integration round 1h12m").
+ * The parent is found by the `todo-session:<id>` tag, or for older moments by
+ * a unique title match (`<task title>` or `<task title> · <note>`).
+ */
+const FOCUS_COVER_SLACK_MS = 2 * 60_000;
+export function isDuplicateFocusSession(
+  moment: { tags?: string[] | null; text?: string | null; timer_started_at?: string | null; timer_ended_at?: string | null; createdAt?: string },
+  shownTodos: { id: string; title: string; timer_started_at?: string | null; timer_ended_at?: string | null }[],
+): boolean {
+  const tags = moment.tags || [];
+  if (!tags.includes('focus-session')) return false;
+  const sessionTag = tags.find(t => t.startsWith('todo-session:'));
+  let parent = sessionTag ? shownTodos.find(t => t.id === sessionTag.slice('todo-session:'.length)) : undefined;
+  if (!parent && !sessionTag) {
+    const head = (moment.text || '').split(' · ')[0].trim();
+    const hits = head ? shownTodos.filter(t => t.title.trim() === head) : [];
+    if (hits.length === 1) parent = hits[0];
+  }
+  if (!parent?.timer_started_at || !parent.timer_ended_at) return false;
+  const startIso = moment.timer_started_at || moment.createdAt;
+  if (!startIso) return false;
+  const start = Date.parse(startIso);
+  const end = moment.timer_ended_at ? Date.parse(moment.timer_ended_at) : start;
+  const pStart = Date.parse(parent.timer_started_at);
+  const pEnd = Date.parse(parent.timer_ended_at);
+  if (![start, end, pStart, pEnd].every(Number.isFinite)) return false;
+  return start >= pStart - FOCUS_COVER_SLACK_MS && end <= pEnd + FOCUS_COVER_SLACK_MS;
+}

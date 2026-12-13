@@ -69,6 +69,7 @@ import {
   buildLocalSummary,
   isStandaloneUrl,
   buildLocalLifeReplay,
+  isDuplicateFocusSession,
   buildRecapClosing,
   buildYesterdayNudge,
 } from './today/todayHelpers';
@@ -563,7 +564,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       items.push({ type: 'todo', data: todo, time, endTime, isPlanOutline: true });
     });
 
+    const shownTodos = items.filter(it => it.type === 'todo' && !it.isPlanOutline).map(it => it.data as Todo);
     sortedMoments.forEach(moment => {
+      if (isDuplicateFocusSession(moment, shownTodos)) return;
       const time = moment.timer_started_at ? parseISO(moment.timer_started_at) : parseISO(moment.createdAt);
       const endTime = moment.timer_ended_at ? parseISO(moment.timer_ended_at) : undefined;
       items.push({ type: 'moment', data: moment, time, endTime });
