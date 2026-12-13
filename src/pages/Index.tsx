@@ -640,6 +640,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               onEditMoment={handleEditMoment}
               onDeleteMoment={handleDeleteMoment}
               onFocusLocationOnMap={handleFocusLocationOnMap}
+              savedPlaces={placesData.cities}
               todayMode={todayMode}
               onTodayModeChange={(mode) => {
                 setTodayMode(mode);
