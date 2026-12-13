@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { format, parseISO } from 'date-fns';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CalendarDays, ChevronLeft } from 'lucide-react';
+import { CalendarDays, ChevronLeft, X } from 'lucide-react';
 import { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
@@ -25,7 +25,10 @@ import {
   type RoutePoint,
 } from '@/lib/routeRecorder';
 import { wobblePath } from '@/lib/doodleRoute';
-import { momentTitle } from '@/components/views/today/todayHelpers';
+import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
+import { photoMarkerHtml, escapeHtml } from '@/lib/photoMarker';
+import { resolveMomentPhotoUrl } from '@/lib/momentPhotos';
+import { cn } from '@/lib/utils';
 
 interface Stop {
   id: string;
@@ -33,8 +36,10 @@ interface Stop {
   lat: number;
   lng: number;
   text: string;
+  /** The note under the title, when there is one. */
+  detail: string;
   place: string;
-  photo?: string;
+  photos: string[];
 }
 
 function stopsForDay(moments: Moment[], dayKey: string): Stop[] {
@@ -42,14 +47,16 @@ function stopsForDay(moments: Moment[], dayKey: string): Stop[] {
     .filter(m => m.location && m.date?.slice(0, 10) === dayKey)
     .map(m => {
       const iso = m.timer_started_at || m.createdAt;
+      const { subtitle, detail } = parseSubtitleDetail(m.text);
       return {
         id: m.id,
         t: iso ? parseISO(iso).getTime() : 0,
         lat: m.location!.lat,
         lng: m.location!.lng,
-        text: momentTitle(m.text) || m.emoji || '',
+        text: subtitle.trim() || m.emoji || '',
+        detail: detail?.trim() ?? '',
         place: m.location!.name,
-        photo: m.photos?.[0],
+        photos: (m.photos ?? []).filter((p): p is string => typeof p === 'string' && p.length > 0),
       };
     })
     .filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng))
@@ -59,16 +66,26 @@ function stopsForDay(moments: Moment[], dayKey: string): Stop[] {
 /** Pin width for a label like "2" or "2·3", so grouped stops never clip. */
 export const stopPinWidth = (label: string) => Math.max(24, 12 + label.length * 7);
 
-/** Numbered stop pin. Inherits the app font; white ring like the other map pins. */
-const stopIconHtml = (label: string) =>
-  `<div style="width:${stopPinWidth(label)}px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:52% 48% 50% 50% / 55% 50% 50% 45%;background:${LIFE_MAP_COLOR};color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:20px;text-align:center;white-space:nowrap;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)">${label}</div>`;
+/**
+ * Stop without a photo: a small hand-drawn blob with a pointed corner (like the
+ * photo markers) and the stop number inside. Inherits the app font.
+ */
+const stopIconHtml = (label: string, selected: boolean) => {
+  const w = stopPinWidth(label) + (selected ? 6 : 0);
+  const h = selected ? 30 : 24;
+  return `<div style="position:relative;width:${w}px;height:${h}px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.3))"><div style="width:100%;height:100%;padding:0 5px;box-sizing:border-box;border-radius:52% 48% 50% 50% / 55% 50% 50% 45%;background:${LIFE_MAP_COLOR};color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:${h - 4}px;text-align:center;white-space:nowrap;border:2px solid #fff">${escapeHtml(label)}</div><div style="position:absolute;left:50%;bottom:-5px;width:9px;height:9px;background:${LIFE_MAP_COLOR};border-right:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(-50%) rotate(45deg);border-bottom-right-radius:2px"></div></div>`;
+};
+
+/** Photo marker (same look as the city map) with the stop number as a small badge. */
+const stopPhotoIconHtml = (photoUrl: string, label: string, place: string, selected: boolean) =>
+  `<div style="position:relative">${photoMarkerHtml(photoUrl, LIFE_MAP_COLOR, selected, place)}<span style="position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:${LIFE_MAP_COLOR};color:#fff;border:2px solid #fff;font-family:inherit;font-size:11px;font-weight:700;line-height:14px;text-align:center;white-space:nowrap">${escapeHtml(label)}</span></div>`;
 
 /**
  * Stops within ~80 m share one pin instead of stacking on top of each other.
  * The label lists every stop number at that spot ("2·3", "1·4"), so a return
  * visit isn't hidden behind a range; long runs collapse to "2–6".
  */
-export function groupStops(stops: { lat: number; lng: number }[]): { lat: number; lng: number; label: string }[] {
+export function groupStops(stops: { lat: number; lng: number }[]): { lat: number; lng: number; label: string; members: number[] }[] {
   const groups: { lat: number; lng: number; nums: number[] }[] = [];
   stops.forEach((s, i) => {
     const near = groups.find(g => distanceM(g, s) < 80);
@@ -79,7 +96,7 @@ export function groupStops(stops: { lat: number; lng: number }[]): { lat: number
     const { nums } = g;
     const consecutive = nums.every((n, k) => k === 0 || n === nums[k - 1] + 1);
     const label = nums.length <= 3 ? nums.join('·') : consecutive ? `${nums[0]}–${nums[nums.length - 1]}` : `${nums.slice(0, 2).join('·')}+${nums.length - 2}`;
-    return { lat: g.lat, lng: g.lng, label };
+    return { lat: g.lat, lng: g.lng, label, members: nums.map(n => n - 1) };
   });
 }
 
@@ -149,9 +166,27 @@ function useRouteMap(
   stops: Stop[],
   fallbackCenter: [number, number] | null,
   interactive: boolean,
+  selectedId: string | null = null,
+  onSelect?: (id: string) => void,
 ) {
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
+  const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  // Storage paths -> signed URLs, so photo markers can use a plain image tag.
+  const [signed, setSigned] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let cancelled = false;
+    for (const s of stops) {
+      const p = s.photos[0];
+      if (!p) continue;
+      void resolveMomentPhotoUrl(p).then(url => {
+        if (!cancelled && url) setSigned(prev => (prev[p] === url ? prev : { ...prev, [p]: url }));
+      });
+    }
+    return () => { cancelled = true; };
+  }, [stops]);
   // Last view we fitted, so a resize can re-apply it.
   const fitRef = useRef<L.LatLngBounds | null>(null);
 
@@ -170,6 +205,7 @@ function useRouteMap(
     addBasemap(map, { raster: true });
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
+    markerLayerRef.current = L.layerGroup().addTo(map);
     // Leaflet caches its container size. If the map mounted while hidden or
     // mid-layout (sheet animating in, pane collapsed), tiles stay grey and the
     // view never follows a day change; re-measure whenever the box resizes.
@@ -187,7 +223,7 @@ function useRouteMap(
         })
       : null;
     ro?.observe(el);
-    return () => { ro?.disconnect(); map.stop(); map.remove(); mapRef.current = null; layerRef.current = null; };
+    return () => { ro?.disconnect(); map.stop(); map.remove(); mapRef.current = null; layerRef.current = null; markerLayerRef.current = null; };
   }, [mapEl, interactive]);
 
   useEffect(() => {
@@ -209,13 +245,6 @@ function useRouteMap(
       const drawn = path.length <= 40 ? wobblePath(path) : path;
       L.polyline(drawn.map(p => L.latLng(p.lat, p.lng)), { color: LIFE_MAP_COLOR, weight: 4, opacity: 0.85, lineJoin: 'round', lineCap: 'round', smoothFactor: 0 }).addTo(layer);
     }
-    groupStops(stops).forEach(g => {
-      const w = stopPinWidth(g.label);
-      L.marker([g.lat, g.lng], {
-        icon: L.divIcon({ className: '', html: stopIconHtml(g.label), iconSize: [w, 24], iconAnchor: [w / 2, 12] }),
-        interactive: false,
-      }).addTo(layer);
-    });
     if (stops.length === 0) {
       // Recorded track only: mark where the day started and where it ends.
       const dot = (ll: L.LatLng) =>
@@ -226,6 +255,53 @@ function useRouteMap(
     fitRef.current = L.latLngBounds(latlngs);
     map.fitBounds(fitRef.current, { padding: [28, 28], maxZoom: 16, animate: false });
   }, [path, stops, fallbackCenter]);
+
+  // Markers live in their own layer so selecting one restyles it without refitting the map.
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = markerLayerRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    groupStops(stops).forEach(g => {
+      const rep = g.members.map(i => stops[i]).find(st => st.photos[0] && signed[st.photos[0]]) ?? stops[g.members[0]];
+      const url = rep.photos[0] ? signed[rep.photos[0]] : undefined;
+      const selected = g.members.some(i => stops[i].id === selectedId);
+      const marker = url
+        ? L.marker([g.lat, g.lng], {
+            icon: L.divIcon({
+              className: 'map-photo-icon',
+              html: stopPhotoIconHtml(url, g.label, rep.place, selected),
+              iconSize: selected ? [52, 62] : [42, 52],
+              iconAnchor: selected ? [26, 62] : [21, 52],
+            }),
+            interactive,
+            zIndexOffset: selected ? 1000 : 0,
+          })
+        : L.marker([g.lat, g.lng], {
+            icon: L.divIcon({
+              className: 'map-doodle-icon',
+              html: stopIconHtml(g.label, selected),
+              iconSize: [stopPinWidth(g.label), selected ? 30 : 24],
+              iconAnchor: [stopPinWidth(g.label) / 2, (selected ? 30 : 24) + 5],
+            }),
+            interactive,
+            zIndexOffset: selected ? 1000 : 0,
+          });
+      if (interactive) marker.on('click', () => onSelectRef.current?.((g.members.map(i => stops[i]).find(st => st.id === selectedId) ?? stops[g.members[0]]).id));
+      marker.addTo(layer);
+    });
+  }, [stops, signed, selectedId, interactive]);
+
+  // A stop chosen from the list brings its marker to the middle of the map.
+  useEffect(() => {
+    const map = mapRef.current;
+    const st = stops.find(x => x.id === selectedId);
+    if (!map || !st) return;
+    // Land the marker in the upper part of the map, clear of the detail card over its lower half.
+    const zoom = map.getZoom();
+    const target = map.project(L.latLng(st.lat, st.lng), zoom).add([0, map.getSize().y * 0.2]);
+    map.panTo(map.unproject(target, zoom), { animate: true });
+  }, [selectedId, stops]);
 }
 
 /**
@@ -311,7 +387,13 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
     }
     return best?.location ? [best.location.lat, best.location.lng] : null;
   }, [moments]);
-  useRouteMap(mapEl, path, stops, fallbackCenter, true);
+  // The stop whose detail card is open; tapping a marker or a row sets it.
+  const [pick, setPick] = useState<{ dayKey: string; id: string } | null>(null);
+  const selectedId = pick && pick.dayKey === dayKey ? pick.id : null;
+  const selectStop = (id: string) => setPick({ dayKey, id });
+  useRouteMap(mapEl, path, stops, fallbackCenter, true, selectedId, selectStop);
+  const selectedStop = stops.find(s => s.id === selectedId) ?? null;
+  const selectedNo = selectedStop ? stops.indexOf(selectedStop) + 1 : 0;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -396,6 +478,41 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
 
       <div className="relative h-[52vh] shrink-0 lg:h-[60vh]">
         <div ref={mapEl} className="absolute inset-0" />
+        {selectedStop && (
+          <div
+            role="region"
+            aria-label={zh ? '地点详情' : 'Stop details'}
+            data-testid="day-route-stop-card"
+            className="absolute inset-x-3 bottom-3 z-[500] max-h-[60%] overflow-y-auto rounded-2xl border border-border/50 bg-card p-3.5 shadow-lg"
+          >
+            <div className="flex items-start gap-2">
+              <span className="mt-0.5 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-caption2 font-semibold text-primary-foreground">{selectedNo}</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-headline text-foreground">{selectedStop.place}</p>
+                {selectedStop.t > 0 && <p className="text-footnote tabular-nums text-muted-foreground">{formatDate(new Date(selectedStop.t), 'p')}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPick(null)}
+                aria-label={zh ? '关闭' : 'Close'}
+                className="-m-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground active:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {selectedStop.text && <p className="mt-2 whitespace-pre-wrap break-words text-subhead text-foreground">{selectedStop.text}</p>}
+            {selectedStop.detail && <p className="mt-1 whitespace-pre-wrap break-words text-footnote text-muted-foreground">{selectedStop.detail}</p>}
+            {selectedStop.photos.length > 0 && (
+              <div className="mt-2.5 flex gap-2 overflow-x-auto">
+                {selectedStop.photos.map((ph, pi) => (
+                  <span key={`${ph}-${pi}`} className="h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-secondary/50">
+                    <StorageImage src={ph} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 lg:mx-auto lg:w-full lg:max-w-[720px]">
@@ -424,23 +541,30 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
               className="bottom-5 left-[4.625rem] top-5"
             />
             {stops.map((s, i) => (
-              <li key={s.id} data-testid="day-route-stop" className="flex items-start gap-2 py-2.5">
-                <span className="w-14 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">
-                  {s.t ? formatDate(new Date(s.t), 'p') : ''}
-                </span>
-                <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center">
-                  <DoodleNode color="hsl(var(--primary))" variant={i} className="absolute inset-0 h-5 w-5" />
-                  <span className="relative text-caption2 font-semibold leading-none text-primary-foreground">{i + 1}</span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-subhead text-foreground">{s.place}</span>
-                  {s.text && <span className="block truncate text-footnote text-muted-foreground">{s.text}</span>}
-                </span>
-                {s.photo && (
-                  <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-secondary/50">
-                    <StorageImage src={s.photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              <li key={s.id} data-testid="day-route-stop" data-selected={s.id === selectedId ? 'true' : undefined}>
+                <button
+                  type="button"
+                  onClick={() => selectStop(s.id)}
+                  aria-pressed={s.id === selectedId}
+                  className={cn('flex w-full items-start gap-2 rounded-xl py-2.5 text-left transition-colors active:opacity-60', s.id === selectedId && 'bg-primary/10')}
+                >
+                  <span className="w-14 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">
+                    {s.t ? formatDate(new Date(s.t), 'p') : ''}
                   </span>
-                )}
+                  <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center">
+                    <DoodleNode color="hsl(var(--primary))" variant={i} className="absolute inset-0 h-5 w-5" />
+                    <span className="relative text-caption2 font-semibold leading-none text-primary-foreground">{i + 1}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-subhead text-foreground">{s.place}</span>
+                    {s.text && <span className="block truncate text-footnote text-muted-foreground">{s.text}</span>}
+                  </span>
+                  {s.photos[0] && (
+                    <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-secondary/50">
+                      <StorageImage src={s.photos[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    </span>
+                  )}
+                </button>
               </li>
             ))}
           </ol>

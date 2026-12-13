@@ -1,5 +1,4 @@
 import { useState, useMemo, useCallback, useEffect, useRef, type CSSProperties } from 'react';
-import { StorageImage } from '@/components/StorageImage';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { createPortal } from 'react-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -25,6 +24,7 @@ import {
   isSameDay,
 } from 'date-fns';
 import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, CalendarDays, MoreHorizontal } from 'lucide-react';
+import { DayAgendaList } from '@/components/Calendar/DayAgendaList';
 import { DayDetailSheet } from '@/components/DayDetail/DayDetailSheet';
 import { DayRecord, Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
@@ -827,57 +827,12 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 </span>
               </button>
             ) : (
-              <ul className="space-y-1.5 pb-4">
-                {monthFocusEvents.map((ev) => (
-                  <li key={`${ev.type}-${ev.id}`}>
-                    <button
-                      type="button"
-                      onClick={() => handleDateSelect(monthFocusDate)}
-                      className="flex w-full items-start gap-2.5 rounded-xl border border-border/30 bg-card/60 px-3 py-2.5 text-left transition-colors hover:bg-secondary/40"
-                    >
-                      <span
-                        className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: ev.color }}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-subhead font-medium leading-snug text-foreground">
-                          {ev.label}
-                        </span>
-                        {ev.detail && (
-                          <span className="mt-0.5 line-clamp-2 block text-footnote leading-snug text-muted-foreground">
-                            {ev.detail}
-                          </span>
-                        )}
-                        <span className="mt-0.5 block text-footnote text-muted-foreground/65">
-                          {[
-                            ev.timeLabel,
-                            ev.type === 'todo'
-                              ? (lang === 'zh' ? '任务' : 'Task')
-                              : ev.type === 'imported'
-                                ? (lang === 'zh' ? '日程' : 'Event')
-                                : (lang === 'zh' ? '瞬间' : 'Moment'),
-                          ].filter(Boolean).join(' · ')}
-                        </span>
-                        {ev.photos && ev.photos.length > 0 && (
-                          <span className="mt-2 flex gap-1.5">
-                            {ev.photos.slice(0, 4).map((photo, i) => (
-                              <span key={`${photo}-${i}`} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-secondary/50">
-                                <StorageImage src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                                {i === 3 && ev.photos!.length > 4 && (
-                                  <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-footnote font-medium text-white">
-                                    +{ev.photos!.length - 4}
-                                  </span>
-                                )}
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                      </span>
-                      <ChevronRight size={14} className="mt-1 shrink-0 text-muted-foreground/45" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <DayAgendaList
+                items={monthFocusEvents}
+                variant={monthFocusDate.getDate()}
+                zh={lang === 'zh'}
+                onSelect={() => handleDateSelect(monthFocusDate)}
+              />
             )}
 
           </div>
