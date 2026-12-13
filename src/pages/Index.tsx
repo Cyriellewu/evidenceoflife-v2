@@ -628,7 +628,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             <MobileNavChrome
               open={mobileNavOpen}
               onOpenChange={setMobileNavOpen}
-              onOpenVoice={() => openVoiceSheet()}
               activeTab={activeSheet ? (activeSheet === 'notes' || activeSheet === 'links' ? 'notes' : 'dues') : activeTab}
               activeSheet={activeSheet}
               onTabChange={(tab) => {

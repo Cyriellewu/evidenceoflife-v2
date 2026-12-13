@@ -99,7 +99,7 @@ test.describe('synthetic demo', () => {
     expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('14px');
   });
 
-  test('editing a moment uses the composer: one box, title on the first line, note below', async ({ page }) => {
+  test('adding a note to a moment types it in place on the card', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
@@ -107,12 +107,12 @@ test.describe('synthetic demo', () => {
     const card = page.locator('[class~="group/card"]').filter({ hasText: 'cathedral steps' }).first();
     await card.getByTestId('recap-notes-toggle').click();
 
-    const box = page.getByTestId('moment-edit-text');
+    // The note is typed right under the title: no edit card or composer opens.
+    const box = card.getByTestId('recap-note-input');
     await expect(box).toBeFocused();
-    // "Add note" starts on a new line under the title.
-    await expect(box).toHaveValue(/cathedral steps.*\n$/s);
+    await expect(page.getByTestId('moment-edit-text')).toHaveCount(0);
     await page.keyboard.type('Light was soft on the stone.');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await box.blur();
 
     await expect(box).toHaveCount(0);
     await expect(page.getByText('Light was soft on the stone.')).toBeVisible();
