@@ -104,6 +104,23 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(textarea).toHaveCount(0);
   });
 
+  test('a long task title stays on one line: the Tasks row is not taller than a short one', async ({ page }) => {
+    await openDemo(page);
+    await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
+    const long = 'AI Coding Interview Prep and then review the whole system design notebook again tonight';
+    const composer = page.getByPlaceholder(/Add a task/i).first();
+    await composer.fill(long);
+    await composer.press('Enter');
+    const title = page.locator('p[title]').filter({ hasText: long }).first();
+    await expect(title).toBeVisible();
+    const short = page.locator('p[title="Draft project notes"]').first();
+    const [h1, h2] = [(await title.boundingBox())!.height, (await short.boundingBox())!.height];
+    expect(h1).toBeCloseTo(h2, 0);
+    expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(title).toHaveAttribute('title', long);
+    if (process.env.ROW_SHOT) await page.screenshot({ path: process.env.ROW_SHOT });
+  });
+
   test('completing a task shows the Undo capsule above the composer, not hidden by the header', async ({ page }) => {
     await openDemo(page);
     await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
