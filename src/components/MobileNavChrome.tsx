@@ -237,7 +237,7 @@ export function MobileNavChrome({
           aria-hidden
         />
         <span className="min-w-0 flex-1">
-          <span data-testid="nav-label" className={cn('font-handwriting block truncate font-normal leading-tight text-foreground', opts.child ? 'text-title3' : opts.secondary ? 'text-title2' : 'text-title1')}>
+          <span data-testid="nav-label" className={cn('font-handwriting block truncate font-normal leading-tight text-foreground', opts.child ? 'text-headline' : opts.secondary ? 'text-title3' : 'text-title2')}>
             {opts.label}
           </span>
           {opts.hint && (
@@ -304,7 +304,7 @@ export function MobileNavChrome({
             </DialogPrimitive.Title>
             <div className="flex items-center gap-3.5 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
               <BrandLogo variant="mark" alt="" className="h-10 w-10 flex-shrink-0" />
-              <span data-testid="drawer-wordmark" className="font-brand truncate text-title1 font-normal leading-none tracking-normal text-foreground">
+              <span data-testid="drawer-wordmark" className="font-brand truncate text-display font-normal leading-none tracking-normal text-foreground">
                 Evidence of life
               </span>
             </div>
