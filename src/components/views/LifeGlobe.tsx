@@ -284,11 +284,25 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         const c = m.getCenter();
         m.easeTo({ center: [c.lng + latest.current.spinDegPerSec * (STEP_MS / 1000), c.lat], duration: STEP_MS, easing: (t) => t, essential: false }, { spin: true });
       }
-      m.on('moveend', (e: { spin?: boolean }) => { if (e.spin) spinStep(); else schedule(); });
-      const interrupt = () => { lastTouch = performance.now(); m.stop(); schedule(); };
+      // Exposed for e2e and debugging: where the globe is looking now.
+      const markCenter = () => {
+        const c = m.getCenter();
+        container.dataset.center = `${c.lng.toFixed(2)},${c.lat.toFixed(2)}`;
+      };
+      m.once('load', markCenter);
+      m.on('moveend', (e: { spin?: boolean }) => {
+        markCenter();
+        if (e.spin) spinStep(); else schedule();
+      });
+      // Only note the touch. Never call m.stop() here: it also cancels the drag
+      // gesture that this very mousedown / touchstart is starting. MapLibre
+      // already halts the running spin animation itself when a drag begins.
+      const interrupt = () => { lastTouch = performance.now(); schedule(); };
       for (const type of ['mousedown', 'touchstart', 'wheel', 'dragstart'] as const) {
-        container.addEventListener(type, interrupt, { passive: true });
-        cleanups.push(() => container.removeEventListener(type, interrupt));
+        // Capture phase: note the touch before MapLibre's own handlers run, so
+        // the spin step that their stop() triggers sees it and stays paused.
+        container.addEventListener(type, interrupt, { passive: true, capture: true });
+        cleanups.push(() => container.removeEventListener(type, interrupt, { capture: true }));
       }
       const onVisibility = () => { if (!document.hidden) schedule(); };
       document.addEventListener('visibilitychange', onVisibility);
