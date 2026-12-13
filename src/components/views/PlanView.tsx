@@ -3296,7 +3296,7 @@ export function PlanView({
           {/* Fixed task input rendered separately so it stays at the current viewport bottom */}
           {!showOverlayForId && !voiceSheetOpen && showListPane && taskInputDock && (
             <div
-              className="fixed z-[55] pointer-events-none"
+              className="today-dock-shift fixed z-[55] pointer-events-none"
               style={{
                 left: taskInputDock.left,
                 width: taskInputDock.width,

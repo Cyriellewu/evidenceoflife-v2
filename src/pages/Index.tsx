@@ -171,24 +171,25 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [mapFocus, setMapFocus] = useState<{ name: string; lat: number; lng: number; token: number } | null>(null);
   // Only one side sheet can be open at a time.
   const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | 'links' | null>(null);
-  // Phone Today: the Tasks | Timeline | Recap switcher sits under the composer.
+  // Phone Today: the Tasks | Timeline | Recap switcher sits under the composer (expanded) or folds into a pill left of it (collapsed).
   // html[data-today-switcher] reserves its height for the fixed docks (index.css).
   const showTodaySwitcher = isMobile && activeTab === 'today' && !activeSheet && (publicDemo || !landingDemoMode);
   // While typing (keyboard open) the switcher is hidden so only the input shows,
   // and its reserved height is released.
   const typing = useTextEntryFocus(showTodaySwitcher);
-  useEffect(() => {
-    if (!showTodaySwitcher || typing) return;
-    const root = document.documentElement;
-    root.setAttribute('data-today-switcher', '');
-    return () => root.removeAttribute('data-today-switcher');
-  }, [showTodaySwitcher, typing]);
   const currentTodayPane: TodayPane = todayMode === 'recap' ? 'recap' : planPane;
   const scrollState = useScrollDirectionState(showTodaySwitcher && !mobileNavOpen, currentTodayPane);
   // Tapping the collapsed chip expands it until the next downward scroll.
   const [chipExpanded, setChipExpanded] = useState(false);
   useEffect(() => { setChipExpanded(false); }, [scrollState, currentTodayPane]);
   const switcherState = chipExpanded ? 'expanded' : scrollState;
+  // Reserves the dock's height (expanded) or the pill's width (collapsed) for the fixed composers (index.css).
+  useEffect(() => {
+    if (!showTodaySwitcher || typing) return;
+    const root = document.documentElement;
+    root.setAttribute('data-today-switcher', switcherState);
+    return () => root.removeAttribute('data-today-switcher');
+  }, [showTodaySwitcher, typing, switcherState]);
   const expandSwitcher = useCallback(() => setChipExpanded(true), []);
   useTodayPaneSwipe(
     isMobile && activeTab === 'today' && !activeSheet && !mobileNavOpen && !voiceSheetOpen,

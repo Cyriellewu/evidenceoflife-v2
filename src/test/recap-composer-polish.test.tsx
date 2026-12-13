@@ -73,7 +73,12 @@ describe('Recap composer', () => {
 
   it('the box is frosted glass, not an opaque surface', () => {
     renderToday();
-    expect(screen.getByTestId('composer-box').className).toContain('glass-thin');
+    const cls = screen.getByTestId('composer-box').className;
+    expect(cls).toContain('glass-thin');
+    // Heavier glass tint + stronger blur and a hairline ring, drawn from the glass tokens.
+    expect(cls).toContain('--glass-thin-bg:var(--glass-base-bg)');
+    expect(cls).toContain('--glass-thin-blur:20px');
+    expect(cls).toContain('ring-1');
   });
 
   it('has a visible + button that opens the menu', async () => {
@@ -90,6 +95,8 @@ describe('Recap composer', () => {
     expect(screen.getByTestId('recap-empty-card')).not.toContainElement(arrow);
     expect(arrow.getAttribute('class')).toMatch(/doodle-nudge/);
     expect(arrow.getAttribute('class')).toMatch(/h-9 w-8/);
+    // Sits low, close to the input it points at.
+    expect(arrow.getAttribute('class')).toMatch(/\bmt-10\b/);
   });
 
   it('the stats line is one nowrap row; extra categories sit behind a tap', async () => {
@@ -148,6 +155,7 @@ describe('TodaySwitcherDock typing and collapse', () => {
     render(<LanguageProvider><TodaySwitcherDock {...props} onExpand={onExpand} state="collapsed" /></LanguageProvider>);
     const chip = screen.getByTestId('today-switcher-chip');
     expect(chip.querySelector('[data-testid="switcher-doodle"]')).not.toBeNull();
+    expect(chip.querySelector('svg')).not.toBeNull();
     expect(chip.textContent).toBe('');
     expect(chip).toHaveAccessibleName(/show view switcher/);
     fireEvent.click(chip);

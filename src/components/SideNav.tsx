@@ -135,7 +135,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                   <BrandLogo
                     variant="mark"
                     alt="Evidence of life"
-                    className="h-10 w-10"
+                    className="h-8 w-8"
                   />
                 </span>
               ) : (
@@ -145,7 +145,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             {expanded && (
               <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
                 <span
-                  className="font-brand min-w-0 flex-1 text-title1 font-normal text-foreground leading-none truncate"
+                  data-testid="sidenav-wordmark"
+                  className="font-brand min-w-0 flex-1 text-title2 font-normal text-foreground leading-none truncate"
                 >
                   Evidence of life
                 </span>

@@ -1353,7 +1353,16 @@
 
 /* Phone Today: height the bottom Tasks | Timeline | Recap switcher takes, so
    the fixed composers and timer dock sit above it. Set by Index (data-today-switcher). */
-html[data-today-switcher] { --today-switcher-h: 2.5rem; }
+html[data-today-switcher] { --today-switcher-h: 3rem; --today-pill-w: 0px; }
+/* Collapsed (reading down): the tabs fold into a pill on the input's row. The
+   composer drops to the bottom edge and narrows by the pill's width + gap. */
+html[data-today-switcher="collapsed"] { --today-switcher-h: 0px; --today-pill-w: 3.25rem; }
+/* Fixed composer wrappers follow those vars; smooth, and instant for reduced motion. */
+.today-dock-shift {
+  padding-left: var(--today-pill-w, 0px);
+  transition: bottom 250ms cubic-bezier(0.32, 0.72, 0, 1), padding-left 250ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) { .today-dock-shift { transition: none; } }
 
 /* Composer glass: the soft blur strip just above a docked composer. Content
    blurs and dims gradually as it scrolls under, instead of a hard edge. */
