@@ -101,6 +101,11 @@ interface InputPlusMenuProps {
   endTime?: string;
   onStartTimeChange?: (v: string) => void;
   onEndTimeChange?: (v: string) => void;
+  /** Host-controlled open state (e.g. opened by a long-press on send). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Hide the "+" button; the host opens the menu. */
+  hideTrigger?: boolean;
 }
 
 export function InputPlusMenu({
@@ -112,9 +117,12 @@ export function InputPlusMenu({
   onAddLink, linkCount = 0,
   reminderConfig, onReminderChange, showReminder = true,
   showTime = false, startTime, endTime, onStartTimeChange, onEndTimeChange,
+  open: openProp, onOpenChange: onOpenChangeProp, hideTrigger,
 }: InputPlusMenuProps) {
   const { lang } = useLanguage();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpenState, setMenuOpenState] = useState(false);
+  const menuOpen = openProp ?? menuOpenState;
+  const setMenuOpen = (next: boolean) => { setMenuOpenState(next); onOpenChangeProp?.(next); };
   const [activePanel, setActivePanel] = useState<'main' | 'location' | 'reminder' | 'time' | 'link'>('main');
   const [locationAutoLocateToken, setLocationAutoLocateToken] = useState<number | undefined>(undefined);
   const [linkUrl, setLinkUrl] = useState('');
@@ -137,6 +145,7 @@ export function InputPlusMenu({
   return (
     <ComposerPlusMenu
       open={menuOpen}
+      hideTrigger={hideTrigger}
       onOpenChange={(open) => { setMenuOpen(open); if (open) setActivePanel('main'); }}
       active={Boolean(selectedEmoji || selectedLocation || selectedTags.length > 0 || reminderConfig?.enabled)}
       label={lang === 'zh' ? '添加' : 'Add'}

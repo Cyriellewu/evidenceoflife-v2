@@ -7,6 +7,9 @@ import {
   nextPane,
   shouldSwitch,
 } from '@/lib/todayPaneSwipe';
+import { setPaneProgress } from '@/lib/todayPaneProgress';
+import { TODAY_PANES } from '@/lib/todayPaneSwipe';
+import { paneSwipeFraction } from '@/lib/segmentSnap';
 import type { TodayPane } from '@/components/PlanPaneSwitcher';
 
 /**
@@ -47,7 +50,7 @@ export function useTodayPaneSwipe(
     };
     const onMove = (e: TouchEvent) => {
       if (!tracking) return;
-      if (e.defaultPrevented || e.touches.length !== 1) { tracking = false; return; }
+      if (e.defaultPrevented || e.touches.length !== 1) { tracking = false; setPaneProgress(null); return; }
       const t = e.touches[0];
       lx = t.clientX; ly = t.clientY; lt = performance.now();
       if (!locked) {
@@ -57,22 +60,31 @@ export function useTodayPaneSwipe(
         if (lt - st > SWIPE_HOLD_MS || dy >= dx) { tracking = false; return; }
         locked = 'x';
       }
+      if (locked === 'x') {
+        const idx = TODAY_PANES.indexOf(currentRef.current);
+        setPaneProgress(paneSwipeFraction(idx, lx - sx, window.innerWidth, TODAY_PANES.length));
+      }
     };
     const onEnd = () => {
-      if (!tracking || locked !== 'x') { tracking = false; return; }
+      let next: TodayPane | null = null;
+      if (tracking && locked === 'x') {
+        const dx = lx - sx;
+        if (shouldSwitch(dx, ly - sy, lt - st)) next = nextPane(currentRef.current, dx);
+      }
       tracking = false;
-      const dx = lx - sx;
-      if (!shouldSwitch(dx, ly - sy, lt - st)) return;
-      const next = nextPane(currentRef.current, dx);
+      // Switch first, then release the live progress, so the thumb glides from
+      // the finger straight to the new segment instead of via the old one.
       if (next) onSwitchRef.current(next);
+      setPaneProgress(null);
     };
-    const onCancel = () => { tracking = false; };
+    const onCancel = () => { tracking = false; setPaneProgress(null); };
 
     document.addEventListener('touchstart', onStart, { passive: true });
     document.addEventListener('touchmove', onMove, { passive: true });
     document.addEventListener('touchend', onEnd, { passive: true });
     document.addEventListener('touchcancel', onCancel, { passive: true });
     return () => {
+      setPaneProgress(null);
       document.removeEventListener('touchstart', onStart);
       document.removeEventListener('touchmove', onMove);
       document.removeEventListener('touchend', onEnd);

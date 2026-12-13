@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { markPaneDirection } from '@/lib/todayPaneSwipe';
+import { getPaneProgress, subscribePaneProgress } from '@/lib/todayPaneProgress';
 import { SlidingSegmented } from '@/components/SlidingSegmented';
 
 const PLAN_MOBILE_PANE_KEY = 'plan-mobile-pane';
@@ -24,10 +25,12 @@ export function writePlanMobilePane(pane: PlanMobilePane) {
  */
 export function PlanPaneSwitcher({
   className,
+  buttonClassName = 'px-3.5 py-1.5 text-footnote',
   todayMode = 'plan',
   onTodayModeChange,
 }: {
   className?: string;
+  buttonClassName?: string;
   todayMode?: 'plan' | 'recap';
   onTodayModeChange?: (mode: 'plan' | 'recap') => void;
 }) {
@@ -43,6 +46,7 @@ export function PlanPaneSwitcher({
     return () => window.removeEventListener(PLAN_MOBILE_PANE_EVENT, onChange);
   }, []);
 
+  const progress = useSyncExternalStore(subscribePaneProgress, getPaneProgress, () => null);
   const value: TodayPane = todayMode === 'recap' ? 'recap' : pane;
   const goTo = (target: TodayPane) => {
     markPaneDirection(value, target);
@@ -58,8 +62,9 @@ export function PlanPaneSwitcher({
     <SlidingSegmented<TodayPane>
       ariaLabel={lang === 'zh' ? '今日视图' : 'Today view'}
       value={value}
+      progress={progress}
       className={className}
-      buttonClassName="px-2.5 py-1 text-footnote"
+      buttonClassName={buttonClassName}
       options={[
         { value: 'list', label: lang === 'zh' ? '任务' : 'Tasks', onSelect: () => goTo('list') },
         { value: 'timeline', label: lang === 'zh' ? '时间轴' : 'Timeline', onSelect: () => goTo('timeline') },

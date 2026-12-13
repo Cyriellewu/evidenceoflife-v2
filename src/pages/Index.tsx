@@ -14,6 +14,8 @@ import { SideNav } from '@/components/SideNav';
 import { SheetSwitcher } from '@/components/sheet/SheetSwitcher';
 import { MobileNavChrome } from '@/components/MobileNavChrome';
 import { PlanPaneSwitcher, writePlanMobilePane, readPlanMobilePane, PLAN_MOBILE_PANE_EVENT, type PlanMobilePane, type TodayPane } from '@/components/PlanPaneSwitcher';
+import { TodaySwitcherDock } from '@/components/TodaySwitcherDock';
+import { useScrollDirectionState } from '@/hooks/useScrollDirectionState';
 import { useTodayPaneSwipe } from '@/hooks/useTodayPaneSwipe';
 import { markPaneDirection } from '@/lib/todayPaneSwipe';
 import { useAuth } from '@/hooks/useAuth';
@@ -167,7 +169,22 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [mapFocus, setMapFocus] = useState<{ name: string; lat: number; lng: number; token: number } | null>(null);
   // Only one side sheet can be open at a time.
   const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | 'links' | null>(null);
+  // Phone Today: the Tasks | Timeline | Recap switcher sits under the composer.
+  // html[data-today-switcher] reserves its height for the fixed docks (index.css).
+  const showTodaySwitcher = isMobile && activeTab === 'today' && !activeSheet && (publicDemo || !landingDemoMode);
+  useEffect(() => {
+    if (!showTodaySwitcher) return;
+    const root = document.documentElement;
+    root.setAttribute('data-today-switcher', '');
+    return () => root.removeAttribute('data-today-switcher');
+  }, [showTodaySwitcher]);
   const currentTodayPane: TodayPane = todayMode === 'recap' ? 'recap' : planPane;
+  const scrollState = useScrollDirectionState(showTodaySwitcher && !mobileNavOpen, currentTodayPane);
+  // Tapping the collapsed chip expands it until the next downward scroll.
+  const [chipExpanded, setChipExpanded] = useState(false);
+  useEffect(() => { setChipExpanded(false); }, [scrollState, currentTodayPane]);
+  const switcherState = chipExpanded ? 'expanded' : scrollState;
+  const expandSwitcher = useCallback(() => setChipExpanded(true), []);
   useTodayPaneSwipe(
     isMobile && activeTab === 'today' && !activeSheet && !mobileNavOpen && !voiceSheetOpen,
     currentTodayPane,
@@ -638,18 +655,21 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 setActiveSheet(null);
                 goToTab(tab);
               }}
+              hideBar={!activeSheet && activeTab === 'today'}
               centerSlot={
                 activeSheet
                   ? (activeSheet === 'notes' || activeSheet === 'links' ? librarySwitcher : upcomingSwitcher)
-                  : activeTab === 'today'
-                  ? (
-                    <PlanPaneSwitcher
-                      todayMode={todayMode}
-                      onTodayModeChange={setTodayMode}
-                    />
-                  )
                   : undefined
               }
+            />
+          )}
+          {showTodaySwitcher && !voiceSheetOpen && (
+            <TodaySwitcherDock
+              state={switcherState}
+              pane={currentTodayPane}
+              todayMode={todayMode}
+              onTodayModeChange={setTodayMode}
+              onExpand={expandSwitcher}
             />
           )}
           {!activeSheet && activeTab === 'today' && (

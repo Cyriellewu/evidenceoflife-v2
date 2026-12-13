@@ -23,7 +23,7 @@ async function openDemo(page: Page) {
 // The composer is a fixed dock measured from its pane. A measurement taken
 // while the drawer shell was scaled/pushed used to leave it a tiny sliver.
 async function expectComposerFullWidth(page: Page, placeholder: RegExp) {
-  const composer = page.getByPlaceholder(placeholder).filter({ visible: true }).first();
+  const composer = page.getByPlaceholder(placeholder).filter({ visible: true }).first().locator('xpath=ancestor::*[@data-testid="composer-box"]');
   await expect(composer).toBeVisible();
   await expect.poll(async () => (await composer.boundingBox())?.width ?? 0).toBeGreaterThan(300);
   await expect.poll(async () => {
@@ -40,6 +40,12 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
   await expectComposerFullWidth(page, /What happened/i);
 
+  // The switcher sits below the composer, fully on screen (safe-area aware).
+  const composerBox = await page.getByTestId('composer-box').filter({ visible: true }).first().boundingBox();
+  const switcherBox = await page.getByRole('tablist', { name: 'Today view' }).filter({ visible: true }).boundingBox();
+  expect(switcherBox!.y).toBeGreaterThanOrEqual(composerBox!.y + composerBox!.height);
+  expect(switcherBox!.y + switcherBox!.height).toBeLessThanOrEqual(844);
+
   // Drawer open (edge swipe) and close (swipe left) must not squeeze the composer.
   await swipe(cdp, [6, 400], [200, 404]);
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -47,7 +53,7 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await page.evaluate(() => window.dispatchEvent(new Event('scroll')));
   await page.waitForTimeout(100);
   // Open, the composer is scaled with the card (about 0.92 x 336), never a sliver.
-  await expect.poll(async () => (await page.getByPlaceholder(/What happened/i).filter({ visible: true }).first().boundingBox())?.width ?? 0).toBeGreaterThan(250);
+  await expect.poll(async () => (await page.getByPlaceholder(/What happened/i).filter({ visible: true }).first().locator('xpath=ancestor::*[@data-testid="composer-box"]').boundingBox())?.width ?? 0).toBeGreaterThan(250);
   await swipe(cdp, [250, 600], [60, 606]);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expectComposerFullWidth(page, /What happened/i);
@@ -67,9 +73,13 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await swipe(cdp, [300, 500], [120, 506]);
   await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
   await swipe(cdp, [200, 600], [190, 300]);
-  await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
+  // (Reading down may tuck the switcher away, hiding it from the a11y tree, so check the DOM.)
+  await expect(page.locator('[data-testid=sliding-segmented] [aria-selected=true]').filter({ visible: true })).toHaveText('Timeline');
 
-  // Tapping a segment still works.
+  // Tapping a segment still works (bring the switcher back first if reading tucked it away).
+  if ((await page.getByTestId('today-switcher-dock').getAttribute('data-state')) === 'collapsed') {
+    await page.getByTestId('today-switcher-chip').click();
+  }
   await tab('Recap').click();
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
   await expectComposerFullWidth(page, /What happened/i);
@@ -81,4 +91,68 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
   await expectComposerFullWidth(page, /What happened/i);
+});
+
+test('the switcher tucks into a chip while reading down and returns on scroll up', async ({ page }) => {
+  await openDemo(page);
+  const dock = page.getByTestId('today-switcher-dock');
+  await expect(dock).toHaveAttribute('data-state', 'expanded');
+  const scrollTo = (top: number) => page.evaluate((y) => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>('*')).filter(
+      (el) => el.scrollHeight > el.clientHeight + 100 && /(auto|scroll)/.test(getComputedStyle(el).overflowY),
+    );
+    els.sort((a, b) => (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight));
+    if (els[0]) els[0].scrollTop = y;
+  }, top);
+
+  await scrollTo(60);
+  await page.waitForTimeout(50);
+  await scrollTo(200);
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
+  await expect(page.getByTestId('today-switcher-chip')).toBeVisible();
+
+  await scrollTo(120);
+  await expect(dock).toHaveAttribute('data-state', 'expanded');
+
+  // Collapse again, then tap the chip to bring the switcher back.
+  await scrollTo(260);
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
+  await page.getByTestId('today-switcher-chip').click();
+  await expect(dock).toHaveAttribute('data-state', 'expanded');
+});
+
+test('dragging the switcher thumb follows the finger and snaps to a segment; swiping content moves it live', async ({ page }) => {
+  await openDemo(page);
+  const cdp = await page.context().newCDPSession(page);
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  const thumb = page.getByTestId('sliding-thumb').filter({ visible: true });
+  const thumbX = async () => (await thumb.boundingBox())!.x;
+  await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(thumbX).toBeGreaterThan(200);
+
+  const sw = (await tab('Tasks').boundingBox())!;
+  const rc = (await tab('Recap').boundingBox())!;
+  const y = rc.y + rc.height / 2;
+  const point = (x: number) => [{ x, y, id: 1 }];
+
+  // Hold and drag the thumb left: it follows the finger, and release snaps to Tasks.
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(rc.x + rc.width / 2) });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(rc.x + rc.width / 2 - i * ((rc.x - sw.x) / 10)) });
+  }
+  const mid = await thumbX();
+  expect(mid).toBeLessThan(rc.x - 20);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(thumbX).toBeLessThan(sw.x + 10);
+
+  // Swiping the content left moves the thumb before release.
+  const before = await thumbX();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 500, id: 1 }] });
+  for (let i = 1; i <= 8; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 300 - i * 15, y: 500, id: 1 }] });
+  }
+  await expect.poll(thumbX).toBeGreaterThan(before + 5);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
 });

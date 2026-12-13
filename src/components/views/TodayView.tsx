@@ -367,6 +367,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recapContentRef = useRef<HTMLDivElement>(null);
   const recapRightColRef = useRef<HTMLDivElement>(null);
+  const [recapMenuOpen, setRecapMenuOpen] = useState(false);
   const [recapInputDock, setRecapInputDock] = useState<{ left: number; width: number } | null>(null);
   const dailyArtwork = useMemo(() => getDailyArtwork(selectedDate), [selectedDate]);
   const [headerImageSrc, setHeaderImageSrc] = useState(homepageImageUrl || dailyArtwork.imageUrl);
@@ -1365,11 +1366,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         style={{
           left: recapInputDock.left,
           width: recapInputDock.width,
-          bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+          bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px))',
         }}
       >
         <div className="pointer-events-auto">
         <Composer
+          fade
           value={text}
           onChange={setText}
           onSubmit={() => { void handleSend(); }}
@@ -1453,8 +1455,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
             </div>
           ) : undefined}
-          leading={
+          onSendLongPress={() => setRecapMenuOpen(true)}
+          above={
             <InputPlusMenu
+              hideTrigger
+              open={recapMenuOpen}
+              onOpenChange={setRecapMenuOpen}
               emojis={emojis}
               selectedEmoji={selectedEmoji}
               onEmojiChange={setSelectedEmoji}
@@ -1476,17 +1482,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           }
           trailing={
             <>
-              {/* Phone: camera one tap away. Desktop: photo and place live in the + menu. */}
-              {isMobile && (
-                <ComposerIconButton
-                  testId="recap-photo-action"
-                  onClick={handlePhotoClick}
-                  active={selectedPhotos.length > 0}
-                  ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'}
-                >
-                  <Camera size={17} />
-                </ComposerIconButton>
-              )}
               {!isMobile && (
                 <ComposerIconButton
                   onClick={() => { if (canSend && !isSubmitting) void handleSendAndStartTimer(); }}

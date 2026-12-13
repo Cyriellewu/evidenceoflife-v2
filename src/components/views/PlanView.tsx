@@ -2945,13 +2945,13 @@ export function PlanView({
                 ? {
                     left: taskInputDock.left,
                     width: taskInputDock.width,
-                    bottom: 'max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom)))',
+                    bottom: 'calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px))',
                     alignItems: 'flex-end',
                   }
                 : {
                     right: recapDock ? recapDock.right : 8,
                     bottom: isMobile
-                      ? 'max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom)))'
+                      ? 'calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px))'
                       : (recapDock ? recapDock.bottom + 48 : 16),
                   }),
           }}
@@ -3329,7 +3329,7 @@ export function PlanView({
                 left: taskInputDock.left,
                 width: taskInputDock.width,
                 bottom: isMobile
-                  ? 'max(0.75rem, env(safe-area-inset-bottom))'
+                  ? 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px))'
                   : 16,
               }}
             >
@@ -3356,6 +3356,7 @@ export function PlanView({
                   </div>
                 )}
               <Composer
+                fade
                 value={newTitle}
                 onChange={(v) => { setNewTitle(v); setSuggestionsDismissed(false); }}
                 onSubmit={() => { if (!isAddingQuick) handleAdd(); }}
@@ -3370,9 +3371,11 @@ export function PlanView({
                   if (e.key === 'Tab' && taskSuggestions.length > 0 && !e.shiftKey) { e.preventDefault(); acceptSuggestion(taskSuggestions[0].title); return; }
                   if (e.key === 'Escape' && taskSuggestions.length > 0) { e.preventDefault(); setSuggestionsDismissed(true); }
                 }}
-                leading={
+                onSendLongPress={() => setPlusMenuOpen(true)}
+                above={
                   <>
                   <ComposerPlusMenu
+                    hideTrigger
                     open={plusMenuOpen}
                     onOpenChange={setPlusMenuOpen}
                     active={reminderConfig.enabled || recurringUntilDone || quickSegmentOverride != null}
