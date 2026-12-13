@@ -16,5 +16,7 @@ describe('SideNav wordmark', () => {
     expect(mark.className).toContain('font-brand');
     const logo = mark.closest('button')!.querySelector('img')!;
     expect(logo.className).toContain('h-10');
+    // Wide enough for the whole wordmark beside the bigger logo (was 236px, cut to "Evidence of…").
+    expect(mark.closest('[class*="w-[268px]"]')).not.toBeNull();
   });
 });

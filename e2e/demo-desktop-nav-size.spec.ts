@@ -16,6 +16,19 @@ test.describe('desktop', () => {
     const weekday = strip.getByText('Mon').first();
     expect(await weekday.evaluate(el => getComputedStyle(el).fontSize)).toBe('14px');
   });
+
+  test('the full "Evidence of life" wordmark fits next to the bigger logo', async ({ page }) => {
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    const expand = page.getByTitle('Expand sidebar');
+    if (await expand.count()) await expand.first().click();
+    const mark = page.getByTestId('sidenav-wordmark');
+    await expect(mark).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const { sw, cw, font } = await mark.evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth, font: getComputedStyle(el).fontFamily }));
+    expect(font).toContain('Nanum Pen Script');
+    expect(sw).toBeLessThanOrEqual(cw);
+  });
 });
 
 test.describe('phone', () => {

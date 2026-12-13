@@ -108,7 +108,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
           : // Phone layout uses a hamburger drawer (MobileNavChrome) — keep the
             // permanent rail out of the flex flow so content is full-bleed.
             'hidden md:block flex-shrink-0 border-r bg-[hsl(var(--surface-contrast))]',
-        !isPanel && (expanded ? 'w-[236px]' : 'w-[52px]'),
+        !isPanel && (expanded ? 'w-[268px]' : 'w-[52px]'),
       )}
     >
       <div className={cn(
