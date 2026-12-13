@@ -328,8 +328,19 @@ function cleanTitle(input: string, done: boolean): string {
   s = s.replace(/([一-鿿])\s+(?=[一-鿿])/g, '$1');
   const lead = /^(?:\s|[,，.。;；:：、-])*(?:(?:and then|and also|and|then|also|so|ok|okay|um|uh|please|remind me to|remember to|don't forget to|dont forget to|i need to|i have to|i want to|i'?ll|i will|i'?m going to|i'?m gonna|i am going to|gonna|going to|need to|have to|i'?ve|i have|i|we|at|on|in|for|to|from|by|around|about|until|till)\s+|然后|还有|另外|接着|以及|我想要|我要|我想|我得|我需要|需要|记得|提醒我|请|要|得|的|了)/i;
   for (let i = 0; i < 8 && lead.test(s); i++) s = s.replace(lead, '');
-  const tail = /(?:\s+(?:at|on|in|for|from|by|around|about|until|till|and|then|to)|[,，.。;；:：、\s-])+$/i;
-  s = s.replace(tail, '');
+  // Strip dangling connectors one at a time, only ever looking at the last
+  // few characters; a single nested-quantifier regex here backtracked
+  // exponentially on long "\t at \t at" input.
+  const TAIL_PUNCT = ',，.。;；:：、- \t\n\r';
+  const tailWord = /\s(?:at|on|in|for|from|by|around|about|until|till|and|then|to)$/i;
+  let end = s.length;
+  for (;;) {
+    while (end > 0 && (TAIL_PUNCT.includes(s[end - 1]) || /\s/.test(s[end - 1]))) end--;
+    const m = tailWord.exec(s.slice(Math.max(0, end - 8), end));
+    if (!m) break;
+    end -= m[0].length;
+  }
+  s = s.slice(0, end);
   if (done) s = s.replace(/(?<![为除不到])了(?!解)/, '').replace(/了$/, '');
   return s.replace(/^[\s,，.。;；:：、-]+|[\s,，.。;；:：、-]+$/g, '').trim();
 }

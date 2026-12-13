@@ -137,7 +137,15 @@ describe('clock times for to-dos', () => {
   it('does not read "a little" (一点) or counts as a clock', () => {
     expect(one('买一点水果').start_time).toBeUndefined();
     expect(one('buy 3 apples at the store').start_time).toBeUndefined();
-    expect(one('buy at 3 locations'.replace('at 3', 'at 3')).title).toBeTruthy();
+    expect(one('buy at 3 locations').title).toBeTruthy();
+  });
+
+  it('strips dangling connectors fast on adversarial input', () => {
+    const evil = 'call mom' + '\t at'.repeat(5000) + '!';
+    const t0 = Date.now();
+    expect(one(evil).title).toBe('call mom');
+    expect(Date.now() - t0).toBeLessThan(500);
+    expect(one('meet Sam at').title).toBe('meet Sam');
   });
 
   it('a bare 一点 with a period or 钟 is 1 o clock', () => {
