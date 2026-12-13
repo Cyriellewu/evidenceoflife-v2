@@ -52,19 +52,18 @@ test.describe('Map city view', () => {
     expect(count).toBeGreaterThan(1);
     for (let i = 0; i < count; i++) {
       await chips.nth(i).click();
-      await page.waitForTimeout(1800);
-      const frame = (await container.boundingBox())!;
-      const pts = await markers.evaluateAll((els) => els.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-      }));
-      expect(pts.length).toBeGreaterThan(0);
-      for (const b of pts) {
-        expect(b.x).toBeGreaterThanOrEqual(frame.x);
-        expect(b.x).toBeLessThanOrEqual(frame.x + frame.width);
-        expect(b.y).toBeGreaterThanOrEqual(frame.y);
-        expect(b.y).toBeLessThanOrEqual(frame.y + frame.height);
-      }
+      // The re-fit runs after the markers rebuild and the wrapper settles; on a
+      // slow CI runner that can take longer than a fixed wait, so poll for it.
+      await expect.poll(async () => {
+        const frame = (await container.boundingBox())!;
+        const pts = await markers.evaluateAll((els) => els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        }));
+        const outside = pts.filter((b) => b.x < frame.x || b.x > frame.x + frame.width || b.y < frame.y || b.y > frame.y + frame.height);
+        return { count: pts.length, outside: outside.length };
+      }, { timeout: 8000 }).toMatchObject({ outside: 0 });
+      expect(await markers.count()).toBeGreaterThan(0);
     }
   });
 
