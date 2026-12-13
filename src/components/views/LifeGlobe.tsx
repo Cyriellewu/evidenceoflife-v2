@@ -197,7 +197,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         if (m.getSource(BOUNDARY_SOURCE)) return;
         m.addSource(BOUNDARY_SOURCE, { type: 'geojson', data: buildBoundaries() });
         m.addSource(CLUSTER_SOURCE, { type: 'geojson', data: buildClusters() });
-        m.addLayer({ id: BOUNDARY_LAYER, type: 'fill', source: BOUNDARY_SOURCE, paint: { 'fill-color': token('--primary', LIFE_MAP_COLOR), 'fill-opacity': ['get', 'o'] } });
+        m.addLayer({ id: BOUNDARY_LAYER, type: 'fill', source: BOUNDARY_SOURCE, paint: { 'fill-color': token('--globe-pin', LIFE_MAP_COLOR), 'fill-opacity': ['get', 'o'] } });
         void addPins();
       };
 
@@ -237,7 +237,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         const next = readAccentTriplet();
         if (next === lastAccent) return;
         lastAccent = next;
-        if (m.getLayer(BOUNDARY_LAYER)) m.setPaintProperty(BOUNDARY_LAYER, 'fill-color', token('--primary', LIFE_MAP_COLOR));
+        if (m.getLayer(BOUNDARY_LAYER)) m.setPaintProperty(BOUNDARY_LAYER, 'fill-color', token('--globe-pin', LIFE_MAP_COLOR));
         if (m.getSource(CLUSTER_SOURCE)) void addPins();
         applyAtmosphere();
       };

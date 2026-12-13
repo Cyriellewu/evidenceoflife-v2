@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   countryCodeFromLatLng, countryCodeFromName, fallbackClusterName, formatCoordinates,
-  groupByContinentCountry, loadGazetteer, sortPlaces,
+  gazetteerCityName, groupByContinentCountry, loadGazetteer, sortPlaces,
 } from '@/lib/placeGeo';
 import { clusterCitiesForZoom, globeFraming } from '@/lib/lifeGlobe';
 
@@ -87,8 +87,16 @@ describe('cluster fallback naming', () => {
     const known = [{ name: 'Emerald Town', lat: 47.62, lng: -122.34 }];
     expect(fallbackClusterName([], { lat: 47.61, lng: -122.33 }, 'en', known)).toBe('Emerald Town');
   });
-  it('returns the placeholder in the middle of the ocean', () => {
-    expect(fallbackClusterName([], { lat: 30, lng: -150 }, 'en')).toBe('Unnamed city');
+  it('names a rural cluster beyond 50 km by the nearest gazetteer city', () => {
+    // ~100 km east of Reno on empty desert: no city in range, nearest still names it
+    const name = fallbackClusterName([], { lat: 39.5, lng: -118.6 }, 'en');
+    expect(name).not.toMatch(/Unnamed|未命名/);
+    expect(name.length).toBeGreaterThan(0);
+    expect(gazetteerCityName(39.5, -118.6)).toBe('');
+    expect(gazetteerCityName(39.5, -118.6, 600)).not.toBe('');
+  });
+  it('shows coordinates, never "Unnamed city", in the middle of the ocean', () => {
+    expect(fallbackClusterName([], { lat: 30, lng: -150 }, 'en')).toBe('30.0°N 150.0°W');
   });
   it('picks the closest saved city within the radius', () => {
     const known = [{ name: 'New York', lat: 40.71, lng: -74.0 }, { name: 'Jersey City', lat: 40.72, lng: -74.08 }];
@@ -97,8 +105,8 @@ describe('cluster fallback naming', () => {
   it('falls back to a neutral placeholder and never says "Area N"', () => {
     const ocean = { lat: 30, lng: -150 };
     const name = fallbackClusterName([{ name: 'Area 8', lat: 30, lng: -150 }], ocean, 'en');
-    expect(name).toBe('Unnamed city');
-    expect(fallbackClusterName([], ocean, 'zh')).toBe('未命名城市');
+    expect(name).toBe('30.0°N 150.0°W');
+    expect(fallbackClusterName([], ocean, 'zh')).toBe('30.0°N 150.0°W');
     expect(name).not.toMatch(/Area \d/);
     expect(formatCoordinates(-33.9, 151.2)).toBe('33.9°S 151.2°E');
   });
