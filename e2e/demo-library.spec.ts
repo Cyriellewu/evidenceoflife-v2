@@ -7,7 +7,10 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function openNotes(page: Page) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  // The menu button is visually hidden on phones (edge swipe opens the drawer)
+  // but stays keyboard-reachable.
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
   await drawer.getByRole('button', { name: /^(Library|Notes)/ }).first().click();

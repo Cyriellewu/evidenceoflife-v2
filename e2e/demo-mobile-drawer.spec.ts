@@ -63,6 +63,10 @@ test.describe('push drawer (390x844)', () => {
     await openDemo(page);
     await openDrawer(page);
     await expect(page.getByRole('dialog')).toBeVisible();
+    // Tap once the card has finished pushing aside (340ms), as a person would.
+    const shell = page.locator('.nav-shell');
+    await expect.poll(async () => (await shell.boundingBox())!.x, { timeout: 3000 }).toBeGreaterThan(250);
+    await page.waitForTimeout(150);
     await page.mouse.click(375, 420);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
