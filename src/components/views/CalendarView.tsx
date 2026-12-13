@@ -497,12 +497,13 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 </h1>
                 {viewMode === 'month' && <DoodleUnderline variant={currentDate.getMonth()} animate={false} strokeWidth={1.6} className="inset-x-0 w-auto" />}
               </span>
-              {/* Quiet chevrons: Day and Week have no vertical swipe, and keyboards need them. */}
+              {/* Quiet chevrons for Month/Year. Day and Week page by swiping, so on
+                  phones they have none; desktop keeps them for mouse and keyboard. */}
  {viewMode !== 'day' && (<>
-              <button onClick={navigateBack} aria-label="Previous" className="ml-1.5 flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground">
+              <button onClick={navigateBack} aria-label="Previous" className={cn('ml-1.5 flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', viewMode === 'week' && 'hidden md:inline-flex')}>
                 <ChevronLeft size={16} />
               </button>
-              <button onClick={navigateForward} aria-label="Next" className="flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground">
+              <button onClick={navigateForward} aria-label="Next" className={cn('flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', viewMode === 'week' && 'hidden md:inline-flex')}>
                 <ChevronRight size={16} />
               </button>
               </>)}

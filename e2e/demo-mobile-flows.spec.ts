@@ -270,6 +270,9 @@ test.describe('calendar Day and Week paging (390x844)', () => {
     await openDemo(page);
     await goViaDrawer(page, 'Calendar');
     await page.getByRole('tab', { name: 'Week', exact: true }).click();
+    // Like Day, Week pages by swiping on phones: no arrow buttons on screen.
+    await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Previous', exact: true })).toBeHidden();
     const title = await page.getByRole('heading', { level: 1 }).textContent();
     await swipeX(page, 300, 120);
     await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(title!);

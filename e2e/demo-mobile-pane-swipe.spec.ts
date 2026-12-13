@@ -125,7 +125,7 @@ test('dragging the switcher thumb follows the finger and snaps to a segment; swi
   await openDemo(page);
   const cdp = await page.context().newCDPSession(page);
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
-  const thumb = page.getByTestId('sliding-thumb').filter({ visible: true });
+  const thumb = page.getByRole('tablist').filter({ has: page.getByTestId('today-mode-recap') }).getByTestId('sliding-thumb').filter({ visible: true });
   const thumbX = async () => (await thumb.boundingBox())!.x;
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(thumbX).toBeGreaterThan(200);
