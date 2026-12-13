@@ -355,3 +355,13 @@ describe('TodayView recap timeline doodles', () => {
     expect(stream.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
+
+describe('TodayView hero date', () => {
+  it('shows the month name bold, not italic (owner: "December 加粗")', () => {
+    renderToday();
+    const month = screen.getByTestId('today-month');
+    expect(month.className).toContain('font-bold');
+    expect(month.className).not.toContain('italic');
+    expect(month.className).not.toContain('font-normal');
+  });
+});
