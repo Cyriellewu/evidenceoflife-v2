@@ -74,15 +74,15 @@ describe('MobileNavChrome swipe-to-close', () => {
 });
 
 describe('MobileNavChrome drawer hierarchy', () => {
-  it('sets Library and Upcoming a step smaller than the main tabs, and their children smaller again', async () => {
+  it('sets Library and Upcoming a step smaller than the main tabs, and their children smaller again (one step below the first WenKai pass, owner: too big)', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const label = (name: RegExp) => screen.getAllByText(name)[0];
-    expect(label(/^Day$/).className).toContain('text-title1');
-    expect(label(/^Library$/).className).toContain('text-title2');
-    expect(label(/^Upcoming$/).className).toContain('text-title2');
+    expect(label(/^Day$/).className).toContain('text-title2');
+    expect(label(/^Library$/).className).toContain('text-title3');
+    expect(label(/^Upcoming$/).className).toContain('text-title3');
     // A Library child such as Notes sits a size below its parent.
-    expect(label(/^Notes$/).className).toContain('text-title3');
+    expect(label(/^Notes$/).className).toContain('text-headline');
   });
 });
 

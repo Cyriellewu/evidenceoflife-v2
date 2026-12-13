@@ -223,7 +223,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               )}
               <NavDoodleIcon icon={Icon} active={activeTab === id} size={20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
               {expanded && (
-                <span data-testid="nav-label" className="font-handwriting text-title3 font-normal text-inherit">
+                <span data-testid="nav-label" className="font-handwriting text-headline font-normal text-inherit">
                   {t(labelKey)}
                 </span>
               )}
@@ -267,7 +267,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                         )}
                       >
                         <Icon size={20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
-                        <span data-testid="nav-label" className="font-handwriting truncate text-title3 font-normal leading-tight text-inherit">
+                        <span data-testid="nav-label" className="font-handwriting truncate text-headline font-normal leading-tight text-inherit">
                           {shortLabel}
                         </span>
                       </button>
