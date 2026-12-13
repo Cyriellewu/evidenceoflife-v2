@@ -7,6 +7,11 @@ import { clusterCitiesForZoom, globeFraming, type GlobeCity } from '@/lib/lifeGl
 import { accentCss, readAccentTriplet } from '@/lib/accentPalette';
 import { doodlePinImage } from '@/lib/doodlePin';
 
+/** Globe pin scale: 0.6 for a single quiet city up to 0.85 for a busy cluster (kept small so pins don't crowd the globe). */
+export function globePinScale(isCluster: boolean, intensity: number): number {
+  return (isCluster ? 0.7 : 0.6) + Math.min(Math.max(intensity, 0), 1) * 0.15;
+}
+
 export interface GlobeCityInput extends GlobeCity {
   cityName: string;
   places: Array<{ name: string; lat: number; lng: number }>;
@@ -159,8 +164,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
               geometry: { type: 'Point', coordinates: [g.centerLng, g.centerLat] },
               properties: {
                 r: isCluster ? 6 + intensity * 3 : 4 + intensity * 3,
-                // Pin scale: 0.8 for a single quiet city up to 1.15 for a cluster of busy ones.
-                z: (isCluster ? 0.95 : 0.8) + intensity * 0.2,
+                z: globePinScale(isCluster, intensity),
                 title,
                 places: g.totalPlaces,
                 index: isCluster ? -1 : list.indexOf(g.members[0]),
