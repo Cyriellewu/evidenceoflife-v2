@@ -228,7 +228,7 @@ export function MobileNavChrome({
           aria-hidden
         />
         <span className="min-w-0 flex-1">
-          <span data-testid="nav-label" className={cn('font-brand block truncate font-normal leading-tight text-foreground', opts.child ? 'text-title3' : opts.secondary ? 'text-title2' : 'text-title1')}>
+          <span data-testid="nav-label" className={cn('font-handwriting block truncate font-normal leading-tight text-foreground', opts.child ? 'text-title3' : opts.secondary ? 'text-title2' : 'text-title1')}>
             {opts.label}
           </span>
           {opts.hint && (

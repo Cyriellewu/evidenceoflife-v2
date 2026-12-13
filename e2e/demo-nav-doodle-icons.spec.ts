@@ -29,7 +29,7 @@ test('drawer labels use the handwritten brand font', async ({ page }) => {
   await expect(labels.first()).toBeVisible();
   const families = await labels.evaluateAll(els => els.map(el => getComputedStyle(el).fontFamily));
   expect(families.length).toBeGreaterThanOrEqual(7);
-  for (const f of families) expect(f).toContain('Nanum Pen Script');
+  for (const f of families) expect(f).toContain('LXGW WenKai TC');
   const brand = await dialog.getByTestId('drawer-wordmark').evaluate(el => getComputedStyle(el).fontFamily);
-  expect(families[0]).toBe(brand);
+  expect(brand).toContain('Nanum Pen Script');
 });
