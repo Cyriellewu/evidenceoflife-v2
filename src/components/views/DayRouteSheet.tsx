@@ -14,7 +14,7 @@ import { DoodleNode, DoodleWavyLine } from '@/components/DoodleCircle';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
 import { StorageImage } from '@/components/StorageImage';
-import { addBasemap, LIFE_MAP_COLOR } from '@/lib/mapBasemap';
+import { addBasemap } from '@/lib/mapBasemap';
 import { deleteServerRouteDay, fetchServerRoutePoints, mergeRoutePoints } from '@/lib/routeSync';
 import {
   clearRouteDay,
@@ -26,7 +26,7 @@ import {
 } from '@/lib/routeRecorder';
 import { dayRouteLine } from '@/lib/doodleRoute';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
-import { photoMarkerHtml, escapeHtml } from '@/lib/photoMarker';
+import { photoMarkerHtml, escapeHtml, MAP_PIN_COLOR, MAP_FRAME_COLOR } from '@/lib/photoMarker';
 import { resolveMomentPhotoUrl } from '@/lib/momentPhotos';
 import { cn } from '@/lib/utils';
 
@@ -73,12 +73,12 @@ export const stopPinWidth = (label: string) => Math.max(24, 12 + label.length * 
 const stopIconHtml = (label: string, selected: boolean) => {
   const w = stopPinWidth(label) + (selected ? 6 : 0);
   const h = selected ? 30 : 24;
-  return `<div style="position:relative;width:${w}px;height:${h}px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.3))"><div style="width:100%;height:100%;padding:0 5px;box-sizing:border-box;border-radius:52% 48% 50% 50% / 55% 50% 50% 45%;background:${LIFE_MAP_COLOR};color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:${h - 4}px;text-align:center;white-space:nowrap;border:2px solid #fff">${escapeHtml(label)}</div><div style="position:absolute;left:50%;bottom:-5px;width:9px;height:9px;background:${LIFE_MAP_COLOR};border-right:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(-50%) rotate(45deg);border-bottom-right-radius:2px"></div></div>`;
+  return `<div style="position:relative;width:${w}px;height:${h}px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.3))"><div style="width:100%;height:100%;padding:0 5px;box-sizing:border-box;border-radius:52% 48% 50% 50% / 55% 50% 50% 45%;background:${MAP_PIN_COLOR};color:hsl(var(--map-ink));font-family:inherit;font-size:12px;font-weight:700;line-height:${h - 4}px;text-align:center;white-space:nowrap;border:2px solid ${MAP_FRAME_COLOR}">${escapeHtml(label)}</div><div style="position:absolute;left:50%;bottom:-5px;width:9px;height:9px;background:${MAP_PIN_COLOR};border-right:2px solid ${MAP_FRAME_COLOR};border-bottom:2px solid ${MAP_FRAME_COLOR};transform:translateX(-50%) rotate(45deg);border-bottom-right-radius:2px"></div></div>`;
 };
 
 /** Photo marker (same look as the city map) with the stop number as a small badge. */
 const stopPhotoIconHtml = (photoUrl: string, label: string, place: string, selected: boolean) =>
-  `<div style="position:relative">${photoMarkerHtml(photoUrl, LIFE_MAP_COLOR, selected, place)}<span style="position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:${LIFE_MAP_COLOR};color:#fff;border:2px solid #fff;font-family:inherit;font-size:11px;font-weight:700;line-height:14px;text-align:center;white-space:nowrap">${escapeHtml(label)}</span></div>`;
+  `<div style="position:relative">${photoMarkerHtml(photoUrl, MAP_PIN_COLOR, selected, place)}<span style="position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:${MAP_PIN_COLOR};color:hsl(var(--map-ink));border:2px solid ${MAP_FRAME_COLOR};font-family:inherit;font-size:11px;font-weight:700;line-height:14px;text-align:center;white-space:nowrap">${escapeHtml(label)}</span></div>`;
 
 /**
  * Stops within ~80 m share one pin instead of stacking on top of each other.
@@ -248,7 +248,7 @@ function useRouteMap(
     if (stops.length === 0) {
       // Recorded track only: mark where the day started and where it ends.
       const dot = (ll: L.LatLng) =>
-        L.circleMarker(ll, { radius: 5, color: '#fff', weight: 2, fillColor: LIFE_MAP_COLOR, fillOpacity: 1, interactive: false }).addTo(layer);
+        L.circleMarker(ll, { radius: 5, weight: 2, fillOpacity: 1, className: 'day-route-dot', interactive: false }).addTo(layer);
       dot(latlngs[0]);
       if (latlngs.length > 1) dot(latlngs[latlngs.length - 1]);
     }

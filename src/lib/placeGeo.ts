@@ -264,7 +264,7 @@ const GENERIC_NAME = /^(unknown|未知|untitled place|current location|当前位
  * city name: never "Area N" and never "Near <some place>".
  * 1. nearest known city name from saved data ("Reno")
  * 2. the bundled world-city gazetteer (loaded lazily via `loadGazetteer`)
- * 3. a neutral placeholder ("Unnamed city"), only when nothing is in range
+ * 3. the nearest gazetteer city up to 600 km, else the coordinates
  */
 /** How far a saved city may be from a cluster's centre and still name it. */
 export const FALLBACK_CITY_RADIUS_KM = 40;
@@ -273,6 +273,8 @@ export const FALLBACK_CITY_RADIUS_KM = 40;
 export const GAZETTEER_RADIUS_KM = 50;
 /** Within this distance the largest city wins, so suburbs roll up to the metro. */
 export const GAZETTEER_ROLLUP_KM = 30;
+/** Last resort for a cluster with no city in range: the nearest gazetteer city up to this far. */
+export const GAZETTEER_NEAREST_KM = 600;
 
 type GazetteerRow = readonly [string, number, number];
 let gazetteer: ReadonlyArray<GazetteerRow> | null = null;
@@ -300,14 +302,15 @@ function distanceKm(aLat: number, aLng: number, bLat: number, bLng: number): num
  * row within the roll-up radius is the biggest nearby city (Brooklyn -> New
  * York); otherwise the nearest city within the wider radius.
  */
-export function gazetteerCityName(lat: number, lng: number): string {
+export function gazetteerCityName(lat: number, lng: number, maxKm: number = GAZETTEER_RADIUS_KM): string {
   if (!gazetteer) return '';
   let nearest = '';
-  let nearestKm = GAZETTEER_RADIUS_KM + 1;
+  let nearestKm = maxKm + 1;
+  const latWindow = maxKm / 111 + 0.01; // degrees of latitude: cheap prefilter
   for (const [name, cLat, cLng] of gazetteer) {
-    if (Math.abs(cLat - lat) > 0.5) continue; // ~55 km of latitude: cheap prefilter
+    if (Math.abs(cLat - lat) > latWindow) continue;
     const d = distanceKm(lat, lng, cLat, cLng);
-    if (d <= GAZETTEER_ROLLUP_KM) return name;
+    if (d <= Math.min(GAZETTEER_ROLLUP_KM, maxKm)) return name;
     if (d < nearestKm) { nearest = name; nearestKm = d; }
   }
   return nearest;
@@ -335,5 +338,10 @@ export function fallbackClusterName(
   if (city) return city.name.trim();
   const gazetteerName = gazetteerCityName(center.lat, center.lng);
   if (gazetteerName) return gazetteerName;
-  return lang.startsWith('zh') ? '未命名城市' : 'Unnamed city';
+  // Nothing within 50 km (rural or coastal cluster): the nearest gazetteer
+  // city still beats a placeholder row.
+  const nearestName = gazetteerCityName(center.lat, center.lng, GAZETTEER_NEAREST_KM);
+  if (nearestName) return nearestName;
+  // Gazetteer unavailable or open ocean: coordinates, never "Unnamed city".
+  return formatCoordinates(center.lat, center.lng);
 }

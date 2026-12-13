@@ -23,6 +23,9 @@
 
     /* Globe pins: warm gold that reads on the blue-green globe (deeper in light mode). */
     --globe-pin: 38 92% 46%;
+    /* Map photo frames / stop badges: warm paper, with dark ink for text on gold. */
+    --map-frame: 40 33% 97%;
+    --map-ink: 30 30% 14%;
 
     /* Soft neutral */
     --secondary: 30 12% 95%;
@@ -112,6 +115,8 @@
       --primary-foreground: 0 0% 7%;
 
       --globe-pin: 40 90% 58%;
+      --map-frame: 40 25% 92%;
+      --map-ink: 30 30% 14%;
 
       --secondary: 0 0% 12%;
       --secondary-foreground: 0 0% 92%;
@@ -178,6 +183,8 @@
     --primary-foreground: 0 0% 7%;
 
     --globe-pin: 40 90% 58%;
+    --map-frame: 40 25% 92%;
+    --map-ink: 30 30% 14%;
 
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 92%;
@@ -1075,10 +1082,16 @@
 /* Day route line: thin, translucent accent ink so overlapping stretches read as
    one path instead of a pile. Unlayered so it beats Leaflet's stroke attributes. */
 .leaflet-container path.day-route-line {
-  stroke: hsl(var(--primary));
+  stroke: hsl(var(--globe-pin));
   stroke-width: 2.5px;
-  stroke-opacity: 0.6;
+  stroke-opacity: 0.55;
   fill: none;
+}
+
+/* Start / end dot of a recorded track: gold fill in a paper ring (tokens, not Leaflet's colour attributes). */
+.leaflet-container path.day-route-dot {
+  fill: hsl(var(--globe-pin));
+  stroke: hsl(var(--map-frame));
 }
 
 /* Discoverability for hover-revealed actions.

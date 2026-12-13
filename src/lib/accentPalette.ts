@@ -27,6 +27,15 @@ export function readAccentTriplet(): string {
   return DEFAULT_ACCENT_TRIPLET;
 }
 
+/** Any `--token` triplet as a resolved `hsl(h, s%, l%)` colour for canvas / MapLibre painters. */
+export function readTokenColor(name: string, fallback: string): string {
+  try {
+    const parts = getComputedStyle(document.documentElement).getPropertyValue(name).trim().split(/\s+/);
+    if (parts.length >= 3) return `hsl(${parts[0]}, ${parts[1]}, ${parts[2]})`;
+  } catch { /* SSR / locked-down environment */ }
+  return fallback;
+}
+
 export function hslCss({ h, s, l }: Hsl, alpha?: number): string {
   const base = `${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}%`;
   return alpha == null ? `hsl(${base})` : `hsl(${base} / ${alpha})`;
