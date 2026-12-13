@@ -42,7 +42,7 @@ import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
 import { WeekDateBar } from '@/components/WeekDateBar';
-import { DoodleArrow, DoodleNode, DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleArrow, DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
@@ -1632,7 +1632,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               <div className="flex min-h-[42vh] flex-col items-center justify-center gap-3">
                 <div data-testid="recap-empty-card" className="w-full max-w-md rounded-3xl border border-border bg-[hsl(var(--surface-soft))] px-8 py-10 text-center shadow-[0_8px_24px_hsl(var(--foreground)/0.04)]">
                   <p className="text-[17px] font-normal text-[hsl(var(--text-soft))]">
-                    {lang === 'zh' ? '今天的回看' : 'Recap my day'}
+                    <span className="relative inline-block pb-1">
+                      {lang === 'zh' ? '今天的回看' : 'Recap my day'}
+                      <DoodleUnderline className="doodle-underline-once" />
+                    </span>
                   </p>
                   <p className="mt-3 text-footnote leading-6 text-muted-foreground/70">
                     {isSelectedToday && hasYesterdayMoments
@@ -2145,6 +2148,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 isPlanOutline={isPlanOutline}
                                 isLast={isLastItem}
                                 nodeVariant={gi + ii}
+                                nodeIndex={ii}
                               >
                                 <div className="group/card relative">
                                   <div className={cn("flex min-w-0 items-start gap-2", isPlanOutline && "opacity-50")}>
@@ -2258,6 +2262,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 color={item.dotColor}
                                 isLast={isLastItem}
                                 nodeVariant={gi + ii}
+                                nodeIndex={ii}
                               >
                                 <div className="group/card relative">
                                   <div className="flex min-w-0 items-start gap-2">
@@ -2343,6 +2348,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               color={item.dotColor}
                               isLast={isLastItem}
                                 nodeVariant={gi + ii}
+                                nodeIndex={ii}
                             >
                               {editingMoment === moment.id ? (
                                 /* ── Inline edit mode ── */
@@ -2720,8 +2726,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 }
 
 /* ── Life Stream helper components ── */
-function StreamNode({ timeStr, color, isPlanOutline, isLast, nodeVariant = 0, children }: {
-  nodeVariant?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: React.ReactNode;
+function StreamNode({ timeStr, color, isPlanOutline, isLast, nodeVariant = 0, nodeIndex, children }: {
+  nodeVariant?: number; nodeIndex?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: React.ReactNode;
 }) {
   return (
     <div className="group flex min-w-0 w-full max-w-full items-stretch gap-0">
@@ -2736,7 +2742,7 @@ function StreamNode({ timeStr, color, isPlanOutline, isLast, nodeVariant = 0, ch
       {/* Dot + line column */}
       <div className="relative flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
         <span data-testid="recap-stream-dot" className="z-10 mt-[5px] flex flex-shrink-0 sm:mt-[6px]">
-          <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} />
+          <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} animate staggerIndex={nodeIndex} />
         </span>
       </div>
       {/* Content column */}

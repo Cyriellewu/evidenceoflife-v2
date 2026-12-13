@@ -1209,6 +1209,19 @@
   .doodle-wipe.doodle-strike-in { animation-duration: 400ms; animation-delay: 300ms; }
 }
 
+/* Playful micro-effects, each only where the user just did the thing (see
+   useJustTurnedOn) or on first mount. transform / opacity / dash offset only. */
+@keyframes doodle-pop { 0% { transform: scale(1); } 30% { transform: scale(0.88); } 65% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes doodle-settle { from { opacity: 1; } to { opacity: 0.72; } }
+@keyframes doodle-lightbox-in { from { transform: scale(0.97); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .doodle-pop { animation: doodle-pop 260ms ease-out both; }
+  .doodle-settle { animation: doodle-settle 300ms ease-out 700ms both; }
+  .doodle-lightbox-photo { animation: doodle-lightbox-in 220ms ease-out both; }
+  .doodle-x-in path { animation-duration: 250ms; animation-delay: 0ms; }
+  .doodle-underline-once { animation-duration: 500ms; animation-delay: 150ms; }
+}
+
 
 /* iOS Safari zooms the whole page when a focused field is under 16px, which
    made editing jumpy and threw sheets off screen. Keep phone inputs at 16px. */
