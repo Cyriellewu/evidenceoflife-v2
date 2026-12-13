@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
+vi.mock('@/components/LocationMapPicker', () => ({ LocationMapPicker: () => null }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/lib/geolocation', () => ({
   classifyGeoError: () => 'unknown',
@@ -47,6 +48,13 @@ beforeEach(() => {
   reversePlace.mockReset().mockResolvedValue({ name: '12 Main St', lat: home.lat, lng: home.lng, category: 'other' });
 });
 afterEach(() => sessionStorage.clear());
+
+describe('LocationPopover choose on map', () => {
+  it('offers a Choose on map row', () => {
+    setup();
+    expect(screen.getByTestId('place-choose-on-map').textContent).toContain('Choose on map');
+  });
+});
 
 describe('LocationPopover typed-name safety', () => {
   it('lists real results first and the typed-name row last, labelled as secondary', async () => {

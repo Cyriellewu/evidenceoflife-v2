@@ -1,6 +1,7 @@
 import { forwardRef, useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { MapPin, Navigation, Search, Loader2, X } from 'lucide-react';
+import { MapPin, Navigation, Search, Loader2, X, Map as MapIcon } from 'lucide-react';
+import { LocationMapPicker } from '@/components/LocationMapPicker';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -31,6 +32,8 @@ interface LocationPopoverProps {
   onClose: () => void;
   autoLocateToken?: number;
   className?: string;
+  /** Where "Choose on map" opens: the moment's current place. Defaults to the last GPS fix. */
+  mapCenter?: { lat: number; lng: number } | null;
   /** Force sheet/popover. Default: sheet on phone, popover on desktop. */
   presentation?: 'auto' | 'sheet' | 'popover';
 }
@@ -89,7 +92,7 @@ function PlaceRow({
 }
 
 export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
-  function LocationPopover({ onSelect, onClose, autoLocateToken, className, presentation = 'auto' }, ref) {
+  function LocationPopover({ onSelect, onClose, autoLocateToken, className, mapCenter, presentation = 'auto' }, ref) {
     const { lang } = useLanguage();
     const isMobile = useIsMobile();
     const asSheet = presentation === 'sheet' || (presentation === 'auto' && isMobile);
@@ -104,6 +107,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     const [nearbyEmpty, setNearbyEmpty] = useState(false);
     const [currentAddress, setCurrentAddress] = useState<GeoPlaceResult | null>(null);
     const [coordsEpoch, setCoordsEpoch] = useState(0);
+    const [mapOpen, setMapOpen] = useState(false);
     const composingRef = useRef(false);
     const coordsRef = useRef<{ lat: number; lng: number } | null>(readCachedGeoCoords());
     const searchRef = useRef(search);
@@ -270,6 +274,29 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       onSelect({ name, lat: coords.lat, lng: coords.lng, category: 'other' });
       onClose();
     }, [search, onSelect, onClose]);
+
+    const chooseOnMapRow = (
+      <button
+        type="button"
+        onClick={() => setMapOpen(true)}
+        data-testid="place-choose-on-map"
+        className="flex w-full items-center justify-center gap-2 rounded-full border border-border/55 bg-[hsl(var(--surface-contrast))] px-3 py-3 text-subhead font-medium text-foreground/85 transition-colors hover:bg-[hsl(var(--surface-soft))] active:scale-[0.99]"
+      >
+        <MapIcon size={15} className="text-primary" />
+        {lang === 'zh' ? '在地图上选择' : 'Choose on map'}
+      </button>
+    );
+    const mapPicker = mapOpen ? (
+      <LocationMapPicker
+        initialCenter={mapCenter ?? coordsRef.current}
+        onCancel={() => setMapOpen(false)}
+        onConfirm={(p) => {
+          onSelect({ name: p.name, lat: p.lat, lng: p.lng, category: 'other' });
+          setMapOpen(false);
+          onClose();
+        }}
+      />
+    ) : null;
 
     const hasQuery = search.trim().length >= 2;
     const headerTitle = lang === 'zh' ? '选择地点' : 'Choose a place';
@@ -442,8 +469,9 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
             </div>
             <div className="px-4 pb-2">{searchField}</div>
             {resultsList}
-            <div className="border-t border-border/40 px-4 pt-2.5">{nearMeButton}</div>
+            <div className="flex flex-col gap-2 border-t border-border/40 px-4 pt-2.5">{nearMeButton}{chooseOnMapRow}</div>
           </div>
+          {mapPicker}
         </div>,
         document.body,
       );
@@ -460,7 +488,8 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       >
         <div className="px-3 pt-3">{searchField}</div>
         <div className="px-1 pt-1">{resultsList}</div>
-        <div className="border-t border-border/35 p-2.5">{nearMeButton}</div>
+        <div className="flex flex-col gap-2 border-t border-border/35 p-2.5">{nearMeButton}{chooseOnMapRow}</div>
+        {mapPicker}
       </div>
     );
   }
