@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, User } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { DoodleProfile } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -367,7 +368,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             {profile?.avatar_url ? (
               <StorageImage src={profile.avatar_url} alt="" className={cn(expanded || isPanel ? 'h-7 w-7' : 'h-9 w-9', 'rounded-full object-cover')} />
             ) : (
-              <User size={20} className="text-[hsl(var(--text-soft))]" />
+              <DoodleProfile size={20} className="text-[hsl(var(--text-soft))]" />
             )}
             {(expanded || isPanel) && (
               <span className="text-headline font-normal text-foreground">
