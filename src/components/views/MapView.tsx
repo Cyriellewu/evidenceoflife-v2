@@ -1534,7 +1534,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
       <section key={cg.continent} className="space-y-1.5">
         {header(cg.continent, cg.label, cg.count, 'continent')}
         {!collapsedGroups.has(cg.continent) && cg.countries.map((country) => {
-          const countryKey = `${cg.continent}/${country.code ?? 'other'}`;
+          const countryKey = `${cg.continent}/${country.key || 'other'}`;
           return (
             <div key={countryKey} className="space-y-1.5">
               {header(countryKey, country.label, country.count, 'country')}
@@ -1608,15 +1608,16 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
   const allCrumb = lang === 'zh' ? '全部' : 'All';
   const currentCountryLabel = useMemo(() => {
     if (!currentCity) return '';
-    const code = countryCodeFromName(currentCity.country) ?? countryCodeFromLatLng(currentCity.centerLat, currentCity.centerLng);
-    return code ? countryLabel(code, lang) : '';
+    const saved = currentCity.country?.trim() ?? '';
+    const code = countryCodeFromName(saved) ?? (saved ? null : countryCodeFromLatLng(currentCity.centerLat, currentCity.centerLng));
+    return code ? countryLabel(code, lang) : saved;
   }, [currentCity, lang]);
   const parentCrumb = currentCountryLabel || allCrumb;
 
   // Time span covered by the records already loaded (no extra query).
   const statsLine = useMemo(() => {
     const dates = allPlaces.flatMap((p) => [p.lastVisit, ...p.visitDetails.map((v) => v.date)]);
-    const countries = cityGroups.reduce((n, g) => n + g.countries.filter((c) => c.code !== null).length, 0);
+    const countries = cityGroups.reduce((n, g) => n + g.countries.filter((c) => c.known).length, 0);
     return formatStatsLine({ places: allPlaces.length, countries, earliest: earliestDate(dates), latest: latestDate(dates) }, lang);
   }, [allPlaces, cityGroups, lang]);
   // Most recently visited place: where the globe's fly-in lands.
