@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarView } from '@/components/views/CalendarView';
@@ -176,6 +178,32 @@ describe('CalendarView: Day and Week swipe through time, not views', () => {
     swipe(body, [120, 300], [300, 304]);
     expect(heading()).toBe(before);
     expect(selectedTab()).toBe('Week');
+  });
+  it('Day: paging sets a direction-aware data-slide on the page, even with no events', () => {
+    render(<CalendarView {...baseProps} />);
+    open('Day');
+    const body = screen.getByTestId('calendar-body');
+    expect(screen.getByTestId('calendar-page')).not.toHaveAttribute('data-slide');
+    swipe(body, [300, 300], [120, 304]);
+    expect(screen.getByTestId('calendar-page')).toHaveAttribute('data-slide', 'left');
+    swipe(body, [120, 300], [300, 304]);
+    expect(screen.getByTestId('calendar-page')).toHaveAttribute('data-slide', 'right');
+  });
+  it('Week: paging sets data-slide, and switching view clears it', () => {
+    render(<CalendarView {...baseProps} />);
+    open('Week');
+    swipe(screen.getByTestId('calendar-body'), [300, 300], [120, 304]);
+    expect(screen.getByTestId('calendar-page')).toHaveAttribute('data-slide', 'left');
+    open('Day');
+    expect(screen.getByTestId('calendar-page')).not.toHaveAttribute('data-slide');
+  });
+  it('CSS: slide only under no-preference; reduced motion falls back to a fade', () => {
+    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+    const reduce = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce) {\n  [data-slide'));
+    expect(reduce.slice(0, reduce.indexOf('\n}\n'))).toContain('cal-page-fade');
+    expect(reduce.slice(0, reduce.indexOf('\n}\n'))).not.toContain('translateX');
+    const motion = css.slice(css.indexOf('@media (prefers-reduced-motion: no-preference) {\n  [data-slide'));
+    expect(motion.slice(0, motion.indexOf('\n}\n'))).toContain('cal-page-from-right');
   });
   it('a mostly vertical drag changes nothing', () => {
     render(<CalendarView {...baseProps} />);

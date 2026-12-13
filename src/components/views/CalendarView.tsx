@@ -13,9 +13,7 @@ import {
   isSameMonth,
   isToday,
   addWeeks,
-  subWeeks,
   addDays,
-  subDays,
   startOfYear,
   endOfYear,
   eachMonthOfInterval,
@@ -113,6 +111,8 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const [showSearch, setShowSearch] = useState(false);
   /** Which way the content should slide in after the last change (cleared by the next render of the same view). */
   const [slide, setSlide] = useState<'month-next' | 'month-prev' | 'view-next' | 'view-prev' | undefined>();
+  /** Day/Week paging: which way the last swipe went and which page it landed on. */
+  const [pageSlide, setPageSlide] = useState<{ key: string; dir: 'left' | 'right' } | undefined>();
   const bodyRef = useRef<HTMLDivElement>(null);
   const switcherHidden = useHeaderHideOnScroll(viewMode);
   const monthGridRef = useRef<HTMLDivElement>(null);
@@ -390,6 +390,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   // The single switch point for Day / Week / Month / Year (switcher and swipes).
   const changeViewMode = useCallback((next: ViewMode) => {
     setSlide(`view-${viewSlideDirection(viewMode, next)}`);
+    setPageSlide(undefined);
     setViewMode(next);
   }, [viewMode]);
 
@@ -398,6 +399,17 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     setCurrentDate(prev => stepMonth(prev, dir));
   }, []);
 
+  // Day / Week paging: `left` = forward in time (new page enters from the right).
+  const pageKey = (mode: ViewMode, d: Date) => (mode === 'week' ? `w-${format(startOfWeek(d), 'yyyy-MM-dd')}` : `d-${format(d, 'yyyy-MM-dd')}`);
+  const pageTime = useCallback((dir: 'left' | 'right') => {
+    const step = dir === 'left' ? 1 : -1;
+    const next = viewMode === 'week' ? addWeeks(currentDate, step) : addDays(currentDate, step);
+    setPageSlide({ key: pageKey(viewMode, next), dir });
+    setCurrentDate(next);
+  }, [viewMode, currentDate]);
+  const pageSlideAttr = (mode: ViewMode) =>
+    pageSlide && pageSlide.key === pageKey(mode, currentDate) ? pageSlide.dir : undefined;
+
   // Sideways swipe anywhere on the calendar steps Day / Week / Month / Year.
   useSwipeGesture(bodyRef, {
     axis: 'x',
@@ -405,8 +417,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     onSwipe: (dir) => {
       // Day and Week page through time; only Month and Year swipe between views
       // (the switcher itself, and its own swipe, change the view from Day/Week).
-      if (viewMode === 'day') { setCurrentDate(prev => (dir === 'left' ? addDays(prev, 1) : subDays(prev, 1))); return; }
-      if (viewMode === 'week') { setCurrentDate(prev => (dir === 'left' ? addWeeks(prev, 1) : subWeeks(prev, 1))); return; }
+      if (viewMode === 'day' || viewMode === 'week') { pageTime(dir === 'left' ? 'left' : 'right'); return; }
       const next = stepViewMode(viewMode, dir);
       if (next !== viewMode) changeViewMode(next);
     },
@@ -453,15 +464,13 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
 
   // Navigation helpers
   const navigateBack = () => {
-    if (viewMode === 'day') setCurrentDate(prev => subDays(prev, 1));
-    else if (viewMode === 'week') setCurrentDate(prev => subWeeks(prev, 1));
+    if (viewMode === 'day' || viewMode === 'week') pageTime('right');
     else if (viewMode === 'month') goMonth('down');
     else setCurrentDate(new Date(currentYear - 1, 0, 1));
   };
 
   const navigateForward = () => {
-    if (viewMode === 'day') setCurrentDate(prev => addDays(prev, 1));
-    else if (viewMode === 'week') setCurrentDate(prev => addWeeks(prev, 1));
+    if (viewMode === 'day' || viewMode === 'week') pageTime('left');
     else if (viewMode === 'month') goMonth('up');
     else setCurrentDate(new Date(currentYear + 1, 0, 1));
   };
@@ -697,13 +706,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
 
       {/* View content. One sideways swipe handler for the whole body; the keyed
           child replays the slide-in whenever the view changes. */}
-      <div ref={bodyRef} data-testid="calendar-body" className="flex min-h-0 flex-1 flex-col">
+      <div ref={bodyRef} data-testid="calendar-body" className="flex min-h-0 flex-1 flex-col overflow-x-clip">
       <div
         key={viewMode}
         data-cal-slide={slide?.startsWith('view') ? slide : undefined}
         className="flex min-h-0 flex-1 flex-col"
       >
       {viewMode === 'day' && (
+        <div key={pageKey('day', currentDate)} data-testid="calendar-page" data-slide={pageSlideAttr('day')} className="flex min-h-0 flex-1 flex-col">
         <DayView
           date={currentDate}
           dayRecords={dayRecords}
@@ -718,9 +728,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             await addManualEvent({ title: title || (lang === 'zh' ? '新建日程' : 'New Event'), startISO, endISO });
           }}
         />
+        </div>
       )}
 
       {viewMode === 'week' && (
+        <div key={pageKey('week', currentDate)} data-testid="calendar-page" data-slide={pageSlideAttr('week')} className="flex min-h-0 flex-1 flex-col">
         <WeekView
           currentDate={currentDate}
           dayRecords={dayRecords}
@@ -740,6 +752,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             await addManualEvent({ title: title || (lang === 'zh' ? '新建日程' : 'New Event'), startISO, endISO });
           }}
         />
+        </div>
       )}
 
       {viewMode === 'month' && (

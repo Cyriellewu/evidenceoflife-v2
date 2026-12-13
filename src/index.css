@@ -1167,6 +1167,17 @@
 @keyframes cal-in-from-above { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes cal-in-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes cal-in-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-from-right { from { opacity: 0; transform: translateX(40%); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-from-left { from { opacity: 0; transform: translateX(-40%); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Day / Week paging: data-slide is the swipe direction; the new page enters from the opposite side. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-slide="left"] { animation: cal-page-from-right 200ms ease-out backwards; }
+  [data-slide="right"] { animation: cal-page-from-left 200ms ease-out backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slide="left"], [data-slide="right"] { animation: cal-page-fade 120ms ease-out backwards; }
+}
 @keyframes doodle-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
 @media (prefers-reduced-motion: no-preference) {
   .doodle-nudge { animation: doodle-nudge 1.6s ease-in-out 900ms infinite; }
