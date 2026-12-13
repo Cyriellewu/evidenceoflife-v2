@@ -816,6 +816,22 @@
     border-top-color: hsl(var(--card)) !important;
   }
 
+  /* Life map globe hover card (MapLibre popup) */
+  .life-globe-popup .maplibregl-popup-content {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border) / 0.4);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    color: hsl(var(--foreground));
+    font-family: inherit;
+    padding: 6px 10px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .life-globe-popup .maplibregl-popup-tip { border-top-color: hsl(var(--card)) !important; border-bottom-color: hsl(var(--card)) !important; }
+  .life-globe-popup-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .life-globe-popup-sub { color: hsl(var(--muted-foreground)); font-size: 13px; margin: 2px 0 0; }
+
   .neighborhood-label {
     background: hsl(var(--background) / 0.76) !important;
     border: 1px solid hsl(var(--primary) / 0.18) !important;
