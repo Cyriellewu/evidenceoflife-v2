@@ -1063,6 +1063,15 @@
   isolation: isolate;
 }
 
+/* Day route line: thin, translucent accent ink so overlapping stretches read as
+   one path instead of a pile. Unlayered so it beats Leaflet's stroke attributes. */
+.leaflet-container path.day-route-line {
+  stroke: hsl(var(--primary));
+  stroke-width: 2.5px;
+  stroke-opacity: 0.6;
+  fill: none;
+}
+
 /* Discoverability for hover-revealed actions.
    The codebase reveals secondary controls (delete, edit handles, drag grips)
    with `opacity-0 group-hover/...:opacity-100`. That hides them entirely on

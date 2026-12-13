@@ -24,7 +24,7 @@ import {
   localDayKey,
   type RoutePoint,
 } from '@/lib/routeRecorder';
-import { wobblePath } from '@/lib/doodleRoute';
+import { dayRouteLine } from '@/lib/doodleRoute';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { photoMarkerHtml, escapeHtml } from '@/lib/photoMarker';
 import { resolveMomentPhotoUrl } from '@/lib/momentPhotos';
@@ -239,11 +239,11 @@ function useRouteMap(
       return;
     }
     const latlngs = path.map(p => L.latLng(p.lat, p.lng));
-    if (latlngs.length > 1) {
-      // Hand-drawn wobble between stops. A dense GPS track is already irregular and
-      // would cost thousands of points, so it stays as recorded.
-      const drawn = path.length <= 40 ? wobblePath(path) : path;
-      L.polyline(drawn.map(p => L.latLng(p.lat, p.lng)), { color: LIFE_MAP_COLOR, weight: 4, opacity: 0.85, lineJoin: 'round', lineCap: 'round', smoothFactor: 0 }).addTo(layer);
+    // One calm line for the selected day (the sheet only ever holds one day's path).
+    // Colour and width live in CSS (.day-route-line) so the line follows the accent token.
+    const drawn = dayRouteLine(path);
+    if (drawn.length > 1) {
+      L.polyline(drawn.map(p => L.latLng(p.lat, p.lng)), { className: 'day-route-line', lineJoin: 'round', lineCap: 'round', smoothFactor: 0, interactive: false }).addTo(layer);
     }
     if (stops.length === 0) {
       // Recorded track only: mark where the day started and where it ends.

@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { CityLandmark, CityMonogram } from '@/components/CityLandmark';
+import { CityLandmark, CityMonogram, CITY_STAMP_CLASS } from '@/components/CityLandmark';
 import { photoMarkerHtml } from '@/lib/photoMarker';
 
 describe('photo marker', () => {
@@ -25,6 +25,10 @@ describe('city stamps', () => {
     expect(svg!.querySelector('filter feDisplacementMap')).toBeTruthy();
     expect(svg!.querySelector('g[filter]')).toBeTruthy();
     expect(svg!.querySelector('path[stroke-linecap="round"][fill="none"]')).toBeTruthy();
+  });
+  it('are small: 32px, not the old 40px, for both landmark and monogram tiles', () => {
+    expect(CITY_STAMP_CLASS).toContain('h-8 w-8');
+    expect(CITY_STAMP_CLASS).not.toMatch(/h-10|w-10/);
   });
   it('monogram gets a dashed hand-drawn outline', () => {
     const { getByTestId } = render(<CityMonogram name="Portland" />);
