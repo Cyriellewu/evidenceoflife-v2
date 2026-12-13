@@ -211,13 +211,20 @@ interface DoodleNodeProps extends Omit<DoodleProps, 'color'> {
   color?: string;
   /** An unfilled, dashed ring, for something planned rather than done. */
   hollow?: boolean;
+  /** Position in a run of nodes; with `animate`, later nodes draw a beat later (60ms apiece, capped at 6). */
+  staggerIndex?: number;
+}
+
+/** Draw delay for the nth node in a run: 60ms per step, no further delay after the 6th. */
+export function nodeStaggerDelayMs(index: number): number {
+  return Math.min(Math.max(Math.floor(index), 0), 6) * 60;
 }
 
 /**
  * A small hand-inked dot that marks one entry on a DoodleWavyLine. Inline, 10px;
  * the fill is solid so the line behind it never shows through.
  */
-export function DoodleNode({ variant = 0, animate = false, className, strokeWidth = 1.6, color = 'hsl(var(--muted-foreground))', hollow = false }: DoodleNodeProps) {
+export function DoodleNode({ variant = 0, animate = false, className, strokeWidth = 1.6, color = 'hsl(var(--muted-foreground))', hollow = false, staggerIndex }: DoodleNodeProps) {
   return (
     <svg
       aria-hidden
@@ -236,7 +243,7 @@ export function DoodleNode({ variant = 0, animate = false, className, strokeWidt
         vectorEffect="non-scaling-stroke"
         pathLength={hollow ? undefined : 1}
         className={cn(animate && !hollow && 'doodle-draw')}
-        style={hollow ? undefined : { strokeDasharray: 1, strokeDashoffset: 0 }}
+        style={hollow ? undefined : { strokeDasharray: 1, strokeDashoffset: 0, ...(animate && staggerIndex !== undefined ? { animationDelay: `${nodeStaggerDelayMs(staggerIndex)}ms` } : null) }}
       />
     </svg>
   );
@@ -324,6 +331,7 @@ export function DoodleCheckbox({ checked, size = 18, variant = 0, className }: D
       data-checked={checked ? 'true' : 'false'}
       className={cn(
         'relative inline-flex shrink-0 rounded-[28%] border-[1.5px] transition-colors',
+        checked && justChecked && 'doodle-pop',
         checked ? 'border-muted-foreground/30' : 'border-muted-foreground/45',
         className,
       )}
@@ -375,7 +383,10 @@ export function DoodleStrikeText({ done, variant = 0, children, className }: Doo
   const justDone = useJustTurnedOn(done);
   if (!done) return <>{children}</>;
   return (
-    <span data-testid="doodle-strike-text" className={cn('relative inline-block max-w-full truncate align-top', className)}>
+    <span
+      data-testid="doodle-strike-text"
+      className={cn('relative inline-block max-w-full truncate align-top opacity-[0.72]', justDone && 'doodle-settle', className)}
+    >
       {children}
       <DoodleStrike variant={variant} animate={justDone} />
     </span>

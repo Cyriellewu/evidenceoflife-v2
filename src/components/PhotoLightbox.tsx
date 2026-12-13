@@ -59,13 +59,13 @@ export function PhotoLightbox({
         aria-label={closeLabel}
         className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <DoodleX className="h-4 w-4" />
+        <DoodleX animate className="doodle-x-in h-4 w-4" />
       </button>
       <StorageImage
         data-lightbox-keep
         src={current}
         alt=""
-        className="max-h-[78vh] max-w-[92vw] rounded-xl object-contain"
+        className="doodle-lightbox-photo max-h-[78vh] max-w-[92vw] rounded-xl object-contain"
       />
       {photos.length > 1 && (
         <div data-lightbox-keep className="flex max-w-full gap-2 overflow-x-auto rounded-full bg-background/75 px-2 py-2 shadow-sm">
