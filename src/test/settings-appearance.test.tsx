@@ -63,17 +63,16 @@ beforeEach(() => {
 afterEach(() => { root.className = ''; root.removeAttribute('style'); });
 
 describe('Settings header', () => {
-  it('has a chevron Back button, the title, and no Profile crumb', () => {
+  it('has a chevron Back button and the title', () => {
     const { onBack } = renderSettings();
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.queryByText('Profile')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalled();
   });
 });
 
 describe('theme choice', () => {
-  it('Light removes .dark, sets .light and color-scheme, and persists once applied', () => {
+  it('Light removes .dark, sets .light and color-scheme, and persists immediately', () => {
     osDark = true;
     localStorage.setItem('app-theme', 'dark');
     renderSettings();
@@ -82,7 +81,6 @@ describe('theme choice', () => {
     expect(root.classList.contains('dark')).toBe(false);
     expect(root.classList.contains('light')).toBe(true);
     expect(root.style.colorScheme).toBe('light');
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(localStorage.getItem('app-theme')).toBe('light');
     expect(root.classList.contains('dark')).toBe(false);
   });
@@ -107,52 +105,53 @@ describe('theme choice', () => {
   });
 });
 
-describe('Apply bar', () => {
-  it('appears only when dirty; Apply persists and confirms; Cancel reverts', () => {
+describe('no Apply bar', () => {
+  it('has no Apply/Cancel buttons; Dark persists on tap', () => {
     renderSettings();
-    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
-
     pick(/^Dark$/);
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument();
-    expect(localStorage.getItem('app-theme')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
-    expect(root.classList.contains('dark')).toBe(false);
-    expect(localStorage.getItem('app-theme')).toBeNull();
-
-    pick(/^Dark$/);
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
     expect(localStorage.getItem('app-theme')).toBe('dark');
-    expect(screen.getByText('Saved')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
   });
 
-  it('reverts an unapplied preview when Settings unmounts', () => {
+  it('keeps the choice when Settings unmounts', () => {
     const { leaveSettings } = renderSettings();
     pick(/^Dark$/);
-    expect(root.classList.contains('dark')).toBe(true);
     leaveSettings();
-    expect(root.classList.contains('dark')).toBe(false);
+    expect(root.classList.contains('dark')).toBe(true);
+  });
+});
+
+describe('group order', () => {
+  it('lists Profile, Appearance, Sleep, Connections, Account & data', () => {
+    renderSettings();
+    const heads = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+    expect(heads).toEqual(['Profile', 'Appearance', 'Sleep', 'Connections', 'Account & data']);
+    expect(screen.queryByText('Day rhythm')).toBeNull();
+    expect(screen.queryByText('General')).toBeNull();
+  });
+
+  it('has no Today only / Every day buttons', () => {
+    renderSettings();
+    expect(screen.queryByText('Today only')).toBeNull();
+    expect(screen.queryByText('Every day')).toBeNull();
   });
 });
 
 describe('custom accent', () => {
-  it('writes --primary and a contrasting --primary-foreground, committed on Apply', () => {
+  it('writes --primary and a contrasting --primary-foreground, persisted immediately', () => {
     renderSettings();
     const input = screen.getByLabelText('Custom accent color');
     fireEvent.change(input, { target: { value: '#ffeb3b' } });
     expect(root.style.getPropertyValue('--primary')).toBe('54 100% 62%');
     expect(root.style.getPropertyValue('--ring')).toBe('54 100% 62%');
     expect(root.style.getPropertyValue('--primary-foreground')).toBe('0 0% 0%');
-    expect(localStorage.getItem('app-accent')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(localStorage.getItem('app-accent')).toBe('custom:#ffeb3b');
 
     fireEvent.change(input, { target: { value: '#1a237e' } });
     expect(root.style.getPropertyValue('--primary-foreground')).toBe('0 0% 100%');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(root.style.getPropertyValue('--primary')).toBe('54 100% 62%');
+    expect(localStorage.getItem('app-accent')).toBe('custom:#1a237e');
   });
 
   it('shows the eyedropper only where window.EyeDropper exists', () => {

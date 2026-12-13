@@ -1,5 +1,5 @@
 import { ChangeEvent, ReactNode, useEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, Download, LogOut, Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
+import { Camera, ChevronLeft, Download, LogOut, Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -7,7 +7,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme, ThemeMode } from '@/hooks/useTheme';
-import { useAccentColor, AccentChoice, sameAccent } from '@/hooks/useAccentColor';
+import { useAccentColor } from '@/hooks/useAccentColor';
 import { AccentPicker } from '@/components/profile/AccentPicker';
 import { CircularTimeRing } from '@/components/CircularTimeRing';
 import { GoogleCalendarButton } from '@/components/GoogleCalendarButton';
@@ -16,6 +16,7 @@ import { PasswordSetting } from '@/components/PasswordSetting';
 import { StorageImage } from '@/components/StorageImage';
 import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { buildEvidenceExport, serializeEvidenceExport, evidenceExportFilename } from '@/lib/exportEvidence';
+import { fmt12 } from '@/lib/clock12';
 import { Moment } from '@/types';
 
 /* iOS-style grouped list: a small heading above a rounded card of rows. */
@@ -64,8 +65,8 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   const { profile, updateProfile, uploadHomepageImage } = useProfile();
   const { lang, setLang } = useLanguage();
   const { user, isDemo, signOut } = useAuth();
-  const { mode, setMode, previewMode } = useTheme();
-  const { saved: savedAccent, setAccent, previewAccent, options: accentOptions } = useAccentColor();
+  const { mode, setMode } = useTheme();
+  const { saved: savedAccent, setAccent, options: accentOptions } = useAccentColor();
   const navigate = useNavigate();
   const zh = lang === 'zh';
 
@@ -76,46 +77,16 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   const [bedtimeMinute, setBedtimeMinute] = useState(profile?.bedtime_minute ?? 30);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
-  // Appearance is a draft: changes preview live and are committed by Apply.
-  const [draftMode, setDraftMode] = useState<ThemeMode>(mode);
-  const [draftAccent, setDraftAccent] = useState<AccentChoice>(savedAccent);
-  const [justSaved, setJustSaved] = useState(false);
-  const dirty = draftMode !== mode || !sameAccent(draftAccent, savedAccent);
-
-  const chooseMode = (m: ThemeMode) => { setDraftMode(m); setJustSaved(false); previewMode(m); };
-  const chooseAccent = (c: AccentChoice) => { setDraftAccent(c); setJustSaved(false); previewAccent(c); };
-  const applyAppearance = () => {
-    setMode(draftMode);
-    setAccent(draftAccent);
-    previewMode(null);
-    previewAccent(null);
-    setJustSaved(true);
-  };
-  const cancelAppearance = () => {
-    setDraftMode(mode);
-    setDraftAccent(savedAccent);
-    previewMode(null);
-    previewAccent(null);
-  };
-
-  // Leaving Settings with unsaved changes reverts the preview.
-  useEffect(() => () => { previewMode(null); previewAccent(null); }, [previewMode, previewAccent]);
-  useEffect(() => {
-    if (!justSaved) return;
-    const t = window.setTimeout(() => setJustSaved(false), 2200);
-    return () => window.clearTimeout(t);
-  }, [justSaved]);
-
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!profile) return;
     setName(profile.display_name || '');
-    setWakeHour(profile.wake_hour);
-    setWakeMinute(profile.wake_minute);
-    setBedtimeHour(profile.bedtime_hour);
-    setBedtimeMinute(profile.bedtime_minute);
+    setRhythm({
+      wakeHour: profile.wake_hour, wakeMinute: profile.wake_minute,
+      bedtimeHour: profile.bedtime_hour, bedtimeMinute: profile.bedtime_minute,
+    });
   }, [profile]);
 
   const saveName = async () => {
@@ -142,19 +113,19 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
     setBusy(false);
   };
 
-  const saveRhythm = async (todayOnly: boolean) => {
-    if (todayOnly) {
-      const now = new Date();
-      const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      localStorage.setItem(`day-time-override-${dateKey}`, JSON.stringify({
-        wake_hour: wakeHour, wake_minute: wakeMinute, bedtime_hour: bedtimeHour, bedtime_minute: bedtimeMinute,
-      }));
-      window.dispatchEvent(new CustomEvent('day-time-override-updated'));
-      toast.success(zh ? '只改了今天' : 'Applied only to today');
-      return;
-    }
-    await updateProfile({ wake_hour: wakeHour, wake_minute: wakeMinute, bedtime_hour: bedtimeHour, bedtime_minute: bedtimeMinute });
-    toast.success(zh ? '以后每天都按这个' : 'Applied to every day');
+  // The ring commits once per drag; read the latest values from a ref so the
+  // save never sees a stale render.
+  const rhythmRef = useRef({ wakeHour, wakeMinute, bedtimeHour, bedtimeMinute });
+  const setRhythm = (patch: Partial<typeof rhythmRef.current>) => {
+    rhythmRef.current = { ...rhythmRef.current, ...patch };
+    setWakeHour(rhythmRef.current.wakeHour);
+    setWakeMinute(rhythmRef.current.wakeMinute);
+    setBedtimeHour(rhythmRef.current.bedtimeHour);
+    setBedtimeMinute(rhythmRef.current.bedtimeMinute);
+  };
+  const commitRhythm = () => {
+    const r = rhythmRef.current;
+    void updateProfile({ wake_hour: r.wakeHour, wake_minute: r.wakeMinute, bedtime_hour: r.bedtimeHour, bedtime_minute: r.bedtimeMinute });
   };
 
   const exportEvidence = () => {
@@ -204,7 +175,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
           <h1 className="text-title1 text-foreground">{zh ? '设置' : 'Settings'}</h1>
         </header>
 
-        <Group>
+        <Group title={zh ? '个人资料' : 'Profile'}>
           <div className="flex items-center gap-3.5 px-4 py-3.5">
             <button
               type="button"
@@ -236,17 +207,6 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
               {user?.email && !isDemo && <p className="truncate text-footnote text-muted-foreground">{user.email}</p>}
             </div>
           </div>
-          {!isDemo && user && <PasswordSetting lang={lang} email={user.email} variant="row" />}
-        </Group>
-
-        <Group title={zh ? '外观' : 'Appearance'}>
-          <Row label={zh ? '主题' : 'Theme'}>
-            <Segmented ariaLabel={zh ? '主题' : 'Theme'} value={draftMode} options={themeOptions} onChange={chooseMode} />
-          </Row>
-          <div className="px-4 py-3">
-            <p className="mb-2.5 text-subhead text-foreground">{zh ? '强调色' : 'Accent color'}</p>
-            <AccentPicker value={draftAccent} options={accentOptions} onChange={chooseAccent} zh={zh} />
-          </div>
           <Row label={zh ? '封面图' : 'Cover image'}>
             <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={e => upload(e, 'homepage_image_url', setUploadingCover)} />
             {profile?.homepage_image_url && (
@@ -270,30 +230,14 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
           </Row>
         </Group>
 
-        <Group
-          title={zh ? '作息' : 'Day rhythm'}
-          footer={zh ? '计划页的时间轴从起床画到睡觉。' : 'The Plan timeline runs from wake-up to bedtime.'}
-        >
-          <div className="px-4 py-4">
-            <CircularTimeRing
-              wakeHour={wakeHour} wakeMinute={wakeMinute}
-              bedtimeHour={bedtimeHour} bedtimeMinute={bedtimeMinute}
-              lang={lang}
-              onWakeChange={(h, m) => { setWakeHour(h); setWakeMinute(m); }}
-              onBedtimeChange={(h, m) => { setBedtimeHour(h); setBedtimeMinute(m); }}
-            />
-            <div className="mt-4 flex gap-2">
-              <button type="button" onClick={() => saveRhythm(true)} className="h-10 flex-1 rounded-full bg-secondary/70 text-subhead font-medium text-foreground">
-                {zh ? '只改今天' : 'Today only'}
-              </button>
-              <button type="button" onClick={() => saveRhythm(false)} className="h-10 flex-1 rounded-full bg-primary text-subhead font-medium text-primary-foreground">
-                {zh ? '每天都用' : 'Every day'}
-              </button>
-            </div>
+        <Group title={zh ? '外观' : 'Appearance'}>
+          <Row label={zh ? '主题' : 'Theme'}>
+            <Segmented ariaLabel={zh ? '主题' : 'Theme'} value={mode} options={themeOptions} onChange={setMode} />
+          </Row>
+          <div className="px-4 py-3">
+            <p className="mb-2.5 text-subhead text-foreground">{zh ? '强调色' : 'Accent color'}</p>
+            <AccentPicker value={savedAccent} options={accentOptions} onChange={setAccent} zh={zh} />
           </div>
-        </Group>
-
-        <Group title={zh ? '通用' : 'General'}>
           <Row label={zh ? '语言' : 'Language'}>
             <Segmented
               ariaLabel={zh ? '语言' : 'Language'}
@@ -302,53 +246,52 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
               onChange={v => setLang(v)}
             />
           </Row>
-          <Row label="Google Calendar">
-            <GoogleCalendarButton />
+        </Group>
+
+        <Group
+          title={zh ? '作息' : 'Sleep'}
+          footer={zh ? '计划页的时间轴从起床画到睡觉。' : 'The Plan timeline runs from wake-up to bedtime.'}
+        >
+          <Row label={zh ? '起床' : 'Wake up'}>
+            <span className="text-subhead tabular-nums text-muted-foreground">{fmt12(wakeHour, wakeMinute)}</span>
           </Row>
+          <Row label={zh ? '睡觉' : 'Bedtime'}>
+            <span className="text-subhead tabular-nums text-muted-foreground">{fmt12(bedtimeHour, bedtimeMinute)}</span>
+          </Row>
+          <div className="px-4 py-4">
+            <CircularTimeRing
+              wakeHour={wakeHour} wakeMinute={wakeMinute}
+              bedtimeHour={bedtimeHour} bedtimeMinute={bedtimeMinute}
+              lang={lang}
+              onWakeChange={(h, m) => setRhythm({ wakeHour: h, wakeMinute: m })}
+              onBedtimeChange={(h, m) => setRhythm({ bedtimeHour: h, bedtimeMinute: m })}
+              onCommit={commitRhythm}
+            />
+          </div>
+        </Group>
+
+        <Group title={zh ? '连接' : 'Connections'}>
+          <GoogleCalendarButton />
           <RouteRecordingToggle />
         </Group>
 
         <Group
-          title={zh ? '数据' : 'Data'}
+          title={zh ? '账号与数据' : 'Account & data'}
           footer={zh ? '你的记录默认私密。导出是一份 JSON，随时可以带走。' : 'Your records are private. The export is one JSON file you can keep.'}
         >
+          {!isDemo && user && <PasswordSetting lang={lang} email={user.email} variant="row" />}
           <button type="button" onClick={exportEvidence} className="flex min-h-[48px] w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-secondary/40">
             <Download size={17} className="text-muted-foreground" />
             <span className="flex-1 text-subhead text-foreground">{zh ? '导出全部记录' : 'Export all records'}</span>
           </button>
-        </Group>
-
-        {!isDemo && user && (
-          <Group>
-            <button type="button" onClick={() => void logOut()} className="flex min-h-[48px] w-full items-center justify-center gap-2 px-4 py-2.5 text-subhead text-destructive hover:bg-secondary/40">
-              <LogOut size={16} />
+          {!isDemo && user && (
+            <button type="button" onClick={() => void logOut()} className="flex min-h-[48px] w-full items-center gap-3 px-4 py-2.5 text-left text-subhead text-destructive hover:bg-secondary/40">
+              <LogOut size={17} />
               {zh ? '退出登录' : 'Log out'}
             </button>
-          </Group>
-        )}
+          )}
+        </Group>
       </div>
-
-      {(dirty || justSaved) && (
-        <div className="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-[620px]" role="region" aria-label={zh ? '外观更改' : 'Appearance changes'}>
-          <div className="glass-thick flex items-center gap-2 rounded-full p-2 pl-4">
-            {dirty ? (
-              <>
-                <span className="flex-1 text-footnote text-muted-foreground">{zh ? '有未保存的更改' : 'Unsaved changes'}</span>
-                <button type="button" onClick={cancelAppearance} className="h-10 rounded-full bg-secondary/70 px-4 text-subhead font-medium text-foreground">
-                  {zh ? '取消' : 'Cancel'}
-                </button>
-                <button type="button" onClick={applyAppearance} className="h-10 rounded-full bg-primary px-5 text-subhead font-medium text-primary-foreground">
-                  {zh ? '应用' : 'Apply'}
-                </button>
-              </>
-            ) : (
-              <span role="status" className="flex flex-1 items-center justify-center gap-1.5 py-2 text-subhead text-foreground">
-                <Check size={16} /> {zh ? '已保存' : 'Saved'}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

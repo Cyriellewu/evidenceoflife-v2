@@ -383,7 +383,7 @@ export function DoodleStrikeText({ done, variant = 0, children, className }: Doo
 }
 
 // Closed, slightly lopsided marker blobs for calendar days. viewBox 40x40.
-const BLOB_PATHS = [
+export const BLOB_PATHS = [
   'M20 4 C29 3 37 10 36 20 C35 30 28 37 19 36 C10 35 4 28 4 19 C4 10 11 5 20 4 Z',
   'M22 3 C31 5 37 13 35 22 C33 31 26 38 17 36 C8 34 3 26 5 17 C7 8 14 2 22 3 Z',
   'M18 4 C27 2 36 9 37 19 C38 29 30 36 21 37 C11 38 3 30 4 21 C5 11 10 5 18 4 Z',

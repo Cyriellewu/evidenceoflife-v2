@@ -227,7 +227,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [selectedDate, setSelectedDate] = useState<Date>(() => (landingDemoMode ? demoFixedDate : new Date()));
   const [autoFollowToday, setAutoFollowToday] = useState(() => !landingDemoMode);
   const [timerTick, setTimerTick] = useState(0);
-  const [timeOverrideTick, setTimeOverrideTick] = useState(0);
 
   // Global focus overlay state
   const [globalFocusId, setGlobalFocusId] = useState<string | null>(null);
@@ -309,12 +308,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const embedTourEnabled = isEmbeddedDemo && searchParams.get('tour') === '1';
 
   useEffect(() => {
-    const onOverrideUpdated = () => setTimeOverrideTick(v => v + 1);
     const onNavigateToDues = () => setActiveSheet('dues');
-    window.addEventListener('day-time-override-updated', onOverrideUpdated);
     window.addEventListener('navigate-to-dues', onNavigateToDues);
     return () => {
-      window.removeEventListener('day-time-override-updated', onOverrideUpdated);
       window.removeEventListener('navigate-to-dues', onNavigateToDues);
     };
   }, []);
@@ -362,16 +358,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setSelectedDate(date);
     setAutoFollowToday(isSameDay(date, new Date()));
   }, []);
-
-  const dayTimeOverride = useMemo(() => {
-    if (publicDemo) return null;
-    try {
-      const raw = localStorage.getItem(`day-time-override-${selectedDateStr}`);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }, [selectedDateStr, timeOverrideTick, publicDemo]);
 
   // Enhanced stats including todos
   const profileStats = useMemo(() => {
@@ -705,10 +691,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               importedEvents={dateImportedEvents}
               onUpdateTodo={updateTodo}
               onUpdateImportedEvent={updateImportedEvent}
-              wakeHour={dayTimeOverride?.wake_hour ?? profile?.wake_hour ?? 8}
-              wakeMinute={dayTimeOverride?.wake_minute ?? profile?.wake_minute ?? 0}
-              bedtimeHour={dayTimeOverride?.bedtime_hour ?? profile?.bedtime_hour ?? 23}
-              bedtimeMinute={dayTimeOverride?.bedtime_minute ?? profile?.bedtime_minute ?? 30}
+              wakeHour={profile?.wake_hour ?? 8}
+              wakeMinute={profile?.wake_minute ?? 0}
+              bedtimeHour={profile?.bedtime_hour ?? 23}
+              bedtimeMinute={profile?.bedtime_minute ?? 30}
               homepageImageUrl={profile?.homepage_image_url ?? undefined}
               onOpenVoiceSheet={openVoiceSheet}
               voiceSheetOpen={voiceSheetOpen}

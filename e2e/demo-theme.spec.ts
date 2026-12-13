@@ -44,13 +44,12 @@ async function goPlan(page: Page) {
 }
 
 for (const [choice, dark] of [['Light', false], ['Dark', true]] as const) {
-  test(`${choice} applies to body, a Plan task and survives reload (OS prefers dark)`, async ({ page }) => {
+  test(`${choice} persists on tap, applies to body, a Plan task and survives reload (OS prefers dark)`, async ({ page }) => {
     await openDemo(page);
     await openSettings(page);
     await page.getByRole('tab', { name: choice, exact: true }).click();
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/settings-${choice.toLowerCase()}-dirty.png` });
-    await page.getByRole('button', { name: 'Apply' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/settings-${choice.toLowerCase()}-chosen.png` });
+    await expect(page.getByRole('button', { name: 'Apply' })).toHaveCount(0);
 
     await page.reload();
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
