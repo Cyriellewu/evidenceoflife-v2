@@ -110,7 +110,7 @@ describe('MobileNavChrome drawer branding and tree', () => {
     expect(logo.className).not.toContain('h-12');
   });
 
-  it('draws child branches as hand-inked svg curves, not CSS borders', async () => {
+  it('draws each child a short thin elbow, not a long branch', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const connectors = screen.getAllByTestId('drawer-connector');
@@ -118,9 +118,13 @@ describe('MobileNavChrome drawer branding and tree', () => {
     for (const c of connectors) {
       expect(c.tagName.toLowerCase()).toBe('svg');
       expect(c.getAttribute('stroke')).toBe('currentColor');
-      expect(c.querySelector('path')!.getAttribute('d')).toMatch(/C/);
-      expect(c.getAttribute('class')!).toContain('text-muted-foreground/30');
-      expect(c.getAttribute('class')!).not.toMatch(/border-[bl]-2/);
+      expect(c.getAttribute('stroke-width')).toBe('1.5');
+      expect(c.getAttribute('preserveAspectRatio')).toBeNull();
+      const cls = c.getAttribute('class')!;
+      expect(cls).toContain('h-[18px]');
+      expect(cls).toContain('w-[14px]');
+      expect(cls).not.toMatch(/h-\[calc\(50%\+/);
+      expect(c.querySelector('path')!.getAttribute('d')).toBe('M1.5 0 V11 Q1.5 16.5 7 16.5 H13');
     }
   });
 });
