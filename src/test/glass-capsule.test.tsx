@@ -7,8 +7,9 @@ import { TodaySwitcherDock } from '@/components/TodaySwitcherDock';
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 
 const css = readFileSync('src/index.css', 'utf8');
+const escapeRe = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const rule = (sel: string) => {
-  const m = css.match(new RegExp(`^${sel.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`, 'm'));
+  const m = css.match(new RegExp(`^${escapeRe(sel)}\\s*\\{([^}]*)\\}`, 'm'));
   return m?.[1] ?? '';
 };
 
@@ -26,7 +27,7 @@ describe('glass capsule utility (index.css)', () => {
       expect(body).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     });
     it(`${cls} falls back without blur for reduced transparency`, () => {
-      expect(css).toMatch(new RegExp(`prefers-reduced-transparency: reduce\\)\\s*\\{[^@]*\\${cls}\\s*\\{[^}]*backdrop-filter:\\s*none`));
+      expect(css).toMatch(new RegExp(`prefers-reduced-transparency: reduce\\)\\s*\\{[^@]*${escapeRe(cls)}\\s*\\{[^}]*backdrop-filter:\\s*none`));
     });
   }
   it('the dock offset is derived from the safe-area inset and never below 0.25rem', () => {
