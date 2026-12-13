@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { DEADLINE_TONES, describeDeadline, pickDeadlineIcon } from '@/lib/deadlineDisplay';
 import type { DueWithStats } from '@/hooks/useDues';
 import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
@@ -37,7 +38,7 @@ export function DeadlineRow({
         className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span aria-hidden className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[19px]', DEADLINE_TONES[tone], completed && 'opacity-50')}>
-          {emoji}
+          <DoodleEmoji emoji={emoji} />
         </span>
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate font-serif text-subhead font-semibold', completed ? 'text-muted-foreground' : 'text-foreground')}><DoodleStrikeText done={!!completed} variant={due.id.charCodeAt(0) || 0}>{due.title}</DoodleStrikeText></span>
