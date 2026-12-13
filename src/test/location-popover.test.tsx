@@ -113,15 +113,17 @@ describe('LocationPopover typed-name safety', () => {
     expect(addr.textContent).toBe('Current address: 12 Main St');
   });
 
-  it('never saves a placeholder name: a nameless result asks for a typed name', async () => {
+  it('never saves a placeholder name: a nameless result is saved under its coordinates', async () => {
     nearbyRecommendations.mockResolvedValue([{ name: 'Current location', lat: home.lat, lng: home.lng, category: 'other' }]);
     sessionStorage.clear();
     writeCachedGeoCoords(home);
     const onSelect = vi.fn();
     render(<LocationPopover presentation="sheet" onSelect={onSelect} onClose={vi.fn()} />);
     fireEvent.click(await screen.findByText('Current location'));
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    const saved = onSelect.mock.calls[0][0];
+    expect(saved.name).not.toMatch(/current location/i);
+    expect(saved.name).toBeTruthy();
   });
 
   it('uses the city when the result has no real name', async () => {

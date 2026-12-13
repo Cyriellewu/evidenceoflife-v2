@@ -48,6 +48,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { LocationPopover } from '@/components/LocationPopover';
 import { displayPlaceName, isPlaceholderPlaceName } from '@/lib/geoPlaceName';
 import { reversePlace } from '@/lib/geoClient';
+import { detectedPlaceName } from '@/lib/capturePlace';
 import { classifyGeoError, getGeoPosition } from '@/lib/geolocation';
 import { writeCachedGeoCoords } from '@/lib/geoCoords';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
@@ -1853,18 +1854,18 @@ export function PlanView({
         const { lat, lng } = await getGeoPosition({ force: false, allowCache: true });
         if (cancelled) return;
         writeCachedGeoCoords({ lat, lng });
+        let place: Awaited<ReturnType<typeof reversePlace>> | null = null;
         try {
-          const place = await reversePlace({ lat, lng, lang });
-          if (cancelled) return;
-          // No real name: leave the place empty rather than attach a placeholder.
-          const name = isPlaceholderPlaceName(place.name) ? '' : (place.name || '').trim();
-          if (!name) return;
-          const category = (place.category || 'other') as 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
-          setCaptureLocation((prev) => prev ?? { name, lat: place.lat, lng: place.lng, category });
-          setCaptureLocationAutoFilled(true);
+          place = await reversePlace({ lat, lng, lang });
         } catch {
-          // Reverse lookup failed: leave the place empty.
+          place = null;
         }
+        if (cancelled) return;
+        // Real name, else city, else coordinates: never a placeholder, never nothing.
+        const name = detectedPlaceName({ lat, lng }, place);
+        const category = (place?.category || 'other') as 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
+        setCaptureLocation((prev) => prev ?? { name, lat: place?.lat ?? lat, lng: place?.lng ?? lng, category });
+        setCaptureLocationAutoFilled(true);
       } catch (err) {
         if (classifyGeoError(err) === 'permission') {
           try { sessionStorage.setItem('capture-geo-denied', '1'); } catch { /* private mode */ }
