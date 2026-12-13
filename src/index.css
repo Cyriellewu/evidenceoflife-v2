@@ -1184,6 +1184,9 @@
   .doodle-draw { animation: doodle-draw 650ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
   .doodle-wipe { animation: doodle-wipe 650ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
   .doodle-wipe-y { animation: doodle-wipe-y 900ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
+  /* Completing a task: the tick draws first (300ms), then the strike (400ms). */
+  .doodle-draw.doodle-tick { animation-duration: 300ms; animation-delay: 0ms; }
+  .doodle-wipe.doodle-strike-in { animation-duration: 400ms; animation-delay: 300ms; }
 }
 
 

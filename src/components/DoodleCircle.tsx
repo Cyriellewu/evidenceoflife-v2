@@ -37,6 +37,25 @@ const X_PATHS = [
 
 const PRIMARY = 'hsl(var(--primary))';
 
+/** Completing a task: the tick draws first, then the strike draws across the title. */
+export const DOODLE_TICK_MS = 300;
+export const DOODLE_STRIKE_MS = 400;
+
+/**
+ * True from the moment `value` flips on while mounted until it flips off again,
+ * never for something that mounts already on. Drives "draw it" only when the
+ * user just did it, not for rows that load done.
+ */
+export function useJustTurnedOn(value: boolean): boolean {
+  const prev = useRef(value);
+  const justOn = useRef(false);
+  if (prev.current !== value) {
+    justOn.current = value;
+    prev.current = value;
+  }
+  return justOn.current;
+}
+
 function pick<T>(list: readonly T[], variant: number): T {
   return list[((variant % list.length) + list.length) % list.length];
 }
@@ -55,10 +74,12 @@ interface DoodlePathProps {
    * and the parent <svg> wipes in with `.doodle-wipe` instead.
    */
   stretch?: boolean;
+  /** Extra class on the animated path, e.g. the completion timing. */
+  drawClass?: string;
 }
 
 /** The shared marker stroke: pathLength 1 so one dash animation fits any shape. */
-function DoodlePath({ d, color, strokeWidth, animate, opacity, linejoin, stretch }: DoodlePathProps) {
+function DoodlePath({ d, color, strokeWidth, animate, opacity, linejoin, stretch, drawClass }: DoodlePathProps) {
   return (
     <path
       d={d}
@@ -69,7 +90,7 @@ function DoodlePath({ d, color, strokeWidth, animate, opacity, linejoin, stretch
       strokeLinejoin={linejoin ? 'round' : undefined}
       vectorEffect="non-scaling-stroke"
       opacity={opacity}
-      className={cn(animate && !stretch && 'doodle-draw')}
+      className={cn(animate && !stretch && 'doodle-draw', animate && !stretch && drawClass)}
       style={stretch ? undefined : { strokeDasharray: 1, strokeDashoffset: 0 }}
     />
   );
@@ -84,6 +105,8 @@ interface DoodleProps {
   strokeWidth?: number;
   /** Any CSS colour. Defaults to the primary token (currentColor for the strike). */
   color?: string;
+  /** Task-completion timing: the tick draws in 300ms, the strike follows for 400ms. */
+  completion?: boolean;
 }
 
 /**
@@ -133,7 +156,7 @@ export function DoodleX({ animate = false, className, strokeWidth = 2, color = '
 }
 
 /** A hand-ticked check mark. Inline (not absolute), sized like an icon. */
-export function DoodleCheck({ variant = 0, animate = true, className, strokeWidth = 2, color = PRIMARY }: DoodleProps) {
+export function DoodleCheck({ variant = 0, animate = true, className, strokeWidth = 2, color = PRIMARY, completion = false }: DoodleProps) {
   return (
     <svg
       aria-hidden
@@ -142,13 +165,13 @@ export function DoodleCheck({ variant = 0, animate = true, className, strokeWidt
       fill="none"
       className={cn('pointer-events-none h-3.5 w-3.5 shrink-0 overflow-visible', className)}
     >
-      <DoodlePath d={pick(CHECK_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} linejoin />
+      <DoodlePath d={pick(CHECK_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} linejoin drawClass={completion ? 'doodle-tick' : undefined} />
     </svg>
   );
 }
 
 /** A wobbly line struck through text. Put it in a `relative` box over the text. */
-export function DoodleStrike({ variant = 0, animate = true, className, strokeWidth = 2, color = 'currentColor' }: DoodleProps) {
+export function DoodleStrike({ variant = 0, animate = true, className, strokeWidth = 2, color = 'currentColor', completion = true }: DoodleProps) {
   return (
     <svg
       aria-hidden
@@ -156,7 +179,7 @@ export function DoodleStrike({ variant = 0, animate = true, className, strokeWid
       viewBox="0 0 100 8"
       fill="none"
       preserveAspectRatio="none"
-      className={cn('pointer-events-none absolute inset-x-0 top-[55%] h-1.5 w-full -translate-y-1/2 overflow-visible', animate && 'doodle-wipe', className)}
+      className={cn('pointer-events-none absolute inset-x-0 top-[55%] h-1.5 w-full -translate-y-1/2 overflow-visible', animate && 'doodle-wipe', animate && completion && 'doodle-strike-in', className)}
     >
       <DoodlePath d={pick(STRIKE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} stretch />
     </svg>
@@ -293,12 +316,7 @@ interface DoodleCheckboxProps {
  * Decorative: the surrounding button carries the label and state.
  */
 export function DoodleCheckbox({ checked, size = 18, variant = 0, className }: DoodleCheckboxProps) {
-  const prev = useRef(checked);
-  const justChecked = useRef(false);
-  if (prev.current !== checked) {
-    justChecked.current = checked;
-    prev.current = checked;
-  }
+  const justChecked = useJustTurnedOn(checked);
   return (
     <span
       aria-hidden
@@ -314,11 +332,52 @@ export function DoodleCheckbox({ checked, size = 18, variant = 0, className }: D
       {checked && (
         <DoodleCheck
           variant={variant}
-          animate={justChecked.current}
+          animate={justChecked}
+          completion
           strokeWidth={2.2}
           className="absolute -right-[30%] -top-[38%] h-[130%] w-[130%]"
         />
       )}
+    </span>
+  );
+}
+
+interface DoodleTickProps {
+  /** Whether the tick is shown. It draws on only when this flips on while mounted. */
+  done: boolean;
+  variant?: number;
+  className?: string;
+  color?: string;
+  strokeWidth?: number;
+}
+
+/** A bare hand-drawn tick for a "done" marker; draws on (300ms) when `done` flips on. */
+export function DoodleTick({ done, variant = 0, className, color, strokeWidth = 2.4 }: DoodleTickProps) {
+  const justDone = useJustTurnedOn(done);
+  if (!done) return null;
+  return <DoodleCheck variant={variant} animate={justDone} completion strokeWidth={strokeWidth} color={color} className={className} />;
+}
+
+interface DoodleStrikeTextProps {
+  /** Struck through when true. The strike draws on only when this flips on while mounted. */
+  done: boolean;
+  variant?: number;
+  children: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * A title with a hand-drawn strike across it once `done`. One line (truncated),
+ * so the strike runs through the words and not through a taller box. Replaces
+ * the browser text-decoration strike everywhere a task is completed.
+ */
+export function DoodleStrikeText({ done, variant = 0, children, className }: DoodleStrikeTextProps) {
+  const justDone = useJustTurnedOn(done);
+  if (!done) return <>{children}</>;
+  return (
+    <span data-testid="doodle-strike-text" className={cn('relative inline-block max-w-full truncate align-top', className)}>
+      {children}
+      <DoodleStrike variant={variant} animate={justDone} />
     </span>
   );
 }

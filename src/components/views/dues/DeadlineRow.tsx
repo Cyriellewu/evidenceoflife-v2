@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import { DEADLINE_TONES, describeDeadline, pickDeadlineIcon } from '@/lib/deadlineDisplay';
 import type { DueWithStats } from '@/hooks/useDues';
-import { DoodleCheckbox } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
 
 /**
  * Compact deadline row (icon circle, title, time left, check). Tapping the row
@@ -40,7 +40,7 @@ export function DeadlineRow({
           {emoji}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn('block truncate font-serif text-subhead font-semibold', completed ? 'text-muted-foreground line-through decoration-muted-foreground/50' : 'text-foreground')}>{due.title}</span>
+          <span className={cn('block truncate font-serif text-subhead font-semibold', completed ? 'text-muted-foreground' : 'text-foreground')}><DoodleStrikeText done={!!completed} variant={due.id.charCodeAt(0) || 0}>{due.title}</DoodleStrikeText></span>
           <span className={cn('block truncate text-footnote', !completed && info?.urgent ? 'text-[hsl(var(--deadline))]' : 'text-muted-foreground')}>
             {completed ? (lang === 'zh' ? '已完成' : 'Done') : info ? info.text : (lang === 'zh' ? '没有日期' : 'No date')}
             {steps > 0 && <span className="text-muted-foreground"> · {stepsDone}/{steps}</span>}

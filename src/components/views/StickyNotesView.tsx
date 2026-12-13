@@ -12,7 +12,7 @@ import {
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
-import { DoodleCheckbox, DoodleStrike } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
 import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useNoteCategories } from '@/hooks/useNoteCategories';
@@ -490,9 +490,9 @@ function NoteCard({
                 <button
                   onClick={() => { setEditingItemId(item.id); setItemDraft(item.text); }}
                   onKeyDown={e => { if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); onDeleteItem(item.id); } }}
-                  className={cn('flex-1 rounded-sm px-0.5 text-left line-through text-current/55 hover:text-current/70', STICKY_TYPE.itemBody, focusRing, config.text)}
+                  className={cn('flex-1 rounded-sm px-0.5 text-left text-current/55 hover:text-current/70', STICKY_TYPE.itemBody, focusRing, config.text)}
                 >
-                  {item.text}
+                  <DoodleStrikeText done>{item.text}</DoodleStrikeText>
                 </button>
               </div>
             </ItemMenu>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, ChevronDown, X } from 'lucide-react';
-import { DoodleCheckbox } from '@/components/DoodleCircle';
+import { ArrowRight, ChevronDown, X } from 'lucide-react';
+import { DoodleCheck, DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
 import { cn } from '@/lib/utils';
 import type { FirstRunSteps } from '@/lib/firstRun';
 
@@ -41,7 +41,7 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
   if (steps.allRequiredDone) {
     return (
       <div data-testid="first-run-checklist" className={cn(shell, 'flex items-center gap-2 py-2.5')}>
-        <CheckCircle2 size={14} strokeWidth={2} className="flex-shrink-0 text-primary/80" />
+        <DoodleCheck animate={false} strokeWidth={2.4} className="h-3.5 w-3.5 flex-shrink-0" />
         <p className="min-w-0 flex-1 text-footnote font-medium text-foreground/85">
           {zh ? '你的一天开始了。' : "You've started your day."}
         </p>
@@ -106,13 +106,13 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
                 className={cn(
                   'min-w-0 flex-1 truncate text-footnote',
                   row.done
-                    ? 'text-muted-foreground/45 line-through'
+                    ? 'text-muted-foreground/45'
                     : row.optional
                       ? 'text-muted-foreground/55'
                       : 'text-muted-foreground/80',
                 )}
               >
-                {row.label}
+                <DoodleStrikeText done={row.done}>{row.label}</DoodleStrikeText>
               </span>
             </>
           );
