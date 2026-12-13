@@ -9,6 +9,11 @@ vi.mock('@/integrations/supabase/client', () => ({
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (key: string) => key }) }));
 vi.mock('@/hooks/useDateLocale', () => ({ useDateLocale: () => ({ formatDate: () => 'Oct 5' }) }));
 
+// jsdom has no WebGL: a failing globe would switch the Leaflet map off.
+vi.mock('@/components/views/LifeGlobe', () => ({ LifeGlobe: () => null }));
+
+vi.mock('@/lib/mapBasemap', async (orig) => ({ ...(await orig<typeof import('@/lib/mapBasemap')>()), addBasemap: () => {} }));
+
 vi.mock('@/lib/neighborhoods', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/neighborhoods')>()),
   loadNewYorkNeighborhoods: vi.fn().mockResolvedValue({ type: 'FeatureCollection', features: [] }),
@@ -75,5 +80,18 @@ describe('Map city view', () => {
     fireEvent.click(columbia);
     expect(columbia.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText('Lerner Hall')).toBeNull();
+  });
+
+  it('marks places with the hand-drawn doodle pin, not a round dot', async () => {
+    // jsdom has no layout: give the map box a size so Leaflet initialises.
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 400, height: 400, top: 0, left: 0, right: 400, bottom: 400, x: 0, y: 0, toJSON: () => ({}) });
+    openCity();
+    const container = document.body;
+    await screen.findByTestId('places-heading-row');
+    await vi.waitFor(() => expect(container.querySelector('.leaflet-marker-icon.map-doodle-pin svg[data-doodle-pin]')).toBeTruthy());
+    expect(container.querySelector('.map-dot-marker')).toBeNull();
+    rect.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

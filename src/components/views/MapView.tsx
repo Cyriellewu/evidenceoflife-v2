@@ -11,7 +11,10 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.heat';
 import { Moment } from '@/types';
-import { addBasemap, LIFE_MAP_COLOR } from '@/lib/mapBasemap';
+import { addBasemap } from '@/lib/mapBasemap';
+import { categoryPalette, withAlpha } from '@/lib/accentPalette';
+import { doodlePinIconOptions } from '@/lib/doodlePin';
+import { useAccentColor } from '@/hooks/useAccentColor';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { PageHeader } from '@/components/ui/page-header';
@@ -20,7 +23,7 @@ import { Button } from '@/components/ui/button';
 
 import { CityWithPlaces } from '@/hooks/usePlaces';
 import { StorageImage } from "@/components/StorageImage";
-import { CityLandmark, LifeMapMark, landmarkFor } from "@/components/CityLandmark";
+import { CityLandmark, CityMonogram, LifeMapMark, landmarkFor } from "@/components/CityLandmark";
 import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
 import { isNewYorkCity, loadNewYorkNeighborhoods, areaColorIndexes, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
 import { momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
@@ -56,25 +59,23 @@ const categoryKeys: { id: Category; labelKey: string; icon: typeof MapPin }[] = 
   { id: 'museum', labelKey: 'map.culture', icon: Building2 },
 ];
 
-const categoryColors: Record<string, string> = {
-  restaurant: '#ef4444',
-  coffee: '#8b5a2b',
-  park: '#22c55e',
-  museum: '#8b5cf6',
-  other: '#c9a88c',
-};
-
-// Softer, theme-aligned accents used only for the filter chip row above the
-// place list. Map markers stay on the saturated `categoryColors` for legibility
-// at small sizes; chips need to read as warm/editorial, not highlighter.
-const chipAccents: Record<string, string> = {
-  all: '#c98b63',       // terracotta (matches --primary)
-  restaurant: '#d97757', // soft tomato
-  coffee: '#a1734a',     // warm coffee brown
-  park: '#7a9c6e',       // muted sage
-  museum: '#9e7bb5',     // dusty plum
-  other: '#b09280',      // warm taupe
-};
+// Category colours are the accent (--primary) with small hue / lightness
+// offsets (see lib/accentPalette), so a city's marks read as one family that
+// follows Settings. Module-level and refreshed in place by syncMapPalette()
+// from the render body, because marker HTML and chips read them directly.
+const categoryColors: Record<string, string> = categoryPalette();
+// Chips share the same family.
+const chipAccents: Record<string, string> = categoryPalette();
+let paletteTriplet = '';
+function syncMapPalette(triplet: string) {
+  if (triplet === paletteTriplet) return;
+  paletteTriplet = triplet;
+  const next = categoryPalette(triplet);
+  Object.assign(categoryColors, next);
+  Object.assign(chipAccents, next);
+}
+/** Accent as a CSS colour for React inline styles (follows the theme live). */
+const ACCENT_CSS = 'hsl(var(--primary))';
 
 // When a place is saved as a generic 'other' (common for geocoded spots like
 // 海淀区 whose POIs never got a category), guess a category from its name so the
@@ -282,22 +283,6 @@ function clusterByProximity(places: PlaceInfo[], radiusKm = 30): CityCluster[] {
   return clusters.sort((a, b) => b.totalVisits - a.totalVisits);
 }
 
-function dotMarkerHtml(color: string, isSelected: boolean): string {
-  const size = isSelected ? 18 : 13;
-  const glow = `<circle cx="${size/2}" cy="${size/2}" r="${size/2}" fill="${color}" opacity="0.15"/>`;
-  const ring = isSelected ? `<circle cx="${size/2}" cy="${size/2}" r="${size/2 - 1}" fill="none" stroke="white" stroke-width="2"/>` : '';
-  return `<div style="width:${size}px;height:${size}px;filter:drop-shadow(0 0 4px ${color}80);transition:transform 0.2s ease;" class="map-dot-marker">
-    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-      ${glow}
-      ${ring}
-      <circle cx="${size/2}" cy="${size/2}" r="${isSelected ? 5 : 4}" fill="${color}"/>
-      <circle cx="${size/2}" cy="${size/2}" r="${isSelected ? 3 : 2.5}" fill="white" opacity="0.4"/>
-      <circle cx="${size/2}" cy="${size/2}" r="${isSelected ? 5 : 4.5}" fill="${color}" />
-      <circle cx="${size/2}" cy="${size/2}" r="${isSelected ? 2 : 1.5}" fill="white" />
-    </svg>
-  </div>`;
-}
-
 function normalizePhotoList(photos: unknown): string[] {
   if (!Array.isArray(photos)) return [];
   return photos.filter((photo): photo is string => typeof photo === 'string' && photo.trim().length > 0);
@@ -467,6 +452,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
   const structuredCities = placesData?.cities;
   const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
+  const { accentHsl } = useAccentColor();
+  syncMapPalette(accentHsl);
   const [viewMode, setViewMode] = useState<ViewMode>('world');
   const [showDayRoute, setShowDayRoute] = useState(false);
   const { user: routeUser } = useAuth();
@@ -1338,13 +1325,14 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
       const color = categoryColors[place.category] || categoryColors.other;
       const isSelected = selectedPlaceRef.current === place.name;
       const coverPhoto = signedCoverFor(place);
-      const size = coverPhoto ? (isSelected ? 52 : 42) : (isSelected ? 16 : 12);
-      const icon = L.divIcon({
-        className: coverPhoto ? 'map-photo-icon' : 'map-dot-icon',
-        html: coverPhoto ? photoMarkerHtml(coverPhoto, color, isSelected, place.name) : dotMarkerHtml(color, isSelected),
-        iconSize: coverPhoto ? [size, size + 10] : [size, size],
-        iconAnchor: coverPhoto ? [size / 2, size + 2] : [size / 2, size / 2],
-      });
+      const icon = coverPhoto
+        ? L.divIcon({
+          className: 'map-photo-icon',
+          html: photoMarkerHtml(coverPhoto, color, isSelected, place.name),
+          iconSize: [isSelected ? 52 : 42, (isSelected ? 52 : 42) + 10],
+          iconAnchor: [(isSelected ? 52 : 42) / 2, (isSelected ? 52 : 42) + 2],
+        })
+        : L.divIcon(doodlePinIconOptions({ color, width: isSelected ? 28 : 22, variant: place.name.length, selected: isSelected }));
 
       const marker = L.marker([renderLat, renderLng], { icon })
         .addTo(mapRef.current!)
@@ -1362,7 +1350,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     });
 
     return stopFitting;
-  }, [filteredPlaces, viewMode, currentCity, mapPreviewFailed, mapReady, lang, selectedCityIdx, openPlaceDetail, t, signedCoverFor]);
+  }, [filteredPlaces, viewMode, currentCity, mapPreviewFailed, mapReady, lang, selectedCityIdx, openPlaceDetail, t, signedCoverFor, accentHsl]);
 
   // Lightweight effect: update only marker styling / pan when selectedPlace changes.
   useEffect(() => {
@@ -1376,13 +1364,14 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
         const color = categoryColors[entry.category] || categoryColors.other;
         const place = filteredPlaces.find((item) => item.name === name);
         const coverPhoto = signedCoverFor(place);
-        const size = coverPhoto ? (isSelected ? 52 : 42) : (isSelected ? 16 : 12);
-        const icon = L.divIcon({
-          className: coverPhoto ? 'map-photo-icon' : 'map-dot-icon',
-          html: coverPhoto ? photoMarkerHtml(coverPhoto, color, isSelected, name) : dotMarkerHtml(color, isSelected),
-          iconSize: coverPhoto ? [size, size + 10] : [size, size],
-          iconAnchor: coverPhoto ? [size / 2, size + 2] : [size / 2, size / 2],
-        });
+        const icon = coverPhoto
+          ? L.divIcon({
+            className: 'map-photo-icon',
+            html: photoMarkerHtml(coverPhoto, color, isSelected, name),
+            iconSize: [isSelected ? 52 : 42, (isSelected ? 52 : 42) + 10],
+            iconAnchor: [(isSelected ? 52 : 42) / 2, (isSelected ? 52 : 42) + 2],
+          })
+          : L.divIcon(doodlePinIconOptions({ color, width: isSelected ? 28 : 22, variant: name.length, selected: isSelected }));
         entry.marker.setIcon(icon);
       });
 
@@ -1395,7 +1384,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     } catch (err) {
       // ignore
     }
-  }, [selectedPlace, filteredPlaces, mapPreviewFailed, mapReady, viewMode, signedCoverFor]);
+  }, [selectedPlace, filteredPlaces, mapPreviewFailed, mapReady, viewMode, signedCoverFor, accentHsl]);
 
   const detailContainerRef = useRef<HTMLDivElement>(null);
 
@@ -1449,12 +1438,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
 
         const color = categoryColors[showPlaceDetail.category] || categoryColors.other;
         const coverPhoto = signedCoverFor(showPlaceDetail);
-        const icon = L.divIcon({
-          className: coverPhoto ? 'map-photo-icon' : 'map-dot-icon',
-          html: coverPhoto ? photoMarkerHtml(coverPhoto, color, true, showPlaceDetail.name) : dotMarkerHtml(color, true),
-          iconSize: coverPhoto ? [52, 62] : [16, 16],
-          iconAnchor: coverPhoto ? [26, 54] : [8, 8],
-        });
+        const icon = coverPhoto
+          ? L.divIcon({ className: 'map-photo-icon', html: photoMarkerHtml(coverPhoto, color, true, showPlaceDetail.name), iconSize: [52, 62], iconAnchor: [26, 54] })
+          : L.divIcon(doodlePinIconOptions({ color, width: 28, variant: showPlaceDetail.name.length, selected: true }));
 
         L.marker([showPlaceDetail.lat, showPlaceDetail.lng], { icon }).addTo(map);
 
@@ -1503,16 +1489,16 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
         detailMapRef.current = null;
       }
     };
-  }, [showPlaceDetail, signedCoverFor]);
+  }, [showPlaceDetail, signedCoverFor, accentHsl]);
 
   // continent > country > city, built offline from saved country text or lat/lng.
   const cityGroups = useMemo(() => groupByContinentCountry(
     cities.map((c, i) => ({ key: i, lat: c.centerLat, lng: c.centerLng, country: c.country, count: c.places.length, visits: c.totalVisits })),
     lang,
   ), [cities, lang]);
-  const renderCityGroups = (renderCard: (city: CityCluster, index: number) => ReactNode) => {
-    if (cityGroups.length <= 1 && (cityGroups[0]?.countries.length ?? 0) <= 1) return cities.map(renderCard);
-    const header = (key: string, label: string, count: number, level: 'continent' | 'country') => {
+  const renderCityGroups = (renderCard: (city: CityCluster, index: number, country?: string) => ReactNode) => {
+    if (cityGroups.length <= 1 && (cityGroups[0]?.countries.length ?? 0) <= 1) return cities.map((c, i) => renderCard(c, i));
+    const header = (key: string, label: string, count: number) => {
       const open = !collapsedGroups.has(key);
       return (
         <button
@@ -1521,7 +1507,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           aria-expanded={open}
           className={cn(
             'flex w-full items-center gap-2 rounded-lg py-1.5 text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-            level === 'continent' ? 'text-footnote font-semibold text-foreground/85' : 'pl-3 text-footnote font-medium text-muted-foreground',
+            'text-footnote font-semibold text-foreground/85',
           )}
         >
           <ChevronRight size={14} className={cn('flex-shrink-0 text-muted-foreground/50 transition-transform', open && 'rotate-90')} />
@@ -1532,20 +1518,17 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     };
     return cityGroups.map((cg) => (
       <section key={cg.continent} className="space-y-1.5">
-        {header(cg.continent, cg.label, cg.count, 'continent')}
-        {!collapsedGroups.has(cg.continent) && cg.countries.map((country) => {
-          const countryKey = `${cg.continent}/${country.key || 'other'}`;
-          return (
-            <div key={countryKey} className="space-y-1.5">
-              {header(countryKey, country.label, country.count, 'country')}
-              {!collapsedGroups.has(countryKey) && (
-                <div className="space-y-2 pl-3">
-                  {country.items.map((item) => renderCard(cities[item.key], item.key))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+        {header(cg.continent, cg.label, cg.count)}
+        {/* Cities sit directly under the continent (never another collapse);
+            the country is just a small label on each row. */}
+        {!collapsedGroups.has(cg.continent) && (
+          <div className="space-y-2 pl-3">
+            {cg.countries
+              .flatMap((country) => country.items.map((item) => ({ item, country: country.known ? country.label : undefined })))
+              .sort((x, y) => y.item.visits - x.item.visits)
+              .map(({ item, country }) => renderCard(cities[item.key], item.key, country))}
+          </div>
+        )}
       </section>
     ));
   };
@@ -1586,7 +1569,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
             ) : (
               <div
                 className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: `${color}12` }}
+                style={{ backgroundColor: withAlpha(color, 0.07) }}
               >
                 <Icon size={16} style={{ color }} />
               </div>
@@ -1688,7 +1671,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           right={
             <span
               className="inline-flex items-baseline gap-1 rounded-full px-2.5 py-1 text-footnote font-medium"
-              style={{ backgroundColor: `${LIFE_MAP_COLOR}1F`, color: LIFE_MAP_COLOR }}
+              style={{ backgroundColor: 'hsl(var(--primary) / 0.12)', color: ACCENT_CSS }}
             >
               <span className="text-footnote font-semibold tabular-nums">{cityPlaces.length}</span>
               <span className="opacity-75">{t('map.places')}</span>
@@ -1784,8 +1767,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                           style={
                             isActive
                               ? {
-                                  backgroundColor: `${accent}1f`,
-                                  borderColor: `${accent}73`,
+                                  backgroundColor: withAlpha(accent, 0.12),
+                                  borderColor: withAlpha(accent, 0.45),
                                   color: accent,
                                 }
                               : undefined
@@ -1890,7 +1873,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
             </div>
           ) : (
             <div className="space-y-2">
-              {renderCityGroups((city, i) => {
+              {renderCityGroups((city, i, countryName) => {
                 // Colour each city by the kinds of places it holds. Build an
                 // ordered category breakdown so the card shows a real palette
                 // (food red, coffee brown, park green, culture purple…) instead
@@ -1903,8 +1886,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                 }, {});
                 const breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1]);
                 const dominantCategory = breakdown[0]?.[0] ?? 'other';
-                const accent = categoryColors[dominantCategory] ?? LIFE_MAP_COLOR;
-                const DominantIcon = getCategoryIcon(dominantCategory);
+                const accent = ACCENT_CSS;
                 const landmark = landmarkFor(city.cityName);
                 return (
                   <div
@@ -1924,17 +1906,15 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                           className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl ring-1 ring-border/40 transition-transform group-hover:scale-105"
                         />
                       ) : (
-                        <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105"
-                          style={{ backgroundColor: `${accent}24`, color: accent }}
-                        >
-                          <DominantIcon size={18} />
-                        </div>
+                        <CityMonogram
+                          name={city.cityName}
+                          className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl ring-1 ring-border/40 transition-transform group-hover:scale-105"
+                        />
                       )}
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm">{city.cityName}</p>
                         <p className="text-caption text-muted-foreground/60 mt-0.5">
-                          {city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
+                          {countryName ? `${countryName} · ` : ''}{city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
                         </p>
                         {/* Category mix — small coloured dots, one per place kind */}
                         <div className="flex items-center gap-1 mt-1.5">
@@ -1945,7 +1925,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                             >
                               <span
                                 className="w-1.5 h-1.5 rounded-full"
-                                style={{ backgroundColor: categoryColors[cat] ?? LIFE_MAP_COLOR }}
+                                style={{ backgroundColor: categoryColors[cat] ?? ACCENT_CSS }}
                               />
                               {count}
                             </span>
@@ -1954,7 +1934,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                       </div>
                       <span
                         className="text-caption font-bold tabular-nums px-2 py-1 rounded-lg flex-shrink-0"
-                        style={{ color: accent, backgroundColor: `${accent}1A` }}
+                        style={{ color: accent, backgroundColor: withAlpha(accent, 0.1) }}
                       >
                         {city.totalVisits}
                       </span>
