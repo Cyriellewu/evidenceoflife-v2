@@ -81,6 +81,13 @@ describe('growth graphic is a doodle, not an emoji', () => {
     expect(document.body.textContent).not.toMatch(/[🌱🌿🌳🌲]/u);
   });
 
+  it('keeps the stage · session · task line on one row inside the ring', () => {
+    renderOverlay(todo({ timer_started_at: minutesAgo(15), progress: 65 } as Partial<Todo>));
+    const row = screen.getByTitle('Task progress').parentElement!;
+    expect(row.className).toContain('whitespace-nowrap');
+    expect(row).toHaveTextContent(/task 65%/);
+  });
+
   it('has a distinct drawing per stage and clamps out-of-range stages', () => {
     const drawings = new Set<string>();
     for (let s = 0; s < DOODLE_TREE_STAGES; s++) {

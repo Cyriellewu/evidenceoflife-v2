@@ -633,7 +633,7 @@ export function FocusTimerOverlay({
                 <span className="mt-1.5 font-mono text-[20px] font-light tabular-nums tracking-[0.03em] text-foreground/78 sm:mt-2 sm:text-[24px]">
                   {pad(hrs)}:{pad(mins)}:{pad(secs)}
                 </span>
-                <div className="mt-1 flex items-center gap-2 text-caption2 text-[hsl(var(--text-soft))]">
+                <div className="mt-1 flex items-center gap-2 whitespace-nowrap text-caption2 text-[hsl(var(--text-soft))]">
                   <span>{lang === 'zh' ? stageInfo.labelZh : stageInfo.label}</span>
                   <span>·</span>
                   <span title={lang === 'zh' ? '本轮专注' : 'This session'}>{Math.round(progressPct)}%</span>
