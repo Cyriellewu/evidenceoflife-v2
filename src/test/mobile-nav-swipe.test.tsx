@@ -78,11 +78,11 @@ describe('MobileNavChrome drawer hierarchy', () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const label = (name: RegExp) => screen.getAllByText(name)[0];
-    expect(label(/^Day$/).className).toContain('text-title3');
-    expect(label(/^Library$/).className).toContain('text-headline');
-    expect(label(/^Upcoming$/).className).toContain('text-headline');
+    expect(label(/^Day$/).className).toContain('text-title1');
+    expect(label(/^Library$/).className).toContain('text-title2');
+    expect(label(/^Upcoming$/).className).toContain('text-title2');
     // A Library child such as Notes sits a size below its parent.
-    expect(label(/^Notes$/).className).toContain('text-subhead');
+    expect(label(/^Notes$/).className).toContain('text-title3');
   });
 });
 

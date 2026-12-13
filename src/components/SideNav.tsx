@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, User } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { DoodleProfile } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -221,7 +222,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               )}
               <Icon size={20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
               {expanded && (
-                <span className={cn('text-headline text-inherit', activeTab === id ? 'font-semibold' : 'font-normal')}>
+                <span data-testid="nav-label" className="font-brand text-title3 font-normal text-inherit">
                   {t(labelKey)}
                 </span>
               )}
@@ -265,7 +266,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                         )}
                       >
                         <Icon size={20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
-                        <span className={cn('truncate text-headline leading-tight text-inherit', isOpen ? 'font-semibold' : 'font-normal')}>
+                        <span data-testid="nav-label" className="font-brand truncate text-title3 font-normal leading-tight text-inherit">
                           {shortLabel}
                         </span>
                       </button>
@@ -368,7 +369,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             {profile?.avatar_url ? (
               <StorageImage src={profile.avatar_url} alt="" className={cn(expanded || isPanel ? 'h-7 w-7' : 'h-9 w-9', 'rounded-full object-cover')} />
             ) : (
-              <User size={20} className="text-[hsl(var(--text-soft))]" />
+              <DoodleProfile size={20} className="text-[hsl(var(--text-soft))]" />
             )}
             {(expanded || isPanel) && (
               <span className="text-headline font-normal text-foreground">

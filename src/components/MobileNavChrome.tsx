@@ -1,7 +1,7 @@
 import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
 import { useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { Link2, Repeat, StickyNote, User, CalendarClock, type LucideIcon } from 'lucide-react';
+import { DoodleClock, DoodleHabit, DoodleLink, DoodleNote, DoodleProfile, type DoodleIcon } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
@@ -19,14 +19,14 @@ const NAV_SETTLE_MS = 380;
 // Icon tint per section (classes in index.css), and parent/child pages for the
 // two sheets that genuinely have sub-pages.
 const TAB_TINT = NAV_TINT;
-const SHEET_CHILDREN: Record<string, { tab: TabType; sheet: SheetKey; icon: LucideIcon; en: string; zh: string }[]> = {
+const SHEET_CHILDREN: Record<string, { tab: TabType; sheet: SheetKey; icon: DoodleIcon; en: string; zh: string }[]> = {
   notes: [
-    { tab: 'notes', sheet: 'notes', icon: StickyNote, en: 'Notes', zh: '笔记' },
-    { tab: 'linkup', sheet: 'links', icon: Link2, en: 'Links', zh: '链接' },
+    { tab: 'notes', sheet: 'notes', icon: DoodleNote, en: 'Notes', zh: '笔记' },
+    { tab: 'linkup', sheet: 'links', icon: DoodleLink, en: 'Links', zh: '链接' },
   ],
   dues: [
-    { tab: 'dues', sheet: 'dues', icon: CalendarClock, en: 'Deadlines', zh: '截止' },
-    { tab: 'habits', sheet: 'habits', icon: Repeat, en: 'Habits', zh: '习惯' },
+    { tab: 'dues', sheet: 'dues', icon: DoodleClock, en: 'Deadlines', zh: '截止' },
+    { tab: 'habits', sheet: 'habits', icon: DoodleHabit, en: 'Habits', zh: '习惯' },
   ],
 };
 
@@ -192,7 +192,7 @@ export function MobileNavChrome({
 
   const row = (opts: {
     key: string;
-    icon: LucideIcon;
+    icon: DoodleIcon;
     tint?: string;
     label: string;
     hint?: string;
@@ -226,7 +226,7 @@ export function MobileNavChrome({
           aria-hidden
         />
         <span className="min-w-0 flex-1">
-          <span className={cn('block truncate font-semibold leading-tight text-foreground', opts.child ? 'text-subhead' : opts.secondary ? 'text-headline' : 'text-title3')}>
+          <span data-testid="nav-label" className={cn('font-brand block truncate font-normal leading-tight text-foreground', opts.child ? 'text-title3' : opts.secondary ? 'text-title2' : 'text-title1')}>
             {opts.label}
           </span>
           {opts.hint && (
@@ -368,7 +368,7 @@ export function MobileNavChrome({
               {profile?.avatar_url ? (
                 <StorageImage src={profile.avatar_url} alt="" className="h-full w-full rounded-full object-cover" />
               ) : (
-                <User size={24} strokeWidth={1.8} />
+                <DoodleProfile size={24} strokeWidth={1.8} />
               )}
             </button>
           </DialogPrimitive.Content>
