@@ -113,6 +113,10 @@ export function FocusTimerOverlay({
   const [editingStart, setEditingStart] = useState(false);
   const [startTimeInput, setStartTimeInput] = useState('');
   const [forgottenEndInput, setForgottenEndInput] = useState('');
+  // True once the user typed an end time themselves (in the "Ends at" row or the
+  // forgotten-timer card). The end buttons then close the session at THAT time
+  // instead of "now"; an auto-seeded suggestion alone never counts.
+  const [endEditedByUser, setEndEditedByUser] = useState(false);
   // Which calendar day the forgotten-timer end lands on, expressed as "days
   // ago" (0 = today, 1 = yesterday …). null = follow the default (the day the
   // session started). Lets the user correct the end day when the auto-derived
@@ -277,6 +281,7 @@ export function FocusTimerOverlay({
     setCompletionProgress(seeded.value);
     setProgressTouched(seeded.touched);
     setForgottenEndInput('');
+    setEndEditedByUser(false);
     setEndDayOffset(null);
     setShowStopConfirm(false);
   }, [todo.id]);
@@ -369,6 +374,18 @@ export function FocusTimerOverlay({
     startedAt,
     totalPaused,
   ]);
+
+  // The End buttons in the stop panel: with a user-typed end time they close the
+  // session at that time (onFinishAt); otherwise they keep meaning "now".
+  const hasEditedEnd = endEditedByUser && !!onFinishAt && forgottenEndInput.trim() !== '';
+  const handleEndPrimary = useCallback(() => {
+    if (hasEditedEnd) handleFinishAtSuggestion(!isRecordingPartial);
+    else handlePrimaryEndAction();
+  }, [hasEditedEnd, isRecordingPartial, handleFinishAtSuggestion, handlePrimaryEndAction]);
+  const handleEndPhase = useCallback(() => {
+    if (hasEditedEnd) handleFinishAtSuggestion(false);
+    else handleContinueLater();
+  }, [hasEditedEnd, handleFinishAtSuggestion, handleContinueLater]);
 
   // Checking the editable "Ends at HH:mm" must actually STOP the timer at that
   // time — not merely tweak plan_ended_at while the clock keeps running. We end
@@ -683,7 +700,13 @@ export function FocusTimerOverlay({
                         const d = new Date(todo.timer_started_at as string);
                         return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
                       })()}
-                      onChange={e => setStartTimeInput(e.target.value)}
+                      onChange={e => {
+                        setStartTimeInput(e.target.value);
+                        // Share the draft with the End buttons so an edit that was not
+                        // confirmed with the tiny check still decides when the session ends.
+                        setForgottenEndInput(e.target.value);
+                        setEndEditedByUser(!!e.target.value);
+                      }}
                       className="font-mono text-footnote bg-[hsl(var(--surface-soft))] border border-border rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary/40"
                     />
                     <button
@@ -767,7 +790,7 @@ export function FocusTimerOverlay({
                   <input
                     type="time"
                     value={forgottenEndInput}
-                    onChange={e => setForgottenEndInput(e.target.value)}
+                    onChange={e => { setForgottenEndInput(e.target.value); setEndEditedByUser(!!e.target.value); }}
                     className="h-8 min-w-0 flex-[0.9] rounded-lg border border-border/55 bg-[hsl(var(--surface-contrast))] px-2 py-0.5 font-mono text-footnote tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 sm:h-auto sm:flex-none sm:text-footnote"
                   />
                 </div>
@@ -861,7 +884,7 @@ export function FocusTimerOverlay({
                   {!isRecordingPartial && (
                     <button
                       type="button"
-                      onClick={handleContinueLater}
+                      onClick={handleEndPhase}
                       className="flex h-11 w-full items-center justify-center rounded-full border border-border/55 bg-[hsl(var(--surface-contrast)/0.85)] px-3 text-footnote font-medium tracking-[-0.005em] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-contrast))] hover:text-foreground/85"
                     >
                       {t('focus.endPhase')}
@@ -869,7 +892,7 @@ export function FocusTimerOverlay({
                   )}
                   <button
                     type="button"
-                    onClick={handlePrimaryEndAction}
+                    onClick={handleEndPrimary}
                     className="group flex h-11 w-full items-center justify-center gap-1.5 rounded-full px-3 text-footnote font-medium tracking-[-0.005em] text-white/95 transition-all hover:brightness-[0.96] active:brightness-[0.92]"
                     // Soften the raw treeColor: blend ~22% with the warm card
                     // surface so it sits as a CALM affirmative button, not a
