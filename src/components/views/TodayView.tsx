@@ -1259,7 +1259,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative w-[60%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
+            className="relative w-[55%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
             style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
@@ -1301,13 +1301,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
           {/* Right: date on top, Plan/Recap switch below. On phone the date
               sits low and to the right instead of matching the image height. */}
-          <div className="flex min-w-0 flex-1 flex-col items-end justify-end gap-2 md:items-start md:justify-center">
-            <div className="flex min-w-0 max-w-full flex-col items-end text-right sm:flex-row sm:items-center sm:gap-3 sm:text-left">
-              <span className="text-display font-bold leading-none tabular-nums sm:leading-[inherit]">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 md:items-start md:justify-center">
+            <div className="flex min-h-full min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3">
+              <span className="self-start text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {format(today, 'd')}
               </span>
-              <div className="min-w-0 max-w-full sm:border-l sm:border-border/55 sm:pl-3">
-                <span className="block truncate text-title2 font-normal text-primary">
+              <div className="min-w-0 max-w-full self-end text-right sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
+                <span className="block truncate text-title2 font-normal italic text-primary">
                   {formatDate(today, 'MMMM')}
                 </span>
                 <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">

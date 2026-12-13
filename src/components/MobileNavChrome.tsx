@@ -208,7 +208,7 @@ export function MobileNavChrome({
         className={cn(
           'flex w-full items-center gap-3.5 rounded-2xl px-3 text-left transition-colors active:bg-foreground/[0.1]',
           opts.child ? 'min-h-11' : opts.secondary ? 'min-h-[52px]' : 'min-h-14',
-          opts.active ? 'bg-foreground/[0.07]' : 'hover:bg-foreground/[0.04]',
+          opts.active ? 'glass-thin' : 'hover:bg-foreground/[0.04]',
           opts.tint,
         )}
       >
@@ -277,7 +277,7 @@ export function MobileNavChrome({
             <DialogPrimitive.Title className="sr-only">
               {lang === 'zh' ? '导航' : 'Navigation'}
             </DialogPrimitive.Title>
-            <div className="flex items-center gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <div className="flex items-center gap-3.5 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
               <BrandLogo variant="mark" alt="" className="h-11 w-11 flex-shrink-0" />
               <span data-testid="drawer-wordmark" className="font-brand truncate text-title1 font-normal leading-none tracking-normal text-foreground">
                 Evidence of life
