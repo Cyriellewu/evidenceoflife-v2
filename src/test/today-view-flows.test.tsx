@@ -252,36 +252,11 @@ describe('TodayView moment text edited in place', () => {
   });
 });
 
-describe('TodayView inline "+ Log"', () => {
-  it('opens an inline composer, hides the bottom dock, and logs through onAddMoment', async () => {
-    const moments = [moment({ id: 'm1' })];
-    const { onAddMoment } = renderToday({}, moments);
-
-    // Bottom dock is visible first.
-    expect(screen.getByPlaceholderText('What happened?')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Send' })).toHaveLength(1);
-
-    fireEvent.click(await screen.findByRole('button', { name: /\+\s*Log/ }));
-
-    // The inline composer replaced the dock: still exactly one "What happened?" box,
-    // now with the inline "Log" button and a Cancel affordance, and no dock Send.
-    const input = await screen.findByPlaceholderText('What happened?');
-    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
-    expect(screen.getAllByPlaceholderText('What happened?')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
-
-    fireEvent.change(input, { target: { value: 'Later that afternoon' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Log' }));
-    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
-    expect(((onAddMoment.mock.calls[0] as unknown[])[0] as { text?: string }).text).toBe('Later that afternoon');
-  });
-
-  it('cancel restores the bottom dock', async () => {
+describe('TodayView end-of-timeline Log button', () => {
+  it('is gone: the bottom composer is the only way to log', () => {
     renderToday({}, [moment({ id: 'm1' })]);
-    fireEvent.click(await screen.findByRole('button', { name: /\+\s*Log/ }));
-    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByRole('button', { name: 'Send' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /\+\s*Log/ })).not.toBeInTheDocument();
+    expect(screen.getAllByPlaceholderText('What happened?')).toHaveLength(1);
   });
 });
 

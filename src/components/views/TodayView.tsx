@@ -24,6 +24,7 @@ import type { CityWithPlaces } from '@/hooks/usePlaces';
 import { EmojiGrid } from '@/components/today/EmojiGrid';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
 
+import { displayPlaceName } from '@/lib/geoPlaceName';
 import { supabase } from '@/integrations/supabase/client';
 // MiniTimeline removed from recap sidebar
 import {
@@ -76,7 +77,6 @@ import {
 } from './today/TodayRecapParts';
 import { OnThisDayCard } from './today/OnThisDayCard';
 import { TodayModeToggle } from '@/components/TodayModeToggle';
-import { PlanListModeToggle } from '@/components/PlanListModeToggle';
 import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
 import { PlanDrift } from '@/components/today/PlanDrift';
 import { StorageImage } from "@/components/StorageImage";
@@ -396,7 +396,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     let cancelled = false;
     void (async () => {
       try {
-        const [{ getGeoPosition, classifyGeoError }, { reversePlace }, { capturePlaceOptions }] = await Promise.all([
+        const [{ getGeoPosition, classifyGeoError }, { reversePlace }, { autoFillCapturePlace }] = await Promise.all([
           import('@/lib/geolocation'), import('@/lib/geoClient'), import('@/lib/capturePlace'),
         ]);
         let here: { lat: number; lng: number };
@@ -408,17 +408,17 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           }
           return;
         }
-        let reverse: { name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' } | null = null;
+        let place: Awaited<ReturnType<typeof reversePlace>> | null = null;
         try {
-          const place = await reversePlace({ lat: here.lat, lng: here.lng, lang });
-          reverse = { name: place.name || (lang === 'zh' ? '当前位置' : 'Current location'), lat: place.lat, lng: place.lng, category: (place.category || 'other') as 'other' };
+          place = await reversePlace({ lat: here.lat, lng: here.lng, lang });
         } catch {
-          reverse = { name: lang === 'zh' ? '当前位置' : 'Current location', lat: here.lat, lng: here.lng, category: 'other' };
+          place = null;
         }
         const known = (historyMoments ?? [])
           .filter(m => m.location && Number.isFinite(m.location.lat) && Number.isFinite(m.location.lng))
           .map(m => ({ name: m.location!.name, lat: m.location!.lat, lng: m.location!.lng, category: m.location!.category }));
-        const { chosen } = capturePlaceOptions(here, known, reverse);
+        // No real name from reverse geocoding: leave the place empty (a known place in range may still match).
+        const chosen = autoFillCapturePlace(here, known, place);
         if (cancelled || !chosen || autoLocDismissedRef.current) return;
         setSelectedLocation(prev => prev ?? chosen);
         setLocationAutoFilled(true);
@@ -1261,7 +1261,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative w-[60%] flex-shrink-0 overflow-hidden rounded-2xl select-none"
+            className="relative w-[60%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
             style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
@@ -1301,9 +1301,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             )}
           </div>
 
-          {/* Right: a clear date title (day, month, weekday + year) with the view
-              controls on the same row, so nothing hangs on a row of its own. */}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+          {/* Right: date on top, Plan/Recap switch below. On phone the date
+              sits low and to the right instead of matching the image height. */}
+          <div className="flex min-w-0 flex-1 flex-col items-end justify-end gap-2 md:items-start md:justify-center">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <span className="text-display font-bold tabular-nums">
                 {format(today, 'd')}
@@ -1320,16 +1320,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 </div>
               </div>
             </div>
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              {todayMode === 'plan' && <PlanListModeToggle compact={isMobile} />}
-              {onTodayModeChange && (
-                <TodayModeToggle
-                  mode={todayMode === 'plan' ? 'plan' : 'recap'}
-                  onChange={onTodayModeChange}
-                  className="hidden shrink-0 md:inline-flex"
-                />
-              )}
-            </div>
+            {onTodayModeChange && (
+              <TodayModeToggle
+                mode={todayMode === 'plan' ? 'plan' : 'recap'}
+                onChange={onTodayModeChange}
+                className="hidden shrink-0 md:inline-flex"
+              />
+            )}
           </div>
         </div>
       </div>
@@ -2490,10 +2487,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                             type="button"
                                             data-testid="recap-place-chip"
                                             className="flex min-w-0 max-w-full items-center gap-1 text-footnote text-muted-foreground/75 transition-colors hover:text-primary"
-                                            title={lang === 'zh' ? `换个地点·${moment.location.name}` : `Change place · ${moment.location.name}`}
+                                            title={lang === 'zh' ? `换个地点·${displayPlaceName(moment.location.name, lang).text}` : `Change place · ${displayPlaceName(moment.location.name, lang).text}`}
                                           >
                                             <MapPin size={13} className="flex-shrink-0" />
-                                            <span className="min-w-0 truncate underline-offset-2 hover:underline">{moment.location.name}</span>
+                                            <span className={cn('min-w-0 truncate underline-offset-2 hover:underline', displayPlaceName(moment.location.name, lang).unnamed && 'italic text-muted-foreground/55')}>{displayPlaceName(moment.location.name, lang).text}</span>
                                           </button>
                                         </PlaceChipPicker>
                                       )}
@@ -2629,60 +2626,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                       </div>
                     );
                   })}
-
-                  {/* ── Add at end of timeline ── */}
-                  {(() => {
-                    const nowTime = format(new Date(), 'HH:mm');
-                    const endInsertKey = `end-${nowTime}`;
-                    return (
-                      inlineInsertTime === endInsertKey ? (
-                        <div className="flex items-stretch gap-0">
-                          <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-                            <span className="tabular-nums text-footnote text-primary/60 sm:text-footnote">{nowTime}</span>
-                          </div>
-                          <div className="z-10 flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-                            <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
-                          </div>
-                          <div className="flex-1 pl-2 pr-1 py-2">
-                            <Composer
-                                value={inlineInsertText}
-                                onChange={setInlineInsertText}
-                                onSubmit={() => handleInlineInsert(nowTime)}
-                                canSubmit={!!inlineInsertText.trim()}
-                                loading={inlineInsertSubmitting}
-                                autoFocus
-                                placeholder={t('today.placeholder')}
-                                sendLabel={lang === 'zh' ? '记录' : 'Log'}
-                                maxRows={{ phone: 6, desktop: 8 }}
-                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setInlineInsertTime(null); setInlineInsertText(''); } }}
-                                trailing={
-                                  <ComposerIconButton onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'}>
-                                    <X size={18} />
-                                  </ComposerIconButton>
-                                }
-                              />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="group/insert flex items-stretch gap-0">
-                          <div className={STREAM_TIME_RAIL} />
-                          <div className="w-[12px] flex-shrink-0 sm:w-5" />
-                          <div className="flex-1 pl-2 pr-1">
-                            <button
-                              onClick={() => { setInlineInsertTime(endInsertKey); setInlineInsertText(''); }}
-                              className="w-full py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 transition-opacity duration-200"
-                            >
-                              <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
-                              <span className="text-caption text-primary/40 group-hover/insert:text-primary/60 whitespace-nowrap transition-colors">
-                                + {t('capture.log')}
-                              </span>
-                              <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    );
-                  })()}
 
                   {/* End cap */}
                   <div className="flex items-stretch gap-0">

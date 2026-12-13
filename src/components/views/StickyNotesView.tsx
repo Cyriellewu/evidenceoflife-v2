@@ -14,59 +14,27 @@ import { useProfile } from '@/hooks/useProfile';
 import { showUndoToast } from '@/lib/undoToast';
 import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
 
-// Card palettes now reference tokens.css (--surface-<hue>-*), so each hue
-// gets a real light + dark variant instead of the previous light-only hex.
-// The hue itself still gives users a visual filing system (peach vs sage vs
-// cream…), but saturation stays warm-editorial and light/dark parity is
-// automatic — no more cream cards floating on pure-black canvas.
-const COLOR_PALETTES = [
-  {
-    bg: 'bg-[hsl(var(--surface-peach-shell-sticky))] dark:bg-[hsl(var(--surface-peach-shell-dark))]',
-    card: 'bg-[hsl(var(--surface-peach-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-peach-shell-dark)/0.72)]',
-    border: 'border-[hsl(var(--surface-peach-border))] dark:border-[hsl(var(--surface-peach-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-peach-header))] dark:bg-[hsl(var(--surface-peach-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-peach-accent))] dark:text-[hsl(var(--surface-peach-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-sage-shell-sticky))] dark:bg-[hsl(var(--surface-sage-shell-dark))]',
-    card: 'bg-[hsl(var(--surface-sage-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-sage-shell-dark)/0.72)]',
-    border: 'border-[hsl(var(--surface-sage-border))] dark:border-[hsl(var(--surface-sage-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-sage-header))] dark:bg-[hsl(var(--surface-sage-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-sage-accent))] dark:text-[hsl(var(--surface-sage-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-cream-shell-sticky))] dark:bg-[hsl(var(--surface-cream-shell-dark))]',
-    card: 'bg-[hsl(var(--surface-cream-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-cream-shell-dark)/0.72)]',
-    border: 'border-[hsl(var(--surface-cream-border))] dark:border-[hsl(var(--surface-cream-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-cream-header))] dark:bg-[hsl(var(--surface-cream-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-cream-accent))] dark:text-[hsl(var(--surface-cream-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-rose-shell-sticky))] dark:bg-[hsl(var(--surface-rose-shell-dark))]',
-    card: 'bg-[hsl(var(--surface-rose-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-rose-shell-dark)/0.72)]',
-    border: 'border-[hsl(var(--surface-rose-border))] dark:border-[hsl(var(--surface-rose-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-rose-header))] dark:bg-[hsl(var(--surface-rose-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-rose-accent))] dark:text-[hsl(var(--surface-rose-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-lavender-shell-sticky))] dark:bg-[hsl(var(--surface-lavender-shell-dark))]',
-    card: 'bg-[hsl(var(--surface-lavender-shell-sticky)/0.62)] dark:bg-[hsl(var(--surface-lavender-shell-dark)/0.72)]',
-    border: 'border-[hsl(var(--surface-lavender-border))] dark:border-[hsl(var(--surface-lavender-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-lavender-header))] dark:bg-[hsl(var(--surface-lavender-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-lavender-accent))] dark:text-[hsl(var(--surface-lavender-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-dusty-blue-shell))] dark:bg-[hsl(var(--surface-dusty-blue-shell-dark))]',
-    card: 'bg-[hsl(var(--surface-dusty-blue-shell)/0.62)] dark:bg-[hsl(var(--surface-dusty-blue-shell-dark)/0.72)]',
-    border: 'border-[hsl(var(--surface-dusty-blue-border))] dark:border-[hsl(var(--surface-dusty-blue-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-dusty-blue-header))] dark:bg-[hsl(var(--surface-dusty-blue-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-dusty-blue-accent))] dark:text-[hsl(var(--surface-dusty-blue-accent-dark))]',
-  },
-];
+// Note tones: each entry is a `.note-<hue>` class (index.css) that derives
+// surface / ink / hairline from one existing habit hue token, so light and
+// dark parity is automatic and nothing is hard-coded. Cards are solid tints
+// (no glass-tint): a translucent card over a pure-black canvas only muddied
+// the hue, and solid fills keep text contrast predictable.
+const tone = (hue: string) => ({
+  tone: `note-tone note-${hue}`,
+  bg: `note-tone note-${hue} bg-[color:var(--note-surface)]`,
+  card: `note-tone note-${hue} bg-[color:var(--note-surface)]`,
+  border: 'border-[color:var(--note-line)]',
+  header: 'bg-[color:var(--note-wash)]',
+  dot: 'bg-[color:var(--note-dot)]',
+  text: 'text-[color:var(--note-ink)]',
+});
+
+const COLOR_PALETTES = ['peach', 'sage', 'cream', 'rose', 'lavender', 'dusty'].map(tone);
 
 type Tab = { id: string; name: string; colorIndex: number };
 
 type StyleConfig = {
+  tone: string; dot: string;
   bg: string; card: string; border: string; header: string; text: string;
   label: string; sublabel: string; notePlaceholder: string; addItem: string; confirmDelete: string;
 };
@@ -308,7 +276,7 @@ function NoteCard({
   return (
     <div
       className={cn(
-        'group/card glass-tint relative flex flex-col gap-2 rounded-lg p-3 focus-within:ring-2 focus-within:ring-current/15',
+        'group/card relative flex flex-col gap-2 rounded-lg p-3 focus-within:ring-2 focus-within:ring-current/15',
         config.card, config.border, 'border',
       )}
     >
@@ -721,7 +689,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
                     title={lang === 'zh' ? '点击切换颜色' : 'Click to change color'}
                     aria-label={lang === 'zh' ? '切换颜色' : 'Change color'}
                   >
-                    <span className={cn('h-2.5 w-2.5 rounded-full', pal.header)} />
+                    <span className={cn('h-2.5 w-2.5 rounded-full', pal.tone, pal.dot)} />
                   </button>
                   {/* Tab name — click to activate, double-click to rename */}
                   {editingTabId === tab.id ? (

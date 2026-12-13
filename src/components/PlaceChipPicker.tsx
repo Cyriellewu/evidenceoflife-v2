@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { MapPin, Search, X, Map as MapIcon, Navigation } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { displayPlaceName, isPlaceholderPlaceName } from '@/lib/geoPlaceName';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
 import type { Moment } from '@/types';
 
@@ -34,7 +35,7 @@ export function buildPlaceOptions(
   const seen = new Set<string>();
   const out: PickedPlace[] = [];
   const add = (p: PickedPlace) => {
-    if (!p.name?.trim() || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
+    if (!p.name?.trim() || isPlaceholderPlaceName(p.name) || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
     const k = keyOf(p);
     if (seen.has(k)) return;
     seen.add(k);
@@ -142,7 +143,7 @@ export function PlaceChipPicker({
                 )}
               >
                 <MapPin size={14} className="flex-shrink-0 text-primary/80" />
-                <span className="min-w-0 flex-1 truncate">{place.name}</span>
+                <span className={cn('min-w-0 flex-1 truncate', displayPlaceName(place.name, lang).unnamed && 'italic text-muted-foreground/60')}>{displayPlaceName(place.name, lang).text}</span>
               </button>
             );
           })}

@@ -45,6 +45,7 @@ import type { MomentLinkPreview } from '@/types';
 import { AnytimeIcon, MorningIcon, AfternoonIcon, EveningIcon } from './segmentIcons';
 import { useAuth } from '@/hooks/useAuth';
 import { LocationPopover } from '@/components/LocationPopover';
+import { displayPlaceName, isPlaceholderPlaceName } from '@/lib/geoPlaceName';
 import { reversePlace } from '@/lib/geoClient';
 import { classifyGeoError, getGeoPosition } from '@/lib/geolocation';
 import { writeCachedGeoCoords } from '@/lib/geoCoords';
@@ -72,7 +73,7 @@ import {
   type PlanMobilePane,
   writePlanMobilePane,
 } from '@/components/PlanPaneSwitcher';
-import { PLAN_LIST_MODE_EVENT, readPlanListMode, writePlanListMode } from '@/components/PlanListModeToggle';
+import { PLAN_LIST_MODE_EVENT, PlanListModeToggle, readPlanListMode, writePlanListMode } from '@/components/PlanListModeToggle';
 import {
   getPlanTimelineRhythmPreset,
   loadPlanTimelineRhythmPresetId,
@@ -1902,14 +1903,14 @@ export function PlanView({
         try {
           const place = await reversePlace({ lat, lng, lang });
           if (cancelled) return;
-          const name = place.name || 'Current location';
+          // No real name: leave the place empty rather than attach a placeholder.
+          const name = isPlaceholderPlaceName(place.name) ? '' : (place.name || '').trim();
+          if (!name) return;
           const category = (place.category || 'other') as 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
           setCaptureLocation((prev) => prev ?? { name, lat: place.lat, lng: place.lng, category });
           setCaptureLocationAutoFilled(true);
         } catch {
-          if (cancelled) return;
-          setCaptureLocation((prev) => prev ?? { name: 'Current location', lat, lng, category: 'other' });
-          setCaptureLocationAutoFilled(true);
+          // Reverse lookup failed: leave the place empty.
         }
       } catch (err) {
         if (classifyGeoError(err) === 'permission') {
@@ -3317,6 +3318,9 @@ export function PlanView({
                   rhythmPresetId={timelineRhythmPresetId}
                   rhythmPalette={timelineRhythmPalette}
                 />
+                <div className="flex justify-end px-3 pt-1">
+                  <PlanListModeToggle />
+                </div>
               </div>
 
           </div>
@@ -3656,7 +3660,7 @@ export function PlanView({
                   <MapPin size={13} className="flex-shrink-0" />
                   <span className="min-w-0 truncate">
                     {captureLocation
-                      ? (captureLocation.name.split(',')[0]?.trim() || captureLocation.name)
+                      ? (displayPlaceName(captureLocation.name, lang).text.split(',')[0]?.trim() || captureLocation.name)
                       : (lang === 'zh' ? '地点' : 'Location')}
                   </span>
                 </button>
