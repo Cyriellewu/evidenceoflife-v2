@@ -4,6 +4,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { useAuth } from '@/hooks/useAuth';
 import { fetchSupabaseWithRetry } from '@/lib/supabaseRetry';
 import { format } from 'date-fns';
+import { withHabitCount } from '@/lib/habitCounts';
 import { Todo } from '@/hooks/useTodos';
 import {
   type DueLink,
@@ -395,26 +396,8 @@ export function useDues() {
     }
   }, [fetchDues]);
 
-  const incrementHabitCount = useCallback(async (masterId: string, dateStr?: string) => {
-    if (!user) return;
-    const master = dues.find(d => d.id === masterId && d.habit_category !== null);
-    if (!master) return;
-
-    const today = dateStr || format(new Date(), 'yyyy-MM-dd');
-    const { error } = await supabase.from('todos').insert({
-      user_id: user.id,
-      title: master.title,
-      date: today,
-      time_segment: 'anytime',
-      due_date: null,
-      parent_due_id: masterId,
-      progress: 100,
-      is_completed: true,
-    });
-
-    if (!error) await fetchDues();
-  }, [dues, fetchDues, user]);
-
+  // Check-ins are optimistic: local state changes first (so the tile never waits
+  // on the network), the write follows, and a failure reverts via a refetch.
   const setHabitCount = useCallback(async (masterId: string, nextCount: number, dateStr?: string) => {
     if (!user) return;
     const master = dues.find(d => d.id === masterId && d.habit_category !== null);
@@ -422,39 +405,54 @@ export function useDues() {
 
     const safeCount = Math.max(0, Math.floor(nextCount));
     const targetDate = dateStr || format(new Date(), 'yyyy-MM-dd');
-    const { data: children, error } = await supabase
-      .from('todos')
-      .select('id, created_at, date, is_completed')
-      .eq('parent_due_id', masterId)
-      .neq('date', '_step_')
-      .order('created_at', { ascending: false });
-    if (error || !children) return;
+    setDues(prev => prev.map(d => (d.id === masterId ? withHabitCount(d, targetDate, safeCount) : d)));
+    if (isDemo) return;
 
-    const completedChildren = (children as Array<Pick<TodoRow, 'id' | 'date' | 'is_completed'>>).filter(child => child.is_completed && child.date === targetDate);
-    const diff = safeCount - completedChildren.length;
-    if (diff === 0) return;
+    try {
+      const { data: children, error } = await supabase
+        .from('todos')
+        .select('id, created_at, date, is_completed')
+        .eq('parent_due_id', masterId)
+        .neq('date', '_step_')
+        .order('created_at', { ascending: false });
+      if (error || !children) throw error ?? new Error('habit children unavailable');
 
-    if (diff > 0) {
-      const inserts = Array.from({ length: diff }, () => ({
-        user_id: user.id,
-        title: master.title,
-        date: targetDate,
-        time_segment: 'anytime',
-        due_date: null,
-        parent_due_id: masterId,
-        progress: 100,
-        is_completed: true,
-      })) as TodoInsert[];
-      const { error: insertError } = await supabase.from('todos').insert(inserts);
-      if (!insertError) await fetchDues();
-      return;
+      const completedChildren = (children as Array<Pick<TodoRow, 'id' | 'date' | 'is_completed'>>).filter(child => child.is_completed && child.date === targetDate);
+      const diff = safeCount - completedChildren.length;
+      if (diff === 0) return;
+
+      if (diff > 0) {
+        const inserts = Array.from({ length: diff }, () => ({
+          user_id: user.id,
+          title: master.title,
+          date: targetDate,
+          time_segment: 'anytime',
+          due_date: null,
+          parent_due_id: masterId,
+          progress: 100,
+          is_completed: true,
+        })) as TodoInsert[];
+        const { error: insertError } = await supabase.from('todos').insert(inserts);
+        if (insertError) throw insertError;
+      } else {
+        const toDelete = completedChildren.slice(0, Math.abs(diff)).map(child => child.id);
+        if (toDelete.length === 0) return;
+        const { error: deleteError } = await supabase.from('todos').delete().in('id', toDelete);
+        if (deleteError) throw deleteError;
+      }
+      await fetchDues();
+    } catch (err) {
+      console.error('Habit check-in failed, reverting:', err);
+      await fetchDues();
     }
+  }, [dues, fetchDues, user, isDemo]);
 
-    const toDelete = completedChildren.slice(0, Math.abs(diff)).map(child => child.id);
-    if (toDelete.length === 0) return;
-    const { error: deleteError } = await supabase.from('todos').delete().in('id', toDelete);
-    if (!deleteError) await fetchDues();
-  }, [dues, fetchDues, user]);
+  const incrementHabitCount = useCallback(async (masterId: string, dateStr?: string) => {
+    const master = dues.find(d => d.id === masterId && d.habit_category !== null);
+    if (!master) return;
+    const key = dateStr || format(new Date(), 'yyyy-MM-dd');
+    await setHabitCount(masterId, (master.dailyCounts?.[key] || 0) + 1, key);
+  }, [dues, setHabitCount]);
 
   const setHabitTarget = useCallback(async (masterId: string, nextTarget: number) => {
     const safeTarget = Math.max(1, Math.floor(nextTarget));
