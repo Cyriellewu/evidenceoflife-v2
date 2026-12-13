@@ -82,3 +82,55 @@ describe('buildPlanBlocks — continue-later sessions', () => {
     expect(blocks.some(b => b.id === 't1' || b.id === 'plan-t1')).toBe(true);
   });
 });
+
+describe('buildPlanBlocks — focus session is not drawn twice', () => {
+  const dayKey = '2026-09-22';
+  const done = () => makeTodo({
+    id: 't1',
+    title: 'Interview prep',
+    is_completed: true,
+    timer_seconds: 49 * 60,
+    timer_started_at: '2026-09-22T10:00:00.000',
+    timer_ended_at: '2026-09-22T10:49:00.000',
+  });
+  const moment = (over: Partial<Moment>): Moment => ({
+    id: 'm1',
+    text: 'Interview prep',
+    photos: [],
+    date: dayKey,
+    createdAt: '2026-09-22T10:49:00.000Z',
+    tags: ['focus-session', 'todo-session:t1'],
+    timer_started_at: '2026-09-22T10:00:00.000',
+    timer_ended_at: '2026-09-22T10:49:00.000',
+    timer_seconds: 49 * 60,
+    ...over,
+  });
+
+  it('completed task + its focus-session moment render one block', () => {
+    const blocks = buildPlanBlocks([done()], [], [moment({})], new Set(), undefined, undefined, dayKey);
+    expect(blocks.filter(b => b.title === 'Interview prep')).toHaveLength(1);
+    expect(blocks.some(b => b.id.startsWith('moment-'))).toBe(false);
+  });
+
+  it('legacy focus-session moment (no todo-session tag, titled "task · note") is also folded in', () => {
+    const blocks = buildPlanBlocks(
+      [done()], [],
+      [moment({ text: 'Interview prep · went well', tags: ['focus-session'] })],
+      new Set(), undefined, undefined, dayKey,
+    );
+    expect(blocks.some(b => b.id.startsWith('moment-'))).toBe(false);
+  });
+
+  it('keeps a genuinely separate moment and an earlier banked session outside the parent span', () => {
+    const blocks = buildPlanBlocks(
+      [done()], [],
+      [
+        moment({ id: 'early', timer_started_at: '2026-09-22T08:00:00.000', timer_ended_at: '2026-09-22T08:20:00.000' }),
+        moment({ id: 'other', text: 'Coffee with Sam', tags: [], timer_started_at: '2026-09-22T10:10:00.000', timer_ended_at: '2026-09-22T10:15:00.000' }),
+      ],
+      new Set(), undefined, undefined, dayKey,
+    );
+    expect(blocks.some(b => b.id === 'moment-early')).toBe(true);
+    expect(blocks.some(b => b.id === 'moment-other')).toBe(true);
+  });
+});
