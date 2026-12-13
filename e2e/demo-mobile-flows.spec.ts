@@ -134,4 +134,32 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByText('Completed "Draft project notes"', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Draft project notes').first()).toBeVisible();
   });
+  test('Calendar: one view switcher, header fits the phone, Back returns to Day', async ({ page }) => {
+    await openDemo(page);
+    await goViaDrawer(page, 'Calendar');
+
+    // The switcher is the only place that says Day: no "Day >" jump under the heading.
+    await expect(page.getByText('Wednesday, Apr 8')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Day\b/ })).toHaveCount(0);
+    const switcher = page.getByRole('tablist', { name: 'Calendar view' });
+    await expect(switcher.getByRole('tab', { name: 'Month' })).toHaveAttribute('aria-selected', 'true');
+
+    // Nothing in the header runs off the 390px screen.
+    const viewport = page.viewportSize()!;
+    for (const name of ['Set as default view', 'More']) {
+      const box = await page.getByRole('button', { name: new RegExp(name, 'i') }).first().boundingBox();
+      expect(box, name).not.toBeNull();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    // Switching views goes through the switcher only.
+    await switcher.getByRole('tab', { name: 'Week' }).click();
+    await expect(switcher.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
+
+    // Back (the phone's back gesture) returns to the page we came from.
+    await page.goBack();
+    await expect(page.getByTestId('today-mode-recap')).toBeVisible();
+  });
 });

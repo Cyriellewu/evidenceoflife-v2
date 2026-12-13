@@ -1,0 +1,110 @@
+/**
+ * Note categories (the tab bar in Library > Notes). Notes already carry a
+ * `category` string in the database; the category list itself (names, colours,
+ * order) is client-side, stored per user in localStorage.
+ */
+
+export type NoteCategory = { id: string; name: string; colorIndex: number };
+
+/** Notes whose category is not in the user's list (or any note when the list is empty) land here. */
+export const UNSORTED_ID = 'unsorted';
+
+export const DEFAULT_CATEGORIES: NoteCategory[] = [
+  { id: 'free-time', name: "When I'm Free", colorIndex: 0 },
+  { id: 'reminder', name: 'Reminders', colorIndex: 1 },
+];
+
+export const CATEGORIES_KEY = 'sticky-tabs-v1';
+const LEGACY_ORDER_KEY = 'sticky-note-category-order';
+const PALETTE_SIZE = 6;
+
+/** Signed-out users keep the original shared key so existing data is found. */
+export function categoriesKey(userId?: string | null): string {
+  return userId ? `${CATEGORIES_KEY}:${userId}` : CATEGORIES_KEY;
+}
+
+function parseCategories(raw: string | null): NoteCategory[] | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const seen = new Set<string>();
+    const list: NoteCategory[] = [];
+    for (const entry of parsed) {
+      const c = entry as Partial<NoteCategory> | null;
+      if (!c || typeof c.id !== 'string' || !c.id || seen.has(c.id)) continue;
+      seen.add(c.id);
+      list.push({
+        id: c.id,
+        name: typeof c.name === 'string' && c.name.trim() ? c.name : c.id,
+        colorIndex: typeof c.colorIndex === 'number' && c.colorIndex >= 0 ? c.colorIndex % PALETTE_SIZE : 0,
+      });
+    }
+    return list;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Per-user list first; otherwise the pre-existing shared list (so nobody loses
+ * their tabs), then the old order-only key, then the defaults. A stored empty
+ * list is respected: the user deleted every category on purpose.
+ */
+export function loadCategories(userId?: string | null): NoteCategory[] {
+  try {
+    const own = parseCategories(localStorage.getItem(categoriesKey(userId)));
+    if (own) return own;
+    if (userId) {
+      const shared = parseCategories(localStorage.getItem(CATEGORIES_KEY));
+      if (shared && shared.length > 0) return shared;
+    }
+    const legacy: unknown = JSON.parse(localStorage.getItem(LEGACY_ORDER_KEY) || 'null');
+    if (Array.isArray(legacy) && legacy.length > 0) {
+      return legacy.filter((id): id is string => typeof id === 'string' && !!id).map((id, i) => (
+        DEFAULT_CATEGORIES.find(c => c.id === id) ?? { id, name: id, colorIndex: i % PALETTE_SIZE }
+      ));
+    }
+  } catch {
+    /* storage unavailable or corrupt: fall through to defaults */
+  }
+  return DEFAULT_CATEGORIES;
+}
+
+export function saveCategories(key: string, list: NoteCategory[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    /* ignore: categories just won't persist */
+  }
+}
+
+export function addCategory(list: NoteCategory[], id: string, name: string): NoteCategory[] {
+  const trimmed = name.trim();
+  if (!trimmed || list.some(c => c.id === id)) return list;
+  return [...list, { id, name: trimmed, colorIndex: list.length % PALETTE_SIZE }];
+}
+
+export function renameCategory(list: NoteCategory[], id: string, name: string): NoteCategory[] {
+  const trimmed = name.trim();
+  if (!trimmed) return list;
+  return list.map(c => (c.id === id ? { ...c, name: trimmed } : c));
+}
+
+export function removeCategory(list: NoteCategory[], id: string): NoteCategory[] {
+  return list.filter(c => c.id !== id);
+}
+
+export function cycleCategoryColor(list: NoteCategory[], id: string): NoteCategory[] {
+  return list.map(c => (c.id === id ? { ...c, colorIndex: (c.colorIndex + 1) % PALETTE_SIZE } : c));
+}
+
+/** Where a deleted category's notes go: the first remaining category, else Unsorted. */
+export function fallbackCategoryId(list: NoteCategory[], removedId: string): string {
+  return list.find(c => c.id !== removedId)?.id ?? UNSORTED_ID;
+}
+
+/** The category a note is shown under; unknown ids fall into Unsorted. */
+export function effectiveCategory(categoryId: string, list: NoteCategory[]): string {
+  return list.some(c => c.id === categoryId) ? categoryId : UNSORTED_ID;
+}

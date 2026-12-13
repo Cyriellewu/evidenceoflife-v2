@@ -15,25 +15,34 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { StorageImage } from '@/components/StorageImage';
 import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
 import { photoIds, reorderPhotos } from './photoReorder';
 
-export type PhotoStripSize = 'sm' | 'lg';
+/** 'view' / 'single' are the read-mode (Recap) sizes: bordered thumbs, no remove button. */
+export type PhotoStripSize = 'sm' | 'lg' | 'view' | 'single';
 
 const IMAGE_SIZE: Record<PhotoStripSize, string> = {
   sm: 'h-14 w-14 rounded-lg',
   lg: 'h-[132px] w-[108px] rounded-xl sm:h-[148px] sm:w-[120px]',
+  view: 'h-[132px] w-[108px] rounded-xl border border-border/25 bg-muted/20 sm:h-[148px] sm:w-[120px]',
+  single: 'h-[168px] w-[min(70vw,280px)] rounded-xl border border-border/25 bg-muted/20 sm:h-[200px] sm:w-[320px]',
 };
 
 interface SortablePhotoStripProps {
   photos: string[];
   onReorder: (newPhotos: string[]) => void;
-  onRemove: (index: number) => void;
+  /** Omit for read mode: no remove button is rendered. */
+  onRemove?: (index: number) => void;
+  /** Called when a photo is tapped / clicked (not when it is dragged). */
+  onOpen?: (index: number) => void;
   size?: PhotoStripSize;
   className?: string;
+  /** Rendered after the last photo, inside the scrolling strip (e.g. an add button). */
+  trailing?: ReactNode;
 }
 
 interface ItemProps {
@@ -45,10 +54,11 @@ interface ItemProps {
   showCover: boolean;
   coverLabel: string;
   removeLabel: string;
-  onRemove: (index: number) => void;
+  onRemove?: (index: number) => void;
+  onOpen?: (index: number) => void;
 }
 
-function SortablePhoto({ id, photo, index, size, sortable, showCover, coverLabel, removeLabel, onRemove }: ItemProps) {
+function SortablePhoto({ id, photo, index, size, sortable, showCover, coverLabel, removeLabel, onRemove, onOpen }: ItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
     disabled: !sortable,
@@ -67,11 +77,13 @@ function SortablePhoto({ id, photo, index, size, sortable, showCover, coverLabel
         src={photo}
         alt=""
         draggable={false}
+        onClick={onOpen ? () => onOpen(index) : undefined}
         {...(sortable ? attributes : {})}
         {...(sortable ? listeners : {})}
         className={cn(
           'object-cover transition-transform duration-150 motion-reduce:transition-none',
           IMAGE_SIZE[size],
+          (sortable || onOpen) && 'cursor-pointer',
           sortable && 'cursor-grab',
           isDragging && 'scale-105 cursor-grabbing shadow-lg motion-reduce:scale-100',
         )}
@@ -81,20 +93,22 @@ function SortablePhoto({ id, photo, index, size, sortable, showCover, coverLabel
           {coverLabel}
         </span>
       )}
-      <button
-        type="button"
-        onClick={() => onRemove(index)}
-        aria-label={removeLabel}
-        className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-foreground text-background"
-      >
-        <X size={12} />
-      </button>
+      {onRemove && (
+        <button
+          type="button"
+          onClick={() => onRemove(index)}
+          aria-label={removeLabel}
+          className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-foreground text-background"
+        >
+          <X size={12} />
+        </button>
+      )}
     </div>
   );
 }
 
 /** Horizontal photo strip; long-press (touch) or drag (mouse/keyboard) to reorder. The first photo is the cover. */
-export function SortablePhotoStrip({ photos, onReorder, onRemove, size = 'sm', className }: SortablePhotoStripProps) {
+export function SortablePhotoStrip({ photos, onReorder, onRemove, onOpen, size = 'sm', className, trailing }: SortablePhotoStripProps) {
   const { lang } = useLanguage();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -135,8 +149,10 @@ export function SortablePhotoStrip({ photos, onReorder, onRemove, size = 'sm', c
               coverLabel={lang === 'zh' ? '封面' : 'Cover'}
               removeLabel={lang === 'zh' ? '删除照片' : 'Remove photo'}
               onRemove={onRemove}
+              onOpen={onOpen}
             />
           ))}
+          {trailing}
         </div>
       </SortableContext>
     </DndContext>
