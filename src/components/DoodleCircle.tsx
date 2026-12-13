@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 
 // Hand-drawn feel: a few slightly different marker loops so neighbouring uses
@@ -304,5 +304,98 @@ export function DoodleCheckbox({ checked, size = 18, variant = 0, className }: D
         />
       )}
     </span>
+  );
+}
+
+// Closed, slightly lopsided marker blobs for calendar days. viewBox 40x40.
+const BLOB_PATHS = [
+  'M20 4 C29 3 37 10 36 20 C35 30 28 37 19 36 C10 35 4 28 4 19 C4 10 11 5 20 4 Z',
+  'M22 3 C31 5 37 13 35 22 C33 31 26 38 17 36 C8 34 3 26 5 17 C7 8 14 2 22 3 Z',
+  'M18 4 C27 2 36 9 37 19 C38 29 30 36 21 37 C11 38 3 30 4 21 C5 11 10 5 18 4 Z',
+  'M21 5 C30 4 36 12 36 21 C36 30 28 36 19 35 C10 34 5 27 4 18 C4 10 12 6 21 5 Z',
+] as const;
+
+/** Fill opacity per intensity step 1..4 (how much was logged that day). */
+export const BLOB_OPACITY = [0.3, 0.45, 0.6, 0.78] as const;
+
+/** Map a day's record count to a 0..4 intensity step (0 = nothing logged). */
+export function blobLevel(count: number): 0 | 1 | 2 | 3 | 4 {
+  if (count <= 0) return 0;
+  if (count === 1) return 1;
+  if (count === 2) return 2;
+  if (count <= 4) return 3;
+  return 4;
+}
+
+interface DoodleBlobProps {
+  /** Seed for the shape; a day of the month works. */
+  variant?: number;
+  /** 0 draws a faint dashed empty ring; 1..4 fills the blob, darker with each step. */
+  level?: 0 | 1 | 2 | 3 | 4;
+  /** Any CSS colour. Defaults to the primary token. */
+  color?: string;
+  className?: string;
+}
+
+/**
+ * A soft hand-drawn marker blob, like a day coloured in with a felt pen. Fills
+ * its box (use a sized, `relative` wrapper); put the number beside or over it.
+ * Decorative: aria-hidden, no animation.
+ */
+export function DoodleBlob({ variant = 0, level = 1, color = PRIMARY, className }: DoodleBlobProps) {
+  const d = pick(BLOB_PATHS, variant);
+  return (
+    <svg
+      aria-hidden
+      data-testid="doodle-blob"
+      data-level={level}
+      viewBox="0 0 40 40"
+      className={cn('pointer-events-none absolute inset-0 h-full w-full overflow-visible', className)}
+    >
+      {level === 0 ? (
+        <path
+          d={d}
+          fill="none"
+          stroke="hsl(var(--muted-foreground))"
+          strokeOpacity={0.35}
+          strokeWidth={1.2}
+          strokeDasharray="2.5 3"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      ) : (
+        <path
+          d={d}
+          fill={color}
+          fillOpacity={BLOB_OPACITY[level - 1]}
+          stroke={color}
+          strokeOpacity={0.55}
+          strokeWidth={1.2}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+    </svg>
+  );
+}
+
+const NOW_LINE_PATHS = [
+  'M0 3 C20 1 38 5 62 3 C86 1 110 5 136 3 C160 1 182 4.5 200 3',
+  'M0 3.5 C22 5.5 44 1 70 3.2 C94 5 116 1.5 140 3.4 C164 5 184 2 200 3',
+] as const;
+
+/**
+ * The "now" marker on a timeline: a small filled doodle dot and a wobbly marker
+ * line running right. Absolutely positioned by the caller (give it left/right/top);
+ * the line stretches to its box. Colour defaults to the destructive token.
+ */
+export function DoodleNowLine({ variant = 0, className, style, color = 'hsl(var(--destructive))' }: { variant?: number; className?: string; style?: CSSProperties; color?: string }) {
+  return (
+    <div data-testid="doodle-now-line" aria-hidden className={cn('pointer-events-none flex items-center', className)} style={style}>
+      <DoodleNode color={color} variant={variant} className="-ml-1.5 h-3 w-3" />
+      <svg viewBox="0 0 200 6" preserveAspectRatio="none" fill="none" className="-ml-px h-1.5 min-w-0 flex-1 overflow-visible">
+        <DoodlePath d={pick(NOW_LINE_PATHS, variant)} color={color} strokeWidth={2} animate={false} stretch />
+      </svg>
+    </div>
   );
 }

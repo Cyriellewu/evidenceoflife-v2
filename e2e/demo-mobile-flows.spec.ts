@@ -214,3 +214,65 @@ test('Profile has no empty top bar strip above its content', async ({ page }) =>
   await goViaDrawer(page, 'Map');
   await expect(page.getByTestId('mobile-top-bar')).toBeVisible();
 });
+
+test.describe('calendar switcher hides while reading (390x844)', () => {
+  test('Month: scroll down hides it, a little up shows it, switching view shows it', async ({ page }) => {
+    await openDemo(page);
+    await goViaDrawer(page, 'Calendar');
+    await page.getByRole('tab', { name: 'Month', exact: true }).click();
+    const wrap = page.getByTestId('calendar-switcher-wrap');
+    await expect(wrap).toHaveAttribute('data-hidden', 'false');
+
+    // Wheel over the day list under the grid (the scroller on Month).
+    const list = page.getByTestId('month-day-agenda').or(page.getByTestId('month-grid'));
+    await list.first().hover();
+    await page.mouse.wheel(0, 200);
+    await expect(wrap).toHaveAttribute('data-hidden', 'true');
+    await page.mouse.wheel(0, -20);
+    await expect(wrap).toHaveAttribute('data-hidden', 'false');
+
+    await page.mouse.wheel(0, 200);
+    await expect(wrap).toHaveAttribute('data-hidden', 'true');
+    // Hidden means not tappable; keyboard users can still switch.
+    await page.getByRole('tab', { name: 'Week', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(wrap).toHaveAttribute('data-hidden', 'false');
+  });
+});
+
+test.describe('calendar Day and Week paging (390x844)', () => {
+  async function swipeX(page: Page, from: number, to: number, y = 500) {
+    // Real touch events on the calendar body.
+    await page.evaluate(({ from, to, y }) => {
+      const el = document.querySelector('[data-testid="calendar-body"]')!;
+      const fire = (type: string, x: number) => {
+        const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+        el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+      };
+      fire('touchstart', from); fire('touchmove', (from + to) / 2); fire('touchmove', to); fire('touchend', to);
+    }, { from, to, y });
+  }
+
+  test('Day: no arrows, swipe pages the day, mode stays', async ({ page }) => {
+    await openDemo(page);
+    await goViaDrawer(page, 'Calendar');
+    await page.getByRole('tab', { name: 'Day', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Previous', exact: true })).toHaveCount(0);
+    // (The demo day is not today, so the now line itself is covered in unit tests.)
+    const title = await page.getByRole('heading', { level: 1 }).textContent();
+    await swipeX(page, 300, 120);
+    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(title!);
+    await expect(page.getByRole('tab', { name: 'Day', exact: true })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Week: swipe pages the week and never switches the view', async ({ page }) => {
+    await openDemo(page);
+    await goViaDrawer(page, 'Calendar');
+    await page.getByRole('tab', { name: 'Week', exact: true }).click();
+    const title = await page.getByRole('heading', { level: 1 }).textContent();
+    await swipeX(page, 300, 120);
+    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(title!);
+    await expect(page.getByRole('tab', { name: 'Week', exact: true })).toHaveAttribute('aria-selected', 'true');
+  });
+});

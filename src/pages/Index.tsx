@@ -15,6 +15,7 @@ import { SheetSwitcher } from '@/components/sheet/SheetSwitcher';
 import { MobileNavChrome } from '@/components/MobileNavChrome';
 import { PlanPaneSwitcher, writePlanMobilePane, readPlanMobilePane, PLAN_MOBILE_PANE_EVENT, type PlanMobilePane, type TodayPane } from '@/components/PlanPaneSwitcher';
 import { TodaySwitcherDock } from '@/components/TodaySwitcherDock';
+import { useTextEntryFocus } from '@/hooks/useTextEntryFocus';
 import { useScrollDirectionState } from '@/hooks/useScrollDirectionState';
 import { useTodayPaneSwipe } from '@/hooks/useTodayPaneSwipe';
 import { markPaneDirection } from '@/lib/todayPaneSwipe';
@@ -173,12 +174,15 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // Phone Today: the Tasks | Timeline | Recap switcher sits under the composer.
   // html[data-today-switcher] reserves its height for the fixed docks (index.css).
   const showTodaySwitcher = isMobile && activeTab === 'today' && !activeSheet && (publicDemo || !landingDemoMode);
+  // While typing (keyboard open) the switcher is hidden so only the input shows,
+  // and its reserved height is released.
+  const typing = useTextEntryFocus(showTodaySwitcher);
   useEffect(() => {
-    if (!showTodaySwitcher) return;
+    if (!showTodaySwitcher || typing) return;
     const root = document.documentElement;
     root.setAttribute('data-today-switcher', '');
     return () => root.removeAttribute('data-today-switcher');
-  }, [showTodaySwitcher]);
+  }, [showTodaySwitcher, typing]);
   const currentTodayPane: TodayPane = todayMode === 'recap' ? 'recap' : planPane;
   const scrollState = useScrollDirectionState(showTodaySwitcher && !mobileNavOpen, currentTodayPane);
   // Tapping the collapsed chip expands it until the next downward scroll.
@@ -673,6 +677,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               todayMode={todayMode}
               onTodayModeChange={setTodayMode}
               onExpand={expandSwitcher}
+              typing={typing}
             />
           )}
           {!activeSheet && activeTab === 'today' && (

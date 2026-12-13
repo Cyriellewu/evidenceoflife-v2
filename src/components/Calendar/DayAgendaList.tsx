@@ -1,4 +1,3 @@
-import { ChevronRight } from 'lucide-react';
 import { StorageImage } from '@/components/StorageImage';
 import { DoodleNode, DoodleWavyLine } from '@/components/DoodleCircle';
 
@@ -17,7 +16,8 @@ interface DayAgendaListProps {
   /** Seed for the line's wobble; the day of the month, like the Recap timeline. */
   variant: number;
   zh: boolean;
-  onSelect: () => void;
+  /** Tapping a row hands back that one item (the parent shows its card). */
+  onSelectItem?: (item: DayAgendaItem) => void;
 }
 
 /**
@@ -25,7 +25,7 @@ interface DayAgendaListProps {
  * down the left, a doodle node per item, the time beside it, then what happened.
  * Items arrive already in time order.
  */
-export function DayAgendaList({ items, variant, zh, onSelect }: DayAgendaListProps) {
+export function DayAgendaList({ items, variant, zh, onSelectItem }: DayAgendaListProps) {
   const kind = (t: DayAgendaItem['type']) =>
     t === 'todo' ? (zh ? '任务' : 'Task') : t === 'imported' ? (zh ? '日程' : 'Event') : (zh ? '瞬间' : 'Moment');
   return (
@@ -38,7 +38,7 @@ export function DayAgendaList({ items, variant, zh, onSelect }: DayAgendaListPro
       />
       {items.map((ev, i) => (
         <li key={`${ev.type}-${ev.id}`} data-testid="month-day-agenda-item">
-          <button type="button" onClick={onSelect} className="flex w-full items-start gap-2 py-2.5 text-left active:opacity-60">
+          <button type="button" onClick={() => onSelectItem?.(ev)} className="flex w-full items-start gap-2 py-2.5 text-left active:opacity-60">
             <span className="w-10 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">{ev.timeLabel ?? ''}</span>
             <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center">
               <DoodleNode color={ev.color} variant={i} className="h-3 w-3" />
@@ -64,7 +64,6 @@ export function DayAgendaList({ items, variant, zh, onSelect }: DayAgendaListPro
                 </span>
               )}
             </span>
-            <ChevronRight size={14} className="mt-1 shrink-0 text-muted-foreground/45" />
           </button>
         </li>
       ))}
