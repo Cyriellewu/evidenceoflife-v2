@@ -1,3 +1,4 @@
+import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { format, parseISO, startOfWeek, addDays, isToday } from 'date-fns';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -310,7 +311,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
       const targetHour = Math.max(6, currentHour - 1) + currentMin / 60;
       const targetTop = Math.max(0, targetHour * HOUR_HEIGHT);
       initialScrollAnchorRef.current.style.top = `${targetTop}px`;
-      initialScrollAnchorRef.current.scrollIntoView({ block: 'start', inline: 'nearest' });
+      scrollAnchorWithinContainers(initialScrollAnchorRef.current);
     };
 
     const timers = [
