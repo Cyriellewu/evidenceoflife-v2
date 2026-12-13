@@ -89,7 +89,7 @@ describe('CalendarView: one place to switch views', () => {
     expect(thumb).toHaveClass('glass-thin', 'transition-transform', 'motion-reduce:transition-none');
   });
 
-  it('swiping sideways on the calendar body steps through the views', () => {
+  it('swiping sideways on the Month and Year body steps views; Day and Week keep their own mode', () => {
     render(<CalendarView {...baseProps} />);
     const body = screen.getByTestId('calendar-body');
     swipe(body, [300, 400], [80, 405]);
@@ -98,10 +98,8 @@ describe('CalendarView: one place to switch views', () => {
     expect(selectedTab()).toBe('Month');
     swipe(body, [80, 400], [320, 402]);
     expect(selectedTab()).toBe('Week');
-    swipe(body, [80, 400], [320, 402]);
-    expect(selectedTab()).toBe('Day');
-    swipe(body, [80, 400], [320, 402]); // clamps at Day
-    expect(selectedTab()).toBe('Day');
+    swipe(body, [80, 400], [320, 402]); // in Week this pages the week, not the view
+    expect(selectedTab()).toBe('Week');
   });
 
   it('swiping the switcher itself steps views, and ignores touches that start at the drawer edge', () => {
@@ -151,12 +149,48 @@ describe('CalendarView: month by swipe', () => {
   });
 });
 
+describe('CalendarView: Day and Week swipe through time, not views', () => {
+  const open = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+  it('Day: left swipe is the next day, right the previous, the mode stays Day, and there are no arrows', () => {
+    render(<CalendarView {...baseProps} />);
+    open('Day');
+    expect(heading()).toBe('April 8, 2026');
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
+    const body = screen.getByTestId('calendar-body');
+    swipe(body, [300, 300], [120, 304]);
+    expect(heading()).toBe('April 9, 2026');
+    swipe(body, [120, 300], [300, 304]);
+    swipe(body, [120, 300], [300, 304]);
+    expect(heading()).toBe('April 7, 2026');
+    expect(selectedTab()).toBe('Day');
+  });
+  it('Week: a sideways swipe changes the week and never the view', () => {
+    render(<CalendarView {...baseProps} />);
+    open('Week');
+    const before = heading();
+    const body = screen.getByTestId('calendar-body');
+    swipe(body, [300, 300], [120, 304]);
+    expect(heading()).not.toBe(before);
+    expect(selectedTab()).toBe('Week');
+    swipe(body, [120, 300], [300, 304]);
+    expect(heading()).toBe(before);
+    expect(selectedTab()).toBe('Week');
+  });
+  it('a mostly vertical drag changes nothing', () => {
+    render(<CalendarView {...baseProps} />);
+    open('Day');
+    swipe(screen.getByTestId('calendar-body'), [200, 200], [260, 420]);
+    expect(heading()).toBe('April 8, 2026');
+  });
+});
+
 describe('CalendarView: doodles', () => {
   it('circles today, and only today', () => {
     render(<CalendarView {...baseProps} />);
     const circles = screen.getAllByTestId('doodle-circle');
     expect(circles).toHaveLength(1);
-    expect(circles[0].parentElement).toHaveTextContent('8');
+    expect(circles[0].closest('button')).toHaveTextContent('8');
   });
 
   it('does not circle anything in a month that does not contain today', () => {
@@ -168,8 +202,8 @@ describe('CalendarView: doodles', () => {
   it('gives the picked day a scribble underline instead of a ring', () => {
     render(<CalendarView {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: /^14/ }));
-    const underline = screen.getByTestId('doodle-underline');
-    expect(underline.parentElement).toHaveTextContent('14');
+    const day = screen.getByRole('button', { name: /^14/ });
+    expect(within(day).getByTestId('doodle-underline').parentElement).toHaveTextContent('14');
   });
 });
 

@@ -35,3 +35,14 @@ describe('DoodleNode', () => {
     expect(path.getAttribute('stroke-dasharray')).toBe('2 2');
   });
 });
+
+import { DoodleNowLine } from '@/components/DoodleCircle';
+describe('DoodleNowLine', () => {
+  it('is a hand-drawn dot plus a wobbly curve, in the destructive token', () => {
+    const { container } = render(<DoodleNowLine />);
+    expect(screen.getByTestId('doodle-node')).toBeInTheDocument();
+    const path = container.querySelector('svg:not([data-testid]) path')!;
+    expect(path.getAttribute('d')).toMatch(/C/);
+    expect(path.getAttribute('stroke')).toBe('hsl(var(--destructive))');
+  });
+});

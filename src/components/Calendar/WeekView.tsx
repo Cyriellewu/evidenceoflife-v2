@@ -1,4 +1,6 @@
 import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
+import { nowScrollTop } from '@/components/Calendar/nowScroll';
+import { DoodleNowLine } from '@/components/DoodleCircle';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { format, parseISO, startOfWeek, addDays, isToday } from 'date-fns';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -305,11 +307,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
   useLayoutEffect(() => {
     const applyScroll = () => {
       if (!scrollRef.current || !initialScrollAnchorRef.current) return;
-      const now = new Date();
-      const currentHour = now.getHours();
-      const currentMin = now.getMinutes();
-      const targetHour = Math.max(6, currentHour - 1) + currentMin / 60;
-      const targetTop = Math.max(0, targetHour * HOUR_HEIGHT);
+      const targetTop = nowScrollTop(new Date(), HOUR_HEIGHT, scrollRef.current.clientHeight || 400);
       initialScrollAnchorRef.current.style.top = `${targetTop}px`;
       scrollAnchorWithinContainers(initialScrollAnchorRef.current);
     };
@@ -585,13 +583,10 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
 
           {/* Now indicator */}
           {weekDays.some(d => isToday(d)) && (
-            <div
-              className="absolute left-12 right-0 flex items-center z-20 pointer-events-none"
+            <DoodleNowLine
+              className="absolute left-12 right-0 z-20"
               style={{ top: `${(nowHour * 60 + nowMinute) / 60 * HOUR_HEIGHT}px` }}
-            >
-              <div className="w-2.5 h-2.5 rounded-full bg-destructive -ml-1.5" />
-              <div className="flex-1 h-[2px] bg-destructive" />
-            </div>
+            />
           )}
         </div>
       </div>
