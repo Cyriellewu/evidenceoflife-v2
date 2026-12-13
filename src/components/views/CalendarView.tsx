@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, type CSSProperties } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef, type CSSProperties } from 'react';
 import { StorageImage } from '@/components/StorageImage';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { createPortal } from 'react-dom';
@@ -13,8 +13,6 @@ import {
   eachDayOfInterval,
   isSameMonth,
   isToday,
-  addMonths,
-  subMonths,
   addWeeks,
   subWeeks,
   addDays,
@@ -26,7 +24,7 @@ import {
   parseISO,
   isSameDay,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, CalendarDays } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, CalendarDays, MoreHorizontal } from 'lucide-react';
 import { DayDetailSheet } from '@/components/DayDetail/DayDetailSheet';
 import { DayRecord, Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
@@ -45,6 +43,10 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useSwipeGesture } from '@/hooks/useSwipeGesture';
+import { stepMonth, stepViewMode, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
 
 type DayEventChip = {
   id: string;
@@ -83,7 +85,7 @@ const weekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 const MONTH_NAMES_CN = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
 
-type ViewMode = 'day' | 'week' | 'month' | 'year';
+type ViewMode = CalendarViewMode;
 
 export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onUpdateTodo, onDeleteTodo, todos = [], onViewDues, initialDate, forcedViewMode, onSelectDate }: CalendarViewProps) {
   const { formatDate } = useDateLocale();
@@ -104,6 +106,10 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   });
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  /** Which way the content should slide in after the last change (cleared by the next render of the same view). */
+  const [slide, setSlide] = useState<'month-next' | 'month-prev' | 'view-next' | 'view-prev' | undefined>();
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const monthGridRef = useRef<HTMLDivElement>(null);
   // Phones: the month/week title goes in the top bar's empty centre (like Map).
   const [mobileNavSlot, setMobileNavSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -375,6 +381,34 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     return hits.slice(0, 30);
   }, [searchQuery, dayRecords, effectiveTodos, importedEvents]);
 
+  // The single switch point for Day / Week / Month / Year (switcher and swipes).
+  const changeViewMode = useCallback((next: ViewMode) => {
+    setSlide(`view-${viewSlideDirection(viewMode, next)}`);
+    setViewMode(next);
+  }, [viewMode]);
+
+  const goMonth = useCallback((dir: 'up' | 'down') => {
+    setSlide(dir === 'up' ? 'month-next' : 'month-prev');
+    setCurrentDate(prev => stepMonth(prev, dir));
+  }, []);
+
+  // Sideways swipe anywhere on the calendar steps Day / Week / Month / Year.
+  useSwipeGesture(bodyRef, {
+    axis: 'x',
+    follow: true,
+    onSwipe: (dir) => {
+      const next = stepViewMode(viewMode, dir);
+      if (next !== viewMode) changeViewMode(next);
+    },
+  });
+  // Vertical swipe on the month grid changes the month, like Apple Calendar.
+  useSwipeGesture(monthGridRef, {
+    axis: 'y',
+    follow: true,
+    enabled: viewMode === 'month',
+    onSwipe: (dir) => goMonth(dir === 'up' ? 'up' : 'down'),
+  });
+
   const handleDateSelect = (date: Date) => {
     setSelectedDate(date);
     setShowDayDetail(true);
@@ -411,14 +445,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const navigateBack = () => {
     if (viewMode === 'day') setCurrentDate(prev => subDays(prev, 1));
     else if (viewMode === 'week') setCurrentDate(prev => subWeeks(prev, 1));
-    else if (viewMode === 'month') setCurrentDate(prev => subMonths(prev, 1));
+    else if (viewMode === 'month') goMonth('down');
     else setCurrentDate(new Date(currentYear - 1, 0, 1));
   };
 
   const navigateForward = () => {
     if (viewMode === 'day') setCurrentDate(prev => addDays(prev, 1));
     else if (viewMode === 'week') setCurrentDate(prev => addWeeks(prev, 1));
-    else if (viewMode === 'month') setCurrentDate(prev => addMonths(prev, 1));
+    else if (viewMode === 'month') goMonth('up');
     else setCurrentDate(new Date(currentYear + 1, 0, 1));
   };
 
@@ -438,35 +472,52 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
       {/* Phones: stick just under the top bar (safe area + 40px bar + 1px border)
           instead of sliding under its translucent backdrop, which ghosted. */}
       <div className="sticky top-[calc(env(safe-area-inset-top)+41px)] z-20 bg-background md:top-0">
-        {/* Header: title with prev/next, plus import & search */}
+        {/* Header: title with prev/next, the one view switcher, plus import & search.
+            Phones: the switcher takes the top bar's centre (like Plan), so there is
+            no second bar of controls above the calendar. */}
         {(() => {
-          const titleNav = (compact: boolean) => (
-            <div className="flex min-w-0 items-center gap-1">
-              <button onClick={navigateBack} aria-label="Previous" className={cn('flex-shrink-0 hover:bg-secondary rounded-full transition-colors', compact ? 'p-1' : 'p-1.5')}>
-                <ChevronLeft size={compact ? 18 : 20} />
-              </button>
+          const titleNav = (
+            <div className="flex min-w-0 items-center gap-0.5">
               <h1 className={cn(
-                'min-w-0 truncate text-center whitespace-nowrap leading-none font-semibold tracking-tight',
-                compact ? 'text-[17px] tracking-[-0.02em]' : 'text-[20px] font-display',
+                'min-w-0 truncate whitespace-nowrap font-display font-semibold leading-none tracking-tight',
+                mobileNavSlot ? 'text-title3' : 'text-title3 lg:text-title2',
               )}>
                 {getHeaderTitle()}
               </h1>
-              <button onClick={navigateForward} aria-label="Next" className={cn('flex-shrink-0 hover:bg-secondary rounded-full transition-colors', compact ? 'p-1' : 'p-1.5')}>
-                <ChevronRight size={compact ? 18 : 20} />
+              {/* Quiet chevrons: Day and Week have no vertical swipe, and keyboards need them. */}
+              <button onClick={navigateBack} aria-label="Previous" className="ml-1.5 flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground">
+                <ChevronLeft size={16} />
+              </button>
+              <button onClick={navigateForward} aria-label="Next" className="flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground">
+                <ChevronRight size={16} />
               </button>
             </div>
           );
-          const tools = (
-            <div className={cn('flex flex-shrink-0 items-center', mobileNavSlot ? 'gap-0' : 'gap-1')}>
+          const toolButton = 'rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground';
+          const tools = mobileNavSlot ? (
+            // Phones: Search and Import share one overflow menu so nothing runs off the screen.
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label="More" className={cn(toolButton, 'flex-shrink-0')}>
+                  <MoreHorizontal size={18} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-[10rem]">
+                <DropdownMenuItem onSelect={() => setShowSearch(true)}>
+                  <Search size={15} className="mr-2" />Search
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setShowICSManager(true)}>
+                  <Upload size={15} className="mr-2" />Import calendar
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div className="flex flex-shrink-0 items-center gap-1">
               {/* Import is occasional; it lives in the header rather than as a
                   primary-colored FAB that covered the event list. */}
               <button
                 onClick={() => setShowICSManager(prev => !prev)}
-                className={cn(
-                  'hover:bg-secondary rounded-full transition-colors text-muted-foreground hover:text-foreground',
-                  mobileNavSlot ? 'p-1.5' : 'p-2',
-                  showICSManager && 'bg-secondary text-foreground',
-                )}
+                className={cn(toolButton, showICSManager && 'bg-secondary text-foreground')}
                 title="Import calendar"
                 aria-label="Import calendar"
               >
@@ -475,21 +526,21 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               <button
                 onClick={() => setShowSearch(prev => !prev)}
                 aria-label="Search"
-                className={cn('hover:bg-secondary rounded-full transition-colors text-muted-foreground hover:text-foreground', mobileNavSlot ? 'p-1.5' : 'p-2')}
+                className={toolButton}
               >
                 <Search size={17} />
               </button>
             </div>
           );
           const switcher = (
-            <ViewSwitcher viewMode={viewMode} onViewModeChange={setViewMode} onSetDefault={(mode) => localStorage.setItem('calendar-default-view', mode)} />
+            <ViewSwitcher viewMode={viewMode} onViewModeChange={changeViewMode} onSetDefault={(mode) => { try { localStorage.setItem('calendar-default-view', mode); } catch { /* private mode */ } }} />
           );
           if (mobileNavSlot) {
             return (
               <>
-                {createPortal(titleNav(true), mobileNavSlot)}
-                <div className="flex items-center justify-between gap-1 px-3 pb-2 pt-1">
-                  {switcher}
+                {createPortal(switcher, mobileNavSlot)}
+                <div className="flex items-center justify-between gap-2 px-3 pb-1 pt-2">
+                  {titleNav}
                   {tools}
                 </div>
               </>
@@ -500,7 +551,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               {/* One row: title, view switcher, tools. Two stacked rows ate a
                   sixth of the screen before any calendar showed. */}
               <div className="flex items-center justify-between gap-3 px-4 py-1.5 lg:mx-auto lg:max-w-[1480px] lg:px-8">
-                {titleNav(false)}
+                {titleNav}
                 <div className="flex items-center gap-2">
                   {switcher}
                   {tools}
@@ -523,16 +574,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                   <button
                     key={format(day, 'yyyy-MM-dd')}
                     onClick={() => { setCurrentDate(day); setViewMode('day'); }}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-1 hover:bg-secondary/30 transition-colors"
+                    className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1 transition-colors hover:bg-secondary/30 sm:flex-row sm:gap-1.5"
                   >
                     <span className="text-footnote font-medium text-muted-foreground">
                       {lang === 'zh' ? WEEKDAYS_CN[day.getDay()] : format(day, 'EEE')}
                     </span>
-                    <span className={cn(
-                      'w-7 h-7 rounded-full flex items-center justify-center text-subhead font-semibold',
-                      dayIsToday && 'bg-primary text-primary-foreground',
-                    )}>
+                    <span className="relative flex h-7 w-7 items-center justify-center rounded-full text-subhead font-semibold">
                       {format(day, 'd')}
+                      {dayIsToday && <DoodleCircle variant={day.getDate()} />}
                     </span>
                   </button>
                 );
@@ -619,7 +668,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         </DialogContent>
       </Dialog>
 
-      {/* View content */}
+      {/* View content. One sideways swipe handler for the whole body; the keyed
+          child replays the slide-in whenever the view changes. */}
+      <div ref={bodyRef} data-testid="calendar-body" className="flex min-h-0 flex-1 flex-col">
+      <div
+        key={viewMode}
+        data-cal-slide={slide?.startsWith('view') ? slide : undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
       {viewMode === 'day' && (
         <DayView
           date={currentDate}
@@ -664,7 +720,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         // Calendar), instead of both stretched edge to edge on a 1900px window.
         <div className="flex min-h-0 flex-1 flex-col pb-[max(5.5rem,calc(4.25rem+env(safe-area-inset-bottom)))] lg:mx-auto lg:w-full lg:max-w-[1480px] lg:flex-row lg:items-stretch lg:gap-8 lg:px-8 lg:pb-6 lg:pt-2">
           {/* Compact month grid — Apple-style: dates + dots always fit on screen */}
-          <div className="shrink-0 px-2 sm:px-3 lg:min-w-0 lg:flex-1 lg:px-0">
+          <div ref={monthGridRef} data-testid="month-grid" className="shrink-0 touch-pan-x px-2 sm:px-3 lg:min-w-0 lg:flex-1 lg:px-0">
+            <div
+              key={format(currentDate, 'yyyy-MM')}
+              data-cal-slide={slide?.startsWith('month') ? slide : undefined}
+            >
             <div className="grid grid-cols-7 mb-0.5">
               {(lang === 'zh' ? WEEKDAYS_CN : weekDays).map((day, i) => (
                 <div key={i} className="py-1.5 text-center text-footnote font-medium text-muted-foreground/60">
@@ -708,14 +768,17 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                   >
                     <span
                       className={cn(
-                        'flex h-8 w-8 items-center justify-center rounded-full text-subhead transition-colors',
-                        dayIsToday && 'bg-primary font-semibold text-primary-foreground',
-                        !dayIsToday && isFocused && 'ring-2 ring-primary/55 ring-offset-1 ring-offset-background',
+                        'relative flex h-8 w-8 items-center justify-center rounded-full text-subhead transition-colors',
+                        dayIsToday && 'font-semibold text-foreground',
+                        !dayIsToday && isFocused && 'font-semibold text-foreground',
                         !dayIsToday && !isFocused && 'text-foreground/90',
                         !dayIsToday && day.getDay() === 0 && isCurrentMonth && 'text-destructive/80',
                       )}
                     >
                       {format(day, 'd')}
+                      {/* Today is circled in ink; the day you picked gets a scribble underline. */}
+                      {dayIsToday && isCurrentMonth && <DoodleCircle variant={day.getDate()} />}
+                      {!dayIsToday && isFocused && <DoodleUnderline variant={day.getDate()} className="inset-x-1.5 w-auto" />}
                     </span>
                     <span className="flex h-1.5 items-center justify-center gap-[3px]">
                       {dots.map((ev, i) => (
@@ -730,13 +793,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 );
               })}
             </div>
+            </div>
           </div>
 
           {/* Selected-day agenda (Apple List) — full titles, no cell truncation */}
           <div className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-border/35 px-3 pt-3 lg:mt-0 lg:w-[400px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-8 lg:pr-0 lg:pt-1">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[17px] font-semibold tracking-tight text-foreground">
+                <p className="text-headline text-foreground">
                   {lang === 'zh'
                     ? format(monthFocusDate, 'M月d日')
                     : format(monthFocusDate, 'EEEE, MMM d')}
@@ -749,17 +813,6 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                       : `${monthFocusEvents.length} event${monthFocusEvents.length === 1 ? '' : 's'}`}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentDate(monthFocusDate);
-                  setViewMode('day');
-                }}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/40 px-3 py-1 text-footnote font-medium text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground"
-              >
-                {lang === 'zh' ? '日视图' : 'Day'}
-                <ChevronRight size={12} />
-              </button>
             </div>
 
             {monthFocusEvents.length === 0 ? (
@@ -779,10 +832,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                   <li key={`${ev.type}-${ev.id}`}>
                     <button
                       type="button"
-                      onClick={() => {
-                        setCurrentDate(monthFocusDate);
-                        setViewMode('day');
-                      }}
+                      onClick={() => handleDateSelect(monthFocusDate)}
                       className="flex w-full items-start gap-2.5 rounded-xl border border-border/30 bg-card/60 px-3 py-2.5 text-left transition-colors hover:bg-secondary/40"
                     >
                       <span
@@ -854,6 +904,9 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           </div>
         </>
       )}
+
+      </div>
+      </div>
 
       <DayDetailSheet
         open={showDayDetail}
@@ -930,10 +983,11 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
               )}
             >
               <span className={cn(
-                'flex items-center justify-center',
-                isTodayDate && 'w-[18px] h-[18px] rounded-full bg-primary text-primary-foreground font-semibold',
+                'relative flex items-center justify-center',
+                isTodayDate && 'h-[18px] w-[18px] font-semibold text-foreground',
               )}>
                 {format(day, 'd')}
+                {isTodayDate && <DoodleCircle variant={day.getDate()} strokeWidth={1.6} />}
               </span>
               {hasEvents && isCurrentMonth && !isTodayDate && (
                 <span

@@ -231,6 +231,9 @@
      reading without the "everything is shouting" effect. */
   html {
     font-size: 18px;
+    /* No sideways rubber-band or swipe-back navigation: horizontal swipes belong
+       to the nav drawer and the Today pane switcher. */
+    overscroll-behavior-x: none;
   }
 
   * {
@@ -1119,6 +1122,21 @@
 @media (prefers-reduced-motion: reduce) {
   .spotlight::before,
   .spotlight::after { transition: none; opacity: 0 !important; }
+}
+
+/* Calendar: month/view slides and the hand-drawn date circle. All of it is
+   skipped under prefers-reduced-motion (the doodle simply appears drawn). */
+@keyframes cal-in-from-below { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes cal-in-from-above { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes cal-in-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-in-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes doodle-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-cal-slide="month-next"] { animation: cal-in-from-below 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="month-prev"] { animation: cal-in-from-above 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="view-next"] { animation: cal-in-from-right 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="view-prev"] { animation: cal-in-from-left 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  .doodle-draw { animation: doodle-draw 650ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
 }
 
 
