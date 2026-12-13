@@ -12,7 +12,8 @@ async function openDemo(page: Page) {
 }
 
 async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
   await page.getByRole('dialog').getByRole('button', { name: 'Demo User' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -35,7 +36,8 @@ async function planTaskColor(page: Page, title: string) {
 }
 
 async function goPlan(page: Page) {
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
   await page.getByRole('dialog').getByRole('button', { name: /^Day/ }).click();
   await page.getByRole('tab', { name: 'Plan', exact: true }).filter({ visible: true }).click();
 }

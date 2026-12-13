@@ -7,10 +7,6 @@ vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ ...auth.value, signOut: vi
 vi.mock('@/hooks/useProfile', () => ({
   useProfile: () => ({ profile: null, updateProfile: vi.fn(), uploadHomepageImage: vi.fn() }),
 }));
-vi.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ mode: 'system', setMode: vi.fn() }) }));
-vi.mock('@/hooks/useAccentColor', () => ({
-  useAccentColor: () => ({ accentId: 'a', setAccentId: vi.fn(), options: [] }),
-}));
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('@/components/CircularTimeRing', () => ({ CircularTimeRing: () => null }));
 vi.mock('@/components/GoogleCalendarButton', () => ({ GoogleCalendarButton: () => null }));
@@ -19,17 +15,31 @@ vi.mock('@/components/StorageImage', () => ({ StorageImage: () => null }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { LanguageProvider } from '@/hooks/useLanguage';
+import { ThemeProvider } from '@/hooks/useTheme';
+import { AccentColorProvider } from '@/hooks/useAccentColor';
 import { SettingsPanel } from '@/components/profile/SettingsPanel';
 import { isRouteRecordingEnabled } from '@/lib/routeRecorder';
 
 const EN = 'Record location while the app is open';
 const ZH = '打开 App 时记录位置';
 
-const wrap = (node: ReactNode) => render(<LanguageProvider>{node}</LanguageProvider>);
+// Settings now previews theme and accent live, so it needs the real providers.
+const wrap = (node: ReactNode) => render(
+  <LanguageProvider>
+    <ThemeProvider>
+      <AccentColorProvider>{node}</AccentColorProvider>
+    </ThemeProvider>
+  </LanguageProvider>,
+);
 const getCurrentPosition = vi.fn();
 
 beforeEach(() => {
   localStorage.clear();
+  window.matchMedia = ((query: string) => ({
+    matches: false, media: query, onchange: null,
+    addListener: () => {}, removeListener: () => {},
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+  })) as unknown as typeof window.matchMedia;
   getCurrentPosition.mockClear();
   auth.value = { user: { id: 'u1', email: 'a@b.c' }, isDemo: false };
   Object.defineProperty(navigator, 'geolocation', {
