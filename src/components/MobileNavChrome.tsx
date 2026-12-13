@@ -336,23 +336,22 @@ export function MobileNavChrome({
                       {children.length > 0 && (
                         <ul className="ml-[24px] mt-0.5 space-y-0.5">
                           {children.map((c) => (
-                            <li key={c.tab} className="relative pl-9">
-                              {/* Hand-inked mind-map branch: wobbly stem that curls into the child row. */}
+                            <li key={c.tab} className="relative pl-2">
+                              {/* Short, thin elbow from the parent's icon column into the child row. */}
                               <svg
                                 aria-hidden
                                 focusable="false"
                                 data-testid="drawer-connector"
                                 style={{ '--connector-i': connectorIndex.get(c.tab) } as CSSProperties}
-                                viewBox="0 0 32 34"
-                                preserveAspectRatio="none"
+                                viewBox="0 0 14 18"
                                 fill="none"
                                 stroke="currentColor"
-                                strokeWidth={2}
+                                strokeWidth={1.5}
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
-                                className="doodle-connector-draw pointer-events-none absolute -top-3 left-0 h-[calc(50%+12px)] w-8 overflow-visible text-muted-foreground/30"
+                                className="doodle-connector-draw pointer-events-none absolute left-0 top-[calc(50%-17px)] h-[18px] w-[14px] overflow-visible text-muted-foreground/40"
                               >
-                                <path vectorEffect="non-scaling-stroke" d="M1.6 0 C0.6 7 2.6 13 1.7 19 C1.1 27 7 31.6 13 30.8 C19 30 25 32.4 31 31.4" />
+                                <path d="M1.5 0 V11 Q1.5 16.5 7 16.5 H13" />
                               </svg>
                               {row({
                                 key: c.tab,
