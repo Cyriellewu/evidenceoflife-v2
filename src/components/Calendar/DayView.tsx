@@ -1,3 +1,4 @@
+import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { format, parseISO, isToday } from 'date-fns';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -309,7 +310,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
       }
 
       initialScrollAnchorRef.current.style.top = `${Math.max(0, targetPx)}px`;
-      initialScrollAnchorRef.current.scrollIntoView({ block: 'start', inline: 'nearest' });
+      scrollAnchorWithinContainers(initialScrollAnchorRef.current);
     };
 
     const timers = [
