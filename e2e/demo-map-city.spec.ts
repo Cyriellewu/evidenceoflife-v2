@@ -4,6 +4,9 @@ import { test, expect, type Page } from '@playwright/test';
 test.use({ viewport: { width: 390, height: 844 } });
 
 async function openCityView(page: Page) {
+  // Neighbourhood outlines come from NYC open data; keep the run offline and
+  // deterministic (their label markers are not places and are excluded below).
+  await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Open menu' }).focus();
@@ -20,7 +23,7 @@ test.describe('Map city view', () => {
     await openCityView(page);
     const container = page.locator('.leaflet-container');
     await expect(container).toBeVisible();
-    const markers = page.locator('.leaflet-marker-icon');
+    const markers = page.locator('.leaflet-marker-icon:not(.neighborhood-area-label)');
     await expect(markers.first()).toBeVisible();
     // Places without a photo are hand-drawn doodle pins, not round dots.
     await expect(page.locator('.leaflet-marker-icon.map-doodle-pin svg[data-doodle-pin]').first()).toBeAttached();
@@ -39,6 +42,31 @@ test.describe('Map city view', () => {
       expect(b.x).toBeLessThanOrEqual(frame.x + frame.width);
       expect(b.y).toBeGreaterThanOrEqual(frame.y);
       expect(b.y).toBeLessThanOrEqual(frame.y + frame.height);
+    }
+  });
+
+  test('every marker stays inside the map after switching category chips', async ({ page }) => {
+    await openCityView(page);
+    const container = page.locator('.leaflet-container');
+    const markers = page.locator('.leaflet-marker-icon:not(.neighborhood-area-label)');
+    await expect(markers.first()).toBeVisible();
+    const chips = page.locator('button[aria-pressed]').filter({ hasText: /\d/ });
+    const count = await chips.count();
+    expect(count).toBeGreaterThan(1);
+    for (let i = 0; i < count; i++) {
+      await chips.nth(i).click();
+      // The re-fit runs after the markers rebuild and the wrapper settles; on a
+      // slow CI runner that can take longer than a fixed wait, so poll for it.
+      await expect.poll(async () => {
+        const frame = (await container.boundingBox())!;
+        const pts = await markers.evaluateAll((els) => els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        }));
+        const outside = pts.filter((b) => b.x < frame.x || b.x > frame.x + frame.width || b.y < frame.y || b.y > frame.y + frame.height);
+        return { count: pts.length, outside: outside.length };
+      }, { timeout: 8000 }).toMatchObject({ outside: 0 });
+      expect(await markers.count()).toBeGreaterThan(0);
     }
   });
 

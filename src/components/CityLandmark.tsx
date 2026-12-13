@@ -174,12 +174,31 @@ export function landmarkFor(cityName: string | null | undefined): LandmarkKey | 
   return ALIASES[key] ?? null;
 }
 
+// Hand-drawn feel, same family as DoodleCircle: a gentle turbulence displacement
+// makes every edge slightly irregular (like ink on paper), and the stamp border is
+// a wobbly, overshooting loop drawn with a round cap instead of a clean rectangle.
+const WOBBLE_FILTER_ID = 'landmark-wobble';
+const STAMP_BORDER = 'M4 5.5 C14 3.6 30 6 44 4.2 C45.6 14 43.4 30 44.4 43 C32 44.6 16 42.6 3.8 44 C5.2 32 2.8 16 4.6 4';
+
+function WobbleDefs() {
+  return (
+    <defs>
+      <filter id={WOBBLE_FILTER_ID} x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="4" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  );
+}
+
 /** A square ivory postcard; the caller sets its size and corner radius. */
 export function CityLandmark({ landmark, className }: { landmark: LandmarkKey; className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden>
+    <svg viewBox="0 0 48 48" className={className} aria-hidden data-doodle-landmark>
+      <WobbleDefs />
       <rect width="48" height="48" fill={IVORY} />
-      {ART[landmark]}
+      <g filter={`url(#${WOBBLE_FILTER_ID})`} strokeLinecap="round" strokeLinejoin="round">{ART[landmark]}</g>
+      <path d={STAMP_BORDER} fill="none" stroke="#8A7F6E" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
     </svg>
   );
 }
@@ -206,7 +225,9 @@ export function CityMonogram({ name, className }: { name: string | null | undefi
     <div
       data-testid="city-monogram"
       aria-hidden
-      className={`bg-primary/15 text-primary ${className ?? ''}`}
+      className={`border-[1.5px] border-dashed border-primary/45 bg-primary/15 text-primary ${className ?? ''}`}
+      // Slightly irregular outline, like a stamp drawn by hand.
+      style={{ borderRadius: '46% 54% 48% 52% / 54% 46% 54% 46%' }}
     >
       <span className="text-base font-semibold leading-none">{initial}</span>
     </div>

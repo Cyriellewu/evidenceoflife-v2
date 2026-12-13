@@ -51,20 +51,21 @@ describe('place sorting', () => {
 
 describe('cluster fallback naming', () => {
   const center = { lat: 39.53, lng: -119.81 };
-  it('prefers the nearest named place', () => {
+  it('never names a city after a nearby place', () => {
     const name = fallbackClusterName(
-      [{ name: 'Far Cafe', lat: 39.9, lng: -119.9 }, { name: 'Wingfield Park', lat: 39.531, lng: -119.81 }],
+      [{ name: 'Espresso Cafe Vivis', lat: 39.531, lng: -119.81 }],
       center, 'en',
     );
-    expect(name).toBe('Near Wingfield Park');
+    expect(name).toBe('Unnamed city');
+    expect(name).not.toMatch(/Near|Espresso/);
   });
-  it('uses a known city when places have no usable name', () => {
-    expect(fallbackClusterName([{ name: 'Unknown', lat: 39.5, lng: -119.8 }], center, 'en', [{ name: 'Reno', lat: 39.52, lng: -119.8 }])).toBe('Near Reno');
-    expect(fallbackClusterName([], center, 'zh', [{ name: '里诺', lat: 39.52, lng: -119.8 }])).toBe('里诺附近');
+  it('uses a known city when one is saved nearby', () => {
+    expect(fallbackClusterName([{ name: 'Unknown', lat: 39.5, lng: -119.8 }], center, 'en', [{ name: 'Reno', lat: 39.52, lng: -119.8 }])).toBe('Reno');
+    expect(fallbackClusterName([], center, 'zh', [{ name: '里诺', lat: 39.52, lng: -119.8 }])).toBe('里诺');
   });
-  it('falls back to coordinates and never says "Area N"', () => {
+  it('falls back to a neutral placeholder and never says "Area N"', () => {
     const name = fallbackClusterName([{ name: 'Area 8', lat: 39.5, lng: -119.8 }], center, 'en');
-    expect(name).toBe('Near 39.5°N 119.8°W');
+    expect(name).toBe('Unnamed city');
     expect(name).not.toMatch(/Area \d/);
     expect(formatCoordinates(-33.9, 151.2)).toBe('33.9°S 151.2°E');
   });

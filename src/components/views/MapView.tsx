@@ -34,7 +34,7 @@ import { reportClientError } from '@/lib/errorReporting';
 import { earliestDate, formatLastVisited, formatPlaceCount, formatStatsLine, latestDate } from '@/lib/placesStats';
 import { countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
 import { LifeGlobe } from '@/components/views/LifeGlobe';
-import { filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
+import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
 import { groupPlacesByVenue } from '@/lib/placeVenues';
 
@@ -178,7 +178,7 @@ interface CityCluster {
   centerLng: number;
   cityName: string;
   totalVisits: number;
-  /** True while cityName is only a "Near …" placeholder awaiting a real name. */
+  /** True while cityName is only a neutral placeholder awaiting a real name. */
   provisional?: boolean;
   /** Saved country text for the cluster (majority of its places), if any. */
   country?: string | null;
@@ -486,7 +486,11 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
   // Which cityIdx we last fit the map to. Only bump when the user actually
   // enters a new city; that way filter/search changes update markers without
   // re-fitBounds every keystroke (which would visibly jump the map around).
-  const lastFitCityIdxRef = useRef<number>(-1);
+  // The key also carries the category chip, so switching chips re-frames too.
+  const lastFitKeyRef = useRef<string>('');
+  // The place the selection effect last panned to (so a chip change, which
+  // rebuilds the markers, does not drag the map back to the selected place).
+  const lastPannedPlaceRef = useRef<string | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const detailMapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -804,7 +808,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     // Leaving city view resets the fit token so re-entering any city triggers
     // a fresh fitBounds. Without this, going world → city2 → world → city2
     // would skip the fit on the second entry because the token still matches.
-    if (viewMode !== 'city') lastFitCityIdxRef.current = -1;
+    if (viewMode !== 'city') lastFitKeyRef.current = '';
   }, [viewMode]);
 
   // The life map opens on the globe. (It used to jump to the city nearest the
@@ -1219,7 +1223,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
 
     // Only fit the first time a given city renders, never on filter/search
     // changes (the viewport would jump while the user browses).
-    const shouldFit = lastFitCityIdxRef.current !== selectedCityIdx;
+    const fitKey = `${selectedCityIdx}|${activeCategory}`;
+    const shouldFit = lastFitKeyRef.current !== fitKey;
     const cityCenter: LatLng | null = currentCity ? { lat: currentCity.centerLat, lng: currentCity.centerLng } : null;
     let fitPoints: LatLng[] = [];
 
@@ -1239,9 +1244,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
         if (plan.kind === 'center') {
           map.setView([plan.lat, plan.lng], plan.zoom, { animate: false });
         } else if (plan.kind === 'bounds') {
-          map.fitBounds([[plan.south, plan.west], [plan.north, plan.east]], { padding: [40, 40], maxZoom: 15, animate: false });
+          map.fitBounds([[plan.south, plan.west], [plan.north, plan.east]], { padding: [40, 40], maxZoom: CITY_FIT_MAX_ZOOM, animate: false });
         }
-        if (plan.kind !== 'none') lastFitCityIdxRef.current = selectedCityIdx;
+        if (plan.kind !== 'none') lastFitKeyRef.current = fitKey;
         // The wrapper animates its height; keep re-framing until it settles.
         if (Date.now() >= settleUntil) fitted = true;
       } catch {
@@ -1327,7 +1332,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     });
 
     return stopFitting;
-  }, [filteredPlaces, viewMode, currentCity, mapPreviewFailed, mapReady, lang, selectedCityIdx, openPlaceDetail, t, signedCoverFor, accentHsl]);
+  }, [filteredPlaces, viewMode, currentCity, mapPreviewFailed, mapReady, lang, selectedCityIdx, activeCategory, openPlaceDetail, t, signedCoverFor, accentHsl]);
 
   // Lightweight effect: update only marker styling / pan when selectedPlace changes.
   useEffect(() => {
@@ -1354,9 +1359,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
 
       if (selectedPlace) {
         const entry = cityMarkerMapRef.current.get(selectedPlace);
-        if (entry) {
+        if (entry && lastPannedPlaceRef.current !== selectedPlace) {
+          lastPannedPlaceRef.current = selectedPlace;
           map.setView([entry.renderLat, entry.renderLng], 16, { animate: true });
         }
+      } else {
+        lastPannedPlaceRef.current = null;
       }
     } catch (err) {
       // ignore
@@ -1824,7 +1832,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                 maxVisits={maxCityVisits}
                 focus={recentFocus}
                 lang={lang}
-                onEnterCity={(index) => { setSelectedCityIdx(index); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); }}
+                onEnterCity={(index) => { setSelectedPlace(null); setSelectedCityIdx(index); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); }}
                 onFail={() => setMapPreviewFailed(true)}
                 autoSpin={!showDayRoute}
               />
@@ -1868,10 +1876,10 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                 return (
                   <div
                     key={i}
-                    onClick={() => { setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); }}
+                    onClick={() => { setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); }}
                     role="button"
                     tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); } }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); } }}
                     aria-label={`${city.cityName} — ${city.places.length} ${lang === 'zh' ? '个地点' : 'places'}`}
                     className="group p-4 rounded-2xl bg-card shadow-sm border border-border/30 hover:shadow-md hover:border-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-all life-map-card-enter"
                     style={{ animationDelay: `${i * 60}ms` }}
@@ -1880,12 +1888,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                       {landmark ? (
                         <CityLandmark
                           landmark={landmark}
-                          className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl ring-1 ring-border/40 transition-transform group-hover:scale-105"
+                          className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg transition-transform group-hover:scale-105"
                         />
                       ) : (
                         <CityMonogram
                           name={city.cityName}
-                          className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl ring-1 ring-border/40 transition-transform group-hover:scale-105"
+                          className="flex h-10 w-10 flex-shrink-0 items-center justify-center transition-transform group-hover:scale-105"
                         />
                       )}
                       <div className="flex-1 min-w-0">

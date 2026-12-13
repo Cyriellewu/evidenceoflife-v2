@@ -260,25 +260,21 @@ export function formatCoordinates(lat: number, lng: number): string {
 const GENERIC_NAME = /^(unknown|未知|untitled place|current location|当前位置|area \d+)$/i;
 
 /**
- * Name for a cluster nobody has named yet. Never "Area N".
- * 1. nearest properly named place to the cluster centre ("Near Blue Bottle")
- * 2. nearest known city name from saved data ("Near Reno")
- * 3. coordinates ("Near 39.5°N 119.8°W")
+ * Name for a cluster nobody has named yet. A city card only ever carries a
+ * city name: never "Area N" and never "Near <some place>".
+ * 1. nearest known city name from saved data ("Reno")
+ * 2. a neutral placeholder ("Unnamed city"), replaced once reverse geocoding lands
  */
 export function fallbackClusterName(
-  places: Array<{ name: string; lat: number; lng: number }>,
+  _places: Array<{ name: string; lat: number; lng: number }>,
   center: { lat: number; lng: number },
   lang: string,
   knownCities: Array<{ name: string; lat: number; lng: number }> = [],
 ): string {
-  const zh = lang.startsWith('zh');
-  const near = (name: string) => (zh ? `${name}附近` : `Near ${name}`);
   const dist = (a: { lat: number; lng: number }) => (a.lat - center.lat) ** 2 + (a.lng - center.lng) ** 2;
-  const nearest = <T extends { name: string; lat: number; lng: number }>(list: T[]) =>
-    list.filter((p) => p.name?.trim() && !GENERIC_NAME.test(p.name.trim())).sort((a, b) => dist(a) - dist(b))[0];
-  const place = nearest(places);
-  if (place) return near(place.name.trim());
-  const city = nearest(knownCities);
-  if (city) return near(city.name.trim());
-  return near(formatCoordinates(center.lat, center.lng));
+  const city = knownCities
+    .filter((p) => p.name?.trim() && !GENERIC_NAME.test(p.name.trim()))
+    .sort((a, b) => dist(a) - dist(b))[0];
+  if (city) return city.name.trim();
+  return lang.startsWith('zh') ? '未命名城市' : 'Unnamed city';
 }

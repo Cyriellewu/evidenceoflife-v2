@@ -5,6 +5,9 @@
  * drags the view out into the Atlantic).
  */
 
+/** Max zoom when fitting a city, so a small cluster never zooms to building level. */
+export const CITY_FIT_MAX_ZOOM = 16;
+
 export interface LatLng { lat: number; lng: number }
 
 /** A real, mappable coordinate: finite, in range, and not the (0, 0) placeholder. */
