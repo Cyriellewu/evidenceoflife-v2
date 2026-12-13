@@ -4,6 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import type { Json } from '@/integrations/supabase/types';
 import { patchProfileSettings } from '@/lib/profileSettings';
 import { stripInlineImages, toCloudImages } from '@/lib/cloudImages';
+import { moveItem } from '@/lib/reorder';
 
 export interface LinkItem {
   id: string;
@@ -157,6 +158,53 @@ function save(groups: LinkGroup[]) {
 
 function normalizeGroups(parsed: unknown): LinkGroup[] {
   return Array.isArray(parsed) ? parsed.map(normalizeGroup) : [];
+}
+
+/**
+ * Pure: puts link `linkId` into section `toSectionId` at `toIndex` (its slot in
+ * that section's list once it has left its old spot; Infinity appends). Works
+ * within one section and across sections or collections. Returns the input
+ * unchanged for unknown ids or a no-op move.
+ */
+export function placeLink(groups: LinkGroup[], linkId: string, toSectionId: string, toIndex: number): LinkGroup[] {
+  let link: LinkItem | undefined;
+  let fromSectionId = '';
+  let fromIndex = -1;
+  let toExists = false;
+  for (const group of groups) {
+    for (const section of group.sections) {
+      if (section.id === toSectionId) toExists = true;
+      const i = section.links.findIndex(l => l.id === linkId);
+      if (i >= 0) { link = section.links[i]; fromSectionId = section.id; fromIndex = i; }
+    }
+  }
+  if (!link || !toExists) return groups;
+
+  if (fromSectionId === toSectionId) {
+    const section = groups.flatMap(g => g.sections).find(s => s.id === toSectionId)!;
+    const to = Math.min(Math.max(toIndex, 0), section.links.length - 1);
+    if (to === fromIndex) return groups;
+    const links = moveItem(section.links, fromIndex, to);
+    return groups.map(g => ({ ...g, sections: g.sections.map(s => (s.id === toSectionId ? { ...s, links } : s)) }));
+  }
+
+  const moving = link;
+  return groups.map(g => {
+    const touches = g.sections.some(s => s.id === fromSectionId || s.id === toSectionId);
+    if (!touches) return g;
+    return {
+      ...g,
+      collapsed: g.sections.some(s => s.id === toSectionId) ? false : g.collapsed,
+      sections: g.sections.map(s => {
+        if (s.id === fromSectionId) return { ...s, links: s.links.filter(l => l.id !== linkId) };
+        if (s.id === toSectionId) {
+          const at = Math.min(Math.max(toIndex, 0), s.links.length);
+          return { ...s, collapsed: false, links: [...s.links.slice(0, at), moving, ...s.links.slice(at)] };
+        }
+        return s;
+      }),
+    };
+  });
 }
 
 export function useLinks() {
@@ -410,55 +458,10 @@ export function useLinks() {
     ));
   }, []);
 
-  const moveLink = useCallback((
-    fromGroupId: string,
-    fromSectionId: string,
-    toGroupId: string,
-    toSectionId: string,
-    linkId: string,
-  ) => {
-    setGroups(prev => {
-      let movingLink: LinkItem | null = null;
-
-      const removed = prev.map(group => {
-        if (group.id !== fromGroupId) return group;
-        return {
-          ...group,
-          sections: group.sections.map(section => {
-            if (section.id !== fromSectionId) return section;
-            const nextLinks = section.links.filter(link => {
-              if (link.id === linkId) {
-                movingLink = link;
-                return false;
-              }
-              return true;
-            });
-            return { ...section, links: nextLinks };
-          }),
-        };
-      });
-
-      if (!movingLink) return prev;
-
-      return removed.map(group => {
-        if (group.id !== toGroupId) return group;
-        return {
-          ...group,
-          collapsed: false,
-          sections: group.sections.map(section =>
-            section.id === toSectionId
-              ? {
-                  ...section,
-                  collapsed: false,
-                  links: section.links.some(link => link.id === movingLink!.id)
-                    ? section.links
-                    : [...section.links, movingLink!],
-                }
-              : section
-          ),
-        };
-      });
-    });
+  // Reorder within a section, or move to another section/collection, at `toIndex`
+  // (Infinity appends). The target is opened so the link is visible after a move.
+  const moveLink = useCallback((linkId: string, toSectionId: string, toIndex: number) => {
+    setGroups(prev => placeLink(prev, linkId, toSectionId, toIndex));
   }, []);
 
   const addPhoto = useCallback((groupId: string, sectionId: string, photo: string) => {
