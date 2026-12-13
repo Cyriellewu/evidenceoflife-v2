@@ -71,7 +71,7 @@ import {
   type PlanMobilePane,
   writePlanMobilePane,
 } from '@/components/PlanPaneSwitcher';
-import { PLAN_LIST_MODE_EVENT, readPlanListMode, writePlanListMode } from '@/components/PlanListModeToggle';
+import { PLAN_LIST_MODE_EVENT, PlanListModeToggle, readPlanListMode, writePlanListMode } from '@/components/PlanListModeToggle';
 import {
   getPlanTimelineRhythmPreset,
   loadPlanTimelineRhythmPresetId,
@@ -3318,6 +3318,9 @@ export function PlanView({
                   rhythmPresetId={timelineRhythmPresetId}
                   rhythmPalette={timelineRhythmPalette}
                 />
+                <div className="flex justify-end px-3 pt-1">
+                  <PlanListModeToggle />
+                </div>
               </div>
 
           </div>
