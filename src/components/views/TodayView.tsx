@@ -183,6 +183,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const [inlineInsertText, setInlineInsertText] = useState('');
   const [inlineInsertSubmitting, setInlineInsertSubmitting] = useState(false);
   const inlineInsertRef = useRef<HTMLInputElement>(null);
+  // Photos attached to the inline "Fill in" composer: data URLs, same shape as the main composer's selectedPhotos.
+  const [inlineInsertPhotos, setInlineInsertPhotos] = useState<string[]>([]);
+  const inlineInsertFileRef = useRef<HTMLInputElement>(null);
   const [reminderConfig, setReminderConfig] = useState<{ enabled: boolean; intervalDays: number }>({ enabled: false, intervalDays: 30 });
   const { addReminder } = useReminders();
 
@@ -715,13 +718,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
   // Inline timeline insertion handler
   const handleInlineInsert = useCallback(async (timeStr: string) => {
-    if (inlineInsertSubmitting || !inlineInsertText.trim()) return;
+    if (inlineInsertSubmitting || (!inlineInsertText.trim() && inlineInsertPhotos.length === 0)) return;
     setInlineInsertSubmitting(true);
     try {
       // If no emoji provided, classify mood from text
       const insertText = inlineInsertText.trim();
       const moodEmoji = insertText ? classifyMood(insertText).emoji : null;
-      const result = await onAddMoment({ text: insertText, photos: [], emoji: moodEmoji || undefined });
+      const result = await onAddMoment({ text: insertText, photos: inlineInsertPhotos, emoji: moodEmoji || undefined });
       if (result && result.id && onEditMoment) {
         const dateStr = format(selectedDate, 'yyyy-MM-dd');
         const startISO = new Date(`${dateStr}T${timeStr}:00`).toISOString();
@@ -732,11 +735,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         } as Partial<Moment>));
       }
       setInlineInsertText('');
+      setInlineInsertPhotos([]);
       setInlineInsertTime(null);
     } finally {
       setInlineInsertSubmitting(false);
     }
-  }, [inlineInsertSubmitting, inlineInsertText, onAddMoment, onEditMoment, selectedDate]);
+  }, [inlineInsertSubmitting, inlineInsertText, inlineInsertPhotos, onAddMoment, onEditMoment, selectedDate]);
 
   const handleSend = useCallback(async () => {
     if (isSubmitting || (!text.trim() && !selectedLocation && !selectedEmoji && selectedPhotos.length === 0 && selectedLinks.length === 0 && selectedTags.length === 0)) return;
@@ -925,6 +929,41 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       e.preventDefault();
       void addLinkPreview(pastedUrl);
     }
+  };
+
+  const addInlineInsertFiles = (files: File[]) => {
+    const validFiles = files.filter(f => validatePhotoFile(f));
+    if (!validFiles.length || !canAddMorePhotos(inlineInsertPhotos.length, validFiles.length)) return;
+    validFiles.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const dataUrl = event.target?.result as string;
+        if (dataUrl) setInlineInsertPhotos(prev => [...prev, dataUrl]);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleInlineInsertFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.currentTarget.files || []);
+    e.currentTarget.value = '';
+    addInlineInsertFiles(files);
+  };
+
+  const handleInlineInsertPaste = (e: React.ClipboardEvent) => {
+    const files = Array.from(e.clipboardData?.items || [])
+      .filter(item => item.type.startsWith('image/'))
+      .map(item => item.getAsFile())
+      .filter((f): f is File => !!f);
+    if (!files.length) return;
+    e.preventDefault();
+    addInlineInsertFiles(files);
+  };
+
+  const closeInlineInsert = () => {
+    setInlineInsertTime(null);
+    setInlineInsertText('');
+    setInlineInsertPhotos([]);
   };
 
   const handlePhotoClick = () => {
@@ -1959,21 +1998,42 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
                               </div>
                               <div className="flex-1 pl-2 pr-1 py-2">
+                                <input ref={inlineInsertFileRef} type="file" accept="image/*" multiple data-testid="inline-insert-file" onChange={handleInlineInsertFileChange} className="hidden" />
                                 <Composer
                                 value={inlineInsertText}
                                 onChange={setInlineInsertText}
                                 onSubmit={() => handleInlineInsert(midpointStr)}
-                                canSubmit={!!inlineInsertText.trim()}
+                                canSubmit={!!inlineInsertText.trim() || inlineInsertPhotos.length > 0}
                                 loading={inlineInsertSubmitting}
                                 autoFocus
+                                onPaste={handleInlineInsertPaste}
                                 placeholder={t('capture.placeholderThen')}
                                 sendLabel={lang === 'zh' ? '记录' : 'Log'}
                                 maxRows={{ phone: 6, desktop: 8 }}
-                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setInlineInsertTime(null); setInlineInsertText(''); } }}
+                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeInlineInsert(); } }}
+                                attachments={inlineInsertPhotos.length > 0 ? (
+                                  <SortablePhotoStrip
+                                    photos={inlineInsertPhotos}
+                                    onReorder={setInlineInsertPhotos}
+                                    onRemove={(index) => setInlineInsertPhotos(prev => prev.filter((_, i) => i !== index))}
+                                    className="px-2.5 pt-2.5"
+                                  />
+                                ) : undefined}
                                 trailing={
-                                  <ComposerIconButton onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'}>
-                                    <X size={18} />
-                                  </ComposerIconButton>
+                                  <>
+                                    <ComposerIconButton
+                                      testId="inline-insert-photo"
+                                      onClick={() => inlineInsertFileRef.current?.click()}
+                                      active={inlineInsertPhotos.length > 0}
+                                      ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'}
+                                      className="h-11 w-11"
+                                    >
+                                      <Camera size={18} />
+                                    </ComposerIconButton>
+                                    <ComposerIconButton onClick={closeInlineInsert} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'} className="h-11 w-11">
+                                      <X size={18} />
+                                    </ComposerIconButton>
+                                  </>
                                 }
                               />
                               </div>
@@ -1984,7 +2044,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               <div className="w-[12px] flex-shrink-0 sm:w-5" />
                               <div className="flex-1 pl-2 pr-1">
                                 <button
-                                  onClick={() => { setInlineInsertTime(midpointStr); setInlineInsertText(''); }}
+                                  onClick={() => { setInlineInsertTime(midpointStr); setInlineInsertText(''); setInlineInsertPhotos([]); }}
                                   className="w-full py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 transition-opacity duration-200"
                                 >
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
