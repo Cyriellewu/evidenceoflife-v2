@@ -67,13 +67,26 @@ const VECTOR_STYLE_URLS = {
 const VECTOR_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 
+let webglProbe: boolean | undefined;
+
+/**
+ * Whether WebGL works here. Probed once and the probe context is released:
+ * every `getContext('webgl')` holds one of the browser's few GL contexts
+ * (iOS Safari allows about 8) until it is garbage-collected, and this ran on
+ * every map mount, so opening the Day route sheet a few times made the browser
+ * evict live map contexts and hang.
+ */
 function webglAvailable(): boolean {
+  if (webglProbe !== undefined) return webglProbe;
   try {
     const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+    const gl = (canvas.getContext('webgl2') || canvas.getContext('webgl')) as WebGLRenderingContext | null;
+    webglProbe = !!gl;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
-    return false;
+    webglProbe = false;
   }
+  return webglProbe;
 }
 
 /** Vector basemap first; raster fallback if it cannot load. */
@@ -84,6 +97,11 @@ export function addBasemap(map: L.Map) {
   }
   const dark = document.documentElement.classList.contains('dark');
   let fellBack = false;
+  // A removed Leaflet map keeps a connected container (React reuses it), so
+  // `isConnected` alone can't tell; without this a late chunk load would add a
+  // GL layer, and its context, to a dead map.
+  let removed = false;
+  map.once('unload', () => { removed = true; });
   const fallBack = () => {
     if (fellBack) return;
     fellBack = true;
@@ -95,7 +113,7 @@ export function addBasemap(map: L.Map) {
   ])
     .then(([{ maplibreGL }]) => {
       // The map may have been torn down while the chunk loaded.
-      if (!map.getContainer()?.isConnected) return;
+      if (removed || !map.getContainer()?.isConnected) return;
       const layer = maplibreGL({
         style: dark ? VECTOR_STYLE_URLS.dark : VECTOR_STYLE_URLS.light,
         attribution: VECTOR_ATTRIBUTION,

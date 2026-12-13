@@ -93,6 +93,12 @@ const translations: Record<string, Record<Lang, string>> = {
   'profile.changeImage': { zh: '更换图片', en: 'Change Image' },
   'profile.language': { zh: '语言', en: 'Language' },
   'profile.signOut': { zh: '退出登录', en: 'Sign Out' },
+  'settings.routeRecording': { zh: '打开 App 时记录位置', en: 'Record location while the app is open' },
+  'settings.routeRecordingHelp': {
+    zh: '网页版在后台或锁屏时拿不到位置。记录只存在这台设备上。',
+    en: 'The web app gets no location in the background or when locked. Points stay on this device.',
+  },
+  'settings.routeRecordingDemo': { zh: '演示里不能记录位置。', en: 'Not available in the demo.' },
   'profile.save': { zh: '保存', en: 'Save' },
   'profile.journey': { zh: '你的生活', en: 'Your Life' },
   'profile.journeyDesc': { zh: '记录你走过的每一天', en: 'Evidence of Life' },

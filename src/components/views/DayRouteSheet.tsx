@@ -8,7 +8,6 @@ import { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { useDateLocale } from '@/hooks/useDateLocale';
-import { Switch } from '@/components/ui/switch';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
@@ -21,7 +20,6 @@ import {
   isRouteRecordingEnabled,
   distanceM,
   localDayKey,
-  setRouteRecordingEnabled,
   type RoutePoint,
 } from '@/lib/routeRecorder';
 import { momentTitle } from '@/components/views/today/todayHelpers';
@@ -86,6 +84,18 @@ export function groupStops(stops: { lat: number; lng: number }[]): { lat: number
 function useRouteOwner(): string | undefined {
   const { user, isDemo } = useAuth();
   return isDemo ? undefined : user?.id;
+}
+
+/** Whether recording is on for this account; follows the Settings switch. */
+function useRouteRecordingFlag(owner: string | undefined): boolean {
+  const [on, setOn] = useState(() => isRouteRecordingEnabled(owner));
+  useEffect(() => {
+    const sync = () => setOn(isRouteRecordingEnabled(owner));
+    sync();
+    window.addEventListener('eol:route-recording-change', sync);
+    return () => window.removeEventListener('eol:route-recording-change', sync);
+  }, [owner]);
+  return on;
 }
 
 /** One day's stops (moments with a location) + recorded points, merged in time order. */
@@ -267,7 +277,8 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   const owner = useRouteOwner();
   const todayKey = localDayKey(Date.now());
   const [dayKey, setDayKey] = useState(initialDayKey ?? todayKey);
-  const [recording, setRecording] = useState(() => isRouteRecordingEnabled(owner));
+  // Recording is switched in Settings; here it only decides whether to keep polling.
+  const recording = useRouteRecordingFlag(owner);
   const [pickerOpen, setPickerOpen] = useState(false);
   // Days that have at least one place, highlighted in the picker.
   const routeDays = useMemo(() => {
@@ -294,16 +305,6 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-
-  const toggleRecording = (on: boolean) => {
-    if (!owner) return;
-    if (on && navigator.geolocation) {
-      // Ask now, from the tap, so the permission prompt has context.
-      navigator.geolocation.getCurrentPosition(() => refresh(), () => {}, { timeout: 15_000 });
-    }
-    setRouteRecordingEnabled(owner, on);
-    setRecording(on);
-  };
 
   const clearDay = () => {
     if (!owner) return;
@@ -383,20 +384,6 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 lg:mx-auto lg:w-full lg:max-w-[720px]">
-        <label className={`flex items-center justify-between gap-4 rounded-2xl bg-secondary/40 px-4 py-3 ${owner ? '' : 'opacity-60'}`}>
-          <span className="min-w-0">
-            <span className="block text-subhead text-foreground">{zh ? '打开 App 时记录位置' : 'Record location while the app is open'}</span>
-            <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground">
-              {!owner
-                ? (zh ? '演示里不能记录位置。' : 'Not available in the demo.')
-                : zh
-                  ? '网页版在后台或锁屏时拿不到位置。记录只存在这台设备上。'
-                  : 'The web app gets no location in the background or when locked. Points stay on this device.'}
-            </span>
-          </span>
-          <Switch checked={recording && !!owner} onCheckedChange={toggleRecording} disabled={!owner} />
-        </label>
-
         {tracked.length > 0 && (
           <div className="mt-3 flex items-center justify-between px-1 text-footnote text-muted-foreground">
             <span>{zh ? `这天记录了 ${tracked.length} 个位置点` : `${tracked.length} recorded ${tracked.length === 1 ? 'point' : 'points'} this day`}</span>
