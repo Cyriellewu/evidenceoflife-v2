@@ -2479,6 +2479,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   {editLocationOpen && (
                                     <LocationPopover
                                       presentation="sheet"
+                                      mapCenter={editLocation}
                                       onSelect={(loc) => { setEditLocation(loc); setEditLocationOpen(false); }}
                                       onClose={() => setEditLocationOpen(false)}
                                     />
