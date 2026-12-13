@@ -63,9 +63,9 @@ export function TodaySwitcherDock({
       aria-hidden={typing}
       {...(typing ? { inert: '' as unknown as boolean } : {})}
       className={cn('pointer-events-none fixed inset-x-0 z-[45] md:hidden', motion, typing && 'translate-y-3 opacity-0')}
-      // Sits a little lower than the composer's base inset (closer to the thumb);
+      // Hugs the bottom edge (--today-dock-bottom: safe inset - 0.75rem, min 0.25rem);
       // --today-switcher-h in index.css keeps the composer clear of it (expanded).
-      style={{ bottom: 'calc(max(0.5rem, env(safe-area-inset-bottom)) - 0.25rem)' }}
+      style={{ bottom: 'var(--today-dock-bottom)' }}
     >
       <div className="relative flex min-h-[44px] items-center justify-center">
         <div
@@ -75,7 +75,8 @@ export function TodaySwitcherDock({
           {...(collapsed ? { inert: '' as unknown as boolean } : {})}
         >
           <PlanPaneSwitcher
-            className="bg-muted/80 shadow-soft backdrop-blur-md"
+            className="glass-capsule"
+            thumbClassName="glass-capsule-strong"
             buttonClassName="min-h-[44px] px-4 text-footnote"
             todayMode={todayMode}
             onTodayModeChange={onTodayModeChange}
@@ -90,11 +91,11 @@ export function TodaySwitcherDock({
           aria-label={lang === 'zh' ? `${labels[pane]}，展开切换` : `${labels[pane]}, show view switcher`}
           className={cn(
             motion,
-            'glass-thin absolute flex h-[44px] w-[44px] items-center justify-center rounded-full text-foreground',
+            'glass-capsule absolute flex h-[46px] w-[46px] items-center justify-center rounded-full text-foreground',
             collapsed ? 'pointer-events-auto translate-x-0 scale-100 opacity-100' : 'pointer-events-none translate-x-3 scale-90 opacity-0',
           )}
           // Same baseline as the composer (max(0.75rem, safe inset)), measured from the dock's own bottom.
-          style={{ left: pillLeft ?? 8, bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) - (max(0.5rem, env(safe-area-inset-bottom)) - 0.25rem))' }}
+          style={{ left: pillLeft ?? 8, bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) - var(--today-dock-bottom))' }}
         >
           <SwitcherDoodle pane={pane} />
         </button>

@@ -45,3 +45,26 @@ test.describe('recap composer (390x844)', () => {
     expect(['TEXTAREA', 'INPUT']).not.toContain(afterTag);
   });
 });
+
+test.describe('Today dock collapse (390x844)', () => {
+  test('scrolling down collapses to the pill on the composer row and stays collapsed', async ({ page }) => {
+    await openRecap(page);
+    const dock = page.getByTestId('today-switcher-dock');
+    await expect(dock).toHaveAttribute('data-state', 'expanded');
+    await page.mouse.move(200, 400);
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 200); await page.waitForTimeout(120); }
+    await expect(dock).toHaveAttribute('data-state', 'collapsed');
+    // Idle (finger lifted / momentum ended): still collapsed.
+    await page.waitForTimeout(1200);
+    await expect(dock).toHaveAttribute('data-state', 'collapsed');
+    // Same row: the pill and the composer share the bottom edge.
+    const chip = await page.getByTestId('today-switcher-chip').boundingBox();
+    const box = await page.getByTestId('composer-box').boundingBox();
+    expect(chip && box).toBeTruthy();
+    expect(Math.abs((chip!.y + chip!.height) - (box!.y + box!.height))).toBeLessThanOrEqual(2);
+    expect(chip!.x + chip!.width).toBeLessThanOrEqual(box!.x);
+    // A real upward scroll brings the tabs back.
+    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -200); await page.waitForTimeout(120); }
+    await expect(dock).toHaveAttribute('data-state', 'expanded');
+  });
+});

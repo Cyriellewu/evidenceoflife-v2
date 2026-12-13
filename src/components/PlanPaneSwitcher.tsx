@@ -25,11 +25,13 @@ export function writePlanMobilePane(pane: PlanMobilePane) {
  */
 export function PlanPaneSwitcher({
   className,
+  thumbClassName,
   buttonClassName = 'px-3.5 py-1.5 text-footnote',
   todayMode = 'plan',
   onTodayModeChange,
 }: {
   className?: string;
+  thumbClassName?: string;
   buttonClassName?: string;
   todayMode?: 'plan' | 'recap';
   onTodayModeChange?: (mode: 'plan' | 'recap') => void;
@@ -64,6 +66,7 @@ export function PlanPaneSwitcher({
       value={value}
       progress={progress}
       className={className}
+      thumbClassName={thumbClassName}
       buttonClassName={buttonClassName}
       options={[
         { value: 'list', label: lang === 'zh' ? '任务' : 'Tasks', onSelect: () => goTo('list') },

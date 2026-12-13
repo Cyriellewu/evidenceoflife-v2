@@ -231,8 +231,8 @@ export function Composer({
         // Only the text field expands the box: focusing the "+" (or mic) in the slim row would swap the layout and remount the button mid-tap.
         onFocusCapture={(e) => { if ((e.target as Node) === innerRef.current) setFocused(true); }}
         onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
-        // Real frosted glass: the heavier --glass-base tint, stronger blur + saturation, and a hairline ring so the edge reads over content.
-        className="glass-thin overflow-hidden rounded-[24px] ring-1 ring-inset ring-white/10 [--glass-thin-bg:var(--glass-base-bg)] [--glass-thin-border:var(--glass-base-border)] [--glass-thin-blur:20px] [--glass-thin-sat:1.6]"
+        // Real frosted glass (.glass-capsule in index.css): thin tint so content shows blurred through it.
+        className="glass-capsule overflow-hidden rounded-[24px]"
       >
         {attachments && <div className="px-3 pt-3">{attachments}</div>}
         {listening && (
@@ -361,7 +361,7 @@ function SendButton({
             'flex h-9 w-9 items-center justify-center rounded-full transition-colors',
             sendable
               ? 'bg-primary text-primary-foreground'
-              : 'bg-foreground/10 text-muted-foreground',
+              : 'glass-capsule-strong text-foreground/70',
           )}
         >
           {loading ? <Loader2 size={16} className="animate-spin" /> : (icon ?? <ArrowUp size={17} strokeWidth={2.4} />)}

@@ -9,7 +9,10 @@ vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en' }) }));
 describe('nextSwitcherState', () => {
   it('collapses after reading down past the threshold and expands on scrolling back up', () => {
     expect(nextSwitcherState('expanded', 20, 120)).toBe('collapsed');
-    expect(nextSwitcherState('collapsed', -20, 100)).toBe('expanded');
+    expect(nextSwitcherState('collapsed', -30, 100)).toBe('expanded');
+  });
+  it('stays collapsed on small upward jitter (< expand threshold)', () => {
+    expect(nextSwitcherState('collapsed', -20, 100)).toBe('collapsed');
   });
   it('ignores jitter under the threshold', () => {
     expect(nextSwitcherState('expanded', 5, 50)).toBe('expanded');
@@ -67,18 +70,18 @@ describe('collapse direction and inline placement', () => {
     const chip = screen.getByTestId('today-switcher-chip');
     // Pinned to the composer's baseline (0.75rem / safe inset), at the left edge.
     // (jsdom drops calc() with env(), so read the source for the offset.)
-    expect(readFileSync('src/components/TodaySwitcherDock.tsx', 'utf8')).toContain("bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom))");
+    expect(readFileSync('src/components/TodaySwitcherDock.tsx', 'utf8')).toContain("bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) - var(--today-dock-bottom))'");
     // Absolutely positioned inside the dock strip, never in a row beneath the input.
     expect(chip.className).toContain('absolute');
     expect(chip.style.left).toBe('8px'); // falls back to the gutter until a composer wrapper is measured
-    expect(chip.className).toContain('glass-thin');
+    expect(chip.className).toContain('glass-capsule');
   });
 
   it('reserves the pill width beside the input and drops the input to the bottom when collapsed', () => {
     const css = readFileSync('src/index.css', 'utf8');
-    expect(css).toMatch(/html\[data-today-switcher="collapsed"\]\s*\{[^}]*--today-switcher-h:\s*0px[^}]*--today-pill-w:\s*3\.25rem/);
-    // Expanded: 8px more room between the dock and the input than before (2.5rem).
-    expect(css).toMatch(/html\[data-today-switcher\]\s*\{\s*--today-switcher-h:\s*3rem/);
+    expect(css).toMatch(/html\[data-today-switcher="collapsed"\]\s*\{[^}]*--today-switcher-h:\s*0px[^}]*--today-pill-w:\s*3\.5rem/);
+    // Expanded: the dock hugs the bottom, the input keeps a clear gap above it (3.25rem).
+    expect(css).toMatch(/html\[data-today-switcher\]\s*\{\s*--today-switcher-h:\s*3\.25rem/);
     expect(css).toMatch(/\.today-dock-shift\s*\{[^}]*padding-left:\s*var\(--today-pill-w/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.today-dock-shift\s*\{\s*transition:\s*none/);
   });

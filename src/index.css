@@ -1384,10 +1384,13 @@
 
 /* Phone Today: height the bottom Tasks | Timeline | Recap switcher takes, so
    the fixed composers and timer dock sit above it. Set by Index (data-today-switcher). */
-html[data-today-switcher] { --today-switcher-h: 3rem; --today-pill-w: 0px; }
+html[data-today-switcher] { --today-switcher-h: 3.25rem; --today-pill-w: 0px; }
+/* The dock hugs the bottom edge: just the home-indicator inset minus 0.75rem (the indicator sits in the
+   inset's lower part), never below 0.25rem. The composer stays above it with a clear 1rem+ gap. */
+:root { --today-dock-bottom: max(calc(env(safe-area-inset-bottom) - 0.75rem), 0.25rem); }
 /* Collapsed (reading down): the tabs fold into a pill on the input's row. The
    composer drops to the bottom edge and narrows by the pill's width + gap. */
-html[data-today-switcher="collapsed"] { --today-switcher-h: 0px; --today-pill-w: 3.25rem; }
+html[data-today-switcher="collapsed"] { --today-switcher-h: 0px; --today-pill-w: 3.5rem; }
 /* Fixed composer wrappers follow those vars; smooth, and instant for reduced motion. */
 .today-dock-shift {
   padding-left: var(--today-pill-w, 0px);
@@ -1395,12 +1398,12 @@ html[data-today-switcher="collapsed"] { --today-switcher-h: 0px; --today-pill-w:
 }
 @media (prefers-reduced-motion: reduce) { .today-dock-shift { transition: none; } }
 
-/* Composer glass: the soft blur strip just above a docked composer. Content
-   blurs and dims gradually as it scrolls under, instead of a hard edge. */
+/* Composer glass. The pill itself is .glass-capsule (below); .composer-fade is
+   a feathered blur strip above it so content softens before it meets the edge. */
 .composer-fade {
-  background: linear-gradient(to top, hsl(var(--background) / 0.7), hsl(var(--background) / 0));
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: linear-gradient(to top, hsl(var(--background) / 0.35), hsl(var(--background) / 0));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   -webkit-mask-image: linear-gradient(to top, black, transparent);
   mask-image: linear-gradient(to top, black, transparent);
 }
@@ -1409,3 +1412,45 @@ html[data-today-switcher="collapsed"] { --today-switcher-h: 0px; --today-pill-w:
   .composer-fade { background: linear-gradient(to top, hsl(var(--background) / 0.85), hsl(var(--background) / 0)); }
   .glass { background: hsl(var(--background) / 0.9); }
 }
+
+/* Real glassmorphism for the composer and the view-switcher dock: a thin
+   translucent tint (the old --glass-base was 72% white, which reads as an
+   opaque bar), strong blur + saturation, hairline border, inner top highlight. */
+.glass-capsule {
+  --glass-capsule-bg: var(--background) / 0.38;
+  --glass-capsule-border: var(--foreground) / 0.1;
+  background: hsl(var(--glass-capsule-bg));
+  border: 1px solid hsl(var(--glass-capsule-border));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 24px hsl(var(--foreground) / 0.08);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+.dark .glass-capsule, html[data-theme="dark"] .glass-capsule {
+  --glass-capsule-bg: var(--background) / 0.32;
+  --glass-capsule-border: 0 0% 100% / 0.12;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 8px 24px hsl(0 0% 0% / 0.35);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-capsule { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer-fade { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(to top, hsl(var(--background) / 0.85), hsl(var(--background) / 0)); }
+}
+/* Brighter variant: the selected segment thumb and idle send button sit on top of a capsule. */
+.glass-capsule-strong {
+  --glass-capsule-bg: var(--background) / 0.55;
+  --glass-capsule-border: var(--foreground) / 0.14;
+  background: hsl(var(--glass-capsule-bg));
+  border: 1px solid hsl(var(--glass-capsule-border));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 2px 8px hsl(var(--foreground) / 0.1);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+.dark .glass-capsule-strong, html[data-theme="dark"] .glass-capsule-strong {
+  --glass-capsule-bg: 0 0% 100% / 0.16;
+  --glass-capsule-border: 0 0% 100% / 0.2;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 8px hsl(0 0% 0% / 0.35);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-capsule-strong { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+html[data-glass="off"] .glass-capsule-strong { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-glass="off"] .glass-capsule { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
