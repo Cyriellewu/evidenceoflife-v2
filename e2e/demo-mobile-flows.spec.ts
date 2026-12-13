@@ -104,6 +104,23 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(textarea).toHaveCount(0);
   });
 
+  test('a long task title stays on one line: the Tasks row is not taller than a short one', async ({ page }) => {
+    await openDemo(page);
+    await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
+    const long = 'AI Coding Interview Prep and then review the whole system design notebook again tonight';
+    const composer = page.getByPlaceholder(/Add a task/i).first();
+    await composer.fill(long);
+    await composer.press('Enter');
+    const title = page.locator('p[title]').filter({ hasText: long }).first();
+    await expect(title).toBeVisible();
+    const short = page.locator('p[title="Draft project notes"]').first();
+    const [h1, h2] = [(await title.boundingBox())!.height, (await short.boundingBox())!.height];
+    expect(h1).toBeCloseTo(h2, 0);
+    expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(title).toHaveAttribute('title', long);
+    if (process.env.ROW_SHOT) await page.screenshot({ path: process.env.ROW_SHOT });
+  });
+
   test('completing a task shows the Undo capsule above the composer, not hidden by the header', async ({ page }) => {
     await openDemo(page);
     await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
@@ -210,8 +227,9 @@ test('Profile has no empty top bar strip above its content', async ({ page }) =>
   await expect(page.getByText('Recent', { exact: true }).first()).toBeVisible();
   // The bar has nothing to show on Profile, so it is not rendered at all.
   await expect(page.getByTestId('mobile-top-bar')).toHaveCount(0);
-  // Other tabs still get it.
-  await goViaDrawer(page, 'Map');
+  // Tabs with something in the bar still get it. (Map's world view has an empty
+  // bar, which now collapses to zero height; see demo-map-city.spec.ts.)
+  await goViaDrawer(page, 'Calendar');
   await expect(page.getByTestId('mobile-top-bar')).toBeVisible();
 });
 

@@ -44,6 +44,10 @@ interface MobileNavChromeProps {
   /** Opens the app's voice input sheet; omit to hide the mic button. */
 }
 
+/** Collapses the bar when neither portal slot (leading / centre) has content. */
+export const MAP_BAR_COLLAPSE =
+  '[&:has(#mobile-nav-center:empty):has(#mobile-nav-leading:empty)]:mb-0 [&:has(#mobile-nav-center:empty):has(#mobile-nav-leading:empty)]:border-b-0 [&:has(#mobile-nav-center:empty):has(#mobile-nav-leading:empty)>div]:h-0 [&:has(#mobile-nav-center:empty):has(#mobile-nav-leading:empty)>div]:overflow-hidden';
+
 /**
  * Phone chrome with a push-style drawer: the app shell (.nav-shell in Index)
  * slides right and scales into a rounded card while the nav sits underneath.
@@ -62,6 +66,7 @@ export function MobileNavChrome({
 }: MobileNavChromeProps) {
   const { lang, t } = useLanguage();
   const { profile } = useProfile();
+  const collapseWhenEmpty = activeTab === 'map' && !activeSheet && !centerSlot;
   const displayName = profile?.display_name?.trim() || 'Demo User';
 
   // Swipe right from the left edge opens the drawer (phones only; the chrome is md:hidden).
@@ -277,6 +282,9 @@ export function MobileNavChrome({
           'sticky top-0 -mx-2 mb-1 border-b border-border/35 bg-background px-2 md:hidden sm:-mx-3 sm:px-3',
           'pt-[env(safe-area-inset-top)]',
           open ? 'z-[40]' : 'z-[130]',
+          // Map world view portals nothing into the bar: collapse it to just
+          // the safe-area inset so the globe sits flush at the top.
+          collapseWhenEmpty && MAP_BAR_COLLAPSE,
         )}
       >
         <div className="grid h-10 grid-cols-[2.25rem_1fr_2.25rem] items-center">

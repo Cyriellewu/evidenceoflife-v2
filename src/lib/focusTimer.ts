@@ -49,6 +49,25 @@ export function isTimerRunning(t: TimerFields, now = Date.now()): boolean {
 }
 
 /**
+ * Every timer the shell chip should show: this day's running todos plus one
+ * carried over from yesterday that is still going (a cross-midnight session),
+ * each once. The predicate is wrapped on purpose: handing it straight to
+ * `filter` feeds the array index in as `now`, and every timer then reads as
+ * "starts in the future", so no chip ever showed outside the Plan view.
+ */
+export function collectRunningTodos<T extends { id: string; timer_started_at: string | null; timer_ended_at: string | null }>(
+  todos: readonly T[],
+  prevDayTodos: readonly T[] | undefined,
+  now = Date.now(),
+): T[] {
+  const running = todos.filter(t => isTodoTimerRunning(t, now));
+  const carried = (prevDayTodos ?? []).filter(
+    t => isTodoTimerRunning(t, now) && !todos.some(td => td.id === t.id),
+  );
+  return [...running, ...carried];
+}
+
+/**
  * Flip a todo's pause state: pause now, or resume and bank the finished pause.
  * Same arithmetic as the overlay's Rest button and the floating pill toggle.
  */

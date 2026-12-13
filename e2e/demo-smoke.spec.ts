@@ -102,9 +102,9 @@ test.describe('synthetic demo', () => {
     for (const center of dotCenters) expect(Math.abs(center - axisX)).toBeLessThan(1);
 
     await expect(page.getByTestId('recap-phase').first()).toHaveText('Morning');
-    // The phase header carries a neutral hand-drawn dot, not a star/sun glyph.
+    // The phase header carries a hand-drawn phase doodle, not a dot or a star/sun glyph.
     const phaseHeader = page.getByTestId('recap-phase').first().locator('xpath=..');
-    await expect(phaseHeader.getByTestId('doodle-node')).toBeVisible();
+    await expect(phaseHeader.getByTestId('doodle-phase-icon')).toBeVisible();
     await expect(phaseHeader).not.toContainText(/[☀✦✳★]/u);
     // The section label sits flush left, in the page gutter (not indented to the content column).
     const phaseLeft = await page.getByTestId('recap-phase').first().evaluate((element) => element.getBoundingClientRect().left);

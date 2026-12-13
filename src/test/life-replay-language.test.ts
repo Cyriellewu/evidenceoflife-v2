@@ -27,4 +27,15 @@ describe('Life Replay language follows the moments, not the UI', () => {
     expect(story).not.toMatch(/You started|moved through|wrapped with/);
     expect(story).toMatch(/今天一共串起了/);
   });
+
+  it('tells mixed moments in the language the person picks', () => {
+    const mixed = [
+      { time: '09:25', title: 'Morning!', duration: '20m' },
+      { time: '10:10', title: '小coffee', duration: '15m' },
+      { time: '11:00', title: '终于有货了', duration: '10m' },
+      { time: '14:00', title: 'Interview prep', duration: '60m' },
+    ];
+    expect(buildLocalLifeReplay(mixed, 'en', 'zh')).toMatch(/^今天一共串起了 4 个片段，09:25从「Morning」开始/);
+    expect(buildLocalLifeReplay(mixed, 'zh', 'en')).toMatch(/^You started with Morning at 09:25/);
+  });
 });

@@ -250,7 +250,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                   }
                 }}
                 className={cn(
-                  'group relative flex min-w-[38px] flex-col items-center rounded-xl px-1.5 py-1 transition-all',
+                  'group relative flex min-w-[38px] md:min-w-[48px] flex-col items-center rounded-xl px-1.5 py-1 transition-all',
                   'hover:bg-muted/30',
                   isHoverValid ? 'ring-2 ring-primary/50 bg-primary/8' : '',
                   isSuccess ? 'bg-primary/10' : ''
@@ -269,10 +269,10 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                 )}
                 <span
                   className={cn(
-                    'text-caption leading-tight transition-colors',
+                    'text-caption md:text-footnote leading-tight transition-colors',
                     isCurrentDay
                       ? 'font-medium text-foreground'
-                      : 'font-medium text-muted-foreground/55 group-hover:text-muted-foreground/80'
+                      : 'font-medium text-muted-foreground/55 md:text-muted-foreground group-hover:text-muted-foreground/80 md:group-hover:text-foreground'
                   )}
                 >
                   {lang === 'zh' ? formatDate(day, 'EEE').replace('周', '') : formatDate(day, 'EEE')}
@@ -280,12 +280,12 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
 
                 <span
                   className={cn(
-                    'relative mt-0.5 inline-flex h-7 w-7 items-center justify-center text-subhead leading-tight tabular-nums transition-colors',
+                    'relative mt-0.5 inline-flex h-7 w-7 items-center justify-center text-subhead md:h-8 md:w-8 md:text-body leading-tight tabular-nums transition-colors',
                     isCurrentDay || (circleSelected && isSelected)
                       ? 'font-semibold text-foreground'
                       : isSelected
-                        ? 'font-medium text-foreground/70'
-                        : 'font-normal text-muted-foreground/55 group-hover:text-foreground/70'
+                        ? 'font-medium text-foreground/70 md:text-foreground'
+                        : 'font-normal text-muted-foreground/55 md:text-foreground/80 group-hover:text-foreground/70 md:group-hover:text-foreground'
                   )}
                 >
                   {format(day, 'd')}

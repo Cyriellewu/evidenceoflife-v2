@@ -532,7 +532,7 @@ export function DoodleNowLine({ variant = 0, className, style, color = 'hsl(var(
   );
 }
 
-const DOODLE_WOBBLE_FILTER_ID = 'doodle-block-wobble';
+export const DOODLE_WOBBLE_FILTER_ID = 'doodle-block-wobble';
 
 /**
  * Shared SVG filter for hand-drawn outlines: nudges whatever it is applied to by

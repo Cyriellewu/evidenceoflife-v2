@@ -92,6 +92,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
         return `${diffMin}m left`;
       })()
     : null;
+  // Desktop rail, expanded: larger, darker type + icons (phone drawer and collapsed rail unchanged).
+  const big = expanded && !isPanel;
   const orderedTabs = tabOrder
     .map((id) => tabConfig.find((tab) => tab.id === id))
     .filter((tab): tab is (typeof tabConfig)[number] => Boolean(tab));
@@ -106,7 +108,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
           : // Phone layout uses a hamburger drawer (MobileNavChrome) — keep the
             // permanent rail out of the flex flow so content is full-bleed.
             'hidden md:block flex-shrink-0 border-r bg-[hsl(var(--surface-contrast))]',
-        !isPanel && (expanded ? 'w-[236px]' : 'w-[52px]'),
+        !isPanel && (expanded ? 'w-[268px]' : 'w-[52px]'),
       )}
     >
       <div className={cn(
@@ -121,21 +123,21 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             }}
             className={cn(
               'flex w-full items-center rounded-[12px] transition-colors',
-              expanded ? 'h-11' : 'h-10',
+              expanded ? 'h-14' : 'h-10',
               expanded ? 'justify-between gap-2 bg-[hsl(var(--surface-soft))] px-2' : 'justify-center',
             )}
             title={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
           >
             <span className={cn(
               'flex items-center justify-center rounded-[10px]',
-              expanded ? 'h-11 w-11 bg-[hsl(var(--surface-contrast))] shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]' : 'h-11 w-11'
+              expanded ? 'h-12 w-12 bg-[hsl(var(--surface-contrast))] shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]' : 'h-11 w-11'
             )}>
               {logoVisible ? (
                 <span onError={() => setLogoVisible(false) as never}>
                   <BrandLogo
                     variant="mark"
                     alt="Evidence of life"
-                    className="h-8 w-8"
+                    className={big ? 'h-10 w-10' : 'h-8 w-8'}
                   />
                 </span>
               ) : (
@@ -165,7 +167,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
           {/* Daily loop: full-page core surfaces (plan → live → capture → revisit) */}
           {expanded && (
             <span className={cn(
-              'text-caption font-semibold text-muted-foreground/70',
+              isPanel ? 'text-caption font-semibold text-muted-foreground/70' : 'text-footnote font-semibold text-muted-foreground',
               isPanel ? 'mb-1 mt-1 px-2.5' : 'mb-0.5 px-3',
             )}>
               {t('sidenav.dailyLoop')}
@@ -201,14 +203,14 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               title={t(labelKey)}
               className={cn(
                 'relative flex items-center rounded-[10px] transition-colors',
-                isPanel ? 'h-10 w-full justify-start gap-2.5 px-2.5' : 'h-10',
+                isPanel ? 'h-10 w-full justify-start gap-2.5 px-2.5' : (big ? 'h-12' : 'h-10'),
                 !isPanel && (expanded ? 'w-full justify-start gap-2.5 px-3' : 'w-10 justify-center self-center'),
                 expanded && !isPanel && 'cursor-grab active:cursor-grabbing',
                 NAV_TINT[id],
                 draggedTab === id && 'opacity-60',
                 activeTab === id
                   ? (isPanel ? 'bg-primary/10 font-semibold text-primary' : 'bg-primary/12 text-primary')
-                  : (isPanel ? 'text-foreground/80 hover:bg-foreground/[0.04]' : 'text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-[hsl(var(--surface-soft-hover))]')
+                  : (isPanel ? 'text-foreground/80 hover:bg-foreground/[0.04]' : cn(big ? 'text-foreground' : 'text-muted-foreground hover:text-foreground', 'hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]'))
               )}
             >
               {activeTab === id && !isPanel && (
@@ -221,9 +223,9 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                   )}
                 />
               )}
-              <NavDoodleIcon icon={Icon} active={activeTab === id} size={20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
+              <NavDoodleIcon icon={Icon} active={activeTab === id} size={big ? 24 : 20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
               {expanded && (
-                <span data-testid="nav-label" className="font-handwriting text-headline font-normal text-inherit">
+                <span data-testid="nav-label" className={cn('font-handwriting font-normal text-inherit', big ? 'text-title3' : 'text-headline')}>
                   {t(labelKey)}
                 </span>
               )}
@@ -240,7 +242,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                 <div key={group.labelKey}>
                   <span className={cn(
                     'mb-0.5 block',
-                    'text-caption font-semibold text-muted-foreground/70',
+                    isPanel ? 'text-caption font-semibold text-muted-foreground/70' : 'text-footnote font-semibold text-muted-foreground',
                     isPanel ? 'mt-1 px-2.5' : 'px-3',
                   )}>
                     {t(group.labelKey)}
@@ -258,16 +260,16 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                         className={cn(
                           "group/lib flex w-full items-center rounded-[10px] text-left transition-colors",
                           NAV_TINT[id],
-                          isPanel ? 'h-10 gap-2.5 px-2.5' : 'h-10 gap-2.5 px-3',
+                          isPanel ? 'h-10 gap-2.5 px-2.5' : (big ? 'h-12 gap-2.5 px-3' : 'h-10 gap-2.5 px-3'),
                           isOpen
                             ? "bg-primary/10 text-primary"
                             : isPanel
                               ? "text-foreground/80 hover:bg-foreground/[0.04]"
-                              : "text-[hsl(var(--text-soft))] hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-[hsl(var(--surface-soft-hover))]"
+                              : "text-foreground hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]"
                         )}
                       >
-                        <Icon size={20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
-                        <span data-testid="nav-label" className="font-handwriting truncate text-headline font-normal leading-tight text-inherit">
+                        <Icon size={big ? 24 : 20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
+                        <span data-testid="nav-label" className={cn('font-handwriting truncate font-normal leading-tight text-inherit', big ? 'text-title3' : 'text-headline')}>
                           {shortLabel}
                         </span>
                       </button>

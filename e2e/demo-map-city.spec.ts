@@ -19,6 +19,21 @@ async function openCityView(page: Page) {
   await expect(page.getByTestId('places-heading-row')).toBeVisible();
 }
 
+test.describe('Map world view', () => {
+  test('no empty top bar above the globe', async ({ page }) => {
+    await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Open menu' }).focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog').getByRole('button', { name: /^Map/ }).click();
+    await expect(page.getByText('Visited cities')).toBeVisible();
+    const bar = await page.getByTestId('mobile-top-bar').boundingBox();
+    expect(bar!.height).toBeLessThan(4); // only the safe-area inset, no blank band
+    await expect(page.getByText(/^Unnamed (city|place)$/)).toHaveCount(0);
+  });
+});
+
 test.describe('Map city view', () => {
   test('opens framed on the places, not on the Atlantic or North Africa', async ({ page }) => {
     await openCityView(page);

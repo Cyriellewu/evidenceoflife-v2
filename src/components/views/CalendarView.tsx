@@ -873,7 +873,6 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               <DayAgendaList
                 items={monthFocusEvents}
                 variant={monthFocusDate.getDate()}
-                zh={lang === 'zh'}
                 onSelectItem={setOpenItem}
               />
             )}

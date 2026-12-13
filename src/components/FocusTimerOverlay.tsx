@@ -7,6 +7,9 @@ import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { useLanguage } from '@/hooks/useLanguage';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
 import { LONG_BREAK_MINUTES, suggestForgottenEnd, togglePause } from '@/lib/focusTimer';
+import { DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleTree } from '@/components/DoodleTree';
+import { wobblyArc } from '@/lib/timeRing';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -22,13 +25,7 @@ const TREE_STAGES = [
   { maxPct: 101, emoji: '🌲', label: 'Big Tree', labelZh: '大树' },
 ];
 
-const ACTIVITY_TREES: Record<string, { stages: string[]; color: string }> = {
-  study:  { stages: ['🌱', '🌿', '🌲', '🌲'], color: 'hsl(var(--focus-green))' },
-  event:  { stages: ['🌱', '🌿', '🌲', '🌲'], color: 'hsl(var(--focus-green))' },
-  health: { stages: ['🌱', '🌸', '🌳', '🌳'], color: 'hsl(var(--focus-green))' },
-  life:   { stages: ['🌱', '🌿', '🌸', '🌸'], color: 'hsl(var(--focus-green))' },
-};
-
+const FOCUS_RING_SEED = 5;
 const DEAD_TREE = '🥀';
 
 function colorWithAlpha(color: string, alpha: number): string {
@@ -51,14 +48,6 @@ function getStartedAtMs(startedAtISO: string | null | undefined, fallback: numbe
   if (!startedAtISO) return fallback;
   const parsed = new Date(startedAtISO).getTime();
   return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function getTreeEmoji(tag: string, pct: number): string {
-  const trees = ACTIVITY_TREES[tag] || ACTIVITY_TREES.study;
-  if (pct < 20) return trees.stages[0];
-  if (pct < 50) return trees.stages[1];
-  if (pct < 80) return trees.stages[2];
-  return trees.stages[3];
 }
 
 function getTreeStageIndex(pct: number): number {
@@ -113,6 +102,10 @@ export function FocusTimerOverlay({
   const [editingStart, setEditingStart] = useState(false);
   const [startTimeInput, setStartTimeInput] = useState('');
   const [forgottenEndInput, setForgottenEndInput] = useState('');
+  // True once the user typed an end time themselves (in the "Ends at" row or the
+  // forgotten-timer card). The end buttons then close the session at THAT time
+  // instead of "now"; an auto-seeded suggestion alone never counts.
+  const [endEditedByUser, setEndEditedByUser] = useState(false);
   // Which calendar day the forgotten-timer end lands on, expressed as "days
   // ago" (0 = today, 1 = yesterday …). null = follow the default (the day the
   // session started). Lets the user correct the end day when the auto-derived
@@ -221,7 +214,6 @@ export function FocusTimerOverlay({
   const progressPct = Math.min(100, (sessionDisplaySec / DEFAULT_SESSION_SEC) * 100);
   const currentStage = getTreeStageIndex(progressPct);
   const prevStageRef = useRef(currentStage);
-  const treeEmoji = getTreeEmoji(tag, progressPct);
 
   // Detect stage change for animation
   useEffect(() => {
@@ -249,12 +241,10 @@ export function FocusTimerOverlay({
     return `${aM}m`;
   })();
 
-  // Progress ring geometry
-  const ringR = 88;
-  const ringCx = 96;
-  const ringCy = 96;
-  const circumference = 2 * Math.PI * ringR;
-  const dashOffset = circumference * (1 - progressPct / 100);
+  // Progress ring: a hand-drawn loop (same wobble as the sleep ring) that the
+  // marker stroke fills via pathLength, so any shape fills evenly 0..100.
+  const ringPath = wobblyArc(-90, 270, FOCUS_RING_SEED);
+  const ringOffset = 100 - Math.round(progressPct * 10) / 10;
 
   const handlePauseResume = useCallback(() => {
     updatePauseState(togglePause(pauseState, Date.now()));
@@ -277,6 +267,7 @@ export function FocusTimerOverlay({
     setCompletionProgress(seeded.value);
     setProgressTouched(seeded.touched);
     setForgottenEndInput('');
+    setEndEditedByUser(false);
     setEndDayOffset(null);
     setShowStopConfirm(false);
   }, [todo.id]);
@@ -369,6 +360,18 @@ export function FocusTimerOverlay({
     startedAt,
     totalPaused,
   ]);
+
+  // The End buttons in the stop panel: with a user-typed end time they close the
+  // session at that time (onFinishAt); otherwise they keep meaning "now".
+  const hasEditedEnd = endEditedByUser && !!onFinishAt && forgottenEndInput.trim() !== '';
+  const handleEndPrimary = useCallback(() => {
+    if (hasEditedEnd) handleFinishAtSuggestion(!isRecordingPartial);
+    else handlePrimaryEndAction();
+  }, [hasEditedEnd, isRecordingPartial, handleFinishAtSuggestion, handlePrimaryEndAction]);
+  const handleEndPhase = useCallback(() => {
+    if (hasEditedEnd) handleFinishAtSuggestion(false);
+    else handleContinueLater();
+  }, [hasEditedEnd, handleFinishAtSuggestion, handleContinueLater]);
 
   // Checking the editable "Ends at HH:mm" must actually STOP the timer at that
   // time — not merely tweak plan_ended_at while the clock keeps running. We end
@@ -554,6 +557,7 @@ export function FocusTimerOverlay({
       style={{ backgroundColor: 'hsl(var(--overlay-backdrop))' }}
       onClick={() => onMinimize()}
     >
+      <DoodleWobbleDefs />
       <div className="absolute inset-0 opacity-35 pointer-events-none">
         <div className="absolute left-1/2 top-[18%] h-48 w-48 -translate-x-1/2 rounded-full blur-3xl" style={{ backgroundColor: colorWithAlpha(treeColor, 0.09) }} />
         <div className="absolute left-1/2 top-[54%] h-64 w-64 -translate-x-1/2 rounded-full border border-border/20" />
@@ -589,7 +593,7 @@ export function FocusTimerOverlay({
               ate the whole phone viewport and hid Complete / Back actions. */}
           {showStopConfirm ? (
             <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-border/45 bg-[hsl(var(--surface-soft))] px-3 py-2">
-              <span className="text-[22px] leading-none">{treeEmoji}</span>
+              <DoodleTree stage={currentStage} color={treeColor} size={26} />
               <span className="font-mono text-body font-light tabular-nums tracking-[0.02em] text-foreground/80">
                 {pad(hrs)}:{pad(mins)}:{pad(secs)}
               </span>
@@ -598,19 +602,21 @@ export function FocusTimerOverlay({
           ) : (
           <div className="mt-3.5 flex justify-center sm:mt-5">
             <div className="relative flex h-[132px] w-[132px] items-center justify-center rounded-full bg-[hsl(var(--surface-soft))] shadow-[inset_0_0_0_1px_hsl(var(--border)/0.55)] sm:h-[172px] sm:w-[172px]">
-              <svg width={122} height={122} viewBox="4 4 184 184" className="absolute inset-1/2 -translate-x-1/2 -translate-y-1/2 sm:h-[160px] sm:w-[160px]" style={{ transform: 'translate(-50%, -50%) rotate(-90deg)' }}>
-                <circle cx={ringCx} cy={ringCy} r={ringR} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={7} />
-                <circle
-                  cx={ringCx}
-                  cy={ringCy}
-                  r={ringR}
+              <svg width={122} height={122} viewBox="40 40 184 184" className="absolute inset-1/2 -translate-x-1/2 -translate-y-1/2 sm:h-[160px] sm:w-[160px]" style={{ transform: 'translate(-50%, -50%)' }}>
+                <path d={ringPath} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
+                <path
+                  data-testid="focus-ring-progress"
+                  data-progress={Math.round(progressPct)}
+                  d={ringPath}
+                  pathLength={100}
                   fill="none"
                   stroke={treeColor}
                   strokeWidth={7}
                   strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={dashOffset}
-                  className="transition-all duration-1000"
+                  strokeLinejoin="round"
+                  strokeDasharray={100}
+                  strokeDashoffset={ringOffset}
+                  className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
                   style={{ opacity: 0.9 }}
                 />
               </svg>
@@ -618,17 +624,16 @@ export function FocusTimerOverlay({
               <div className="relative z-10 flex flex-col items-center">
                 <span
                   className={cn(
-                    "text-[32px] leading-none transition-transform duration-500 sm:text-[44px]",
-                    stageAnimating && "animate-scale-in",
-                    isPaused && "opacity-45 grayscale"
+                    "flex h-[38px] w-[38px] items-center justify-center transition-transform duration-500 sm:h-[48px] sm:w-[48px]",
+                    stageAnimating && "animate-scale-in motion-reduce:animate-none",
                   )}
                 >
-                  {treeEmoji}
+                  <DoodleTree stage={currentStage} color={treeColor} size={38} muted={isPaused} className="sm:h-[48px] sm:w-[48px]" />
                 </span>
                 <span className="mt-1.5 font-mono text-[20px] font-light tabular-nums tracking-[0.03em] text-foreground/78 sm:mt-2 sm:text-[24px]">
                   {pad(hrs)}:{pad(mins)}:{pad(secs)}
                 </span>
-                <div className="mt-1 flex items-center gap-2 text-caption2 text-[hsl(var(--text-soft))]">
+                <div className="mt-1 flex items-center gap-2 whitespace-nowrap text-caption2 text-[hsl(var(--text-soft))]">
                   <span>{lang === 'zh' ? stageInfo.labelZh : stageInfo.label}</span>
                   <span>·</span>
                   <span title={lang === 'zh' ? '本轮专注' : 'This session'}>{Math.round(progressPct)}%</span>
@@ -683,7 +688,13 @@ export function FocusTimerOverlay({
                         const d = new Date(todo.timer_started_at as string);
                         return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
                       })()}
-                      onChange={e => setStartTimeInput(e.target.value)}
+                      onChange={e => {
+                        setStartTimeInput(e.target.value);
+                        // Share the draft with the End buttons so an edit that was not
+                        // confirmed with the tiny check still decides when the session ends.
+                        setForgottenEndInput(e.target.value);
+                        setEndEditedByUser(!!e.target.value);
+                      }}
                       className="font-mono text-footnote bg-[hsl(var(--surface-soft))] border border-border rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary/40"
                     />
                     <button
@@ -767,7 +778,7 @@ export function FocusTimerOverlay({
                   <input
                     type="time"
                     value={forgottenEndInput}
-                    onChange={e => setForgottenEndInput(e.target.value)}
+                    onChange={e => { setForgottenEndInput(e.target.value); setEndEditedByUser(!!e.target.value); }}
                     className="h-8 min-w-0 flex-[0.9] rounded-lg border border-border/55 bg-[hsl(var(--surface-contrast))] px-2 py-0.5 font-mono text-footnote tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 sm:h-auto sm:flex-none sm:text-footnote"
                   />
                 </div>
@@ -861,7 +872,7 @@ export function FocusTimerOverlay({
                   {!isRecordingPartial && (
                     <button
                       type="button"
-                      onClick={handleContinueLater}
+                      onClick={handleEndPhase}
                       className="flex h-11 w-full items-center justify-center rounded-full border border-border/55 bg-[hsl(var(--surface-contrast)/0.85)] px-3 text-footnote font-medium tracking-[-0.005em] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-contrast))] hover:text-foreground/85"
                     >
                       {t('focus.endPhase')}
@@ -869,7 +880,7 @@ export function FocusTimerOverlay({
                   )}
                   <button
                     type="button"
-                    onClick={handlePrimaryEndAction}
+                    onClick={handleEndPrimary}
                     className="group flex h-11 w-full items-center justify-center gap-1.5 rounded-full px-3 text-footnote font-medium tracking-[-0.005em] text-white/95 transition-all hover:brightness-[0.96] active:brightness-[0.92]"
                     // Soften the raw treeColor: blend ~22% with the warm card
                     // surface so it sits as a CALM affirmative button, not a
@@ -911,9 +922,11 @@ interface FloatingTimerProps {
   onClick: () => void;
   onTogglePause?: () => void;
   accentColor?: string;
+  /** Phone shell chip: drop the title, keep tree + clock + pause. */
+  compact?: boolean;
 }
 
-export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, accentColor }: FloatingTimerProps) {
+export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, accentColor, compact = false }: FloatingTimerProps) {
   const { lang } = useLanguage();
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -947,7 +960,6 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
     ? Math.max(0, Math.floor(Math.min(rawWorkingMs, mountElapsed2 + 500) / 1000))
     : Math.max(0, Math.floor(rawWorkingMs / 1000));
   const progressPct = Math.min(100, (sessionSec / DEFAULT_SESSION_SEC) * 100);
-  const treeEmoji = getTreeEmoji(tag, progressPct);
   const pad = (n: number) => String(n).padStart(2, '0');
   // While paused, count up rest seconds and swap the display to a rest clock
   // so the float stays in sync with the full overlay's REST screen.
@@ -965,6 +977,8 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       role="button"
       tabIndex={0}
       data-floating-timer="true"
+      data-compact={compact ? 'true' : undefined}
+      aria-label={compact ? todo.title : undefined}
       onClick={e => { e.stopPropagation(); onClick(); }}
       onPointerDown={e => { e.stopPropagation(); }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
@@ -990,15 +1004,18 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
         }
         aria-hidden
       />
-      <span className="text-base leading-none flex-shrink-0">{treeEmoji}</span>
-      <span
-        className={cn(
-          "min-w-0 flex-shrink truncate text-caption font-medium leading-none",
-          isPaused ? "max-w-[120px]" : "max-w-[170px]"
-        )}
-      >
-        {todo.title}
-      </span>
+      <DoodleWobbleDefs />
+      <DoodleTree stage={getTreeStageIndex(progressPct)} color={isPaused ? 'currentColor' : treeColor} size={24} muted={isPaused} wobble={false} />
+      {!compact && (
+        <span
+          className={cn(
+            "min-w-0 flex-shrink truncate text-caption font-medium leading-none",
+            isPaused ? "max-w-[120px]" : "max-w-[170px]"
+          )}
+        >
+          {todo.title}
+        </span>
+      )}
       <span
         className={cn(
           "flex-shrink-0 rounded-md font-mono tabular-nums leading-none",

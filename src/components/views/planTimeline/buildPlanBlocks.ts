@@ -138,6 +138,27 @@ export function isPlanLoggedByMoment(
   });
 }
 
+/** Tolerance (minutes) when deciding a moment lies inside its parent's actual span. */
+const COVER_SLACK_MIN = 2;
+
+/** True when a todo block for `todoId` already paints [startMin, endMin] as actual work. */
+function actualSpanCovers(blocks: TimeBlock[], todoId: string, startMin: number, endMin: number): boolean {
+  return blocks.some(b => {
+    if (b.source !== 'todo') return false;
+    if ((b.id.startsWith('plan-') ? b.id.slice(5) : b.id) !== todoId) return false;
+    if (!b.hasActual || b.actualStartMin == null || b.actualEndMin == null) return false;
+    return startMin >= b.actualStartMin - COVER_SLACK_MIN && endMin <= b.actualEndMin + COVER_SLACK_MIN;
+  });
+}
+
+/** Legacy focus-session moments are titled `<task title>` or `<task title> · <note>`; match one todo uniquely. */
+function parentTodoIdByMomentTitle(text: string | undefined, todos: Todo[]): string | null {
+  const head = (text || '').split(' · ')[0].trim();
+  if (!head) return null;
+  const hits = todos.filter(t => t.title.trim() === head);
+  return hits.length === 1 ? hits[0].id : null;
+}
+
 export function buildPlanBlocks(
   todos: Todo[],
   importedEvents: ImportedEvent[] | undefined,
@@ -544,6 +565,18 @@ function buildRawBlocks(
     if (isFocusSession && sessionGroupKey) {
       const parentId = sessionGroupKey.slice('todo-session:'.length);
       if (todoIdsWithBlock.has(parentId) && !todoIdsWithPriorSessions.has(parentId)) return;
+    }
+    // A focus-session moment whose span already sits inside its parent's actual
+    // span is the SAME work, not an earlier banked stretch: the parent's timer
+    // fields (timer_seconds > 0 once the task has run) would otherwise keep it
+    // visible as a second "title 5m" chip next to the task's own block. Older
+    // moments carry only `focus-session` (no `todo-session:` tag), so fall back
+    // to matching the parent by title.
+    if (isFocusSession) {
+      const parentId = sessionGroupKey
+        ? sessionGroupKey.slice('todo-session:'.length)
+        : parentTodoIdByMomentTitle(m.text, todos);
+      if (parentId && actualSpanCovers(blocks, parentId, startMin, Math.max(endMin, startMin + 5))) return;
     }
 
     // Focus-session moments belong to the SAME work as their parent todo —

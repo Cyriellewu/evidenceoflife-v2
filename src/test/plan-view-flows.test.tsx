@@ -95,6 +95,23 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; restingExtra = false; });
 
 describe('PlanView tasks', () => {
+  it('keeps the work-type chip laid out while its popover is open so the popover never drifts to the top-left', async () => {
+    renderPlan();
+    const row = (await screen.findByText('Draft project notes')).closest('[draggable]') as HTMLElement;
+    const chip = within(row).getByTestId('work-type-chip');
+    // Closed and un-hovered: hidden (only shown on row hover), so it cannot anchor a popover.
+    expect(chip.className).toContain('group-hover:inline-flex');
+    fireEvent.click(chip);
+    const heading = await screen.findByText('Work Type');
+    const deep = within(heading.parentElement!.parentElement as HTMLElement).getByRole('button', { name: /^Deep/ });
+    // Open: the anchor must be laid out (not display:none) even though the pointer left the row.
+    expect(chip.className).toContain('inline-flex');
+    expect(chip.className).not.toContain('hidden');
+    // Picking a type (which can make the chip duplicate the tag and hide it) keeps the anchor while open.
+    fireEvent.click(deep);
+    expect(chip.className).not.toContain('hidden');
+  });
+
   it('lists the day\'s tasks from the shared todos', async () => {
     renderPlan();
     expect(await screen.findByText('Draft project notes')).toBeInTheDocument();
@@ -221,6 +238,17 @@ describe('PlanView type and carried-over marker', () => {
     // Same flex row as the title, so it adds no line to the card.
     expect(marker.parentElement).toBe(title.parentElement);
     expect(marker.parentElement).toHaveClass('flex', 'items-baseline');
+  });
+});
+
+describe('PlanView task row title height', () => {
+  it('keeps the title on one line (truncate, never line-clamp) with the full title in the title attribute', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const p = title.closest('p') as HTMLElement;
+    expect(p).toHaveClass('truncate', 'min-w-0');
+    expect(p.className).not.toMatch(/line-clamp/);
+    expect(p).toHaveAttribute('title', 'Draft project notes');
   });
 });
 

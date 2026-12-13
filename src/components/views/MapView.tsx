@@ -1,4 +1,4 @@
-import { escapeHtml, photoMarkerHtml } from '@/lib/photoMarker';
+import { escapeHtml, photoMarkerHtml, MAP_PIN_COLOR } from '@/lib/photoMarker';
 import { useState, useMemo, useEffect, useRef, useCallback, Component, type ErrorInfo, type ReactNode } from 'react';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Globe, Search, X, MapPinned, Smartphone, Route } from 'lucide-react';
@@ -13,7 +13,7 @@ import 'leaflet/dist/leaflet.css';
 import 'leaflet.heat';
 import { Moment } from '@/types';
 import { addBasemap } from '@/lib/mapBasemap';
-import { categoryPalette, withAlpha } from '@/lib/accentPalette';
+import { categoryPalette, readTokenColor, withAlpha } from '@/lib/accentPalette';
 import { doodlePinIconOptions } from '@/lib/doodlePin';
 import { useAccentColor } from '@/hooks/useAccentColor';
 import { cn } from '@/lib/utils';
@@ -28,7 +28,7 @@ import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { CityLandmark, CityMonogram, landmarkFor, CITY_STAMP_CLASS } from "@/components/CityLandmark";
 import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
-import { isNewYorkCity, loadNewYorkNeighborhoods, areaColorIndexes, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
+import { isNewYorkCity, loadNewYorkNeighborhoods, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
 import { momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { getCachedCityName, resolveCityName } from '@/lib/cityName';
 import { displayPlaceName } from '@/lib/geoPlaceName';
@@ -1140,18 +1140,17 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     const labels: Array<{ marker: L.Marker; text: string }> = [];
     // One canvas for all areas: far smoother to pan and zoom than ~dozens of SVG paths.
     const renderer = L.canvas({ padding: 0.5, pane: 'neighborhoods' });
-    // Each area gets its own colour from the map's existing muted category palette.
-    // Muted editorial accents (the chip palette), not the saturated marker colours.
-    const areaPalette = ['#d97757', '#7a9c6e', '#9e7bb5', '#a1734a', '#5d8fb3', '#c9a24a'];
-    const areaColors = areaColorIndexes(areas, areaPalette.length);
-    areas.forEach((area, areaIndex) => {
+    // One calm warm-gold wash for every visited area (the globe-pin token,
+    // resolved because the canvas renderer cannot read CSS variables).
+    const areaFill = readTokenColor('--globe-pin', 'hsl(40, 90%, 58%)');
+    areas.forEach((area) => {
       const label = localizedAreaName(area.name, lang);
       const countText = lang === 'zh' ? `去过 ${area.placeCount} 个地方` : `${area.placeCount} place${area.placeCount === 1 ? '' : 's'}`;
       // geometryToLayer hands these options to each polygon, so `renderer`
       // works here even though GeoJSONOptions doesn't type it.
       const shape = L.geoJSON({ type: 'FeatureCollection', features: area.features } as NeighborhoodCollection, {
         renderer,
-        style: { stroke: false, fillColor: areaPalette[areaColors[areaIndex]], fillOpacity: 0.26 },
+        style: { stroke: false, fillColor: areaFill, fillOpacity: 0.16 },
       } as L.GeoJSONOptions & { renderer: L.Renderer });
       shape.bindPopup(
         `<div style="font-family:inherit;padding:2px 1px;">` +
@@ -1318,7 +1317,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
 
     // Dot markers on top
     displayPlaces.forEach(({ place, renderLat, renderLng }) => {
-      const color = categoryColors[place.category] || categoryColors.other;
+      const color = MAP_PIN_COLOR;
       const isSelected = selectedPlaceRef.current === place.name;
       const coverPhoto = signedCoverFor(place);
       const icon = coverPhoto
@@ -1357,7 +1356,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     try {
       cityMarkerMapRef.current.forEach((entry, name) => {
         const isSelected = selectedPlace === name;
-        const color = categoryColors[entry.category] || categoryColors.other;
+        const color = MAP_PIN_COLOR;
         const place = filteredPlaces.find((item) => item.name === name);
         const coverPhoto = signedCoverFor(place);
         const icon = coverPhoto
@@ -1435,7 +1434,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
         addBasemap(map);
         L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
 
-        const color = categoryColors[showPlaceDetail.category] || categoryColors.other;
+        const color = MAP_PIN_COLOR;
         const coverPhoto = signedCoverFor(showPlaceDetail);
         const icon = coverPhoto
           ? L.divIcon({ className: 'map-photo-icon', html: photoMarkerHtml(coverPhoto, color, true, showPlaceDetail.name), iconSize: [52, 62], iconAnchor: [26, 54] })
@@ -1682,7 +1681,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
         />
         </>
       ) : (
-        <header className="flex-shrink-0 px-5 pb-3 pt-3 sm:pb-4 sm:pt-4">
+        <header className="flex-shrink-0 px-5 pb-3 pt-1 sm:pb-4 sm:pt-4">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-footnote font-medium tabular-nums text-muted-foreground/70">{statsLine}</p>
