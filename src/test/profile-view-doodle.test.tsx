@@ -50,17 +50,33 @@ describe('ProfileView photos', () => {
   });
 });
 
-describe('ProfileView recent list', () => {
-  it('is a doodle timeline grouped by day with a wavy rail and a node per item', () => {
+describe('ProfileView recent digest', () => {
+  it('shows one doodle node per active day with a headline, no per-entry rows and no Show more', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 6, 12));
     renderProfile();
+    vi.useRealTimers();
     const tl = screen.getByTestId('recent-timeline');
     expect(tl.querySelector('[data-testid="doodle-wavy-line"]')).toBeTruthy();
-    expect(screen.getAllByTestId('recent-day')).toHaveLength(2);
-    const items = screen.getAllByTestId('recent-item');
-    expect(items).toHaveLength(3);
-    items.forEach(i => expect(i.querySelector('[data-testid="doodle-node"]')).toBeTruthy());
-    expect(within(tl).getByText('Walked the canal')).toBeTruthy();
-    expect(within(screen.getAllByTestId('recent-day')[0]).getByText('Thu, Mar 5')).toBeTruthy();
+    const days = screen.getAllByTestId('recent-day');
+    expect(days).toHaveLength(2);
+    days.forEach(d => expect(d.querySelectorAll('[data-testid="doodle-node"]')).toHaveLength(1));
+    expect(screen.queryAllByTestId('recent-item')).toHaveLength(0);
+    expect(screen.queryByText(/Show \d+ more/)).toBeNull();
+    expect(within(days[0]).getByText('Thu, Mar 5')).toBeTruthy();
+    expect(within(days[0]).getByText('Walked the canal')).toBeTruthy();
+    expect(within(days[0]).getByText(/\+1 more/)).toBeTruthy();
+    expect(within(days[0]).queryByText('Lunch')).toBeNull();
+    expect(screen.getByTestId('recent-week').textContent).toContain('This week: 1 day, 2 moments');
+  });
+
+  it('expands a day inline on tap and opens its photos in the lightbox', () => {
+    renderProfile();
+    const day = screen.getAllByTestId('recent-day')[0];
+    fireEvent.click(within(day).getByTestId('recent-day-toggle'));
+    expect(within(day).getByText('Lunch')).toBeTruthy();
+    fireEvent.click(within(day).getAllByRole('button', { name: 'View photos' })[0]);
+    expect(screen.getByTestId('photo-lightbox')).toBeTruthy();
   });
 });
 

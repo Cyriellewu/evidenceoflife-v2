@@ -22,6 +22,7 @@ import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { StorageImage } from "@/components/StorageImage";
 import { SettingsPanel } from '@/components/profile/SettingsPanel';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { buildRecentDigest, localDay } from '@/lib/recentDigest';
 
 interface ProfileViewProps {
   stats: {
@@ -50,12 +51,6 @@ function shortDate(value: string) {
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime())) return value;
   return format(parsed, 'MMM d');
-}
-
-function localDay(value: string): string {
-  const parsed = new Date(value);
-  if (!Number.isFinite(parsed.getTime())) return value.slice(0, 10);
-  return format(parsed, 'yyyy-MM-dd');
 }
 
 /** Group already-sorted items by a key, keeping first-seen order. */
@@ -93,8 +88,8 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
   const dailyArtwork = useMemo(() => getDailyArtwork(new Date()), []);
 
   const [page, setPage] = useState<'profile' | 'settings' | 'calendar'>('profile');
-  const [showAllEvidence, setShowAllEvidence] = useState(false);
-  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+  const [lightboxPhotos, setLightboxPhotos] = useState<string[] | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const [albumOpen, setAlbumOpen] = useState(false);
   const [lifeReplay, setLifeReplay] = useState<string | null>(null);
   const [replayLoading, setReplayLoading] = useState(false);
@@ -132,12 +127,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
     };
   }, [importedEvents, moments, stats.daysRecorded, todayImportedEvents.length, todayMoments.length, todayTodos, todos]);
 
-  const recentEvidence = useMemo(() => {
-    return [...moments]
-      .filter(m => m.text || m.emoji || m.photos.length > 0 || (m.tags && m.tags.length > 0))
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [moments]);
-  const visibleEvidence = showAllEvidence ? recentEvidence.slice(0, 24) : recentEvidence.slice(0, 3);
+  const digest = useMemo(() => buildRecentDigest(moments, new Date()), [moments]);
 
   const recentPhotos = useMemo(() => {
     const seen = new Set<string>();
@@ -155,10 +145,6 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
   }, [moments]);
 
   const photosByMonth = useMemo(() => groupInOrder(recentPhotos, p => localDay(p.date).slice(0, 7)), [recentPhotos]);
-  const evidenceByDay = useMemo(
-    () => groupInOrder(visibleEvidence, m => localDay(m.createdAt || m.date)),
-    [visibleEvidence],
-  );
 
   const upcomingDues = useMemo(() => {
     return dues
@@ -274,7 +260,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                   <button
                     key={photo.url}
                     type="button"
-                    onClick={() => setLightboxPhoto(photo.url)}
+                    onClick={() => setLightboxPhotos([photo.url])}
                     title={`${shortDate(photo.date)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
                     className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-secondary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   >
@@ -320,61 +306,78 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
         )}
 
         <Section title={zh ? '最近记录' : 'Recent'}>
-          {recentEvidence.length > 0 ? (
+          {digest.days.length > 0 ? (
             <>
+              {digest.week.moments > 0 && (
+              <p data-testid="recent-week" className="mb-3 text-footnote text-muted-foreground">
+                {zh
+                  ? `本周：${digest.week.days} 天，${digest.week.moments} 条记录${digest.week.focusSeconds > 0 ? `，${formatDuration(digest.week.focusSeconds, lang)}` : ''}`
+                  : `This week: ${digest.week.days} ${digest.week.days === 1 ? 'day' : 'days'}, ${digest.week.moments} ${digest.week.moments === 1 ? 'moment' : 'moments'}${digest.week.focusSeconds > 0 ? `, ${formatDuration(digest.week.focusSeconds, lang)}` : ''}`}
+              </p>
+              )}
               <ol data-testid="recent-timeline" className="relative">
                 <DoodleWavyLine
-                  waves={Math.max(2, visibleEvidence.length + evidenceByDay.length)}
+                  waves={Math.max(2, digest.days.length * 2)}
                   className="bottom-2 left-[5px] top-2"
                 />
-                {evidenceByDay.map((day, di) => (
-                  <li key={day.key} data-testid="recent-day" className="pb-3 last:pb-0">
-                    <p className="pl-6 text-footnote font-medium tabular-nums text-muted-foreground">{dayTitle(day.key, zh)}</p>
-                    <ul className="mt-1.5 space-y-3">
-                      {day.items.map((memory, mi) => {
-                        const displayTags = getMomentDisplayTags(memory.tags);
-                        return (
-                          <li key={memory.id} data-testid="recent-item" className="relative flex gap-3 pl-6">
-                            <span className="absolute left-0 top-[5px] z-10 flex h-[11px] w-[11px] items-center justify-center">
-                              <DoodleNode color="hsl(var(--primary))" variant={di + mi} />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              {displayTags[0] && (
-                                <p className="text-footnote text-muted-foreground">
-                                  {TAG_CATEGORY_ICONS[displayTags[0]] || ''} {displayTags[0]}
-                                </p>
-                              )}
-                              <p className="line-clamp-2 text-subhead leading-snug text-foreground">
-                                {memory.emoji && <span className="mr-1">{memory.emoji}</span>}
-                                {momentTitle(memory.text) || (zh ? '一条记录' : 'A moment')}
-                              </p>
-                            </div>
-                            {memory.photos.length > 0 && (
+                {digest.days.map((day, di) => {
+                  const open = openDay === day.key;
+                  const meta = [
+                    day.moreCount > 0 ? (zh ? `另外 ${day.moreCount} 条` : `+${day.moreCount} more`) : null,
+                    day.photos.length > 0 ? (zh ? `${day.photos.length} 张照片` : `${day.photos.length} ${day.photos.length === 1 ? 'photo' : 'photos'}`) : null,
+                    day.focusSeconds > 0 ? formatDuration(day.focusSeconds, lang) : null,
+                    day.photos.length === 0 && day.focusSeconds <= 0 ? day.topTag : null,
+                  ].filter(Boolean).join(', ');
+                  return (
+                    <li key={day.key} data-testid="recent-day" className="relative pb-4 pl-6 last:pb-0">
+                      <span className="absolute left-0 top-[5px] z-10 flex h-[11px] w-[11px] items-center justify-center">
+                        <DoodleNode color="hsl(var(--primary))" variant={di} />
+                      </span>
+                      <div className="flex items-start gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setOpenDay(open ? null : day.key)}
+                          aria-expanded={open}
+                          data-testid="recent-day-toggle"
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <p className="text-footnote font-medium tabular-nums text-muted-foreground">{dayTitle(day.key, zh)}</p>
+                          <p className="mt-0.5 line-clamp-1 text-subhead text-foreground">
+                            {day.headline.emoji && <span className="mr-1">{day.headline.emoji}</span>}
+                            {momentTitle(day.headline.text) || (zh ? '一条记录' : 'A moment')}
+                          </p>
+                          {meta && <p className="mt-0.5 text-footnote text-muted-foreground">{meta}</p>}
+                        </button>
+                        {day.photos.length > 0 && (
+                          <div className="flex flex-shrink-0 gap-1.5">
+                            {day.photos.slice(0, 2).map(url => (
                               <button
+                                key={url}
                                 type="button"
-                                onClick={() => setLightboxPhoto(memory.photos[0])}
-                                aria-label={zh ? '查看照片' : 'View photo'}
-                                className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-xl bg-secondary/40"
+                                onClick={() => setLightboxPhotos(day.photos)}
+                                aria-label={zh ? '查看照片' : 'View photos'}
+                                className="h-11 w-11 overflow-hidden rounded-xl bg-secondary/40"
                               >
-                                <StorageImage src={memory.photos[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
+                                <StorageImage src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
                               </button>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </li>
-                ))}
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      {open && (
+                        <ul data-testid="recent-day-entries" className="mt-2 space-y-1.5">
+                          {day.entries.map(entry => (
+                            <li key={entry.id} className="line-clamp-2 text-subhead leading-snug text-foreground/85">
+                              {entry.emoji && <span className="mr-1">{entry.emoji}</span>}
+                              {momentTitle(entry.text) || (zh ? '一条记录' : 'A moment')}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
-              {recentEvidence.length > 3 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllEvidence(v => !v)}
-                  className="mt-3 w-full rounded-full bg-secondary/50 py-2 text-subhead text-foreground/80"
-                >
-                  {showAllEvidence ? (zh ? '收起' : 'Show less') : (zh ? `再看 ${Math.min(recentEvidence.length, 24) - 3} 条` : `Show ${Math.min(recentEvidence.length, 24) - 3} more`)}
-                </button>
-              )}
             </>
           ) : (
             <EmptyState
@@ -414,8 +417,8 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
         </Section>
       </div>
 
-      {lightboxPhoto && (
-        <PhotoLightbox photos={[lightboxPhoto]} onClose={() => setLightboxPhoto(null)} closeLabel={zh ? '关闭' : 'Close'} />
+      {lightboxPhotos && (
+        <PhotoLightbox photos={lightboxPhotos} onClose={() => setLightboxPhotos(null)} closeLabel={zh ? '关闭' : 'Close'} />
       )}
 
       {albumOpen && (
@@ -447,7 +450,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                     <button
                       key={photo.url}
                       type="button"
-                      onClick={() => setLightboxPhoto(photo.url)}
+                      onClick={() => setLightboxPhotos([photo.url])}
                       title={`${shortDate(photo.date)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
                       className="aspect-square overflow-hidden rounded-lg bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
