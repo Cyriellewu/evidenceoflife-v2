@@ -1246,7 +1246,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative w-[42%] flex-shrink-0 overflow-hidden rounded-2xl select-none sm:w-[50%] lg:w-[62%]"
+            className="relative w-[60%] flex-shrink-0 overflow-hidden rounded-2xl select-none"
             style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
@@ -1290,11 +1290,11 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               controls on the same row, so nothing hangs on a row of its own. */}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <span className="text-display font-light tabular-nums">
+              <span className="text-display font-bold tabular-nums">
                 {format(today, 'd')}
               </span>
               <div className="min-w-0 border-l border-border/55 pl-2.5 sm:pl-3">
-                <span className="block truncate text-title2 text-primary">
+                <span className="block truncate text-title2 font-normal text-primary">
                   {formatDate(today, 'MMMM')}
                 </span>
                 <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-subhead text-muted-foreground/80">

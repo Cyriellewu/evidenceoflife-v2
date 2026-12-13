@@ -30,7 +30,7 @@ export default {
         display: ['34px', { lineHeight: '40px', letterSpacing: '-0.03em', fontWeight: '700' }],
       },
       fontFamily: {
-        sans: ['Figtree', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', 'system-ui', 'sans-serif'],
+        sans: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
         serif: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
         handwriting: ['LXGW WenKai TC', 'cursive'],
       },
