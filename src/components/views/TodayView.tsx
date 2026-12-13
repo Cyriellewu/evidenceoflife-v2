@@ -1376,7 +1376,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 {format(today, 'd')}
               </span>
               <div className="min-w-0 max-w-full self-end text-right sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
-                <span className="block truncate text-title2 font-normal italic text-primary">
+                <span data-testid="today-month" className="block truncate text-title2 font-bold text-primary">
                   {formatDate(today, 'MMMM')}
                 </span>
                 <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
