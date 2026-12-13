@@ -1,12 +1,12 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
-import { DoodleStrike } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrike } from '@/components/DoodleCircle';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
-import { Plus, Trash2, Timer, Circle, CheckCircle2, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, ListTodo, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
+import { Plus, Trash2, Timer, CheckCircle2, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, ListTodo, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
 import { hapticTap, playDoneTick } from '@/lib/feedback';
@@ -370,6 +370,9 @@ function fmtSec(sec: number): string {
 // which ids were just checked off by the user and animate those on arrival.
 const recentlyChecked = new Map<string, number>();
 const wasJustChecked = (id: string) => Date.now() - (recentlyChecked.get(id) ?? 0) < 1500;
+/** A just-ticked task stays in the open list this long, so its tick is seen being drawn. */
+const LINGER_MS = 1000;
+const lingerLeft = (id: string) => LINGER_MS - (Date.now() - (recentlyChecked.get(id) ?? 0));
 
 function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen }: {
   todo: Todo; onToggle: () => void; onDelete: () => void; onFocus: () => void;
@@ -685,7 +688,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         }}
         className="mt-0.5 flex-shrink-0 md:mt-0"
       >
-        {todo.is_completed ? <CheckCircle2 size={18} className={cn("text-primary/85", doneAnim && "eol-check-pop")} /> : <Circle size={18} className="text-muted-foreground/45" />}
+        <DoodleCheckbox checked={todo.is_completed} size={17} variant={todo.id.charCodeAt(0) || 0} className="m-px" />
       </button>
       {/* Phone: title owns the width; chips move to a second row so long titles
           are not truncated by date/Resume badges in the same flex line. */}
@@ -723,10 +726,10 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               }}
             >
               {doneAnim ? (
-                <span className="md:relative md:inline-block md:max-w-full md:truncate md:align-top">
-                  {/* Phones: the background strike (wraps across lines). md+: the hand-drawn strike. */}
-                  <span className="eol-strike-draw [box-decoration-break:clone] md:!bg-none">{todo.title}</span>
-                  <DoodleStrike className="hidden md:block" />
+                // One line while the strike draws (a two-line title would get a strike through the box, not the words).
+                <span className="relative inline-block max-w-full truncate align-top">
+                  {todo.title}
+                  <DoodleStrike />
                 </span>
               ) : todo.title}
             </p>
@@ -1143,9 +1146,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
                 aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
               >
-                {step.is_completed
-                  ? <CheckCircle2 size={14} className="text-primary/75" />
-                  : <Circle size={14} />}
+                <DoodleCheckbox checked={step.is_completed} size={13} variant={step.id.charCodeAt(0) || 0} />
               </button>
               {/* Single-line favicon pill — same density as habit/deadline link chips,
                   so a URL step doesn't balloon past a normal text step. */}
@@ -1177,9 +1178,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
               aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
             >
-              {step.is_completed
-                ? <CheckCircle2 size={14} className="text-primary/75" />
-                : <Circle size={14} />}
+              <DoodleCheckbox checked={step.is_completed} size={13} variant={step.id.charCodeAt(0) || 0} />
             </button>
             {editingStepId === step.id ? (
               <input
@@ -1285,7 +1284,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         })}
         {(showAddStepInput || stepCount === 0) ? (
           <div className="flex items-center gap-2.5 py-1.5">
-            <Circle size={14} className="flex-shrink-0 text-muted-foreground/30" />
+            <DoodleCheckbox checked={false} size={13} className="border-muted-foreground/30" />
             <input
               type="text"
               value={newStepTitle}
@@ -2583,8 +2582,17 @@ export function PlanView({
     }
     return t.time_segment;
   };
+  // Re-render once the last just-ticked task's linger runs out, so it moves to Done.
+  const [, setLingerTick] = useState(0);
+  const lingers = (t: { id: string; is_completed: boolean }) => t.is_completed && lingerLeft(t.id) > 0;
+  useEffect(() => {
+    const left = Math.max(0, ...todos.filter(t => t.is_completed).map(t => lingerLeft(t.id)));
+    if (left <= 0) return;
+    const timer = setTimeout(() => setLingerTick(n => n + 1), left + 20);
+    return () => clearTimeout(timer);
+  }, [todos]);
   const grouped = TIME_SEGMENTS.map(seg => {
-    const segTodos = mainListTodos.filter(t => listSegmentOf(t) === seg.id && !t.is_completed);
+    const segTodos = mainListTodos.filter(t => listSegmentOf(t) === seg.id && (!t.is_completed || lingers(t)));
     segTodos.sort(compareTodoListOrder);
     return { ...seg, todos: segTodos };
   });
@@ -3041,7 +3049,7 @@ export function PlanView({
                   onDragOver={handleDragOver}
                   onDrop={handleFlatDrop(mainListTodos.filter(todo => !todo.is_completed).length)}
                 >
-                  {[...mainListTodos].filter(t => !t.is_completed).sort(compareTodoListOrder).map((todo, todoIdx) => (
+                  {[...mainListTodos].filter(t => !t.is_completed || lingers(t)).sort(compareTodoListOrder).map((todo, todoIdx) => (
                     <div
                       key={todo.id}
                       onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); }}
@@ -3146,10 +3154,10 @@ export function PlanView({
                     {!collapsedSegments.has(seg.id) && (
                       <div>
                         {addingSegment === seg.id && (
-                          // Same shape as a task row (hollow circle + text), so a new
+                          // Same shape as a task row (empty box + text), so a new
                           // task looks like the next item in the list, not a form field.
                           <div className="mb-0.5 flex min-h-[50px] items-center gap-3 rounded-[16px] bg-[hsl(var(--surface-soft))] px-3.5">
-                            <Circle size={18} className="flex-shrink-0 text-muted-foreground/30" aria-hidden />
+                            <DoodleCheckbox checked={false} size={17} className="m-px border-muted-foreground/30" />
                             <input autoFocus value={segmentNewTitle} onChange={e => setSegmentNewTitle(e.target.value)}
                               placeholder={lang === 'zh' ? '新任务' : 'New task'}
                               aria-label={lang === 'zh' ? `添加到${seg.label}` : `Add to ${seg.label}`}
@@ -3318,7 +3326,7 @@ export function PlanView({
               <div className="mt-4 space-y-1">
                 <PlanDrift
                   allTodos={todos}
-                  completedTodos={todos.filter(t => t.is_completed)}
+                  completedTodos={todos.filter(t => t.is_completed && !lingers(t))}
                   allMoments={dateMoments}
                   todayDateStr={todayStr}
                   defaultCollapsed
