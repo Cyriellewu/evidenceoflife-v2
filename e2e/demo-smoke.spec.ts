@@ -106,14 +106,12 @@ test.describe('synthetic demo', () => {
     const phaseHeader = page.getByTestId('recap-phase').first().locator('xpath=..');
     await expect(phaseHeader.getByTestId('doodle-node')).toBeVisible();
     await expect(phaseHeader).not.toContainText(/[☀✦✳★]/u);
-    // The phase label sits just right of the timeline axis — it no longer needs an
-    // opaque backing box to hide the line, so it must not overlap it.
+    // The section label sits flush left, in the page gutter (not indented to the content column).
     const phaseLeft = await page.getByTestId('recap-phase').first().evaluate((element) => element.getBoundingClientRect().left);
-    expect(phaseLeft).toBeGreaterThan(axisX);
-    expect(phaseLeft).toBeLessThan(axisX + 50);
+    expect(phaseLeft).toBeLessThan(axisX);
     expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('15px');
     expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontWeight)).toBe('500');
-    expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('14px');
+    expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('17px');
   });
 
   test('adding a note to a moment types it in place on the card', async ({ page }) => {

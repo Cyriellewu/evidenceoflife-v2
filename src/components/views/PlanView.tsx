@@ -48,7 +48,6 @@ import { useAuth } from '@/hooks/useAuth';
 import { LocationPopover } from '@/components/LocationPopover';
 import { displayPlaceName, isPlaceholderPlaceName } from '@/lib/geoPlaceName';
 import { reversePlace } from '@/lib/geoClient';
-import { detectedPlaceName } from '@/lib/capturePlace';
 import { classifyGeoError, getGeoPosition } from '@/lib/geolocation';
 import { writeCachedGeoCoords } from '@/lib/geoCoords';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
@@ -1854,18 +1853,18 @@ export function PlanView({
         const { lat, lng } = await getGeoPosition({ force: false, allowCache: true });
         if (cancelled) return;
         writeCachedGeoCoords({ lat, lng });
-        let place: Awaited<ReturnType<typeof reversePlace>> | null = null;
         try {
-          place = await reversePlace({ lat, lng, lang });
+          const place = await reversePlace({ lat, lng, lang });
+          if (cancelled) return;
+          // No real name: leave the place empty rather than attach a placeholder.
+          const name = isPlaceholderPlaceName(place.name) ? '' : (place.name || '').trim();
+          if (!name) return;
+          const category = (place.category || 'other') as 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
+          setCaptureLocation((prev) => prev ?? { name, lat: place.lat, lng: place.lng, category });
+          setCaptureLocationAutoFilled(true);
         } catch {
-          place = null;
+          // Reverse lookup failed: leave the place empty.
         }
-        if (cancelled) return;
-        // Real name, else city, else coordinates: never a placeholder, never nothing.
-        const name = detectedPlaceName({ lat, lng }, place);
-        const category = (place?.category || 'other') as 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
-        setCaptureLocation((prev) => prev ?? { name, lat: place?.lat ?? lat, lng: place?.lng ?? lng, category });
-        setCaptureLocationAutoFilled(true);
       } catch (err) {
         if (classifyGeoError(err) === 'permission') {
           try { sessionStorage.setItem('capture-geo-denied', '1'); } catch { /* private mode */ }
@@ -3074,7 +3073,7 @@ export function PlanView({
                         className="flex items-center gap-2 min-w-0"
                       >
                         <seg.Icon size={15} strokeWidth={1.9} className="opacity-80 text-muted-foreground/80" />
-                        <span className="text-subhead font-semibold text-foreground/70">{seg.label}</span>
+                        <span className="text-headline text-foreground/70">{seg.label}</span>
                         {seg.todos.length > 0 && <span className="text-caption tabular-nums text-muted-foreground/55 font-normal">{seg.todos.length}</span>}
                         {collapsedSegments.has(seg.id)
                           ? <ChevronRight size={14} className="text-muted-foreground/55" />

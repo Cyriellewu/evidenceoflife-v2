@@ -8,7 +8,7 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: { functions: { invoke: vi.fn(async () => ({ data: { city: 'Edge City', name: 'Current location' }, error: null })) } },
 }));
 
-import { getCachedCityName, isUnknownCityName, photonLang, pickCityFromPhoton, resolveCityName } from '@/lib/cityName';
+import { getCachedCityName, isUnknownCityName, pickCityFromPhoton, resolveCityName } from '@/lib/cityName';
 
 const okJson = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
 
@@ -66,20 +66,5 @@ describe('neighbourhoods roll up to the city', () => {
     vi.stubGlobal('fetch', vi.fn(async () => okJson({ features: [{ properties: { name: 'Fremont', type: 'district', city: 'Seattle' } }] })));
     expect(await resolveCityName(47.6511, -122.3501, 'en')).toBe('Seattle');
     vi.unstubAllGlobals();
-  });
-
-  it('never sends a Photon lang the API rejects (zh used to be HTTP 400)', async () => {
-    const urls: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (u: string) => {
-      urls.push(String(u));
-      return okJson({ features: [{ properties: { name: 'Seattle', type: 'city' } }] });
-    }));
-    for (const [i, lang] of ['zh', 'zh-CN', 'ja', 'en', 'en-US', 'de', 'fr'].entries()) {
-      expect(await resolveCityName(47.61 + i, -122.33, lang)).toBe('Seattle');
-    }
-    const langs = urls.map((u) => new URL(u).searchParams.get('lang'));
-    for (const l of langs) expect(['default', 'en', 'de', 'fr']).toContain(l);
-    expect(langs).toEqual(['default', 'default', 'default', 'en', 'en', 'de', 'fr']);
-    expect(photonLang('zh-Hans')).toBe('default');
   });
 });

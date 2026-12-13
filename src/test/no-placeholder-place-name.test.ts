@@ -13,7 +13,6 @@ vi.mock('@/integrations/supabase/client', () => ({
 import { reversePlace } from '@/lib/geoClient';
 import { displayPlaceName, isPlaceholderPlaceName, sanitizePlaceName } from '@/lib/geoPlaceName';
 import { autoFillCapturePlace } from '@/lib/capturePlace';
-import { formatCoordinates } from '@/lib/placeGeo';
 import { buildPlaceOptions } from '@/components/PlaceChipPicker';
 
 const here = { lat: 40.74, lng: -74.0 };
@@ -47,7 +46,6 @@ describe('reversePlace never invents a placeholder', () => {
 
   it('returns an empty name when the response has nothing usable (en and zh)', async () => {
     (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(photon({}));
-    invoke.mockResolvedValue({ data: { name: '' }, error: null });
     expect((await reversePlace({ ...here, lang: 'en' })).name).toBe('');
     expect((await reversePlace({ ...here, lang: 'zh' })).name).toBe('');
   });
@@ -96,20 +94,17 @@ describe('isPlaceholderPlaceName / displayPlaceName', () => {
   });
 });
 
-describe('auto-fill always attaches a meaningful name', () => {
-  const coordsName = formatCoordinates(here.lat, here.lng);
-
-  it('falls back to the city, then coordinates, never a placeholder or nothing', () => {
-    expect(autoFillCapturePlace(here, [], { name: '', city: 'Hoboken', ...here })?.name).toBe('Hoboken');
-    expect(autoFillCapturePlace(here, [], { name: '', ...here })?.name).toBe(coordsName);
-    expect(autoFillCapturePlace(here, [], { name: 'Current location', ...here })?.name).toBe(coordsName);
-    expect(autoFillCapturePlace(here, [], { name: '当前位置', ...here })?.name).toBe(coordsName);
-    expect(autoFillCapturePlace(here, [], null)?.name).toBe(coordsName);
+describe('auto-fill does not attach a placeholder', () => {
+  it('attaches nothing when reverse has no real name', () => {
+    expect(autoFillCapturePlace(here, [], { name: '', ...here })).toBeNull();
+    expect(autoFillCapturePlace(here, [], { name: 'Current location', ...here })).toBeNull();
+    expect(autoFillCapturePlace(here, [], { name: '当前位置', ...here })).toBeNull();
+    expect(autoFillCapturePlace(here, [], null)).toBeNull();
   });
 
   it('ignores known places named with a placeholder', () => {
     const known = [{ name: 'Current location', ...here, visits: 9 }];
-    expect(autoFillCapturePlace(here, known, { name: '', ...here })?.name).toBe(coordsName);
+    expect(autoFillCapturePlace(here, known, { name: '', ...here })).toBeNull();
   });
 
   it('still snaps to a real saved place within range', () => {
@@ -119,9 +114,5 @@ describe('auto-fill always attaches a meaningful name', () => {
 
   it('uses a real reverse name', () => {
     expect(autoFillCapturePlace(here, [], { name: 'Hoboken', ...here })?.name).toBe('Hoboken');
-  });
-
-  it('is null only for an unusable position', () => {
-    expect(autoFillCapturePlace({ lat: NaN, lng: 0 }, [], null)).toBeNull();
   });
 });

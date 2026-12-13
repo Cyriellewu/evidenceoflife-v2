@@ -109,25 +109,6 @@ describe('TodayView quick capture', () => {
     await waitFor(() => expect(screen.getByPlaceholderText('What happened?')).toHaveValue(''));
   });
 
-  it('still attaches the detected position when reverse geocoding has no name: city, else coordinates', async () => {
-    const { reversePlace } = await import('@/lib/geoClient');
-    vi.mocked(reversePlace).mockResolvedValueOnce({ name: '', city: 'Hoboken', lat: 40.8, lng: -73.96, category: 'other' });
-    const first = renderToday();
-    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'walk' } });
-    await screen.findByText('Hoboken');
-    first.unmount();
-
-    vi.mocked(reversePlace).mockRejectedValueOnce(new Error('geocoder down'));
-    const { onAddMoment } = renderToday();
-    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'walk' } });
-    await screen.findByText('40.8°N 74.0°W');
-    expect(screen.queryByText(/current location|当前位置/i)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
-    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { location?: { name: string } };
-    expect(payload.location?.name).toBe('40.8°N 74.0°W');
-  });
-
   it('does not send an empty draft', () => {
     const { onAddMoment } = renderToday();
     const send = screen.getByRole('button', { name: 'Send' });
@@ -332,7 +313,8 @@ describe('TodayView delete then undo (real useMoments + undo toast)', () => {
 describe('TodayView empty recap', () => {
   it('points down with the hand-drawn arrow instead of a bouncing chevron', () => {
     renderToday();
-    expect(screen.getByText(/Nothing logged yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing logged yet/)).toBeNull();
+    expect(screen.getByTestId('recap-empty-card')).toBeInTheDocument();
     const arrow = screen.getByTestId('doodle-arrow');
     expect(screen.getByTestId('recap-empty-card')).not.toContainElement(arrow);
     expect(arrow.getAttribute('class')).toContain('doodle-nudge');
@@ -365,13 +347,14 @@ describe('TodayView recap timeline doodles', () => {
     for (const time of ['09:30', '12:00', '13:00']) expect(within(stream).getByText(time)).toBeInTheDocument();
   });
 
-  it('puts the doodle distribution chart last, after the stream and closing line', () => {
+  it('puts the doodle day chart at the top, before the stream', () => {
     renderToday({}, entries);
     const block = screen.getByTestId('recap-distribution');
     expect(within(block).getByTestId('doodle-distribution')).toBeInTheDocument();
-    expect(block.parentElement?.lastElementChild).toBe(block);
+    expect(block).toHaveTextContent('Your day');
+    expect(block).not.toHaveTextContent(/distribution/i);
     const stream = screen.getByTestId('recap-stream');
-    expect(stream.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(stream.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 });
 

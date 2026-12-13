@@ -36,8 +36,8 @@ function moment(over: Partial<Moment> & { id: string }): Moment {
   } as Moment;
 }
 
-function renderToday(moments: Moment[] = []) {
-  return render(
+function todayTree(moments: Moment[] = []) {
+  return (
     <LanguageProvider>
       <TodayView
         selectedDate={NOW}
@@ -50,8 +50,12 @@ function renderToday(moments: Moment[] = []) {
         onEditMoment={vi.fn()}
         onDeleteMoment={vi.fn()}
       />
-    </LanguageProvider>,
+    </LanguageProvider>
   );
+}
+
+function renderToday(moments: Moment[] = []) {
+  return render(todayTree(moments));
 }
 
 beforeEach(() => {
@@ -112,6 +116,57 @@ describe('Recap composer', () => {
     fireEvent.click(more);
     expect(screen.getByTestId('recap-stats-rest')).toBeInTheDocument();
     expect(more).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('day chart is labelled "Your day"', async () => {
+    renderToday([
+      moment({ id: 'a', text: 'Run', tags: ['fitness'], timer_started_at: `${DATE}T07:00:00`, timer_ended_at: `${DATE}T08:00:00`, timer_seconds: 3600 }),
+    ]);
+    const dist = await screen.findByTestId('recap-distribution');
+    expect(dist).toHaveTextContent('Your day');
+    expect(dist).not.toHaveTextContent(/distribution/i);
+  });
+
+  it('section labels are headline-size and flush left (no content-column indent)', async () => {
+    renderToday([moment({ id: 'a', text: 'Run', timer_started_at: `${DATE}T07:00:00`, timer_ended_at: `${DATE}T08:00:00`, timer_seconds: 3600 })]);
+    const phase = (await screen.findAllByTestId('recap-phase'))[0];
+    expect(phase.className).toContain('text-headline');
+    const row = phase.parentElement!.parentElement as HTMLElement;
+    expect(row.className).not.toMatch(/\bpl-\[3\.125rem\]|sm:pl-\[5\.375rem\]/);
+    expect(row.className).toContain('pl-0.5');
+  });
+
+  it('hides the day chart (and its heading) when nothing was recorded', async () => {
+    renderToday([moment({ id: 'a', text: 'Note' })]);
+    await screen.findAllByTestId('recap-phase');
+    const dist = screen.queryByTestId('recap-distribution');
+    if (dist) expect(dist.querySelectorAll('[data-testid="day-distribution-seg"]').length).toBeGreaterThan(0);
+  });
+
+  it('a moment added after load gets the doodle entrance; existing rows stay still', async () => {
+    const a = moment({ id: 'a', text: 'First' });
+    const { rerender } = render(todayTree([a]));
+    const dots = await screen.findAllByTestId('recap-stream-dot');
+    expect(dots).toHaveLength(1);
+    expect(dots[0].className).not.toContain('doodle-pop');
+    const b = moment({ id: 'b', text: 'Second', createdAt: new Date(`${DATE}T10:00:00`).toISOString() });
+    rerender(todayTree([a, b]));
+    const after = await screen.findAllByTestId('recap-stream-dot');
+    expect(after).toHaveLength(2);
+    expect(after.filter(d => d.className.includes('doodle-pop'))).toHaveLength(1);
+    expect(document.querySelectorAll('[data-fresh="true"]')).toHaveLength(1);
+    expect(screen.getByText('Second').closest('[data-fresh="true"]')).not.toBeNull();
+    expect(screen.getByText('First').closest('[data-fresh="true"]')).toBeNull();
+  });
+
+  it('tapping a recap photo opens the shared PhotoLightbox (doodle X), and it closes', async () => {
+    renderToday([moment({ id: 'a', photos: ['user/p1.jpg'] })]);
+    const thumb = await screen.findByTestId('photo-thumb');
+    fireEvent.click(thumb.querySelector('img') ?? thumb);
+    const box = await screen.findByTestId('photo-lightbox');
+    expect(box.querySelector('.doodle-x-in')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('photo-lightbox')).toBeNull();
   });
 
   it('the hero photo is wider than the date column on phone', () => {

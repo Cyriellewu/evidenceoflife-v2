@@ -85,7 +85,7 @@ import {
 } from './planTimeline/planTimelineLayout';
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME } from './planTimeline/planTimelineConstants';
-import { DoodleBlockOutline, DoodleNode, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleBlockOutline, DoodleNode, DoodleStrikeText, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
 
 interface PlanTimelineViewProps {
   todos: Todo[];
@@ -2568,7 +2568,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         fontStyle: !block.title?.trim() ? 'italic' : undefined,
                       }}
                     >
-                      {hideTitleTooNarrow ? '' : displayBlockTitle(block.title)}
+                      {hideTitleTooNarrow ? '' : <DoodleStrikeText done={!!block.isCompleted && isTodo} variant={block.id.charCodeAt(0) || 0}>{displayBlockTitle(block.title)}</DoodleStrikeText>}
                     </span>
                     {!hideElapsedWhileTiming && !narrowLayout && blockWidthPx >= 280 && compactDurationLabel.length <= 10 && (
                       <span
@@ -2628,7 +2628,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         fontStyle: !block.title?.trim() ? 'italic' : undefined,
                       }}
                       >
-                        {hideTitleTooNarrow ? '' : displayBlockTitle(block.title)}
+                        {hideTitleTooNarrow ? '' : <DoodleStrikeText done={!!block.isCompleted && isTodo} variant={block.id.charCodeAt(0) || 0}>{displayBlockTitle(block.title)}</DoodleStrikeText>}
                       </span>
                     </div>
                     {editingTimeBlockId === block.id && (

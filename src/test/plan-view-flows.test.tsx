@@ -203,12 +203,12 @@ describe('PlanView tasks', () => {
 });
 
 describe('PlanView type and carried-over marker', () => {
-  it('segment headings use the next type step up (subhead, not footnote)', async () => {
+  it('segment headings use the headline step (not subhead or footnote)', async () => {
     renderPlan();
     await screen.findByText('Draft project notes');
     const heading = screen.getByText('Morning');
-    expect(heading).toHaveClass('text-subhead', 'font-semibold');
-    expect(heading).not.toHaveClass('text-footnote');
+    expect(heading).toHaveClass('text-headline');
+    expect(heading).not.toHaveClass('text-footnote', 'text-subhead');
   });
 
   it('a carried-over task shows its day inline next to the title, bold and not italic, not on its own line', async () => {

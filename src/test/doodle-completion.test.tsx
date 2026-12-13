@@ -108,15 +108,12 @@ describe('Plan timeline blocks on completion', () => {
     );
   });
 
-  it('a completed block on the timeline is a record, never crossed out', () => {
+  it('an open block has no strike; completing it draws the doodle strike over the title', () => {
     const { rerender } = render(view([todo()]));
     expect(screen.queryByTestId('doodle-strike')).toBeNull();
     rerender(view([todo({ is_completed: true, progress: 100, timer_started_at: `${DATE}T09:00:00`, timer_ended_at: `${DATE}T10:00:00`, timer_seconds: 3600 })]));
     const title = screen.getByText('Write report').closest('[data-block-title="true"]') as HTMLElement;
-    expect(title).toBeTruthy();
-    expect(within(title).queryByTestId('doodle-strike')).toBeNull();
-    expect(within(title).queryByTestId('doodle-strike-text')).toBeNull();
-    expect(title.className).not.toMatch(/line-through/);
+    expect(within(title).getByTestId('doodle-strike')).toHaveClass('doodle-wipe', 'doodle-strike-in');
   });
 
   it('no block shows a text check glyph', () => {

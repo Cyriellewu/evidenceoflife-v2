@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  mapAssistantItem, planLogDone, localTimeToISO, clampDoneMinutes,
+  mapAssistantItem, parseDemoInput, planLogDone, localTimeToISO, clampDoneMinutes,
   type SmartInputResult,
 } from '@/lib/assistantActions';
 
@@ -82,5 +82,22 @@ describe('planLogDone port', () => {
   it('rejects too far back and zero length', () => {
     expect(planLogDone({ startedAtMs: now - 31 * 86_400_000, durationMinutes: 30, nowMs: now })).toEqual({ ok: false, error: 'too_far_back' });
     expect(planLogDone({ startedAtMs: now - 1000, nowMs: now })).toEqual({ ok: false, error: 'need_end_or_duration' });
+  });
+});
+
+describe('parseDemoInput', () => {
+  it('splits the zh example into done, scheduled and todo', () => {
+    const items = parseDemoInput('刚写了两小时报告，明天下午3点开会，买鱼油', { selectedDate: today });
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatchObject({ type: 'recap', title: '写报告', duration_minutes: 120 });
+    expect(items[1]).toMatchObject({ type: 'due', title: '开会', start_time: '15:00', due_date: '2026-12-13T15:00' });
+    expect(items[2]).toMatchObject({ type: 'plan', title: '买鱼油', time_segment: 'anytime' });
+  });
+
+  it('handles the english equivalents', () => {
+    const items = parseDemoInput('just wrote the report for 2 hours; tomorrow 3pm meeting; buy fish oil', { selectedDate: today });
+    expect(items[0]).toMatchObject({ type: 'recap', duration_minutes: 120 });
+    expect(items[1]).toMatchObject({ type: 'due', start_time: '15:00', due_date: '2026-12-13T15:00', title: 'meeting' });
+    expect(items[2]).toMatchObject({ type: 'plan', title: 'buy fish oil' });
   });
 });

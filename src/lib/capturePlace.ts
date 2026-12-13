@@ -7,7 +7,6 @@
  * the visit lands on the same pin. Otherwise fall back to the reverse result.
  */
 import { isPlaceholderPlaceName } from '@/lib/geoPlaceName';
-import { formatCoordinates } from '@/lib/placeGeo';
 
 export type CapturePlaceCategory = 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
 export interface CapturePlace { name: string; lat: number; lng: number; category: CapturePlaceCategory }
@@ -72,36 +71,19 @@ export function capturePlaceOptions(
 }
 
 /**
- * Name for a detected position: the reverse result's real name, else its city,
- * else formatted coordinates. Never a placeholder, never empty.
- */
-export function detectedPlaceName(
-  here: { lat: number; lng: number },
-  reverse?: { name?: string | null; city?: string | null } | null,
-): string {
-  const real = (v?: string | null) => (v && !isPlaceholderPlaceName(v) ? v.trim() : '');
-  return real(reverse?.name) || real(reverse?.city) || formatCoordinates(here.lat, here.lng);
-}
-
-/**
- * Place to auto-attach to a new capture. A saved place within range wins;
- * otherwise the detected position, named from reverse geocoding (POI / street,
- * else neighbourhood / city) or, while that is unavailable, formatted
- * coordinates. Known places with placeholder names are ignored. Null only when
- * `here` is not a usable position.
+ * Place to auto-attach to a new capture, or null. A reverse result with no
+ * real name (empty or a legacy placeholder) is never attached; a known place
+ * within range still can be. Known places with placeholder names are ignored.
  */
 export function autoFillCapturePlace(
   here: { lat: number; lng: number },
   known: KnownPlace[],
-  reverse: { name?: string | null; city?: string | null; lat: number; lng: number; category?: string } | null,
+  reverse: { name?: string | null; lat: number; lng: number; category?: string } | null,
 ): CapturePlace | null {
-  if (!Number.isFinite(here.lat) || !Number.isFinite(here.lng)) return null;
-  const rev: CapturePlace = {
-    name: detectedPlaceName(here, reverse),
-    lat: reverse && Number.isFinite(reverse.lat) ? reverse.lat : here.lat,
-    lng: reverse && Number.isFinite(reverse.lng) ? reverse.lng : here.lng,
-    category: asCategory(reverse?.category),
-  };
+  const realName = reverse && !isPlaceholderPlaceName(reverse.name) ? (reverse.name ?? '').trim() : '';
+  const rev: CapturePlace | null = reverse && realName
+    ? { name: realName, lat: reverse.lat, lng: reverse.lng, category: asCategory(reverse.category) }
+    : null;
   const real = known.filter(p => !isPlaceholderPlaceName(p.name) && p.name.trim());
   return capturePlaceOptions(here, real, rev).chosen;
 }

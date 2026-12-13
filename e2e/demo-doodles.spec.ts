@@ -23,7 +23,7 @@ test.describe('demo doodles', () => {
     expect(box?.height ?? 0).toBeGreaterThan(100);
   });
 
-  test('the distribution chart is hand-drawn and sits below the recap stream', async ({ page }) => {
+  test('the distribution chart is hand-drawn and sits above the recap stream', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
@@ -36,7 +36,7 @@ test.describe('demo doodles', () => {
     expect(await block.getByTestId('day-distribution-seg').count()).toBeGreaterThan(0);
     const streamBox = await stream.boundingBox();
     const blockBox = await block.boundingBox();
-    expect(blockBox!.y).toBeGreaterThan(streamBox!.y + streamBox!.height - 1);
+    expect(blockBox!.y + blockBox!.height).toBeLessThan(streamBox!.y + 1);
   });
   test('completing a task draws the tick, then the strike, then files it in an open Done group', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

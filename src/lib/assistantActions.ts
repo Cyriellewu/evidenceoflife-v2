@@ -1,10 +1,10 @@
-import { format } from 'date-fns';
+import { addDays, format, parseISO } from 'date-fns';
 import type { AddTodoOptions } from '@/hooks/useTodos';
 
 /**
  * Pure helpers for the in-app assistant (VoiceInputSheet): turn what the
- * `smart-input` edge function (or the local voicePlan parser) returns into the
- * args the existing hooks take.
+ * `smart-input` edge function returns into the args the existing hooks take,
+ * and a canned offline parser for demo mode (no network).
  *
  * The done-block validation is a port of `planLogDone` in
  * supabase/functions/eol-mcp/logic.ts so the app and the MCP connector agree.
@@ -186,4 +186,105 @@ export function mapAssistantItem(r: SmartInputResult, ctx: MapContext): Assistan
       plan_ended_at: new Date(endMs).toISOString(),
     },
   };
+}
+
+// ---------------------------------------------------------------- demo stub
+
+const ZH_NUM: Record<string, number> = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 半: 0.5 };
+
+function parseNum(s: string): number {
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+  if (s.length === 2 && s[0] === '十') return 10 + (ZH_NUM[s[1]] ?? 0);
+  return ZH_NUM[s] ?? NaN;
+}
+
+const NUM = '(\\d+(?:\\.\\d+)?|[一二两三四五六七八九十半])';
+const ZH_DONE_PREFIX = /^(刚刚|刚才|刚)/;
+const EN_DONE_PREFIX = /^(i\s+)?just\s+/i;
+const ZH_HOURS = new RegExp(`${NUM}\\s*个?\\s*小时`);
+const EN_HOURS = /(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i;
+const ZH_MINS = new RegExp(`${NUM}\\s*分钟`);
+const EN_MINS = /(\d+)\s*(?:minutes?|mins?)\b/i;
+const ZH_CLOCK = /(上午|早上|下午|晚上|中午)?\s*(\d{1,2})\s*[点:：时](?:\s*(\d{1,2})\s*分?)?/;
+const EN_CLOCK = /(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i;
+
+function demoDuration(s: string): { minutes: number; match: string } | null {
+  let m = ZH_HOURS.exec(s);
+  if (m) return { minutes: parseNum(m[1]) * 60, match: m[0] };
+  m = EN_HOURS.exec(s);
+  if (m) return { minutes: Number(m[1]) * 60, match: m[0] };
+  m = ZH_MINS.exec(s);
+  if (m) return { minutes: parseNum(m[1]), match: m[0] };
+  m = EN_MINS.exec(s);
+  if (m) return { minutes: Number(m[1]), match: m[0] };
+  return null;
+}
+
+function pad(n: number) { return String(n).padStart(2, '0'); }
+
+function demoClock(s: string): { hhmm: string; match: string } | null {
+  let m = EN_CLOCK.exec(s);
+  if (m) {
+    let h = Number(m[1]) % 12;
+    if (m[3].toLowerCase() === 'pm') h += 12;
+    return { hhmm: `${pad(h)}:${m[2] ?? '00'}`, match: m[0] };
+  }
+  m = ZH_CLOCK.exec(s);
+  if (m) {
+    let h = Number(m[2]);
+    if ((m[1] === '下午' || m[1] === '晚上') && h < 12) h += 12;
+    if (h > 23) return null;
+    return { hhmm: `${pad(h)}:${pad(Number(m[3] ?? 0))}`, match: m[0] };
+  }
+  return null;
+}
+
+function tidy(s: string): string {
+  return s.replace(/\s+/g, ' ').replace(/^[\s,，。.、的在]+|[\s,，。.、]+$/g, '').trim();
+}
+
+/**
+ * Canned offline parser for demo mode. Splits on , ， ; ； 。 and recognises:
+ * "刚…X小时 / just … X hours" as done, "明天下午3点 / tomorrow 3pm" as a due item
+ * with a time, "今天… / today …" with a time as a scheduled plan block, and
+ * everything else as a plain todo. Not a language model: a stand-in so the
+ * public demo needs no backend.
+ */
+export function parseDemoInput(input: string, opts: { selectedDate: string }): SmartInputResult[] {
+  const parts = input.split(/[，,;；。]/).map(p => p.trim()).filter(Boolean);
+  const out: SmartInputResult[] = [];
+  for (const raw of parts) {
+    const isDone = ZH_DONE_PREFIX.test(raw) || EN_DONE_PREFIX.test(raw);
+    const dur = demoDuration(raw);
+    if (isDone && dur && dur.minutes > 0) {
+      const title = tidy(
+        raw.replace(ZH_DONE_PREFIX, '').replace(EN_DONE_PREFIX, '').replace(/\bfor\s+/i, '').replace(dur.match, '').replace('了', ''),
+      );
+      out.push({ type: 'recap', title: title || raw, original_text: raw, tags: [], duration_minutes: dur.minutes });
+      continue;
+    }
+    const tomorrow = /明天|tomorrow/i.test(raw);
+    const today = /今天|today/i.test(raw);
+    const clock = tomorrow || today ? demoClock(raw) : null;
+    if (clock) {
+      const title = tidy(raw.replace(/明天|今天|tomorrow|today/gi, '').replace(clock.match, '').replace(/\bat\b/i, ''));
+      const hour = Number(clock.hhmm.slice(0, 2));
+      const base: SmartInputResult = {
+        type: tomorrow ? 'due' : 'plan',
+        title: title || raw,
+        original_text: raw,
+        tags: [],
+        start_time: clock.hhmm,
+        time_segment: segmentForHour(hour),
+      };
+      if (tomorrow) {
+        const day = format(addDays(parseISO(opts.selectedDate), 1), 'yyyy-MM-dd');
+        base.due_date = `${day}T${clock.hhmm}`;
+      }
+      out.push(base);
+      continue;
+    }
+    out.push({ type: 'plan', title: raw, original_text: raw, tags: [], time_segment: 'anytime' });
+  }
+  return out;
 }
