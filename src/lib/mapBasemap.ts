@@ -90,8 +90,10 @@ export function webglAvailable(): boolean {
 }
 
 /** Vector basemap first; raster fallback if it cannot load. */
-export function addBasemap(map: L.Map) {
-  if (typeof document === 'undefined' || !webglAvailable()) {
+export function addBasemap(map: L.Map, opts: { raster?: boolean } = {}) {
+  // Small, frequently re-opened maps (Day route) pass `raster: true`: a second
+  // WebGL vector map per open is what froze slow phones and GPU-less browsers.
+  if (opts.raster || typeof document === 'undefined' || !webglAvailable()) {
     addResilientTiles(map);
     return;
   }

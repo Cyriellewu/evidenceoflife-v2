@@ -10,7 +10,9 @@ async function openDemo(page: Page) {
 
 async function openMap(page: Page, mobile: boolean) {
   if (mobile) {
-    await page.getByRole('button', { name: 'Open menu' }).click();
+    // Visually hidden on phones (edge swipe opens the drawer); still keyboard-reachable.
+    await page.getByRole('button', { name: 'Open menu' }).focus();
+    await page.keyboard.press('Enter');
     await page.getByRole('dialog').getByRole('button', { name: /^Map/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   } else {

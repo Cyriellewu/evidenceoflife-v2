@@ -9,7 +9,8 @@ vi.mock('@maplibre/maplibre-gl-leaflet', () => ({
 }));
 vi.mock('maplibre-gl/dist/maplibre-gl.css', () => ({}));
 vi.mock('maplibre-gl', () => ({ default: {} }));
-vi.mock('leaflet', () => ({ default: { tileLayer: () => ({ on: () => {}, addTo: () => {} }) } }));
+const raster = vi.hoisted(() => ({ added: 0 }));
+vi.mock('leaflet', () => ({ default: { tileLayer: () => ({ on: () => {}, addTo: () => { raster.added += 1; } }) } }));
 
 import { addBasemap } from '@/lib/mapBasemap';
 
@@ -27,6 +28,7 @@ function fakeMap() {
 
 beforeEach(() => {
   maplibre.added = 0;
+  raster.added = 0;
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((type: string) => {
     if (type !== 'webgl2' && type !== 'webgl') return null;
     probe.contexts += 1;
@@ -52,5 +54,12 @@ describe('addBasemap WebGL probe', () => {
     map.fire('unload');
     await new Promise(r => setTimeout(r, 50));
     expect(maplibre.added).toBe(0);
+  });
+
+  it('raster maps (Day route) never create a WebGL vector layer', async () => {
+    for (let i = 0; i < 6; i++) addBasemap(fakeMap() as never, { raster: true });
+    await new Promise(r => setTimeout(r, 50));
+    expect(maplibre.added).toBe(0);
+    expect(raster.added).toBe(6);
   });
 });

@@ -164,15 +164,21 @@ function useRouteMap(
       boxZoom: interactive,
       keyboard: interactive,
     }).setView([20, 0], 2);
-    addBasemap(map);
+    addBasemap(map, { raster: true });
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
     // Leaflet caches its container size. If the map mounted while hidden or
     // mid-layout (sheet animating in, pane collapsed), tiles stay grey and the
     // view never follows a day change; re-measure whenever the box resizes.
     const el = mapEl.current;
+    // Only react to a real size change, so a refit can never feed back into
+    // another resize callback.
+    let lastSize = '';
     const ro = typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(() => {
+          const size = `${el.clientWidth}x${el.clientHeight}`;
+          if (size === lastSize) return;
+          lastSize = size;
           map.invalidateSize({ animate: false });
           if (fitRef.current) map.fitBounds(fitRef.current, { padding: [28, 28], maxZoom: 16, animate: false });
         })
