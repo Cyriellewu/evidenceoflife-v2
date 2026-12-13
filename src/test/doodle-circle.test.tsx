@@ -50,6 +50,13 @@ describe('DoodleCircle', () => {
     render(<DoodleUnderline />);
     expect(screen.getByTestId('doodle-underline').querySelector('path')!.getAttribute('stroke')).toBe('hsl(var(--primary))');
   });
+
+  it('stays pinned to its parent box: inset-x-0 and w-full, even if a caller passes w-auto', () => {
+    render(<DoodleUnderline className="w-auto" />);
+    const el = screen.getByTestId('doodle-underline');
+    expect(el).toHaveClass('absolute', 'inset-x-0', 'w-full', 'max-w-full');
+    expect(el).not.toHaveClass('w-auto');
+  });
 });
 
 const PRIMITIVES = [

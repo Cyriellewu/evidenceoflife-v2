@@ -69,49 +69,62 @@ describe('CalendarView: one place to switch views', () => {
     expect(selectedTab()).toBe('Month');
   });
 
-  it('the switcher changes the view and moves the thumb', () => {
+  it('the switcher changes the view', () => {
     render(<CalendarView {...baseProps} />);
-    const thumb = screen.getByTestId('view-switcher-thumb');
-    expect(thumb.style.transform).toBe('translateX(200%)');
-
     fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
     expect(selectedTab()).toBe('Week');
     expect(screen.getByTestId('week-view')).toBeInTheDocument();
-    expect(thumb.style.transform).toBe('translateX(100%)');
-
     fireEvent.click(screen.getByRole('tab', { name: 'Day' }));
     expect(selectedTab()).toBe('Day');
     expect(screen.getByTestId('day-view')).toBeInTheDocument();
-    expect(thumb.style.transform).toBe('translateX(0%)');
   });
 
-  it('the track is the shared glass pill and the thumb slides with a transition reduced motion turns off', () => {
+  it('the switcher is the shared SlidingSegmented glass pill, with the default-view pin beside it', () => {
     render(<CalendarView {...baseProps} />);
-    expect(screen.getByTestId('calendar-view-switcher')).toHaveClass('glass-thin');
-    const thumb = screen.getByTestId('view-switcher-thumb');
-    expect(thumb).toHaveClass('bg-foreground/10', 'transition-transform', 'motion-reduce:transition-none');
+    const wrap = screen.getByTestId('calendar-view-switcher');
+    const seg = within(wrap).getByTestId('sliding-segmented');
+    expect(seg).toHaveClass('glass-thin');
+    expect(within(seg).getAllByRole('tab')).toHaveLength(4);
+    expect(within(seg).getByTestId('sliding-thumb')).toBeInTheDocument();
+    expect(within(wrap).getByTestId('default-view-pin')).toBeInTheDocument();
   });
 
-  it('swiping sideways on the Month and Year body steps views; Day and Week keep their own mode', () => {
+  it('swiping sideways on Month and Year pages through time and never changes the view', () => {
     render(<CalendarView {...baseProps} />);
     const body = screen.getByTestId('calendar-body');
+    expect(heading()).toBe('April 2026');
     swipe(body, [300, 400], [80, 405]);
-    expect(selectedTab()).toBe('Year');
+    expect(heading()).toBe('May 2026');
     swipe(body, [80, 400], [320, 402]);
+    swipe(body, [80, 400], [320, 402]);
+    expect(heading()).toBe('March 2026');
     expect(selectedTab()).toBe('Month');
+    fireEvent.click(screen.getByRole('tab', { name: 'Year' }));
+    expect(heading()).toBe('2026');
+    swipe(body, [300, 400], [80, 405]);
+    expect(heading()).toBe('2027');
     swipe(body, [80, 400], [320, 402]);
-    expect(selectedTab()).toBe('Week');
-    swipe(body, [80, 400], [320, 402]); // in Week this pages the week, not the view
-    expect(selectedTab()).toBe('Week');
+    swipe(body, [80, 400], [320, 402]);
+    expect(heading()).toBe('2025');
+    expect(selectedTab()).toBe('Year');
   });
 
-  it('swiping the switcher itself steps views, and ignores touches that start at the drawer edge', () => {
+  it('Month: a small move or a vertical-dominant drag on the body does nothing sideways', () => {
     render(<CalendarView {...baseProps} />);
-    const tablist = screen.getByTestId('calendar-view-switcher');
-    swipe(tablist, [200, 20], [40, 20]);
-    expect(selectedTab()).toBe('Year');
-    swipe(tablist, [10, 20], [200, 20]);
-    expect(selectedTab()).toBe('Year');
+    const body = screen.getByTestId('calendar-body');
+    swipe(body, [200, 400], [190, 402]);
+    swipe(body, [200, 300], [260, 420]);
+    expect(heading()).toBe('April 2026');
+  });
+
+  it('Month sideways swipe slides horizontally; the swipe surfaces only claim pan-y / their own gestures', () => {
+    render(<CalendarView {...baseProps} />);
+    const body = screen.getByTestId('calendar-body');
+    expect(body).toHaveClass('touch-pan-y');
+    swipe(body, [300, 400], [80, 405]);
+    expect(screen.getByTestId('month-grid').querySelector('[data-cal-slide="month-left"]')).not.toBeNull();
+    swipe(body, [80, 400], [320, 402]);
+    expect(screen.getByTestId('month-grid').querySelector('[data-cal-slide="month-right"]')).not.toBeNull();
   });
 
   it('a vertical scroll over the body does not change the view', () => {

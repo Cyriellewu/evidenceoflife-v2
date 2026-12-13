@@ -41,13 +41,13 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { momentTitle } from '@/components/views/today/todayHelpers';
-import { DoodleBlob, DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleBlob, DoodleCircle, DoodleHatch, DoodleUnderline } from '@/components/DoodleCircle';
 import { EventDetailPopup, type CalendarEvent } from '@/components/Calendar/EventDetailPopup';
 import { useHeaderHideOnScroll } from '@/components/Calendar/useHeaderHideOnScroll';
 import { dayBlobStyle } from '@/components/Calendar/dayBlob';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSwipeGesture } from '@/hooks/useSwipeGesture';
-import { stepMonth, stepViewMode, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
+import { stepMonth, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
 
 type DayEventChip = {
   id: string;
@@ -110,7 +110,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
   /** Which way the content should slide in after the last change (cleared by the next render of the same view). */
-  const [slide, setSlide] = useState<'month-next' | 'month-prev' | 'view-next' | 'view-prev' | undefined>();
+  const [slide, setSlide] = useState<'month-next' | 'month-prev' | 'month-left' | 'month-right' | 'view-next' | 'view-prev' | undefined>();
   /** Day/Week paging: which way the last swipe went and which page it landed on. */
   const [pageSlide, setPageSlide] = useState<{ key: string; dir: 'left' | 'right' } | undefined>();
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -394,9 +394,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     setViewMode(next);
   }, [viewMode]);
 
-  const goMonth = useCallback((dir: 'up' | 'down') => {
-    setSlide(dir === 'up' ? 'month-next' : 'month-prev');
+  // `up`/`down` slide vertically (month grid swipe); `sideways` slides horizontally.
+  const goMonth = useCallback((dir: 'up' | 'down', sideways = false) => {
+    setSlide(sideways ? (dir === 'up' ? 'month-left' : 'month-right') : (dir === 'up' ? 'month-next' : 'month-prev'));
     setCurrentDate(prev => stepMonth(prev, dir));
+  }, []);
+  const goYear = useCallback((step: 1 | -1) => {
+    setSlide(step === 1 ? 'view-next' : 'view-prev');
+    setCurrentDate(prev => new Date(getYear(prev) + step, 0, 1));
   }, []);
 
   // Day / Week paging: `left` = forward in time (new page enters from the right).
@@ -410,16 +415,16 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const pageSlideAttr = (mode: ViewMode) =>
     pageSlide && pageSlide.key === pageKey(mode, currentDate) ? pageSlide.dir : undefined;
 
-  // Sideways swipe anywhere on the calendar steps Day / Week / Month / Year.
+  // Sideways swipe anywhere on the calendar pages through time in every view:
+  // a day, a week, a month or a year (left = forward). Views change via the switcher.
   useSwipeGesture(bodyRef, {
     axis: 'x',
     follow: true,
     onSwipe: (dir) => {
-      // Day and Week page through time; only Month and Year swipe between views
-      // (the switcher itself, and its own swipe, change the view from Day/Week).
-      if (viewMode === 'day' || viewMode === 'week') { pageTime(dir === 'left' ? 'left' : 'right'); return; }
-      const next = stepViewMode(viewMode, dir);
-      if (next !== viewMode) changeViewMode(next);
+      if (dir !== 'left' && dir !== 'right') return;
+      if (viewMode === 'day' || viewMode === 'week') pageTime(dir);
+      else if (viewMode === 'month') goMonth(dir === 'left' ? 'up' : 'down', true);
+      else goYear(dir === 'left' ? 1 : -1);
     },
   });
   // Vertical swipe on the month grid changes the month, like Apple Calendar.
@@ -504,7 +509,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               )}>
                   {getHeaderTitle()}
                 </h1>
-                {viewMode === 'month' && <DoodleUnderline variant={currentDate.getMonth()} animate={false} strokeWidth={1.6} className="inset-x-0 w-auto" />}
+                {viewMode === 'month' && <DoodleUnderline variant={currentDate.getMonth()} animate={false} strokeWidth={1.6} />}
               </span>
               {/* Quiet chevrons for Month/Year. Day and Week page by swiping, so on
                   phones they have none; desktop keeps them for mouse and keyboard. */}
@@ -707,7 +712,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
 
       {/* View content. One sideways swipe handler for the whole body; the keyed
           child replays the slide-in whenever the view changes. */}
-      <div ref={bodyRef} data-testid="calendar-body" className="flex min-h-0 flex-1 flex-col overflow-x-clip">
+      <div ref={bodyRef} data-testid="calendar-body" className="flex min-h-0 flex-1 touch-pan-y flex-col overflow-x-clip">
       <div
         key={viewMode}
         data-cal-slide={slide?.startsWith('view') ? slide : undefined}
@@ -761,7 +766,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         // Calendar), instead of both stretched edge to edge on a 1900px window.
         <div className="flex min-h-0 flex-1 flex-col pb-[max(5.5rem,calc(4.25rem+env(safe-area-inset-bottom)))] lg:mx-auto lg:w-full lg:max-w-[1480px] lg:flex-row lg:items-stretch lg:gap-8 lg:px-8 lg:pb-6 lg:pt-2">
           {/* Compact month grid — Apple-style: dates + dots always fit on screen */}
-          <div ref={monthGridRef} data-testid="month-grid" className="shrink-0 touch-pan-x px-2 sm:px-3 lg:min-w-0 lg:flex-1 lg:px-0">
+          <div ref={monthGridRef} data-testid="month-grid" className="shrink-0 touch-none px-2 sm:px-3 lg:min-w-0 lg:flex-1 lg:px-0">
             <div
               key={format(currentDate, 'yyyy-MM')}
               data-cal-slide={slide?.startsWith('month') ? slide : undefined}
@@ -801,16 +806,18 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                       setViewMode('day');
                     }}
                     disabled={!isCurrentMonth}
+                    data-level={blob.level}
                     className={cn(
                       'flex min-h-[3.15rem] flex-col items-center gap-1 py-1 transition-colors sm:min-h-[3.5rem] lg:justify-start lg:border-t lg:border-border/35 lg:pt-2',
                       !isCurrentMonth && 'pointer-events-none opacity-0',
                       isFocused && !dayIsToday && 'bg-secondary/45',
                     )}
                   >
-                    {/* A felt-pen blob per day: fuller the more was logged, in the
-                        day's main activity colour; empty days get a faint dashed ring. */}
+                    {/* Pencil hatching per day: denser the more was logged, in the day's
+                        main activity colour (same colour logic as Year); empty days get a
+                        faint dashed ring. The number sits below. */}
                     <span className="relative flex h-7 w-7 items-center justify-center">
-                      <DoodleBlob variant={day.getDate()} level={blob.level} color={blob.color} />
+                      <DoodleHatch variant={day.getDate()} level={blob.level} color={blob.color} />
                       {dayIsToday && isCurrentMonth && <DoodleCircle variant={day.getDate()} />}
                     </span>
                     <span
@@ -819,11 +826,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                         dayIsToday && 'font-semibold text-foreground',
                         !dayIsToday && isFocused && 'font-semibold text-foreground',
                         !dayIsToday && !isFocused && 'text-foreground/85',
-                        !dayIsToday && day.getDay() === 0 && isCurrentMonth && 'text-destructive/80',
+                        !dayIsToday && day.getDay() === 0 && isCurrentMonth && 'text-destructive/70',
                       )}
                     >
                       {format(day, 'd')}
-                      {!dayIsToday && isFocused && <DoodleUnderline variant={day.getDate()} className="inset-x-0 w-auto" />}
+                      {!dayIsToday && isFocused && <DoodleUnderline variant={day.getDate()} />}
                     </span>
                   </button>
                 );
@@ -878,7 +885,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
       {viewMode === 'year' && (
         <>
           {/* Year grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-7 px-5 overflow-y-auto flex-1 pb-24 pt-2">            {months.map(month => (
+          <div
+            key={currentYear}
+            data-cal-slide={slide?.startsWith('view') ? slide : undefined}
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-7 px-5 overflow-y-auto flex-1 pb-24 pt-2"
+          >            {months.map(month => (
               <YearMiniMonth
                 key={format(month, 'yyyy-MM')}
                 month={month}
@@ -965,7 +976,7 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
       >
         <span className="relative inline-block pb-1">
           {format(month, 'MMMM')}
-          <DoodleUnderline variant={month.getMonth()} animate={false} strokeWidth={1.6} className="inset-x-0 w-auto" />
+          <DoodleUnderline variant={month.getMonth()} animate={false} strokeWidth={1.6} />
         </span>
       </button>
 

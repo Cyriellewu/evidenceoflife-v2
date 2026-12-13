@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 
 // Hand-drawn feel: a few slightly different marker loops so neighbouring uses
@@ -137,7 +137,8 @@ export function DoodleUnderline({ variant = 0, animate = true, className, stroke
       viewBox="0 0 50 8"
       fill="none"
       preserveAspectRatio="none"
-      className={cn('pointer-events-none absolute inset-x-0 -bottom-1 h-1.5 w-full overflow-visible', animate && 'doodle-wipe', className)}
+      // inset-x-0 + w-full last: an svg with `w-auto` falls back to its 300px intrinsic width and drifts off its date.
+      className={cn('pointer-events-none absolute -bottom-1 h-1.5 overflow-visible', animate && 'doodle-wipe', className, 'inset-x-0 w-full max-w-full')}
     >
       <DoodlePath d={pick(UNDERLINE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} opacity={0.8} stretch />
     </svg>
@@ -460,6 +461,51 @@ export function DoodleBlob({ variant = 0, level = 1, color = PRIMARY, className 
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
         />
+      )}
+    </svg>
+  );
+}
+
+/** Gap between hatch lines (viewBox units) and ink opacity for levels 1..4: denser and darker as more is logged. */
+export const HATCH_SPACING = [5, 4.2, 3.5, 2.9] as const;
+export const HATCH_OPACITY = [0.55, 0.7, 0.85, 1] as const;
+
+/**
+ * A day shaded in with pencil hatching: thin parallel diagonal strokes (an SVG
+ * pattern) inside a wobbly circle with a thin outline, all in `color`. Level 0
+ * is the faint dashed empty ring. Same box rules as DoodleBlob; decorative.
+ */
+export function DoodleHatch({ variant = 0, level = 1, color = PRIMARY, className }: DoodleBlobProps) {
+  const d = pick(BLOB_PATHS, variant);
+  const patternId = `hatch-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  return (
+    <svg
+      aria-hidden
+      data-testid="doodle-hatch"
+      data-level={level}
+      viewBox="0 0 40 40"
+      className={cn('pointer-events-none absolute inset-0 h-full w-full overflow-visible', className)}
+    >
+      {level === 0 ? (
+        <path
+          d={d}
+          fill="none"
+          stroke="hsl(var(--muted-foreground))"
+          strokeOpacity={0.35}
+          strokeWidth={1.2}
+          strokeDasharray="2.5 3"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      ) : (
+        <>
+          <defs>
+            <pattern id={patternId} data-testid="hatch-pattern" patternUnits="userSpaceOnUse" width={HATCH_SPACING[level - 1]} height={HATCH_SPACING[level - 1]} patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2={HATCH_SPACING[level - 1]} stroke={color} strokeWidth={1.25} strokeOpacity={HATCH_OPACITY[level - 1]} />
+            </pattern>
+          </defs>
+          <path d={d} fill={`url(#${patternId})`} stroke={color} strokeOpacity={0.7} strokeWidth={1.1} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </>
       )}
     </svg>
   );

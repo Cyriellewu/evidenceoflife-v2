@@ -1201,6 +1201,8 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-cal-slide="month-next"] { animation: cal-in-from-below 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
   [data-cal-slide="month-prev"] { animation: cal-in-from-above 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="month-left"] { animation: cal-in-from-right 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="month-right"] { animation: cal-in-from-left 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
   [data-cal-slide="view-next"] { animation: cal-in-from-right 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
   [data-cal-slide="view-prev"] { animation: cal-in-from-left 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
   .doodle-draw { animation: doodle-draw 650ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
