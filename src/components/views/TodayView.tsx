@@ -81,6 +81,8 @@ import { PlanDrift } from '@/components/today/PlanDrift';
 import { StorageImage } from "@/components/StorageImage";
 import { InlineMomentEdit } from "@/components/views/today/InlineMomentEdit";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
+import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
+import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
 
 type TimeBreakdownRange = 'today' | 'week' | 'month';
 
@@ -1529,6 +1531,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           // Build Life Rhythm segments
           type RhythmSegment = { tag: string; color: string; icon: string; durationMin: number; startMin: number; endMin: number };
           const rhythmSegments: RhythmSegment[] = [];
+          const distributionItems: DistributionItem[] = [];
           
           for (const item of timelineItems) {
             if (item.isPlanOutline) continue; // Skip plan outlines from rhythm
@@ -1548,6 +1551,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               ? item.endTime.getHours() * 60 + item.endTime.getMinutes()
               : startMin + 5;
             const durationMin = Math.max(endMin - startMin, 5);
+            // Real elapsed minutes (not clock-face difference) so items crossing midnight keep their length.
+            const elapsedEnd = item.endTime ? startMin + (item.endTime.getTime() - item.time.getTime()) / 60000 : startMin + 5;
+            distributionItems.push({ startMin, endMin: elapsedEnd, tag, color });
 
             // Merge with previous if same tag
             const prev = rhythmSegments[rhythmSegments.length - 1];
@@ -1703,34 +1709,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                      );
                    })()}
                  </div>
-                 {rhythmSegments.length > 0 && (() => {
-                   const tagTotals = new Map<string, { min: number; color: string }>();
-                   for (const seg of rhythmSegments) {
-                     const existing = tagTotals.get(seg.tag);
-                     if (existing) existing.min += seg.durationMin;
-                     else tagTotals.set(seg.tag, { min: seg.durationMin, color: seg.color });
-                   }
-                   const sorted = [...tagTotals.entries()].sort((a, b) => b[1].min - a[1].min);
-                   const totalMin = sorted.reduce((sum, [, info]) => sum + info.min, 0);
-                   return (
-                     <div className="flex h-[3px] rounded-full overflow-hidden bg-muted/30 mt-1.5">
-                       {sorted.map(([tag, info]) => {
-                         const pct = totalMin > 0 ? (info.min / totalMin) * 100 : 0;
-                         const h = Math.floor(info.min / 60);
-                         const m = info.min % 60;
-                         const timeStr = h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ''}` : `${m}m`;
-                         return (
-                           <div
-                             key={tag}
-                             className="relative h-full transition-opacity hover:opacity-80"
-                             style={{ width: `${pct}%`, backgroundColor: info.color, minWidth: pct > 0 ? '3px' : 0 }}
-                             title={`${tag} — ${timeStr}`}
-                           />
-                         );
-                       })}
-                     </div>
-                   );
-                 })()}
+                 {rhythmSegments.length > 0 && (
+                   <DayDistributionChart
+                     distribution={bucketDayDistribution(distributionItems, {
+                       wakeMin: WAKE_HOUR * 60 + WAKE_MINUTE,
+                       bedMin: BEDTIME_HOUR * 60 + BEDTIME_MINUTE,
+                     })}
+                   />
+                 )}
                </div>
               {!isMobile && shouldShowTimeBreakdownCard && (
                  <div className="mt-4 px-1">
@@ -2579,48 +2565,24 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
                                   {/* Photos under text (full width) — snap-scroll strip, not a side thumbnail that steals title width */}
                                   {moment.photos.length > 0 && (
-                                    <div
-                                      className={cn(
-                                        '-mx-0.5 flex gap-2 overflow-x-auto px-0.5 pb-0.5 snap-x snap-mandatory scroll-smooth',
-                                        'no-scrollbar touch-pan-x',
-                                      )}
-                                    >
-                                      {moment.photos.map((photo, i) => {
-                                        const singlePhoto = moment.photos.length === 1;
-                                        return (
-                                          <button
-                                            key={i}
-                                            type="button"
-                                            className="flex-shrink-0 snap-start overflow-hidden rounded-xl border border-border/25 bg-muted/20 shadow-[0_8px_20px_hsl(var(--foreground)/0.08)] transition-transform active:scale-[0.98]"
-                                            onClick={() => setLightboxPhotos({ photos: moment.photos, index: i })}
-                                          >
-                                            <StorageImage
-                                              src={photo}
-                                              alt=""
-                                              loading="lazy"
-                                              decoding="async"
-                                              className={cn(
-                                                'object-cover',
-                                                singlePhoto
-                                                  ? 'h-[168px] w-[min(100%,280px)] sm:h-[200px] sm:w-[320px]'
-                                                  : 'h-[132px] w-[108px] sm:h-[148px] sm:w-[120px]',
-                                              )}
-                                            />
-                                          </button>
-                                        );
-                                      })}
-                                      {onEditMoment && (
+                                    <SortablePhotoStrip
+                                      photos={moment.photos}
+                                      size={moment.photos.length === 1 ? 'single' : 'view'}
+                                      onReorder={(next) => onEditMoment?.(moment.id, { photos: next } as Partial<Moment>)}
+                                      onOpen={(i) => setLightboxPhotos({ photos: moment.photos, index: i })}
+                                      className="-mx-0.5 items-start px-0.5 pb-0.5 pt-0 no-scrollbar"
+                                      trailing={onEditMoment ? (
                                         <button
                                           type="button"
                                           onClick={() => openQuickPhoto(moment)}
                                           aria-label={lang === 'zh' ? '添加照片' : 'Add photo'}
                                           data-testid="moment-add-photo"
-                                          className="flex h-14 w-14 flex-shrink-0 snap-start items-center justify-center self-center rounded-xl border border-dashed border-border/60 text-muted-foreground/70 transition-colors hover:text-foreground"
+                                          className="flex h-14 w-14 flex-shrink-0 items-center justify-center self-center rounded-xl border border-dashed border-border/60 text-muted-foreground/70 transition-colors hover:text-foreground"
                                         >
                                           <Plus size={18} />
                                         </button>
-                                      )}
-                                    </div>
+                                      ) : undefined}
+                                    />
                                   )}
                                 </div>
                               )}

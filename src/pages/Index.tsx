@@ -15,6 +15,7 @@ import { SheetSwitcher } from '@/components/sheet/SheetSwitcher';
 import { MobileNavChrome } from '@/components/MobileNavChrome';
 import { PlanPaneSwitcher, writePlanMobilePane } from '@/components/PlanPaneSwitcher';
 import { useAuth } from '@/hooks/useAuth';
+import { useTabNavigation } from '@/hooks/useTabNavigation';
 import { dismissFirstRunGuide, getFirstRunFunnelEvents, getFirstRunSteps, isFirstRunAccount, isFirstRunGuideDismissed } from '@/lib/firstRun';
 import { trackEvent, trackOncePerUser } from '@/lib/analytics';
 import { reportClientError } from '@/lib/errorReporting';
@@ -154,6 +155,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [mapFocus, setMapFocus] = useState<{ name: string; lat: number; lng: number; token: number } | null>(null);
   // Only one side sheet can be open at a time.
   const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | 'links' | null>(null);
+  const mainScrollRef = useRef<HTMLElement>(null);
+  useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo });
   const openDues = useCallback(() => setActiveSheet('dues'), []);
   const librarySwitcher = (
     <SheetSwitcher<'notes' | 'links'>
@@ -598,7 +601,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             }}
           />
         </AppSectionErrorBoundary>
-        <main className="flex-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 md:pb-0 lg:px-4">
+        <main ref={mainScrollRef} className="flex-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 md:pb-0 lg:px-4">
           <AppSectionErrorBoundary label="MainContent">
           {(publicDemo || !landingDemoMode) && (
             <MobileNavChrome

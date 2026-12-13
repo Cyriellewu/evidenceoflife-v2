@@ -1,5 +1,17 @@
 import { useState, useRef, KeyboardEvent, useCallback, type ReactNode } from 'react';
-import { ChevronDown, ExternalLink, Link2, Loader2, Plus, X, Camera, Pencil, GripVertical, FolderPlus } from 'lucide-react';
+import { ChevronDown, ExternalLink, Link2, Loader2, Plus, X, Camera, GripVertical, FolderInput } from 'lucide-react';
+import {
+  DndContext,
+  closestCenter,
+  pointerWithin,
+  useDroppable,
+  type CollisionDetection,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { libraryAnnouncements, pickUpFeedback, useLibrarySensors } from '@/lib/libraryDnd';
 import { useLinks, LinkGroup, LinkSection, LinkItem } from '@/hooks/useLinks';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -80,8 +92,20 @@ async function uploadPhoto(file: File, userId: string): Promise<string | null> {
   return uploadMomentPhotoObject(userId, file, file.type || `image/${ext}`, ext, createMomentPhotoObjectPath(userId, ext, 'links'));
 }
 
-type DragState = { groupId: string; sectionId: string; linkId: string } | null;
 type GroupDragState = { groupId: string } | null;
+type MoveTarget = { sectionId: string; label: string };
+
+const SECTION_PREFIX = 'sec:';
+
+// A link row under the pointer decides the slot; the section box is the
+// fallback (empty section, or the gap below the last row).
+const collisionDetection: CollisionDetection = args => {
+  const hits = pointerWithin(args);
+  const rows = hits.filter(c => !String(c.id).startsWith(SECTION_PREFIX));
+  if (rows.length > 0) return rows;
+  if (hits.length > 0) return hits;
+  return closestCenter(args);
+};
 
 function InlineEditableText({
   value, onSave, className, inputClassName, placeholder,
@@ -114,30 +138,46 @@ function InlineEditableText({
   );
 }
 
-function LinkRow({ link, onRemove, onRename, onDragStart, onDragEnd }: {
+function LinkRow({ link, onRemove, onRename, moveTargets, onMoveTo }: {
   link: LinkItem; onRemove: () => void; onRename: (t: string) => void;
-  onDragStart: () => void; onDragEnd: () => void;
+  moveTargets: MoveTarget[]; onMoveTo: (sectionId: string) => void;
 }) {
+  const { lang, t } = useLanguage();
   const [faviconError, setFaviconError] = useState(false);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: link.id });
+  // Pointer: revealed on hover or keyboard focus. Only the grip stays visible on
+  // touch (it is the drag affordance); the rest would squeeze titles in the 2-column grid.
+  const reveal = 'opacity-0 transition-opacity group-hover/lk:opacity-100 group-focus-within/lk:opacity-100';
   return (
     <div
-      draggable
-      onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; onDragStart(); }}
-      onDragEnd={onDragEnd}
-      className="group/lk flex h-[26px] w-full items-center gap-1.5 rounded-[6px] px-1.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      {...listeners}
+      className={cn(
+        'group/lk flex min-h-[28px] w-full items-center gap-1.5 rounded-[6px] px-1.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.05]',
+        isDragging && 'relative z-10 bg-background shadow-md ring-1 ring-primary/30',
+      )}
     >
-      <div className="flex-shrink-0 cursor-grab text-muted-foreground/20 opacity-0 group-hover/lk:opacity-100 transition-opacity active:cursor-grabbing">
+      {/* Keyboard + pointer activator; the whole row also long-presses on touch. */}
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        aria-label={t('library.dragHandle')}
+        title={t('library.dragHandle')}
+        className={cn('-ml-1 flex h-6 w-5 flex-shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:cursor-grabbing', reveal, '[@media(hover:none)]:opacity-100')}
+      >
         <GripVertical size={11} />
-      </div>
+      </button>
       {faviconError ? (
         <div className="flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center rounded-[3px] bg-muted/60">
           <Link2 size={8} className="text-muted-foreground/50" />
         </div>
       ) : (
-        <img src={getFaviconUrl(link.url, 64)} alt="" onError={() => setFaviconError(true)}
+        <img src={getFaviconUrl(link.url, 64)} alt="" draggable={false} onError={() => setFaviconError(true)}
           className="h-3.5 w-3.5 flex-shrink-0 rounded-[3px] bg-white/80 object-cover dark:bg-white/35" />
       )}
-      <a href={link.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate">
+      <a href={link.url} target="_blank" rel="noopener noreferrer" draggable={false} className="min-w-0 flex-1 truncate">
         <InlineEditableText
           value={link.title} onSave={onRename}
           className="block w-full truncate text-left font-serif text-footnote font-medium text-foreground/85 hover:text-primary transition-colors"
@@ -147,9 +187,26 @@ function LinkRow({ link, onRemove, onRename, onDragStart, onDragEnd }: {
       <span className="flex-shrink-0 text-caption2 text-muted-foreground/30 max-w-[56px] truncate hidden group-hover/lk:inline">
         {getDomain(link.url)}
       </span>
-      <div className="flex flex-shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/lk:opacity-100">
-        <a href={link.url} target="_blank" rel="noopener noreferrer"
-          aria-label="Open link in new tab"
+      <div className={cn('flex flex-shrink-0 items-center gap-0.5', reveal)}>
+        {moveTargets.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label={t('library.moveTo')} title={t('library.moveTo')}
+                className="rounded p-1 text-muted-foreground/50 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                <FolderInput size={11} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {moveTargets.map(target => (
+                <DropdownMenuItem key={target.sectionId} onSelect={() => onMoveTo(target.sectionId)}>
+                  {target.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        <a href={link.url} target="_blank" rel="noopener noreferrer" draggable={false}
+          aria-label={lang === 'zh' ? '在新标签页打开' : 'Open link in new tab'}
           className="rounded p-1 text-muted-foreground/40 transition-colors hover:text-foreground" onClick={e => e.stopPropagation()}>
           <ExternalLink size={10} />
         </a>
@@ -164,16 +221,14 @@ function LinkRow({ link, onRemove, onRename, onDragStart, onDragEnd }: {
 function SectionCard({
   groupIndex, groupId, section, isSoleSection,
   onRename, onDelete, onToggle, onAddLink, onRenameLink, onRemoveLink,
-  onAddPhoto, onRemovePhoto, onMoveLink, draggingLink, setDraggingLink,
+  onAddPhoto, onRemovePhoto, onMoveLink, moveTargets,
 }: {
   groupIndex: number; groupId: string; section: LinkSection; isSoleSection?: boolean;
   onRename: (t: string) => void; onDelete: () => void; onToggle: () => void;
   onAddLink: (l: Omit<LinkItem, 'id'>) => void; onRenameLink: (id: string, t: string) => void;
   onRemoveLink: (id: string) => void; onAddPhoto: (p: string) => void; onRemovePhoto: (p: string) => void;
-  onMoveLink: (fg: string, fs: string, tg: string, ts: string, lid: string) => void;
-  draggingLink: DragState; setDraggingLink: (v: DragState) => void;
+  onMoveLink: (linkId: string, toSectionId: string) => void; moveTargets: MoveTarget[];
 }) {
-  const accent = getAccentStyle(groupIndex);
   const { user, isDemo } = useAuth();
   // The demo signs in a fake user that can't upload; keep its images local.
   const cloudUserId = user && !isDemo ? user.id : null;
@@ -182,7 +237,7 @@ function SectionCard({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
-  const isDropTarget = !!draggingLink && (draggingLink.groupId !== groupId || draggingLink.sectionId !== section.id);
+  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `${SECTION_PREFIX}${section.id}` });
 
   const handleAddLink = async (rawUrl?: string) => {
     const url = normalizeUrl(rawUrl ?? linkDraft);
@@ -234,9 +289,8 @@ function SectionCard({
 
   return (
     <div
-      onDragOver={e => { if (!draggingLink) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-      onDrop={e => { if (!draggingLink) return; e.preventDefault(); onMoveLink(draggingLink.groupId, draggingLink.sectionId, groupId, section.id, draggingLink.linkId); setDraggingLink(null); }}
-      className={cn(!isSoleSection && 'rounded-[10px] border border-border/30 bg-black/[0.018] dark:bg-white/[0.025]', isDropTarget && 'ring-1 ring-primary/20')}
+      ref={setDropRef}
+      className={cn(!isSoleSection && 'rounded-[10px] border border-border/30 bg-black/[0.018] dark:bg-white/[0.025]', isOver && 'ring-1 ring-primary/30')}
     >
       {/* Section header — only when multiple sections */}
       {!isSoleSection && (
@@ -264,16 +318,18 @@ function SectionCard({
         <div className={cn(!isSoleSection && 'px-2 pb-1.5')}>
           {/* Links */}
           {section.links.length > 0 && (
-            <div className="flex flex-col">
-              {section.links.map(link => (
-                <LinkRow key={link.id} link={link}
-                  onRename={t => onRenameLink(link.id, t)}
-                  onRemove={() => onRemoveLink(link.id)}
-                  onDragStart={() => setDraggingLink({ groupId, sectionId: section.id, linkId: link.id })}
-                  onDragEnd={() => setDraggingLink(null)}
-                />
-              ))}
-            </div>
+            <SortableContext items={section.links.map(l => l.id)} strategy={verticalListSortingStrategy}>
+              <div className="flex flex-col">
+                {section.links.map(link => (
+                  <LinkRow key={link.id} link={link}
+                    onRename={t => onRenameLink(link.id, t)}
+                    onRemove={() => onRemoveLink(link.id)}
+                    moveTargets={moveTargets.filter(target => target.sectionId !== section.id)}
+                    onMoveTo={toSectionId => onMoveLink(link.id, toSectionId)}
+                  />
+                ))}
+              </div>
+            </SortableContext>
           )}
 
           {/* Photos — compact inline thumbnails */}
@@ -340,7 +396,7 @@ function GroupCard({
   onAddLink, onRenameLink, onRemoveLink, onMoveLink,
   onAddPhoto, onRemovePhoto,
   onGroupDragStart, onGroupDragEnd, onGroupDrop, isGroupDropTarget,
-  draggingLink, setDraggingLink,
+  moveTargets,
 }: {
   group: LinkGroup; groupIndex: number;
   onRename: (t: string) => void; onDelete: () => void; onToggle: () => void;
@@ -349,10 +405,10 @@ function GroupCard({
   onAddLink: (sid: string, l: Omit<LinkItem, 'id'>) => void;
   onRenameLink: (sid: string, lid: string, t: string) => void;
   onRemoveLink: (sid: string, lid: string) => void;
-  onMoveLink: (fg: string, fs: string, tg: string, ts: string, lid: string) => void;
+  onMoveLink: (linkId: string, toSectionId: string) => void; moveTargets: MoveTarget[];
   onAddPhoto: (sid: string, p: string) => void; onRemovePhoto: (sid: string, p: string) => void;
   onGroupDragStart: () => void; onGroupDragEnd: () => void; onGroupDrop: () => void;
-  isGroupDropTarget: boolean; draggingLink: DragState; setDraggingLink: (v: DragState) => void;
+  isGroupDropTarget: boolean;
 }) {
   const accent = getAccentStyle(groupIndex);
   const [addingSection, setAddingSection] = useState(false);
@@ -371,8 +427,8 @@ function GroupCard({
 
   return (
     <div
-      onDragOver={e => { if (draggingLink) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-      onDrop={e => { if (draggingLink) return; e.preventDefault(); onGroupDrop(); }}
+      onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
+      onDrop={e => { e.preventDefault(); onGroupDrop(); }}
       className={cn(
         'group/card glass-tint overflow-hidden rounded-2xl border transition-all',
         accent.shell,
@@ -443,8 +499,7 @@ function GroupCard({
               onRemoveLink={lid => onRemoveLink(section.id, lid)}
               onAddPhoto={p => onAddPhoto(section.id, p)}
               onRemovePhoto={p => onRemovePhoto(section.id, p)}
-              onMoveLink={onMoveLink}
-              draggingLink={draggingLink} setDraggingLink={setDraggingLink}
+              onMoveLink={onMoveLink} moveTargets={moveTargets}
             />
           ))}
 
@@ -480,7 +535,37 @@ export function LinksView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
     addLink, renameLink, removeLink, moveLink, addPhoto, removePhoto,
   } = useLinks();
   const { user } = useAuth();
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
+  const sensors = useLibrarySensors();
+
+  // Every section a link can be moved to, labelled "Collection" or "Collection · Section".
+  const moveTargets: MoveTarget[] = groups.flatMap(group =>
+    group.sections.map(section => ({
+      sectionId: section.id,
+      label: group.sections.length === 1 ? group.title : `${group.title} · ${section.title}`,
+    })),
+  );
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const linkId = String(active.id);
+    const overId = String(over.id);
+    if (overId.startsWith(SECTION_PREFIX)) {
+      moveLink(linkId, overId.slice(SECTION_PREFIX.length), Infinity);
+      return;
+    }
+    const target = groups.flatMap(g => g.sections).find(sec => sec.links.some(l => l.id === overId));
+    if (!target) return;
+    moveLink(linkId, target.id, target.links.findIndex(l => l.id === overId));
+  };
+
+  const linkTitle = (id: string) =>
+    groups.flatMap(g => g.sections).flatMap(sec => sec.links).find(l => l.id === id)?.title ?? '';
+  const a11y = libraryAnnouncements(t, id => (
+    id.startsWith(SECTION_PREFIX)
+      ? moveTargets.find(target => target.sectionId === id.slice(SECTION_PREFIX.length))?.label ?? ''
+      : linkTitle(id)
+  ));
 
   const handleDeleteGroup = useCallback((id: string) => {
     const index = groups.findIndex(g => g.id === id);
@@ -495,7 +580,6 @@ export function LinksView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
   }, [groups, deleteGroup, restoreGroup]);
   const [draft, setDraft] = useState('');
   const [fetching, setFetching] = useState(false);
-  const [draggingLink, setDraggingLink] = useState<DragState>(null);
   const [draggingGroup, setDraggingGroup] = useState<GroupDragState>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -531,6 +615,13 @@ export function LinksView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
       />
 
       {/* Groups grid */}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collisionDetection}
+        accessibility={a11y}
+        onDragStart={pickUpFeedback}
+        onDragEnd={handleDragEnd}
+      >
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4">
         {groups.length === 0 ? (
           <SheetEmptyState
@@ -558,15 +649,16 @@ export function LinksView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
                 onAddLink={(sid, l) => addLink(group.id, sid, l)}
                 onRenameLink={(sid, lid, t) => renameLink(group.id, sid, lid, t)}
                 onRemoveLink={(sid, lid) => removeLink(group.id, sid, lid)}
-                onMoveLink={moveLink}
+                onMoveLink={(linkId, toSectionId) => moveLink(linkId, toSectionId, Infinity)}
+                moveTargets={moveTargets}
                 onAddPhoto={(sid, p) => addPhoto(group.id, sid, p)}
                 onRemovePhoto={(sid, p) => removePhoto(group.id, sid, p)}
-                draggingLink={draggingLink} setDraggingLink={setDraggingLink}
               />
             ))}
           </div>
         )}
       </div>
+      </DndContext>
 
       {/* Bottom input */}
       <div className="flex-shrink-0 bg-gradient-to-t from-background via-background/95 to-background/0 px-4 pb-4 pt-3">

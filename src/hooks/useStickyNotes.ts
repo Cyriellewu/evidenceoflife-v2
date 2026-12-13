@@ -5,6 +5,7 @@ import type { Json } from '@/integrations/supabase/types';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { toCloudImages } from '@/lib/cloudImages';
+import { placeNote, type PlaceAnchor } from '@/lib/reorder';
 
 const IMAGE_FOLDER = 'sticky';
 
@@ -365,31 +366,55 @@ export function useStickyNotes() {
     }
   }, [isDemo, user]);
 
-  const reorderNote = useCallback(async (noteId: string, targetId: string) => {
-    setNotes(prev => {
-      const sourceIndex = prev.findIndex(n => n.id === noteId);
-      const targetIndex = prev.findIndex(n => n.id === targetId);
-      if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return prev;
+  // Move a note to `category`, next to `anchor` (null = end of that category).
+  // Same-category calls are a plain reorder. Persists only the rows whose
+  // category or sort_order changed.
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
 
-      const next = [...prev];
-      const [moved] = next.splice(sourceIndex, 1);
-      next.splice(targetIndex, 0, moved);
+  const moveNote = useCallback((noteId: string, category: StickyCategory, anchor: PlaceAnchor) => {
+    const prev = notesRef.current;
+    const next = placeNote(prev, noteId, category, anchor);
+    if (next === prev) return;
+    notesRef.current = next;
+    setNotes(next);
 
-      if (user && !isDemo) {
-        void Promise.all(
-          next.map((note, index, all) =>
-            supabase
-              .from('sticky_notes')
-              .update({ sort_order: all.length - index })
-              .eq('id', note.id)
-              .eq('user_id', user.id)
-          )
-        );
+    if (!user || isDemo) return;
+
+    const before = new Map(prev.map((n, i) => [n.id, { category: n.category, sort_order: prev.length - i }]));
+    const changed = next
+      .map((n, i) => ({ id: n.id, category: n.category, sort_order: next.length - i }))
+      .filter(n => {
+        const old = before.get(n.id);
+        return !old || old.category !== n.category || old.sort_order !== n.sort_order;
+      });
+    void Promise.all(
+      changed.map(n =>
+        supabase.from('sticky_notes').update({ sort_order: n.sort_order, category: n.category }).eq('id', n.id).eq('user_id', user.id)
+      )
+    ).then(results => {
+      if (results.some(r => r.error)) {
+        console.error('Failed to save note order');
+        void fetchNotes();
       }
-
-      return next;
     });
-  }, [isDemo, user]);
+  }, [fetchNotes, isDemo, user]);
+
+  // A category was deleted: its notes move to `toCategory` (nothing is lost).
+  const reassignCategory = useCallback(async (fromCategory: StickyCategory, toCategory: StickyCategory) => {
+    if (fromCategory === toCategory) return;
+    setNotes(prev => prev.map(n => (n.category === fromCategory ? { ...n, category: toCategory } : n)));
+    if (!user || isDemo) return;
+    const { error } = await supabase
+      .from('sticky_notes')
+      .update({ category: toCategory })
+      .eq('user_id', user.id)
+      .eq('category', fromCategory);
+    if (error) {
+      console.error('Failed to reassign notes:', error);
+      void fetchNotes();
+    }
+  }, [fetchNotes, isDemo, user]);
 
   const addItem = useCallback(async (noteId: string, text: string, options?: { images?: string[]; links?: MomentLinkPreview[] }) => {
     const trimmed = text.trim();
@@ -615,7 +640,8 @@ export function useStickyNotes() {
     deleteNote,
     restoreNote,
     renameNote,
-    reorderNote,
+    moveNote,
+    reassignCategory,
     addItem,
     renameItem,
     attachItemLink,
