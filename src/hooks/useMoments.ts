@@ -26,6 +26,7 @@ function uniquePhotos(photos?: string[]): string[] {
 
 function buildDemoMoments(): Moment[] {
   const demoDayStr = '2026-04-08';
+  const earlierDayStr = '2026-04-06';
   const previousDayStr = '2026-04-07';
   const nextDayStr = '2026-04-09';
 
@@ -155,6 +156,33 @@ function buildDemoMoments(): Moment[] {
         lng: -73.9645,
         category: 'coffee',
       },
+    },
+    // Two more campus stops, so the Map groups the demo's Columbia places under one venue.
+    {
+      id: 'demo-moment-8',
+      date: earlierDayStr,
+      text: 'Picked up the reading list at Lerner Hall.',
+      emoji: '📚',
+      photos: [],
+      tags: ['life'],
+      createdAt: new Date(`${earlierDayStr}T10:15:00`).toISOString(),
+      timer_started_at: new Date(`${earlierDayStr}T10:15:00`).toISOString(),
+      timer_ended_at: null,
+      timer_seconds: 0,
+      location: { name: 'Lerner Hall', lat: 40.8070, lng: -73.9641, category: 'other' },
+    },
+    {
+      id: 'demo-moment-9',
+      date: earlierDayStr,
+      text: 'Sat on the Low Library steps between lectures.',
+      emoji: '🏛️',
+      photos: [],
+      tags: ['life'],
+      createdAt: new Date(`${earlierDayStr}T14:40:00`).toISOString(),
+      timer_started_at: new Date(`${earlierDayStr}T14:40:00`).toISOString(),
+      timer_ended_at: null,
+      timer_seconds: 0,
+      location: { name: 'Low Library', lat: 40.8082, lng: -73.9627, category: 'other' },
     },
   ];
 }
