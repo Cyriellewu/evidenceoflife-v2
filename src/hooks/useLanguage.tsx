@@ -6,11 +6,11 @@ export type Lang = 'zh' | 'en';
 
 const translations: Record<string, Record<Lang, string>> = {
   // Primary nav
-  'nav.today': { zh: '今日', en: 'Today' },
+  'nav.today': { zh: '今天', en: 'Day' },
   'nav.calendar': { zh: '日历', en: 'Calendar' },
   'nav.recap': { zh: '回顾', en: 'Recap' },
   'nav.dues': { zh: 'Dues', en: 'Dues' },
-  'nav.places': { zh: '地点', en: 'Places' },
+  'nav.places': { zh: '地图', en: 'Map' },
   'nav.notes': { zh: '便签', en: 'Notes' },
   'nav.links': { zh: 'Links', en: 'Links' },
   'nav.profile': { zh: '我的', en: 'Me' },
