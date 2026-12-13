@@ -1763,6 +1763,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             </div>
           )}
           </div>
+          <DoodleBlockOutline color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.5 : 0.42))} radius={blockRadius} />
         </div>
       );
     }
@@ -1991,34 +1992,18 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 className="absolute inset-0 pointer-events-none"
                 style={{
                   borderRadius: `${blockRadius}px`,
-                  ...(isCompletedPlanOnly
-                    ? {
-                      border: `1px solid ${colorWithAlpha(isDarkMode ? 0.55 : 0.45)}`,
-                      boxSizing: 'border-box',
-                    }
-                    : {}),
                 }}
               >
-                {isCompletedPlanOnly && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={blockRadius} />}
+                {isCompletedPlanOnly && (
+                  <>
+                    <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={blockRadius} />
+                    <DoodleBlockOutline color={colorWithAlpha(isDarkMode ? 0.55 : 0.45)} radius={blockRadius} width={1} />
+                  </>
+                )}
                 {!isCompletedPlanOnly && (
-                  // SVG dashes (not CSS `dashed`) so the dash is long and the gaps
-                  // open — a 1px CSS dash read as a dense dotted line. The stroke is
-                  // centred on the rect edge, so draw it at 2× and let the SVG clip
-                  // the outer half: the inner half keeps the rounded corners.
-                  <svg className="absolute inset-0 h-full w-full" aria-hidden="true">
-                    <rect
-                      x="0"
-                      y="0"
-                      width="100%"
-                      height="100%"
-                      rx={blockRadius}
-                      ry={blockRadius}
-                      fill="none"
-                      stroke={planDashColor}
-                      strokeWidth={planDashWidth * 2}
-                      strokeDasharray="7 5"
-                    />
-                  </svg>
+                  // Hand-drawn dashed frame: long dash, open gaps (a 1px CSS dash read
+                  // as a dense dotted line), wobbled by the shared filter.
+                  <DoodleBlockOutline color={planDashColor} radius={blockRadius} width={planDashWidth} dash="7 5" />
                 )}
               </div>
               {showPlanMiniLabel && (
@@ -3089,12 +3074,13 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   top: minToY(dropIndicatorMin),
                   height: previewHeight,
                   borderRadius: `${BLOCK_CORNER_PX}px`,
-                  border: `1px dashed ${previewDashColor}`,
+                  border: '1px solid transparent',
                   background: `linear-gradient(180deg, ${previewColorWithAlpha(isPastDrop ? 0.13 : 0.07)} 0%, ${previewColorWithAlpha(isPastDrop ? 0.045 : 0.025)} 100%)`,
                   boxShadow: `0 8px 24px ${previewColorWithAlpha(0.04)}`,
                   '--sparkle-color': previewColorWithAlpha(0.9),
                 } as CssVarStyle}
               >
+                <DoodleBlockOutline color={previewDashColor} radius={BLOCK_CORNER_PX} width={1} dash="5 4" />
                 <SparkleBurst seed={`preview-${dragTaskId || dragTaskTitle || 'x'}`} count={16} />
                 {isPastDrop && (
                   <div
@@ -3188,10 +3174,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   className="absolute inset-[3px] z-10"
                 >
                   <form
-                    className="relative h-full rounded-[10px] border px-3 shadow-[0_8px_22px_hsl(var(--foreground)/0.10)] backdrop-blur-md"
+                    className="relative h-full rounded-[10px] border border-transparent px-3 shadow-[0_8px_22px_hsl(var(--foreground)/0.10)] backdrop-blur-md"
                     style={{
                       maxWidth: 'none',
-                      borderColor: `color-mix(in srgb, ${borderColor} 38%, hsl(var(--border)) 62%)`,
                       background: composerBg,
                     }}
                     onSubmit={(e) => {
@@ -3201,6 +3186,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     }}
                     onPointerDown={e => e.stopPropagation()}
                   >
+                  <DoodleBlockOutline color={`color-mix(in srgb, ${borderColor} 38%, hsl(var(--border)) 62%)`} radius={10} />
                   {(
                     <div className="flex h-full min-w-0 items-center gap-2">
                         <input
@@ -3397,7 +3383,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   left: leftInset,
                   right: 6,
                   background: isBg ? ghostBgBg : ghostFocusBg,
-                  border: `1.5px ${isBg ? 'dotted' : 'dashed'} ${isBg ? ghostBgEdge : ghostFocusEdge}`,
+                  border: '1.5px solid transparent',
                   boxShadow: isBg
                     ? '0 8px 18px hsl(var(--foreground) / 0.06)'
                     : '0 10px 22px hsl(var(--foreground) / 0.08)',
@@ -3406,6 +3392,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 onMouseDown={e => e.stopPropagation()}
                 onClick={e => e.stopPropagation()}
               >
+                <DoodleBlockOutline
+                  color={isBg ? ghostBgEdge : ghostFocusEdge}
+                  radius={12}
+                  dash={isBg ? '1.5 4' : '6 4'}
+                />
                 <div className="flex h-full items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-start gap-1.5">
@@ -3501,14 +3492,16 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               className="absolute left-0 right-0 z-[3] pointer-events-none flex items-center justify-center"
               style={{ top: minToY(Math.max(WAKE_TOTAL_MIN + 90, Math.min(nowMin, END_TOTAL_MIN - 120))) }}
             >
-              <div className="w-[min(360px,calc(100%-32px))] rounded-2xl border border-dashed border-border/45 bg-[hsl(var(--surface-contrast)/0.8)] px-4 py-4 text-center shadow-[0_12px_30px_hsl(var(--foreground)/0.04)] backdrop-blur-sm">
+              <div className="relative w-[min(360px,calc(100%-32px))] rounded-2xl border border-transparent bg-[hsl(var(--surface-contrast)/0.8)] px-4 py-4 text-center shadow-[0_12px_30px_hsl(var(--foreground)/0.04)] backdrop-blur-sm">
+                <DoodleBlockOutline color="hsl(var(--border) / 0.45)" radius={16} width={1} dash="6 4" />
                 <p className="text-subhead font-semibold text-foreground/90">
                   {tOr('plan.dragHere', 'Drag a task here to schedule it')}
                 </p>
                 <p className="mt-1.5 text-footnote leading-snug text-muted-foreground/75">
                   {tOr('plan.dragHereHint', 'Left side is your task list. This side becomes today’s plan.')}
                 </p>
-                <div className="mt-3 rounded-[16px] border-2 border-dashed border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.05)] px-3 py-2.5 text-left">
+                <div className="relative mt-3 rounded-[16px] border-2 border-transparent bg-[hsl(var(--primary)/0.05)] px-3 py-2.5 text-left">
+                  <DoodleBlockOutline color="hsl(var(--primary) / 0.24)" radius={16} width={2} dash="6 4" />
                   <div className="flex items-center gap-2">
                     <span className="rounded-[7px] bg-background/80 px-1.5 py-0.5 text-caption font-semibold text-muted-foreground/80">
                       Plan
@@ -3693,15 +3686,16 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           <button
             type="button"
             onClick={handleRestToggle}
-            className="pointer-events-auto flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-[5px] text-caption font-medium transition-all backdrop-blur-md shadow-[0_4px_12px_hsl(var(--foreground)/0.05)] sm:px-2.5 sm:py-[3px] sm:text-footnote"
+            className="pointer-events-auto relative flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-[5px] text-caption font-medium transition-all backdrop-blur-md shadow-[0_4px_12px_hsl(var(--foreground)/0.05)] sm:px-2.5 sm:py-[3px] sm:text-footnote"
             style={{
               background: restStartMin !== null
                 ? `color-mix(in srgb, hsl(var(--surface-contrast)) 80%, ${REST_COLOR} 20%)`
                 : 'hsl(var(--surface-contrast) / 0.9)',
-              border: `1px solid ${restStartMin !== null ? REST_COLOR : 'hsl(var(--border) / 0.5)'}`,
+              border: '1px solid transparent',
               color: restStartMin !== null ? REST_COLOR : 'hsl(var(--muted-foreground))',
             }}
           >
+            <DoodleBlockOutline color={restStartMin !== null ? REST_COLOR : 'hsl(var(--border) / 0.5)'} radius={999} width={1} />
             {restStartMin !== null ? (
               <>
                 <span className="animate-pulse">●</span>
