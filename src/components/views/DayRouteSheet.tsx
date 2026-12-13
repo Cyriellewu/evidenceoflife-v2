@@ -24,6 +24,7 @@ import {
   localDayKey,
   type RoutePoint,
 } from '@/lib/routeRecorder';
+import { wobblePath } from '@/lib/doodleRoute';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 
 interface Stop {
@@ -60,7 +61,7 @@ export const stopPinWidth = (label: string) => Math.max(24, 12 + label.length * 
 
 /** Numbered stop pin. Inherits the app font; white ring like the other map pins. */
 const stopIconHtml = (label: string) =>
-  `<div style="width:${stopPinWidth(label)}px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:${LIFE_MAP_COLOR};color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:20px;text-align:center;white-space:nowrap;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)">${label}</div>`;
+  `<div style="width:${stopPinWidth(label)}px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:52% 48% 50% 50% / 55% 50% 50% 45%;background:${LIFE_MAP_COLOR};color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:20px;text-align:center;white-space:nowrap;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)">${label}</div>`;
 
 /**
  * Stops within ~80 m share one pin instead of stacking on top of each other.
@@ -203,7 +204,10 @@ function useRouteMap(
     }
     const latlngs = path.map(p => L.latLng(p.lat, p.lng));
     if (latlngs.length > 1) {
-      L.polyline(latlngs, { color: LIFE_MAP_COLOR, weight: 4, opacity: 0.85, lineJoin: 'round' }).addTo(layer);
+      // Hand-drawn wobble between stops. A dense GPS track is already irregular and
+      // would cost thousands of points, so it stays as recorded.
+      const drawn = path.length <= 40 ? wobblePath(path) : path;
+      L.polyline(drawn.map(p => L.latLng(p.lat, p.lng)), { color: LIFE_MAP_COLOR, weight: 4, opacity: 0.85, lineJoin: 'round', lineCap: 'round', smoothFactor: 0 }).addTo(layer);
     }
     groupStops(stops).forEach(g => {
       const w = stopPinWidth(g.label);
