@@ -373,6 +373,14 @@
     box-shadow: var(--glass-base-hi), var(--shadow-soft);
   }
 
+  /* Blur + highlight only, for surfaces that bring their own translucent
+     tint (note cards, link group cards) so the colour identity survives. */
+  .glass-tint {
+    box-shadow: var(--glass-base-hi);
+    -webkit-backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
+    backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
+  }
+
   /* Fallbacks: no backdrop-filter support, reduced transparency, or opt-out. */
   @supports not ((backdrop-filter: none) or (-webkit-backdrop-filter: none)) {
     .glass-thin, .glass, .glass-thick { background: hsl(var(--popover)); }
@@ -385,11 +393,16 @@
       backdrop-filter: none;
     }
     .glass-sheen { background: hsl(var(--card)); }
+    .glass-tint { -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
   html[data-glass="off"] .glass-thin,
   html[data-glass="off"] .glass,
   html[data-glass="off"] .glass-thick {
     background: hsl(var(--popover));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-glass="off"] .glass-tint {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
