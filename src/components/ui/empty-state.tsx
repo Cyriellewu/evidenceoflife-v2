@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { DoodleBlob } from '@/components/DoodleCircle';
 
 interface EmptyStateProps {
   icon?: ReactNode;
@@ -43,7 +44,8 @@ export function EmptyState({
       )}
     >
       {icon && (
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[hsl(var(--surface-soft))] text-muted-foreground/55">
+        <div className="relative mb-3 flex h-12 w-12 items-center justify-center text-muted-foreground/55">
+          <DoodleBlob level={0} />
           {icon}
         </div>
       )}

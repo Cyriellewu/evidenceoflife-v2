@@ -68,4 +68,13 @@ test.describe('library organise (demo, 390x844)', () => {
     await page.keyboard.press('Space');
     await expect.poll(titles).toEqual(['First note', 'Second note']);
   });
+
+  test('an empty category shows its icon inside a dashed doodle ring', async ({ page }) => {
+    await openNotes(page);
+    await page.getByRole('button', { name: 'New category' }).click();
+    await page.keyboard.type('Blank');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/No notes yet/)).toBeVisible();
+    await expect(page.getByTestId('doodle-blob')).toHaveAttribute('data-level', '0');
+  });
 });
