@@ -6,7 +6,7 @@ import { SideNav } from '@/components/SideNav';
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 
 describe('SideNav wordmark', () => {
-  it('sits one step larger than before: text-title1 with an h-8 logo', () => {
+  it('keeps text-title1 wordmark in font-brand with the larger h-10 logo', () => {
     const props = { activeTab: 'today', onTabChange: vi.fn() } as unknown as Parameters<typeof SideNav>[0];
     render(<MemoryRouter><SideNav {...props} /></MemoryRouter>);
     fireEvent.click(screen.getByTitle('Expand sidebar'));
@@ -15,6 +15,6 @@ describe('SideNav wordmark', () => {
     expect(mark.className).not.toContain('text-title2');
     expect(mark.className).toContain('font-brand');
     const logo = mark.closest('button')!.querySelector('img')!;
-    expect(logo.className).toContain('h-8');
+    expect(logo.className).toContain('h-10');
   });
 });
