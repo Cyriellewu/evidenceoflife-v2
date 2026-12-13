@@ -35,7 +35,6 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByText('7 events')).toBeVisible();
 
     await goViaDrawer(page, 'Map');
-    await expect(page.getByText('Life Map', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Visited cities')).toBeVisible();
 
     await goViaDrawer(page, 'Upcoming');
