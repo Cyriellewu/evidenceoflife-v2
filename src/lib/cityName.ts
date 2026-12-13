@@ -10,7 +10,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 
-const CACHE_KEY = 'eol-city-names-v1';
+const CACHE_KEY = 'eol-city-names-v2';
 const CACHE_MAX = 400;
 
 type PhotonCityProps = {
@@ -19,6 +19,8 @@ type PhotonCityProps = {
   village?: string;
   locality?: string;
   district?: string;
+  suburb?: string;
+  neighbourhood?: string;
   county?: string;
   state?: string;
   country?: string;
@@ -32,12 +34,19 @@ export function isUnknownCityName(name?: string | null): boolean {
   return !n || /^(unknown|未知|current location|当前位置)$/i.test(n) || /^Area \d+$/.test(n);
 }
 
-/** Best city-level name in a Photon reverse result. */
+/**
+ * Best city-level name in a Photon reverse result. Neighbourhoods roll up to
+ * the real city: `city` wins, then town/village. Only a result whose own type
+ * is city/town/village lends its own name; a district, suburb, neighbourhood
+ * or locality result (Seattle's "Fremont", New York's "Brooklyn") never does,
+ * and the sub-city fields (`locality`, `district`, `suburb`) are never used as
+ * a city. County/state are the last resort.
+ */
 export function pickCityFromPhoton(props: PhotonCityProps | undefined): string {
   if (!props) return '';
-  // A result that IS a city/town carries its name in `name`, not `city`.
-  const selfIsPlace = props.type === 'city' || props.type === 'town' || props.type === 'village';
-  const candidates = [props.city, props.town, props.village, selfIsPlace ? props.name : '', props.locality, props.county, props.state];
+  const type = (props.type ?? '').toLowerCase();
+  const selfIsPlace = type === 'city' || type === 'town' || type === 'village';
+  const candidates = [props.city, props.town, props.village, selfIsPlace ? props.name : '', props.county, props.state];
   return candidates.map(v => (v ?? '').trim()).find(v => v && !isUnknownCityName(v)) ?? '';
 }
 

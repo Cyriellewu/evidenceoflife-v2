@@ -22,6 +22,8 @@ test.describe('Map city view', () => {
     await expect(container).toBeVisible();
     const markers = page.locator('.leaflet-marker-icon');
     await expect(markers.first()).toBeVisible();
+    // Places without a photo are hand-drawn doodle pins, not round dots.
+    await expect(page.locator('.leaflet-marker-icon.map-doodle-pin svg[data-doodle-pin]').first()).toBeAttached();
     // Give the first fit (and its retries) time to land, then every pin must sit inside the frame.
     await page.waitForTimeout(1800);
     const frame = (await container.boundingBox())!;
