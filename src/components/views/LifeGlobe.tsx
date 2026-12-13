@@ -4,6 +4,8 @@ import { hapticTap } from '@/lib/feedback';
 import type { Map as MapLibreMap, GeoJSONSource, Popup, MapMouseEvent, ExpressionSpecification } from 'maplibre-gl';
 import { LIFE_MAP_COLOR, VECTOR_STYLE_URLS, webglAvailable } from '@/lib/mapBasemap';
 import { clusterCitiesForZoom, globeFraming, type GlobeCity } from '@/lib/lifeGlobe';
+import { accentCss, readAccentTriplet } from '@/lib/accentPalette';
+import { doodlePinImage } from '@/lib/doodlePin';
 
 export interface GlobeCityInput extends GlobeCity {
   cityName: string;
@@ -36,7 +38,7 @@ interface LifeGlobeProps {
 const BOUNDARY_SOURCE = 'life-boundaries';
 const CLUSTER_SOURCE = 'life-clusters';
 const CLUSTER_LAYER = 'life-clusters-dot';
-const HALO_LAYER = 'life-clusters-halo';
+const PIN_IMAGE = 'life-doodle-pin';
 const BOUNDARY_LAYER = 'life-boundaries-fill';
 
 /** `--token` ("18 45% 55%") as a comma-separated hsl() colour MapLibre can parse. */
@@ -157,6 +159,8 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
               geometry: { type: 'Point', coordinates: [g.centerLng, g.centerLat] },
               properties: {
                 r: isCluster ? 6 + intensity * 3 : 4 + intensity * 3,
+                // Pin scale: 0.8 for a single quiet city up to 1.15 for a cluster of busy ones.
+                z: (isCluster ? 0.95 : 0.8) + intensity * 0.2,
                 title,
                 places: g.totalPlaces,
                 index: isCluster ? -1 : list.indexOf(g.members[0]),
@@ -183,31 +187,42 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         if (m.getSource(BOUNDARY_SOURCE)) return;
         m.addSource(BOUNDARY_SOURCE, { type: 'geojson', data: buildBoundaries() });
         m.addSource(CLUSTER_SOURCE, { type: 'geojson', data: buildClusters() });
-        m.addLayer({ id: BOUNDARY_LAYER, type: 'fill', source: BOUNDARY_SOURCE, paint: { 'fill-color': LIFE_MAP_COLOR, 'fill-opacity': ['get', 'o'] } });
-        // Soft static glow under the marks (no pulse).
-        m.addLayer({
-          id: HALO_LAYER,
-          type: 'circle',
-          source: CLUSTER_SOURCE,
-          paint: {
-            'circle-radius': ['*', ['get', 'r'], 2.5],
-            'circle-color': token('--primary', LIFE_MAP_COLOR),
-            'circle-blur': 1,
-            'circle-opacity': 0.35,
-          },
-        });
+        m.addLayer({ id: BOUNDARY_LAYER, type: 'fill', source: BOUNDARY_SOURCE, paint: { 'fill-color': token('--primary', LIFE_MAP_COLOR), 'fill-opacity': ['get', 'o'] } });
+        void addPins();
+      };
+
+      // Marks are hand-drawn doodle pins (symbol layer) in the live accent colour.
+      const addPins = async () => {
+        let img: HTMLImageElement;
+        try { img = await doodlePinImage({ color: accentCss(readAccentTriplet()), width: 32 }); } catch { return; }
+        if (cancelled || !m.getSource(CLUSTER_SOURCE)) return;
+        if (m.hasImage(PIN_IMAGE)) m.removeImage(PIN_IMAGE);
+        m.addImage(PIN_IMAGE, img, { pixelRatio: 2 });
+        if (m.getLayer(CLUSTER_LAYER)) return;
         m.addLayer({
           id: CLUSTER_LAYER,
-          type: 'circle',
+          type: 'symbol',
           source: CLUSTER_SOURCE,
-          paint: {
-            'circle-radius': ['get', 'r'],
-            'circle-color': LIFE_MAP_COLOR,
-            'circle-opacity': 0.92,
-            'circle-stroke-color': '#ffffff',
-            'circle-stroke-width': 1.4,
+          layout: {
+            'icon-image': PIN_IMAGE,
+            'icon-size': ['get', 'z'],
+            'icon-anchor': 'bottom',
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+            'icon-pitch-alignment': 'viewport',
           },
         });
+      };
+
+      // Accent changed (Settings): repaint the pin image and area fill in place.
+      let lastAccent = readAccentTriplet();
+      const applyAccentColor = () => {
+        const next = readAccentTriplet();
+        if (next === lastAccent) return;
+        lastAccent = next;
+        if (m.getLayer(BOUNDARY_LAYER)) m.setPaintProperty(BOUNDARY_LAYER, 'fill-color', token('--primary', LIFE_MAP_COLOR));
+        if (m.getSource(CLUSTER_SOURCE)) void addPins();
+        applyAtmosphere();
       };
 
       refreshRef.current = () => {
@@ -366,11 +381,12 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       // Theme switch: swap to the matching basemap; style.load re-adds the marks.
       let wasDark = isDark();
       themeObserver = new MutationObserver(() => {
+        applyAccentColor();
         if (isDark() === wasDark) return;
         wasDark = isDark();
         m.setStyle(wasDark ? VECTOR_STYLE_URLS.dark : VECTOR_STYLE_URLS.light);
       });
-      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
     }).catch((err) => {
       console.warn('Globe failed to load', err);
       if (!cancelled) latest.current.onFail();

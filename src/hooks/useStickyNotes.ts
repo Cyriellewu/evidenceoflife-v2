@@ -633,6 +633,31 @@ export function useStickyNotes() {
     }
   }, [isDemo, user]);
 
+  /** Put a deleted item back at its old position (Undo). */
+  const restoreItem = useCallback(async (noteId: string, item: StickyNoteItem, index: number) => {
+    setNotes(prev => prev.map(n => {
+      if (n.id !== noteId || n.items.some(it => it.id === item.id)) return n;
+      const items = [...n.items];
+      items.splice(Math.min(Math.max(index, 0), items.length), 0, item);
+      return { ...n, items };
+    }));
+    if (!user || isDemo) return;
+    const { error } = await supabase.from('sticky_note_items').insert({
+      id: item.id,
+      note_id: noteId,
+      user_id: user.id,
+      text: item.text,
+      done: item.done,
+      sort_order: index,
+      links: (item.links || []) as unknown as Json,
+      images: item.images || [],
+    });
+    if (error) {
+      console.error('Failed to restore note item:', error);
+      setNotes(prev => prev.map(n => n.id === noteId ? { ...n, items: n.items.filter(it => it.id !== item.id) } : n));
+    }
+  }, [isDemo, user]);
+
   return {
     notes,
     loading,
@@ -650,6 +675,7 @@ export function useStickyNotes() {
     removeItemImage,
     toggleItem,
     deleteItem,
+    restoreItem,
     refetch: fetchNotes,
   };
 }

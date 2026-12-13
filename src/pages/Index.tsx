@@ -197,7 +197,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     },
   );
   const mainScrollRef = useRef<HTMLElement>(null);
-  useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo });
+  useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo, onEdgeBack: () => setMobileNavOpen(true) });
   const openDues = useCallback(() => setActiveSheet('dues'), []);
   const librarySwitcher = (
     <SheetSwitcher<'notes' | 'links'>

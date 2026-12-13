@@ -1,0 +1,78 @@
+import { render, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+const layers: Array<Record<string, unknown>> = [];
+const images: string[] = [];
+const handlers: Array<{ type: string; layer?: string; fn: (e: unknown) => void }> = [];
+const flyTo = vi.fn();
+
+class FakeMap {
+  private styleLoad: Array<() => void> = [];
+  constructor() { setTimeout(() => this.styleLoad.forEach((f) => f()), 0); }
+  touchZoomRotate = { disableRotation() {} };
+  addControl() {}
+  getCanvas() { return { style: {} }; }
+  getZoom() { return 1; }
+  getCenter() { return { lng: 0, lat: 0 }; }
+  isStyleLoaded() { return true; }
+  getStyle() { return { layers: [] }; }
+  setProjection() {}
+  setSky() {}
+  setLayoutProperty() {}
+  setPaintProperty() {}
+  getSource(id: string) { return this.sources.has(id) ? { setData() {} } : undefined; }
+  sources = new Set<string>();
+  addSource(id: string) { this.sources.add(id); }
+  getLayer(id: string) { return layers.find((l) => l.id === id); }
+  addLayer(l: Record<string, unknown>) { layers.push(l); }
+  hasImage(id: string) { return images.includes(id); }
+  removeImage() {}
+  addImage(id: string) { images.push(id); }
+  on(type: string, a: unknown, b?: unknown) {
+    if (type === 'style.load') this.styleLoad.push(a as () => void);
+    else handlers.push({ type, layer: typeof a === 'string' ? a : undefined, fn: (typeof a === 'function' ? a : b) as (e: unknown) => void });
+  }
+  once() {}
+  queryRenderedFeatures() { return []; }
+  flyTo = flyTo;
+  easeTo() {}
+  jumpTo() {}
+  fitBounds() {}
+  resize() {}
+  remove() {}
+}
+vi.mock('maplibre-gl', () => ({
+  default: {
+    Map: FakeMap,
+    AttributionControl: class {},
+    Popup: class { setLngLat() { return this; } setDOMContent() { return this; } addTo() { return this; } remove() {} isOpen() { return false; } },
+    LngLatBounds: class { extend() {} },
+  },
+}));
+vi.mock('maplibre-gl/dist/maplibre-gl.css', () => ({}));
+vi.mock('@/lib/mapBasemap', async (orig) => ({ ...(await orig<typeof import('@/lib/mapBasemap')>()), webglAvailable: () => true }));
+vi.mock('@/lib/doodlePin', async (orig) => ({ ...(await orig<typeof import('@/lib/doodlePin')>()), doodlePinImage: vi.fn(async () => ({}) as HTMLImageElement) }));
+
+import { LifeGlobe } from '@/components/views/LifeGlobe';
+
+describe('Life globe marks', () => {
+  it('draws cities as doodle pins (symbol layer), not circle dots, and a tap enters the city', async () => {
+    const onEnterCity = vi.fn();
+    render(
+      <LifeGlobe
+        cities={[{ cityName: 'Seattle', centerLat: 47.6, centerLng: -122.3, totalVisits: 3, places: [{ name: 'a', lat: 47.6, lng: -122.3 }] } as never]}
+        boundaries={new Map()} maxVisits={3} focus={null as never} lang="en" onEnterCity={onEnterCity} onFail={() => {}}
+      />,
+    );
+    await waitFor(() => expect(layers.some((l) => l.id === 'life-clusters-dot')).toBe(true));
+    const pin = layers.find((l) => l.id === 'life-clusters-dot')!;
+    expect(pin.type).toBe('symbol');
+    expect((pin.layout as Record<string, unknown>)['icon-image']).toBe('life-doodle-pin');
+    expect(layers.some((l) => l.type === 'circle')).toBe(false);
+    expect(images).toContain('life-doodle-pin');
+    const click = handlers.find((h) => h.type === 'click' && h.layer === 'life-clusters-dot')!;
+    click.fn({ features: [{ properties: { index: 0 } }] });
+    expect(onEnterCity).toHaveBeenCalledWith(0);
+  });
+});

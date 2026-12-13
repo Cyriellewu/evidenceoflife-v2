@@ -1,0 +1,64 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { MapView } from '@/components/views/MapView';
+import type { CityWithPlaces } from '@/hooks/usePlaces';
+
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: { functions: { invoke: vi.fn().mockResolvedValue({ data: { boundaries: [] }, error: null }) } },
+}));
+vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (key: string) => key }) }));
+vi.mock('@/hooks/useDateLocale', () => ({ useDateLocale: () => ({ formatDate: () => 'Oct 5' }) }));
+vi.mock('@/components/views/LifeGlobe', () => ({ LifeGlobe: () => <div data-testid="globe" /> }));
+
+const city = (id: string, name: string, country: string, lat: number, lng: number, visits: number): CityWithPlaces => ({
+  id, name, country, lat, lng, totalVisits: visits,
+  places: [{ id: `${id}-p`, city_id: id, cityName: name, name: `${name} Cafe`, category: 'other', lat, lng,
+    visits: [{ id: `${id}-v`, place_id: `${id}-p`, moment_id: null, date: '2026-04-01', note: null, photos: [] }] }],
+});
+
+const cities = [
+  city('sea', 'Seattle', 'United States', 47.6, -122.33, 9),
+  city('nyc', 'New York', 'United States', 40.7, -74.0, 7),
+  city('pdx', 'Portland', 'United States', 45.5, -122.67, 5),
+  city('bj', 'Beijing', 'China', 39.9, 116.4, 4),
+  city('bud', 'Budapest', 'Hungary', 47.5, 19.04, 3),
+  city('rey', 'Reykjavik', 'Iceland', 64.15, -21.94, 1),
+];
+
+describe('Visited cities list', () => {
+  it('shows every city directly under its continent, with the country as a label', async () => {
+    render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
+    for (const n of ['Seattle', 'New York', 'Portland', 'Beijing', 'Budapest', 'Reykjavik']) {
+      expect(await screen.findByRole('button', { name: new RegExp(`^${n} `) })).toBeTruthy();
+    }
+    // Only continents collapse: no country-level toggles.
+    const toggles = screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-expanded'));
+    const labels = toggles.map((b) => b.textContent ?? '');
+    expect(labels.some((l) => /North America/.test(l))).toBe(true);
+    expect(labels.some((l) => /^(United States|China|Hungary)/.test(l))).toBe(false);
+    const beijing = screen.getByRole('button', { name: /^Beijing / });
+    expect(within(beijing).getByText(/China · 1 place/)).toBeTruthy();
+  });
+
+  it('gives each city a tile: a landmark where drawn, otherwise an accent monogram', async () => {
+    render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
+    const budapest = await screen.findByRole('button', { name: /^Budapest / });
+    expect(budapest.querySelector('svg')).toBeTruthy(); // drawn landmark
+    const seattle = screen.getByRole('button', { name: /^Seattle / });
+    expect(seattle.querySelector('svg')).toBeTruthy(); // Space Needle
+    // A city with no drawing gets the monogram in the accent colour.
+    const mono = screen.getByRole('button', { name: /^Reykjavik / }).querySelector('[data-testid="city-monogram"]');
+    expect(mono?.textContent).toBe('R');
+    expect((mono as HTMLElement).className).toContain('text-primary');
+  });
+
+  it('keeps the continent collapsible and tapping a city still opens it', async () => {
+    render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
+    const asia = await screen.findByRole('button', { name: /Asia/ });
+    fireEvent.click(asia);
+    expect(screen.queryByRole('button', { name: /^Beijing / })).toBeNull();
+    fireEvent.click(asia);
+    fireEvent.click(await screen.findByRole('button', { name: /^Beijing / }));
+    expect(await screen.findByText('Beijing Cafe')).toBeTruthy();
+  });
+});
