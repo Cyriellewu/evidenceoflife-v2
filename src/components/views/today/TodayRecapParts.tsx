@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { format, parseISO } from 'date-fns';
 import { Check, Clock, Clock3, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DoodleCheck } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { Moment } from '@/types';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
@@ -15,6 +16,11 @@ import {
   pickReplayLang,
   sortReplayEvents,
 } from './todayHelpers';
+
+/** The small hand-drawn tick on a completed task in the Recap stream. */
+export function RecapDoneMark() {
+  return <DoodleCheck animate={false} strokeWidth={2.6} className="h-[10px] w-[10px]" />;
+}
 
 export const recapTimeInputClassName = "min-h-8 w-[84px] rounded-lg border border-border/35 bg-[hsl(var(--surface-soft))] px-2 py-1 text-center tabular-nums text-subhead tracking-[-0.03em] text-foreground shadow-[inset_0_1px_0_hsl(var(--surface-contrast)/0.65)] focus:outline-none focus:ring-1 focus:ring-primary/35 [&::-webkit-calendar-picker-indicator]:hidden";
 

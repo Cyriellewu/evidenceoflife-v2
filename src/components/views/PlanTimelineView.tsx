@@ -48,6 +48,8 @@ import {
   TimelineTodayRemainingPill,
   TimelineSpine,
   TimelineSpineBranch,
+  TimelineHourLine,
+  TimelineNowLine,
   SPINE_X_PX,
   hourLabel,
   fmtTime,
@@ -82,6 +84,7 @@ import {
 } from './planTimeline/planTimelineLayout';
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME } from './planTimeline/planTimelineConstants';
+import { DoodleNode, DoodleStrikeText, DoodleTick } from '@/components/DoodleCircle';
 
 interface PlanTimelineViewProps {
   todos: Todo[];
@@ -651,6 +654,17 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   const parseMomentBlockId = useCallback((blockId: string) =>
     blockId.startsWith('moment-') ? blockId.slice('moment-'.length) : null, []);
 
+  // Touch: a block only starts moving after a press-and-hold, so a plain swipe
+  // over a block still scrolls the day (the canvas is touch-action: pan-y). Without
+  // this the browser claimed the gesture and cancelled the pointer after a few px,
+  // so blocks could not be dragged on a phone.
+  const blockHoldRef = useRef<(() => void) | null>(null);
+  const cancelBlockHold = useCallback(() => {
+    blockHoldRef.current?.();
+    blockHoldRef.current = null;
+  }, []);
+  useEffect(() => cancelBlockHold, [cancelBlockHold]);
+
   const handleBlockPointerDown = useCallback((e: React.PointerEvent, block: TimeBlock, edge: 'move' | 'top' | 'bottom') => {
     // Touch + mouse both go through Pointer Events. Mouse-only handlers never
     // received move/up on iOS, so drag-to-reschedule / insert looked broken.
@@ -661,33 +675,71 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     // pointer here retargeted it to the block, so "start timer" sometimes did nothing.
     if ((e.target as HTMLElement).closest('[data-block-action="true"]')) return;
     if (block.source === 'imported') return;
-    // Moment blocks have a single (actual) span — drag/resize edits that span.
+
+    let target: 'plan' | 'actual' | 'moment';
+    let origStart: number;
+    let origEnd: number;
     if (block.source === 'moment') {
+      // Moment blocks have a single (actual) span — drag/resize edits that span.
       if (!onUpdateMoment) return;
-      e.preventDefault();
-      e.stopPropagation();
-      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* older WebKit */ }
-      const startMin = clientYToMin(e.clientY);
-      setDragging({ id: block.id, target: 'moment', edge, startY: e.clientY, startMin, origStart: block.startMin, origEnd: block.endMin });
-      setDragPreview({ startMin: block.startMin, endMin: block.endMin });
+      target = 'moment';
+      origStart = block.startMin;
+      origEnd = block.endMin;
+    } else {
+      const isTimerActive = isBlockTimerActive(block.id, activeTimerIds);
+      const editTarget = getBlockEditTarget(block, displayMode, isTimerActive);
+      if (!editTarget) return;
+      target = editTarget;
+      origStart = target === 'actual'
+        ? (block.actualStartMin ?? block.startMin)
+        : (block.planStartMin ?? block.startMin);
+      origEnd = target === 'actual'
+        ? (block.actualEndMin ?? block.endMin)
+        : (block.planEndMin ?? block.endMin);
+    }
+
+    const begin = (clientY: number) => {
+      const startMin = clientYToMin(clientY);
+      setDragging({ id: block.id, target, edge, startY: clientY, startMin, origStart, origEnd });
+      setDragPreview({ startMin: origStart, endMin: origEnd });
+    };
+
+    if (e.pointerType !== 'mouse' && edge === 'move') {
+      cancelBlockHold();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const pointerId = e.pointerId;
+      const el = e.currentTarget as HTMLElement;
+      const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > LONG_PRESS_SLOP_PX) cancelBlockHold();
+      };
+      const onEnd = (ev: PointerEvent) => { if (ev.pointerId === pointerId) cancelBlockHold(); };
+      const cleanup = () => {
+        window.clearTimeout(timer);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onEnd);
+        window.removeEventListener('pointercancel', onEnd);
+      };
+      const timer = window.setTimeout(() => {
+        cleanup();
+        blockHoldRef.current = null;
+        try { navigator.vibrate?.(10); } catch { /* unsupported */ }
+        try { el.setPointerCapture(pointerId); } catch { /* older WebKit or pointer already gone */ }
+        begin(startY);
+      }, LONG_PRESS_MS);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onEnd);
+      window.addEventListener('pointercancel', onEnd);
+      blockHoldRef.current = cleanup;
       return;
     }
-    const isTimerActive = isBlockTimerActive(block.id, activeTimerIds);
-    const target = getBlockEditTarget(block, displayMode, isTimerActive);
-    if (!target) return;
+
     e.preventDefault();
     e.stopPropagation();
     try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* older WebKit */ }
-    const startMin = clientYToMin(e.clientY);
-    const origStart = target === 'actual'
-      ? (block.actualStartMin ?? block.startMin)
-      : (block.planStartMin ?? block.startMin);
-    const origEnd = target === 'actual'
-      ? (block.actualEndMin ?? block.endMin)
-      : (block.planEndMin ?? block.endMin);
-    setDragging({ id: block.id, target, edge, startY: e.clientY, startMin, origStart, origEnd });
-    setDragPreview({ startMin: origStart, endMin: origEnd });
-  }, [activeTimerIds, clientYToMin, displayMode, getBlockEditTarget, onUpdateMoment]);
+    begin(e.clientY);
+  }, [activeTimerIds, cancelBlockHold, clientYToMin, displayMode, getBlockEditTarget, onUpdateMoment]);
 
   const isOutsideTimeline = useCallback((clientX: number, clientY: number) => {
     if (!containerRef.current) return false;
@@ -1078,6 +1130,15 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     window.addEventListener('touchmove', block, { passive: false });
     return () => window.removeEventListener('touchmove', block);
   }, [rangeDragging]);
+
+  // Same for a block being dragged or resized: once it is held, the finger moves
+  // the block, not the page.
+  useEffect(() => {
+    if (!dragging) return;
+    const block = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+    window.addEventListener('touchmove', block, { passive: false });
+    return () => window.removeEventListener('touchmove', block);
+  }, [dragging]);
 
   // While creating a free-range selection on the canvas, keep tracking even if the
   // finger leaves the column (common on iPhone).
@@ -2089,7 +2150,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             >
               <div
                 className={cn(
-                  'pointer-events-auto flex w-full items-start justify-center',
+                  'pointer-events-auto flex w-full touch-none items-start justify-center',
                   ultraSlimHandles ? 'h-2.5 pt-0.5' : slimResize ? 'h-3 pt-0.5' : midResize ? 'h-3.5 pt-1' : 'h-5 pt-1.5',
                 )}
                 onPointerDown={(e) => { e.stopPropagation(); handleBlockPointerDown(e, block, 'top'); }}
@@ -2111,7 +2172,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             >
               <div
                 className={cn(
-                  'pointer-events-auto flex w-full items-end justify-center',
+                  'pointer-events-auto flex w-full touch-none items-end justify-center',
                   ultraSlimHandles ? 'h-2.5 pb-0.5' : slimResize ? 'h-3 pb-0.5' : midResize ? 'h-3.5 pb-1' : 'h-5 pb-1.5',
                 )}
                 onPointerDown={(e) => { e.stopPropagation(); handleBlockPointerDown(e, block, 'bottom'); }}
@@ -2505,7 +2566,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         fontStyle: !block.title?.trim() ? 'italic' : undefined,
                       }}
                     >
-                      {hideTitleTooNarrow ? '' : displayBlockTitle(block.title)}
+                      {hideTitleTooNarrow ? '' : <DoodleStrikeText done={!!block.isCompleted && isTodo} variant={block.id.charCodeAt(0) || 0}>{displayBlockTitle(block.title)}</DoodleStrikeText>}
                     </span>
                     {!hideElapsedWhileTiming && !narrowLayout && blockWidthPx >= 280 && compactDurationLabel.length <= 10 && (
                       <span
@@ -2565,7 +2626,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         fontStyle: !block.title?.trim() ? 'italic' : undefined,
                       }}
                       >
-                        {hideTitleTooNarrow ? '' : displayBlockTitle(block.title)}
+                        {hideTitleTooNarrow ? '' : <DoodleStrikeText done={!!block.isCompleted && isTodo} variant={block.id.charCodeAt(0) || 0}>{displayBlockTitle(block.title)}</DoodleStrikeText>}
                       </span>
                     </div>
                     {editingTimeBlockId === block.id && (
@@ -2683,7 +2744,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                             className="inline-flex items-center gap-1 whitespace-nowrap leading-none rounded-full px-1.5 py-[3px] font-medium"
                             style={{ fontSize: '12px', backgroundColor: colorWithAlpha(0.12), color: blockColor }}
                           >
-                            {block.isCompleted && <span style={{ fontSize: '12px' }}>✓</span>}
+                            <DoodleTick done={!!block.isCompleted} variant={block.id.charCodeAt(0) || 0} color="currentColor" className="h-3 w-3" />
                             {actualDurationStr}
                           </span>
                         ))}
@@ -2970,13 +3031,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 style={{
                   top,
                   height: minToY(slot.endMin) - minToY(slot.startMin),
-                  borderTopWidth: isMidnightHour ? 2 : 1,
-                  borderTopStyle: isMidnightHour ? 'solid' : (isTopHalf ? 'solid' : 'dashed'),
+                  // Hour lines are hand-drawn wobbly strokes (TimelineHourLine); only the
+                  // midnight divider and the dashed half-hour lines stay CSS borders.
+                  borderTopWidth: isMidnightHour ? 2 : isTopHalf ? 0 : 1,
+                  borderTopStyle: isMidnightHour ? 'solid' : 'dashed',
                   borderTopColor: isMidnightHour
                     ? isDarkMode ? 'hsl(214 60% 68% / 0.28)' : 'hsl(214 50% 48% / 0.22)'
-                    : (isTopHalf ? timelineHourLineColor : timelineHalfHourLineColor),
+                    : timelineHalfHourLineColor,
                 }}
-              />
+              >
+                {isTopHalf && !isMidnightHour && (
+                  <TimelineHourLine variant={Math.floor(slot.startMin / 60)} color={timelineHourLineColor} />
+                )}
+              </div>
             );
           })}
 
@@ -3211,7 +3278,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               <>
                 <div
                   data-range-handle="true"
-                  className="absolute left-0 right-0 z-[25] h-4 cursor-n-resize flex items-center justify-center"
+                  className="absolute left-0 right-0 z-[25] h-4 touch-none cursor-n-resize flex items-center justify-center"
                   style={{ top: topPx - 8 }}
                   onPointerDown={e => handleEdgeDragStart('top', e)}
                 >
@@ -3219,7 +3286,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 </div>
                 <div
                   data-range-handle="true"
-                  className="absolute left-0 right-0 z-[25] h-4 cursor-s-resize flex items-center justify-center"
+                  className="absolute left-0 right-0 z-[25] h-4 touch-none cursor-s-resize flex items-center justify-center"
                   style={{ top: bottomPx - 8 }}
                   onPointerDown={e => handleEdgeDragStart('bottom', e)}
                 >
@@ -3535,31 +3602,15 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   }}
                 />
               )}
-              {/* Now line — thin, soft, slightly blurred, fading to the right */}
-              <div
-                className="absolute left-0 right-0 z-[52] pointer-events-none"
-                style={{
-                  top: minToY(nowPreciseMin),
-                  height: 1,
-                  background: rhythmNowMarkers.lineGradient,
-                  filter: 'blur(0.35px)',
-                  transform: 'translateY(-0.5px)',
-                }}
-              />
-              {/* Anchor dot — left edge, where the gradient line is strongest.
+              {/* Now line — a wobbly marker stroke, fading to the right, with a hand-inked dot */}
+              <TimelineNowLine color={rhythmNowMarkers.dot} top={minToY(nowPreciseMin)} />
+              {/* Anchor dot — left edge, where the line is strongest.
                   Marks "now begins here" as a structural emphasis. */}
               <div
                 className="absolute left-0 z-[53] -translate-y-1/2 pointer-events-none"
                 style={{ top: minToY(nowPreciseMin) }}
               >
-                <span
-                  aria-hidden
-                  className="block h-1.5 w-1.5 rounded-full"
-                  style={{
-                    background: rhythmNowMarkers.dot,
-                    boxShadow: rhythmNowMarkers.glow,
-                  }}
-                />
+                <DoodleNode color={rhythmNowMarkers.dot} className="h-[9px] w-[9px]" />
               </div>
 
               {/* Timestamp — right edge, away from the hour-label spine on the left.

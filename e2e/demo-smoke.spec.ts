@@ -102,7 +102,10 @@ test.describe('synthetic demo', () => {
     for (const center of dotCenters) expect(Math.abs(center - axisX)).toBeLessThan(1);
 
     await expect(page.getByTestId('recap-phase').first()).toHaveText('Morning');
-    await expect(page.getByText('☀', { exact: true }).first()).toBeVisible();
+    // The phase header carries a neutral hand-drawn dot, not a star/sun glyph.
+    const phaseHeader = page.getByTestId('recap-phase').first().locator('xpath=..');
+    await expect(phaseHeader.getByTestId('doodle-node')).toBeVisible();
+    await expect(phaseHeader).not.toContainText(/[☀✦✳★]/u);
     // The phase label sits just right of the timeline axis — it no longer needs an
     // opaque backing box to hide the line, so it must not overlap it.
     const phaseLeft = await page.getByTestId('recap-phase').first().evaluate((element) => element.getBoundingClientRect().left);

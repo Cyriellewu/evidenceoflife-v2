@@ -154,6 +154,28 @@ describe('PlanView tasks', () => {
     expect(undoUpdates).toMatchObject({ is_completed: false, progress: 65 });
   });
 
+  it('ticking a task draws the tick then the strike, then files it in an opened Done group', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(checkboxFor('Draft project notes'));
+
+    // While it lingers in the open list: doodle tick (300ms) first, doodle strike (400ms after), no CSS line-through.
+    const row = screen.getByText('Draft project notes').closest('[draggable]') as HTMLElement;
+    await waitFor(() => expect(within(within(row).getByTestId('doodle-checkbox')).getByTestId('doodle-check').querySelector('path')).toHaveClass('doodle-draw', 'doodle-tick'));
+    expect(within(row).getByTestId('doodle-strike')).toHaveClass('doodle-wipe', 'doodle-strike-in');
+    expect(row.querySelector('.line-through')).toBeNull();
+
+    // After the linger it moves to Done, and the Done group opens so the task is seen arriving.
+    // Earlier finished tasks ("Call home") were hidden in the collapsed group; they show once it opens.
+    expect(screen.queryByText('Call home')).not.toBeInTheDocument();
+    await screen.findByText('Call home', {}, { timeout: 4000 });
+    const doneRow = screen.getByText('Draft project notes').closest('[draggable]') as HTMLElement;
+    expect(screen.getByRole('button', { name: /^Done\s*\d+/ })).toBeInTheDocument();
+    // Filed away already done: the strike is drawn, not animated again.
+    expect(within(doneRow).getByTestId('doodle-strike')).not.toHaveClass('doodle-wipe');
+    expect(doneRow.querySelector('.line-through')).toBeNull();
+  });
+
   it('deleting a task removes it, offers Undo, and Undo restores the same task', async () => {
     renderPlan();
     await screen.findByText('Draft project notes');

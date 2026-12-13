@@ -14,6 +14,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
+import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DoodleTick } from '@/components/DoodleCircle';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { hasRichPreview } from '@/components/views/dues/DueLinkItems';
 import { getTimeLeft, formatDuration, HabitPunchCard } from '@/components/views/dues/DueCards';
@@ -274,9 +275,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
               }}
               className="font-serif text-subhead font-semibold w-full bg-transparent border-b focus:outline-none" style={{ borderColor: accentColor }} autoFocus />
           ) : (
-            <h3 className={cn("font-serif text-subhead font-semibold text-foreground cursor-pointer line-clamp-2 leading-snug hover:opacity-70 transition-opacity", due.is_completed && "line-through")}
+            <h3 className={cn("font-serif text-subhead font-semibold text-foreground cursor-pointer line-clamp-2 leading-snug hover:opacity-70 transition-opacity")}
               onClick={() => { setEditTitle(due.title); setIsEditingTitle(true); }}>
-              {due.title}
+              <DoodleStrikeText done={due.is_completed} variant={due.id.charCodeAt(0) || 0}>{due.title}</DoodleStrikeText>
             </h3>
           )}
             </div>
@@ -414,7 +415,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                       border: `2px solid ${isCompleted ? accentColor : 'hsl(var(--border))'}`,
                     }}
                   >
-                    {isCompleted && <Check size={9} strokeWidth={3} className="text-white" />}
+                    <DoodleTick done={isCompleted} variant={step.id.charCodeAt(0) || 0} strokeWidth={3} color="white" className="h-[11px] w-[11px]" />
                   </button>
                   {!isLast && (
                     <div className="w-[2px] flex-1 min-h-[14px] my-0.5 rounded-full"
@@ -425,9 +426,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 <div className={cn("flex items-center gap-2.5 flex-1 min-w-0", !isLast && "pb-2")}>
                   <span className={cn(
                     "min-w-0 flex-1 truncate text-footnote leading-snug",
-                    isCompleted ? "text-muted-foreground/40 line-through" : "text-foreground/75"
+                    isCompleted ? "text-muted-foreground/40" : "text-foreground/75"
                   )}>
-                    {step.title}
+                    <DoodleStrikeText done={isCompleted} variant={step.id.charCodeAt(0) || 0}>{step.title}</DoodleStrikeText>
                   </span>
                   {/* Completion date — only when the step is done.
                       Useful for tasks without a deadline so you still
@@ -819,7 +820,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 onClick={() => onUpdate(due.id, { is_completed: false })}
                 className="h-8 px-3.5 rounded-full text-footnote font-medium bg-primary/12 text-primary flex items-center gap-1.5 shrink-0 transition-colors hover:bg-primary/18"
               >
-                <Check size={13} strokeWidth={2.5} />
+                <DoodleCheck animate={false} strokeWidth={2.6} className="h-[13px] w-[13px]" />
                 {t('dues.completedLabel')}
               </button>
             ) : justAdded ? (
@@ -883,9 +884,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 onClick={() => onUpdate(due.id, { is_completed: true })}
                 aria-label="Mark done"
                 title="Mark done"
-                className="h-7 w-7 rounded-full border border-border/55 text-muted-foreground/55 hover:border-primary/55 hover:text-primary hover:bg-primary/8 flex items-center justify-center transition-colors shrink-0"
+                className="h-7 w-7 rounded-full text-muted-foreground/55 hover:text-primary hover:bg-primary/8 flex items-center justify-center transition-colors shrink-0"
               >
-                <Check size={13} strokeWidth={2.4} />
+                <DoodleCheckbox checked={false} size={18} />
               </button>
             )}
 

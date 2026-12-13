@@ -1,12 +1,12 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
-import { DoodleCheckbox, DoodleStrike } from '@/components/DoodleCircle';
+import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
-import { Plus, Trash2, Timer, CheckCircle2, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, ListTodo, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
+import { Plus, Trash2, Timer, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, ListTodo, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
 import { hapticTap, playDoneTick } from '@/lib/feedback';
@@ -369,9 +369,8 @@ function fmtSec(sec: number): string {
 // Rows can remount when a completed task moves lists, so remember (briefly)
 // which ids were just checked off by the user and animate those on arrival.
 const recentlyChecked = new Map<string, number>();
-const wasJustChecked = (id: string) => Date.now() - (recentlyChecked.get(id) ?? 0) < 1500;
-/** A just-ticked task stays in the open list this long, so its tick is seen being drawn. */
-const LINGER_MS = 1000;
+/** A just-ticked task stays in the open list while its tick and strike draw, then lingers a beat. */
+const LINGER_MS = DOODLE_TICK_MS + DOODLE_STRIKE_MS + 1000;
 const lingerLeft = (id: string) => LINGER_MS - (Date.now() - (recentlyChecked.get(id) ?? 0));
 
 function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen }: {
@@ -399,15 +398,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const [isEditingTime, setIsEditingTime] = useState(false);
   const [editStart, setEditStart] = useState('');
   const [editEnd, setEditEnd] = useState('');
-  const [doneAnim, setDoneAnim] = useState(() => todo.is_completed && wasJustChecked(todo.id));
-  useEffect(() => {
-    if (todo.is_completed && wasJustChecked(todo.id)) {
-      setDoneAnim(true);
-      const t = setTimeout(() => setDoneAnim(false), 900);
-      return () => clearTimeout(t);
-    }
-    setDoneAnim(false);
-  }, [todo.is_completed, todo.id]);
   const [isExpanded, setIsExpanded] = useState(false);
   const [newStepTitle, setNewStepTitle] = useState('');
   const [showAddStepInput, setShowAddStepInput] = useState(false);
@@ -704,7 +694,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               className={cn(
                 "font-serif text-subhead font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-body md:truncate md:leading-tight",
                 todo.is_completed
-                  ? cn("text-muted-foreground transition-colors duration-200", !doneAnim && "line-through decoration-muted-foreground/40")
+                  ? "text-muted-foreground transition-colors duration-200"
                   : isDaily
                       ? "text-primary"
                     : isOngoing
@@ -725,13 +715,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 }, 240);
               }}
             >
-              {doneAnim ? (
-                // One line while the strike draws (a two-line title would get a strike through the box, not the words).
-                <span className="relative inline-block max-w-full truncate align-top">
-                  {todo.title}
-                  <DoodleStrike />
-                </span>
-              ) : todo.title}
+              {/* One line when done (a two-line title would get a strike through the box, not the words). */}
+              <DoodleStrikeText done={todo.is_completed} variant={todo.id.charCodeAt(0) || 0}>{todo.title}</DoodleStrikeText>
             </p>
           </div>
         )}
@@ -799,7 +784,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 ) : (
                 <span className="inline-flex items-center gap-1">
                   {todo.is_completed
-                    ? <CheckCircle2 size={11} strokeWidth={2} className="text-primary/70" />
+                    ? <DoodleCheck animate={false} strokeWidth={2.4} color="hsl(var(--primary) / 0.7)" className="h-[11px] w-[11px]" />
                   : isOngoing
                       ? null
                       : isResting
@@ -1156,7 +1141,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 rel="noreferrer"
                 className={cn(
                   "group/lp inline-flex min-w-0 max-w-full flex-1 items-center gap-1.5 rounded-md border border-border/55 bg-[hsl(var(--surface-soft))] px-2 py-1 text-footnote text-foreground/85 transition-colors hover:border-border hover:text-foreground",
-                  step.is_completed && "opacity-60 line-through decoration-foreground/25"
+                  step.is_completed && "opacity-60"
                 )}
                 title={stepLink.url}
               >
@@ -1217,7 +1202,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                     // and dark backgrounds (AA), while still reading as "past".
                     // Decoration is muted separately so the strike doesn't add its
                     // own noise on top of the already-faded title.
-                    ? "line-through text-foreground/45 decoration-foreground/25"
+                    ? "text-foreground/45"
                     : stepRunning
                       // The currently-timing step: full foreground, no color fill.
                       // The live time on the right + the parent header's spine are
@@ -1226,7 +1211,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                       : "text-foreground/80"
                 )}
               >
-                {step.title}
+                <DoodleStrikeText done={step.is_completed} variant={step.id.charCodeAt(0) || 0}>{step.title}</DoodleStrikeText>
               </button>
             )}
             {stepTimerActions}
@@ -2588,7 +2573,11 @@ export function PlanView({
   useEffect(() => {
     const left = Math.max(0, ...todos.filter(t => t.is_completed).map(t => lingerLeft(t.id)));
     if (left <= 0) return;
-    const timer = setTimeout(() => setLingerTick(n => n + 1), left + 20);
+    const timer = setTimeout(() => {
+      setLingerTick(n => n + 1);
+      // The ticked task moves into Done: open the group so it is seen arriving, not vanishing.
+      setArchiveCollapsed(false);
+    }, left + 20);
     return () => clearTimeout(timer);
   }, [todos]);
   const grouped = TIME_SEGMENTS.map(seg => {
@@ -2602,6 +2591,8 @@ export function PlanView({
     done.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     return done;
   }, [todos]);
+  // A just-ticked task is still drawing its tick and strike in the open list; it joins Done afterwards.
+  const doneTodos = archivedTodos.filter(t => !lingers(t));
   const captureMoments = useMemo(() => {
     return [...dateMoments]
       .filter(moment => moment.tags?.includes(CAPTURE_NOTE_TAG))
@@ -3250,20 +3241,20 @@ export function PlanView({
               )}
 
               {/* Archive: completed todos */}
-              {archivedTodos.length > 0 && (
+              {doneTodos.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/20">
                   <div className="flex items-center px-0.5 py-1.5">
                     <button onClick={() => setArchiveCollapsed(v => !v)} className="flex items-center gap-1.5 flex-1 min-w-0">
-                      <Check size={11} className="text-muted-foreground/40 shrink-0" />
+                      <DoodleCheck animate={false} strokeWidth={2.4} color="hsl(var(--muted-foreground) / 0.5)" className="h-[11px] w-[11px]" />
                       <span className="text-footnote font-semibold text-muted-foreground/60">{tLang('plan.done') || 'Done'}</span>
-                      <span className="text-caption text-muted-foreground/35">{archivedTodos.length}</span>
+                      <span className="text-caption text-muted-foreground/35">{doneTodos.length}</span>
                       {archiveCollapsed ? <ChevronRight size={11} className="text-muted-foreground/30" /> : <ChevronDown size={11} className="text-muted-foreground/30" />}
                     </button>
                   </div>
                   {!archiveCollapsed && (
                     <div>
                       <div className="space-y-0.5">
-                        {archivedTodos.map(todo => (
+                        {doneTodos.map(todo => (
                           <TodoItem
                             key={todo.id}
                             todo={todo}

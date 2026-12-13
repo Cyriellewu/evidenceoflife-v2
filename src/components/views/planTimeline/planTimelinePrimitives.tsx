@@ -201,6 +201,59 @@ export function TimelineTodayRemainingPill({
 }
 
 
+// Hand-drawn horizontal strokes. A few slightly different wobbles so neighbouring
+// hours never look stamped. viewBox is 100x6 and stretched to the row width.
+const WOBBLE_LINES = [
+  'M0 3 C14 2 24 4.2 38 3 C52 1.8 66 4 80 3 C90 2.4 96 3.4 100 3',
+  'M0 3.2 C12 4.2 26 1.9 40 3 C54 4 68 2 82 3.2 C91 3.8 96 2.8 100 3',
+  'M0 2.8 C16 3.8 28 2 44 3.2 C58 4.2 70 2.2 84 3 C92 3.4 97 2.6 100 3.1',
+] as const;
+
+/**
+ * A faint wobbly hour gridline, drawn with a marker instead of a ruler. Absolutely
+ * positioned across its box: it sits centred on the box's top edge (the slot's
+ * top), so it replaces a 1px border-top without shifting anything.
+ */
+export function TimelineHourLine({ variant = 0, color }: { variant?: number; color: string }) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="timeline-hour-line"
+      viewBox="0 0 100 6"
+      preserveAspectRatio="none"
+      fill="none"
+      className="pointer-events-none absolute inset-x-0 -top-[3px] h-1.5 w-full overflow-visible"
+    >
+      <path d={WOBBLE_LINES[((variant % 3) + 3) % 3]} stroke={color} strokeWidth={1.1} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/**
+ * The "now" line: a wobbly marker stroke that fades out to the right, like the
+ * old gradient hairline. Centred on its box's top edge.
+ */
+export function TimelineNowLine({ color, top }: { color: string; top: number }) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="timeline-now-line"
+      viewBox="0 0 100 6"
+      preserveAspectRatio="none"
+      fill="none"
+      className="pointer-events-none absolute left-0 right-0 z-[52] h-1.5 w-full -translate-y-1/2 overflow-visible"
+      style={{
+        top,
+        opacity: 0.6,
+        WebkitMaskImage: 'linear-gradient(to right, #000 0%, rgba(0,0,0,0.45) 45%, transparent 100%)',
+        maskImage: 'linear-gradient(to right, #000 0%, rgba(0,0,0,0.45) 45%, transparent 100%)',
+      }}
+    >
+      <path d={WOBBLE_LINES[1]} stroke={color} strokeWidth={1.8} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 /**
  * Quiet vertical "spine" running the full height of the timeline canvas.
  * Acts as a visual thread the eye follows through the day. Soft-faded at

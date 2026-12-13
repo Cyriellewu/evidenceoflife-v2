@@ -75,6 +75,7 @@ import {
   MomentTimerSummary,
   ImportedEventTimeEditor,
   LifeReplay,
+  RecapDoneMark,
 } from './today/TodayRecapParts';
 import { OnThisDayCard } from './today/OnThisDayCard';
 import { TodayModeToggle } from '@/components/TodayModeToggle';
@@ -1960,13 +1961,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 if (hour < 20) return t('recap.evening');
                 return t('recap.night');
               };
-              const getPhaseIcon = (hour: number): string => {
-                if (hour < 12) return '☀';
-                if (hour < 14) return '☀';
-                if (hour < 17) return '🌤';
-                if (hour < 20) return '🌙';
-                return '✦';
-              };
               let lastPhase = '';
 
               return (
@@ -1982,7 +1976,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                     const isThread = thread.tag && thread.items.length > 1;
                     const firstHour = thread.startTime.getHours();
                     const phase = getPhaseLabel(firstHour);
-                    const phaseIcon = getPhaseIcon(firstHour);
                     const showPhase = phase !== lastPhase;
                     if (showPhase) lastPhase = phase;
 
@@ -2087,7 +2080,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                         {showPhase && (
                           <div className={cn('relative z-10 flex items-center gap-2 pb-2 pl-[3.125rem] pr-2 sm:pl-[5.375rem] sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
                             <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-footnote leading-none">
-                              {phaseIcon}
+                              <DoodleNode variant={gi} color="hsl(var(--muted-foreground) / 0.5)" className="mx-auto h-[9px] w-[9px]" />
                             </span>
                             <span data-testid="recap-phase" className="text-footnote font-medium text-muted-foreground/60">
                               {phase}
@@ -2185,7 +2178,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     )}
                                     {!isPlanOutline && todo.is_completed && (
                                       <span className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
-                                        <Check size={8} strokeWidth={2.5} />
+                                        <RecapDoneMark />
                                       </span>
                                     )}
                                     {isSavedSession && (

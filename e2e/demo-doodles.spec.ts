@@ -38,4 +38,18 @@ test.describe('demo doodles', () => {
     const blockBox = await block.boundingBox();
     expect(blockBox!.y).toBeGreaterThan(streamBox!.y + streamBox!.height - 1);
   });
+  test('completing a task draws the tick, then the strike, then files it in an open Done group', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await page.getByText('Tasks', { exact: true }).filter({ visible: true }).first().click();
+    const row = page.locator('[draggable="true"]').filter({ hasText: 'Draft project notes' }).first();
+    await row.getByTestId('doodle-checkbox').click();
+    await expect(row.getByTestId('doodle-checkbox').getByTestId('doodle-check').locator('path')).toHaveClass(/doodle-tick/);
+    await expect(row.getByTestId('doodle-strike')).toHaveClass(/doodle-strike-in/);
+    // The finished task then lands in Done, which opens so it is seen arriving.
+    const doneRow = page.locator('[draggable="true"]').filter({ hasText: 'Call home' }).first();
+    await expect(doneRow).toBeVisible({ timeout: 6_000 });
+    await expect(page.locator('[draggable="true"]').filter({ hasText: 'Draft project notes' }).first().getByTestId('doodle-strike')).toBeVisible();
+  });
 });
