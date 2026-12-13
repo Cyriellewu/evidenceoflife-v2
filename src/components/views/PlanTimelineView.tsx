@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { parseISO, format, isToday as isTodayFn } from 'date-fns';
 import { Clock, Check, X, Plus, CalendarDays, Trash2, ArrowLeft, Pencil, Timer, RotateCcw } from 'lucide-react';
 import { DETAIL_SEPARATOR } from '@/components/views/today/todayHelpers';
@@ -1704,7 +1705,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 )}
                 {(block.emoji || tagIcon) && (
                   <span className="flex-shrink-0 leading-none" style={{ fontSize: '14px' }}>
-                    {block.emoji || tagIcon}
+                    <DoodleEmoji emoji={(block.emoji || tagIcon)!} />
                   </span>
                 )}
                 {hideTitleTooNarrow ? (
@@ -1735,7 +1736,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     className="h-7 w-7 flex-shrink-0 rounded-lg border border-background/70 object-cover shadow-sm"
                   />
                 )}
-                {(block.emoji || tagIcon) && <span className="flex-shrink-0" style={{ fontSize: '15px' }}>{block.emoji || tagIcon}</span>}
+                {(block.emoji || tagIcon) && <span className="flex-shrink-0" style={{ fontSize: '15px' }}><DoodleEmoji emoji={(block.emoji || tagIcon)!} /></span>}
                 {!hideTitleTooNarrow && <span className="truncate" style={{ fontSize: '15px', fontWeight: 500, color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))', textShadow: isDarkMode ? '0 1px 1.5px rgba(0,0,0,0.30)' : undefined }}>{block.title}</span>}
               </div>
               {height > 34 && (
@@ -2109,7 +2110,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               {showTitleInActual && actHeight > 20 && (
                 <div className="px-2 py-1 relative z-10">
                   <div className="flex items-center gap-1 min-w-0">
-                    {(block.emoji || tagIcon) && <span className="flex-shrink-0" style={{ fontSize: '14px' }}>{block.emoji || tagIcon}</span>}
+                    {(block.emoji || tagIcon) && <span className="flex-shrink-0" style={{ fontSize: '14px' }}><DoodleEmoji emoji={(block.emoji || tagIcon)!} /></span>}
                     <span className="truncate" style={{ fontSize: '14px', fontWeight: 600, color: 'hsl(var(--foreground))' }}>
                       {block.title}
                     </span>
@@ -2529,7 +2530,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         )}
                         style={{ margin: 0, lineHeight: 1, opacity: block.isCompleted ? 0.5 : 1 }}
                       >
-                        {block.emoji || tagIcon}
+                        <DoodleEmoji emoji={(block.emoji || tagIcon)!} />
                       </span>
                     )}
                     <span
@@ -2586,7 +2587,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       {!suppressLeadingMeta && (block.emoji || tagIcon) && (
                         <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center leading-none"
                           style={{ fontSize: compactLayout ? '14px' : '15px', opacity: block.isCompleted ? 0.5 : 1 }}>
-                          {block.emoji || tagIcon}
+                          <DoodleEmoji emoji={(block.emoji || tagIcon)!} />
                         </span>
                       )}
                       <span

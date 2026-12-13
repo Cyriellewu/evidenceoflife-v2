@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { Clock3, MapPin, ArrowRight } from 'lucide-react';
 import type { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -153,7 +154,7 @@ export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCar
           />
         )}
         <div className="min-w-0 flex-1">
-          {moment.emoji && <span className="mr-1.5 text-base">{moment.emoji}</span>}
+          {moment.emoji && <span className="mr-1.5 text-base"><DoodleEmoji emoji={moment.emoji} /></span>}
           {text ? (
             <span className="text-footnote leading-6 text-[#544832] dark:text-foreground/85">{text}</span>
           ) : (

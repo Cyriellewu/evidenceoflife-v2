@@ -4,7 +4,7 @@ import { DayRouteCard } from '@/components/views/DayRouteSheet';
 import { useAuth } from '@/hooks/useAuth';
 import { trackEvent } from '@/lib/analytics';
 import { useMemo, useState, useRef, useCallback, useEffect, ChangeEvent } from 'react';
-import { autoClassifyTag, TAG_CATEGORY_ICONS } from '@/lib/autoTag';
+import { autoClassifyTag } from '@/lib/autoTag';
 import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { classifyMood } from '@/lib/moodClassifier';
@@ -42,6 +42,7 @@ import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
 import { WeekDateBar } from '@/components/WeekDateBar';
+import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodleArrow, DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -2152,7 +2153,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               >
                                 <div className="group/card relative">
                                   <div className={cn("flex min-w-0 items-start gap-2", isPlanOutline && "opacity-50")}>
-                                    {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]">{item.tagIcon}</span>}
+                                    {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={item.tagIcon} /></span>}
                                     {editingTodoId === todo.id && !isPlanOutline ? (
                                       <input
                                         autoFocus
@@ -2212,7 +2213,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
                                     {!isPlanOutline && hasTime && durationMin > 0 && (
                                       <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
-                                        ⏱ {todoDurLabel}
+                                        <DoodleEmoji emoji="⏱" className="mr-1" />{todoDurLabel}
                                       </span>
                                     )}
                                     {editingTodoId === todo.id && hasTime && durationMin > 0 && (
@@ -2308,7 +2309,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
                                     {hasTimer && durationMin > 0 && (
                                       <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
-                                        ⏱ {durationLabel}
+                                        <DoodleEmoji emoji="⏱" className="mr-1" />{durationLabel}
                                       </span>
                                     )}
                                     <ImportedEventTimeEditor event={event} onUpdate={onUpdateImportedEvent} />
@@ -2501,8 +2502,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   <div className="min-w-0">
                                     {/* Title — full content width; ~16px is normal mobile “medium-large” */}
                                     <div className="relative flex items-start gap-2 min-w-0 pr-0 sm:pr-16">
-                                      {!item.tagIcon && moment.emoji && <span className="flex-shrink-0 text-subhead leading-[1.4]">{moment.emoji}</span>}
-                                      {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]">{item.tagIcon}</span>}
+                                      {!item.tagIcon && moment.emoji && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={moment.emoji} /></span>}
+                                      {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={item.tagIcon} /></span>}
                                       {inlineEdit?.id === moment.id && inlineEdit.field === 'title' ? (
                                         <InlineMomentEdit
                                           variant="title"
@@ -2547,7 +2548,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
                                       {hasTimer && durationMin > 0 && (
                                         <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
-                                          ⏱ {momentDurLabel}
+                                          <DoodleEmoji emoji="⏱" className="mr-1" />{momentDurLabel}
                                         </span>
                                       )}
                                       {moment.location && (
@@ -2605,14 +2606,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       return (
                                         <div className="flex flex-wrap items-center gap-1 mt-1.5">
                                           {displayTags.slice(0, 4).map(tag => {
-                                            const icon = TAG_CATEGORY_ICONS[tag.toLowerCase()];
                                             return (
                                               <span
                                                 key={tag}
                                                 className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.04] px-2 py-0.5 text-caption font-medium text-muted-foreground/70"
                                               >
-                                                {icon && <span className="text-caption2 leading-none">{icon}</span>}
-                                                {tag}
+                                                <DoodleTagLabel tag={tag} className="text-caption2" />
                                               </span>
                                             );
                                           })}

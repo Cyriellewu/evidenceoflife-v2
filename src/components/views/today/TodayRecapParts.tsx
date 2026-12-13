@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { format, parseISO } from 'date-fns';
 import { Check, Clock, Clock3, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -275,7 +276,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     <div className={cn(className, 'rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.04] to-primary/[0.08] px-3.5 py-3')}>
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <span className="text-footnote">✨</span>
+          <span className="text-footnote"><DoodleEmoji emoji="✨" /></span>
           <p className="text-caption font-medium tracking-wide text-primary/70">{t('recap.lifeReplay')}</p>
         </div>
         {story && !loading && !localOnly && (
