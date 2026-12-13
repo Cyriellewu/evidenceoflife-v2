@@ -112,4 +112,25 @@ describe('LocationPopover typed-name safety', () => {
     const addr = await screen.findByTestId('place-current-address');
     expect(addr.textContent).toBe('Current address: 12 Main St');
   });
+
+  it('never saves a placeholder name: a nameless result asks for a typed name', async () => {
+    nearbyRecommendations.mockResolvedValue([{ name: 'Current location', lat: home.lat, lng: home.lng, category: 'other' }]);
+    sessionStorage.clear();
+    writeCachedGeoCoords(home);
+    const onSelect = vi.fn();
+    render(<LocationPopover presentation="sheet" onSelect={onSelect} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByText('Current location'));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+  });
+
+  it('uses the city when the result has no real name', async () => {
+    nearbyRecommendations.mockResolvedValue([{ name: '', city: 'Hoboken', lat: home.lat, lng: home.lng, category: 'other' }]);
+    sessionStorage.clear();
+    writeCachedGeoCoords(home);
+    const onSelect = vi.fn();
+    render(<LocationPopover presentation="sheet" onSelect={onSelect} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByText('Hoboken'));
+    expect(onSelect).toHaveBeenCalledWith({ name: 'Hoboken', lat: home.lat, lng: home.lng, category: 'other' });
+  });
 });

@@ -25,6 +25,7 @@ import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
 import { isNewYorkCity, loadNewYorkNeighborhoods, areaColorIndexes, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
 import { momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { getCachedCityName, resolveCityName } from '@/lib/cityName';
+import { displayPlaceName } from '@/lib/geoPlaceName';
 import { reportClientError } from '@/lib/errorReporting';
 
 interface MapViewProps {
@@ -1579,7 +1580,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
       const marker = L.marker([renderLat, renderLng], { icon })
         .addTo(mapRef.current!)
         .bindPopup(`<div style="text-align:center;font-family:inherit;padding:4px 2px;">
-          <p style="font-weight:600;font-size:14px;margin:0 0 2px;">${escapeHtml(place.name)}</p>
+          <p style="font-weight:600;font-size:14px;margin:0 0 2px;">${escapeHtml(displayPlaceName(place.name, lang).text)}</p>
           <p style="color:#888;font-size:13px;margin:0;">${place.visits} ${place.visits === 1 ? t('map.visit') : t('map.visits')}</p>
         </div>`, { closeButton: false, className: 'map-popup-minimal' });
 
@@ -2243,7 +2244,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-footnote truncate leading-tight">{place.name}</p>
+                      <p className={cn('font-medium text-footnote truncate leading-tight', displayPlaceName(place.name, lang).unnamed && 'italic text-muted-foreground/60')}>{displayPlaceName(place.name, lang).text}</p>
                       <p className="text-caption text-muted-foreground/60 mt-0.5">
                         {place.visits} {place.visits === 1 ? t('map.visit') : t('map.visits')}
                         {place.photos.length > 0 && ` · ${place.photos.length} ${place.photos.length === 1 ? t('map.photo') : t('map.photos')}`}

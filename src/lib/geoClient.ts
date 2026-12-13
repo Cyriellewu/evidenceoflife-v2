@@ -108,6 +108,10 @@ type PhotonProps = {
   city?: string;
   town?: string;
   village?: string;
+  suburb?: string;
+  district?: string;
+  locality?: string;
+  county?: string;
   state?: string;
   country?: string;
   osm_value?: string;
@@ -283,8 +287,27 @@ async function photonSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
   return mapped.slice(0, limit);
 }
 
+/** Neighbourhood / city-level name from Photon props; '' when none. */
+function photonArea(props: PhotonProps): string {
+  return [props.suburb, props.district, props.locality, props.city, props.town, props.village, props.county]
+    .map(v => sanitizePlaceName((v ?? '').trim(), ''))
+    .find(Boolean) ?? '';
+}
+
+/** City-level name only (for the `city` field). */
+function photonCity(props: PhotonProps): string {
+  return [props.city, props.town, props.village, props.county]
+    .map(v => sanitizePlaceName((v ?? '').trim(), ''))
+    .find(Boolean) ?? '';
+}
+
+/** Reverse-geocode name: POI/street label, else neighbourhood/city, else ''. Never a placeholder. */
+export function photonReverseName(props: PhotonProps): string {
+  const hasPoiOrStreet = Boolean(props.name || props.street);
+  return (hasPoiOrStreet ? photonLabel(props) : '') || photonArea(props) || photonLabel(props);
+}
+
 async function photonReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
-  const fallback = opts.lang?.startsWith('zh') ? '当前位置' : 'Current location';
   const params = new URLSearchParams({
     lat: String(opts.lat),
     lon: String(opts.lng),
@@ -299,13 +322,12 @@ async function photonReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
   const feature = json.features?.[0];
   const props = feature?.properties ?? {};
   const [lng, lat] = feature?.geometry?.coordinates ?? [opts.lng, opts.lat];
-  const name = photonLabel(props) || fallback;
   return {
-    name,
+    name: photonReverseName(props),
     lat: Number.isFinite(lat) ? lat : opts.lat,
     lng: Number.isFinite(lng) ? lng : opts.lng,
     category: photonCategory(props),
-    city: props.city || props.town || props.village || '',
+    city: photonCity(props),
     distance_m: 0,
   };
 }
@@ -334,7 +356,6 @@ export async function edgeSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
 }
 
 async function edgeReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
-  const fallback = opts.lang?.startsWith('zh') ? '当前位置' : 'Current location';
   const { data, error } = await supabase.functions.invoke('geo', {
     body: { type: 'reverse', lat: opts.lat, lng: opts.lng, lang: opts.lang },
   });
@@ -342,7 +363,7 @@ async function edgeReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
   const name = sanitizePlaceName(String(data?.name ?? ''), '');
   const city = sanitizePlaceName(String(data?.city ?? ''), '');
   return {
-    name: name || city || fallback,
+    name: name || city,
     lat: opts.lat,
     lng: opts.lng,
     category: String(data?.category || 'other'),
@@ -521,7 +542,8 @@ export async function nearbyRecommendations(
     out.push(r);
   };
 
-  if (here) push({ ...here, distance_m: 0 });
+  // A reverse result with no real name is not a place to offer.
+  if (here?.name) push({ ...here, distance_m: 0 });
   for (const r of [...overpassHits, ...photonHits]) push(r);
 
   return out

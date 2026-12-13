@@ -69,10 +69,11 @@ describe('geoPlaceName', () => {
     expect(isCoordLikeName('Starbucks, Beijing')).toBe(false);
   });
 
-  it('sanitizes coords / Nearby into a human fallback', () => {
-    expect(sanitizePlaceName('40.7128, -74.0060')).toBe('Current location');
-    expect(sanitizePlaceName('Nearby')).toBe('Current location');
-    expect(sanitizePlaceName('  ')).toBe('Current location');
+  it('sanitizes coords / Nearby / placeholders into the given fallback (empty by default)', () => {
+    expect(sanitizePlaceName('40.7128, -74.0060')).toBe('');
+    expect(sanitizePlaceName('Nearby')).toBe('');
+    expect(sanitizePlaceName('  ')).toBe('');
+    expect(sanitizePlaceName('Nearby', 'Somewhere')).toBe('Somewhere');
     expect(sanitizePlaceName('Blue Bottle Coffee, Oakland')).toBe('Blue Bottle Coffee, Oakland');
   });
 
