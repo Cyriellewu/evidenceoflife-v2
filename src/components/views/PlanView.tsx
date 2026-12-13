@@ -43,6 +43,7 @@ import { PlanDrift } from '@/components/today/PlanDrift';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { Moment } from '@/types';
 import type { MomentLinkPreview } from '@/types';
+import { DoodlePhaseIcon } from '@/components/DoodlePhaseIcon';
 import { AnytimeIcon, MorningIcon, AfternoonIcon, EveningIcon } from './segmentIcons';
 import { useAuth } from '@/hooks/useAuth';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -3082,7 +3083,7 @@ export function PlanView({
                         onClick={() => toggleSegment(seg.id)}
                         className="flex items-center gap-2 min-w-0"
                       >
-                        <seg.Icon size={15} strokeWidth={1.9} className="opacity-80 text-muted-foreground/80" />
+                        <DoodlePhaseIcon phase={seg.id} className="text-muted-foreground/80" />
                         <span className="text-headline text-foreground/70">{seg.label}</span>
                         {seg.todos.length > 0 && <span className="text-caption tabular-nums text-muted-foreground/55 font-normal">{seg.todos.length}</span>}
                         {collapsedSegments.has(seg.id)

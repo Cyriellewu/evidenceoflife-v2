@@ -180,7 +180,7 @@ describe('Recap stream', () => {
     </LanguageProvider>,
   );
 
-  it('phase headers use a neutral hand-drawn dot, not the ☀ / ✦ star glyphs', () => {
+  it('phase headers use a hand-drawn phase doodle, not the ☀ / ✦ star glyphs or a dot', () => {
     renderToday([
       moment({ id: 'a' }),
       moment({ id: 'b', text: 'Walk', createdAt: new Date(`${DATE}T12:00:00`).toISOString() }),
@@ -190,7 +190,8 @@ describe('Recap stream', () => {
     expect(phases.length).toBeGreaterThanOrEqual(2);
     for (const phase of phases) {
       const header = phase.parentElement as HTMLElement;
-      expect(within(header).getAllByTestId('doodle-node')).toHaveLength(1);
+      expect(within(header).getAllByTestId('doodle-phase-icon')).toHaveLength(1);
+      expect(within(header).queryByTestId('doodle-node')).toBeNull();
       expect(header.textContent).not.toMatch(/[☀✦✳✶★🌤🌙]/u);
     }
   });

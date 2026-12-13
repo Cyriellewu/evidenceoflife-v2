@@ -43,6 +43,7 @@ import dailyPainting from '@/assets/daily-painting.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
 import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
+import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
 import { DoodleArrow, DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -1274,7 +1275,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           <div className="flex gap-1.5  overflow-x-auto">
             {[...new Set([...autoDetectedTags, ...selectedTags])].map(tag => (
               <span key={tag} className="px-2 py-0.5 rounded-full text-xs font-medium bg-primary/15 text-primary flex items-center gap-1 whitespace-nowrap flex-shrink-0">
-                {tag}
+                <DoodleTagLabel tag={tag} className="text-caption2" />
                 <button onClick={() => setSelectedTags(prev => prev.filter(t => t !== tag))} className="hover:text-destructive"><X size={10} /></button>
               </span>
             ))}
@@ -1689,13 +1690,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               }
 
               // Determine activity phases based on time
-              const getPhaseLabel = (hour: number): string => {
-                if (hour < 12) return t('recap.morning');
-                if (hour < 14) return lang === 'zh' ? '午间' : 'Midday';
-                if (hour < 17) return t('recap.afternoon');
-                if (hour < 20) return t('recap.evening');
-                return t('recap.night');
-              };
+              const phaseLabels = {
+                morning: t('recap.morning'),
+                midday: lang === 'zh' ? '午间' : 'Midday',
+                afternoon: t('recap.afternoon'),
+                evening: t('recap.evening'),
+                night: t('recap.night'),
+              } as const;
+              const getPhaseLabel = (hour: number): string => phaseLabels[phaseForHour(hour)];
               let lastPhase = '';
 
               return (
@@ -1816,8 +1818,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           <div className={cn('relative z-10 flex items-center pb-2 pl-0.5 pr-2 sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
                             {/* Flush left under the time column; the backing patch interrupts the timeline line behind the label. */}
                             <span className="flex items-center gap-2 bg-background pr-2">
-                              <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-footnote leading-none">
-                                <DoodleNode variant={gi} color="hsl(var(--muted-foreground) / 0.7)" className="mx-auto h-[10px] w-[10px]" />
+                              <span aria-hidden="true" className="flex w-[18px] flex-shrink-0 items-center justify-center text-muted-foreground/70">
+                                <DoodlePhaseIcon phase={phaseForHour(firstHour)} />
                               </span>
                               <span data-testid="recap-phase" className="text-headline text-foreground/70">
                                 {phase}
@@ -2172,7 +2174,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           )}
                                           {editTags.map((tag, ti) => (
                                             <span key={ti} className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-footnote text-primary">
-                                              {tag}
+                                              <DoodleTagLabel tag={tag} className="text-caption2" />
                                               <button type="button" onClick={() => setEditTags(prev => prev.filter((_, i) => i !== ti))} aria-label={lang === 'zh' ? '去掉标签' : 'Remove tag'}><X size={10} /></button>
                                             </span>
                                           ))}

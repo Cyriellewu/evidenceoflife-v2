@@ -6,6 +6,7 @@ import {
 import { ChevronLeft, ChevronRight, CalendarDays, Sparkles, Clock, Tag, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Moment, DayRecord } from '@/types';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { autoClassifyTag, TAG_CATEGORY_COLORS, TAG_CATEGORY_ICONS } from '@/lib/autoTag';
 import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
@@ -348,7 +349,7 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
                     <span className="text-caption font-mono text-muted-foreground/50 mt-0.5 w-10 flex-shrink-0">{time}</span>
                     <div className="w-[7px] h-[7px] rounded-full mt-1.5 flex-shrink-0" style={{ backgroundColor: color }} />
                     <div className="flex-1 min-w-0">
-                      <span className="text-sm">{icon} {title}</span>
+                      <span className="text-sm"><DoodleEmoji emoji={icon} /> {title}</span>
                       {duration && <span className="text-xs text-muted-foreground/50 ml-1.5">({duration})</span>}
                     </div>
                   </div>
