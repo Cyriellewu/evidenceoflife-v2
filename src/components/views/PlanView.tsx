@@ -689,10 +689,10 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveTitle(); if (e.key === 'Escape') { setEditTitle(todo.title); setIsEditing(false); } }}
             className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 font-serif text-subhead font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
         ) : (
-          <div className="min-w-0 w-full md:flex-1">
+          <div className="flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
             <p
               className={cn(
-                "font-serif text-subhead font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-body md:truncate md:leading-tight",
+                "min-w-0 font-serif text-subhead font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-body md:truncate md:leading-tight",
                 todo.is_completed
                   ? "text-muted-foreground transition-colors duration-200"
                   : isDaily
@@ -718,6 +718,15 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               {/* One line when done (a two-line title would get a strike through the box, not the words). */}
               <DoodleStrikeText done={todo.is_completed} variant={todo.id.charCodeAt(0) || 0}>{todo.title}</DoodleStrikeText>
             </p>
+            {carriedFromDate && (
+              <span
+                data-testid="carried-day-marker"
+                className="flex-shrink-0 whitespace-nowrap text-footnote font-semibold not-italic text-muted-foreground/80"
+                title={lang === 'zh' ? '从往日延续 · 还没做' : 'Carried over from a past day'}
+              >
+                {`· ${format(new Date(`${carriedFromDate}T00:00:00`), lang === 'zh' ? 'M月d日' : 'MMM d')}`}
+              </span>
+            )}
           </div>
         )}
         {!isEditing && (
@@ -736,14 +745,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 <Repeat size={10} strokeWidth={2.25} />
                 <span>{tLang('plan.dailyBadge')}</span>
               </button>
-            )}
-            {carriedFromDate && (
-              <span
-                className="flex-shrink-0 rounded-full bg-amber-500/[0.14] px-1.5 py-0.5 font-mono text-caption text-amber-600/90 dark:text-amber-400/85"
-                title={lang === 'zh' ? '从往日延续 · 还没做' : 'Carried over from a past day'}
-              >
-                {format(new Date(`${carriedFromDate}T00:00:00`), lang === 'zh' ? 'M月d日' : 'MMM d')}
-              </span>
             )}
             {hasSteps && (
               <span
@@ -3110,8 +3111,8 @@ export function PlanView({
                         onClick={() => toggleSegment(seg.id)}
                         className="flex items-center gap-2 min-w-0"
                       >
-                        <seg.Icon size={13} strokeWidth={1.9} className="opacity-80 text-muted-foreground/80" />
-                        <span className="text-footnote font-semibold text-foreground/70">{seg.label}</span>
+                        <seg.Icon size={15} strokeWidth={1.9} className="opacity-80 text-muted-foreground/80" />
+                        <span className="text-subhead font-semibold text-foreground/70">{seg.label}</span>
                         {seg.todos.length > 0 && <span className="text-caption tabular-nums text-muted-foreground/55 font-normal">{seg.todos.length}</span>}
                         {collapsedSegments.has(seg.id)
                           ? <ChevronRight size={14} className="text-muted-foreground/55" />

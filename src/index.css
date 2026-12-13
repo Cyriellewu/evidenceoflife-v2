@@ -1167,6 +1167,10 @@
 @keyframes cal-in-from-above { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes cal-in-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes cal-in-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes doodle-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .doodle-nudge { animation: doodle-nudge 1.6s ease-in-out 900ms infinite; }
+}
 @keyframes doodle-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 /* Stretched doodles (underline, strike) wipe in left to right; the negative
    insets keep round caps and wobble that spill past the box visible. */
@@ -1329,7 +1333,7 @@
 
 /* Phone Today: height the bottom Tasks | Timeline | Recap switcher takes, so
    the fixed composers and timer dock sit above it. Set by Index (data-today-switcher). */
-html[data-today-switcher] { --today-switcher-h: 2.75rem; }
+html[data-today-switcher] { --today-switcher-h: 2.5rem; }
 
 /* Composer glass: the soft blur strip just above a docked composer. Content
    blurs and dims gradually as it scrolls under, instead of a hard edge. */

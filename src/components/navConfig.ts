@@ -1,4 +1,4 @@
-import { Calendar, Clock3, Library, MapPin, Pin } from 'lucide-react';
+import { DoodleCalendar, DoodleLibrary, DoodleMap, DoodlePin, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
 import type { TabType } from '@/types';
 
 // Icon tint per section (nav-tint-* classes in index.css set --nav-tint).
@@ -20,21 +20,21 @@ export const SHEET_KEYS_BY_TAB: Partial<Record<TabType, SheetKey[]>> = {
 };
 
 // Primary navigation tabs (full-page views)
-export const tabConfig: { id: TabType; icon: typeof Clock3; labelKey: string }[] = [
-  { id: 'today', icon: Clock3, labelKey: 'nav.today' },
-  { id: 'calendar', icon: Calendar, labelKey: 'nav.calendar' },
-  { id: 'map', icon: MapPin, labelKey: 'nav.places' },
+export const tabConfig: { id: TabType; icon: DoodleIcon; labelKey: string }[] = [
+  { id: 'today', icon: DoodleSun, labelKey: 'nav.today' },
+  { id: 'calendar', icon: DoodleCalendar, labelKey: 'nav.calendar' },
+  { id: 'map', icon: DoodleMap, labelKey: 'nav.places' },
 ];
 
 // Sheet-opener quick-access buttons: Library (notes + quick links) and
 // Upcoming (deadlines + habits), each opening one shared sheet.
-export type SheetItem = { id: TabType; icon: typeof Clock3; shortLabel: string; hint: string };
+export type SheetItem = { id: TabType; icon: DoodleIcon; shortLabel: string; hint: string };
 export const sheetGroups: { labelKey: string; items: SheetItem[] }[] = [
   {
     labelKey: 'sidenav.more',
     items: [
-      { id: 'notes', icon: Library, shortLabel: 'Library', hint: 'Notes & quick links' },
-      { id: 'dues', icon: Pin, shortLabel: 'Upcoming', hint: 'Deadlines & habits' },
+      { id: 'notes', icon: DoodleLibrary, shortLabel: 'Library', hint: 'Notes & quick links' },
+      { id: 'dues', icon: DoodlePin, shortLabel: 'Upcoming', hint: 'Deadlines & habits' },
     ],
   },
 ];

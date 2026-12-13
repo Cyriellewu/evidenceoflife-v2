@@ -26,6 +26,7 @@ const DATE = '2026-06-10';
 type Spies = Record<'addTodo' | 'updateTodo' | 'deleteTodo' | 'restoreTodo', ReturnType<typeof vi.fn>>;
 let spies: Spies;
 
+let carryExtra = false;
 function Harness() {
   const api = useTodos(DATE, { sideEffects: false });
   const apiRef = useRef(api);
@@ -42,7 +43,9 @@ function Harness() {
       <PlanView
         date={DATE}
         todos={api.todos}
-        pastDayOpenTodos={api.pastDayOpenTodos}
+        pastDayOpenTodos={carryExtra && api.todos[0]
+          ? [...api.pastDayOpenTodos, { ...api.todos[0], id: 'carry-1', title: 'Carried errand', date: '2026-06-08', is_completed: false, parent_due_id: null }]
+          : api.pastDayOpenTodos}
         stepsByParent={api.stepsByParent}
         toggleRecurring={api.toggleRecurring}
         addTodo={spies.addTodo as unknown as typeof api.addTodo}
@@ -82,7 +85,7 @@ beforeEach(() => {
   localStorage.setItem('app-language', 'en');
   localStorage.setItem('plan-list-default', 'grouped');
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; });
 
 describe('PlanView tasks', () => {
   it('lists the day\'s tasks from the shared todos', async () => {
@@ -189,5 +192,27 @@ describe('PlanView tasks', () => {
     expect(await screen.findByText('Draft project notes')).toBeInTheDocument();
     expect(spies.restoreTodo).toHaveBeenCalledTimes(1);
     expect(spies.restoreTodo.mock.calls[0][0]).toMatchObject({ id: `demo-todo-2-${DATE}`, title: 'Draft project notes' });
+  });
+});
+
+describe('PlanView type and carried-over marker', () => {
+  it('segment headings use the next type step up (subhead, not footnote)', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const heading = screen.getByText('Morning');
+    expect(heading).toHaveClass('text-subhead', 'font-semibold');
+    expect(heading).not.toHaveClass('text-footnote');
+  });
+
+  it('a carried-over task shows its day inline next to the title, bold and not italic, not on its own line', async () => {
+    carryExtra = true;
+    renderPlan();
+    const title = await screen.findByText('Carried errand');
+    const marker = await screen.findByTestId('carried-day-marker');
+    expect(marker).toHaveTextContent('· Jun 8');
+    expect(marker).toHaveClass('font-semibold', 'not-italic', 'text-footnote');
+    // Same flex row as the title, so it adds no line to the card.
+    expect(marker.parentElement).toBe(title.parentElement);
+    expect(marker.parentElement).toHaveClass('flex', 'items-baseline');
   });
 });

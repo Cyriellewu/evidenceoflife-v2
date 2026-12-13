@@ -209,6 +209,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
 
   // Photo lightbox state
+  // Recap summary line: the categories beyond the biggest one are behind a tap.
+  const [statsOpen, setStatsOpen] = useState(false);
   const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number } | null>(null);
 
   // Moment timer state
@@ -1326,7 +1328,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative w-[55%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
+            className="relative w-[64%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
             style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
@@ -1519,9 +1521,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             </div>
           ) : undefined}
           onSendLongPress={() => setRecapMenuOpen(true)}
-          above={
+          leading={
             <InputPlusMenu
-              hideTrigger
               open={recapMenuOpen}
               onOpenChange={setRecapMenuOpen}
               emojis={emojis}
@@ -1628,8 +1629,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
           if (timelineItems.length === 0) {
             return (
-              <div className="flex min-h-[42vh] items-center justify-center">
-                <div className="w-full max-w-md rounded-3xl border border-border bg-[hsl(var(--surface-soft))] px-8 py-10 text-center shadow-[0_8px_24px_hsl(var(--foreground)/0.04)]">
+              <div className="flex min-h-[42vh] flex-col items-center justify-center gap-3">
+                <div data-testid="recap-empty-card" className="w-full max-w-md rounded-3xl border border-border bg-[hsl(var(--surface-soft))] px-8 py-10 text-center shadow-[0_8px_24px_hsl(var(--foreground)/0.04)]">
                   <p className="text-[17px] font-normal text-[hsl(var(--text-soft))]">
                     {lang === 'zh' ? '今天的回看' : 'Recap my day'}
                   </p>
@@ -1638,8 +1639,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                       ? buildYesterdayNudge(lang)
                       : lang === 'zh' ? '还没有记录。在下方添加一条 moment。' : 'Nothing logged yet. Add a moment below.'}
                   </p>
-                  <DoodleArrow className="mx-auto mt-3" />
                 </div>
+                {/* Outside the card, pointing down at the composer; a gentle looping nudge (off for reduced motion). */}
+                <DoodleArrow className="doodle-nudge h-9 w-8" />
               </div>
             );
           }
@@ -1719,55 +1721,62 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             <>
                {/* ─── Today Summary (compact) ─── */}
                <div className="mb-2 pb-2 border-b border-border/30">
-                 <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-footnote leading-5">
-                   <span className="text-footnote font-semibold text-foreground">{realItemCount}</span>
-                   <span className="text-muted-foreground/65">{realItemCount === 1 ? t('recap.moment') : t('recap.moments')}</span>
-                   {totalActiveMin > 0 && (
+                 {(() => {
+                   const tagTotals = new Map<string, { min: number; color: string }>();
+                   for (const seg of rhythmSegments) {
+                     const existing = tagTotals.get(seg.tag);
+                     if (existing) existing.min += seg.durationMin;
+                     else tagTotals.set(seg.tag, { min: seg.durationMin, color: seg.color });
+                   }
+                   const sorted = [...tagTotals.entries()].sort((a, b) => b[1].min - a[1].min);
+                   const fmtMin = (min: number) => `${Math.floor(min / 60) > 0 ? `${Math.floor(min / 60)}h` : ''}${min % 60 > 0 ? `${min % 60}m` : min >= 60 ? '' : '0m'}`;
+                   const chip = ([tag, info]: [string, { min: number; color: string }]) => (
+                     <span key={tag} className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap">
+                       <span className="h-[5px] w-[5px] flex-shrink-0 rounded-full" style={{ backgroundColor: info.color }} />
+                       <span className="truncate text-muted-foreground/70">{tag}</span>
+                       <span className="flex-shrink-0 tabular-nums text-caption text-muted-foreground/60">{fmtMin(info.min)}</span>
+                     </span>
+                   );
+                   const rest = sorted.slice(1);
+                   return (
                      <>
-                       <span className="text-muted-foreground/30">·</span>
-                       <span className="text-footnote font-semibold text-foreground">
-                         {activeHours > 0 ? `${activeHours}h` : ''}{activeMins > 0 ? `${activeMins}m` : activeHours > 0 ? '' : '0m'}
-                       </span>
-                       <span className="text-muted-foreground/65">{t('recap.active')}</span>
-                     </>
-                   )}
-                   {rhythmSegments.length > 0 && (() => {
-                     const tagTotals = new Map<string, { min: number; color: string }>();
-                     for (const seg of rhythmSegments) {
-                       const existing = tagTotals.get(seg.tag);
-                       if (existing) existing.min += seg.durationMin;
-                       else tagTotals.set(seg.tag, { min: seg.durationMin, color: seg.color });
-                     }
-                     const sorted = [...tagTotals.entries()].sort((a, b) => b[1].min - a[1].min);
-                     const TOP_N = 3;
-                     const top = sorted.slice(0, TOP_N);
-                     const extraCount = Math.max(0, sorted.length - TOP_N);
-                     return (
-                       <>
-                         {top.map(([tag, info]) => {
-                           const h = Math.floor(info.min / 60);
-                           const m = info.min % 60;
-                           return (
-                             <span key={tag} className="inline-flex flex-shrink-0 items-center gap-0.5 whitespace-nowrap">
-                               <span className="text-muted-foreground/30">·</span>
-                               <span className="w-[5px] h-[5px] rounded-full flex-shrink-0" style={{ backgroundColor: info.color }} />
-                               <span className="text-muted-foreground/50 ml-0.5">{tag}</span>
-                               <span className="tabular-nums text-muted-foreground/40 text-caption">
-                                 {h > 0 ? `${h}h` : ''}{m > 0 ? `${m}m` : h > 0 ? '' : '0m'}
-                               </span>
-                             </span>
-                           );
-                         })}
-                         {extraCount > 0 && (
-                           <span className="inline-flex flex-shrink-0 items-center gap-0.5 whitespace-nowrap">
-                             <span className="text-muted-foreground/30">·</span>
-                             <span className="text-muted-foreground/45 text-caption">+{extraCount} more</span>
-                           </span>
+                       {/* One compact line: count, active time, the biggest category; the rest is behind a tap. */}
+                       <div data-testid="recap-stats-line" className="flex min-w-0 max-w-full flex-nowrap items-center gap-x-1.5 overflow-hidden text-footnote leading-5">
+                         <span className="flex-shrink-0 font-semibold text-foreground">{realItemCount}</span>
+                         <span className="flex-shrink-0 text-muted-foreground/65">{realItemCount === 1 ? t('recap.moment') : t('recap.moments')}</span>
+                         {totalActiveMin > 0 && (
+                           <>
+                             <span className="flex-shrink-0 text-muted-foreground/30">·</span>
+                             <span className="flex-shrink-0 font-semibold text-foreground">{fmtMin(totalActiveMin)}</span>
+                             <span className="flex-shrink-0 text-muted-foreground/65">{t('recap.active')}</span>
+                           </>
                          )}
-                       </>
-                     );
-                   })()}
-                 </div>
+                         {sorted[0] && (
+                           <>
+                             <span className="flex-shrink-0 text-muted-foreground/30">·</span>
+                             {chip(sorted[0])}
+                           </>
+                         )}
+                         {rest.length > 0 && (
+                           <button
+                             type="button"
+                             data-testid="recap-stats-more"
+                             aria-expanded={statsOpen}
+                             onClick={() => setStatsOpen(o => !o)}
+                             className="ml-auto flex-shrink-0 rounded-full px-1.5 text-caption text-muted-foreground/70 transition-colors hover:text-foreground"
+                           >
+                             {statsOpen ? (lang === 'zh' ? '收起' : 'Less') : `+${rest.length}`}
+                           </button>
+                         )}
+                       </div>
+                       {statsOpen && rest.length > 0 && (
+                         <div data-testid="recap-stats-rest" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-footnote leading-5">
+                           {rest.map(chip)}
+                         </div>
+                       )}
+                     </>
+                   );
+                 })()}
                </div>
               {!isMobile && shouldShowTimeBreakdownCard && (
                  <div className="mt-4 px-1">
@@ -2477,7 +2486,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   // small action buttons keep their own taps.
                                   onClick={(e) => {
                                     const target = e.target as HTMLElement;
-                                    if (target.closest('button, a, input, textarea, [role="button"]')) return;
+                                    // A photo tap opens the viewer only; it must not open the editor (which focuses a textarea and raises the keyboard).
+                                    if (target.closest('button, a, input, textarea, img, [data-testid="photo-thumb"], [role="button"]')) return;
                                     startEdit(moment);
                                   }}
                                 >
