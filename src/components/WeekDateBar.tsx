@@ -4,11 +4,14 @@ import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { useLanguage } from '@/hooks/useLanguage';
+import { DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
 
 interface WeekDateBarProps {
   selectedDate: Date;
   onDateSelect: (date: Date) => void;
   recordedDates?: Set<string>;
+  /** Which day counts as today (the demo is pinned to a fixed date). Defaults to the real today. */
+  todayDate?: Date;
   // Drag/drop support
   onTaskMove?: (taskId: string, newDate: string) => Promise<void> | void;
 }
@@ -24,7 +27,7 @@ export function weekSwipeDirection(dx: number, dy: number, threshold = 40): 'nex
   return dx < 0 ? 'next' : 'prev';
 }
 
-export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskMove }: WeekDateBarProps) {
+export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskMove, todayDate }: WeekDateBarProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
   const [animState, setAnimState] = useState<'idle' | 'out-left' | 'out-right' | 'in-left' | 'in-right'>('idle');
@@ -173,7 +176,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
           className={cn('flex items-center justify-between px-1 py-0.5', animClass)}
         >
           {weekDays.map(day => {
-            const isCurrentDay = isToday(day);
+            const isCurrentDay = todayDate ? isSameDay(day, todayDate) : isToday(day);
             const isSelected = isSameDay(day, selectedDate);
             const dateStr = format(day, 'yyyy-MM-dd');
             const hasRecord = recordedDates?.has(dateStr);
@@ -242,9 +245,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                 }}
                 className={cn(
                   'group relative flex min-w-[38px] flex-col items-center rounded-xl px-1.5 py-1 transition-all',
-                  isCurrentDay
-                    ? 'bg-muted/35'
-                    : 'hover:bg-muted/30',
+                  'hover:bg-muted/30',
                   isHoverValid ? 'ring-2 ring-primary/50 bg-primary/8' : '',
                   isSuccess ? 'bg-primary/10' : ''
                 )}
@@ -273,7 +274,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
 
                 <span
                   className={cn(
-                    'mt-0.5 text-subhead leading-tight tabular-nums transition-colors',
+                    'relative mt-0.5 inline-flex h-7 w-7 items-center justify-center text-subhead leading-tight tabular-nums transition-colors',
                     isCurrentDay
                       ? 'font-semibold text-foreground'
                       : isSelected
@@ -282,16 +283,12 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                   )}
                 >
                   {format(day, 'd')}
+                  {isCurrentDay && <DoodleCircle variant={day.getDate()} strokeWidth={1.6} />}
+                  {isSelected && !isCurrentDay && <DoodleUnderline variant={day.getDate()} />}
                 </span>
 
                 <div className="mt-0.5 h-1.5 flex items-center">
-                  {isCurrentDay ? (
-                    <div className="h-1 w-1 rounded-full bg-primary/50" />
-                  ) : hasRecord ? (
-                    <div className="h-1 w-1 rounded-full bg-primary/35" />
-                  ) : isSelected ? (
-                    <div className="h-1 w-1 rounded-full bg-foreground/30" />
-                  ) : null}
+                  {hasRecord ? <div className="h-1 w-1 rounded-full bg-primary/35" /> : null}
                 </div>
               </button>
             );

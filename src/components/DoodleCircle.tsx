@@ -9,13 +9,75 @@ const CIRCLE_PATHS = [
   'M12 6 C21 1 34 6 36 16 C38 26 30 36 19 36 C9 36 3 27 5 17 C7 9 15 3 25 5 C30 6 34 10 35 15',
 ] as const;
 
-interface DoodleCircleProps {
-  /** Which loop to draw (0 to 2); wraps around, so a day number works as a seed. */
+const UNDERLINE_PATHS = [
+  'M2 5 C10 2 18 7 28 3.5 C36 1.5 44 5 48 3',
+  'M2 3 C12 6 20 1.5 30 4.5 C38 6.5 44 3 48 4.5',
+] as const;
+
+const CHECK_PATHS = [
+  'M4 13 C6 14 8 17 10 19 C13 12 17 7 21 4',
+  'M3.5 12 C6 13.5 8.5 16 9.5 19.5 C12 13 16.5 8 20.5 5',
+] as const;
+
+const STRIKE_PATHS = [
+  'M1 5 C18 2 34 6.5 52 3.5 C70 1.5 86 5.5 99 3',
+  'M1 3 C20 6 38 1.5 56 4.5 C74 6.5 88 2.5 99 4.5',
+] as const;
+
+const ARROW_PATHS = [
+  'M11 2 C14 9 9 17 12 27 M6 21 C8 24 10 26 12 28 C14 25 16 23 19 21',
+  'M13 2 C9 10 14 18 12 27 M5.5 22 C8 24 10.5 26 12 28.5 C13.5 25 16 23 18.5 20.5',
+] as const;
+
+const PRIMARY = 'hsl(var(--primary))';
+
+function pick<T>(list: readonly T[], variant: number): T {
+  return list[((variant % list.length) + list.length) % list.length];
+}
+
+interface DoodlePathProps {
+  d: string;
+  color: string;
+  strokeWidth: number;
+  animate: boolean;
+  opacity?: number;
+  linejoin?: boolean;
+  /**
+   * For shapes stretched with preserveAspectRatio="none" (underline, strike).
+   * Chrome measures dashes in screen pixels under non-scaling-stroke, so the
+   * pathLength dash trick draws only part of a wide line. These skip the dash
+   * and the parent <svg> wipes in with `.doodle-wipe` instead.
+   */
+  stretch?: boolean;
+}
+
+/** The shared marker stroke: pathLength 1 so one dash animation fits any shape. */
+function DoodlePath({ d, color, strokeWidth, animate, opacity, linejoin, stretch }: DoodlePathProps) {
+  return (
+    <path
+      d={d}
+      pathLength={stretch ? undefined : 1}
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin={linejoin ? 'round' : undefined}
+      vectorEffect="non-scaling-stroke"
+      opacity={opacity}
+      className={cn(animate && !stretch && 'doodle-draw')}
+      style={stretch ? undefined : { strokeDasharray: 1, strokeDashoffset: 0 }}
+    />
+  );
+}
+
+interface DoodleProps {
+  /** Which stroke to draw; wraps around, so a day number works as a seed. */
   variant?: number;
   /** Draw the stroke on when it appears. Off under prefers-reduced-motion regardless. */
   animate?: boolean;
   className?: string;
   strokeWidth?: number;
+  /** Any CSS colour. Defaults to the primary token (currentColor for the strike). */
+  color?: string;
 }
 
 /**
@@ -23,8 +85,7 @@ interface DoodleCircleProps {
  * positioned: put it inside a `relative` box and it spills slightly past the
  * edges. The colour is the primary token.
  */
-export function DoodleCircle({ variant = 0, animate = true, className, strokeWidth = 2.2 }: DoodleCircleProps) {
-  const d = CIRCLE_PATHS[((variant % CIRCLE_PATHS.length) + CIRCLE_PATHS.length) % CIRCLE_PATHS.length];
+export function DoodleCircle({ variant = 0, animate = true, className, strokeWidth = 2.2, color = PRIMARY }: DoodleProps) {
   return (
     <svg
       aria-hidden
@@ -33,29 +94,13 @@ export function DoodleCircle({ variant = 0, animate = true, className, strokeWid
       fill="none"
       className={cn('pointer-events-none absolute -inset-[3px] h-[calc(100%+6px)] w-[calc(100%+6px)] overflow-visible', className)}
     >
-      <path
-        d={d}
-        pathLength={1}
-        stroke="hsl(var(--primary))"
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-        className={cn(animate && 'doodle-draw')}
-        style={{ strokeDasharray: 1, strokeDashoffset: 0 }}
-      />
+      <DoodlePath d={pick(CIRCLE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} linejoin />
     </svg>
   );
 }
 
-const UNDERLINE_PATHS = [
-  'M2 5 C10 2 18 7 28 3.5 C36 1.5 44 5 48 3',
-  'M2 3 C12 6 20 1.5 30 4.5 C38 6.5 44 3 48 4.5',
-] as const;
-
 /** A short wobbly marker line for under a date. Same rules as DoodleCircle. */
-export function DoodleUnderline({ variant = 0, animate = true, className, strokeWidth = 2 }: DoodleCircleProps) {
-  const d = UNDERLINE_PATHS[((variant % UNDERLINE_PATHS.length) + UNDERLINE_PATHS.length) % UNDERLINE_PATHS.length];
+export function DoodleUnderline({ variant = 0, animate = true, className, strokeWidth = 2, color = PRIMARY }: DoodleProps) {
   return (
     <svg
       aria-hidden
@@ -63,19 +108,55 @@ export function DoodleUnderline({ variant = 0, animate = true, className, stroke
       viewBox="0 0 50 8"
       fill="none"
       preserveAspectRatio="none"
-      className={cn('pointer-events-none absolute inset-x-0 -bottom-1 h-1.5 w-full overflow-visible', className)}
+      className={cn('pointer-events-none absolute inset-x-0 -bottom-1 h-1.5 w-full overflow-visible', animate && 'doodle-wipe', className)}
     >
-      <path
-        d={d}
-        pathLength={1}
-        stroke="hsl(var(--primary))"
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-        opacity={0.8}
-        className={cn(animate && 'doodle-draw')}
-        style={{ strokeDasharray: 1, strokeDashoffset: 0 }}
-      />
+      <DoodlePath d={pick(UNDERLINE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} opacity={0.8} stretch />
+    </svg>
+  );
+}
+
+/** A hand-ticked check mark. Inline (not absolute), sized like an icon. */
+export function DoodleCheck({ variant = 0, animate = true, className, strokeWidth = 2, color = PRIMARY }: DoodleProps) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="doodle-check"
+      viewBox="0 0 24 24"
+      fill="none"
+      className={cn('pointer-events-none h-3.5 w-3.5 shrink-0 overflow-visible', className)}
+    >
+      <DoodlePath d={pick(CHECK_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} linejoin />
+    </svg>
+  );
+}
+
+/** A wobbly line struck through text. Put it in a `relative` box over the text. */
+export function DoodleStrike({ variant = 0, animate = true, className, strokeWidth = 2, color = 'currentColor' }: DoodleProps) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="doodle-strike"
+      viewBox="0 0 100 8"
+      fill="none"
+      preserveAspectRatio="none"
+      className={cn('pointer-events-none absolute inset-x-0 top-[55%] h-1.5 w-full -translate-y-1/2 overflow-visible', animate && 'doodle-wipe', className)}
+    >
+      <DoodlePath d={pick(STRIKE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} stretch />
+    </svg>
+  );
+}
+
+/** A hand-drawn arrow pointing down, for nudging towards what's below. */
+export function DoodleArrow({ variant = 0, animate = true, className, strokeWidth = 2, color = PRIMARY }: DoodleProps) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="doodle-arrow"
+      viewBox="0 0 24 32"
+      fill="none"
+      className={cn('pointer-events-none h-6 w-5 shrink-0 overflow-visible', className)}
+    >
+      <DoodlePath d={pick(ARROW_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} linejoin />
     </svg>
   );
 }
