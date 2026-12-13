@@ -41,8 +41,10 @@ for (const [label, size, mobile] of [
         // The location switch lives in Settings, not here.
         await expect(sheet.getByText('Record location while the app is open')).toHaveCount(0);
         // The sheet's own controls respond.
-        await sheet.getByRole('button', { name: 'Previous day' }).click();
-        await sheet.getByRole('button', { name: 'Next day' }).click();
+        const days = sheet.getByTestId('week-date-strip').getByRole('button');
+        await days.nth(0).click();
+        await days.nth(1).click();
+        await expect(sheet.getByTestId('week-date-strip').getByTestId('doodle-circle')).toHaveCount(1);
         await sheet.getByRole('button', { name: /^Map$/ }).click();
         await expect(page.getByRole('dialog', { name: 'Day route' })).toHaveCount(0);
         // Nothing left behind that would swallow taps.
