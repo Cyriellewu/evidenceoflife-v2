@@ -971,6 +971,26 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     setInlineInsertPhotos([]);
   };
 
+  // Tapping elsewhere closes an EMPTY "Fill in" box. Once something is typed
+  // or a photo is added it stays until sent or cancelled with ×, so a stray
+  // tap never throws a draft away.
+  const inlineInsertBoxRef = useRef<HTMLDivElement>(null);
+  const inlineInsertEmpty = !inlineInsertText.trim() && inlineInsertPhotos.length === 0;
+  useEffect(() => {
+    if (inlineInsertTime === null || !inlineInsertEmpty) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target || inlineInsertBoxRef.current?.contains(target)) return;
+      // Popovers and menus opened from the box render in portals.
+      if (target.closest('[data-radix-popper-content-wrapper], [role="dialog"], [role="menu"], [role="listbox"]')) return;
+      setInlineInsertTime(null);
+      setInlineInsertText('');
+      setInlineInsertPhotos([]);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [inlineInsertTime, inlineInsertEmpty]);
+
   const handlePhotoClick = () => {
     // Open the native picker in the user gesture. On iOS it already offers
     // camera and library choices, so another sheet duplicates the same step.
@@ -1989,7 +2009,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                         {/* ── Inline insert between threads ── */}
                         {midpointStr && gapMinutes > 10 && (
                           inlineInsertTime === midpointStr ? (
-                            <div className="flex items-stretch gap-0">
+                            <div ref={inlineInsertBoxRef} data-testid="inline-insert" className="flex items-stretch gap-0">
                               <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
                               <span className="tabular-nums text-footnote text-primary/60 sm:text-footnote">{midpointStr}</span>
                               </div>

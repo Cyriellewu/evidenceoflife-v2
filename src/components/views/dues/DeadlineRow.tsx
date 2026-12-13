@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 import { DEADLINE_TONES, describeDeadline, pickDeadlineIcon } from '@/lib/deadlineDisplay';
 import type { DueWithStats } from '@/hooks/useDues';
+import { DoodleCheckbox } from '@/components/DoodleCircle';
 
 /**
  * Compact deadline row (icon circle, title, time left, check). Tapping the row
@@ -54,11 +55,7 @@ export function DeadlineRow({
           : (lang === 'zh' ? `完成「${due.title}」` : `Complete “${due.title}”`)}
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {completed ? (
-          <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[hsl(var(--habit))] text-footnote font-bold text-background">✓</span>
-        ) : (
-          <span className="h-[22px] w-[22px] rounded-full border-2 border-muted-foreground/35 transition-colors hover:border-[hsl(var(--deadline))]" />
-        )}
+        <DoodleCheckbox checked={completed} size={20} variant={due.id.charCodeAt(0) || 0} className={completed ? undefined : 'hover:border-[hsl(var(--deadline))]'} />
       </button>
     </div>
   );

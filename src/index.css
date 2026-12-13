@@ -1195,7 +1195,7 @@
 
 
 /* ── Toast capsule + task-done feel ─────────────────────────────────────
-   Keyframes only; usage lives in ui/toast.tsx and PlanView TodoItem. */
+   Keyframes only; usage lives in ui/toast.tsx. */
 @keyframes eol-toast-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1204,28 +1204,6 @@
   from { opacity: 1; }
   to { opacity: 0; }
 }
-@keyframes eol-check-pop {
-  0% { transform: scale(0.85); }
-  60% { transform: scale(1.08); }
-  100% { transform: scale(1); }
-}
-@keyframes eol-strike-draw {
-  from { background-size: 0% 1.5px; }
-  to { background-size: 100% 1.5px; }
-}
-.eol-check-pop { animation: eol-check-pop 260ms cubic-bezier(0.22, 1, 0.36, 1); }
-.eol-strike-draw {
-  text-decoration: none !important;
-  background-image: linear-gradient(currentColor, currentColor);
-  background-repeat: no-repeat;
-  background-position: 0 58%;
-  background-size: 100% 1.5px;
-  animation: eol-strike-draw 200ms ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-  .eol-check-pop, .eol-strike-draw { animation: none; }
-}
-
 /* Push-style mobile nav drawer (MobileNavChrome + Index shell).
    The app shell (.nav-shell) slides right and scales into a rounded card while
    the nav sits underneath on a warm surface painted on <body>.
