@@ -32,7 +32,7 @@ export default {
       fontFamily: {
         sans: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
         serif: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
-        handwriting: ['LXGW WenKai TC', 'cursive'],
+        handwriting: ['"LXGW WenKai TC"', '"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'cursive'],
       },
       colors: {
         border: "hsl(var(--border))",
