@@ -14,6 +14,7 @@ import { GoogleCalendarButton } from '@/components/GoogleCalendarButton';
 import { RouteRecordingToggle } from '@/components/RouteRecordingToggle';
 import { PasswordSetting } from '@/components/PasswordSetting';
 import { StorageImage } from '@/components/StorageImage';
+import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { buildEvidenceExport, serializeEvidenceExport, evidenceExportFilename } from '@/lib/exportEvidence';
 import { Moment } from '@/types';
 
@@ -39,29 +40,23 @@ function Row({ label, children, className }: { label: string; children?: ReactNo
   );
 }
 
-function Segmented<T extends string>({ value, options, onChange }: {
+function Segmented<T extends string>({ value, options, onChange, ariaLabel }: {
   value: T;
   options: { id: T; label: string; icon?: ReactNode }[];
   onChange: (v: T) => void;
+  ariaLabel: string;
 }) {
   return (
-    <div className="inline-flex rounded-full bg-secondary/60 p-0.5">
-      {options.map(o => (
-        <button
-          key={o.id}
-          type="button"
-          onClick={() => onChange(o.id)}
-          aria-pressed={value === o.id}
-          className={cn(
-            'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-footnote font-medium transition-colors',
-            value === o.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground',
-          )}
-        >
-          {o.icon}
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <SlidingSegmented<T>
+      ariaLabel={ariaLabel}
+      value={value}
+      buttonClassName="inline-flex items-center gap-1 px-3 py-1.5 text-footnote font-medium"
+      options={options.map(o => ({
+        value: o.id,
+        onSelect: () => onChange(o.id),
+        label: <>{o.icon}{o.label}</>,
+      }))}
+    />
   );
 }
 
@@ -246,7 +241,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
 
         <Group title={zh ? '外观' : 'Appearance'}>
           <Row label={zh ? '主题' : 'Theme'}>
-            <Segmented value={draftMode} options={themeOptions} onChange={chooseMode} />
+            <Segmented ariaLabel={zh ? '主题' : 'Theme'} value={draftMode} options={themeOptions} onChange={chooseMode} />
           </Row>
           <div className="px-4 py-3">
             <p className="mb-2.5 text-subhead text-foreground">{zh ? '强调色' : 'Accent color'}</p>
@@ -301,6 +296,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
         <Group title={zh ? '通用' : 'General'}>
           <Row label={zh ? '语言' : 'Language'}>
             <Segmented
+              ariaLabel={zh ? '语言' : 'Language'}
               value={zh ? 'zh' : 'en'}
               options={[{ id: 'zh', label: '中文' }, { id: 'en', label: 'English' }]}
               onChange={v => setLang(v)}

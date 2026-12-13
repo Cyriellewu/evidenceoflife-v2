@@ -30,6 +30,11 @@ const ARROW_PATHS = [
   'M13 2 C9 10 14 18 12 27 M5.5 22 C8 24 10.5 26 12 28.5 C13.5 25 16 23 18.5 20.5',
 ] as const;
 
+const X_PATHS = [
+  'M3 3.5 C7 7 12 12.5 17 16.5',
+  'M16.5 3 C12.5 7.5 8 12 3.5 17',
+] as const;
+
 const PRIMARY = 'hsl(var(--primary))';
 
 function pick<T>(list: readonly T[], variant: number): T {
@@ -112,6 +117,17 @@ export function DoodleUnderline({ variant = 0, animate = true, className, stroke
       className={cn('pointer-events-none absolute inset-x-0 -bottom-1 h-1.5 w-full overflow-visible', animate && 'doodle-wipe', className)}
     >
       <DoodlePath d={pick(UNDERLINE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} opacity={0.8} stretch />
+    </svg>
+  );
+}
+
+/** A small hand-inked X: two wobbly strokes. Inline, sized like an icon; for close buttons. */
+export function DoodleX({ animate = false, className, strokeWidth = 2, color = 'currentColor' }: Omit<DoodleProps, 'variant'>) {
+  return (
+    <svg aria-hidden data-testid="doodle-x" viewBox="0 0 20 20" fill="none" className={cn('pointer-events-none h-5 w-5 overflow-visible', className)}>
+      {X_PATHS.map(d => (
+        <DoodlePath key={d} d={d} color={color} strokeWidth={strokeWidth} animate={animate} />
+      ))}
     </svg>
   );
 }

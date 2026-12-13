@@ -17,6 +17,11 @@ function reducedMotion(): boolean {
 }
 
 /**
+ * THE segmented control: a translucent glass pill (glass-thin token material)
+ * with a thumb that slides between options. Every 2+ joined tab group in the
+ * app should use this rather than hand-rolling buttons. It scrolls
+ * horizontally when it overflows its container.
+ *
  * Segmented control whose selected pill slides between options (iOS / Claude
  * app feel). Option widths are measured, so unequal labels work. The pill is
  * draggable: it follows the finger and snaps to the nearest segment on
@@ -48,6 +53,7 @@ export function SlidingSegmented<T extends string>({
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const metrics = useRef<{ lefts: number[]; widths: number[] }>({ lefts: [], widths: [] });
   const [measured, setMeasured] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
   const selectedIndex = options.findIndex(o => o.value === value);
   const drag = useRef<{ id: number; startX: number; f0: number; grab: number; active: boolean; samples: Array<[number, number]>; raf: number; f: number } | null>(null);
   const suppressClick = useRef(false);
@@ -68,6 +74,8 @@ export function SlidingSegmented<T extends string>({
     const btns = buttonRefs.current.slice(0, options.length);
     if (btns.some(b => !b || b.offsetWidth === 0)) return false;
     metrics.current = { lefts: btns.map(b => b!.offsetLeft), widths: btns.map(b => b!.offsetWidth) };
+    const root = rootRef.current;
+    if (root) setOverflowing(root.scrollWidth > root.clientWidth + 1);
     return true;
   }, [options.length]);
 
@@ -79,6 +87,10 @@ export function SlidingSegmented<T extends string>({
       if (drag.current?.active) return;
       if (progress != null) place(progress, false);
       else if (selectedIndex >= 0) place(selectedIndex, true);
+      const sel = buttonRefs.current[selectedIndex];
+      if (sel && typeof sel.scrollIntoView === 'function' && rootRef.current && rootRef.current.scrollWidth > rootRef.current.clientWidth + 1) {
+        sel.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      }
     };
     apply();
     if (typeof ResizeObserver === 'undefined') return;
@@ -144,7 +156,13 @@ export function SlidingSegmented<T extends string>({
       aria-label={ariaLabel}
       data-testid="sliding-segmented"
       data-no-pane-swipe
-      className={cn('relative inline-flex w-auto touch-pan-y select-none items-center rounded-full border border-border/50 bg-muted/40', className)}
+      data-overflowing={overflowing || undefined}
+      className={cn(
+        'glass-thin relative [scrollbar-width:none] [&::-webkit-scrollbar]:hidden inline-flex w-auto max-w-full select-none items-center overflow-x-auto rounded-full',
+        // Dragging the thumb needs vertical-only touch; once it overflows the browser owns horizontal pans.
+        overflowing ? 'touch-pan-x' : 'touch-pan-y',
+        className,
+      )}
       style={{ padding: pad }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -155,7 +173,7 @@ export function SlidingSegmented<T extends string>({
         ref={thumbRef}
         aria-hidden
         data-testid="sliding-thumb"
-        className="pointer-events-none absolute left-0 rounded-full bg-background shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]"
+        className="pointer-events-none absolute left-0 rounded-full bg-foreground/10 shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] ring-1 ring-inset ring-foreground/10"
         style={{ top: pad, bottom: pad, width: 0, opacity: measured ? 1 : 0 }}
       />
       {options.map((option, i) => {
@@ -170,7 +188,7 @@ export function SlidingSegmented<T extends string>({
             data-testid={option.testId}
             onClick={() => { if (suppressClick.current) return; if (!selected) option.onSelect(); }}
             className={cn(
-              'relative z-10 rounded-full font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'relative z-10 shrink-0 whitespace-nowrap rounded-full font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               selected ? 'text-foreground' : 'text-foreground/50 hover:text-foreground/80',
               buttonClassName,
             )}

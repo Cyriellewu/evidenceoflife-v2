@@ -196,20 +196,16 @@ export function CircularTimeRing({
         <text
           x={CX} y={CY - 10}
           textAnchor="middle" dominantBaseline="central"
-          className="fill-foreground"
-          fontSize={26} fontWeight={700}
-          fontFamily="'Outfit', sans-serif"
-          letterSpacing="-0.5"
+          data-testid="awake-duration"
+          className="fill-foreground text-title1"
         >
           {awakeHrs}h{awakeMinsRem > 0 ? pad(awakeMinsRem) : ''}
         </text>
         <text
           x={CX} y={CY + 15}
           textAnchor="middle" dominantBaseline="central"
-          className="fill-muted-foreground"
-          fontSize={12}
-          fontFamily="'Outfit', sans-serif"
-          opacity={0.5}
+          data-testid="awake-label"
+          className="fill-muted-foreground text-caption"
         >
           {lang === 'zh' ? '清醒时长' : 'awake'}
         </text>

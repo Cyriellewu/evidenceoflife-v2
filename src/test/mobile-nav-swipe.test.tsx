@@ -93,6 +93,9 @@ describe('MobileNavChrome drawer wordmark', () => {
     const mark = screen.getByTestId('drawer-wordmark');
     expect(mark.textContent).toContain('Evidence of life');
     expect(mark.className).toContain('text-foreground');
+    // One step up the type scale (was text-title1), still the handwriting brand face.
+    expect(mark.className).toContain('text-display');
+    expect(mark.className).toContain('font-brand');
   });
 });
 

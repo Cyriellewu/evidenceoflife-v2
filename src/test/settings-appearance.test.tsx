@@ -50,7 +50,7 @@ function renderSettings(onBack = vi.fn()) {
 }
 
 const root = document.documentElement;
-const pick = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const pick = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
 
 beforeEach(() => {
   osDark = false;
@@ -163,5 +163,16 @@ describe('custom accent', () => {
     renderSettings();
     expect(screen.getByRole('button', { name: /from screen/i })).toBeInTheDocument();
     delete (window as unknown as { EyeDropper?: unknown }).EyeDropper;
+  });
+});
+
+describe('Settings segmented controls', () => {
+  it('Theme and Language are glass tablists', () => {
+    renderSettings();
+    for (const name of ['Theme', 'Language']) {
+      const list = screen.getByRole('tablist', { name });
+      expect(list.className).toContain('glass-thin');
+    }
+    expect(screen.getByRole('tab', { name: 'Auto' }).getAttribute('aria-selected')).toBe('true');
   });
 });

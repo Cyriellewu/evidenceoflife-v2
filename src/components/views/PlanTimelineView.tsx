@@ -70,6 +70,7 @@ import {
   type SlotKey,
 } from './planTimeline/planTimelinePrimitives';
 import { buildPlanBlocks } from './planTimeline/buildPlanBlocks';
+import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { StorageImage } from "@/components/StorageImage";
 import { SparkleBurst, type CssVarStyle } from './planTimeline/planTimelineSparkle';
 import {
@@ -3729,43 +3730,14 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       </div>
 
       {photoLightbox && (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-background/94 p-4 backdrop-blur-sm"
-          onClick={() => setPhotoLightbox(null)}
-        >
-          <button
-            type="button"
-            onClick={() => setPhotoLightbox(null)}
-            className="absolute right-4 top-4 z-10 rounded-full bg-background/70 p-2 text-muted-foreground shadow-sm transition-colors hover:text-foreground"
-            aria-label="Close photo preview"
-          >
-            <X size={22} />
-          </button>
-          <div className="flex max-h-[88vh] max-w-[92vw] flex-col items-center gap-3" onClick={e => e.stopPropagation()}>
-            <StorageImage
-              src={photoLightbox.photos[photoLightbox.index]}
-              alt=""
-              className="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl"
-            />
-            {photoLightbox.photos.length > 1 && (
-              <div className="flex max-w-full gap-2 overflow-x-auto rounded-full bg-background/75 px-2 py-2 shadow-sm">
-                {photoLightbox.photos.map((photo, index) => (
-                  <button
-                    key={`${photo}-${index}`}
-                    type="button"
-                    onClick={() => setPhotoLightbox({ ...photoLightbox, index })}
-                    className={cn(
-                      "h-10 w-10 flex-shrink-0 overflow-hidden rounded-xl border transition-opacity",
-                      index === photoLightbox.index ? "border-primary opacity-100" : "border-border/50 opacity-60 hover:opacity-90"
-                    )}
-                  >
-                    <StorageImage src={photo} alt="" className="h-full w-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <PhotoLightbox
+          photos={photoLightbox.photos}
+          index={photoLightbox.index}
+          onIndexChange={index => setPhotoLightbox({ ...photoLightbox, index })}
+          onClose={() => setPhotoLightbox(null)}
+          closeLabel="Close photo preview"
+          className="z-[90]"
+        />
       )}
 
     </div>

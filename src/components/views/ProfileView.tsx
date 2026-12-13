@@ -5,6 +5,8 @@ import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ChevronRight, RefreshCw, Settings, X } from 'lucide-react';
+import { DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
+import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { useProfile } from '@/hooks/useProfile';
 import { useDues } from '@/hooks/useDues';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -48,6 +50,39 @@ function shortDate(value: string) {
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime())) return value;
   return format(parsed, 'MMM d');
+}
+
+function localDay(value: string): string {
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime())) return value.slice(0, 10);
+  return format(parsed, 'yyyy-MM-dd');
+}
+
+/** Group already-sorted items by a key, keeping first-seen order. */
+function groupInOrder<T>(items: T[], keyOf: (item: T) => string): Array<{ key: string; items: T[] }> {
+  const out: Array<{ key: string; items: T[] }> = [];
+  const index = new Map<string, number>();
+  items.forEach(item => {
+    const key = keyOf(item);
+    const at = index.get(key);
+    if (at === undefined) {
+      index.set(key, out.length);
+      out.push({ key, items: [item] });
+    } else out[at].items.push(item);
+  });
+  return out;
+}
+
+function monthTitle(key: string, zh: boolean): string {
+  const [y, m] = key.split('-').map(Number);
+  if (!y || !m) return key;
+  return zh ? `${y}年${m}月` : format(new Date(y, m - 1, 1), 'MMMM yyyy');
+}
+
+function dayTitle(key: string, zh: boolean): string {
+  const [y, m, d] = key.split('-').map(Number);
+  if (!y || !m || !d) return key;
+  return zh ? `${m}月${d}日` : format(new Date(y, m - 1, d), 'EEE, MMM d');
 }
 
 export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, todos = [], importedEvents = [] }: ProfileViewProps) {
@@ -118,6 +153,12 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
       });
     return out;
   }, [moments]);
+
+  const photosByMonth = useMemo(() => groupInOrder(recentPhotos, p => localDay(p.date).slice(0, 7)), [recentPhotos]);
+  const evidenceByDay = useMemo(
+    () => groupInOrder(visibleEvidence, m => localDay(m.createdAt || m.date)),
+    [visibleEvidence],
+  );
 
   const upcomingDues = useMemo(() => {
     return dues
@@ -281,34 +322,50 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
         <Section title={zh ? '最近记录' : 'Recent'}>
           {recentEvidence.length > 0 ? (
             <>
-              <div className="divide-y divide-border/50">
-                {visibleEvidence.map(memory => {
-                  const displayTags = getMomentDisplayTags(memory.tags);
-                  return (
-                    <div key={memory.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-footnote tabular-nums text-muted-foreground">
-                          {shortDate(memory.createdAt || memory.date)}
-                          {displayTags[0] && <span> · {TAG_CATEGORY_ICONS[displayTags[0]] || ''} {displayTags[0]}</span>}
-                        </p>
-                        <p className="mt-0.5 line-clamp-2 text-subhead leading-snug text-foreground">
-                          {memory.emoji && <span className="mr-1">{memory.emoji}</span>}
-                          {momentTitle(memory.text) || (zh ? '一条记录' : 'A moment')}
-                        </p>
-                      </div>
-                      {memory.photos.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setLightboxPhoto(memory.photos[0])}
-                          className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-xl bg-secondary/40"
-                        >
-                          <StorageImage src={memory.photos[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <ol data-testid="recent-timeline" className="relative">
+                <DoodleWavyLine
+                  waves={Math.max(2, visibleEvidence.length + evidenceByDay.length)}
+                  className="bottom-2 left-[5px] top-2"
+                />
+                {evidenceByDay.map((day, di) => (
+                  <li key={day.key} data-testid="recent-day" className="pb-3 last:pb-0">
+                    <p className="pl-6 text-footnote font-medium tabular-nums text-muted-foreground">{dayTitle(day.key, zh)}</p>
+                    <ul className="mt-1.5 space-y-3">
+                      {day.items.map((memory, mi) => {
+                        const displayTags = getMomentDisplayTags(memory.tags);
+                        return (
+                          <li key={memory.id} data-testid="recent-item" className="relative flex gap-3 pl-6">
+                            <span className="absolute left-0 top-[5px] z-10 flex h-[11px] w-[11px] items-center justify-center">
+                              <DoodleNode color="hsl(var(--primary))" variant={di + mi} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              {displayTags[0] && (
+                                <p className="text-footnote text-muted-foreground">
+                                  {TAG_CATEGORY_ICONS[displayTags[0]] || ''} {displayTags[0]}
+                                </p>
+                              )}
+                              <p className="line-clamp-2 text-subhead leading-snug text-foreground">
+                                {memory.emoji && <span className="mr-1">{memory.emoji}</span>}
+                                {momentTitle(memory.text) || (zh ? '一条记录' : 'A moment')}
+                              </p>
+                            </div>
+                            {memory.photos.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setLightboxPhoto(memory.photos[0])}
+                                aria-label={zh ? '查看照片' : 'View photo'}
+                                className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-xl bg-secondary/40"
+                              >
+                                <StorageImage src={memory.photos[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
               {recentEvidence.length > 3 && (
                 <button
                   type="button"
@@ -358,12 +415,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
       </div>
 
       {lightboxPhoto && (
-        <div className="fixed inset-0 z-[260] flex items-center justify-center bg-background/95 backdrop-blur-sm animate-fade-in" onClick={() => setLightboxPhoto(null)}>
-          <button onClick={() => setLightboxPhoto(null)} aria-label={zh ? '关闭' : 'Close'} className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-10 p-2 text-muted-foreground hover:text-foreground">
-            <X size={24} />
-          </button>
-          <StorageImage src={lightboxPhoto} alt="" className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain" onClick={e => e.stopPropagation()} />
-        </div>
+        <PhotoLightbox photos={[lightboxPhoto]} onClose={() => setLightboxPhoto(null)} closeLabel={zh ? '关闭' : 'Close'} />
       )}
 
       {albumOpen && (
@@ -381,20 +433,30 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
               <X size={18} />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto p-1">
-            <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 md:grid-cols-6">
-              {recentPhotos.map(photo => (
-                <button
-                  key={photo.url}
-                  type="button"
-                  onClick={() => setLightboxPhoto(photo.url)}
-                  title={`${shortDate(photo.date)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
-                  className="aspect-square overflow-hidden bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                >
-                  <StorageImage src={photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
+          <div className="flex-1 overflow-y-auto px-1 pb-6">
+            {photosByMonth.map(group => (
+              <section key={group.key} data-testid="photo-month" className="pt-4">
+                <h3 className="mb-2 px-3">
+                  <span className="relative inline-block pb-1 text-headline text-foreground">
+                    {monthTitle(group.key, zh)}
+                    <DoodleUnderline variant={Number(group.key.slice(5)) || 0} animate={false} />
+                  </span>
+                </h3>
+                <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 md:grid-cols-6">
+                  {group.items.map(photo => (
+                    <button
+                      key={photo.url}
+                      type="button"
+                      onClick={() => setLightboxPhoto(photo.url)}
+                      title={`${shortDate(photo.date)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
+                      className="aspect-square overflow-hidden rounded-lg bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      <StorageImage src={photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
           </div>
         </div>
       )}
