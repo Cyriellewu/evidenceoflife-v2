@@ -85,3 +85,13 @@ describe('MobileNavChrome drawer hierarchy', () => {
     expect(label(/^Notes$/).className).toContain('text-subhead');
   });
 });
+
+describe('MobileNavChrome drawer wordmark', () => {
+  it('shows the app name next to the logo in the theme foreground colour', async () => {
+    setup(true);
+    const { screen } = await import('@testing-library/react');
+    const mark = screen.getByTestId('drawer-wordmark');
+    expect(mark.textContent).toContain('Evidence of life');
+    expect(mark.className).toContain('text-foreground');
+  });
+});

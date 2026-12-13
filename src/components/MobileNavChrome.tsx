@@ -278,7 +278,10 @@ export function MobileNavChrome({
               {lang === 'zh' ? '导航' : 'Navigation'}
             </DialogPrimitive.Title>
             <div className="flex items-center gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-              <BrandLogo variant="mark" alt="Evidence of life" className="h-10 w-10 flex-shrink-0" />
+              <BrandLogo variant="mark" alt="" className="h-10 w-10 flex-shrink-0" />
+              <span data-testid="drawer-wordmark" className="font-brand truncate text-title3 font-normal leading-none text-foreground">
+                Evidence of life
+              </span>
             </div>
             <div className="mx-4 border-t border-border/60" />
             <nav
