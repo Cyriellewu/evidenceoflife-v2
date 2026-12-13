@@ -72,8 +72,10 @@ test.describe('demo mobile flows (390x844)', () => {
     await openDemo(page);
     await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
 
-    // "cathedral steps" is a demo moment that has a photo.
-    await page.getByText(/cathedral steps/).first().click();
+    // "cathedral steps" is a demo moment that has a photo. Tapping its title now edits
+    // the title in place, so open the full edit card from the card itself (its emoji).
+    const card = page.locator('[class~="group/card"]').filter({ hasText: 'cathedral steps' }).first();
+    await card.getByText('📸', { exact: true }).click();
 
     const textarea = page.getByTestId('moment-edit-text');
     await expect(textarea).toBeVisible();
