@@ -13,7 +13,9 @@ import { format, isSameDay, parseISO, subDays } from 'date-fns';
 import { SideNav } from '@/components/SideNav';
 import { SheetSwitcher } from '@/components/sheet/SheetSwitcher';
 import { MobileNavChrome } from '@/components/MobileNavChrome';
-import { PlanPaneSwitcher, writePlanMobilePane } from '@/components/PlanPaneSwitcher';
+import { PlanPaneSwitcher, writePlanMobilePane, readPlanMobilePane, PLAN_MOBILE_PANE_EVENT, type PlanMobilePane, type TodayPane } from '@/components/PlanPaneSwitcher';
+import { useTodayPaneSwipe } from '@/hooks/useTodayPaneSwipe';
+import { markPaneDirection } from '@/lib/todayPaneSwipe';
 import { useAuth } from '@/hooks/useAuth';
 import { dismissFirstRunGuide, getFirstRunFunnelEvents, getFirstRunSteps, isFirstRunAccount, isFirstRunGuideDismissed } from '@/lib/firstRun';
 import { trackEvent, trackOncePerUser } from '@/lib/analytics';
@@ -150,10 +152,32 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setVoiceSheetOpen(true);
   }, []);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Phone Today panes (Tasks | Timeline | Recap): the plan sub-pane lives in
+  // localStorage + an event (PlanPaneSwitcher); mirror it here for swipes.
+  const [planPane, setPlanPane] = useState<PlanMobilePane>(() => readPlanMobilePane());
+  useEffect(() => {
+    const onChange = (event: Event) => {
+      const next = (event as CustomEvent<PlanMobilePane>).detail;
+      if (next === 'list' || next === 'timeline') setPlanPane(next);
+    };
+    window.addEventListener(PLAN_MOBILE_PANE_EVENT, onChange);
+    return () => window.removeEventListener(PLAN_MOBILE_PANE_EVENT, onChange);
+  }, []);
   // Pending "focus this place on the map" request, carried into MapView when we jump there.
   const [mapFocus, setMapFocus] = useState<{ name: string; lat: number; lng: number; token: number } | null>(null);
   // Only one side sheet can be open at a time.
   const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | 'links' | null>(null);
+  const currentTodayPane: TodayPane = todayMode === 'recap' ? 'recap' : planPane;
+  useTodayPaneSwipe(
+    isMobile && activeTab === 'today' && !activeSheet && !mobileNavOpen && !voiceSheetOpen,
+    currentTodayPane,
+    (pane) => {
+      markPaneDirection(currentTodayPane, pane);
+      if (pane === 'recap') { setTodayMode('recap'); return; }
+      writePlanMobilePane(pane);
+      setTodayMode('plan');
+    },
+  );
   const openDues = useCallback(() => setActiveSheet('dues'), []);
   const librarySwitcher = (
     <SheetSwitcher<'notes' | 'links'>

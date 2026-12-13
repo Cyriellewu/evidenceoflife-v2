@@ -231,6 +231,9 @@
      reading without the "everything is shouting" effect. */
   html {
     font-size: 18px;
+    /* No sideways rubber-band or swipe-back navigation: horizontal swipes belong
+       to the nav drawer and the Today pane switcher. */
+    overscroll-behavior-x: none;
   }
 
   * {
@@ -1236,4 +1239,19 @@
   :root:not(.light) .nav-tint-dusty { --nav-tint: var(--habit-hue-dusty-dark); }
   :root:not(.light) .nav-tint-lavender { --nav-tint: var(--habit-hue-lavender-dark); }
   :root:not(.light) .nav-tint-cream { --nav-tint: var(--habit-hue-cream-dark); }
+}
+
+/* Phone Today panes: the incoming pane slides in from the swipe direction.
+   html[data-pane-dir] is set briefly by markPaneDirection (todayPaneSwipe.ts). */
+@keyframes pane-in-from-right {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes pane-in-from-left {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  html[data-pane-dir="next"] [data-today-pane] { animation: pane-in-from-right 250ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  html[data-pane-dir="prev"] [data-today-pane] { animation: pane-in-from-left 250ms cubic-bezier(0.32, 0.72, 0, 1) both; }
 }

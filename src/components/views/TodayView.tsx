@@ -1,3 +1,4 @@
+import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DayRouteCard } from '@/components/views/DayRouteSheet';
 import { useAuth } from '@/hooks/useAuth';
@@ -1064,6 +1065,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     if (todayMode === 'plan') return;
 
     const updateRecapInputDock = () => {
+      if (dockMeasureBlocked()) return;
       const el = recapRightColRef.current ?? recapContentRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
@@ -1083,13 +1085,11 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     const observe = recapRightColRef.current ?? recapContentRef.current;
     if (resizeObserver && observe) resizeObserver.observe(observe);
 
-    window.addEventListener('resize', updateRecapInputDock);
-    window.addEventListener('scroll', updateRecapInputDock, true);
+    const unsubscribe = subscribeDockMeasure(updateRecapInputDock);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateRecapInputDock);
-      window.removeEventListener('scroll', updateRecapInputDock, true);
+      unsubscribe();
     };
   }, [todayMode]);
 
@@ -1497,7 +1497,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
       {/* Moments list */}
       {/* Unified iOS-style timeline: merge completed todos + moments */}
-      <div ref={recapContentRef} className="mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-40 sm:px-5 lg:px-6">
+      <div ref={recapContentRef} data-today-pane className="mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-40 sm:px-5 lg:px-6">
         <div className="min-w-0 w-full lg:grid lg:grid-cols-[minmax(260px,3fr)_minmax(0,7fr)] lg:gap-6 lg:items-start">
           {!isMobile && (
             <div className="mb-5 lg:mb-0 flex flex-col gap-3">

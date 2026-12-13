@@ -96,7 +96,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
   test('completing a task shows the Undo capsule above the composer, not hidden by the header', async ({ page }) => {
     await openDemo(page);
-    await page.getByRole('tab', { name: 'Plan', exact: true }).filter({ visible: true }).click();
+    await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
     await expect(page.getByText('Draft project notes').first()).toBeVisible();
 
     // The row's leading circle is the complete control.

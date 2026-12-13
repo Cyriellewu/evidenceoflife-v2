@@ -1,3 +1,4 @@
+import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
 import { isTouchComposer } from '@/components/composer/composerLayout';
@@ -2407,6 +2408,7 @@ export function PlanView({
 
   useEffect(() => {
     const updateTaskInputDock = () => {
+      if (dockMeasureBlocked()) return;
       if (!taskColumnRef.current || !showListPane) {
         setTaskInputDock(null);
         return;
@@ -2429,18 +2431,17 @@ export function PlanView({
       : null;
     if (resizeObserver && taskColumnRef.current) resizeObserver.observe(taskColumnRef.current);
 
-    window.addEventListener('resize', updateTaskInputDock);
-    window.addEventListener('scroll', updateTaskInputDock, true);
+    const unsubscribe = subscribeDockMeasure(updateTaskInputDock);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateTaskInputDock);
-      window.removeEventListener('scroll', updateTaskInputDock, true);
+      unsubscribe();
     };
   }, [showListPane]);
 
   useEffect(() => {
     const updateRecapDock = () => {
+      if (dockMeasureBlocked()) return;
       if (!timelineFrameRef.current || !showTimelinePane) {
         setRecapDock(null);
         return;
@@ -2467,13 +2468,11 @@ export function PlanView({
       : null;
     if (resizeObserver && timelineFrameRef.current) resizeObserver.observe(timelineFrameRef.current);
 
-    window.addEventListener('resize', updateRecapDock);
-    window.addEventListener('scroll', updateRecapDock, true);
+    const unsubscribe = subscribeDockMeasure(updateRecapDock);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateRecapDock);
-      window.removeEventListener('scroll', updateRecapDock, true);
+      unsubscribe();
     };
   }, [showTimelinePane]);
 
@@ -2999,7 +2998,7 @@ export function PlanView({
           )}
           style={{ maxHeight: isMobile ? 'calc(100dvh - 220px)' : desktopSplitHeight }}
         >
-          <div className="flex-1 overflow-y-auto min-h-0">
+          <div data-today-pane className="flex-1 overflow-y-auto min-h-0">
           <div
             className={cn(
               'flex min-h-full flex-col px-2 space-y-1 md:pb-28',
@@ -3502,6 +3501,7 @@ export function PlanView({
           >
           <div
             ref={timelineFrameRef}
+            data-today-pane
             className="relative flex-1 min-h-0 rounded-3xl glass-thin px-2.5 py-4"
           >
             <PlanTimelineView

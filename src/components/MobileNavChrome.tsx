@@ -1,3 +1,4 @@
+import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
 import { useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Link2, Menu, Mic, Repeat, StickyNote, User, X, CalendarClock, type LucideIcon } from 'lucide-react';
@@ -110,6 +111,8 @@ export function MobileNavChrome({
     const timer = window.setTimeout(() => {
       root.removeAttribute('data-nav-active');
       root.style.removeProperty('--nav-p');
+      // Fixed docks skipped measuring while the shell was transformed.
+      window.dispatchEvent(new Event(DOCK_REMEASURE_EVENT));
     }, NAV_SETTLE_MS);
     return () => window.clearTimeout(timer);
   }, [open]);
