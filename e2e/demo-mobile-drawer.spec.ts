@@ -1,5 +1,12 @@
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
 
+// The menu button is hidden on phone (edge-swipe opens the drawer); keyboard users can still focus it.
+async function openDrawer(page: import('@playwright/test').Page) {
+  const btn = page.getByRole('button', { name: 'Open menu' });
+  await btn.focus();
+  await page.keyboard.press('Enter');
+}
+
 // Push-style mobile drawer on /demo-app (390x844): open, tap the sliver to
 // close, and swipe left to close, using real touch input through CDP.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -46,7 +53,7 @@ test.describe('push drawer (390x844)', () => {
     await expect.poll(async () => (await shell.boundingBox())!.x).toBeLessThan(2);
 
     // Reopen, then close by swiping left on the pushed card sliver.
-    await page.getByRole('button', { name: 'Open menu' }).click();
+    await openDrawer(page);
     await expect(dialog).toBeVisible();
     await swipe(cdp, [370, 500], [120, 504]);
     await expect(dialog).toHaveCount(0);
@@ -54,7 +61,7 @@ test.describe('push drawer (390x844)', () => {
 
   test('tapping the pushed card closes the drawer', async ({ page }) => {
     await openDemo(page);
-    await page.getByRole('button', { name: 'Open menu' }).click();
+    await openDrawer(page);
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.mouse.click(375, 420);
     await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -95,3 +95,13 @@ describe('MobileNavChrome drawer wordmark', () => {
     expect(mark.className).toContain('text-foreground');
   });
 });
+
+describe('MobileNavChrome menu button', () => {
+  it('is visually hidden (edge swipe opens the drawer) but stays reachable by keyboard', async () => {
+    setup(false);
+    const { screen } = await import('@testing-library/react');
+    const btn = screen.getByRole('button', { name: 'Open menu' });
+    expect(btn.className).toMatch(/\bsr-only\b/);
+    expect(btn.className).toContain('focus-visible:not-sr-only');
+  });
+});

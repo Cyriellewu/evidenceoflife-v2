@@ -1,5 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 
+// The menu button is hidden on phone (edge-swipe opens the drawer); keyboard users can still focus it.
+async function openDrawer(page: import('@playwright/test').Page) {
+  const btn = page.getByRole('button', { name: 'Open menu' });
+  await btn.focus();
+  await page.keyboard.press('Enter');
+}
+
 // Core daily flows on the backend-free /demo-app at a phone viewport (390x844).
 // Selectors are roles and visible text; test ids are only the ones the app
 // already ships (moment-edit-text, composer-below).
@@ -11,7 +18,7 @@ async function openDemo(page: Page) {
 }
 
 async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Upcoming') {
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await openDrawer(page);
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
   await drawer.getByRole('button', { name: new RegExp(`^${name}`) }).click();

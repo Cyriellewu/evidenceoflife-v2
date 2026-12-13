@@ -251,7 +251,7 @@ export function MobileNavChrome({
             <button
               type="button"
               onClick={() => onOpenChange(true)}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-[hsl(var(--surface-soft))]"
+              className="sr-only flex h-8 w-8 items-center justify-center rounded-full text-foreground/85 transition-colors focus-visible:not-sr-only hover:bg-[hsl(var(--surface-soft))]"
               aria-label={lang === 'zh' ? '打开菜单' : 'Open menu'}
               aria-haspopup="dialog"
               aria-expanded={open}
@@ -278,8 +278,8 @@ export function MobileNavChrome({
               {lang === 'zh' ? '导航' : 'Navigation'}
             </DialogPrimitive.Title>
             <div className="flex items-center gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-              <BrandLogo variant="mark" alt="" className="h-10 w-10 flex-shrink-0" />
-              <span data-testid="drawer-wordmark" className="font-brand truncate text-title3 font-normal leading-none text-foreground">
+              <BrandLogo variant="mark" alt="" className="h-11 w-11 flex-shrink-0" />
+              <span data-testid="drawer-wordmark" className="font-brand truncate text-title1 font-normal leading-none tracking-normal text-foreground">
                 Evidence of life
               </span>
             </div>
