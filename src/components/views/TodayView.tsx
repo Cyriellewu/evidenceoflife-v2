@@ -1503,7 +1503,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                   <MapPin size={12} className="flex-shrink-0 text-primary/80" />
                   <span className="max-w-[60vw] truncate sm:max-w-[220px]">{selectedLocation.name}</span>
                   {locationAutoFilled && (
-                    <span className="flex-shrink-0 text-caption text-muted-foreground">{lang === 'zh' ? '· 当前位置' : '· here'}</span>
+                    <span className="flex-shrink-0 text-caption text-muted-foreground">{lang === 'zh' ? '· 此处' : '· here'}</span>
                   )}
                 </button>
                 <button

@@ -24,6 +24,7 @@ import {
   getGeoPosition,
 } from '@/lib/geolocation';
 import { toast } from 'sonner';
+import { detectedPlaceName } from '@/lib/capturePlace';
 
 type LocationCategory = 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
 
@@ -191,8 +192,8 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         setCurrentAddress(null);
         if (nearby.length === 0) {
           const alone = await reversePlace({ ...coords, lang }).catch(() => null);
-          const aloneName = alone ? (sanitizePlaceName(alone.name, '') || sanitizePlaceName(alone.city ?? '', '')) : '';
-          if (alone && aloneName) setCurrentAddress({ ...alone, name: aloneName, distance_m: 0 });
+          const aloneName = detectedPlaceName(coords, alone);
+          setCurrentAddress({ ...(alone ?? { ...coords, category: 'other' }), name: aloneName, distance_m: 0 });
         }
         setGeoHint(null);
       } catch {
@@ -248,13 +249,8 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     }, [asSheet, onClose]);
 
     const handleSelectResult = useCallback((r: GeoPlaceResult) => {
-      // Never invent a name: real name, else the city, else ask the person.
-      const name = sanitizePlaceName(r.name, '') || sanitizePlaceName(r.city ?? '', '');
-      if (!name) {
-        toast.error(lang === 'zh' ? '没找到这里的名字，请输入一个地点名称' : "Couldn't find a name for here. Type a place name.");
-        inputRef.current?.focus();
-        return;
-      }
+      // Real name, else the city, else coordinates: never a placeholder, never nothing.
+      const name = detectedPlaceName({ lat: r.lat, lng: r.lng }, r);
       onSelect({
         name,
         lat: r.lat,
@@ -262,7 +258,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         category: (r.category || 'other') as LocationCategory,
       });
       onClose();
-    }, [onSelect, onClose, lang]);
+    }, [onSelect, onClose]);
 
     // Save exactly what was typed, at the current position — for the places
     // the free map data doesn't know (a new restaurant, a friend's flat).
