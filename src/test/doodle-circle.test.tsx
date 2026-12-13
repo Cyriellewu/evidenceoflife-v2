@@ -41,8 +41,9 @@ describe('DoodleCircle', () => {
     expect(start).toBeGreaterThan(-1);
     const block = css.slice(start, css.indexOf('\n}\n', start));
     expect(block).toContain('.doodle-draw');
-    // Outside that query the class has no animation rule at all.
-    expect(css.replace(block, '')).not.toMatch(/\.doodle-draw\s*\{/);
+    expect(block).toContain('.doodle-wipe');
+    // Outside that query the classes have no animation rule at all.
+    expect(css.replace(block, '')).not.toMatch(/\.doodle-(draw|wipe)\s*\{/);
   });
 
   it('renders a matching underline', () => {
@@ -52,14 +53,14 @@ describe('DoodleCircle', () => {
 });
 
 const PRIMITIVES = [
-  { name: 'check', Comp: DoodleCheck, defaultStroke: 'hsl(var(--primary))', variants: 2 },
-  { name: 'strike', Comp: DoodleStrike, defaultStroke: 'currentColor', variants: 2 },
-  { name: 'arrow', Comp: DoodleArrow, defaultStroke: 'hsl(var(--primary))', variants: 2 },
-  { name: 'circle', Comp: DoodleCircle, defaultStroke: 'hsl(var(--primary))', variants: 3 },
-  { name: 'underline', Comp: DoodleUnderline, defaultStroke: 'hsl(var(--primary))', variants: 2 },
+  { name: 'check', Comp: DoodleCheck, defaultStroke: 'hsl(var(--primary))', variants: 2, stretch: false },
+  { name: 'strike', Comp: DoodleStrike, defaultStroke: 'currentColor', variants: 2, stretch: true },
+  { name: 'arrow', Comp: DoodleArrow, defaultStroke: 'hsl(var(--primary))', variants: 2, stretch: false },
+  { name: 'circle', Comp: DoodleCircle, defaultStroke: 'hsl(var(--primary))', variants: 3, stretch: false },
+  { name: 'underline', Comp: DoodleUnderline, defaultStroke: 'hsl(var(--primary))', variants: 2, stretch: true },
 ] as const;
 
-describe.each(PRIMITIVES)('Doodle $name', ({ name, Comp, defaultStroke, variants }) => {
+describe.each(PRIMITIVES)('Doodle $name', ({ name, Comp, defaultStroke, variants, stretch }) => {
   const testId = `doodle-${name}`;
 
   it('is an aria-hidden, pointer-events-none svg with the default stroke', () => {
@@ -89,10 +90,26 @@ describe.each(PRIMITIVES)('Doodle $name', ({ name, Comp, defaultStroke, variants
   });
 
   it('draws on only while animate is true', () => {
+    // Stretched shapes wipe in on the <svg>; the rest draw their dash on the <path>.
+    const target = (c: HTMLElement) => (stretch ? c.querySelector('svg') : c.querySelector('path'));
+    const cls = stretch ? 'doodle-wipe' : 'doodle-draw';
     const { container, rerender } = render(<Comp />);
-    expect(container.querySelector('path')).toHaveClass('doodle-draw');
+    expect(target(container)).toHaveClass(cls);
     rerender(<Comp animate={false} />);
-    expect(container.querySelector('path')).not.toHaveClass('doodle-draw');
+    expect(target(container)).not.toHaveClass(cls);
+  });
+
+  it(stretch
+    ? 'skips the dash trick (Chrome measures dashes in screen px under non-scaling-stroke, so a wide line drew only partway)'
+    : 'uses pathLength 1 with a single dash so the draw-on fits any size', () => {
+    const { container } = render(<Comp />);
+    const path = container.querySelector('path')!;
+    if (stretch) {
+      expect(path.getAttribute('pathLength')).toBeNull();
+      expect(path.style.strokeDasharray).toBe('');
+    } else {
+      expect(path.getAttribute('pathLength')).toBe('1');
+    }
   });
 });
 

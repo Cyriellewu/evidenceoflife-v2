@@ -10,7 +10,6 @@ import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { showUndoToast } from '@/lib/undoToast';
 import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
 import { DueCard } from '@/components/views/dues/DueCard';
-import { DoodleCircle } from '@/components/DoodleCircle';
 
 const HUES = ['peach', 'sage', 'cream', 'lavender', 'rose', 'dusty'] as const;
 type Hue = typeof HUES[number];
@@ -289,7 +288,7 @@ function SummaryHero({
   );
 }
 
-export function HabitTile({
+function HabitTile({
   habit,
   hue,
   expanded,
@@ -311,13 +310,6 @@ export function HabitTile({
   const targetCount = Math.max(1, habit.targetCount || 1);
   const met = todayCount >= targetCount;
   const streak = habit.currentStreak;
-  // Draw the ring on only when today's goal is met during this visit, not for every met habit on open.
-  const prevMetRef = useRef(met);
-  const justMetRef = useRef(false);
-  if (prevMetRef.current !== met) {
-    prevMetRef.current = met;
-    justMetRef.current = met;
-  }
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -488,22 +480,12 @@ export function HabitTile({
             <span
               key={key}
               className={cn(
-                'relative h-[3px] flex-1 rounded-full',
+                'h-[3px] flex-1 rounded-full',
                 done ? 'opacity-70' : 'bg-foreground/[0.08]',
                 isToday && !done && 'bg-foreground/[0.18]',
               )}
               style={done ? { background: `hsl(${inkVar})` } : undefined}
-            >
-              {isToday && met && (
-                <DoodleCircle
-                  variant={habit.id.charCodeAt(0) || 0}
-                  color={`hsl(${inkVar})`}
-                  strokeWidth={1.6}
-                  animate={justMetRef.current}
-                  className="inset-auto left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 opacity-100"
-                />
-              )}
-            </span>
+            />
           ))}
         </div>
       </div>

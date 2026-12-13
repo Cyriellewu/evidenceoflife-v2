@@ -42,22 +42,29 @@ interface DoodlePathProps {
   animate: boolean;
   opacity?: number;
   linejoin?: boolean;
+  /**
+   * For shapes stretched with preserveAspectRatio="none" (underline, strike).
+   * Chrome measures dashes in screen pixels under non-scaling-stroke, so the
+   * pathLength dash trick draws only part of a wide line. These skip the dash
+   * and the parent <svg> wipes in with `.doodle-wipe` instead.
+   */
+  stretch?: boolean;
 }
 
 /** The shared marker stroke: pathLength 1 so one dash animation fits any shape. */
-function DoodlePath({ d, color, strokeWidth, animate, opacity, linejoin }: DoodlePathProps) {
+function DoodlePath({ d, color, strokeWidth, animate, opacity, linejoin, stretch }: DoodlePathProps) {
   return (
     <path
       d={d}
-      pathLength={1}
+      pathLength={stretch ? undefined : 1}
       stroke={color}
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin={linejoin ? 'round' : undefined}
       vectorEffect="non-scaling-stroke"
       opacity={opacity}
-      className={cn(animate && 'doodle-draw')}
-      style={{ strokeDasharray: 1, strokeDashoffset: 0 }}
+      className={cn(animate && !stretch && 'doodle-draw')}
+      style={stretch ? undefined : { strokeDasharray: 1, strokeDashoffset: 0 }}
     />
   );
 }
@@ -101,9 +108,9 @@ export function DoodleUnderline({ variant = 0, animate = true, className, stroke
       viewBox="0 0 50 8"
       fill="none"
       preserveAspectRatio="none"
-      className={cn('pointer-events-none absolute inset-x-0 -bottom-1 h-1.5 w-full overflow-visible', className)}
+      className={cn('pointer-events-none absolute inset-x-0 -bottom-1 h-1.5 w-full overflow-visible', animate && 'doodle-wipe', className)}
     >
-      <DoodlePath d={pick(UNDERLINE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} opacity={0.8} />
+      <DoodlePath d={pick(UNDERLINE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} opacity={0.8} stretch />
     </svg>
   );
 }
@@ -132,9 +139,9 @@ export function DoodleStrike({ variant = 0, animate = true, className, strokeWid
       viewBox="0 0 100 8"
       fill="none"
       preserveAspectRatio="none"
-      className={cn('pointer-events-none absolute inset-x-0 top-[55%] h-1.5 w-full -translate-y-1/2 overflow-visible', className)}
+      className={cn('pointer-events-none absolute inset-x-0 top-[55%] h-1.5 w-full -translate-y-1/2 overflow-visible', animate && 'doodle-wipe', className)}
     >
-      <DoodlePath d={pick(STRIKE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} />
+      <DoodlePath d={pick(STRIKE_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} stretch />
     </svg>
   );
 }
