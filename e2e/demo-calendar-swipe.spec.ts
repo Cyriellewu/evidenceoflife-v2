@@ -24,6 +24,9 @@ async function openCalendar(page: Page) {
   await page.keyboard.press('Enter');
   await page.getByRole('dialog').getByRole('button', { name: /^Calendar/ }).click();
   await expect(page.getByTestId('calendar-body')).toBeVisible();
+  // The nav drawer slides out for a moment after the tap and still sits over the
+  // calendar; a swipe dispatched meanwhile lands on the drawer, not the body.
+  await expect(page.getByRole('dialog')).toBeHidden();
 }
 
 test('Month and Week page by sideways swipe, Year steps the year, vertical drags do nothing sideways', async ({ page }) => {
