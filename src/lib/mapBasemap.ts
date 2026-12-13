@@ -60,11 +60,11 @@ function preferredTileSources(): TileSource[] {
 // polygon and interaction keeps working. Colourful "liberty" in light mode,
 // "dark" in dark mode. Falls back to the raster tiles above when WebGL or the
 // style is unavailable.
-const VECTOR_STYLE_URLS = {
+export const VECTOR_STYLE_URLS = {
   light: 'https://tiles.openfreemap.org/styles/liberty',
   dark: 'https://tiles.openfreemap.org/styles/dark',
 } as const;
-const VECTOR_ATTRIBUTION =
+export const VECTOR_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 
 let webglProbe: boolean | undefined;
@@ -76,7 +76,7 @@ let webglProbe: boolean | undefined;
  * every map mount, so opening the Day route sheet a few times made the browser
  * evict live map contexts and hang.
  */
-function webglAvailable(): boolean {
+export function webglAvailable(): boolean {
   if (webglProbe !== undefined) return webglProbe;
   try {
     const canvas = document.createElement('canvas');
