@@ -1,3 +1,4 @@
+import { displayPlaceName } from '@/lib/geoPlaceName';
 import { useState, useRef, ChangeEvent } from 'react';
 import { format, parseISO } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -372,7 +373,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                     {moment.location && (
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1.5">
                         <MapPin size={12} />
-                        <span className="truncate">{moment.location.name}</span>
+                        <span className="truncate">{displayPlaceName(moment.location.name).text}</span>
                       </div>
                     )}
                     

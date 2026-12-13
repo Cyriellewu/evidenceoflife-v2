@@ -6,6 +6,8 @@
  * to a place you've already logged, reuse it: the name stays consistent and
  * the visit lands on the same pin. Otherwise fall back to the reverse result.
  */
+import { isPlaceholderPlaceName } from '@/lib/geoPlaceName';
+
 export type CapturePlaceCategory = 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
 export interface CapturePlace { name: string; lat: number; lng: number; category: CapturePlaceCategory }
 export interface KnownPlace { name: string; lat: number; lng: number; category?: string; visits?: number }
@@ -66,4 +68,22 @@ export function capturePlaceOptions(
   // Keep the chosen place first so the chip row reads "current choice, then others".
   const ordered = chosen ? [chosen, ...options.filter(o => o !== chosen)] : options;
   return { chosen, options: ordered.slice(0, limit) };
+}
+
+/**
+ * Place to auto-attach to a new capture, or null. A reverse result with no
+ * real name (empty or a legacy placeholder) is never attached; a known place
+ * within range still can be. Known places with placeholder names are ignored.
+ */
+export function autoFillCapturePlace(
+  here: { lat: number; lng: number },
+  known: KnownPlace[],
+  reverse: { name?: string | null; lat: number; lng: number; category?: string } | null,
+): CapturePlace | null {
+  const realName = reverse && !isPlaceholderPlaceName(reverse.name) ? (reverse.name ?? '').trim() : '';
+  const rev: CapturePlace | null = reverse && realName
+    ? { name: realName, lat: reverse.lat, lng: reverse.lng, category: asCategory(reverse.category) }
+    : null;
+  const real = known.filter(p => !isPlaceholderPlaceName(p.name) && p.name.trim());
+  return capturePlaceOptions(here, real, rev).chosen;
 }

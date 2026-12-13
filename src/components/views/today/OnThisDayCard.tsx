@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Clock3, MapPin, ArrowRight } from 'lucide-react';
 import type { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
+import { displayPlaceName } from '@/lib/geoPlaceName';
 import { StorageImage } from '@/components/StorageImage';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 
@@ -107,7 +108,7 @@ export function pickOnThisDayMemory(moments: Moment[], selectedDate: Date): Memo
 // "On This Day / Life Replay" — proactively brings a past day back into view so
 // the act of planning today is grounded in evidence of who you've already been.
 export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCardProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const memory = useMemo<Memory | null>(
     () => pickOnThisDayMemory(moments, selectedDate),
@@ -129,7 +130,7 @@ export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCar
   const { moment } = memory;
   const thumb = moment.photos && moment.photos.length > 0 ? moment.photos[0] : null;
   const text = momentTitle(moment.text);
-  const place = moment.location?.name;
+  const place = moment.location ? displayPlaceName(moment.location.name, lang).text : undefined;
 
   return (
     <button

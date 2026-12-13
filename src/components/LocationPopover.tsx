@@ -107,6 +107,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     const composingRef = useRef(false);
     const coordsRef = useRef<{ lat: number; lng: number } | null>(readCachedGeoCoords());
     const searchRef = useRef(search);
+    const inputRef = useRef<HTMLInputElement>(null);
     const didAutoNearby = useRef(false);
     searchRef.current = search;
 
@@ -186,7 +187,8 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         setCurrentAddress(null);
         if (nearby.length === 0) {
           const alone = await reversePlace({ ...coords, lang }).catch(() => null);
-          if (alone) setCurrentAddress({ ...alone, distance_m: 0 });
+          const aloneName = alone ? (sanitizePlaceName(alone.name, '') || sanitizePlaceName(alone.city ?? '', '')) : '';
+          if (alone && aloneName) setCurrentAddress({ ...alone, name: aloneName, distance_m: 0 });
         }
         setGeoHint(null);
       } catch {
@@ -242,8 +244,15 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     }, [asSheet, onClose]);
 
     const handleSelectResult = useCallback((r: GeoPlaceResult) => {
+      // Never invent a name: real name, else the city, else ask the person.
+      const name = sanitizePlaceName(r.name, '') || sanitizePlaceName(r.city ?? '', '');
+      if (!name) {
+        toast.error(lang === 'zh' ? '没找到这里的名字，请输入一个地点名称' : "Couldn't find a name for here. Type a place name.");
+        inputRef.current?.focus();
+        return;
+      }
       onSelect({
-        name: sanitizePlaceName(r.name, lang === 'zh' ? '当前位置' : 'Current location'),
+        name,
         lat: r.lat,
         lng: r.lng,
         category: (r.category || 'other') as LocationCategory,
@@ -273,6 +282,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         {/* One loading indicator only: the results area shows progress. */}
         <Search size={15} className="flex-shrink-0 text-muted-foreground/50" />
         <input
+          ref={inputRef}
           type="search"
           inputMode="search"
           enterKeyHint="search"
