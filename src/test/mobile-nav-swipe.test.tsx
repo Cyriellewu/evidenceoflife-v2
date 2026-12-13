@@ -139,3 +139,37 @@ describe('MobileNavChrome menu button', () => {
     expect(btn.className).toContain('focus-visible:opacity-100');
   });
 });
+
+describe('MobileNavChrome drawer redesign', () => {
+  it('has a hairline divider under the logo row and fills the selected row as a rounded pill', async () => {
+    setup(true);
+    const { screen } = await import('@testing-library/react');
+    const divider = screen.getByTestId('drawer-header-divider');
+    expect(divider.className).toContain('border-t');
+    expect(divider.previousElementSibling).toBe(screen.getByTestId('drawer-wordmark').parentElement);
+    const day = screen.getAllByText(/^Day$/)[0].closest('button')!;
+    expect(day).toHaveAttribute('aria-current', 'true');
+    expect(day.className).toContain('rounded-full');
+    expect(day.className).toContain('bg-foreground/[0.09]');
+    expect(day.className).not.toContain('glass-thin');
+  });
+
+  it('dims the pushed card with the overlay scrim token, not the foreground colour', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/index.css', 'utf8');
+    const block = css.slice(css.indexOf('.nav-shell::after {'));
+    expect(block.slice(0, block.indexOf('}'))).toContain('background: hsl(var(--overlay-backdrop))');
+    expect(css).toMatch(/\.nav-shell\[data-nav-open="true"\]::after \{ opacity: var\(--nav-p, 1\); \}/);
+  });
+});
+
+describe('pushed card transform', () => {
+  it('is translateX-only when open (no scale, translateY or rotate)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/index.css', 'utf8');
+    const open = css.slice(css.indexOf('.nav-shell[data-nav-open="true"] {'));
+    const decl = open.slice(0, open.indexOf('}')).match(/transform:\s*([^;]+);/)![1];
+    expect(decl).toBe('translateX(calc(var(--nav-w) * var(--nav-p, 1)))');
+    expect(decl).not.toMatch(/scale|translateY|rotate|translate3d/);
+  });
+});
