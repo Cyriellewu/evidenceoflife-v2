@@ -42,6 +42,32 @@ test.describe('Map city view', () => {
     }
   });
 
+  test('every marker stays inside the map after switching category chips', async ({ page }) => {
+    await openCityView(page);
+    const container = page.locator('.leaflet-container');
+    const markers = page.locator('.leaflet-marker-icon');
+    await expect(markers.first()).toBeVisible();
+    const chips = page.locator('button[aria-pressed]').filter({ hasText: /\d/ });
+    const count = await chips.count();
+    expect(count).toBeGreaterThan(1);
+    for (let i = 0; i < count; i++) {
+      await chips.nth(i).click();
+      await page.waitForTimeout(1800);
+      const frame = (await container.boundingBox())!;
+      const pts = await markers.evaluateAll((els) => els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      }));
+      expect(pts.length).toBeGreaterThan(0);
+      for (const b of pts) {
+        expect(b.x).toBeGreaterThanOrEqual(frame.x);
+        expect(b.x).toBeLessThanOrEqual(frame.x + frame.width);
+        expect(b.y).toBeGreaterThanOrEqual(frame.y);
+        expect(b.y).toBeLessThanOrEqual(frame.y + frame.height);
+      }
+    }
+  });
+
   test('search pill sits in the places row, and campus places are grouped', async ({ page }) => {
     await openCityView(page);
     const row = page.getByTestId('places-heading-row');
