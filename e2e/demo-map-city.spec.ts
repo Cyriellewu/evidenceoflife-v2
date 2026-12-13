@@ -14,6 +14,7 @@ async function openCityView(page: Page) {
   const drawer = page.getByRole('dialog');
   await drawer.getByRole('button', { name: /^Map/ }).click();
   await expect(page.getByText('Visited cities')).toBeVisible();
+  await expect(page.getByText(/^\d+ cit(y|ies) · \d+ countr(y|ies)$/)).toBeVisible();
   await page.getByText(/^\d+ places?$/).first().click();
   await expect(page.getByTestId('places-heading-row')).toBeVisible();
 }

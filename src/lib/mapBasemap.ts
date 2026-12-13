@@ -67,6 +67,9 @@ export const VECTOR_STYLE_URLS = {
 export const VECTOR_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 
+/** Globe credits: the collapsed (i) button, no MapLibre logo. OSM / OpenFreeMap credit stays. */
+export const GLOBE_ATTRIBUTION = { compact: true } as const;
+
 let webglProbe: boolean | undefined;
 
 /**

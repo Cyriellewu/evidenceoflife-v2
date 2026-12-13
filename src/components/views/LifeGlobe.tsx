@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef } from 'react';
 import { Shuffle } from 'lucide-react';
 import { hapticTap } from '@/lib/feedback';
 import type { Map as MapLibreMap, GeoJSONSource, Popup, MapMouseEvent, ExpressionSpecification } from 'maplibre-gl';
-import { LIFE_MAP_COLOR, VECTOR_STYLE_URLS, webglAvailable } from '@/lib/mapBasemap';
+import { GLOBE_ATTRIBUTION, LIFE_MAP_COLOR, VECTOR_STYLE_URLS, webglAvailable } from '@/lib/mapBasemap';
 import { clusterCitiesForZoom, globeFraming, type GlobeCity } from '@/lib/lifeGlobe';
-import { accentCss, readAccentTriplet } from '@/lib/accentPalette';
+import { readAccentTriplet } from '@/lib/accentPalette';
 import { doodlePinImage } from '@/lib/doodlePin';
 
-/** Globe pin scale: 0.6 for a single quiet city up to 0.85 for a busy cluster (kept small so pins don't crowd the globe). */
+/** Globe pin scale: 0.42 for a single quiet city up to 0.6 for a busy cluster (kept small so pins don't crowd the globe). */
 export function globePinScale(isCluster: boolean, intensity: number): number {
-  return (isCluster ? 0.7 : 0.6) + Math.min(Math.max(intensity, 0), 1) * 0.15;
+  return (isCluster ? 0.5 : 0.42) + Math.min(Math.max(intensity, 0), 1) * 0.1;
 }
 
 export interface GlobeCityInput extends GlobeCity {
@@ -43,6 +43,7 @@ interface LifeGlobeProps {
 const BOUNDARY_SOURCE = 'life-boundaries';
 const CLUSTER_SOURCE = 'life-clusters';
 const CLUSTER_LAYER = 'life-clusters-dot';
+const HIT_LAYER = 'life-clusters-hit';
 const PIN_IMAGE = 'life-doodle-pin';
 const BOUNDARY_LAYER = 'life-boundaries-fill';
 
@@ -54,6 +55,11 @@ function token(name: string, fallback: string): string {
     if (parts.length >= 3) return `hsl(${parts[0]}, ${parts[1]}, ${parts[2]})`;
   } catch { /* fall through */ }
   return fallback;
+}
+
+/** Pin fill / outline come from the --globe-pin and --background tokens. */
+export function globePinColors(): { fill: string; outline: string } {
+  return { fill: token('--globe-pin', 'hsl(40, 90%, 58%)'), outline: token('--background', 'hsl(0, 0%, 0%)') };
 }
 
 const isDark = () => document.documentElement.classList.contains('dark');
@@ -111,7 +117,8 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
           zoom: intro ? 0.6 : frame.zoom,
           minZoom: 0.5,
           maxZoom: 18,
-          attributionControl: false,
+          attributionControl: { ...GLOBE_ATTRIBUTION },
+          maplibreLogo: false,
           dragRotate: false,
           pitchWithRotate: false,
           maxPitch: 0,
@@ -123,7 +130,6 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       }
       mapRef.current = map;
       map.touchZoomRotate.disableRotation();
-      map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
       // MapLibre opens the compact credits by default; keep them collapsed to the (i) button.
       const collapseAttribution = () => {
         const el = container.querySelector('.maplibregl-ctrl-attrib');
@@ -195,14 +201,21 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         void addPins();
       };
 
-      // Marks are hand-drawn doodle pins (symbol layer) in the live accent colour.
+      // Marks are hand-drawn doodle pins (symbol layer) in the --globe-pin gold.
       const addPins = async () => {
         let img: HTMLImageElement;
-        try { img = await doodlePinImage({ color: accentCss(readAccentTriplet()), width: 32 }); } catch { return; }
+        try { const c = globePinColors(); img = await doodlePinImage({ color: c.fill, outline: c.outline, width: 32 }); } catch { return; }
         if (cancelled || !m.getSource(CLUSTER_SOURCE)) return;
         if (m.hasImage(PIN_IMAGE)) m.removeImage(PIN_IMAGE);
         m.addImage(PIN_IMAGE, img, { pixelRatio: 2 });
         if (m.getLayer(CLUSTER_LAYER)) return;
+        // Invisible ~28px tap target under the (now small) pin.
+        m.addLayer({
+          id: HIT_LAYER,
+          type: 'circle',
+          source: CLUSTER_SOURCE,
+          paint: { 'circle-radius': 14, 'circle-opacity': 0, 'circle-translate': [0, -8] },
+        });
         m.addLayer({
           id: CLUSTER_LAYER,
           type: 'symbol',
@@ -259,7 +272,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       m.on('zoomend', () => (m.getSource(CLUSTER_SOURCE) as GeoJSONSource | undefined)?.setData(buildClusters()));
 
       const enter = (index: number) => { if (index >= 0) latest.current.onEnterCity(index); };
-      m.on('click', CLUSTER_LAYER, (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
+      const onPinClick = (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
         const props = e.features?.[0]?.properties;
         if (!props) return;
         if (Number(props.index) >= 0) { enter(Number(props.index)); return; }
@@ -267,13 +280,18 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         const b = new maplibregl.LngLatBounds(pts[0], pts[0]);
         pts.forEach((p) => b.extend(p));
         m.fitBounds(b, { padding: 64, maxZoom: 9, duration: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 900 });
+      };
+      m.on('click', CLUSTER_LAYER, onPinClick);
+      // The tap target only acts when the visible pin itself was missed (no double fire).
+      m.on('click', HIT_LAYER, (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
+        if (m.queryRenderedFeatures(e.point, { layers: [CLUSTER_LAYER] }).length === 0) onPinClick(e);
       });
       m.on('click', BOUNDARY_LAYER, (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
         // A mark on top wins; this only fires for the area fill itself.
-        if (m.queryRenderedFeatures(e.point, { layers: [CLUSTER_LAYER] }).length > 0) return;
+        if (m.queryRenderedFeatures(e.point, { layers: [CLUSTER_LAYER, HIT_LAYER] }).length > 0) return;
         enter(Number(e.features?.[0]?.properties?.index ?? -1));
       });
-      m.on('mouseenter', CLUSTER_LAYER, (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
+      const onPinEnter = (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
         m.getCanvas().style.cursor = 'pointer';
         const f = e.features?.[0];
         if (!f || f.geometry.type !== 'Point' || !popup) return;
@@ -288,8 +306,9 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         sub.textContent = zh ? `${n} 个地点` : `${n} ${n === 1 ? 'place' : 'places'}`;
         el.append(title, sub);
         popup.setLngLat(f.geometry.coordinates as [number, number]).setDOMContent(el).addTo(m);
-      });
-      m.on('mouseleave', CLUSTER_LAYER, () => { m.getCanvas().style.cursor = ''; popup?.remove(); });
+      };
+      const onPinLeave = () => { m.getCanvas().style.cursor = ''; popup?.remove(); };
+      for (const layer of [CLUSTER_LAYER, HIT_LAYER]) { m.on('mouseenter', layer, onPinEnter); m.on('mouseleave', layer, onPinLeave); }
 
       if (intro) {
         m.once('load', () => m.flyTo({ center: [target.lng, target.lat], zoom: frame.zoom, duration: 3200, curve: 1.2, essential: false }, { intro: true }));

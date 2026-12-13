@@ -26,14 +26,14 @@ import { CityWithPlaces } from '@/hooks/usePlaces';
 import { StorageImage } from "@/components/StorageImage";
 import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
-import { CityLandmark, CityMonogram, LifeMapMark, landmarkFor, CITY_STAMP_CLASS } from "@/components/CityLandmark";
+import { CityLandmark, CityMonogram, landmarkFor, CITY_STAMP_CLASS } from "@/components/CityLandmark";
 import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
 import { isNewYorkCity, loadNewYorkNeighborhoods, areaColorIndexes, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
 import { momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { getCachedCityName, resolveCityName } from '@/lib/cityName';
 import { displayPlaceName } from '@/lib/geoPlaceName';
 import { reportClientError } from '@/lib/errorReporting';
-import { earliestDate, formatLastVisited, formatPlaceCount, formatStatsLine, latestDate } from '@/lib/placesStats';
+import { formatCityCountryLine, formatLastVisited, formatPlaceCount } from '@/lib/placesStats';
 import { countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
 import { LifeGlobe } from '@/components/views/LifeGlobe';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
@@ -1506,7 +1506,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           aria-expanded={open}
           className={cn(
             'flex w-full items-center gap-2 rounded-lg py-1.5 text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-            'text-footnote font-semibold text-foreground/85',
+            'text-callout font-semibold text-foreground',
           )}
         >
           <ChevronRight size={14} className={cn('flex-shrink-0 text-muted-foreground/50 transition-transform', open && 'rotate-90')} />
@@ -1515,8 +1515,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
         </button>
       );
     };
-    return cityGroups.map((cg) => (
-      <section key={cg.continent} className="space-y-1.5">
+    return cityGroups.map((cg, gi) => (
+      <section
+        key={cg.continent}
+        className={cn('space-y-1.5', gi > 0 && 'mt-6 border-t border-border/40 pt-4')}
+        data-testid={gi > 0 ? 'city-group-separator' : undefined}
+      >
         {header(cg.continent, cg.label, cg.count)}
         {/* Cities sit directly under the continent (never another collapse);
             the country is just a small label on each row. */}
@@ -1596,12 +1600,11 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
   }, [currentCity, lang]);
   const parentCrumb = currentCountryLabel || allCrumb;
 
-  // Time span covered by the records already loaded (no extra query).
+  // "N cities · M countries": the same city clusters the list shows.
   const statsLine = useMemo(() => {
-    const dates = allPlaces.flatMap((p) => [p.lastVisit, ...p.visitDetails.map((v) => v.date)]);
     const countries = cityGroups.reduce((n, g) => n + g.countries.filter((c) => c.known).length, 0);
-    return formatStatsLine({ places: allPlaces.length, countries, earliest: earliestDate(dates), latest: latestDate(dates) }, lang);
-  }, [allPlaces, cityGroups, lang]);
+    return formatCityCountryLine(cities.length, countries, lang);
+  }, [cities, cityGroups, lang]);
   // Most recently visited place: where the globe's fly-in lands.
   const recentFocus = useMemo(() => {
     let best: PlaceInfo | null = null;
@@ -1680,15 +1683,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
         </>
       ) : (
         <header className="flex-shrink-0 px-5 pb-3 pt-3 sm:pb-4 sm:pt-4">
-          {/* Phones: "Life Map" goes in the top bar's empty centre; only stats stay here. */}
-          {mobileNavSlot && createPortal(
-            <div className="flex min-w-0 items-center gap-2">
-              <LifeMapMark className="h-6 w-6 flex-shrink-0 overflow-hidden rounded-md" />
-            </div>,
-            mobileNavSlot,
-          )}
           <div className="flex items-center gap-3">
-            <LifeMapMark className={cn('h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl ring-1 ring-border/40', mobileNavSlot && 'hidden')} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-footnote font-medium tabular-nums text-muted-foreground/70">{statsLine}</p>
             </div>
