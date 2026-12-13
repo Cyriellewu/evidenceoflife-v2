@@ -265,16 +265,28 @@ const GENERIC_NAME = /^(unknown|未知|untitled place|current location|当前位
  * 1. nearest known city name from saved data ("Reno")
  * 2. a neutral placeholder ("Unnamed city"), replaced once reverse geocoding lands
  */
+/** How far a saved city may be from a cluster's centre and still name it. */
+export const FALLBACK_CITY_RADIUS_KM = 40;
+
 export function fallbackClusterName(
   _places: Array<{ name: string; lat: number; lng: number }>,
   center: { lat: number; lng: number },
   lang: string,
   knownCities: Array<{ name: string; lat: number; lng: number }> = [],
 ): string {
-  const dist = (a: { lat: number; lng: number }) => (a.lat - center.lat) ** 2 + (a.lng - center.lng) ** 2;
+  // Borrow a saved city's name only when it really is this place. Without a
+  // distance cap the nearest saved city won from anywhere, so every unnamed US
+  // cluster (Seattle, LA, ...) was labelled with the one saved "New York".
+  const km = (a: { lat: number; lng: number }) => {
+    const r = Math.PI / 180;
+    const dLat = (a.lat - center.lat) * r;
+    const dLng = (a.lng - center.lng) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(center.lat * r) * Math.cos(a.lat * r) * Math.sin(dLng / 2) ** 2;
+    return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+  };
   const city = knownCities
-    .filter((p) => p.name?.trim() && !GENERIC_NAME.test(p.name.trim()))
-    .sort((a, b) => dist(a) - dist(b))[0];
+    .filter((p) => p.name?.trim() && !GENERIC_NAME.test(p.name.trim()) && km(p) <= FALLBACK_CITY_RADIUS_KM)
+    .sort((a, b) => km(a) - km(b))[0];
   if (city) return city.name.trim();
   return lang.startsWith('zh') ? '未命名城市' : 'Unnamed city';
 }
