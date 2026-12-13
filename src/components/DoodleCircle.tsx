@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 // Hand-drawn feel: a few slightly different marker loops so neighbouring uses
@@ -158,5 +159,105 @@ export function DoodleArrow({ variant = 0, animate = true, className, strokeWidt
     >
       <DoodlePath d={pick(ARROW_PATHS, variant)} color={color} strokeWidth={strokeWidth} animate={animate} linejoin />
     </svg>
+  );
+}
+
+const NODE_PATHS = [
+  'M6 1.4 C9 1 11.2 3.2 10.8 6.2 C10.4 9.2 7.6 11 4.9 10.4 C2.2 9.8 1 7.2 1.5 4.7 C2 2.4 4 1.6 6.6 1.6',
+  'M5.4 1.2 C8.4 0.8 11 3.4 10.6 6.4 C10.2 9.4 7.4 11.2 4.6 10.6 C1.9 10 0.9 7 1.6 4.4 C2.2 2.4 4.2 1.4 6.2 1.8',
+] as const;
+
+interface DoodleNodeProps extends Omit<DoodleProps, 'color'> {
+  /** Fill and outline colour. Defaults to the muted-foreground token. */
+  color?: string;
+  /** An unfilled, dashed ring, for something planned rather than done. */
+  hollow?: boolean;
+}
+
+/**
+ * A small hand-inked dot that marks one entry on a DoodleWavyLine. Inline, 10px;
+ * the fill is solid so the line behind it never shows through.
+ */
+export function DoodleNode({ variant = 0, animate = false, className, strokeWidth = 1.6, color = 'hsl(var(--muted-foreground))', hollow = false }: DoodleNodeProps) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="doodle-node"
+      viewBox="0 0 12 12"
+      className={cn('pointer-events-none h-[11px] w-[11px] shrink-0 overflow-visible', className)}
+    >
+      <path
+        d={pick(NODE_PATHS, variant)}
+        fill={hollow ? 'hsl(var(--background))' : color}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray={hollow ? '2 2' : undefined}
+        vectorEffect="non-scaling-stroke"
+        pathLength={hollow ? undefined : 1}
+        className={cn(animate && !hollow && 'doodle-draw')}
+        style={hollow ? undefined : { strokeDasharray: 1, strokeDashoffset: 0 }}
+      />
+    </svg>
+  );
+}
+
+/** One S-curve of the vertical line; waves are stacked from this. */
+function wavyPath(waves: number, variant: number): string {
+  const lean = variant % 2 === 0 ? 1 : -1;
+  let d = 'M4 0';
+  for (let i = 0; i < waves; i++) {
+    const y = i * 20;
+    const a = (i % 2 === 0 ? 1 : -1) * lean * (2.4 + ((i * 7 + variant) % 3) * 0.5);
+    d += ` C${4 + a} ${y + 5} ${4 - a} ${y + 15} 4 ${y + 20}`;
+  }
+  return d;
+}
+
+interface DoodleWavyLineProps {
+  /** Wiggles to draw until the box has been measured (and where it can't be, as in tests). */
+  waves?: number;
+  /** Once measured, one wiggle per this many px of height, so a tall list isn't a lazy slope. */
+  waveLength?: number;
+  variant?: number;
+  animate?: boolean;
+  className?: string;
+  strokeWidth?: number;
+  color?: string;
+}
+
+/**
+ * A hand-drawn wavy vertical line that stretches to its box. Absolutely
+ * positioned: put it in a `relative` box and give it left/top/bottom. It wipes
+ * in top to bottom (`.doodle-wipe-y`), and just appears under reduced motion.
+ */
+export function DoodleWavyLine({ waves = 6, waveLength = 44, variant = 0, animate = true, className, strokeWidth = 1.5, color = 'hsl(var(--muted-foreground) / 0.45)' }: DoodleWavyLineProps) {
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const [measured, setMeasured] = useState<number | null>(null);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const h = el.clientHeight;
+      if (h > 0) setMeasured(Math.round(h / waveLength));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [waveLength]);
+  const n = Math.min(120, Math.max(1, Math.round(measured ?? waves)));
+  // An <svg> won't stretch between top and bottom insets, so a box does that and the svg fills it.
+  return (
+    <span ref={boxRef} aria-hidden className={cn('pointer-events-none absolute w-3 -translate-x-1/2', className)}>
+      <svg
+        data-testid="doodle-wavy-line"
+        viewBox={`0 0 8 ${n * 20}`}
+        fill="none"
+        preserveAspectRatio="none"
+        className={cn('block h-full w-full overflow-visible', animate && 'doodle-wipe-y')}
+      >
+        <DoodlePath d={wavyPath(n, variant)} color={color} strokeWidth={strokeWidth} animate={animate} stretch />
+      </svg>
+    </span>
   );
 }

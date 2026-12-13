@@ -13,6 +13,7 @@ import {
   parseSubtitleDetail,
   buildLocalLifeReplay,
   pickReplayLang,
+  sortReplayEvents,
 } from './todayHelpers';
 
 export const recapTimeInputClassName = "min-h-8 w-[84px] rounded-lg border border-border/35 bg-[hsl(var(--surface-soft))] px-2 py-1 text-center tabular-nums text-subhead tracking-[-0.03em] text-foreground shadow-[inset_0_1px_0_hsl(var(--surface-contrast)/0.65)] focus:outline-none focus:ring-1 focus:ring-primary/35 [&::-webkit-calendar-picker-indicator]:hidden";
@@ -207,7 +208,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
   }, [dateKey]);
 
   const events = useMemo(() => {
-    return items.filter(i => !i.isPlanOutline).map(item => {
+    return sortReplayEvents(items.filter(i => !i.isPlanOutline).map(item => {
       const title = item.type === 'todo'
         ? item.data.title
         : item.type === 'imported'
@@ -220,7 +221,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
         if (durMin > 0) duration = `${durMin}m`;
       }
       return { time: timeStr, title, duration };
-    });
+    }));
   }, [items]);
 
   const localStory = useMemo(

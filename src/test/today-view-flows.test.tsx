@@ -326,3 +326,21 @@ describe('TodayView empty recap', () => {
     expect(circles[0].parentElement).toHaveTextContent('8');
   });
 });
+
+describe('TodayView recap timeline doodles', () => {
+  const entries = [
+    moment({ id: 'a', text: 'Breakfast', createdAt: new Date(`${DATE}T09:30:00`).toISOString() }),
+    moment({ id: 'b', text: 'Walk', createdAt: new Date(`${DATE}T12:00:00`).toISOString() }),
+    moment({ id: 'c', text: 'Tea', createdAt: new Date(`${DATE}T13:00:00`).toISOString() }),
+  ];
+
+  it('runs one wavy line down the stream with a doodle node and time per entry', () => {
+    renderToday({}, entries);
+    const stream = screen.getByTestId('recap-stream');
+    expect(within(stream).getAllByTestId('doodle-wavy-line')).toHaveLength(1);
+    const dots = within(stream).getAllByTestId('recap-stream-dot');
+    expect(dots).toHaveLength(3);
+    for (const dot of dots) expect(within(dot).getAllByTestId('doodle-node')).toHaveLength(1);
+    for (const time of ['09:30', '12:00', '13:00']) expect(within(stream).getByText(time)).toBeInTheDocument();
+  });
+});

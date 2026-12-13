@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { addDays, format, parseISO } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft } from 'lucide-react';
 import { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { Calendar } from '@/components/ui/calendar';
+import { WeekDateBar } from '@/components/WeekDateBar';
+import { DoodleNode, DoodleWavyLine } from '@/components/DoodleCircle';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
 import { StorageImage } from '@/components/StorageImage';
@@ -287,11 +289,12 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   const recording = useRouteRecordingFlag(owner);
   const [pickerOpen, setPickerOpen] = useState(false);
   // Days that have at least one place, highlighted in the picker.
-  const routeDays = useMemo(() => {
+  const routeDayKeys = useMemo(() => {
     const keys = new Set<string>();
     for (const m of moments) if (m.location && m.date) keys.add(m.date.slice(0, 10));
-    return [...keys].map(k => parseISO(k));
+    return keys;
   }, [moments]);
+  const routeDays = useMemo(() => [...routeDayKeys].map(k => parseISO(k)), [routeDayKeys]);
   const mapEl = useRef<HTMLDivElement | null>(null);
   const { stops, tracked, path, refresh } = useDayRoute(moments, dayKey, owner, recording);
 
@@ -323,7 +326,6 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
 
   const isToday = dayKey === todayKey;
   const dayLabel = formatDate(parseISO(dayKey), zh ? 'M月d日 EEE' : 'EEE, MMM d');
-  const shiftDay = (n: number) => setDayKey(k => format(addDays(parseISO(k), n), 'yyyy-MM-dd'));
 
   return createPortal(
     <div className="fixed inset-0 z-[240] flex flex-col bg-background" role="dialog" aria-label={zh ? '一天的路线' : 'Day route'}>
@@ -337,52 +339,55 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
           <ChevronLeft size={26} strokeWidth={2.4} className="-mr-0.5" />
           {zh ? '足迹' : 'Map'}
         </button>
-        <div className="flex items-center">
-          <button type="button" onClick={() => shiftDay(-1)} aria-label={zh ? '前一天' : 'Previous day'} className="flex h-9 w-9 items-center justify-center text-primary active:opacity-50">
-            <ChevronLeft size={20} />
-          </button>
-          <h2>
-            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-              <PopoverTrigger asChild>
+        <h2>
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={zh ? `选择日期，当前 ${dayLabel}` : `Choose a day, showing ${dayLabel}`}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-1 text-headline text-foreground active:opacity-60"
+              >
+                {dayLabel}
+                <CalendarDays size={15} className="text-muted-foreground" aria-hidden />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="center" className="z-[250] w-auto p-0">
+              <Calendar
+                mode="single"
+                selected={parseISO(dayKey)}
+                defaultMonth={parseISO(dayKey)}
+                onSelect={d => {
+                  if (!d) return;
+                  setDayKey(format(d, 'yyyy-MM-dd'));
+                  setPickerOpen(false);
+                }}
+                disabled={{ after: new Date() }}
+                modifiers={{ hasRoute: routeDays }}
+                modifiersClassNames={{ hasRoute: 'font-bold text-primary' }}
+              />
+              {!isToday && (
                 <button
                   type="button"
-                  aria-label={zh ? `选择日期，当前 ${dayLabel}` : `Choose a day, showing ${dayLabel}`}
-                  className="inline-flex min-w-[7.5rem] items-center justify-center gap-1.5 rounded-full px-2 py-1 text-headline text-foreground active:opacity-60"
+                  onClick={() => { setDayKey(todayKey); setPickerOpen(false); }}
+                  className="mb-3 ml-3 rounded-full px-3 py-1 text-footnote font-medium text-primary active:opacity-60"
                 >
-                  {dayLabel}
-                  <CalendarDays size={15} className="text-primary" aria-hidden />
+                  {zh ? '回到今天' : 'Today'}
                 </button>
-              </PopoverTrigger>
-              <PopoverContent align="center" className="z-[250] w-auto p-0">
-                <Calendar
-                  mode="single"
-                  selected={parseISO(dayKey)}
-                  defaultMonth={parseISO(dayKey)}
-                  onSelect={d => {
-                    if (!d) return;
-                    setDayKey(format(d, 'yyyy-MM-dd'));
-                    setPickerOpen(false);
-                  }}
-                  disabled={{ after: new Date() }}
-                  modifiers={{ hasRoute: routeDays }}
-                  modifiersClassNames={{ hasRoute: 'font-bold text-primary' }}
-                />
-                {!isToday && (
-                  <button
-                    type="button"
-                    onClick={() => { setDayKey(todayKey); setPickerOpen(false); }}
-                    className="mb-3 ml-3 rounded-full px-3 py-1 text-footnote font-medium text-primary active:opacity-60"
-                  >
-                    {zh ? '回到今天' : 'Today'}
-                  </button>
-                )}
-              </PopoverContent>
-            </Popover>
-          </h2>
-          <button type="button" onClick={() => shiftDay(1)} disabled={isToday} aria-label={zh ? '后一天' : 'Next day'} className="flex h-9 w-9 items-center justify-center text-primary active:opacity-50 disabled:opacity-25">
-            <ChevronRight size={20} />
-          </button>
-        </div>
+              )}
+            </PopoverContent>
+          </Popover>
+        </h2>
+      </div>
+
+      {/* Same week strip as the Calendar: the selected day is circled, days with a place get a dot. */}
+      <div className="border-b border-border/40 py-1" data-testid="day-route-week">
+        <WeekDateBar
+          selectedDate={parseISO(dayKey)}
+          onDateSelect={d => { if (format(d, 'yyyy-MM-dd') <= todayKey) setDayKey(format(d, 'yyyy-MM-dd')); }}
+          recordedDates={routeDayKeys}
+          todayDate={parseISO(todayKey)}
+          circleSelected
+        />
       </div>
 
       <div className="relative h-[52vh] shrink-0 lg:h-[60vh]">
@@ -406,17 +411,26 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
         )}
 
         {stops.length > 0 && (
-          <ol className="mt-3 divide-y divide-border/30">
+          <ol data-testid="day-route-stops" className="relative mt-3">
+            {/* The day's path, drawn by hand; each stop is a node on it. */}
+            <DoodleWavyLine
+              key={dayKey}
+              waves={Math.max(2, stops.length)}
+              variant={parseISO(dayKey).getDate()}
+              className="bottom-5 left-[4.625rem] top-5"
+            />
             {stops.map((s, i) => (
-              <li key={s.id} className="flex items-center gap-3 py-2.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-footnote font-semibold text-primary-foreground">
-                  {i + 1}
+              <li key={s.id} data-testid="day-route-stop" className="flex items-start gap-2 py-2.5">
+                <span className="w-14 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">
+                  {s.t ? formatDate(new Date(s.t), 'p') : ''}
+                </span>
+                <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center">
+                  <DoodleNode color="hsl(var(--primary))" variant={i} className="absolute inset-0 h-5 w-5" />
+                  <span className="relative text-caption2 font-semibold leading-none text-primary-foreground">{i + 1}</span>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-subhead text-foreground">{s.place}</span>
-                  <span className="block truncate text-footnote text-muted-foreground">
-                    {[s.t ? formatDate(new Date(s.t), 'p') : '', s.text].filter(Boolean).join(' · ')}
-                  </span>
+                  {s.text && <span className="block truncate text-footnote text-muted-foreground">{s.text}</span>}
                 </span>
                 {s.photo && (
                   <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-secondary/50">

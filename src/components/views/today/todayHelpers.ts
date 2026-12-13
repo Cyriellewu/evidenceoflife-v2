@@ -295,13 +295,32 @@ export function pickReplayLang(titles: string[], uiLang: string): 'zh' | 'en' {
   return uiLang === 'zh' ? 'zh' : 'en';
 }
 
+/**
+ * Replay events earliest first. The Today timeline lists newest-first, so
+ * callers hand the events over in display order; narrating them as-is told the
+ * day backwards. Stable for equal or missing times.
+ */
+export function sortReplayEvents<T extends { time: string }>(events: T[]): T[] {
+  const minutes = (time: string) => {
+    const m = /^(\d{1,2}):(\d{2})/.exec(time);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  return events
+    .map((event, index) => ({ event, index, at: minutes(event.time) }))
+    .sort((a, b) => {
+      if (a.at === null || b.at === null || a.at === b.at) return a.index - b.index;
+      return a.at - b.at;
+    })
+    .map(entry => entry.event);
+}
+
 export function buildLocalLifeReplay(
   events: { time: string; title: string; duration?: string }[],
   lang: string
 ): string | null {
   if (events.length < 3) return null;
 
-  const cleaned = events
+  const cleaned = sortReplayEvents(events)
     .map(event => ({
       ...event,
       title: cleanReplayTitle(event.title),

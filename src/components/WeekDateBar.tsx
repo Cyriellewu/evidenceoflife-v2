@@ -12,6 +12,8 @@ interface WeekDateBarProps {
   recordedDates?: Set<string>;
   /** Which day counts as today (the demo is pinned to a fixed date). Defaults to the real today. */
   todayDate?: Date;
+  /** Circle the selected day instead of today (underlined). For pickers where the selection is the point. */
+  circleSelected?: boolean;
   // Drag/drop support
   onTaskMove?: (taskId: string, newDate: string) => Promise<void> | void;
 }
@@ -27,7 +29,7 @@ export function weekSwipeDirection(dx: number, dy: number, threshold = 40): 'nex
   return dx < 0 ? 'next' : 'prev';
 }
 
-export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskMove, todayDate }: WeekDateBarProps) {
+export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskMove, todayDate, circleSelected = false }: WeekDateBarProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
   const [animState, setAnimState] = useState<'idle' | 'out-left' | 'out-right' | 'in-left' | 'in-right'>('idle');
@@ -275,7 +277,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                 <span
                   className={cn(
                     'relative mt-0.5 inline-flex h-7 w-7 items-center justify-center text-subhead leading-tight tabular-nums transition-colors',
-                    isCurrentDay
+                    isCurrentDay || (circleSelected && isSelected)
                       ? 'font-semibold text-foreground'
                       : isSelected
                         ? 'font-medium text-foreground/70'
@@ -283,8 +285,8 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                   )}
                 >
                   {format(day, 'd')}
-                  {isCurrentDay && <DoodleCircle variant={day.getDate()} strokeWidth={1.6} />}
-                  {isSelected && !isCurrentDay && <DoodleUnderline variant={day.getDate()} />}
+                  {(circleSelected ? isSelected : isCurrentDay) && <DoodleCircle variant={day.getDate()} strokeWidth={1.6} />}
+                  {!circleSelected && isSelected && !isCurrentDay && <DoodleUnderline variant={day.getDate()} />}
                 </span>
 
                 <div className="mt-0.5 h-1.5 flex items-center">

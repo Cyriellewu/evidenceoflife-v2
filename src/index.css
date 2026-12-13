@@ -1171,6 +1171,7 @@
 /* Stretched doodles (underline, strike) wipe in left to right; the negative
    insets keep round caps and wobble that spill past the box visible. */
 @keyframes doodle-wipe { from { clip-path: inset(-100% 100% -100% -10%); } to { clip-path: inset(-100% -10% -100% -10%); } }
+@keyframes doodle-wipe-y { from { clip-path: inset(-10% -100% 100% -100%); } to { clip-path: inset(-10% -100% -10% -100%); } }
 @media (prefers-reduced-motion: no-preference) {
   [data-cal-slide="month-next"] { animation: cal-in-from-below 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
   [data-cal-slide="month-prev"] { animation: cal-in-from-above 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
@@ -1178,6 +1179,7 @@
   [data-cal-slide="view-prev"] { animation: cal-in-from-left 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
   .doodle-draw { animation: doodle-draw 650ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
   .doodle-wipe { animation: doodle-wipe 650ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
+  .doodle-wipe-y { animation: doodle-wipe-y 900ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
 }
 
 

@@ -42,7 +42,7 @@ import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
 import { WeekDateBar } from '@/components/WeekDateBar';
-import { DoodleArrow } from '@/components/DoodleCircle';
+import { DoodleArrow, DoodleNode, DoodleWavyLine } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
@@ -1958,7 +1958,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               let lastPhase = '';
 
               return (
-                <div data-testid="recap-stream" className="relative min-w-0 w-full max-w-full overflow-hidden px-0 before:pointer-events-none before:absolute before:bottom-1 before:left-[40px] before:top-8 before:w-px before:bg-border/70 before:content-[''] sm:px-2 sm:before:left-[calc(0.5rem+3.5rem+0.625rem)]">
+                <div data-testid="recap-stream" className="relative min-w-0 w-full max-w-full overflow-hidden px-0 sm:px-2">
+                  {/* Hand-drawn wavy spine; the entry nodes sit on it. Keyed by date so it redraws on a day change. */}
+                  <DoodleWavyLine
+                    key={selectedDateStr}
+                    waves={Math.max(3, threads.reduce((n, th) => n + th.items.length, 0))}
+                    variant={selectedDate.getDate()}
+                    className="bottom-1 left-[40px] top-8 sm:left-[calc(0.5rem+3.5rem+0.625rem)]"
+                  />
                   {threads.map((thread, gi) => {
                     const isThread = thread.tag && thread.items.length > 1;
                     const firstHour = thread.startTime.getHours();
@@ -2086,10 +2093,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               </span>
                             </div>
                             <div className="z-10 flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-                              <div
-                                className="w-[10px] h-[10px] rounded-full flex-shrink-0 mt-[6px] z-10 ring-2 ring-background border-2"
-                                style={{ borderColor: thread.color, backgroundColor: 'hsl(var(--background))' }}
-                              />
+                              <DoodleNode className="z-10 mt-[5px]" color={thread.color} hollow variant={gi} />
                             </div>
                             <div className="flex-1 py-1.5 pl-1.5 pr-1 sm:pl-2">
                               <div className="flex items-center gap-2 flex-wrap">
@@ -2126,6 +2130,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 color={item.dotColor}
                                 isPlanOutline={isPlanOutline}
                                 isLast={isLastItem}
+                                nodeVariant={gi + ii}
                               >
                                 <div className="group/card relative">
                                   <div className={cn("flex min-w-0 items-start gap-2", isPlanOutline && "opacity-50")}>
@@ -2238,6 +2243,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 timeStr={timeStr}
                                 color={item.dotColor}
                                 isLast={isLastItem}
+                                nodeVariant={gi + ii}
                               >
                                 <div className="group/card relative">
                                   <div className="flex min-w-0 items-start gap-2">
@@ -2322,6 +2328,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               timeStr={timeStr}
                               color={item.dotColor}
                               isLast={isLastItem}
+                                nodeVariant={gi + ii}
                             >
                               {editingMoment === moment.id ? (
                                 /* ── Inline edit mode ── */
@@ -2687,8 +2694,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 }
 
 /* ── Life Stream helper components ── */
-function StreamNode({ timeStr, color, isPlanOutline, isLast, children }: {
-  timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: React.ReactNode;
+function StreamNode({ timeStr, color, isPlanOutline, isLast, nodeVariant = 0, children }: {
+  nodeVariant?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: React.ReactNode;
 }) {
   return (
     <div className="group flex min-w-0 w-full max-w-full items-stretch gap-0">
@@ -2702,14 +2709,9 @@ function StreamNode({ timeStr, color, isPlanOutline, isLast, children }: {
       </div>
       {/* Dot + line column */}
       <div className="relative flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-        <div
-          data-testid="recap-stream-dot"
-          className="w-[9px] h-[9px] sm:w-[10px] sm:h-[10px] rounded-full flex-shrink-0 mt-[5px] sm:mt-[6px] z-10 ring-2 ring-background"
-          style={{
-            backgroundColor: isPlanOutline ? 'transparent' : color,
-            border: isPlanOutline ? `2px dashed ${color}` : 'none',
-          }}
-        />
+        <span data-testid="recap-stream-dot" className="z-10 mt-[5px] flex flex-shrink-0 sm:mt-[6px]">
+          <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} />
+        </span>
       </div>
       {/* Content column */}
       <div className="w-0 min-w-0 flex-1 pb-2 pl-1 pr-0.5 sm:pl-2 sm:pr-1">

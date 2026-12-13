@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { TAG_CATEGORY_ICONS } from '@/lib/autoTag';
 import { getMomentDisplayTags } from '@/lib/momentTags';
-import { buildLocalLifeReplay, pickReplayLang } from '@/components/views/today/todayHelpers';
+import { buildLocalLifeReplay, pickReplayLang, sortReplayEvents } from '@/components/views/today/todayHelpers';
 import { format } from 'date-fns';
 import { DayRecord, Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
@@ -134,11 +134,11 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
 
   const generateLifeReplay = async () => {
     setReplayLoading(true);
-    const events = todayMoments.map(m => ({
+    const events = sortReplayEvents(todayMoments.map(m => ({
       time: m.createdAt ? format(new Date(m.createdAt), 'HH:mm') : '',
       title: m.tags?.[0] || m.text || m.emoji || '',
       duration: m.timer_seconds ? `${Math.round(m.timer_seconds / 60)}m` : '',
-    })).filter(e => e.title);
+    })).filter(e => e.title));
 
     if (events.length < 3) {
       setLifeReplay(zh ? '今天的记录还不够，至少要 3 条。' : 'Need at least 3 activities for a replay.');

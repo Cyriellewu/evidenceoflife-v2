@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 
 // Counts Leaflet maps so a sheet that doesn't tear its map down is caught.
 const leaflet = vi.hoisted(() => ({ created: 0, removed: 0 }));
@@ -64,8 +64,7 @@ describe('Day route sheet open/close', () => {
       expect(screen.getByRole('dialog', { name: 'Day route' })).toBeInTheDocument();
       expect(leaflet.created).toBe(i + 1);
       // The sheet's own controls respond.
-      fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+      fireEvent.click(within(screen.getByTestId('week-date-strip')).getAllByRole('button')[0]);
       fireEvent.click(screen.getByRole('button', { name: 'Map' }));
       expect(onClose).toHaveBeenCalledTimes(i + 1);
       unmount();
