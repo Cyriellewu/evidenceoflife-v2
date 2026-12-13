@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Shuffle } from 'lucide-react';
 import { hapticTap } from '@/lib/feedback';
-import type { Map as MapLibreMap, GeoJSONSource, Popup, MapMouseEvent } from 'maplibre-gl';
+import type { Map as MapLibreMap, GeoJSONSource, Popup, MapMouseEvent, ExpressionSpecification } from 'maplibre-gl';
 import { LIFE_MAP_COLOR, VECTOR_STYLE_URLS, webglAvailable } from '@/lib/mapBasemap';
 import { clusterCitiesForZoom, globeFraming, type GlobeCity } from '@/lib/lifeGlobe';
 
@@ -71,6 +71,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
   const latest = useRef({ cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin, spinDegPerSec, idleMs });
   latest.current = { cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin, spinDegPerSec, idleMs };
   const refreshRef = useRef<() => void>(() => {});
+  const labelLanguageRef = useRef<() => void>(() => {});
   const memoryRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -214,11 +215,24 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         (m.getSource(CLUSTER_SOURCE) as GeoJSONSource | undefined)?.setData(buildClusters());
       };
 
+      // One language per label (the default style stacks "Russia" over "Россия").
+      const applyLabelLanguage = () => {
+        if (!m.isStyleLoaded()) return; // style.load calls this again
+        const field = ['coalesce', ['get', latest.current.lang.startsWith('zh') ? 'name:zh' : 'name:en'], ['get', 'name:en'], ['get', 'name']];
+        for (const l of m.getStyle()?.layers ?? []) {
+          if (l.type === 'symbol' && m.getLayoutProperty(l.id, 'text-field') != null) {
+            m.setLayoutProperty(l.id, 'text-field', field as ExpressionSpecification);
+          }
+        }
+      };
+      labelLanguageRef.current = applyLabelLanguage;
+
       m.on('style.load', () => {
         // Keep the basemap quiet under the marks.
         for (const l of m.getStyle()?.layers ?? []) {
           if (/^(poi_|road_one_way_arrow|airport)/.test(l.id)) m.setLayoutProperty(l.id, 'visibility', 'none');
         }
+        applyLabelLanguage();
         m.setProjection({ type: 'globe' });
         applyAtmosphere();
         addData();
@@ -378,6 +392,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
 
   // Data changes (names resolving, boundaries arriving) update the sources in place.
   useEffect(() => { refreshRef.current(); }, [cities, boundaries, maxVisits, lang]);
+  useEffect(() => { labelLanguageRef.current(); }, [lang]);
 
   const hasPlaces = cities.some((c) => c.places.length > 0);
   const zh = lang.startsWith('zh');

@@ -32,16 +32,38 @@ const COUNTRIES: Country[] = [
   { code: 'ES', en: 'Spain', zh: '西班牙', continent: 'europe', boxes: [[36, -9.4, 43.8, 3.4]] },
   { code: 'PT', en: 'Portugal', zh: '葡萄牙', continent: 'europe', boxes: [[36.9, -9.6, 42.2, -6.2]] },
   { code: 'DE', en: 'Germany', zh: '德国', continent: 'europe', boxes: [[47.3, 5.9, 55.1, 15]] },
-  { code: 'IT', en: 'Italy', zh: '意大利', continent: 'europe', boxes: [[36.6, 6.6, 47.1, 18.5]] },
-  { code: 'NL', en: 'Netherlands', zh: '荷兰', continent: 'europe', boxes: [[50.7, 3.3, 53.6, 7.2]] },
+  // Italy in pieces: one box would swallow Nice, Ljubljana and Sarajevo.
+  { code: 'IT', en: 'Italy', zh: '意大利', continent: 'europe', boxes: [[44.1, 6.6, 47.1, 13.9], [43.5, 7.6, 44.1, 13.9], [42, 9.5, 43.5, 16], [40, 9.5, 42, 18.5], [36.6, 12.3, 40, 18.6], [38.8, 8, 41.3, 9.9]] },
+  { code: 'NL', en: 'Netherlands', zh: '荷兰', continent: 'europe', boxes: [[51.3, 3.3, 53.6, 6.2], [52, 6.2, 53.6, 7.2], [50.7, 5.6, 51.3, 6]] },
   { code: 'CH', en: 'Switzerland', zh: '瑞士', continent: 'europe', boxes: [[45.8, 5.9, 47.8, 10.5]] },
-  { code: 'AT', en: 'Austria', zh: '奥地利', continent: 'europe', boxes: [[46.4, 9.5, 49, 17.2]] },
+  // Austria split so Munich and Bolzano stay out of its box.
+  { code: 'AT', en: 'Austria', zh: '奥地利', continent: 'europe', boxes: [[46.4, 12.9, 49, 17.2], [46.85, 9.5, 47.8, 12.9]] },
   { code: 'SE', en: 'Sweden', zh: '瑞典', continent: 'europe', boxes: [[55.3, 11, 69.1, 24.2]] },
-  { code: 'NO', en: 'Norway', zh: '挪威', continent: 'europe', boxes: [[58, 4.5, 71.2, 31]] },
-  { code: 'DK', en: 'Denmark', zh: '丹麦', continent: 'europe', boxes: [[54.5, 8, 57.8, 12.7]] },
-  { code: 'FI', en: 'Finland', zh: '芬兰', continent: 'europe', boxes: [[59.8, 20.5, 70.1, 31.6]] },
-  { code: 'PL', en: 'Poland', zh: '波兰', continent: 'europe', boxes: [[49, 14.1, 54.9, 24.2]] },
+  { code: 'NO', en: 'Norway', zh: '挪威', continent: 'europe', boxes: [[57.9, 4.5, 64, 12.5], [64, 10, 68.4, 17.5], [68.4, 14, 71.2, 31.2]] },
+  { code: 'DK', en: 'Denmark', zh: '丹麦', continent: 'europe', boxes: [[54.5, 8, 57.8, 11.3], [54.5, 11.3, 56.15, 12.7]] },
+  // Finland split so Saint Petersburg stays out of its box.
+  { code: 'FI', en: 'Finland', zh: '芬兰', continent: 'europe', boxes: [[59.8, 20.5, 70.1, 29], [61, 29, 70.1, 31.6]] },
+  { code: 'PL', en: 'Poland', zh: '波兰', continent: 'europe', boxes: [[49, 14.1, 54.9, 23.5]] },
   { code: 'GR', en: 'Greece', zh: '希腊', continent: 'europe', boxes: [[34.8, 19.4, 41.8, 28.3]] },
+  { code: 'HU', en: 'Hungary', zh: '匈牙利', continent: 'europe', boxes: [[46.1, 17, 48.6, 22.9], [45.7, 17, 46.1, 20.5], [46.6, 16.1, 47.8, 17]] },
+  { code: 'CZ', en: 'Czechia', zh: '捷克', continent: 'europe', aliases: ['czech republic', 'czech'], boxes: [[48.55, 12.1, 50.95, 18.86]] },
+  { code: 'SK', en: 'Slovakia', zh: '斯洛伐克', continent: 'europe', boxes: [[47.73, 16.83, 49.6, 22.57]] },
+  { code: 'BE', en: 'Belgium', zh: '比利时', continent: 'europe', boxes: [[50.7, 2.5, 51.5, 5.95], [49.5, 4.1, 50.7, 6.4]] },
+  { code: 'LU', en: 'Luxembourg', zh: '卢森堡', continent: 'europe', boxes: [[49.45, 5.73, 50.18, 6.53]] },
+  { code: 'HR', en: 'Croatia', zh: '克罗地亚', continent: 'europe', boxes: [[45.1, 15.3, 46.55, 19.45], [44.3, 13.5, 45.5, 15.3], [43, 15, 44.3, 16.6], [42.4, 16.6, 43.6, 18.5]] },
+  { code: 'SI', en: 'Slovenia', zh: '斯洛文尼亚', continent: 'europe', boxes: [[45.42, 13.85, 46.88, 15.7], [46.2, 15.7, 46.88, 16.6]] },
+  { code: 'RS', en: 'Serbia', zh: '塞尔维亚', continent: 'europe', boxes: [[42.23, 18.82, 46.19, 21], [42.23, 21, 44.8, 23]] },
+  { code: 'RO', en: 'Romania', zh: '罗马尼亚', continent: 'europe', boxes: [[43.62, 20.26, 48.27, 29.7]] },
+  { code: 'MD', en: 'Moldova', zh: '摩尔多瓦', continent: 'europe', boxes: [[45.47, 27.8, 48.5, 30.15]] },
+  { code: 'BG', en: 'Bulgaria', zh: '保加利亚', continent: 'europe', boxes: [[41.24, 22.36, 44.22, 28.6]] },
+  { code: 'UA', en: 'Ukraine', zh: '乌克兰', continent: 'europe', boxes: [[44.39, 22.14, 52.38, 40.23]] },
+  { code: 'BY', en: 'Belarus', zh: '白俄罗斯', continent: 'europe', boxes: [[51.26, 23.18, 56.17, 32.78]] },
+  { code: 'EE', en: 'Estonia', zh: '爱沙尼亚', continent: 'europe', boxes: [[57.5, 21.8, 59.7, 28.2]] },
+  { code: 'LV', en: 'Latvia', zh: '拉脱维亚', continent: 'europe', boxes: [[55.67, 20.97, 58.09, 28.24]] },
+  { code: 'LT', en: 'Lithuania', zh: '立陶宛', continent: 'europe', boxes: [[53.9, 20.95, 56.45, 26.84]] },
+  { code: 'IS', en: 'Iceland', zh: '冰岛', continent: 'europe', boxes: [[63.3, -24.5, 66.6, -13.5]] },
+  { code: 'MT', en: 'Malta', zh: '马耳他', continent: 'europe', boxes: [[35.8, 14.18, 36.08, 14.58]] },
+  { code: 'CY', en: 'Cyprus', zh: '塞浦路斯', continent: 'europe', boxes: [[34.56, 32.27, 35.7, 34.6]] },
   { code: 'TR', en: 'Turkey', zh: '土耳其', continent: 'asia', aliases: ['türkiye'], boxes: [[36, 26, 42.1, 44.8]] },
   { code: 'RU', en: 'Russia', zh: '俄罗斯', continent: 'europe', boxes: [[41.2, 27, 77.7, 180]] },
   { code: 'CN', en: 'China', zh: '中国', continent: 'asia', aliases: ["people's republic of china", 'prc', 'mainland china'], boxes: [[18.2, 73.5, 53.6, 134.8]] },
@@ -58,6 +80,30 @@ const COUNTRIES: Country[] = [
   { code: 'PH', en: 'Philippines', zh: '菲律宾', continent: 'asia', boxes: [[4.6, 116.9, 21.2, 126.6]] },
   { code: 'AE', en: 'United Arab Emirates', zh: '阿联酋', continent: 'asia', aliases: ['uae'], boxes: [[22.6, 51.5, 26.1, 56.4]] },
   { code: 'IL', en: 'Israel', zh: '以色列', continent: 'asia', boxes: [[29.5, 34.2, 33.4, 35.9]] },
+  { code: 'MO', en: 'Macau', zh: '澳门', continent: 'asia', aliases: ['macao'], boxes: [[22.1, 113.5, 22.22, 113.6]] },
+  { code: 'KH', en: 'Cambodia', zh: '柬埔寨', continent: 'asia', boxes: [[10.4, 102.3, 14.7, 106]] },
+  { code: 'NP', en: 'Nepal', zh: '尼泊尔', continent: 'asia', boxes: [[26.35, 80.06, 30.45, 88.2]] },
+  { code: 'LK', en: 'Sri Lanka', zh: '斯里兰卡', continent: 'asia', boxes: [[5.9, 79.5, 9.9, 81.9]] },
+  { code: 'SA', en: 'Saudi Arabia', zh: '沙特阿拉伯', continent: 'asia', boxes: [[16.3, 34.5, 32.2, 55.7]] },
+  { code: 'QA', en: 'Qatar', zh: '卡塔尔', continent: 'asia', boxes: [[24.5, 50.7, 26.2, 51.7]] },
+  { code: 'KW', en: 'Kuwait', zh: '科威特', continent: 'asia', boxes: [[28.5, 46.55, 30.1, 48.45]] },
+  { code: 'BH', en: 'Bahrain', zh: '巴林', continent: 'asia', boxes: [[25.8, 50.35, 26.35, 50.85]] },
+  { code: 'JO', en: 'Jordan', zh: '约旦', continent: 'asia', boxes: [[29.2, 34.9, 33.4, 39.3]] },
+  { code: 'NG', en: 'Nigeria', zh: '尼日利亚', continent: 'africa', boxes: [[4.2, 2.7, 13.9, 14.7]] },
+  { code: 'GH', en: 'Ghana', zh: '加纳', continent: 'africa', boxes: [[4.7, -3.3, 11.2, 1.2]] },
+  { code: 'TN', en: 'Tunisia', zh: '突尼斯', continent: 'africa', boxes: [[30.2, 7.5, 37.6, 11.6]] },
+  { code: 'ET', en: 'Ethiopia', zh: '埃塞俄比亚', continent: 'africa', boxes: [[3.4, 33, 14.9, 42.5]] },
+  { code: 'TZ', en: 'Tanzania', zh: '坦桑尼亚', continent: 'africa', boxes: [[-11.75, 29.3, -4, 40.45], [-4, 30.8, -0.98, 34], [-4, 34, -2.9, 38]] },
+  { code: 'CR', en: 'Costa Rica', zh: '哥斯达黎加', continent: 'north-america', boxes: [[8, -86, 11.2, -82.5]] },
+  { code: 'PA', en: 'Panama', zh: '巴拿马', continent: 'north-america', boxes: [[7.2, -83.05, 9.65, -77.15]] },
+  { code: 'CU', en: 'Cuba', zh: '古巴', continent: 'north-america', boxes: [[19.8, -85, 23.3, -74.1]] },
+  { code: 'DO', en: 'Dominican Republic', zh: '多米尼加', continent: 'north-america', boxes: [[17.5, -72, 19.95, -68.3]] },
+  { code: 'PR', en: 'Puerto Rico', zh: '波多黎各', continent: 'north-america', boxes: [[17.9, -67.3, 18.55, -65.2]] },
+  { code: 'EC', en: 'Ecuador', zh: '厄瓜多尔', continent: 'south-america', boxes: [[-5, -81.1, 1.5, -75.2]] },
+  { code: 'BO', en: 'Bolivia', zh: '玻利维亚', continent: 'south-america', boxes: [[-22.9, -69.65, -9.67, -57.45]] },
+  { code: 'PY', en: 'Paraguay', zh: '巴拉圭', continent: 'south-america', boxes: [[-27.35, -58, -22, -54.6]] },
+  { code: 'UY', en: 'Uruguay', zh: '乌拉圭', continent: 'south-america', boxes: [[-35, -58.3, -30.1, -53.1]] },
+  { code: 'VE', en: 'Venezuela', zh: '委内瑞拉', continent: 'south-america', boxes: [[0.6, -73.4, 12.2, -59.8]] },
   { code: 'EG', en: 'Egypt', zh: '埃及', continent: 'africa', boxes: [[22, 25, 31.7, 36.9]] },
   { code: 'ZA', en: 'South Africa', zh: '南非', continent: 'africa', boxes: [[-34.9, 16.4, -22.1, 32.9]] },
   { code: 'KE', en: 'Kenya', zh: '肯尼亚', continent: 'africa', boxes: [[-4.7, 33.9, 5, 41.9]] },
@@ -151,29 +197,45 @@ export interface GeoItem {
   visits: number;
 }
 
-export interface CountryGroup { code: string | null; label: string; items: GeoItem[]; count: number }
+/**
+ * `code` is null for places with no recognisable country. `key` is unique per
+ * group: the code, `name:<saved text>` for a saved country we have no entry
+ * for (shown under its own name, not lumped into "Other"), or '' for unknown.
+ * `known` is true for every group that names a real country.
+ */
+export interface CountryGroup { key: string; code: string | null; label: string; known: boolean; items: GeoItem[]; count: number }
 export interface ContinentGroup { continent: Continent; label: string; countries: CountryGroup[]; count: number; itemCount: number }
 
 /** continent > country > items. Biggest groups first; "Elsewhere" last. */
 export function groupByContinentCountry(items: GeoItem[], lang: string): ContinentGroup[] {
   const continents = new Map<Continent, Map<string, GeoItem[]>>();
   for (const item of items) {
-    const code = countryCodeFromName(item.country) ?? countryCodeFromLatLng(item.lat, item.lng);
+    const saved = (item.country ?? '').trim();
+    const named = countryCodeFromName(saved);
+    // A saved country name we have no entry for still names the country; trust it over the coarse boxes.
+    const code = named ?? (saved ? null : countryCodeFromLatLng(item.lat, item.lng));
+    const key = code ?? (saved ? `name:${saved}` : '');
     const continent = continentOfCountry(code, item.lat, item.lng);
     const countries = continents.get(continent) ?? new Map<string, GeoItem[]>();
-    const list = countries.get(code ?? '') ?? [];
+    const list = countries.get(key) ?? [];
     list.push(item);
-    countries.set(code ?? '', list);
+    countries.set(key, list);
     continents.set(continent, countries);
   }
   const sum = (list: GeoItem[]) => list.reduce((s, i) => s + i.count, 0);
   const groups: ContinentGroup[] = [...continents.entries()].map(([continent, countries]) => {
-    const list: CountryGroup[] = [...countries.entries()].map(([code, its]) => ({
-      code: code || null,
-      label: countryLabel(code || null, lang),
-      items: [...its].sort((a, b) => b.visits - a.visits),
-      count: sum(its),
-    })).sort((a, b) => (a.code === null ? 1 : 0) - (b.code === null ? 1 : 0) || b.count - a.count);
+    const list: CountryGroup[] = [...countries.entries()].map(([key, its]) => {
+      const savedName = key.startsWith('name:') ? key.slice(5) : null;
+      const code = key && !savedName ? key : null;
+      return {
+        key,
+        code,
+        label: savedName ?? countryLabel(code, lang),
+        known: key !== '',
+        items: [...its].sort((a, b) => b.visits - a.visits),
+        count: sum(its),
+      };
+    }).sort((a, b) => (a.known ? 0 : 1) - (b.known ? 0 : 1) || b.count - a.count);
     return { continent, label: continentLabel(continent, lang), countries: list, count: sum(list.flatMap((c) => c.items)), itemCount: list.reduce((s, c) => s + c.items.length, 0) };
   });
   return groups.sort((a, b) => (a.continent === 'other' ? 1 : 0) - (b.continent === 'other' ? 1 : 0) || b.count - a.count);
