@@ -557,14 +557,55 @@ export function DoodleWobbleDefs() {
  * parent, pointer-transparent). Purely decorative: the block keeps its own solid
  * fill. Pass the stroke colour so it follows the block's task colour.
  */
-export function DoodleBlockOutline({ color, radius = 8, className }: { color: string; radius?: number; className?: string }) {
+export function DoodleBlockOutline({
+  color,
+  radius = 8,
+  className,
+  dash,
+  width = 1.5,
+}: {
+  color: string;
+  radius?: number;
+  className?: string;
+  /** SVG dash pattern (e.g. "7 5"). Omit for a solid outline. */
+  dash?: string;
+  /** Stroke width in px. */
+  width?: number;
+}) {
+  if (dash) {
+    // Dashed/dotted outlines are an SVG rect (CSS dashes are too dense at this
+    // width). The stroke is centred on the edge, so draw at 2x and let the SVG
+    // clip the outer half: the inner half keeps the rounded corners.
+    return (
+      <svg
+        data-testid="doodle-block-outline"
+        aria-hidden
+        className={cn('pointer-events-none absolute inset-0 h-full w-full', className)}
+        style={{ filter: `url(#${DOODLE_WOBBLE_FILTER_ID})` }}
+      >
+        <rect
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
+          rx={radius}
+          ry={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth={width * 2}
+          strokeDasharray={dash}
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
   return (
     <div
       data-testid="doodle-block-outline"
       aria-hidden
       className={cn('pointer-events-none absolute inset-0', className)}
       style={{
-        border: `1.5px solid ${color}`,
+        border: `${width}px solid ${color}`,
         borderRadius: `${radius}px`,
         filter: `url(#${DOODLE_WOBBLE_FILTER_ID})`,
         boxSizing: 'border-box',
