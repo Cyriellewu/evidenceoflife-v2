@@ -39,7 +39,8 @@ async function goPlan(page: Page) {
   await page.getByRole('button', { name: 'Open menu' }).focus();
   await page.keyboard.press('Enter');
   await page.getByRole('dialog').getByRole('button', { name: /^Day/ }).click();
-  await page.getByRole('tab', { name: 'Plan', exact: true }).filter({ visible: true }).click();
+  // Phone shows Tasks | Timeline | Recap; wider screens show Plan | Recap.
+  await page.getByRole('tab', { name: /^(Plan|Tasks)$/ }).filter({ visible: true }).first().click();
 }
 
 for (const [choice, dark] of [['Light', false], ['Dark', true]] as const) {

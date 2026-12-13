@@ -1,3 +1,4 @@
+import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DayRouteCard } from '@/components/views/DayRouteSheet';
 import { useAuth } from '@/hooks/useAuth';
@@ -374,6 +375,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recapContentRef = useRef<HTMLDivElement>(null);
   const recapRightColRef = useRef<HTMLDivElement>(null);
+  const [recapMenuOpen, setRecapMenuOpen] = useState(false);
   const [recapInputDock, setRecapInputDock] = useState<{ left: number; width: number } | null>(null);
   const dailyArtwork = useMemo(() => getDailyArtwork(selectedDate), [selectedDate]);
   const [headerImageSrc, setHeaderImageSrc] = useState(homepageImageUrl || dailyArtwork.imageUrl);
@@ -1122,6 +1124,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     if (todayMode === 'plan') return;
 
     const updateRecapInputDock = () => {
+      if (dockMeasureBlocked()) return;
       const el = recapRightColRef.current ?? recapContentRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
@@ -1141,13 +1144,11 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     const observe = recapRightColRef.current ?? recapContentRef.current;
     if (resizeObserver && observe) resizeObserver.observe(observe);
 
-    window.addEventListener('resize', updateRecapInputDock);
-    window.addEventListener('scroll', updateRecapInputDock, true);
+    const unsubscribe = subscribeDockMeasure(updateRecapInputDock);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateRecapInputDock);
-      window.removeEventListener('scroll', updateRecapInputDock, true);
+      unsubscribe();
     };
   }, [todayMode]);
 
@@ -1407,11 +1408,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         style={{
           left: recapInputDock.left,
           width: recapInputDock.width,
-          bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+          bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px))',
         }}
       >
         <div className="pointer-events-auto">
         <Composer
+          fade
           value={text}
           onChange={setText}
           onSubmit={() => { void handleSend(); }}
@@ -1495,8 +1497,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
             </div>
           ) : undefined}
-          leading={
+          onSendLongPress={() => setRecapMenuOpen(true)}
+          above={
             <InputPlusMenu
+              hideTrigger
+              open={recapMenuOpen}
+              onOpenChange={setRecapMenuOpen}
               emojis={emojis}
               selectedEmoji={selectedEmoji}
               onEmojiChange={setSelectedEmoji}
@@ -1518,17 +1524,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           }
           trailing={
             <>
-              {/* Phone: camera one tap away. Desktop: photo and place live in the + menu. */}
-              {isMobile && (
-                <ComposerIconButton
-                  testId="recap-photo-action"
-                  onClick={handlePhotoClick}
-                  active={selectedPhotos.length > 0}
-                  ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'}
-                >
-                  <Camera size={17} />
-                </ComposerIconButton>
-              )}
               {!isMobile && (
                 <ComposerIconButton
                   onClick={() => { if (canSend && !isSubmitting) void handleSendAndStartTimer(); }}
@@ -1553,7 +1548,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
       {/* Moments list */}
       {/* Unified iOS-style timeline: merge completed todos + moments */}
-      <div ref={recapContentRef} className="mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-40 sm:px-5 lg:px-6">
+      <div ref={recapContentRef} data-today-pane className="mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-40 sm:px-5 lg:px-6">
         <div className="min-w-0 w-full lg:grid lg:grid-cols-[minmax(260px,3fr)_minmax(0,7fr)] lg:gap-6 lg:items-start">
           {!isMobile && (
             <div className="mb-5 lg:mb-0 flex flex-col gap-3">

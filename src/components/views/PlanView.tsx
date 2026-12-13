@@ -1,3 +1,4 @@
+import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DoodleStrike } from '@/components/DoodleCircle';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
@@ -2415,6 +2416,7 @@ export function PlanView({
 
   useEffect(() => {
     const updateTaskInputDock = () => {
+      if (dockMeasureBlocked()) return;
       if (!taskColumnRef.current || !showListPane) {
         setTaskInputDock(null);
         return;
@@ -2437,18 +2439,17 @@ export function PlanView({
       : null;
     if (resizeObserver && taskColumnRef.current) resizeObserver.observe(taskColumnRef.current);
 
-    window.addEventListener('resize', updateTaskInputDock);
-    window.addEventListener('scroll', updateTaskInputDock, true);
+    const unsubscribe = subscribeDockMeasure(updateTaskInputDock);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateTaskInputDock);
-      window.removeEventListener('scroll', updateTaskInputDock, true);
+      unsubscribe();
     };
   }, [showListPane]);
 
   useEffect(() => {
     const updateRecapDock = () => {
+      if (dockMeasureBlocked()) return;
       if (!timelineFrameRef.current || !showTimelinePane) {
         setRecapDock(null);
         return;
@@ -2475,13 +2476,11 @@ export function PlanView({
       : null;
     if (resizeObserver && timelineFrameRef.current) resizeObserver.observe(timelineFrameRef.current);
 
-    window.addEventListener('resize', updateRecapDock);
-    window.addEventListener('scroll', updateRecapDock, true);
+    const unsubscribe = subscribeDockMeasure(updateRecapDock);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateRecapDock);
-      window.removeEventListener('scroll', updateRecapDock, true);
+      unsubscribe();
     };
   }, [showTimelinePane]);
 
@@ -2954,13 +2953,13 @@ export function PlanView({
                 ? {
                     left: taskInputDock.left,
                     width: taskInputDock.width,
-                    bottom: 'max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom)))',
+                    bottom: 'calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px))',
                     alignItems: 'flex-end',
                   }
                 : {
                     right: recapDock ? recapDock.right : 8,
                     bottom: isMobile
-                      ? 'max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom)))'
+                      ? 'calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px))'
                       : (recapDock ? recapDock.bottom + 48 : 16),
                   }),
           }}
@@ -3007,7 +3006,7 @@ export function PlanView({
           )}
           style={{ maxHeight: isMobile ? 'calc(100dvh - 220px)' : desktopSplitHeight }}
         >
-          <div className="flex-1 overflow-y-auto min-h-0">
+          <div data-today-pane className="flex-1 overflow-y-auto min-h-0">
           <div
             className={cn(
               'flex min-h-full flex-col px-2 space-y-1 md:pb-28',
@@ -3341,7 +3340,7 @@ export function PlanView({
                 left: taskInputDock.left,
                 width: taskInputDock.width,
                 bottom: isMobile
-                  ? 'max(0.75rem, env(safe-area-inset-bottom))'
+                  ? 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px))'
                   : 16,
               }}
             >
@@ -3368,6 +3367,7 @@ export function PlanView({
                   </div>
                 )}
               <Composer
+                fade
                 value={newTitle}
                 onChange={(v) => { setNewTitle(v); setSuggestionsDismissed(false); }}
                 onSubmit={() => { if (!isAddingQuick) handleAdd(); }}
@@ -3382,9 +3382,11 @@ export function PlanView({
                   if (e.key === 'Tab' && taskSuggestions.length > 0 && !e.shiftKey) { e.preventDefault(); acceptSuggestion(taskSuggestions[0].title); return; }
                   if (e.key === 'Escape' && taskSuggestions.length > 0) { e.preventDefault(); setSuggestionsDismissed(true); }
                 }}
-                leading={
+                onSendLongPress={() => setPlusMenuOpen(true)}
+                above={
                   <>
                   <ComposerPlusMenu
+                    hideTrigger
                     open={plusMenuOpen}
                     onOpenChange={setPlusMenuOpen}
                     active={reminderConfig.enabled || recurringUntilDone || quickSegmentOverride != null}
@@ -3492,6 +3494,7 @@ export function PlanView({
           >
           <div
             ref={timelineFrameRef}
+            data-today-pane
             className="relative flex-1 min-h-0 rounded-3xl glass-thin px-2.5 py-4"
           >
             <PlanTimelineView

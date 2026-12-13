@@ -58,6 +58,10 @@ test.describe('library organise (demo, 390x844)', () => {
     const handles = page.getByRole('button', { name: 'Drag to reorder' });
     await handles.nth(1).focus();
     await page.keyboard.press('Space');
+    // dnd-kit measures the rows a frame or two after pick-up; an arrow pressed
+    // before that has nothing to move to. Wait for the drag, then two frames.
+    await expect(handles.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.keyboard.press('ArrowUp');
     // The screen-reader announcement confirms the move landed before dropping.
     await expect(page.locator('[aria-live]').filter({ hasText: 'moved to “Second note”' })).toHaveCount(1);

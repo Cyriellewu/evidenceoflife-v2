@@ -27,18 +27,28 @@ test.describe('synthetic demo', () => {
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
     await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('recap-photo-action')).toBeVisible();
-    // Location moved into the + menu so the phone row stays uncrowded.
+    // The composer is a slim row with just mic and send; the photo / place /
+    // tag options open from a long-press on send.
+    await expect(page.getByTestId('recap-photo-action')).toHaveCount(0);
     await expect(page.getByTestId('recap-location-action')).toHaveCount(0);
+    const openOptions = async () => {
+      const box = await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).first().locator('xpath=..').boundingBox();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(650);
+      await page.mouse.up();
+    };
+    await openOptions();
     const picker = page.waitForEvent('filechooser');
-    await page.getByTestId('recap-photo-action').click();
+    await page.getByRole('button', { name: 'Photo' }).click();
     const chooser = await picker;
     await expect(page.getByTestId('recap-photo-sheet')).toHaveCount(0);
     await chooser.setFiles({ name: 'too-large.png', mimeType: 'image/png', buffer: Buffer.alloc(26 * 1024 * 1024) });
     await expect(page.getByText(/File too large/)).toBeVisible();
     expect(await chooser.element().inputValue()).toBe('');
+    await openOptions();
     const nextPicker = page.waitForEvent('filechooser');
-    await page.getByTestId('recap-photo-action').click();
+    await page.getByRole('button', { name: 'Photo' }).click();
     await (await nextPicker).setFiles({
       name: 'retry.png', mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64'),

@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 
 /**
@@ -19,6 +19,7 @@ export function ComposerPlusMenu({
   title,
   children,
   width = 'w-72',
+  hideTrigger = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -29,6 +30,8 @@ export function ComposerPlusMenu({
   title?: string;
   children: ReactNode;
   width?: string;
+  /** Render only the menu (opened by the host, e.g. a long-press on send), with no visible "+". */
+  hideTrigger?: boolean;
 }) {
   const isMobile = useIsMobile();
   const button = (
@@ -52,7 +55,7 @@ export function ComposerPlusMenu({
   if (isMobile) {
     return (
       <>
-        {button}
+        {!hideTrigger && button}
         <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
           <DrawerContent
             className="z-[200] max-h-[85dvh] rounded-t-[22px] border-border/60 bg-[hsl(var(--toolbar-background))] pb-[max(1rem,env(safe-area-inset-bottom))]"
@@ -68,7 +71,7 @@ export function ComposerPlusMenu({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{button}</PopoverTrigger>
+      {hideTrigger ? <PopoverAnchor asChild><span className="block h-0 w-full" /></PopoverAnchor> : <PopoverTrigger asChild>{button}</PopoverTrigger>}
       <PopoverContent className={cn('z-[70] p-0', width)} align="start" side="top" sideOffset={10}>
         {children}
       </PopoverContent>

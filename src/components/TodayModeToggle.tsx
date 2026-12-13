@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { useLanguage } from '@/hooks/useLanguage';
 
 type TodayMode = 'plan' | 'recap';
@@ -18,38 +18,17 @@ export function TodayModeToggle({
   className?: string;
 }) {
   const { lang } = useLanguage();
-  const options: Array<{ value: TodayMode; label: string }> = [
-    { value: 'plan', label: lang === 'zh' ? '计划' : 'Plan' },
-    { value: 'recap', label: lang === 'zh' ? '回顾' : 'Recap' },
-  ];
-
   return (
-    <div
-      role="tablist"
-      aria-label={lang === 'zh' ? '今日视图' : 'Today view'}
-      className={cn('inline-flex items-center rounded-full border border-border/50 bg-muted/40 p-[3px]', className)}
-    >
-      {options.map(option => {
-        const selected = option.value === mode;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            data-testid={`today-mode-toggle-${option.value}`}
-            onClick={() => { if (!selected) onChange(option.value); }}
-            className={cn(
-              'rounded-full px-4 py-1.5 text-footnote font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              selected
-                ? 'bg-background text-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]'
-                : 'text-foreground/50 hover:text-foreground/80',
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
+    <SlidingSegmented<TodayMode>
+      ariaLabel={lang === 'zh' ? '今日视图' : 'Today view'}
+      value={mode}
+      pad={3}
+      className={className}
+      buttonClassName="px-4 py-1.5 text-footnote"
+      options={[
+        { value: 'plan', label: lang === 'zh' ? '计划' : 'Plan', testId: 'today-mode-toggle-plan', onSelect: () => onChange('plan') },
+        { value: 'recap', label: lang === 'zh' ? '回顾' : 'Recap', testId: 'today-mode-toggle-recap', onSelect: () => onChange('recap') },
+      ]}
+    />
   );
 }
