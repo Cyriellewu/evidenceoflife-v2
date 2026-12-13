@@ -63,6 +63,20 @@ describe('cluster fallback naming', () => {
     expect(fallbackClusterName([{ name: 'Unknown', lat: 39.5, lng: -119.8 }], center, 'en', [{ name: 'Reno', lat: 39.52, lng: -119.8 }])).toBe('Reno');
     expect(fallbackClusterName([], center, 'zh', [{ name: '里诺', lat: 39.52, lng: -119.8 }])).toBe('里诺');
   });
+  it('never borrows a far-away city name (US clusters were all called New York)', () => {
+    const known = [{ name: 'New York', lat: 40.71, lng: -74.0 }];
+    const seattle = fallbackClusterName([], { lat: 47.61, lng: -122.33 }, 'en', known);
+    const la = fallbackClusterName([], { lat: 34.05, lng: -118.24 }, 'en', known);
+    const portland = fallbackClusterName([], { lat: 45.52, lng: -122.68 }, 'zh', known);
+    expect([seattle, la]).toEqual(['Unnamed city', 'Unnamed city']);
+    expect(portland).toBe('未命名城市');
+    // Brooklyn is inside the radius, so it still gets the saved name.
+    expect(fallbackClusterName([], { lat: 40.68, lng: -73.94 }, 'en', known)).toBe('New York');
+  });
+  it('picks the closest saved city within the radius', () => {
+    const known = [{ name: 'New York', lat: 40.71, lng: -74.0 }, { name: 'Jersey City', lat: 40.72, lng: -74.08 }];
+    expect(fallbackClusterName([], { lat: 40.72, lng: -74.07 }, 'en', known)).toBe('Jersey City');
+  });
   it('falls back to a neutral placeholder and never says "Area N"', () => {
     const name = fallbackClusterName([{ name: 'Area 8', lat: 39.5, lng: -119.8 }], center, 'en');
     expect(name).toBe('Unnamed city');
