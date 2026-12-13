@@ -89,3 +89,67 @@ describe('globe framing and clustering', () => {
     expect(clusterCitiesForZoom(cities, 8)).toHaveLength(3);
   });
 });
+
+describe('bundled country boxes', () => {
+  // One capital or major city per country, plus the border cities that the
+  // overlapping boxes used to get wrong.
+  const CITIES: Array<[string, number, number, string]> = [
+    ['Budapest', 47.5, 19.04, 'HU'], ['Debrecen', 47.53, 21.63, 'HU'], ['Pécs', 46.07, 18.23, 'HU'], ['Sopron', 47.68, 16.59, 'HU'],
+    ['Vienna', 48.21, 16.37, 'AT'], ['Salzburg', 47.8, 13.04, 'AT'], ['Innsbruck', 47.26, 11.39, 'AT'], ['Graz', 47.07, 15.44, 'AT'],
+    ['Munich', 48.14, 11.58, 'DE'], ['Dresden', 51.05, 13.74, 'DE'], ['Berlin', 52.52, 13.4, 'DE'], ['Aachen', 50.78, 6.08, 'DE'],
+    ['Bolzano', 46.5, 11.35, 'IT'], ['Trieste', 45.65, 13.78, 'IT'], ['Rome', 41.9, 12.5, 'IT'],
+    ['Prague', 50.08, 14.44, 'CZ'], ['Brno', 49.19, 16.61, 'CZ'], ['Bratislava', 48.15, 17.11, 'SK'], ['Košice', 48.72, 21.26, 'SK'],
+    ['Brussels', 50.85, 4.35, 'BE'], ['Liège', 50.63, 5.57, 'BE'], ['Lille', 50.63, 3.06, 'FR'], ['Paris', 48.86, 2.35, 'FR'],
+    ['Luxembourg', 49.61, 6.13, 'LU'], ['Amsterdam', 52.37, 4.9, 'NL'], ['Bern', 46.95, 7.45, 'CH'],
+    ['Zagreb', 45.81, 15.98, 'HR'], ['Split', 43.51, 16.44, 'HR'], ['Dubrovnik', 42.65, 18.09, 'HR'], ['Ljubljana', 46.06, 14.51, 'SI'],
+    ['Belgrade', 44.79, 20.45, 'RS'], ['Novi Sad', 45.25, 19.84, 'RS'], ['Niš', 43.32, 21.9, 'RS'],
+    ['Bucharest', 44.43, 26.1, 'RO'], ['Timișoara', 45.75, 21.23, 'RO'], ['Iași', 47.16, 27.59, 'RO'], ['Chișinău', 47.01, 28.86, 'MD'],
+    ['Sofia', 42.7, 23.32, 'BG'], ['Kyiv', 50.45, 30.52, 'UA'], ['Lviv', 49.84, 24.03, 'UA'], ['Odesa', 46.48, 30.73, 'UA'],
+    ['Minsk', 53.9, 27.57, 'BY'], ['Warsaw', 52.23, 21.01, 'PL'], ['Kraków', 50.06, 19.94, 'PL'],
+    ['Tallinn', 59.44, 24.75, 'EE'], ['Riga', 56.95, 24.11, 'LV'], ['Vilnius', 54.69, 25.28, 'LT'], ['Helsinki', 60.17, 24.94, 'FI'],
+    ['Saint Petersburg', 59.94, 30.31, 'RU'], ['Copenhagen', 55.68, 12.57, 'DK'], ['Oslo', 59.91, 10.75, 'NO'],
+    ['Reykjavík', 64.15, -21.94, 'IS'], ['Valletta', 35.9, 14.51, 'MT'], ['Nicosia', 35.17, 33.36, 'CY'], ['Istanbul', 41.01, 28.98, 'TR'],
+    ['Macau', 22.19, 113.54, 'MO'], ['Hong Kong', 22.3, 114.17, 'HK'], ['Phnom Penh', 11.56, 104.92, 'KH'], ['Ho Chi Minh City', 10.82, 106.63, 'VN'],
+    ['Bangkok', 13.75, 100.5, 'TH'], ['Kathmandu', 27.72, 85.32, 'NP'], ['Colombo', 6.93, 79.86, 'LK'], ['Chennai', 13.08, 80.27, 'IN'],
+    ['Riyadh', 24.71, 46.68, 'SA'], ['Doha', 25.29, 51.53, 'QA'], ['Kuwait City', 29.37, 47.98, 'KW'], ['Manama', 26.2, 50.58, 'BH'],
+    ['Dubai', 25.2, 55.27, 'AE'], ['Amman', 31.95, 35.93, 'JO'], ['Jerusalem', 31.77, 35.21, 'IL'], ['Cairo', 30.04, 31.24, 'EG'],
+    ['Lagos', 6.52, 3.38, 'NG'], ['Accra', 5.6, -0.19, 'GH'], ['Tunis', 36.8, 10.18, 'TN'], ['Addis Ababa', 9.03, 38.74, 'ET'],
+    ['Dar es Salaam', -6.79, 39.21, 'TZ'], ['Nairobi', -1.29, 36.82, 'KE'], ['Mombasa', -4.04, 39.67, 'KE'],
+    ['San José', 9.93, -84.08, 'CR'], ['Panama City', 8.98, -79.52, 'PA'], ['Havana', 23.11, -82.37, 'CU'], ['Santo Domingo', 18.49, -69.93, 'DO'],
+    ['San Juan', 18.47, -66.11, 'PR'], ['Quito', -0.18, -78.47, 'EC'], ['Bogotá', 4.71, -74.07, 'CO'], ['Lima', -12.05, -77.04, 'PE'],
+    ['La Paz', -16.5, -68.15, 'BO'], ['Asunción', -25.26, -57.58, 'PY'], ['Montevideo', -34.9, -56.16, 'UY'], ['Buenos Aires', -34.6, -58.38, 'AR'],
+    ['Arusha', -3.37, 36.68, 'TZ'], ['Mwanza', -2.52, 32.9, 'TZ'], ['Duisburg', 51.43, 6.76, 'DE'], ['Rotterdam', 51.92, 4.48, 'NL'], ['Maastricht', 50.85, 5.69, 'NL'],
+    ['Nice', 43.7, 7.26, 'FR'], ['Milan', 45.46, 9.19, 'IT'], ['Naples', 40.85, 14.27, 'IT'], ['Bari', 41.12, 16.87, 'IT'], ['Palermo', 38.12, 13.36, 'IT'], ['Cagliari', 39.22, 9.12, 'IT'],
+    ['Lugano', 46.0, 8.95, 'CH'], ['Tromsø', 69.65, 18.96, 'NO'], ['Trondheim', 63.43, 10.4, 'NO'], ['Kiruna', 67.85, 20.22, 'SE'], ['Gothenburg', 57.7, 11.97, 'SE'], ['Malmö', 55.6, 13.0, 'SE'], ['Aarhus', 56.16, 10.2, 'DK'], ['Skagen', 57.72, 10.59, 'DK'],
+    ['Rijeka', 45.33, 14.44, 'HR'],
+    ['Caracas', 10.48, -66.9, 'VE'], ['Toronto', 43.65, -79.38, 'CA'], ['New York', 40.71, -74.0, 'US'],
+  ];
+  it.each(CITIES)('%s → %s', (_name, lat, lng, code) => {
+    expect(countryCodeFromLatLng(lat, lng)).toBe(code);
+  });
+
+  it('Sarajevo (no entry) is not forced into a neighbour', () => {
+    expect(countryCodeFromLatLng(43.86, 18.41)).toBeNull();
+  });
+});
+
+describe('saved country names we have no entry for', () => {
+  it('get their own group and count as a country instead of "Other"', () => {
+    const groups = groupByContinentCountry([
+      item(0, 40.7, -74, 'US', 45), item(1, 39.9, 116.4, 'China', 1), item(2, 41.33, 19.82, 'Albania', 1),
+    ], 'en');
+    const europe = groups.find((g) => g.continent === 'europe')!;
+    expect(europe.countries.map((c) => [c.label, c.known, c.code])).toEqual([['Albania', true, null]]);
+    expect(groups.flatMap((g) => g.countries).filter((c) => c.known)).toHaveLength(3);
+  });
+
+  it('Budapest saved as "Hungary" lands under Hungary', () => {
+    const [europe] = groupByContinentCountry([item(0, 47.5, 19.04, 'Hungary')], 'zh');
+    expect(europe.countries.map((c) => c.label)).toEqual(['匈牙利']);
+  });
+
+  it('places with no country at all still fall into Other, last', () => {
+    const groups = groupByContinentCountry([item(0, 43.86, 18.41), item(1, 48.86, 2.35, undefined, 3)], 'en');
+    expect(groups[0].countries.map((c) => [c.label, c.known])).toEqual([['France', true], ['Other', false]]);
+  });
+});
