@@ -1,6 +1,7 @@
+import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
 import { useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { Link2, Menu, Repeat, StickyNote, User, CalendarClock, type LucideIcon } from 'lucide-react';
+import { Link2, Repeat, StickyNote, User, CalendarClock, type LucideIcon } from 'lucide-react';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
@@ -37,6 +38,8 @@ interface MobileNavChromeProps {
   onTabChange: (tab: TabType) => void;
   /** Optional center control (e.g. Tasks | Timeline), like Chat | Work in the reference. */
   centerSlot?: ReactNode;
+  /** Drop the visible top bar (Today puts its switcher at the bottom instead). */
+  hideBar?: boolean;
   /** Opens the app's voice input sheet; omit to hide the mic button. */
 }
 
@@ -54,6 +57,7 @@ export function MobileNavChrome({
   activeSheet,
   onTabChange,
   centerSlot,
+  hideBar = false,
 }: MobileNavChromeProps) {
   const { lang, t } = useLanguage();
   const { profile } = useProfile();
@@ -108,6 +112,8 @@ export function MobileNavChrome({
     const timer = window.setTimeout(() => {
       root.removeAttribute('data-nav-active');
       root.style.removeProperty('--nav-p');
+      // Fixed docks skipped measuring while the shell was transformed.
+      window.dispatchEvent(new Event(DOCK_REMEASURE_EVENT));
     }, NAV_SETTLE_MS);
     return () => window.clearTimeout(timer);
   }, [open]);
@@ -235,7 +241,22 @@ export function MobileNavChrome({
 
   return (
     <>
+      {/* No visible menu button: the drawer opens with the left-edge swipe. This
+          invisible edge target is the tap / keyboard / screen-reader route; it
+          shows as a small tab when focused. */}
+      <button
+        type="button"
+        onClick={() => onOpenChange(true)}
+        className="fixed left-0 top-1/2 z-[120] h-20 w-2 -translate-y-1/2 rounded-r-full bg-background text-footnote font-semibold text-foreground opacity-0 shadow-soft focus-visible:w-auto focus-visible:px-3 focus-visible:opacity-100 md:hidden"
+        aria-label={lang === 'zh' ? '打开菜单' : 'Open menu'}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+      />
+      {hideBar ? (
+        <div aria-hidden className="h-[env(safe-area-inset-top)] md:hidden" />
+      ) : (
       <div
+        data-testid="mobile-top-bar"
         className={cn(
           // Opaque: a translucent bar let scrolled text ghost through it.
           'sticky top-0 -mx-2 mb-1 border-b border-border/35 bg-background px-2 md:hidden sm:-mx-3 sm:px-3',
@@ -244,20 +265,8 @@ export function MobileNavChrome({
         )}
       >
         <div className="grid h-10 grid-cols-[2.25rem_1fr_2.25rem] items-center">
-          {/* A sub-page (e.g. a Map city) may portal a back button into
-              #mobile-nav-leading; it covers the menu button, iOS-style. The
-              drawer still opens with the left-edge swipe. */}
+          {/* A sub-page (e.g. a Map city) may portal a back button into #mobile-nav-leading. */}
           <div className="relative h-8 w-8">
-            <button
-              type="button"
-              onClick={() => onOpenChange(true)}
-              className="sr-only flex h-8 w-8 items-center justify-center rounded-full text-foreground/85 transition-colors focus-visible:not-sr-only hover:bg-[hsl(var(--surface-soft))]"
-              aria-label={lang === 'zh' ? '打开菜单' : 'Open menu'}
-              aria-haspopup="dialog"
-              aria-expanded={open}
-            >
-              <Menu size={18} strokeWidth={1.9} />
-            </button>
             <div id="mobile-nav-leading" className="absolute inset-y-0 left-0 flex w-max items-center empty:pointer-events-none" />
           </div>
           {/* Pages without a centerSlot (e.g. Map) may portal a compact title here. */}
@@ -267,6 +276,7 @@ export function MobileNavChrome({
           <div aria-hidden className="h-8 w-8" />
         </div>
       </div>
+      )}
 
       <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
         <DialogPrimitive.Portal>

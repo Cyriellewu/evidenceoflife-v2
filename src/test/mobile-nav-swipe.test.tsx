@@ -101,7 +101,8 @@ describe('MobileNavChrome menu button', () => {
     setup(false);
     const { screen } = await import('@testing-library/react');
     const btn = screen.getByRole('button', { name: 'Open menu' });
-    expect(btn.className).toMatch(/\bsr-only\b/);
-    expect(btn.className).toContain('focus-visible:not-sr-only');
+    // An invisible left-edge tab: no visible hamburger, but it shows on focus.
+    expect(btn.className).toContain('opacity-0');
+    expect(btn.className).toContain('focus-visible:opacity-100');
   });
 });
