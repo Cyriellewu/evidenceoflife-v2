@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   countryCodeFromLatLng, countryCodeFromName, fallbackClusterName, formatCoordinates,
-  groupByContinentCountry, sortPlaces,
+  groupByContinentCountry, loadGazetteer, sortPlaces,
 } from '@/lib/placeGeo';
 import { clusterCitiesForZoom, globeFraming } from '@/lib/lifeGlobe';
 
@@ -50,13 +50,14 @@ describe('place sorting', () => {
 });
 
 describe('cluster fallback naming', () => {
+  beforeAll(async () => { await loadGazetteer(); });
   const center = { lat: 39.53, lng: -119.81 };
   it('never names a city after a nearby place', () => {
     const name = fallbackClusterName(
       [{ name: 'Espresso Cafe Vivis', lat: 39.531, lng: -119.81 }],
       center, 'en',
     );
-    expect(name).toBe('Unnamed city');
+    expect(name).toBe('Reno');
     expect(name).not.toMatch(/Near|Espresso/);
   });
   it('uses a known city when one is saved nearby', () => {
@@ -68,18 +69,36 @@ describe('cluster fallback naming', () => {
     const seattle = fallbackClusterName([], { lat: 47.61, lng: -122.33 }, 'en', known);
     const la = fallbackClusterName([], { lat: 34.05, lng: -118.24 }, 'en', known);
     const portland = fallbackClusterName([], { lat: 45.52, lng: -122.68 }, 'zh', known);
-    expect([seattle, la]).toEqual(['Unnamed city', 'Unnamed city']);
-    expect(portland).toBe('未命名城市');
+    expect([seattle, la]).toEqual(['Seattle', 'Los Angeles']);
+    expect(portland).toBe('Portland');
     // Brooklyn is inside the radius, so it still gets the saved name.
     expect(fallbackClusterName([], { lat: 40.68, lng: -73.94 }, 'en', known)).toBe('New York');
+  });
+  it('names real cities from the bundled gazetteer', () => {
+    expect(fallbackClusterName([], { lat: 47.61, lng: -122.33 }, 'en')).toBe('Seattle');
+    expect(fallbackClusterName([], { lat: 34.05, lng: -118.24 }, 'en')).toBe('Los Angeles');
+    expect(fallbackClusterName([], { lat: 40.68, lng: -73.94 }, 'en')).toBe('New York'); // Brooklyn
+    expect(fallbackClusterName([], { lat: 47.5, lng: 19.04 }, 'en')).toBe('Budapest');
+    expect(fallbackClusterName([], { lat: 34.02, lng: -118.49 }, 'en')).toMatch(/^(Santa Monica|Los Angeles)$/);
+    // zh falls back to the English name rather than the placeholder
+    expect(fallbackClusterName([], { lat: 47.61, lng: -122.33 }, 'zh-CN')).toBe('Seattle');
+  });
+  it('a saved city within the radius still wins over the gazetteer', () => {
+    const known = [{ name: 'Emerald Town', lat: 47.62, lng: -122.34 }];
+    expect(fallbackClusterName([], { lat: 47.61, lng: -122.33 }, 'en', known)).toBe('Emerald Town');
+  });
+  it('returns the placeholder in the middle of the ocean', () => {
+    expect(fallbackClusterName([], { lat: 30, lng: -150 }, 'en')).toBe('Unnamed city');
   });
   it('picks the closest saved city within the radius', () => {
     const known = [{ name: 'New York', lat: 40.71, lng: -74.0 }, { name: 'Jersey City', lat: 40.72, lng: -74.08 }];
     expect(fallbackClusterName([], { lat: 40.72, lng: -74.07 }, 'en', known)).toBe('Jersey City');
   });
   it('falls back to a neutral placeholder and never says "Area N"', () => {
-    const name = fallbackClusterName([{ name: 'Area 8', lat: 39.5, lng: -119.8 }], center, 'en');
+    const ocean = { lat: 30, lng: -150 };
+    const name = fallbackClusterName([{ name: 'Area 8', lat: 30, lng: -150 }], ocean, 'en');
     expect(name).toBe('Unnamed city');
+    expect(fallbackClusterName([], ocean, 'zh')).toBe('未命名城市');
     expect(name).not.toMatch(/Area \d/);
     expect(formatCoordinates(-33.9, 151.2)).toBe('33.9°S 151.2°E');
   });

@@ -34,7 +34,7 @@ import { getCachedCityName, resolveCityName } from '@/lib/cityName';
 import { displayPlaceName } from '@/lib/geoPlaceName';
 import { reportClientError } from '@/lib/errorReporting';
 import { earliestDate, formatLastVisited, formatPlaceCount, formatStatsLine, latestDate } from '@/lib/placesStats';
-import { countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
+import { countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
 import { LifeGlobe } from '@/components/views/LifeGlobe';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
@@ -635,6 +635,15 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
       .sort((a, b) => b.visits - a.visits);
   }, [moments, structuredCities]);
 
+  // The offline city gazetteer is its own chunk; naming waits for it (ready
+  // on failure too) so a real city never flashes "Unnamed city".
+  const [gazetteerReady, setGazetteerReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void loadGazetteer().finally(() => { if (alive) setGazetteerReady(true); });
+    return () => { alive = false; };
+  }, []);
+
   // Cluster into cities
   const [cities, setCities] = useState<CityCluster[]>([]);
 
@@ -647,6 +656,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
       setCityBoundaries(new Map());
       return;
     }
+    if (!gazetteerReady) return;
 
     const initialCities = clusterByProximity(allPlaces);
     // Use city names from structured places data when available (database has proper names)
@@ -800,7 +810,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
 
     runGeoSequence();
     return () => { geoSeqCancelled = true; };
-  }, [allPlaces, structuredCities, lang]);
+  }, [allPlaces, structuredCities, lang, gazetteerReady]);
 
   // Auto-select closest city to user's location on first load.
   // We start in world view with no city selected so users never see a
