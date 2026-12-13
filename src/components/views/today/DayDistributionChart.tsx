@@ -6,7 +6,7 @@ const COL_W = 10;
 const H = 56;
 
 /** Deterministic wobble in [-1, 1] so the sketch is stable between renders (no flicker, testable). */
-function wobble(i: number, k: number): number {
+export function wobble(i: number, k: number): number {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return (x - Math.floor(x)) * 2 - 1;
 }

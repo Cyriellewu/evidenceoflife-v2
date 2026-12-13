@@ -53,6 +53,7 @@ import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { getActivityAccentColor, getActivityTagIcon } from '@/lib/activityColors';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
+import { DoodleBreakdownBar } from './today/DoodleBreakdownBar';
 import { buildTodayWorkTypeBreakdown } from '@/lib/todayTimeBreakdown';
 import { toast } from 'sonner';
 
@@ -1779,15 +1780,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                    </div>
                    {activeTimeBreakdown.length > 0 ? (
                      <>
-                       <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-muted/40">
-                         {activeTimeBreakdown.map((item) => (
-                           <div
-                             key={item.type}
-                             style={{ width: `${item.pct}%`, backgroundColor: WORK_TYPE_META[item.type].color }}
-                             title={`${WORK_TYPE_META[item.type].label} · ${item.pct}%`}
-                           />
-                         ))}
-                       </div>
+                       <DoodleBreakdownBar
+                         items={activeTimeBreakdown.map((item) => ({
+                           key: item.type,
+                           pct: item.pct,
+                           color: WORK_TYPE_META[item.type].color,
+                           title: `${WORK_TYPE_META[item.type].label} · ${item.pct}%`,
+                         }))}
+                       />
                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                          {activeTimeBreakdown.map((item) => {
                            const hour = Math.floor(item.min / 60);
