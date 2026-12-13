@@ -38,7 +38,7 @@ import { LinksView } from '@/components/views/LinksView';
 import { VoiceInputSheet } from '@/components/VoiceInputSheet';
 import { useMoments } from '@/hooks/useMoments';
 import { useTodos, type Todo } from '@/hooks/useTodos';
-import { isTodoTimerRunning as isActivelyRunningTodo } from '@/lib/focusTimer';
+import { collectRunningTodos } from '@/lib/focusTimer';
 import { onPauseChange, pauseStates as sharedPauseStates } from '@/lib/pauseStore';
 import { usePrevDayTodos } from '@/hooks/usePrevDayTodos';
 import { useImportedEvents } from '@/hooks/useImportedEvents';
@@ -475,18 +475,22 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     () => mergeGoogleWithImported(dateImportedEvents, googleDayEvents),
     [dateImportedEvents, googleDayEvents],
   );
-  const activeTimerTodos = useMemo(() => todos.filter(isActivelyRunningTodo), [todos]);
+  // Running timers for the shell chip + overlay: this day's, plus one that
+  // started yesterday and is still going (same rule the Plan view uses).
+  const activeTimerTodos = useMemo(() => collectRunningTodos(todos, prevDayTodos), [todos, prevDayTodos]);
+  // /demo-app (publicDemo) runs real timers; only the scripted landing embeds don't.
+  const showShellTimer = !landingDemoMode || publicDemo;
   const landingDemoFocusTodo = useMemo(() => {
     if (!landingDemoMode || forcedDemoStep !== 'focus') return null;
     return todos.find((todo) => todo.tags?.includes('focus')) || todos[0] || null;
   }, [forcedDemoStep, landingDemoMode, todos]);
 
   useEffect(() => {
-    if (landingDemoMode) return;
+    if (!showShellTimer) return;
     if (activeTimerTodos.length === 0) return;
     const interval = setInterval(() => setTimerTick(t => t + 1), 1000);
     return () => clearInterval(interval);
-  }, [activeTimerTodos.length, landingDemoMode]);
+  }, [activeTimerTodos.length, showShellTimer]);
 
   // Force re-render every second when timers are active
   void timerTick;
@@ -900,13 +904,26 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
         />
       )}
 
-      {/* Global floating timer widgets — hidden when PlanView is active (it has its own) */}
-      {!landingDemoMode && activeTimerTodos.length > 0 && !globalFocusId && !activeSheet && !(activeTab === 'today' && todayMode === 'plan') && (
-        <div className="fixed bottom-28 right-4 z-[60] flex flex-col gap-2 max-w-[calc(100vw-2rem)]" style={{ pointerEvents: 'auto' }}>
+      {/* Shell timer chip: the one floating timer for every page. The Plan view
+          keeps its own draggable dock, so this steps aside only while that dock is visible
+          (it hides itself while a side sheet is open). */}
+      {showShellTimer && activeTimerTodos.length > 0 && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet) && (
+        <div
+          data-testid="shell-timer-chips"
+          className="fixed right-4 z-[60] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-6"
+          style={{
+            pointerEvents: 'auto',
+            // Phone: float just above the bottom dock / composer so neither is covered.
+            ...(isMobile
+              ? { bottom: 'calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px) + 0.5rem)' }
+              : {}),
+          }}
+        >
           {activeTimerTodos.map(t => (
             <FloatingTimer
               key={t.id}
               todo={t}
+              compact={isMobile}
               isPaused={pauseStatesRef.current.get(t.id)?.pausedAt != null}
               pauseState={pauseStatesRef.current.get(t.id)}
               onClick={() => setGlobalFocusId(t.id)}
