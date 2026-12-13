@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { trackEvent } from '@/lib/analytics';
 import { useMemo, useState, useRef, useCallback, useEffect, ChangeEvent } from 'react';
 import { autoClassifyTag, TAG_CATEGORY_ICONS } from '@/lib/autoTag';
+import { buildRecapSummary } from '@/lib/recapSummary';
 import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { classifyMood } from '@/lib/moodClassifier';
@@ -1724,6 +1725,16 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             <>
                {/* ─── Today Summary (compact) ─── */}
                <div className="mb-2 pb-2 border-b border-border/30">
+                 {(() => {
+                   const summary = buildRecapSummary({
+                     moments: timelineItems.flatMap(i => (i.type === 'moment' && !i.isPlanOutline ? [i.data] : [])),
+                     todos: timelineItems.flatMap(i => (i.type === 'todo' && !i.isPlanOutline ? [i.data] : [])),
+                     lang,
+                   });
+                   return summary ? (
+                     <p data-testid="recap-summary-line" title={summary} className="mb-1 min-w-0 max-w-full truncate whitespace-nowrap text-subhead text-muted-foreground">{summary}</p>
+                   ) : null;
+                 })()}
                  {(() => {
                    const tagTotals = new Map<string, { min: number; color: string }>();
                    for (const seg of rhythmSegments) {

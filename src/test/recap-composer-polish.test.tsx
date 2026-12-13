@@ -183,3 +183,26 @@ describe('useTextEntryFocus', () => {
     expect(state()).toBe('no');
   });
 });
+
+describe('Recap day summary line', () => {
+  it('renders once, as a single truncated line above the stats', async () => {
+    renderToday([
+      moment({ id: 'a', text: 'Standup', tags: ['work'] }),
+      moment({ id: 'b', text: 'Review', tags: ['work'], createdAt: new Date(`${DATE}T10:00:00`).toISOString() }),
+    ]);
+    const lines = await screen.findAllByTestId('recap-summary-line');
+    expect(lines).toHaveLength(1);
+    expect(lines[0].textContent).toBe('A work-heavy morning.');
+    expect(lines[0].className).toContain('truncate');
+    expect(lines[0].className).toContain('whitespace-nowrap');
+    expect(lines[0].className).toContain('text-subhead');
+    expect(lines[0].className).not.toMatch(/\bline-clamp|whitespace-normal/);
+    const stats = screen.getByTestId('recap-stats-line');
+    expect(lines[0].compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('renders nothing on an empty day', () => {
+    renderToday([]);
+    expect(screen.queryByTestId('recap-summary-line')).toBeNull();
+  });
+});
