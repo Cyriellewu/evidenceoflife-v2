@@ -1865,6 +1865,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                 lang={lang}
                 onEnterCity={(index) => { setSelectedCityIdx(index); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); }}
                 onFail={() => setMapPreviewFailed(true)}
+                autoSpin={!showDayRoute}
               />
             )}
             <div ref={mapContainerRef} className="h-full w-full" style={viewMode === 'world' ? { display: 'none' } : undefined} />

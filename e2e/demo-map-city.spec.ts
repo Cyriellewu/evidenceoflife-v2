@@ -6,7 +6,8 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function openCityView(page: Page) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
   const drawer = page.getByRole('dialog');
   await drawer.getByRole('button', { name: /^Map/ }).click();
   await expect(page.getByText('Visited cities')).toBeVisible();

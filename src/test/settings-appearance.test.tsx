@@ -8,7 +8,7 @@ import { SettingsPanel } from '@/components/profile/SettingsPanel';
 vi.mock('@/hooks/useProfile', () => ({
   useProfile: () => ({ profile: null, updateProfile: vi.fn(), uploadHomepageImage: vi.fn() }),
 }));
-vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', setLang: vi.fn() }) }));
+vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', setLang: vi.fn(), t: (key: string) => key }) }));
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({ user: null, isDemo: true, signOut: vi.fn() }),
 }));
