@@ -1829,10 +1829,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                    </p>
                  </div>
                )}
-                  {/* ─── Timeline ─── */}
-                  <div className="mb-1.5">
-                    <p className="mb-1 mt-4 px-1 text-subhead font-semibold text-foreground">{t('recap.timeline')}</p>
-                  </div>
+                  <div className="mt-3" />
 
             {/* Life Stream: flowing vertical line with dots, threads, phase labels */}
             {(() => {
