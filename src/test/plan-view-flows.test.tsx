@@ -27,6 +27,7 @@ type Spies = Record<'addTodo' | 'updateTodo' | 'deleteTodo' | 'restoreTodo', Ret
 let spies: Spies;
 
 let carryExtra = false;
+let restingExtra = false;
 function Harness() {
   const api = useTodos(DATE, { sideEffects: false });
   const apiRef = useRef(api);
@@ -45,7 +46,13 @@ function Harness() {
         todos={api.todos}
         pastDayOpenTodos={carryExtra && api.todos[0]
           ? [...api.pastDayOpenTodos, { ...api.todos[0], id: 'carry-1', title: 'Carried errand', date: '2026-06-08', is_completed: false, parent_due_id: null }]
-          : api.pastDayOpenTodos}
+          : restingExtra && api.todos[0]
+            ? [...api.pastDayOpenTodos, {
+              ...api.todos[0], id: 'rest-1', title: 'Reopened errand', date: '2026-06-08', is_completed: false, parent_due_id: null,
+              timer_started_at: new Date(Date.now() - 30 * 60_000).toISOString(),
+              timer_ended_at: new Date(Date.now() - 60_000).toISOString(), timer_seconds: 1200,
+            }]
+            : api.pastDayOpenTodos}
         stepsByParent={api.stepsByParent}
         toggleRecurring={api.toggleRecurring}
         addTodo={spies.addTodo as unknown as typeof api.addTodo}
@@ -85,7 +92,7 @@ beforeEach(() => {
   localStorage.setItem('app-language', 'en');
   localStorage.setItem('plan-list-default', 'grouped');
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; restingExtra = false; });
 
 describe('PlanView tasks', () => {
   it('lists the day\'s tasks from the shared todos', async () => {
@@ -214,5 +221,19 @@ describe('PlanView type and carried-over marker', () => {
     // Same flex row as the title, so it adds no line to the card.
     expect(marker.parentElement).toBe(title.parentElement);
     expect(marker.parentElement).toHaveClass('flex', 'items-baseline');
+  });
+});
+
+describe('PlanView reopened task with logged time', () => {
+  it('shows no "Resume 20m" chip and no "… ago" rest time', async () => {
+    restingExtra = true;
+    renderPlan();
+    const title = await screen.findByText('Reopened errand');
+    const row = title.closest('[draggable]') as HTMLElement;
+    expect(within(row).queryByText(/^Resume$/)).toBeNull();
+    expect(within(row).queryByText(/\bago\b/)).toBeNull();
+    expect(within(row).queryByText('20m')).toBeNull();
+    // The timer button can still pick the work back up.
+    expect(within(row).getByTitle('Resume timer')).toBeInTheDocument();
   });
 });

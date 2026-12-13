@@ -805,14 +805,23 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     // Carried-over tasks from previous days live in pastDayOpenTodos (they are
     // surfaced in today's main list too), so look there as well — otherwise
     // ticking a carried task's checkbox would silently no-op.
-    const todo = todos.find(t => t.id === id) ?? pastDayOpenTodos.find(t => t.id === id);
+    const own = todos.find(t => t.id === id);
+    const todo = own ?? pastDayOpenTodos.find(t => t.id === id);
     if (!todo) return;
     const newCompleted = !todo.is_completed;
+    // A task carried over from an earlier day is finished *today*: move it onto
+    // the day being viewed (only today surfaces carried tasks) so it lands in
+    // today's Done. Otherwise it would be neither open nor today's and vanish.
+    if (!own && newCompleted && todo.date !== targetDate) {
+      setTodos(prev => (prev.some(t => t.id === id) ? prev : [...prev, { ...todo, date: targetDate }]));
+      await updateTodo(id, { is_completed: true, progress: 100, date: targetDate });
+      return;
+    }
     await updateTodo(id, {
       is_completed: newCompleted,
       progress: newCompleted ? 100 : todo.progress,
     });
-  }, [todos, pastDayOpenTodos, updateTodo]);
+  }, [todos, pastDayOpenTodos, updateTodo, targetDate]);
 
   const addStep = useCallback(async (
     parentId: string,

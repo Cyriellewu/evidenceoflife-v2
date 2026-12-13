@@ -425,17 +425,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const stepsDone = steps.filter(s => s.is_completed).length;
   const hasSteps = stepCount > 0;
 
-  // "Resting" = a recorded session ended but the task isn't done. Any prior
-  // work (timer_seconds > 0 with an ended_at) marks the task as resumable, even
-  // when progress is still 0 — "Continue Later" without moving the slider is a
-  // valid path, and the row should still surface the Resume chip so the list
-  // reflects that time was logged on the timeline.
+  // "Resting" = a recorded session ended but the task isn't done. The timer
+  // button still resumes it, but the row shows no "Resume 20m · 0m ago" chip:
+  // the owner found it noise (e.g. after reopening a task ticked by mistake).
   const priorWorkSec = todo.timer_seconds || 0;
   const isResting = !isTiming && !todo.is_completed && priorWorkSec > 0 && !!todo.timer_ended_at;
   const canContinueWhenDone = !!todo.is_completed && priorWorkSec > 0 && !!todo.timer_ended_at;
-  const restSec = isResting
-    ? Math.max(0, Math.floor((Date.now() - new Date(todo.timer_ended_at!).getTime()) / 1000))
-    : 0;
 
   const handleSaveTitle = () => {
     const cleaned = tidyTaskTitle(editTitle);
@@ -482,9 +477,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       ? null
       : hasRunningStep
         ? (lang === 'zh' ? '进行中' : 'Ongoing')
-        : isResting
-          ? tLang('focus.resumeChip')
-          : isScheduled
+        : isScheduled
             ? 'Planned'
             : null;
 
@@ -605,11 +598,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       ? "hover:brightness-[0.985] dark:hover:brightness-[1.06]"
       : isScheduled
         ? "hover:brightness-[0.99] dark:hover:brightness-[1.04]"
-      : isResting
-        // Resting = "you have a paused session here". Use a whisper of
-        // amber warmth in dark mode so it reads as "come back to me"
-        // instead of just another inactive row.
-        ? "bg-transparent border-[#F1E6DD] hover:bg-[#FFF6EE] dark:border-amber-500/22 dark:hover:bg-amber-500/[0.04]"
       // Inactive (default): bright in light (cards on paper) → in dark, a
       // whisper of raised surface INSTEAD of a hairline border, so a column of
       // tasks reads as one calm stack rather than a grid of boxes. Borders are
@@ -772,49 +760,22 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             )}
             <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-footnote text-muted-foreground/45 md:flex-nowrap">
               {statusLabel && (
-                isResting ? (
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); onFocus?.(); }}
-                    className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 -mx-1 text-amber-500/75 transition-colors hover:bg-amber-500/10"
-                    title={tLang('plan.resumeTimer')}
-                  >
-                    <Timer size={11} strokeWidth={2} className="text-amber-500/65" />
-                    <span className="font-medium text-amber-500/75">{statusLabel}</span>
-                  </button>
-                ) : (
                 <span className="inline-flex items-center gap-1">
                   {todo.is_completed
                     ? <DoodleCheck animate={false} strokeWidth={2.4} color="hsl(var(--primary) / 0.7)" className="h-[11px] w-[11px]" />
                   : isOngoing
                       ? null
-                      : isResting
-                        ? <Timer size={11} strokeWidth={2} className="text-amber-500/65" />
-                        : <CalendarDays size={11} strokeWidth={2} className="text-muted-foreground/45" />}
+                      : <CalendarDays size={11} strokeWidth={2} className="text-muted-foreground/45" />}
                   <span className={cn(
                     "font-medium",
                     todo.is_completed && "text-primary/70",
-                    isResting && "text-amber-500/65",
-                    !todo.is_completed && !isOngoing && !isResting && "text-muted-foreground/55"
+                    !todo.is_completed && !isOngoing && "text-muted-foreground/55"
                   )}
                     style={isOngoing ? { color: liveTint(0.85) } : undefined}
                   >{statusLabel}</span>
                 </span>
-                )
               )}
-              {isResting && (
-                <span className="inline-flex items-center gap-1 text-amber-500/70">
-                  <span>{fmtSec(priorWorkSec)}</span>
-                  {/* A rest gap past a day ("184d4h ago") is noise, not signal. */}
-                  {restSec < 86400 && (
-                    <>
-                      <span className="text-muted-foreground/40">·</span>
-                      <span className="text-muted-foreground/55">{lang === 'zh' ? `休${fmtSec(restSec)}` : `${fmtSec(restSec)} ago`}</span>
-                    </>
-                  )}
-                </span>
-              )}
-              {!isResting && tagLabel && (
+              {tagLabel && (
                 <span
                   className="inline-flex max-w-[88px] min-w-0 items-center gap-1 rounded-full px-1.5 py-[2px] text-footnote font-medium dark:saturate-[0.78] dark:opacity-90"
                   style={{ backgroundColor: hexWithAlpha(tagPillStyle.bg, '20'), color: tagPillStyle.color }}
