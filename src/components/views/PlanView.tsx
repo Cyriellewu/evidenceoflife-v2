@@ -1,4 +1,5 @@
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
+import { DoodleStrike } from '@/components/DoodleCircle';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
@@ -398,7 +399,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   useEffect(() => {
     if (todo.is_completed && wasJustChecked(todo.id)) {
       setDoneAnim(true);
-      const t = setTimeout(() => setDoneAnim(false), 320);
+      const t = setTimeout(() => setDoneAnim(false), 900);
       return () => clearTimeout(t);
     }
     setDoneAnim(false);
@@ -720,7 +721,13 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 }, 240);
               }}
             >
-              {doneAnim ? <span className="eol-strike-draw [box-decoration-break:clone]">{todo.title}</span> : todo.title}
+              {doneAnim ? (
+                <span className="md:relative md:inline-block md:max-w-full md:truncate md:align-top">
+                  {/* Phones: the background strike (wraps across lines). md+: the hand-drawn strike. */}
+                  <span className="eol-strike-draw [box-decoration-break:clone] md:!bg-none">{todo.title}</span>
+                  <DoodleStrike className="hidden md:block" />
+                </span>
+              ) : todo.title}
             </p>
           </div>
         )}

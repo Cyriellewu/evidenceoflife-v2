@@ -309,3 +309,20 @@ describe('TodayView delete then undo (real useMoments + undo toast)', () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 });
+
+describe('TodayView empty recap', () => {
+  it('points down with the hand-drawn arrow instead of a bouncing chevron', () => {
+    renderToday();
+    expect(screen.getByText(/Nothing logged yet/)).toBeInTheDocument();
+    expect(screen.getByTestId('doodle-arrow')).toBeInTheDocument();
+    expect(document.querySelector('.animate-bounce')).toBeNull();
+  });
+
+  it('circles the demo date in the week strip when the demo is pinned', () => {
+    authValue.isDemo = true;
+    renderToday({ selectedDate: DEMO_DAY });
+    const circles = screen.getAllByTestId('doodle-circle');
+    expect(circles).toHaveLength(1);
+    expect(circles[0].parentElement).toHaveTextContent('8');
+  });
+});

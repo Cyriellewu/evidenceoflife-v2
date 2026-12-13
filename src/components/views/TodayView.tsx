@@ -7,7 +7,7 @@ import { autoClassifyTag, TAG_CATEGORY_ICONS } from '@/lib/autoTag';
 import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { classifyMood } from '@/lib/moodClassifier';
-import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Sparkles, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
+import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Sparkles, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
 import { InputPlusMenu, detectAutoTags } from '@/components/InputPlusMenu';
 import { useReminders } from '@/hooks/useReminders';
 import { Button } from '@/components/ui/button';
@@ -41,6 +41,7 @@ import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
 import { WeekDateBar } from '@/components/WeekDateBar';
+import { DoodleArrow } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
@@ -142,6 +143,8 @@ interface TodayViewProps {
 // Default emojis - will be overridden by useCustomOptions
 
 // Default values - will be overridden by props
+// The demo is pinned to 2026-04-08 (Index.tsx demoFixedDate).
+const DEMO_TODAY = new Date('2026-04-08T12:00:00');
 const DEFAULT_BEDTIME_HOUR = 23;
 const DEFAULT_BEDTIME_MINUTE = 30;
 const DEFAULT_WAKE_HOUR = 8;
@@ -1373,6 +1376,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
       <WeekDateBar
         selectedDate={today}
+        todayDate={isDemo ? DEMO_TODAY : undefined}
         onDateSelect={onSelectedDateChange}
         recordedDates={recordedDates}
         onTaskMove={async (taskId: string, newDate: string) => {
@@ -1618,7 +1622,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                       ? buildYesterdayNudge(lang)
                       : lang === 'zh' ? '还没有记录。在下方添加一条 moment。' : 'Nothing logged yet. Add a moment below.'}
                   </p>
-                  <ChevronDown size={16} className="mx-auto mt-3 text-muted-foreground/35 animate-bounce" aria-hidden />
+                  <DoodleArrow className="mx-auto mt-3" />
                 </div>
               </div>
             );
