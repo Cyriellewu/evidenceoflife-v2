@@ -93,9 +93,35 @@ describe('MobileNavChrome drawer wordmark', () => {
     const mark = screen.getByTestId('drawer-wordmark');
     expect(mark.textContent).toContain('Evidence of life');
     expect(mark.className).toContain('text-foreground');
-    // One step up the type scale (was text-title1), still the handwriting brand face.
-    expect(mark.className).toContain('text-display');
+    // One step down the type scale (was text-display), still the handwriting brand face.
+    expect(mark.className).toContain('text-title1');
+    expect(mark.className).not.toContain('text-display');
     expect(mark.className).toContain('font-brand');
+  });
+});
+
+describe('MobileNavChrome drawer branding and tree', () => {
+  it('uses the smaller h-10 logo beside the wordmark', async () => {
+    setup(true);
+    const { screen } = await import('@testing-library/react');
+    const row = screen.getByTestId('drawer-wordmark').parentElement!;
+    const logo = row.querySelector('img')!;
+    expect(logo.className).toContain('h-10');
+    expect(logo.className).not.toContain('h-12');
+  });
+
+  it('draws child branches as hand-inked svg curves, not CSS borders', async () => {
+    setup(true);
+    const { screen } = await import('@testing-library/react');
+    const connectors = screen.getAllByTestId('drawer-connector');
+    expect(connectors.length).toBeGreaterThanOrEqual(4);
+    for (const c of connectors) {
+      expect(c.tagName.toLowerCase()).toBe('svg');
+      expect(c.getAttribute('stroke')).toBe('currentColor');
+      expect(c.querySelector('path')!.getAttribute('d')).toMatch(/C/);
+      expect(c.getAttribute('class')!).toContain('text-muted-foreground/30');
+      expect(c.getAttribute('class')!).not.toMatch(/border-[bl]-2/);
+    }
   });
 });
 

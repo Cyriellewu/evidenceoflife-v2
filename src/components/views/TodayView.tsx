@@ -1427,7 +1427,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       {/* Floating bottom input bar */}
       {/* Hidden while a moment is being edited so it never covers the card's Save. */}
       {!voiceSheetOpen && recapInputDock && !editingMoment && inlineInsertTime === null && <div
-        className="fixed z-20 pointer-events-none"
+        className="today-dock-shift fixed z-20 pointer-events-none"
         style={{
           left: recapInputDock.left,
           width: recapInputDock.width,
@@ -1641,7 +1641,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                   </p>
                 </div>
                 {/* Outside the card, pointing down at the composer; a gentle looping nudge (off for reduced motion). */}
-                <DoodleArrow className="doodle-nudge h-9 w-8" />
+                <DoodleArrow className="doodle-nudge mt-10 h-9 w-8" />
               </div>
             );
           }

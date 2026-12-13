@@ -44,6 +44,8 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   const composerBox = await page.getByTestId('composer-box').filter({ visible: true }).first().boundingBox();
   const switcherBox = await page.getByRole('tablist', { name: 'Today view' }).filter({ visible: true }).boundingBox();
   expect(switcherBox!.y).toBeGreaterThanOrEqual(composerBox!.y + composerBox!.height);
+  // Breathing room between the input and the dock (was about 4px).
+  expect(switcherBox!.y - (composerBox!.y + composerBox!.height)).toBeGreaterThanOrEqual(10);
   expect(switcherBox!.y + switcherBox!.height).toBeLessThanOrEqual(844);
 
   // Drawer open (edge swipe) and close (swipe left) must not squeeze the composer.
@@ -105,14 +107,40 @@ test('the switcher tucks into a chip while reading down and returns on scroll up
     if (els[0]) els[0].scrollTop = y;
   }, top);
 
+  const composer = page.getByTestId('composer-box').filter({ visible: true }).first();
+  const expandedBox = (await composer.boundingBox())!;
+
   await scrollTo(60);
   await page.waitForTimeout(50);
+  // Scrolling DOWN collapses the three tabs into one pill...
   await scrollTo(200);
   await expect(dock).toHaveAttribute('data-state', 'collapsed');
-  await expect(page.getByTestId('today-switcher-chip')).toBeVisible();
+  const chip = page.getByTestId('today-switcher-chip');
+  await expect(chip).toBeVisible();
+  await page.waitForTimeout(400);
+  // ...on the SAME ROW as the input, immediately to its left (never beneath it).
+  const pillBox = (await chip.boundingBox())!;
+  const inlineBox = (await composer.boundingBox())!;
+  expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(inlineBox.x);
+  expect(inlineBox.x - (pillBox.x + pillBox.width)).toBeLessThan(16);
+  expect(pillBox.y + pillBox.height).toBeGreaterThan(inlineBox.y);
+  expect(pillBox.y).toBeLessThan(inlineBox.y + inlineBox.height);
+  expect(Math.abs(pillBox.y + pillBox.height - (inlineBox.y + inlineBox.height))).toBeLessThanOrEqual(6);
+  // Both are pinned to the very bottom; the input dropped and narrowed to make room.
+  expect(inlineBox.y + inlineBox.height).toBeGreaterThan(expandedBox.y + expandedBox.height);
+  expect(inlineBox.y + inlineBox.height).toBeLessThanOrEqual(844);
+  expect(inlineBox.width).toBeLessThan(expandedBox.width - 40);
+  await page.screenshot({ path: process.env.DOCK_SHOT_COLLAPSED ?? 'test-results/dock-collapsed.png' });
 
+  // Scrolling back UP expands the tabs above/below the input again.
   await scrollTo(120);
   await expect(dock).toHaveAttribute('data-state', 'expanded');
+  await page.waitForTimeout(400);
+  const back = (await composer.boundingBox())!;
+  const tabs = (await page.getByRole('tablist', { name: 'Today view' }).filter({ visible: true }).boundingBox())!;
+  expect(tabs.y).toBeGreaterThanOrEqual(back.y + back.height);
+  expect(back.width).toBeGreaterThan(inlineBox.width + 40);
+  await page.screenshot({ path: process.env.DOCK_SHOT_EXPANDED ?? 'test-results/dock-expanded.png' });
 
   // Collapse again, then tap the chip to bring the switcher back.
   await scrollTo(260);

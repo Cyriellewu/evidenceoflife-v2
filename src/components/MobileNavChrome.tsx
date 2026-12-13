@@ -288,8 +288,8 @@ export function MobileNavChrome({
               {lang === 'zh' ? '导航' : 'Navigation'}
             </DialogPrimitive.Title>
             <div className="flex items-center gap-3.5 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-              <BrandLogo variant="mark" alt="" className="h-12 w-12 flex-shrink-0" />
-              <span data-testid="drawer-wordmark" className="font-brand truncate text-display font-normal leading-none tracking-normal text-foreground">
+              <BrandLogo variant="mark" alt="" className="h-10 w-10 flex-shrink-0" />
+              <span data-testid="drawer-wordmark" className="font-brand truncate text-title1 font-normal leading-none tracking-normal text-foreground">
                 Evidence of life
               </span>
             </div>
@@ -331,10 +331,22 @@ export function MobileNavChrome({
                         <ul className="ml-[24px] mt-0.5 space-y-0.5">
                           {children.map((c) => (
                             <li key={c.tab} className="relative pl-9">
-                              <span
+                              {/* Hand-inked mind-map branch: wobbly stem that curls into the child row. */}
+                              <svg
                                 aria-hidden
-                                className="pointer-events-none absolute -top-3 left-0 h-[calc(50%+12px)] w-8 rounded-bl-[18px] border-b-2 border-l-2 border-muted-foreground/30"
-                              />
+                                focusable="false"
+                                data-testid="drawer-connector"
+                                viewBox="0 0 32 34"
+                                preserveAspectRatio="none"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth={2}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="pointer-events-none absolute -top-3 left-0 h-[calc(50%+12px)] w-8 overflow-visible text-muted-foreground/30"
+                              >
+                                <path vectorEffect="non-scaling-stroke" d="M1.6 0 C0.6 7 2.6 13 1.7 19 C1.1 27 7 31.6 13 30.8 C19 30 25 32.4 31 31.4" />
+                              </svg>
                               {row({
                                 key: c.tab,
                                 icon: c.icon,

@@ -1,15 +1,21 @@
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { useLanguage } from '@/hooks/useLanguage';
 import { PlanPaneSwitcher, type TodayPane } from '@/components/PlanPaneSwitcher';
+import { DoodleClock, DoodleNote } from '@/components/DoodleIcons';
 import type { SwitcherState } from '@/lib/scrollDirection';
 
 /**
  * Phone Today switcher under the composer. Expanded: the full sliding
- * Tasks | Timeline | Recap control. Collapsed (reading downward): it tucks
- * away and a small hand-drawn icon button stays at the left of the strip;
- * tapping it brings the full control back. While typing (`typing`, keyboard
- * open) the whole dock is hidden so only the input shows. Only transform and
- * opacity animate, and the composer above never moves or resizes.
+ * Tasks | Timeline | Recap control sits below the input. Collapsed (reading
+ * downward): the three tabs fold into ONE small pill showing the current
+ * mode's icon, on the SAME row as the input, immediately to its left. The
+ * input slides down to the bottom edge and narrows by `--today-pill-w`
+ * (html[data-today-switcher="collapsed"], index.css), so the pill is never
+ * below the input. Scrolling back up, or tapping the pill, expands again.
+ * While typing (`typing`, keyboard open) the whole dock is hidden so only the
+ * input shows. Transitions honour prefers-reduced-motion.
  */
 export function TodaySwitcherDock({
   state,
@@ -29,6 +35,20 @@ export function TodaySwitcherDock({
 }) {
   const { lang } = useLanguage();
   const collapsed = state === 'collapsed';
+  // Line the pill up with the composer's own left edge (its fixed wrapper, which
+  // does not move when it narrows), so pill + input read as one row.
+  const [pillLeft, setPillLeft] = useState<number | null>(null);
+  useEffect(() => {
+    const measure = () => {
+      if (dockMeasureBlocked()) return;
+      const wrap = document.querySelector('.today-dock-shift');
+      if (wrap) setPillLeft(Math.round(wrap.getBoundingClientRect().left));
+    };
+    measure();
+    const raf = requestAnimationFrame(measure);
+    const unsubscribe = subscribeDockMeasure(measure);
+    return () => { cancelAnimationFrame(raf); unsubscribe(); };
+  }, [pane, state]);
   const labels: Record<TodayPane, string> = {
     list: lang === 'zh' ? '任务' : 'Tasks',
     timeline: lang === 'zh' ? '时间轴' : 'Timeline',
@@ -44,12 +64,12 @@ export function TodaySwitcherDock({
       {...(typing ? { inert: '' as unknown as boolean } : {})}
       className={cn('pointer-events-none fixed inset-x-0 z-[45] md:hidden', motion, typing && 'translate-y-3 opacity-0')}
       // Sits a little lower than the composer's base inset (closer to the thumb);
-      // --today-switcher-h in index.css keeps the composer clear of it.
+      // --today-switcher-h in index.css keeps the composer clear of it (expanded).
       style={{ bottom: 'calc(max(0.5rem, env(safe-area-inset-bottom)) - 0.25rem)' }}
     >
       <div className="relative flex min-h-[44px] items-center justify-center">
         <div
-          className={cn(motion, collapsed ? 'pointer-events-none translate-y-2 scale-95 opacity-0' : 'pointer-events-auto translate-y-0 scale-100 opacity-100')}
+          className={cn(motion, 'origin-bottom-left', collapsed ? 'pointer-events-none -translate-x-3 translate-y-2 scale-90 opacity-0' : 'pointer-events-auto translate-y-0 scale-100 opacity-100')}
           aria-hidden={collapsed}
           // inert keeps the hidden segments out of the tab order and AT tree.
           {...(collapsed ? { inert: '' as unknown as boolean } : {})}
@@ -70,24 +90,36 @@ export function TodaySwitcherDock({
           aria-label={lang === 'zh' ? `${labels[pane]}，展开切换` : `${labels[pane]}, show view switcher`}
           className={cn(
             motion,
-            'absolute left-4 flex h-[44px] w-[44px] items-center justify-center rounded-full border border-border/50 bg-muted/80 text-foreground shadow-soft backdrop-blur-md',
-            collapsed ? 'pointer-events-auto translate-x-0 opacity-100' : 'pointer-events-none -translate-x-2 opacity-0',
+            'glass-thin absolute flex h-[44px] w-[44px] items-center justify-center rounded-full text-foreground',
+            collapsed ? 'pointer-events-auto translate-x-0 scale-100 opacity-100' : 'pointer-events-none translate-x-3 scale-90 opacity-0',
           )}
+          // Same baseline as the composer (max(0.75rem, safe inset)), measured from the dock's own bottom.
+          style={{ left: pillLeft ?? 8, bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) - (max(0.5rem, env(safe-area-inset-bottom)) - 0.25rem))' }}
         >
-          <SwitcherDoodle />
+          <SwitcherDoodle pane={pane} />
         </button>
       </div>
     </div>
   );
 }
 
-/** Hand-inked stack of three wobbly lines: "the views are tucked in here". */
-function SwitcherDoodle() {
+/** The current mode's hand-inked icon: tasks list, clock for the timeline, note for the recap. */
+function SwitcherDoodle({ pane }: { pane: TodayPane }) {
   return (
-    <svg aria-hidden data-testid="switcher-doodle" viewBox="0 0 24 24" fill="none" className="h-5 w-5 overflow-visible" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 7.2 C8 5.8 12 8.4 16.5 6.8 C18 6.3 19.2 6.6 20 7" />
-      <path d="M4.5 12.4 C8.5 11 11.5 13.6 15 12.2 C16.5 11.7 17.5 12 18.5 12.4" />
-      <path d="M4 17.4 C7 16.2 10 18.6 13.5 17.2" />
-    </svg>
+    <span data-testid="switcher-doodle" data-pane={pane} className="flex h-5 w-5 items-center justify-center">
+      {pane === 'timeline' ? (
+        <DoodleClock size={20} strokeWidth={1.8} />
+      ) : pane === 'recap' ? (
+        <DoodleNote size={20} strokeWidth={1.8} />
+      ) : (
+        <svg aria-hidden viewBox="0 0 24 24" fill="none" className="h-5 w-5 overflow-visible" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3.8 6.6 C4.6 7.6 5.2 8.2 5.9 8.8 C7 7.4 7.9 6 8.9 4.9" />
+          <path d="M12.2 7 C14.6 6.6 17.4 7.1 20.2 6.8" />
+          <path d="M3.9 13.1 C4.7 14.1 5.3 14.7 6 15.3 C7.1 13.9 8 12.5 9 11.4" />
+          <path d="M12.3 13.6 C14.5 13.3 17 13.7 19.6 13.4" />
+          <path d="M4.2 19.4 C6.8 19 9 19.6 10.4 19.2 M12.4 20 C14.6 19.7 16.6 20.1 18.4 19.8" />
+        </svg>
+      )}
+    </span>
   );
 }
