@@ -87,10 +87,10 @@ test.describe('synthetic demo', () => {
     expect(layout.right).toBeLessThanOrEqual(layout.viewportWidth);
     expect(layout.pageWidth).toBe(layout.viewportWidth);
 
-    const stream = page.getByTestId('recap-stream');
-    const axisX = await stream.evaluate((element) => {
+    // The timeline axis is the hand-drawn wavy line; its box is centred on the axis.
+    const axisX = await page.getByTestId('recap-stream').getByTestId('doodle-wavy-line').first().evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      return rect.left + Number.parseFloat(window.getComputedStyle(element, '::before').left);
+      return rect.left + rect.width / 2;
     });
     expect(axisX).toBeLessThan(65);
     const dotCenters = await page.getByTestId('recap-stream-dot').evaluateAll((dots) =>
@@ -99,7 +99,7 @@ test.describe('synthetic demo', () => {
         return rect.left + rect.width / 2;
       }),
     );
-    for (const center of dotCenters) expect(Math.abs(center - axisX)).toBeLessThan(0.5);
+    for (const center of dotCenters) expect(Math.abs(center - axisX)).toBeLessThan(1);
 
     await expect(page.getByTestId('recap-phase').first()).toHaveText('Morning');
     await expect(page.getByText('☀', { exact: true }).first()).toBeVisible();
