@@ -1,5 +1,5 @@
 import { Composer } from '@/components/composer/Composer';
-import { useState, useMemo, useRef, useEffect, type ReactNode } from 'react';
+import { useState, useMemo, useRef, useEffect, useId, type ReactNode } from 'react';
 import { format, subDays } from 'date-fns';
 import { Trash2, Flame } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils';
 import { showUndoToast } from '@/lib/undoToast';
 import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
 import { DueCard } from '@/components/views/dues/DueCard';
+import { DoodleNode, DoodleTick } from '@/components/DoodleCircle';
+import { sketchBlock } from '@/components/views/today/DayDistributionChart';
 
 const HUES = ['peach', 'sage', 'cream', 'lavender', 'rose', 'dusty'] as const;
 type Hue = typeof HUES[number];
@@ -300,21 +302,43 @@ function SummaryHero({
           {lang === 'zh' ? '本周节奏' : 'This week'}
         </p>
       </div>
-      <div className="flex h-11 w-32 min-w-0 items-end gap-1.5">
-        {weekBars.map(({ key, ratio, isToday }) => (
-          <div
-            key={key}
-            className={cn(
-              'flex-1 rounded-[3px] transition-colors',
-              isToday
-                ? 'bg-[hsl(var(--habit-hue-peach)/0.75)]'
-                : 'bg-foreground/12',
-            )}
-            style={{ height: `${Math.max(12, ratio * 100)}%` }}
-          />
-        ))}
-      </div>
+      <WeekBars weekBars={weekBars} />
     </div>
+  );
+}
+
+const WEEK_COL_W = 10;
+const WEEK_H = 44;
+
+/** Seven slightly off-square inked bars; today's is hatched. Decorative, static. */
+function WeekBars({ weekBars }: { weekBars: { key: string; ratio: number; isToday: boolean }[] }) {
+  const hatchId = `wk-hatch-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  return (
+    <svg
+      aria-hidden
+      data-testid="habit-week-bars"
+      viewBox={`0 0 ${weekBars.length * WEEK_COL_W} ${WEEK_H}`}
+      preserveAspectRatio="none"
+      fill="none"
+      className="h-11 w-32 min-w-0 overflow-visible"
+    >
+      <defs>
+        <pattern id={hatchId} width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+          <line x1="0" y1="0" x2="0" y2="3" stroke="hsl(var(--background))" strokeWidth="0.8" strokeOpacity="0.6" />
+        </pattern>
+      </defs>
+      {weekBars.map(({ key, ratio, isToday }, i) => {
+        const h = Math.max(0.12, ratio) * WEEK_H;
+        const d = sketchBlock(i, 0, i * WEEK_COL_W + 1.5, i * WEEK_COL_W + WEEK_COL_W - 1.5, WEEK_H - h, WEEK_H);
+        const ink = isToday ? 'hsl(var(--habit-hue-peach))' : 'hsl(var(--foreground))';
+        return (
+          <g key={key} data-testid="habit-week-bar" data-today={isToday ? 'true' : 'false'}>
+            <path d={d} fill={ink} fillOpacity={isToday ? 0.75 : 0.12} stroke={ink} strokeOpacity={isToday ? 0.9 : 0.35} strokeWidth={1.1} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            {isToday && <path d={d} data-testid="habit-week-bar-hatch" fill={`url(#${hatchId})`} />}
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 
@@ -438,19 +462,18 @@ export function HabitTile({
               boxShadow: `0 4px 14px hsl(${inkVar} / 0.28)`,
             }}
           >
-            {met ? '✓' : '+'}
+            {met ? <DoodleTick done className="h-4 w-4" strokeWidth={2.6} color="hsl(var(--background))" /> : '+'}
           </button>
         </div>
-        <div className="mt-2.5 flex gap-1">
-          {bar.map(({ key, done, isToday }) => (
-            <span
+        <div className="mt-2.5 flex h-[3px] items-center justify-between px-0.5" data-testid="habit-week-dots">
+          {bar.map(({ key, done }, i) => (
+            <DoodleNode
               key={key}
-              className={cn(
-                'h-[3px] flex-1 rounded-full',
-                done ? 'opacity-70' : 'bg-foreground/[0.08]',
-                isToday && !done && 'bg-foreground/[0.18]',
-              )}
-              style={done ? { background: `hsl(${inkVar})` } : undefined}
+              variant={i}
+              hollow={!done}
+              color={`hsl(${inkVar})`}
+              strokeWidth={1.2}
+              className="h-2 w-2"
             />
           ))}
         </div>
