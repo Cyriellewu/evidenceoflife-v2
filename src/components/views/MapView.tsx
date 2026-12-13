@@ -24,6 +24,8 @@ import { Button } from '@/components/ui/button';
 
 import { CityWithPlaces } from '@/hooks/usePlaces';
 import { StorageImage } from "@/components/StorageImage";
+import { SlidingSegmented } from '@/components/SlidingSegmented';
+import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { CityLandmark, CityMonogram, LifeMapMark, landmarkFor } from "@/components/CityLandmark";
 import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
 import { isNewYorkCity, loadNewYorkNeighborhoods, areaColorIndexes, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
@@ -1986,26 +1988,17 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                 </button>
               )}
             </div>
-            <div role="group" aria-label={lang === 'zh' ? '排序' : 'Sort places'} className="ml-auto flex items-center gap-0.5 rounded-full bg-secondary/50 p-0.5">
-              {([
+            <SlidingSegmented<PlaceSort>
+              ariaLabel={lang === 'zh' ? '排序' : 'Sort places'}
+              value={placeSort}
+              className="ml-auto"
+              buttonClassName="px-2.5 py-1 text-caption font-medium"
+              options={([
                 ['recent', lang === 'zh' ? '最近' : 'Recent'],
                 ['visits', lang === 'zh' ? '最多' : 'Most visited'],
                 ['name', lang === 'zh' ? '名称' : 'A–Z'],
-              ] as Array<[PlaceSort, string]>).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={placeSort === mode}
-                  onClick={() => setPlaceSort(mode)}
-                  className={cn(
-                    'rounded-full px-2.5 py-1 text-caption font-medium transition-colors',
-                    placeSort === mode ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+              ] as Array<[PlaceSort, string]>).map(([mode, label]) => ({ value: mode, label, onSelect: () => setPlaceSort(mode) }))}
+            />
           </div>
 
           {filteredPlaces.length === 0 ? (
@@ -2248,20 +2241,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                   </div>
                 </div>
                 {photoViewer && (
-                  <div
-                    className="fixed inset-0 z-[260] flex items-center justify-center bg-background/95 backdrop-blur-sm animate-fade-in"
-                    onClick={() => setPhotoViewer(null)}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setPhotoViewer(null)}
-                      aria-label={lang === 'zh' ? '关闭' : 'Close'}
-                      className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-10 p-2 text-muted-foreground hover:text-foreground"
-                    >
-                      <X size={24} />
-                    </button>
-                    <StorageImage src={photoViewer} alt="" className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
-                  </div>
+                  <PhotoLightbox photos={[photoViewer]} onClose={() => setPhotoViewer(null)} closeLabel={lang === 'zh' ? '关闭' : 'Close'} />
                 )}
               </>
             );

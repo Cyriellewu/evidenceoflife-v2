@@ -119,21 +119,22 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               setExpanded((prev) => !prev);
             }}
             className={cn(
-              'flex h-10 w-full items-center rounded-[12px] transition-colors',
+              'flex w-full items-center rounded-[12px] transition-colors',
+              expanded ? 'h-11' : 'h-10',
               expanded ? 'justify-between gap-2 bg-[hsl(var(--surface-soft))] px-2' : 'justify-center',
             )}
             title={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
           >
             <span className={cn(
               'flex items-center justify-center rounded-[10px]',
-              expanded ? 'h-10 w-10 bg-[hsl(var(--surface-contrast))] shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]' : 'h-11 w-11'
+              expanded ? 'h-11 w-11 bg-[hsl(var(--surface-contrast))] shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]' : 'h-11 w-11'
             )}>
               {logoVisible ? (
                 <span onError={() => setLogoVisible(false) as never}>
                   <BrandLogo
                     variant="mark"
                     alt="Evidence of life"
-                    className={cn(expanded ? 'h-9 w-9' : 'h-10 w-10')}
+                    className="h-10 w-10"
                   />
                 </span>
               ) : (
@@ -143,7 +144,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             {expanded && (
               <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
                 <span
-                  className="font-brand min-w-0 flex-1 text-title2 font-normal text-foreground leading-none truncate"
+                  className="font-brand min-w-0 flex-1 text-title1 font-normal text-foreground leading-none truncate"
                 >
                   Evidence of life
                 </span>
