@@ -279,3 +279,28 @@ test.describe('calendar Day and Week paging (390x844)', () => {
     await expect(page.getByRole('tab', { name: 'Week', exact: true })).toHaveAttribute('aria-selected', 'true');
   });
 });
+
+test.describe('calendar day paging feedback (390x844)', () => {
+  test('swiping an empty day changes the date header and plays the slide', async ({ page }) => {
+    await openDemo(page);
+    await goViaDrawer(page, 'Calendar');
+    await page.getByRole('tab', { name: 'Day', exact: true }).click();
+    // Far in the future: guaranteed empty.
+    const title = page.locator('h1').filter({ hasText: /\d{4}/ }).first();
+    const body = page.getByTestId('calendar-body');
+    await expect(body).toBeVisible();
+    const before = await title.textContent();
+    const box = (await body.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.evaluate(([x0, x1, yy]) => {
+      const el = document.querySelector('[data-testid="calendar-body"]')!;
+      const fire = (type: string, x: number) => {
+        const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: yy });
+        el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+      };
+      fire('touchstart', x0); fire('touchmove', (x0 + x1) / 2); fire('touchmove', x1); fire('touchend', x1);
+    }, [300, 120, y] as const);
+    await expect(page.getByTestId('calendar-page')).toHaveAttribute('data-slide', 'left');
+    await expect(title).not.toHaveText(before!);
+  });
+});
