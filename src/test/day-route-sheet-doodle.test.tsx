@@ -22,7 +22,7 @@ vi.mock('leaflet', () => {
     latLng: (lat: number, lng: number) => ({ lat, lng }),
     latLngBounds: () => ({}),
     polyline: () => layer(),
-    marker: () => layer(),
+    marker: () => ({ ...layer(), on: () => {} }),
     circleMarker: () => layer(),
     divIcon: () => ({}),
   };

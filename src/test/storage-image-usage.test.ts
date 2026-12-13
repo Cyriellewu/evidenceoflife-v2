@@ -13,7 +13,6 @@ const RAW_IMG_ALLOWED: Record<string, number> = {
   'src/components/views/StickyNotesView.tsx': 1, // favicon
   'src/components/views/LinksView.tsx': 1, // favicon
   'src/components/views/PlanView.tsx': 1, // favicon
-  'src/components/views/MapView.tsx': 1, // pin HTML, fed pre-signed URLs
   'src/components/views/dues/DueCard.tsx': 1, // favicon
   'src/components/views/dues/DueLinkItems.tsx': 2, // favicon + preview
 };

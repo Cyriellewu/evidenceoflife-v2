@@ -58,3 +58,24 @@ for (const [label, size, mobile] of [
     });
   });
 }
+
+test.describe('phone 390x844 stop markers', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('tapping a stop marker opens its detail card and highlights the row', async ({ page }) => {
+    // The demo's located moments are on 2026-04-08; make that today so the sheet opens on them.
+    await page.clock.install({ time: new Date(2026, 3, 8, 15, 0) });
+    await openDemo(page);
+    await openMap(page, true);
+    await page.getByRole('button', { name: 'Day route' }).filter({ visible: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Day route' });
+    await expect(sheet).toBeVisible();
+    const marker = sheet.locator('.map-photo-icon, .map-doodle-icon').first();
+    await expect(marker).toBeVisible({ timeout: 15_000 });
+    await marker.click();
+    const card = sheet.getByTestId('day-route-stop-card');
+    await expect(card).toBeVisible();
+    await expect(sheet.locator('[data-testid="day-route-stop"][data-selected="true"]')).toHaveCount(1);
+    await page.screenshot({ path: process.env.DAY_ROUTE_SHOT ?? 'test-results/day-route-marker.png' });
+  });
+});
