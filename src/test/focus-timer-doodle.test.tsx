@@ -88,7 +88,7 @@ describe('growth graphic is a doodle, not an emoji', () => {
     expect(caption).toHaveTextContent(/Tree\s*·\s*60%/);
     const taskRow = screen.getByTitle('Task progress').parentElement!;
     expect(screen.getByTestId('focus-ring').contains(taskRow)).toBe(false);
-    expect(taskRow).toHaveTextContent(/task 65%/);
+    expect(taskRow).toHaveTextContent(/Task 65%/);
   });
 
   it('has a distinct drawing per stage and clamps out-of-range stages', () => {

@@ -717,14 +717,14 @@ export function FocusTimerOverlay({
           {!showStopConfirm && (accumulatedLabel || ((todo.progress || 0) > 0 && (todo.progress || 0) < 100)) && (
             <div data-testid="focus-task-line" className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-center text-caption2 text-muted-foreground/60">
               {accumulatedLabel && (
-                <span className="font-mono tabular-nums tracking-[0.08em]">
+                <span className="tabular-nums">
                   {lang === 'zh' ? `之前累计 ${accumulatedLabel}` : `Previously ${accumulatedLabel}`}
                 </span>
               )}
               {accumulatedLabel && (todo.progress || 0) > 0 && (todo.progress || 0) < 100 && <span>·</span>}
               {(todo.progress || 0) > 0 && (todo.progress || 0) < 100 && (
                 <span className="font-medium" title={lang === 'zh' ? '任务总进度' : 'Task progress'}>
-                  {lang === 'zh' ? '任务' : 'task'} {Math.round(todo.progress || 0)}%
+                  {lang === 'zh' ? '任务' : 'Task'} {Math.round(todo.progress || 0)}%
                 </span>
               )}
             </div>
