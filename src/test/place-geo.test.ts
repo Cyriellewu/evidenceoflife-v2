@@ -64,6 +64,13 @@ describe('cluster fallback naming', () => {
     expect(fallbackClusterName([{ name: 'Unknown', lat: 39.5, lng: -119.8 }], center, 'en', [{ name: 'Reno', lat: 39.52, lng: -119.8 }])).toBe('Reno');
     expect(fallbackClusterName([], center, 'zh', [{ name: '里诺', lat: 39.52, lng: -119.8 }])).toBe('里诺');
   });
+  it('says "near" for a cluster with no city within 50 km, so it never doubles a real city name', () => {
+    // South Lake Tahoe is ~65 km from Reno and is not in the gazetteer.
+    const tahoe = { lat: 38.947, lng: -119.96 };
+    expect(fallbackClusterName([], tahoe, 'en')).toBe('Near Reno');
+    expect(fallbackClusterName([], tahoe, 'zh')).toBe('Reno附近');
+    expect(fallbackClusterName([], center, 'en')).toBe('Reno');
+  });
   it('never borrows a far-away city name (US clusters were all called New York)', () => {
     const known = [{ name: 'New York', lat: 40.71, lng: -74.0 }];
     const seattle = fallbackClusterName([], { lat: 47.61, lng: -122.33 }, 'en', known);
@@ -117,6 +124,17 @@ describe('globe framing and clustering', () => {
   it('keeps far-apart places zoomed out as a sphere', () => {
     const wide = globeFraming([{ lat: 40.7, lng: -74 }, { lat: 35.7, lng: 139.7 }], vp);
     expect(wide.zoom).toBeLessThanOrEqual(1.4);
+  });
+  it('lets the zoomed-out sphere fill most of the frame', () => {
+    const wide = globeFraming([{ lat: 40.7, lng: -74 }, { lat: 35.7, lng: 139.7 }], vp);
+    // Sphere diameter in px = 512 * 2^zoom / pi; compare with the short side.
+    const diameter = (512 * 2 ** wide.zoom) / Math.PI;
+    expect(diameter / Math.min(vp.width, vp.height)).toBeGreaterThanOrEqual(0.85);
+    expect(diameter).toBeLessThanOrEqual(Math.min(vp.width, vp.height));
+  });
+  it('never crops the sphere, even for a single city', () => {
+    const one = globeFraming([{ lat: 40.7, lng: -74 }], vp);
+    expect((512 * 2 ** one.zoom) / Math.PI).toBeLessThanOrEqual(Math.min(vp.width, vp.height));
   });
   it('frames one region closer but still shows the curve', () => {
     const one = globeFraming([{ lat: 40.7, lng: -74 }], vp);

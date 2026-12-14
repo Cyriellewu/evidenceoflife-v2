@@ -1,0 +1,204 @@
+import { test, expect } from '@playwright/test';
+import {
+  checkAll,
+  expectHeightAtMost,
+  expectMaxLines,
+  expectNoHorizontalOverflow,
+  expectNoOverlap,
+  expectNotClipped,
+  expectTapTarget,
+  settle,
+} from './support/layout';
+import { pickTodayPane } from './support/phone';
+import { knownBug, openStress, shot, STRESS, taskMeta, taskRow, taskTitle } from './support/stress';
+
+// Phone matrix (375 / 390 / 430, plus 375 dark) on the adversarial `?fixture=stress`
+// demo data. Layout invariants only: no pixel diffs, so these stay stable across fonts.
+// Run a known-bug test anyway with RUN_KNOWN_BUGS=1.
+
+const ALL_TITLES = [STRESS.longEn, STRESS.longZh, STRESS.stepsTask, STRESS.walk];
+
+test.describe('Plan Tasks pane @phone', () => {
+  test.beforeEach(async ({ page }) => {
+    await openStress(page);
+  });
+
+  test('rows: nothing overflows or covers a title, and a running step reads Ongoing', async ({ page }, info) => {
+    await shot(page, info, 'tasks');
+    await expectNoHorizontalOverflow(page);
+    await checkAll(
+      [STRESS.longEn, STRESS.longZh, STRESS.stepsTask].map((title) => [
+        title.slice(0, 28),
+        async () => {
+          const row = taskRow(page, title);
+          await row.scrollIntoViewIfNeeded();
+          const t = taskTitle(page, title);
+          const buttons = row.locator('button:visible');
+          const n = await buttons.count();
+          expect(n).toBeGreaterThan(1);
+          // Button 0 is the checkbox; the rest are the action column.
+          for (let i = 1; i < n; i += 1) await expectNoOverlap(t, buttons.nth(i));
+        },
+      ]),
+    );
+    const row = taskRow(page, STRESS.longEn);
+    await row.scrollIntoViewIfNeeded();
+    await expect(row.getByText('Ongoing', { exact: true })).toBeVisible();
+  });
+
+  test('row meta chips fit in 2 lines and the row stays under 112px', async ({ page }) => {
+    await checkAll(
+      ALL_TITLES.flatMap((title): Array<[string, () => Promise<void>]> => [
+        [`meta of "${title.slice(0, 24)}"`, async () => {
+          const meta = taskMeta(page, title);
+          await meta.scrollIntoViewIfNeeded();
+          await expectMaxLines(meta, 2);
+        }],
+        [`height of "${title.slice(0, 24)}"`, async () => expectHeightAtMost(taskRow(page, title), 112)],
+      ]),
+    );
+  });
+
+  test('long titles are shown in full or wrap to 2 lines, never ellipsised', async ({ page }) => {
+    knownBug('Long task titles are cut with an ellipsis (`truncate` on the title <p>) beside the fixed 3-button action column.');
+    await checkAll(
+      [STRESS.longEn, STRESS.longZh, STRESS.stepsTask].map((title) => [
+        title.slice(0, 28),
+        async () => {
+          const t = taskTitle(page, title);
+          await t.scrollIntoViewIfNeeded();
+          await expectNotClipped(t);
+          await expectMaxLines(t, 2);
+        },
+      ]),
+    );
+  });
+
+  test('a running step shows its live clock on the collapsed parent', async ({ page }) => {
+    const row = taskRow(page, STRESS.longEn);
+    await row.scrollIntoViewIfNeeded();
+    await expect(row.getByText(/\b\d{1,2}:\d{2}\b/).first()).toBeVisible();
+  });
+
+  test('row action buttons meet the 44px tap target', async ({ page }) => {
+    knownBug('Task row actions are 34px (delete, timer) and 28px (expand steps): below the 44px minimum tap target.');
+    const row = taskRow(page, STRESS.stepsTask);
+    await row.scrollIntoViewIfNeeded();
+    const buttons = row.locator('button:visible');
+    const n = await buttons.count();
+    await checkAll(Array.from({ length: n }, (_, i): [string, () => Promise<void>] => [`button ${i}`, () => expectTapTarget(buttons.nth(i), 44)]));
+  });
+
+  const STEP_TITLES = [
+    'Collect every itemised receipt from the offsite',
+    'Convert foreign currency lines at the booking-date rate',
+    '整理所有发票并按类别分组提交给财务部门审核',
+  ];
+
+  async function expandStepsTask(page: import('@playwright/test').Page) {
+    const row = taskRow(page, STRESS.stepsTask);
+    await row.scrollIntoViewIfNeeded();
+    await row.getByRole('button', { name: 'Expand steps' }).click();
+    const wrapper = row.locator('xpath=..');
+    await expect(wrapper.getByRole('button', { name: STEP_TITLES[0] })).toBeVisible();
+    return wrapper;
+  }
+
+  test('expanded task: steps stay on screen, do not overflow, actions clear of the title', async ({ page }, info) => {
+    const wrapper = await expandStepsTask(page);
+    await shot(page, info, 'tasks-expanded');
+    await expectNoHorizontalOverflow(page);
+    await checkAll(
+      STEP_TITLES.map((s) => [
+        s.slice(0, 28),
+        async () => {
+          const stepTitle = wrapper.getByRole('button', { name: s });
+          const actions = stepTitle.locator('xpath=..').locator('button:visible');
+          const count = await actions.count();
+          // 0 = checkbox, 1 = the title button itself; the rest are timer / time / delete.
+          for (let i = 2; i < count; i += 1) await expectNoOverlap(stepTitle, actions.nth(i));
+        },
+      ]),
+    );
+  });
+
+  test('expanded task: step titles wrap rather than truncate', async ({ page }) => {
+    knownBug('Step titles are ellipsised (`truncate` on the step title button) instead of wrapping.');
+    const wrapper = await expandStepsTask(page);
+    await checkAll(
+      STEP_TITLES.map((s) => [
+        s.slice(0, 28),
+        async () => {
+          const step = wrapper.getByRole('button', { name: s });
+          await expectNotClipped(step);
+          await expectMaxLines(step, 2);
+        },
+      ]),
+    );
+  });
+
+  test('collapsed Today switcher and a long composer draft stay on screen, apart, bounded', async ({ page }, info) => {
+    const dock = page.getByTestId('today-switcher-dock');
+    await expect(dock).toHaveAttribute('data-state', 'collapsed');
+    const chip = page.getByTestId('today-switcher-chip');
+    const box = page.getByTestId('composer-box');
+    await expectNotClipped(chip, { allowEllipsis: true });
+    await expectNoOverlap(chip, box);
+    await expectTapTarget(chip, 44);
+    await expectNoHorizontalOverflow(page);
+
+    await page.locator('textarea').last().fill('A really long composer draft that goes on and on '.repeat(8));
+    await settle(box);
+    await shot(page, info, 'composer');
+    await expectNotClipped(box, { allowEllipsis: true });
+    await expectHeightAtMost(box, Math.round(page.viewportSize()!.height * 0.4));
+    // While typing, the switcher folds away (it fades to opacity 0 but keeps its box under the
+    // grown composer), so overlap is only meaningful at rest; assert it yielded instead.
+    await expect(dock).toHaveAttribute('data-state', 'hidden');
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
+test.describe('Plan Timeline pane @phone', () => {
+  test('blocks stay inside the screen and nothing overflows', async ({ page }, info) => {
+    await openStress(page);
+    await pickTodayPane(page, 'Timeline');
+    const blocks = page.locator('[data-plan-block="true"]');
+    await expect(blocks.first()).toBeVisible();
+    const vw = page.viewportSize()!.width;
+    const n = await blocks.count();
+    expect(n).toBeGreaterThan(2);
+    for (let i = 0; i < n; i += 1) {
+      const b = await blocks.nth(i).boundingBox();
+      if (!b) continue;
+      expect(b.x, `block ${i} starts left of the screen`).toBeGreaterThanOrEqual(-1);
+      expect(b.x + b.width, `block ${i} ends right of the ${vw}px screen`).toBeLessThanOrEqual(vw + 1);
+    }
+    await shot(page, info, 'timeline');
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
+test.describe('Plan Recap pane @phone', () => {
+  test('long moment text, many photos and a long place name stay inside the card', async ({ page }, info) => {
+    await openStress(page);
+    await pickTodayPane(page, 'Recap');
+    const text = page.getByText('Long walk along the river with the whole group');
+    await text.scrollIntoViewIfNeeded();
+    await expect(text).toBeVisible();
+    await expectNotClipped(text);
+    const chip = page.getByTestId('recap-place-chip').filter({ hasText: 'Truckee River' });
+    await chip.scrollIntoViewIfNeeded();
+    await expectMaxLines(chip, 1);
+    await expectNotClipped(chip, { allowEllipsis: true });
+    // The 14 stress photos fold into a collage: three prints plus a "+11" badge.
+    const collage = page.getByTestId('recap-collage').filter({ has: page.getByTestId('recap-collage-more') }).first();
+    await collage.scrollIntoViewIfNeeded();
+    const shown = await collage.getByTestId('photo-thumb').count();
+    const more = Number((await collage.getByTestId('recap-collage-more').innerText()).replace(/\D/g, ''));
+    expect(shown + more).toBe(14);
+    await expectNotClipped(collage);
+    await shot(page, info, 'recap');
+    await expectNoHorizontalOverflow(page);
+  });
+});

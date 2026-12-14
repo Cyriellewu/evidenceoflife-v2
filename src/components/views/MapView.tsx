@@ -35,7 +35,7 @@ import { getCachedCityName, resolveCityName } from '@/lib/cityName';
 import { displayPlaceName } from '@/lib/geoPlaceName';
 import { reportClientError } from '@/lib/errorReporting';
 import { formatCityCountryLine, formatLastVisited, formatPlaceCount } from '@/lib/placesStats';
-import { countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
+import { cityFromPlaceNames, countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
 import { LifeGlobe } from '@/components/views/LifeGlobe';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
@@ -704,6 +704,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           if (dist < 30) { resolvedName = dbCity.name; break; }
         }
       }
+      // The town written in the saved place names ("…, South Lake Tahoe")
+      // beats a guess from the nearest big city.
+      if (!resolvedName) resolvedName = cityFromPlaceNames(c.places);
       // A name looked up on an earlier visit is on the device: use it right away.
       if (!resolvedName) resolvedName = getCachedCityName(c.centerLat, c.centerLng, lang);
       const normalizedName = normalizeMunicipalityDistrict(resolvedName, lang.startsWith('zh'));
@@ -1580,10 +1583,13 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
             )}
             <div className="flex-1 min-w-0">
               <p className={cn('font-medium text-footnote truncate leading-tight', displayPlaceName(place.name, lang).unnamed && 'italic text-muted-foreground/60')}>{displayPlaceName(place.name, lang).text}</p>
-              <p className="text-caption text-muted-foreground/60 mt-0.5">
-                {place.lastVisit ? `${formatLastVisited(place.lastVisit, lang)} · ` : ''}
-                {place.visits} {place.visits === 1 ? t('map.visit') : t('map.visits')}
-                {place.photos.length > 0 && ` · ${place.photos.length} ${place.photos.length === 1 ? t('map.photo') : t('map.photos')}`}
+              <p data-testid="place-card-meta" className="mt-0.5 flex min-w-0 items-baseline whitespace-nowrap text-caption text-muted-foreground/60">
+                {place.lastVisit && <span className="min-w-0 truncate">{formatLastVisited(place.lastVisit, lang)}</span>}
+                <span className="shrink-0">
+                  {place.lastVisit ? '\u00a0· ' : ''}
+                  {place.visits} {place.visits === 1 ? t('map.visit') : t('map.visits')}
+                  {place.photos.length > 0 && ` · ${place.photos.length} ${place.photos.length === 1 ? t('map.photo') : t('map.photos')}`}
+                </span>
               </p>
             </div>
             <span className="text-lg font-semibold tabular-nums" style={{ color }}>{place.visits}</span>
@@ -1829,11 +1835,13 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           // map after switching views. Height now lives on the wrapper, so the
           // ref'd node's className never changes.
           <div
+            data-testid="map-frame"
             className={cn(
-              "rounded-2xl overflow-hidden shadow-sm transition-[height] duration-200",
-              viewMode === 'world' ? 'h-[320px] lg:h-[400px]' : 'h-[300px] lg:h-96'
+              "overflow-hidden transition-[height] duration-200",
+              // The globe floats on the page on its own; the flat city map keeps its card.
+              viewMode === 'world' ? 'h-[320px] lg:h-[400px]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
             )}
-            style={{ border: '1px solid hsl(var(--border) / 0.4)' }}
+            style={viewMode === 'world' ? undefined : { border: '1px solid hsl(var(--border) / 0.4)' }}
           >
             {viewMode === 'world' && (
               <LifeGlobe
@@ -1909,9 +1917,13 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                         />
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-footnote">{city.cityName}</p>
-                        <p className="text-caption text-muted-foreground/60 mt-0.5">
-                          {countryName ? `${countryName} · ` : ''}{city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
+                        <p className="truncate font-semibold text-footnote">{city.cityName}</p>
+                        {/* One line always: the country truncates, the count never wraps. */}
+                        <p data-testid="city-card-meta" className="mt-0.5 flex min-w-0 items-baseline whitespace-nowrap text-caption text-muted-foreground/60">
+                          {countryName && <span className="min-w-0 truncate">{countryName}</span>}
+                          <span className="shrink-0">
+                            {countryName ? ' · ' : ''}{city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
+                          </span>
                         </p>
                         {/* Category mix — small coloured dots, one per place kind */}
                         <div className="flex items-center gap-1 mt-1.5">

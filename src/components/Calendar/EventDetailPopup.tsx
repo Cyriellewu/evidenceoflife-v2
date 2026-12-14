@@ -28,6 +28,14 @@ interface EventDetailPopupProps {
   onClose: () => void;
   onDelete?: (id: string, type: 'moment' | 'todo' | 'imported') => void;
   onRename?: (id: string, type: 'moment' | 'todo' | 'imported', newTitle: string) => void;
+  /** When given, tapping a thumbnail hands the photos to the caller's viewer instead of the popup's own. */
+  onOpenPhoto?: (photos: string[], index: number) => void;
+}
+
+function formatDuration(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
 }
 
 function isUrl(s: string) {
@@ -41,7 +49,7 @@ const REMINDER_PRESETS = [
   { label: '3h', minutes: 180 },
 ];
 
-export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename }: EventDetailPopupProps) {
+export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename, onOpenPhoto }: EventDetailPopupProps) {
   const { lang } = useLanguage();
   const { reminders, addReminderAt, deleteReminder, toggleReminder } = useReminders();
   const { getWorkType, setWorkType } = useWorkTypes();
@@ -117,7 +125,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center animate-fade-in" onClick={onClose}>
+    <div data-testid="event-detail-popup" className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center animate-fade-in" onClick={onClose}>
       <div className="w-[360px] max-w-[90vw] bg-card border border-border rounded-2xl p-5 shadow-xl space-y-3" onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -161,6 +169,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
         {/* Time */}
         <p className="text-sm text-muted-foreground font-mono">
           {startTime}{endTime && ` – ${endTime}`}
+          {event.durationMinutes > 0 && <span data-testid="event-duration">{` · ${formatDuration(event.durationMinutes)}`}</span>}
         </p>
 
         {workType && (
@@ -216,7 +225,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
         {event.photos && event.photos.length > 0 && (
           <div className="grid grid-cols-3 gap-1.5">
             {event.photos.map((photo, i) => (
-              <button key={i} type="button" onClick={() => setSelectedPhoto(photo)} className="overflow-hidden rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30">
+              <button key={i} type="button" onClick={() => (onOpenPhoto ? onOpenPhoto(event.photos ?? [], i) : setSelectedPhoto(photo))} className="overflow-hidden rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30">
                 <StorageImage src={photo} alt="" className="w-full aspect-square object-cover rounded-lg transition-transform hover:scale-[1.03]" />
               </button>
             ))}

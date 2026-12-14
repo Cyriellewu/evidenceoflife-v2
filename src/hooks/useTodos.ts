@@ -18,6 +18,7 @@ import {
 } from '@/lib/recurringTodos';
 import { type DueLink, parseDueLinks, serializeDueLinks } from '@/lib/dueLinks';
 import { stableWriteUuid } from '@/lib/writeSafety';
+import { STRESS_FIXTURE, buildStressTodos, buildStressSteps } from '@/lib/demoFixture';
 import { guardedTimerWrite, type GuardedStopResult } from '@/lib/guardedTimerWrite';
 
 export interface Todo {
@@ -440,9 +441,9 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     }
 
     if (!user || isDemo) {
-      setTodos(isDemo ? buildDemoTodos(targetDate) : []);
+      setTodos(isDemo ? [...buildDemoTodos(targetDate), ...(STRESS_FIXTURE ? buildStressTodos(targetDate) : [])] : []);
       setPastDayOpenTodos([]);
-      setStepsByParent(isDemo ? buildDemoSteps(targetDate) : {});
+      setStepsByParent(isDemo ? { ...buildDemoSteps(targetDate), ...(STRESS_FIXTURE ? buildStressSteps(targetDate) : {}) } : {});
       setLoading(false);
       return;
     }

@@ -1,0 +1,190 @@
+// Adversarial, synthetic demo data for layout / gesture testing.
+//
+// `/demo-app?fixture=stress` adds long titles (English and Chinese), a task
+// with steps + a running step timer, a moment with many photos, and two nearby
+// small towns plus a long-named country for the Map. It exists so e2e specs
+// can assert layout invariants against the content that breaks real phones.
+//
+// Safe by construction: only read inside the backend-free demo branches
+// (isDemo), only synthetic strings and coordinates, never any real user data,
+// no network. Evaluated once at module load so in-app navigation (which drops
+// the query string) keeps the fixture.
+import type { Todo, TodoStep } from '@/hooks/useTodos';
+import type { Moment } from '@/types';
+
+export const STRESS_FIXTURE: boolean =
+  typeof window !== 'undefined' &&
+  (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('fixture') === 'stress';
+    } catch {
+      return false;
+    }
+  })();
+
+export const STRESS_TITLES = {
+  longEn: 'Integration round interview with the platform team',
+  longZh: '面试准备：和平台团队讨论系统设计与集成方案的完整复习清单',
+  stepsTask: 'Quarterly reimbursement paperwork for the Montgomery-Featherstonehaugh offsite',
+} as const;
+
+const localTime = (day: string, time: string) => `${day}T${time}:00`;
+
+export function buildStressTodos(day: string): Todo[] {
+  const base = {
+    date: day,
+    due_date: null,
+    created_at: localTime(day, '06:30'),
+    timer_started_at: null,
+    timer_ended_at: null,
+    timer_seconds: 0,
+    plan_started_at: null,
+    plan_ended_at: null,
+  };
+  return [
+    {
+      ...base,
+      id: `stress-todo-1-${day}`,
+      title: STRESS_TITLES.longEn,
+      time_segment: 'morning',
+      progress: 40,
+      is_completed: false,
+      sort_order: 10,
+      tags: ['interview'],
+    },
+    {
+      ...base,
+      id: `stress-todo-2-${day}`,
+      title: STRESS_TITLES.longZh,
+      time_segment: 'afternoon',
+      progress: 0,
+      is_completed: false,
+      sort_order: 11,
+      tags: ['面试'],
+    },
+    {
+      ...base,
+      id: `stress-todo-3-${day}`,
+      title: STRESS_TITLES.stepsTask,
+      time_segment: 'morning',
+      progress: 65,
+      is_completed: false,
+      sort_order: 12,
+      tags: ['work'],
+      timer_seconds: 25 * 60,
+      plan_started_at: localTime(day, '10:30'),
+      plan_ended_at: localTime(day, '11:30'),
+    },
+    {
+      ...base,
+      id: `stress-todo-4-${day}`,
+      title: 'Walk',
+      time_segment: 'evening',
+      progress: 0,
+      is_completed: false,
+      sort_order: 13,
+      tags: [],
+    },
+  ];
+}
+
+export function buildStressSteps(day: string): Record<string, TodoStep[]> {
+  const mk = (parent: string, n: number, title: string, done: boolean, extra: Partial<TodoStep> = {}): TodoStep => ({
+    id: `stress-step-${parent}-${n}`,
+    title,
+    is_completed: done,
+    sort_order: n,
+    parent_due_id: parent,
+    timer_started_at: null,
+    timer_seconds: 0,
+    plan_started_at: null,
+    plan_ended_at: null,
+    links: [],
+    ...extra,
+  });
+  const interview = `stress-todo-1-${day}`;
+  const paperwork = `stress-todo-3-${day}`;
+  return {
+    [interview]: [
+      mk(interview, 0, 'Re-read the platform team design doc end to end', true, { timer_seconds: 12 * 60 }),
+      // A step that is being timed right now: the parent must read as live.
+      mk(interview, 1, 'Rehearse the integration walkthrough out loud', false, {
+        timer_started_at: new Date(Date.now() - 3 * 60_000).toISOString(),
+        timer_seconds: 4 * 60,
+      }),
+      mk(interview, 2, 'Prepare three questions for the hiring manager', false),
+    ],
+    [paperwork]: [
+      mk(paperwork, 0, 'Collect every itemised receipt from the offsite', true),
+      mk(paperwork, 1, 'Convert foreign currency lines at the booking-date rate', false),
+      mk(paperwork, 2, '整理所有发票并按类别分组提交给财务部门审核', false),
+    ],
+  };
+}
+
+/** Same-origin SVG data URIs (no network): distinct, so photo de-duping keeps all of them. */
+function stressPhoto(n: number): string {
+  const hue = (n * 47) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="hsl(${hue},45%,55%)"/><text x="20" y="130" font-size="48" fill="#fff">${n}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+/** The public demo is pinned to this day (Index.tsx demoFixedDate). */
+export const STRESS_DAY = '2026-04-08';
+
+export function buildStressMoments(day: string = STRESS_DAY): Moment[] {
+  const at = (time: string) => new Date(localTime(day, time)).toISOString();
+  const common = { date: day, tags: ['life'], timer_ended_at: null, timer_seconds: 0 };
+  return [
+    {
+      ...common,
+      id: 'stress-moment-photos',
+      text: 'Long walk along the river with the whole group, stopping at every viewpoint to compare notes about how the week went and what to change next.',
+      emoji: '📸',
+      photos: Array.from({ length: 14 }, (_, i) => stressPhoto(i + 1)),
+      createdAt: at('09:10'),
+      timer_started_at: at('09:10'),
+      location: { name: 'Truckee River Whitewater Park and Riverwalk District', lat: 39.5296, lng: -119.8138, category: 'park' },
+    },
+    {
+      ...common,
+      id: 'stress-moment-zh',
+      text: '今天和平台团队做了很长的集成面试复盘，整理了需要继续跟进的所有事项。',
+      emoji: '📝',
+      photos: [],
+      createdAt: at('11:30'),
+      timer_started_at: at('11:30'),
+      location: { name: 'Reno Public Library', lat: 39.5271, lng: -119.8133, category: 'other' },
+    },
+    {
+      ...common,
+      id: 'stress-moment-tahoe',
+      text: 'Lunch by the lake.',
+      emoji: '🍽️',
+      photos: [],
+      createdAt: at('13:05'),
+      timer_started_at: at('13:05'),
+      location: { name: 'Lakeside Beach and Boat Launch', lat: 38.9399, lng: -119.9772, category: 'restaurant' },
+    },
+    {
+      ...common,
+      id: 'stress-moment-tahoe-2',
+      text: 'Coffee before the drive back.',
+      emoji: '☕',
+      photos: [],
+      createdAt: at('14:20'),
+      timer_started_at: at('14:20'),
+      location: { name: 'Heavenly Village Coffee Roasters', lat: 38.9544, lng: -119.9407, category: 'coffee' },
+    },
+    {
+      ...common,
+      id: 'stress-moment-uae',
+      text: 'Layover.',
+      emoji: '✈️',
+      photos: [],
+      createdAt: at('16:40'),
+      timer_started_at: at('16:40'),
+      location: { name: 'Dubai Marina Promenade', lat: 25.0805, lng: 55.1403, category: 'other' },
+    },
+  ];
+}

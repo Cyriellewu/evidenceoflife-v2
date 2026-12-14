@@ -13,6 +13,8 @@ import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
 import { hapticTap, playDoneTick } from '@/lib/feedback';
 import { mergeCarriedTodos, presentCarryOnTimeline } from '@/lib/carryTodos';
 import { buildTodoOrderUpdates, compareTodoListOrder } from '@/lib/todoOrdering';
+import { useTouchTaskDrag } from '@/hooks/useTouchTaskDrag';
+import { RECURRING_HOLD_MS, TOUCH_RECURRING_HOLD_MS } from '@/lib/touchTaskDrag';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
 import { isDailyRepeatTodo } from '@/lib/recurringTodos';
 import { extractLeadingEmoji } from '@/lib/emoji';
@@ -433,6 +435,11 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const stepCount = steps.length;
   const stepsDone = steps.filter(s => s.is_completed).length;
   const hasSteps = stepCount > 0;
+  // A running step timer is surfaced on the parent row so it is visible while collapsed.
+  const runningStep = steps.find(st => !!st.timer_started_at && !st.is_completed) ?? null;
+  const runningStepSec = runningStep
+    ? (runningStep.timer_seconds || 0) + Math.max(0, Math.floor((Date.now() - new Date(runningStep.timer_started_at!).getTime()) / 1000))
+    : 0;
 
   // "Resting" = a recorded session ended but the task isn't done. The timer
   // button still resumes it, but the row shows no "Resume 20m · 0m ago" chip:
@@ -539,7 +546,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       suppressTitleClickRef.current = true;
       setHolding(false);
       setDaily(!isDaily);
-    }, 420);
+    }, e.pointerType === 'touch' ? TOUCH_RECURRING_HOLD_MS : RECURRING_HOLD_MS);
   };
 
   // Live colour for a running task = the same colour the timeline block and
@@ -617,16 +624,22 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-    <div className="flex w-full max-w-[920px] flex-col">
     <div
+      data-testid="plan-task-card"
       className={cn(
-        "group relative flex w-full select-none items-start gap-3 overflow-hidden rounded-[16px] border px-3.5 transition-colors md:h-[50px] md:items-center",
-        "min-h-[50px] py-2.5 md:py-0",
+        "flex w-full max-w-[920px] flex-col overflow-hidden rounded-[16px] border transition-colors",
         holding && "brightness-110",
         containerCls
       )}
       style={isOngoing ? activeCategoryStyle : (recurringStyle ?? activeCategoryStyle)}
+    >
+    <div
+      className={cn(
+        "group relative flex w-full select-none items-start gap-3 px-3.5 md:h-[50px] md:items-center",
+        "min-h-[50px] py-2.5 md:py-0"
+      )}
       draggable={!isEditing}
+      data-task-row={todo.id}
       onPointerDown={armRecurringHold}
       onPointerMove={e => {
         const origin = holdOriginRef.current;
@@ -727,7 +740,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           </div>
         )}
         {!isEditing && (
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 md:flex-shrink-0 md:flex-nowrap">
+          <div data-testid="plan-task-meta" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:flex-shrink-0 md:flex-nowrap">
             {isDaily && (
               <button
                 type="button"
@@ -746,7 +759,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             {hasSteps && (
               <span
                 className="flex-shrink-0 inline-flex items-center gap-1.5"
-                title={lang === 'zh' ? '完成步骤 / 总步骤' : 'Completed / total steps'}
+                data-testid="plan-task-progress"
+                title={`${lang === 'zh' ? '完成步骤 / 总步骤' : 'Completed / total steps'}${hasProgress ? ` · ${todo.progress}%` : ''}`}
               >
                 <span className="relative block h-1 w-6">
                   <DoodleBar
@@ -767,7 +781,17 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </span>
               </span>
             )}
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-footnote text-muted-foreground/45 md:flex-nowrap">
+            {runningStep && (
+              <span
+                data-testid="plan-task-step-running"
+                className="flex-shrink-0 inline-flex items-center gap-1 text-footnote tabular-nums text-foreground/70"
+                title={lang === 'zh' ? `步骤计时中：${runningStep.title}` : `Step timer running: ${runningStep.title}`}
+              >
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-primary/80" />
+                <span>{`${String(Math.floor(runningStepSec / 60)).padStart(2, '0')}:${String(runningStepSec % 60).padStart(2, '0')}`}</span>
+              </span>
+            )}
+            <div className="contents text-footnote text-muted-foreground/45">
               {statusLabel && (
                 <span className="inline-flex items-center gap-1">
                   {todo.is_completed
@@ -838,8 +862,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   </div>
                 </PopoverContent>
               </Popover>
-              {hasProgress && (
-                <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-primary/8 px-1.5 py-0.5 text-caption2 font-medium text-primary">
+              {hasProgress && !hasSteps && (
+                <span data-testid="plan-task-progress" className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-primary/8 px-1.5 py-0.5 text-caption2 font-medium text-primary">
                   <span className="relative inline-block h-1 w-4">
                     <DoodleBar pct={todo.progress ?? 0} thickness={4} color="hsl(var(--primary) / 0.6)" trackColor="hsl(var(--primary) / 0.14)" seed={todo.id.charCodeAt(0) || 1} />
                   </span>
@@ -859,7 +883,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           </div>
         ) : null}
       </div>
-      <div className="flex flex-shrink-0 items-center gap-1.5 self-center">
+      <div className="flex flex-shrink-0 items-center gap-1 self-center md:gap-1.5">
         {todo.is_completed && (
           <button
             type="button"
@@ -916,7 +940,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         )}
         <button
           onClick={onDelete}
-          className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 opacity-100 transition-opacity transition-colors hover:border-destructive/25 hover:bg-destructive/[0.08] hover:text-destructive md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+          className="hidden h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 opacity-100 transition-opacity transition-colors hover:border-destructive/25 hover:bg-destructive/[0.08] hover:text-destructive md:flex md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
           title={lang === 'zh' ? '删除' : 'Delete'}
           aria-label={lang === 'zh' ? '删除' : 'Delete'}
         >
@@ -949,20 +973,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           </button>
         )}
       </div>
-      {hasProgress && (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] overflow-hidden rounded-b-[15px] bg-primary/10"
-          aria-hidden
-        >
-          <div
-            className="h-full rounded-full bg-primary/55 transition-[width] duration-300"
-            style={{ width: `${todo.progress}%` }}
-          />
-        </div>
-      )}
     </div>
     {isExpanded && !isEditing && (
-      <div className="relative mt-1 flex flex-col gap-0 pl-9 pr-3 pb-3 pt-2 border-t border-foreground/[0.04] before:absolute before:left-4 before:top-3 before:bottom-3 before:w-px before:bg-foreground/[0.1] before:content-['']">
+      <div data-testid="plan-task-steps" className="relative flex flex-col gap-0 border-t border-foreground/[0.06] bg-foreground/[0.03] py-1.5 pl-[46px] pr-3.5 before:absolute before:bottom-3 before:left-[22px] before:top-0 before:w-px before:bg-foreground/[0.14] before:content-['']">
         {steps.map(step => {
           const stepRunning = !!step.timer_started_at;
           const stepBaseSec = step.timer_seconds || 0;
@@ -984,6 +997,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             setPlanTimeStepId(step.id);
           };
 
+          const stepRevealMore = editingStepId === step.id || isEditingPlan || confirmDeleteStepId === step.id;
           const stepTimerActions = (
             <>
               {timerActive ? (
@@ -1028,18 +1042,23 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </button>
               ) : null}
 
-              <div className="flex flex-shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/step:opacity-100">
+              <div className="flex flex-shrink-0 items-center justify-end gap-0.5">
                 {!timerActive && (
                   <button
                     type="button"
                     onClick={() => onStartStepTimer(step.id)}
-                    className="rounded-full p-1 text-muted-foreground/40 transition-colors hover:text-primary"
+                    className="order-2 rounded-full p-1 text-muted-foreground/55 transition-colors hover:text-primary"
                     title={lang === 'zh' ? '开始步骤计时' : 'Start step timer'}
                     aria-label={lang === 'zh' ? '开始步骤计时' : 'Start step timer'}
                   >
                     <Timer size={12} strokeWidth={1.75} />
                   </button>
                 )}
+                {/* Timer stays rightmost (order) so revealing the others never shifts it under the pointer.
+                    Quiet by default: one timer affordance per idle step. Schedule and
+                    delete appear on row hover / keyboard focus, or while the step is
+                    being edited (tap the step text on phone). */}
+                <div className={cn("order-1 items-center gap-0.5", stepRevealMore ? "flex" : "hidden group-hover/step:flex group-focus-within/step:flex")}>
                 {(!timerActive && !planLabel) && (
                   <button
                     type="button"
@@ -1091,6 +1110,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                     <Trash2 size={12} strokeWidth={1.75} />
                   )}
                 </button>
+                </div>
               </div>
             </>
           );
@@ -1098,14 +1118,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           return (
           <div key={step.id} className="group/step">
           {stepLink ? (
-            <div className="flex items-center gap-2.5 py-1.5">
+            <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
               <button
                 type="button"
                 onClick={() => onToggleStep(step.id, !step.is_completed)}
                 className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
                 aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
               >
-                <DoodleCheckbox checked={step.is_completed} size={13} variant={step.id.charCodeAt(0) || 0} />
+                <DoodleCheckbox checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
               </button>
               {/* Single-line favicon pill — same density as habit/deadline link chips,
                   so a URL step doesn't balloon past a normal text step. */}
@@ -1130,14 +1150,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               {stepTimerActions}
             </div>
           ) : (
-          <div className="flex items-center gap-2.5 py-1.5">
+          <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
             <button
               type="button"
               onClick={() => onToggleStep(step.id, !step.is_completed)}
               className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
               aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
             >
-              <DoodleCheckbox checked={step.is_completed} size={13} variant={step.id.charCodeAt(0) || 0} />
+              <DoodleCheckbox checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
             </button>
             {editingStepId === step.id ? (
               <input
@@ -1162,14 +1182,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   }
                   setEditingStepId(null);
                 }}
-                className="flex-1 min-w-0 bg-transparent p-0 font-serif text-subhead leading-relaxed text-foreground caret-primary focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent p-0 font-serif text-subhead md:text-body leading-relaxed text-foreground caret-primary focus:outline-none"
               />
             ) : (
               <button
                 type="button"
                 onClick={() => { setEditingStepId(step.id); setEditingStepTitle(step.title); }}
                 className={cn(
-                  "flex-1 min-w-0 truncate text-left font-serif text-subhead leading-relaxed bg-transparent border-none p-0",
+                  "flex-1 min-w-0 truncate text-left font-serif text-subhead md:text-body leading-relaxed bg-transparent border-none p-0",
                   "cursor-text hover:text-foreground transition-colors",
                   step.is_completed
                     // Line-through + foreground/45 keeps text ≥4.5:1 on both light
@@ -1241,116 +1261,127 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           </div>
           );
         })}
-        {(showAddStepInput || stepCount === 0) ? (
-          <div className="flex items-center gap-2.5 py-1.5">
-            <DoodleCheckbox checked={false} size={13} className="border-muted-foreground/30" />
-            <input
-              type="text"
-              value={newStepTitle}
-              onChange={e => setNewStepTitle(e.target.value)}
-              onKeyDown={e => {
-                if (isEnterSubmit(e) && newStepTitle.trim()) {
-                  const typed = newStepTitle.trim();
-                  if (isUrlLike(typed)) {
-                    e.preventDefault();
-                    const url = normalizeUrl(typed);
-                    if (!url) return;
+        <div className="flex items-center justify-between gap-2">
+          {(showAddStepInput || stepCount === 0) ? (
+            <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
+              <DoodleCheckbox checked={false} size={15} className="border-muted-foreground/30" />
+              <input
+                type="text"
+                value={newStepTitle}
+                onChange={e => setNewStepTitle(e.target.value)}
+                onKeyDown={e => {
+                  if (isEnterSubmit(e) && newStepTitle.trim()) {
+                    const typed = newStepTitle.trim();
+                    if (isUrlLike(typed)) {
+                      e.preventDefault();
+                      const url = normalizeUrl(typed);
+                      if (!url) return;
+                      setNewStepTitle('');
+                      if (stepCount > 0) setShowAddStepInput(false);
+                      const siteFallback = getDomain(url);
+                      const seedLink: DueLink = {
+                        url,
+                        label: siteFallback,
+                        title: siteFallback,
+                        siteName: siteFallback,
+                      };
+                      void (async () => {
+                        const stepId = await onAddStep(siteFallback, { links: [seedLink] });
+                        try {
+                          const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
+                          if (error) throw error;
+                          const previewTitle = typeof data?.title === 'string' && data.title.trim()
+                            ? data.title.trim()
+                            : siteFallback;
+                          const upgraded: DueLink = {
+                            url,
+                            label: previewTitle,
+                            title: typeof data?.title === 'string' ? data.title : previewTitle,
+                            description: typeof data?.description === 'string' ? data.description : undefined,
+                            image: typeof data?.image === 'string' ? data.image : undefined,
+                            siteName: typeof data?.siteName === 'string' ? data.siteName : siteFallback,
+                          };
+                          if (stepId) onUpdateStepLink(stepId, upgraded, previewTitle);
+                        } catch (err) {
+                          console.error('Plan step link preview failed:', err);
+                        }
+                      })();
+                      return;
+                    }
+                    void onAddStep(typed);
                     setNewStepTitle('');
-                    if (stepCount > 0) setShowAddStepInput(false);
-                    const siteFallback = getDomain(url);
-                    const seedLink: DueLink = {
-                      url,
-                      label: siteFallback,
-                      title: siteFallback,
-                      siteName: siteFallback,
-                    };
-                    void (async () => {
-                      const stepId = await onAddStep(siteFallback, { links: [seedLink] });
-                      try {
-                        const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
-                        if (error) throw error;
-                        const previewTitle = typeof data?.title === 'string' && data.title.trim()
-                          ? data.title.trim()
-                          : siteFallback;
-                        const upgraded: DueLink = {
-                          url,
-                          label: previewTitle,
-                          title: typeof data?.title === 'string' ? data.title : previewTitle,
-                          description: typeof data?.description === 'string' ? data.description : undefined,
-                          image: typeof data?.image === 'string' ? data.image : undefined,
-                          siteName: typeof data?.siteName === 'string' ? data.siteName : siteFallback,
-                        };
-                        if (stepId) onUpdateStepLink(stepId, upgraded, previewTitle);
-                      } catch (err) {
-                        console.error('Plan step link preview failed:', err);
-                      }
-                    })();
-                    return;
+                  } else if (e.key === 'Escape') {
+                    setNewStepTitle('');
+                    setShowAddStepInput(false);
                   }
-                  void onAddStep(typed);
-                  setNewStepTitle('');
-                } else if (e.key === 'Escape') {
-                  setNewStepTitle('');
+                }}
+                onPaste={async e => {
+                  const pasted = e.clipboardData.getData('text/plain').trim();
+                  if (!pasted || !isUrlLike(pasted)) return;
+                  e.preventDefault();
+                  const url = normalizeUrl(pasted);
+                  if (!url) return;
                   setShowAddStepInput(false);
-                }
-              }}
-              onPaste={async e => {
-                const pasted = e.clipboardData.getData('text/plain').trim();
-                if (!pasted || !isUrlLike(pasted)) return;
-                e.preventDefault();
-                const url = normalizeUrl(pasted);
-                if (!url) return;
-                setShowAddStepInput(false);
-                setNewStepTitle('');
-                const siteFallback = getDomain(url);
-                const seedLink: DueLink = {
-                  url,
-                  label: siteFallback,
-                  title: siteFallback,
-                  siteName: siteFallback,
-                };
-                const stepId = await onAddStep(siteFallback, { links: [seedLink] });
-                try {
-                  const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
-                  if (error) throw error;
-                  const previewTitle = typeof data?.title === 'string' && data.title.trim()
-                    ? data.title.trim()
-                    : siteFallback;
-                  const upgraded: DueLink = {
-                    url,
-                    label: previewTitle,
-                    title: typeof data?.title === 'string' ? data.title : previewTitle,
-                    description: typeof data?.description === 'string' ? data.description : undefined,
-                    image: typeof data?.image === 'string' ? data.image : undefined,
-                    siteName: typeof data?.siteName === 'string' ? data.siteName : siteFallback,
-                  };
-                  if (stepId) onUpdateStepLink(stepId, upgraded, previewTitle);
-                } catch (err) {
-                  console.error('Plan step paste link preview failed:', err);
-                }
-              }}
-              onBlur={() => {
-                if (newStepTitle.trim()) {
-                  void onAddStep(newStepTitle);
                   setNewStepTitle('');
-                }
-                if (stepCount > 0) setShowAddStepInput(false);
-              }}
-              placeholder={lang === 'zh' ? '添加步骤或粘贴链接…' : 'Add step or paste a link…'}
-              className="flex-1 min-w-0 bg-transparent font-serif text-subhead placeholder:text-muted-foreground/40 focus:outline-none"
-              autoFocus={showAddStepInput}
-            />
-          </div>
-        ) : (
+                  const siteFallback = getDomain(url);
+                  const seedLink: DueLink = {
+                    url,
+                    label: siteFallback,
+                    title: siteFallback,
+                    siteName: siteFallback,
+                  };
+                  const stepId = await onAddStep(siteFallback, { links: [seedLink] });
+                  try {
+                    const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
+                    if (error) throw error;
+                    const previewTitle = typeof data?.title === 'string' && data.title.trim()
+                      ? data.title.trim()
+                      : siteFallback;
+                    const upgraded: DueLink = {
+                      url,
+                      label: previewTitle,
+                      title: typeof data?.title === 'string' ? data.title : previewTitle,
+                      description: typeof data?.description === 'string' ? data.description : undefined,
+                      image: typeof data?.image === 'string' ? data.image : undefined,
+                      siteName: typeof data?.siteName === 'string' ? data.siteName : siteFallback,
+                    };
+                    if (stepId) onUpdateStepLink(stepId, upgraded, previewTitle);
+                  } catch (err) {
+                    console.error('Plan step paste link preview failed:', err);
+                  }
+                }}
+                onBlur={() => {
+                  if (newStepTitle.trim()) {
+                    void onAddStep(newStepTitle);
+                    setNewStepTitle('');
+                  }
+                  if (stepCount > 0) setShowAddStepInput(false);
+                }}
+                placeholder={lang === 'zh' ? '添加步骤或粘贴链接…' : 'Add step or paste a link…'}
+                className="flex-1 min-w-0 bg-transparent font-serif text-subhead md:text-body placeholder:text-muted-foreground/40 focus:outline-none"
+                autoFocus={showAddStepInput}
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowAddStepInput(true)}
+              className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0 text-subhead text-muted-foreground/60 transition-colors hover:text-foreground/70 self-start"
+            >
+              <Plus size={15} strokeWidth={1.75} className="text-muted-foreground/50" />
+              <span>{lang === 'zh' ? '添加步骤' : 'Add step'}</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setShowAddStepInput(true)}
-            className="flex items-center gap-2.5 py-1.5 text-footnote text-muted-foreground/55 transition-colors hover:text-foreground/70 self-start"
+            onClick={onDelete}
+            className="mr-[-6px] flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 transition-colors hover:text-destructive md:hidden"
+            title={lang === 'zh' ? '删除任务' : 'Delete task'}
+            aria-label={lang === 'zh' ? '删除任务' : 'Delete task'}
           >
-            <Plus size={14} strokeWidth={1.75} className="text-muted-foreground/40" />
-            <span>{lang === 'zh' ? '添加步骤' : 'Add step'}</span>
+            <Trash2 size={14} />
           </button>
-        )}
+        </div>
       </div>
     )}
     </div>
@@ -2466,6 +2497,19 @@ export function PlanView({
     setDragTodoId(null);
   };
 
+  // A finger cannot start the rows' HTML5 drag, so touch lifts a row after a hold
+  // (useTouchTaskDrag) and lands here; same ordering rules as the drops above.
+  useTouchTaskDrag(showListPane, (todoId, target) => {
+    if (!mainListTodos.some(todo => todo.id === todoId)) return;
+    const open = mainListTodos.filter(todo => !todo.is_completed);
+    if (target.segment) {
+      const inSegment = open.filter(todo => todo.time_segment === target.segment).length;
+      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index ?? inSegment, target.segment as Todo['time_segment']));
+    } else {
+      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index ?? open.length));
+    }
+  });
+
   const handleFlatDrop = (dropIndex: number) => (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -3011,12 +3055,14 @@ export function PlanView({
               {listMode === 'flat' ? (
                 <div
                   className="space-y-0.5"
+                  data-drop-flat
                   onDragOver={handleDragOver}
                   onDrop={handleFlatDrop(mainListTodos.filter(todo => !todo.is_completed).length)}
                 >
                   {[...mainListTodos].filter(t => !t.is_completed || lingers(t)).sort(compareTodoListOrder).map((todo, todoIdx) => (
                     <div
                       key={todo.id}
+                      data-drop-index={todoIdx}
                       onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); }}
                       onDrop={handleFlatDrop(todoIdx)}
                     >
@@ -3077,7 +3123,7 @@ export function PlanView({
               ) : (
                 <div className="space-y-8">
                 {grouped.map((seg) => (
-                  <div key={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
+                  <div key={seg.id} data-drop-segment={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
                     <div className="mb-1 flex items-center justify-between px-0.5 py-1.5">
                       <button
@@ -3150,6 +3196,7 @@ export function PlanView({
                         <div className="space-y-0.5">
                         {seg.todos.map((todo, todoIdx) => (
                           <div key={todo.id}
+                            data-drop-index={todoIdx}
                             onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
                             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleDrop(seg.id, todoIdx)(e); }}>
                             <TodoItem
@@ -3341,6 +3388,7 @@ export function PlanView({
                 )}
               <Composer
                 fade
+                slim
                 value={newTitle}
                 onChange={(v) => { setNewTitle(v); setSuggestionsDismissed(false); }}
                 onSubmit={() => { if (!isAddingQuick) handleAdd(); }}

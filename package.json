@@ -27,7 +27,8 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:security": "deno test --config supabase/functions/deno.json --no-check --allow-env --allow-net supabase/functions/_shared/auth.test.ts supabase/functions/widget-api/logic.test.ts supabase/functions/eol-mcp/logic.test.ts supabase/functions/eol-mcp/tools.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --project=chromium",
+    "test:e2e:phone": "playwright test --project=phone-375 --project=phone-390 --project=phone-430 --project=phone-375-dark"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -105,6 +106,7 @@
     "eslint": "^9.32.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
+    "fast-check": "^4.11.0",
     "globals": "^15.15.0",
     "jsdom": "^20.0.3",
     "postcss": "^8.5.6",

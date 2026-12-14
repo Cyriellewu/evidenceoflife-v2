@@ -28,3 +28,14 @@ export async function pickTodayPane(page: Page, name: TodayPaneLabel) {
 export async function switchToRecap(page: Page) {
   await pickTodayPane(page, 'Recap');
 }
+
+/** Open the left drawer (the menu button is hidden on phones; keyboard focus still reaches it) and pick a destination. */
+export async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Upcoming') {
+  const btn = page.getByRole('button', { name: 'Open menu' });
+  await btn.focus();
+  await page.keyboard.press('Enter');
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}

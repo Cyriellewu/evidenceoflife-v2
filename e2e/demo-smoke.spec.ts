@@ -74,6 +74,7 @@ test.describe('synthetic demo', () => {
       const rect = element.getBoundingClientRect();
       return {
         height: rect.height,
+        width: rect.width,
         left: rect.left,
         right: rect.right,
         viewportWidth: window.innerWidth,
@@ -84,23 +85,18 @@ test.describe('synthetic demo', () => {
 
     expect(layout.whiteSpace).toBe('normal');
     expect(layout.height).toBeGreaterThan(20);
-    expect(layout.left).toBeLessThan(85);
+    // A photo card sets the caption beside the print, so the title starts right of it but keeps a readable column.
+    expect(layout.left).toBeLessThan(260);
+    expect(layout.width).toBeGreaterThan(100);
     expect(layout.right).toBeLessThanOrEqual(layout.viewportWidth);
     expect(layout.pageWidth).toBe(layout.viewportWidth);
 
-    // The timeline axis is the hand-drawn wavy line; its box is centred on the axis.
-    const axisX = await page.getByTestId('recap-stream').getByTestId('doodle-wavy-line').first().evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      return rect.left + rect.width / 2;
-    });
-    expect(axisX).toBeLessThan(65);
-    const dotCenters = await page.getByTestId('recap-stream-dot').evaluateAll((dots) =>
-      dots.slice(0, 3).map((dot) => {
-        const rect = dot.getBoundingClientRect();
-        return rect.left + rect.width / 2;
-      }),
-    );
-    for (const center of dotCenters) expect(Math.abs(center - axisX)).toBeLessThan(1);
+    // The page margin is a sparse hour ruler (no spine); every card writes its own time and carries a doodle node.
+    await expect(page.getByTestId('recap-ruler').first()).toBeVisible();
+    await expect(page.getByTestId('doodle-wavy-line')).toHaveCount(0);
+    const dotCount = await page.getByTestId('recap-stream-dot').count();
+    expect(dotCount).toBeGreaterThan(0);
+    const axisX = 65;
 
     await expect(page.getByTestId('recap-phase').first()).toHaveText('Morning');
     // The phase header carries a hand-drawn phase doodle, not a dot or a star/sun glyph.
