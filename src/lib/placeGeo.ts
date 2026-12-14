@@ -368,9 +368,10 @@ export function fallbackClusterName(
   const gazetteerName = gazetteerCityName(center.lat, center.lng);
   if (gazetteerName) return gazetteerName;
   // Nothing within 50 km (rural or coastal cluster): the nearest gazetteer
-  // city still beats a placeholder row.
+  // city still beats a placeholder row, but say "near" so a lake 60 km out
+  // is not labelled as if it were in that city (two "Reno" cards).
   const nearestName = gazetteerCityName(center.lat, center.lng, GAZETTEER_NEAREST_KM);
-  if (nearestName) return nearestName;
+  if (nearestName) return lang === 'zh' ? `${nearestName}附近` : `Near ${nearestName}`;
   // Gazetteer unavailable or open ocean: coordinates, never "Unnamed city".
   return formatCoordinates(center.lat, center.lng);
 }

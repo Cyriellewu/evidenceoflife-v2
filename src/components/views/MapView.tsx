@@ -1583,10 +1583,13 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
             )}
             <div className="flex-1 min-w-0">
               <p className={cn('font-medium text-footnote truncate leading-tight', displayPlaceName(place.name, lang).unnamed && 'italic text-muted-foreground/60')}>{displayPlaceName(place.name, lang).text}</p>
-              <p className="text-caption text-muted-foreground/60 mt-0.5">
-                {place.lastVisit ? `${formatLastVisited(place.lastVisit, lang)} · ` : ''}
-                {place.visits} {place.visits === 1 ? t('map.visit') : t('map.visits')}
-                {place.photos.length > 0 && ` · ${place.photos.length} ${place.photos.length === 1 ? t('map.photo') : t('map.photos')}`}
+              <p data-testid="place-card-meta" className="mt-0.5 flex min-w-0 items-baseline whitespace-nowrap text-caption text-muted-foreground/60">
+                {place.lastVisit && <span className="min-w-0 truncate">{formatLastVisited(place.lastVisit, lang)}</span>}
+                <span className="shrink-0">
+                  {place.lastVisit ? '\u00a0· ' : ''}
+                  {place.visits} {place.visits === 1 ? t('map.visit') : t('map.visits')}
+                  {place.photos.length > 0 && ` · ${place.photos.length} ${place.photos.length === 1 ? t('map.photo') : t('map.photos')}`}
+                </span>
               </p>
             </div>
             <span className="text-lg font-semibold tabular-nums" style={{ color }}>{place.visits}</span>

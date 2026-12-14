@@ -49,9 +49,23 @@ function normalizeText(value: string): string {
     .trim();
 }
 
+// Latin keywords must start a word, so "form" does not fire inside "platform",
+// "information" or "transform". Suffixes still match ("studying", "registered").
+// CJK keywords have no word breaks and keep plain substring matching.
+function matchesKeyword(text: string, pattern: string): boolean {
+  if (!/^[a-z0-9]/.test(pattern)) return text.includes(pattern);
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(pattern, from);
+    if (at < 0) return false;
+    if (at === 0 || !/[a-z0-9]/.test(text[at - 1])) return true;
+    from = at + 1;
+  }
+}
+
 function scoreMatches(text: string, patterns: Array<string | RegExp>): number {
   return patterns.reduce((score, pattern) => {
-    if (typeof pattern === 'string') return score + (text.includes(pattern) ? 1 : 0);
+    if (typeof pattern === 'string') return score + (matchesKeyword(text, pattern) ? 1 : 0);
     return score + (pattern.test(text) ? 1 : 0);
   }, 0);
 }

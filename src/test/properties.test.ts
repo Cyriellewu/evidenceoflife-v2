@@ -48,9 +48,7 @@ describe('inferWorkType', () => {
     );
   });
 
-  // KNOWN BUG (workType.ts): "interview" / "面试" are not deep-work keywords, so interview prep
-  // lands in shallow, or in admin when the title contains "platform". `it.fails` keeps the
-  // assertion live: it goes red the day the bug is fixed, which is the cue to change it to `it`.
+  // Interview prep is deep work, including titles that mention "platform".
   for (const title of [
     'Interview prep for the platform team',
     'Mock interview practice',
@@ -58,14 +56,13 @@ describe('inferWorkType', () => {
     '面试复盘',
     'Integration round interview with the platform team',
   ]) {
-    it.fails(`KNOWN BUG: interview title "${title}" should be deep work`, () => {
+    it(`interview title "${title}" should be deep work`, () => {
       expect(inferWorkType({ title })).toBe('deep');
     });
   }
 
-  // KNOWN BUG (workType.ts): keywords are matched with String.includes, so "form" fires inside
-  // "platform" / "information" / "transform" and files real work under admin.
-  it.fails('KNOWN BUG: a keyword inside a longer word ("platform" is not "form") must not match', () => {
+  // Latin keywords match at a word start, so "form" never fires inside a longer word.
+  it('a keyword inside a longer word ("platform" is not "form") must not match', () => {
     for (const title of ['Study the platform architecture', 'Review the information architecture', 'Transform the dataset']) {
       expect(inferWorkType({ title }), title).not.toBe('admin');
     }

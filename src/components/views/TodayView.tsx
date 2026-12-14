@@ -2331,7 +2331,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           data-inline-return={`${moment.id}:title`}
                                           aria-label={subtitle ? `${t('recap.editTitle')}: ${subtitle}` : t('recap.addTitle')}
                                           className={cn(
-                                            "line-clamp-4 min-w-0 flex-1 break-words whitespace-normal cursor-text font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
+                                            "min-w-0 flex-1 break-words whitespace-normal cursor-text font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
                                             subtitle ? "text-foreground hover:text-primary/80" : "text-muted-foreground/60 hover:text-foreground",
                                           )}
                                           onClick={() => setInlineEdit({ id: moment.id, field: 'title' })}

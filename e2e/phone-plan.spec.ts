@@ -47,7 +47,6 @@ test.describe('Plan Tasks pane @phone', () => {
   });
 
   test('row meta chips fit in 2 lines and the row stays under 112px', async ({ page }) => {
-    knownBug('Row meta wraps to 3-4 lines and rows reach 130-156px: steps bar, status, tag and progress chips sit in nested flex-wrap containers (PlanView TodoItem meta row).');
     await checkAll(
       ALL_TITLES.flatMap((title): Array<[string, () => Promise<void>]> => [
         [`meta of "${title.slice(0, 24)}"`, async () => {
@@ -76,7 +75,6 @@ test.describe('Plan Tasks pane @phone', () => {
   });
 
   test('a running step shows its live clock on the collapsed parent', async ({ page }) => {
-    knownBug('A step timer that is running is invisible on its collapsed parent row: the row says only "Ongoing" with no clock.');
     const row = taskRow(page, STRESS.longEn);
     await row.scrollIntoViewIfNeeded();
     await expect(row.getByText(/\b\d{1,2}:\d{2}\b/).first()).toBeVisible();
@@ -193,9 +191,13 @@ test.describe('Plan Recap pane @phone', () => {
     await chip.scrollIntoViewIfNeeded();
     await expectMaxLines(chip, 1);
     await expectNotClipped(chip, { allowEllipsis: true });
-    // All 14 stress photos are rendered, each a real tap-able size.
-    const thumbs = page.getByTestId('photo-thumb');
-    expect(await thumbs.count()).toBeGreaterThanOrEqual(14);
+    // The 14 stress photos fold into a collage: three prints plus a "+11" badge.
+    const collage = page.getByTestId('recap-collage').filter({ has: page.getByTestId('recap-collage-more') }).first();
+    await collage.scrollIntoViewIfNeeded();
+    const shown = await collage.getByTestId('photo-thumb').count();
+    const more = Number((await collage.getByTestId('recap-collage-more').innerText()).replace(/\D/g, ''));
+    expect(shown + more).toBe(14);
+    await expectNotClipped(collage);
     await shot(page, info, 'recap');
     await expectNoHorizontalOverflow(page);
   });

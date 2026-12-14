@@ -8,7 +8,8 @@ import { openStress, shot, STRESS, taskRow, taskTitle } from './support/stress';
 const segmentHeader = (page: Page, label: string) =>
   page.locator('button').filter({ hasText: new RegExp(`^${label}\\s*\\d*$`) }).first();
 
-async function touchDrag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, holdMs = 700) {
+// 450ms: past the 300ms drag hold, short of the 700ms still-hold that toggles daily repeat.
+async function touchDrag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, holdMs = 450) {
   const cdp = await page.context().newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
@@ -58,10 +59,7 @@ test.describe('Plan Tasks touch drag @phone', () => {
   });
 
   test('long-press drag moves a task from Morning to Afternoon', async ({ page }, info) => {
-    // Fails on main: task rows use HTML5 `draggable`, which a finger on iOS never starts.
-    // The fix is on branch claude/phone-segment-drag; drop this line when it merges.
-    test.fail(true, 'Touch drag of a task between Plan segments does not work on main (HTML5 draggable only); fix is in flight on claude/phone-segment-drag.');
-
+    // Failed before useTouchTaskDrag: task rows used HTML5 `draggable`, which a finger never starts.
     const { row, afternoon, sectionOf } = await setup(page);
     const rowBox = (await row.boundingBox())!;
     const title = (await taskTitle(page, STRESS.stepsTask).boundingBox())!;
