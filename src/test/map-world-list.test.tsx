@@ -37,7 +37,13 @@ describe('Visited cities list', () => {
     expect(labels.some((l) => /North America/.test(l))).toBe(true);
     expect(labels.some((l) => /^(United States|China|Hungary)/.test(l))).toBe(false);
     const beijing = screen.getByRole('button', { name: /^Beijing / });
-    expect(within(beijing).getByText(/China · 1 place/)).toBeTruthy();
+    const meta = within(beijing).getByTestId('city-card-meta');
+    expect(meta.textContent).toBe('China · 1 place');
+    // The meta line never wraps: the count sits in a non-shrinking span and the
+    // country is the part that truncates on a narrow phone.
+    expect(meta.className).toContain('whitespace-nowrap');
+    expect(within(meta).getByText('China').className).toContain('truncate');
+    expect(within(meta).getByText(/· 1 place/).className).toContain('shrink-0');
   });
 
   it('shows the header as "N cities · M countries" and separates city groups', async () => {

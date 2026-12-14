@@ -1909,9 +1909,13 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                         />
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-footnote">{city.cityName}</p>
-                        <p className="text-caption text-muted-foreground/60 mt-0.5">
-                          {countryName ? `${countryName} · ` : ''}{city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
+                        <p className="truncate font-semibold text-footnote">{city.cityName}</p>
+                        {/* One line always: the country truncates, the count never wraps. */}
+                        <p data-testid="city-card-meta" className="mt-0.5 flex min-w-0 items-baseline whitespace-nowrap text-caption text-muted-foreground/60">
+                          {countryName && <span className="min-w-0 truncate">{countryName}</span>}
+                          <span className="shrink-0">
+                            {countryName ? ' · ' : ''}{city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
+                          </span>
                         </p>
                         {/* Category mix — small coloured dots, one per place kind */}
                         <div className="flex items-center gap-1 mt-1.5">
