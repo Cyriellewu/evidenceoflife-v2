@@ -14,7 +14,7 @@ async function openDemo(page: Page) {
 
 async function startTimerOnLastTask(page: Page) {
   await pickTodayPane(page, 'Tasks');
-  await page.locator('button.h-\\[34px\\].w-\\[34px\\].rounded-full.border').last().click();
+  await page.getByTestId('task-timer-button').last().click();
   await expect(page.getByTestId('focus-ring')).toBeVisible();
 }
 
@@ -89,7 +89,7 @@ test.describe('overlay stays on screen (360x740)', () => {
       await composer.fill(title);
       await composer.press('Enter');
       await expect(page.getByText(title).first()).toBeVisible();
-      await page.locator('button.h-\\[34px\\].w-\\[34px\\].rounded-full.border').last().click();
+      await page.getByTestId('task-timer-button').last().click();
       await expect(page.getByTestId('focus-ring')).toBeVisible();
 
       const heading = page.getByRole('heading', { level: 2 }).filter({ hasText: title.slice(0, 8) });
