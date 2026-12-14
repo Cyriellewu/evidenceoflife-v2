@@ -31,7 +31,8 @@ Also run when touching the relevant area:
 
 ```sh
 npm run lint
-npm run test:e2e          # demo route / Playwright config
+npm run test:e2e          # demo route / Playwright config (desktop chromium project)
+npm run test:e2e:phone    # phone layout matrix (375/390/430 + dark) on /demo-app?fixture=stress; E2E_PREVIEW=1 serves the build
 npm run test:security     # Deno edge auth (if Deno available)
 npm run build
 ```

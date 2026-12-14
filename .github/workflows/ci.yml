@@ -77,3 +77,33 @@ jobs:
 
       - name: Demo smoke tests
         run: npm run test:e2e
+
+  # Phone matrix: layout-invariant specs tagged @phone at 375 / 390 / 430 (+ 375
+  # dark) on the synthetic `?fixture=stress` demo data. Its own job so the desktop
+  # e2e job above is untouched; runs against the production build (E2E_PREVIEW)
+  # because a cold dev-server page load is ~5x slower. Known layout bugs are
+  # test.fixme'd in the specs (run them with RUN_KNOWN_BUGS=1).
+  e2e-phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        timeout-minutes: 6
+        run: |
+          timeout 300 npx playwright install --with-deps chromium \
+            || { echo "::warning::apt deps unavailable; installing Chromium only"; npx playwright install chromium; }
+
+      - name: Phone layout matrix
+        run: npm run test:e2e:phone
+        env:
+          E2E_PREVIEW: "1"
