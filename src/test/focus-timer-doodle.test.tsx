@@ -81,11 +81,14 @@ describe('growth graphic is a doodle, not an emoji', () => {
     expect(document.body.textContent).not.toMatch(/[🌱🌿🌳🌲]/u);
   });
 
-  it('keeps the stage · session · task line on one row inside the ring', () => {
+  it('keeps stage · % on one row inside the ring and task progress below it', () => {
     renderOverlay(todo({ timer_started_at: minutesAgo(15), progress: 65 } as Partial<Todo>));
-    const row = screen.getByTitle('Task progress').parentElement!;
-    expect(row.className).toContain('whitespace-nowrap');
-    expect(row).toHaveTextContent(/task 65%/);
+    const caption = screen.getByTestId('focus-ring-caption');
+    expect(caption.className).toContain('whitespace-nowrap');
+    expect(caption).toHaveTextContent(/Tree\s*·\s*60%/);
+    const taskRow = screen.getByTitle('Task progress').parentElement!;
+    expect(screen.getByTestId('focus-ring').contains(taskRow)).toBe(false);
+    expect(taskRow).toHaveTextContent(/task 65%/);
   });
 
   it('has a distinct drawing per stage and clamps out-of-range stages', () => {
@@ -186,5 +189,52 @@ describe('collectRunningTodos (what the shell chip is built from)', () => {
     const today = [todo({ id: 'a' })];
     const prev = [todo({ id: 'a' }), todo({ id: 'night', timer_started_at: minutesAgo(600) })];
     expect(collectRunningTodos(today, prev, now).map(t => t.id)).toEqual(['a', 'night']);
+  });
+});
+
+describe('phone focus overlay layout', () => {
+  it('has no "tap outside" hint, no status line and no decorative background circle', () => {
+    const { container } = renderOverlay(todo());
+    expect(screen.queryByText(/Tap outside to minimize/i)).toBeNull();
+    expect(screen.queryByText(/轻触空白处/)).toBeNull();
+    expect(screen.queryByText(/^(Focusing|Continuing)/i)).toBeNull();
+    expect(container.querySelector('.opacity-35')).toBeNull();
+    expect(container.querySelector('.top-\\[54\\%\\]')).toBeNull();
+  });
+
+  it('the corner minimize button calls onMinimize', () => {
+    const onMinimize = vi.fn();
+    render(
+      <LanguageProvider>
+        <FocusTimerOverlay todo={todo()} onMinimize={onMinimize} onComplete={() => {}} onSaveAndContinue={() => {}} onCancel={() => {}} />
+      </LanguageProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize' }));
+    expect(onMinimize).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancel is an icon-only button with an aria-label', () => {
+    renderOverlay(todo());
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel.textContent).toBe('');
+    expect(cancel.className).toContain('rounded-full');
+  });
+
+  it('the ring is 208px on phone and 224px from sm up, with tree, clock and caption inside', () => {
+    renderOverlay(todo());
+    const ring = screen.getByTestId('focus-ring');
+    expect(ring.className).toContain('h-[208px]');
+    expect(ring.className).toContain('w-[208px]');
+    expect(ring.className).toContain('sm:h-[224px]');
+    expect(ring.contains(screen.getByTestId('doodle-tree'))).toBe(true);
+    expect(ring.contains(screen.getByTestId('focus-ring-caption'))).toBe(true);
+    expect(ring.textContent).toMatch(/\d\d:\d\d:\d\d/);
+  });
+
+  it('the tag chip sits in the top corner row with the minimize button', () => {
+    renderOverlay(todo({ tags: ['work'] } as Partial<Todo>));
+    const chip = screen.getByText('work');
+    const minimize = screen.getByRole('button', { name: 'Minimize' });
+    expect(chip.closest('div')).toBe(minimize.closest('div'));
   });
 });
