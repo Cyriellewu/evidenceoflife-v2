@@ -118,6 +118,17 @@ describe('globe framing and clustering', () => {
     const wide = globeFraming([{ lat: 40.7, lng: -74 }, { lat: 35.7, lng: 139.7 }], vp);
     expect(wide.zoom).toBeLessThanOrEqual(1.4);
   });
+  it('lets the zoomed-out sphere fill most of the frame', () => {
+    const wide = globeFraming([{ lat: 40.7, lng: -74 }, { lat: 35.7, lng: 139.7 }], vp);
+    // Sphere diameter in px = 512 * 2^zoom / pi; compare with the short side.
+    const diameter = (512 * 2 ** wide.zoom) / Math.PI;
+    expect(diameter / Math.min(vp.width, vp.height)).toBeGreaterThanOrEqual(0.85);
+    expect(diameter).toBeLessThanOrEqual(Math.min(vp.width, vp.height));
+  });
+  it('never crops the sphere, even for a single city', () => {
+    const one = globeFraming([{ lat: 40.7, lng: -74 }], vp);
+    expect((512 * 2 ** one.zoom) / Math.PI).toBeLessThanOrEqual(Math.min(vp.width, vp.height));
+  });
   it('frames one region closer but still shows the curve', () => {
     const one = globeFraming([{ lat: 40.7, lng: -74 }], vp);
     expect(one.zoom).toBeLessThanOrEqual(2.2);

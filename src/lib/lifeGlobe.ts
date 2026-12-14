@@ -79,6 +79,9 @@ export interface GlobeFraming { center: [number, number]; zoom: number; spanDeg:
  * the Earth stops reading as a sphere. Wide spreads (continents apart) stay
  * zoomed out; a single city still shows the planet's curve around it.
  */
+/** Share of the frame's short side the whole sphere fills when zoomed out. */
+export const GLOBE_SPHERE_FILL = 0.88;
+
 export function globeFraming(points: Array<{ lat: number; lng: number }>, viewport: { width: number; height: number }): GlobeFraming {
   const valid = points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
   if (valid.length === 0) return { center: [0, 20], zoom: 0.9, spanDeg: 360 };
@@ -91,10 +94,10 @@ export function globeFraming(points: Array<{ lat: number; lng: number }>, viewpo
   const centerLat = (south + north) / 2;
   const spanDeg = Math.max(north - south, (east - west) * Math.max(Math.cos((centerLat * Math.PI) / 180), 0.3));
   const minDim = Math.max(Math.min(viewport.width, viewport.height), 200);
-  const fit = spanDeg < 0.5 ? 10 : Math.log2(((minDim * 0.7) / 512) * (360 / spanDeg));
   // Zoom at which the whole sphere just fits the frame (diameter = 512 * 2^z / pi).
-  const sphereFit = Math.log2((Math.PI * minDim * 0.74) / 512);
-  const ceiling = spanDeg > 45 ? sphereFit : sphereFit + 0.45;
-  const zoom = Math.min(Math.max(fit, 0.5), ceiling);
+  const sphereFit = Math.log2((Math.PI * minDim * GLOBE_SPHERE_FILL) / 512);
+  // The globe floats without a card, so it is never cropped by its frame:
+  // it shows the whole sphere, as big as the frame allows.
+  const zoom = sphereFit;
   return { center: [centerLng, centerLat], zoom, spanDeg };
 }

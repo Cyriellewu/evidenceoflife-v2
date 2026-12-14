@@ -37,7 +37,13 @@ describe('Visited cities list', () => {
     expect(labels.some((l) => /North America/.test(l))).toBe(true);
     expect(labels.some((l) => /^(United States|China|Hungary)/.test(l))).toBe(false);
     const beijing = screen.getByRole('button', { name: /^Beijing / });
-    expect(within(beijing).getByText(/China · 1 place/)).toBeTruthy();
+    const meta = within(beijing).getByTestId('city-card-meta');
+    expect(meta.textContent).toBe('China · 1 place');
+    // The meta line never wraps: the count sits in a non-shrinking span and the
+    // country is the part that truncates on a narrow phone.
+    expect(meta.className).toContain('whitespace-nowrap');
+    expect(within(meta).getByText('China').className).toContain('truncate');
+    expect(within(meta).getByText(/· 1 place/).className).toContain('shrink-0');
   });
 
   it('shows the header as "N cities · M countries" and separates city groups', async () => {
@@ -87,5 +93,31 @@ describe('Place sort control', () => {
     fireEvent.click(within(group).getByRole('tab', { name: 'Recent' }));
     expect(within(group).getByRole('tab', { name: 'Recent' }).getAttribute('aria-selected')).toBe('true');
     expect(within(group).getByRole('tab', { name: 'Most visited' }).getAttribute('aria-selected')).toBe('false');
+  });
+});
+
+describe('Nearby towns on the map', () => {
+  it('names two clusters ~60 km apart from their saved place names, not both after the bigger city', async () => {
+    const unknown = (id: string, placeName: string, lat: number, lng: number): CityWithPlaces => ({
+      id, name: 'Unknown', country: null as unknown as string, lat, lng, totalVisits: 1,
+      places: [{ id: `${id}-p`, city_id: id, cityName: 'Unknown', name: placeName, category: 'other', lat, lng,
+        visits: [{ id: `${id}-v`, place_id: `${id}-p`, moment_id: null, date: '2026-11-01', note: null, photos: [] }] }],
+    });
+    render(<MapView moments={[]} placesData={{ cities: [
+      unknown('reno', '999 Pho, Reno', 39.5016, -119.7903),
+      unknown('tahoe', 'Lake Tahoe Vacation Resort, South Lake Tahoe', 38.9499, -119.9577),
+    ], loading: false }} />);
+    expect(await screen.findByRole('button', { name: /^Reno / })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^South Lake Tahoe / })).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /^Reno / })).toHaveLength(1);
+  });
+});
+
+describe('World map frame', () => {
+  it('lets the globe float on the page with no card border or shadow', async () => {
+    render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
+    const frame = await screen.findByTestId('map-frame');
+    expect(frame.getAttribute('style') ?? '').not.toMatch(/border/);
+    expect(frame.className).not.toMatch(/shadow|rounded/);
   });
 });

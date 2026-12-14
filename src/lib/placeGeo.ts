@@ -316,6 +316,35 @@ export function gazetteerCityName(lat: number, lng: number, maxKm: number = GAZE
   return nearest;
 }
 
+/**
+ * Saved place names usually end with their town ("999 Pho, Reno",
+ * "Lake Tahoe Vacation Resort, South Lake Tahoe"). When most of a cluster's
+ * places agree on that suffix it names the cluster better than the nearest
+ * big gazetteer city, which labelled South Lake Tahoe as a second "Reno".
+ */
+export function cityFromPlaceNames(places: Array<{ name: string }>): string {
+  const votes = new Map<string, { label: string; count: number }>();
+  let suffixed = 0;
+  for (const p of places) {
+    const parts = (p.name ?? '').split(/[,，]/).map((x) => x.trim());
+    if (parts.length < 2) continue;
+    // Walk back past a trailing country ("…, Seattle, USA") or state/ZIP
+    // ("…, Fremont, CA 94538"); the first segment is the place itself.
+    let i = parts.length - 1;
+    while (i > 1 && (countryCodeFromName(parts[i]) || /^[A-Z]{2}(\s+\d{5})?$/.test(parts[i]) || /\d/.test(parts[i]))) i -= 1;
+    const label = parts[i];
+    if (label.length < 2 || label.length > 40 || /\d/.test(label) || GENERIC_NAME.test(label) || countryCodeFromName(label)) continue;
+    suffixed += 1;
+    const key = label.toLowerCase();
+    const entry = votes.get(key) ?? { label, count: 0 };
+    entry.count += 1;
+    votes.set(key, entry);
+  }
+  let best: { label: string; count: number } | undefined;
+  votes.forEach((v) => { if (!best || v.count > best.count) best = v; });
+  return best && best.count * 2 > suffixed ? best.label : '';
+}
+
 export function fallbackClusterName(
   _places: Array<{ name: string; lat: number; lng: number }>,
   center: { lat: number; lng: number },
