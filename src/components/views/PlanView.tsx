@@ -7,7 +7,7 @@ import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
-import { Plus, Trash2, Timer, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, ListTodo, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
+import { Plus, Trash2, Timer, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
 import { hapticTap, playDoneTick } from '@/lib/feedback';
@@ -42,6 +42,7 @@ import { useTaskHistory, useTaskSuggestions } from '@/hooks/useTaskHistory';
 import { useReminders } from '@/hooks/useReminders';
 import { PlanTimelineView } from '@/components/views/PlanTimelineView';
 import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
+import { CategoryDoodle } from '@/components/doodles/CategoryDoodle';
 import { PlanDrift } from '@/components/today/PlanDrift';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { Moment } from '@/types';
@@ -813,7 +814,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   className="inline-flex max-w-[88px] min-w-0 items-center gap-1 rounded-full px-1.5 py-[2px] text-footnote font-medium dark:saturate-[0.78] dark:opacity-90"
                   style={{ backgroundColor: hexWithAlpha(tagPillStyle.bg, '20'), color: tagPillStyle.color }}
                 >
-                  <ListTodo size={11} strokeWidth={2} />
+                  <CategoryDoodle category={inferredTag} size={11} decorative />
                   <span className="truncate">{tagLabel}</span>
                 </span>
               )}
