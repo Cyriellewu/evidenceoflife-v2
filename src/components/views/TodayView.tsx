@@ -3,7 +3,7 @@ import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DayRouteCard } from '@/components/views/DayRouteSheet';
 import { useAuth } from '@/hooks/useAuth';
 import { trackEvent } from '@/lib/analytics';
-import { useMemo, useState, useRef, useCallback, useEffect, ChangeEvent } from 'react';
+import { Fragment, useMemo, useState, useRef, useCallback, useEffect, ChangeEvent } from 'react';
 import { autoClassifyTag } from '@/lib/autoTag';
 import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -70,6 +70,8 @@ import {
   isStandaloneUrl,
   buildLocalLifeReplay,
   isDuplicateFocusSession,
+  groupConsecutiveSameTitle,
+  summarizeRecapSegments,
   buildRecapClosing,
   buildYesterdayNudge,
 } from './today/todayHelpers';
@@ -78,6 +80,7 @@ import {
   ImportedEventTimeEditor,
   LifeReplay,
   RecapDoneMark,
+  MergedRecapSummary,
 } from './today/TodayRecapParts';
 import { OnThisDayCard } from './today/OnThisDayCard';
 import { TodayModeToggle } from '@/components/TodayModeToggle';
@@ -328,6 +331,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const [editingImportedEventId, setEditingImportedEventId] = useState<string | null>(null);
   const [editingImportedEventTitle, setEditingImportedEventTitle] = useState('');
   const [expandedStreamIds, setExpandedStreamIds] = useState<Set<string>>(new Set());
+  // Merged same-name rows start collapsed; the key is the first segment's id.
+  const [expandedMergeIds, setExpandedMergeIds] = useState<Set<string>>(new Set());
+  const toggleMergeExpand = (id: string) => setExpandedMergeIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleStreamExpand = (id: string) => setExpandedStreamIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [editText, setEditText] = useState('');
   // The editor is one text box like the composer: first line = title, the rest = note.
@@ -1658,7 +1664,23 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               type Thread = { tag: string; color: string; icon?: string; items: TaggedItem[]; startTime: Date; endTime: Date; threadName?: string };
               const threads: Thread[] = [];
 
-              for (const item of tagged) {
+              // Back-to-back entries with the same name show as one row (first start to
+              // last end); the segments, each with its own edit affordance, open under it.
+              // Adjacency is judged over the whole list, since untagged items never share a thread.
+              const mergeMembers = new Map<TaggedItem, TaggedItem[]>();
+              const streamItems: TaggedItem[] = groupConsecutiveSameTitle(tagged, {
+                title: it => it.title,
+                kind: it => it.type,
+                canMerge: it => !it.isPlanOutline && it.type !== 'imported',
+              }).map(group => {
+                if (group.length < 2) return group[0];
+                const lastEnd = Math.max(...group.map(g => (g.endTime ?? g.time).getTime()));
+                const rep: TaggedItem = { ...group[0], endTime: new Date(lastEnd) };
+                mergeMembers.set(rep, group);
+                return rep;
+              });
+
+              for (const item of streamItems) {
                 const itemEnd = item.endTime || new Date(item.time.getTime() + 5 * 60000);
                 const prev = threads[threads.length - 1];
                 if (prev && item.tag && prev.tag === item.tag) {
@@ -1857,7 +1879,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                         )}
 
                         {/* Items */}
-                        {thread.items.map((item, ii) => {
+                        {(() => {
+                          const renderSegment = (item: TaggedItem, ii: number) => {
                           const timeStr = format(item.time, 'HH:mm');
                           const isPlanOutline = !!item.isPlanOutline;
                           const isLastItem = gi === threads.length - 1 && ii === thread.items.length - 1;
@@ -2406,7 +2429,43 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               )}
                             </StreamNode>
                           );
-                        })}
+                          };
+                          return thread.items.map((item, ii) => {
+                            const mergeGroup = mergeMembers.get(item);
+                            if (!mergeGroup) return renderSegment(item, ii);
+                            const mergeKey = (mergeGroup[0].data as { id: string }).id;
+                            const mergeOpen = expandedMergeIds.has(mergeKey);
+                            const summary = summarizeRecapSegments(mergeGroup.map(m => m.type === 'todo'
+                              ? { start: m.time, end: m.endTime, seconds: (m.data as Todo).timer_seconds || 0, photos: [], tags: (m.data as Todo).tags || [], notes: (m.data as Todo).note ? [(m.data as Todo).note as string] : [] }
+                              : { start: m.time, end: m.endTime, seconds: (m.data as Moment).timer_seconds || 0, photos: (m.data as Moment).photos || [], tags: getMomentDisplayTags((m.data as Moment).tags), notes: [parseSubtitleDetail((m.data as Moment).text).detail || ''] }));
+                            return (
+                              <Fragment key={`merge-${item.type}-${mergeKey}`}>
+                                <StreamNode
+                                  timeStr={format(summary.start, 'HH:mm')}
+                                  color={item.dotColor}
+                                  nodeVariant={gi + ii}
+                                  nodeIndex={ii}
+                                >
+                                  <MergedRecapSummary
+                                    title={item.title}
+                                    icon={item.tagIcon}
+                                    start={summary.start}
+                                    end={summary.end}
+                                    count={summary.count}
+                                    seconds={summary.seconds}
+                                    tags={summary.tags}
+                                    notes={summary.notes}
+                                    photos={summary.photos}
+                                    expanded={mergeOpen}
+                                    onToggle={() => toggleMergeExpand(mergeKey)}
+                                    onOpenPhoto={(i) => setLightboxPhotos({ photos: summary.photos, index: i })}
+                                  />
+                                </StreamNode>
+                                {mergeOpen && mergeGroup.map((m, k) => renderSegment(m, ii + k))}
+                              </Fragment>
+                            );
+                          });
+                        })()}
                       </div>
                     );
                   })}
