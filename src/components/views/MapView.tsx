@@ -35,7 +35,7 @@ import { getCachedCityName, resolveCityName } from '@/lib/cityName';
 import { displayPlaceName } from '@/lib/geoPlaceName';
 import { reportClientError } from '@/lib/errorReporting';
 import { formatCityCountryLine, formatLastVisited, formatPlaceCount } from '@/lib/placesStats';
-import { countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
+import { cityFromPlaceNames, countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
 import { LifeGlobe } from '@/components/views/LifeGlobe';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
@@ -704,6 +704,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           if (dist < 30) { resolvedName = dbCity.name; break; }
         }
       }
+      // The town written in the saved place names ("…, South Lake Tahoe")
+      // beats a guess from the nearest big city.
+      if (!resolvedName) resolvedName = cityFromPlaceNames(c.places);
       // A name looked up on an earlier visit is on the device: use it right away.
       if (!resolvedName) resolvedName = getCachedCityName(c.centerLat, c.centerLng, lang);
       const normalizedName = normalizeMunicipalityDistrict(resolvedName, lang.startsWith('zh'));
