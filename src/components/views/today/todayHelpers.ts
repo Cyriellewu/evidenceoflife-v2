@@ -413,3 +413,68 @@ export function isDuplicateFocusSession(
   if (![start, end, pStart, pEnd].every(Number.isFinite)) return false;
   return start >= pStart - FOCUS_COVER_SLACK_MS && end <= pEnd + FOCUS_COVER_SLACK_MS;
 }
+
+/**
+ * Same-name entries that sit next to each other in the Recap list read as one
+ * piece of work (two timers back to back on one task, two moments titled
+ * alike). Same title rule as `isDuplicateFocusSession`: trim, case-fold, and
+ * only the head before " · ".
+ */
+export function normalizeRecapTitle(title?: string | null): string {
+  return (title || '').split(' · ')[0].trim().toLowerCase();
+}
+
+/**
+ * Group ADJACENT entries with the same normalised title and the same kind.
+ * Display only: every input item lands in exactly one group, in order, and
+ * nothing is changed. Entries with no title, or that `canMerge` rejects
+ * (plan outlines, calendar events), always stay alone.
+ */
+export function groupConsecutiveSameTitle<T>(
+  items: readonly T[],
+  opts: { title: (item: T) => string; kind: (item: T) => string; canMerge?: (item: T) => boolean },
+): T[][] {
+  const groups: T[][] = [];
+  let lastKey: string | null = null;
+  for (const item of items) {
+    const title = normalizeRecapTitle(opts.title(item));
+    const key = title && (opts.canMerge?.(item) ?? true) ? `${opts.kind(item)}\u0000${title}` : null;
+    const last = groups[groups.length - 1];
+    if (key !== null && key === lastKey && last) {
+      last.push(item);
+    } else {
+      groups.push([item]);
+      lastKey = key;
+    }
+  }
+  return groups;
+}
+
+export interface RecapSegment {
+  start: Date;
+  end?: Date;
+  seconds: number;
+  photos: string[];
+  tags: string[];
+  notes: string[];
+}
+
+/** What one merged row shows: first start to last end, summed time, the union of photos, tags and notes. */
+export function summarizeRecapSegments(segments: readonly RecapSegment[]) {
+  const starts = segments.map(s => s.start.getTime());
+  const ends = segments.map(s => (s.end ?? s.start).getTime());
+  const seconds = segments.reduce((sum, s) => {
+    const own = s.seconds > 0 ? s.seconds : s.end ? Math.max(0, Math.round((s.end.getTime() - s.start.getTime()) / 1000)) : 0;
+    return sum + own;
+  }, 0);
+  const lastEnd = segments.some(s => s.end) ? new Date(Math.max(...ends)) : undefined;
+  return {
+    count: segments.length,
+    start: new Date(Math.min(...starts)),
+    end: lastEnd,
+    seconds,
+    photos: uniquePhotoList(segments.flatMap(s => s.photos)),
+    tags: Array.from(new Set(segments.flatMap(s => s.tags))),
+    notes: segments.flatMap(s => s.notes).map(n => n.trim()).filter(Boolean),
+  };
+}
