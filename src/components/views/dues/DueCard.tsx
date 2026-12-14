@@ -15,6 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DoodleTick } from '@/components/DoodleCircle';
+import { DoodleDivider } from '@/components/DoodleDivider';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { hasRichPreview } from '@/components/views/dues/DueLinkItems';
 import { getTimeLeft, formatDuration, HabitPunchCard } from '@/components/views/dues/DueCards';
@@ -753,7 +754,8 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
           live as quiet ghost icons that only fade in on hover/focus. The goal
           is to STOP the card from looking like a button salad and let the
           title + primary CTA carry the visual weight. */}
-      <div className="mt-3 pt-2.5 border-t border-border/30">
+      <div className="relative mt-3 pt-2.5 border-t border-transparent">
+        <DoodleDivider edge="top" className="text-border/30" seed={6} />
         <div className="flex items-center justify-between gap-2">
           {/* Left: primary CTA (Today / habit count) — the one thing the eye
               should land on. For non-habit dues this is the bright accent

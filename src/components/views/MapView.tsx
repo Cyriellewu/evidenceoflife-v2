@@ -1,5 +1,6 @@
 import { escapeHtml, photoMarkerHtml, MAP_PIN_COLOR } from '@/lib/photoMarker';
 import { useState, useMemo, useEffect, useRef, useCallback, Component, type ErrorInfo, type ReactNode } from 'react';
+import { DoodleDivider } from '@/components/DoodleDivider';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Globe, Search, X, MapPinned, Smartphone, Route } from 'lucide-react';
 import { DayRouteSheet } from '@/components/views/DayRouteSheet';
@@ -1517,7 +1518,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     return cityGroups.map((cg, gi) => (
       <section
         key={cg.continent}
-        className={cn('space-y-1.5', gi > 0 && 'mt-6 border-t border-border/40 pt-4')}
+        className={cn('relative space-y-1.5', gi > 0 && 'mt-6 border-t border-transparent pt-4')}
         data-testid={gi > 0 ? 'city-group-separator' : undefined}
       >
         {header(cg.continent, cg.label, cg.count)}
@@ -1531,6 +1532,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
               .map(({ item, country }) => renderCard(cities[item.key], item.key, country))}
           </div>
         )}
+        {gi > 0 && <DoodleDivider edge="top" className="!mt-0 text-border/40" seed={8} />}
       </section>
     ));
   };
