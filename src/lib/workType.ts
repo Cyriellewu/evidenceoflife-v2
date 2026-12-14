@@ -103,6 +103,8 @@ export function inferWorkType(input: { title?: string; text?: string; tags?: str
     'debug', 'design', 'draft', 'essay', 'paper', 'deep work', 'analyze', 'analysis',
     'aml', 'nlp', 'machine learning', 'cs336', 'leetcode', 'project',
     '作业', '复习', '预习', '写', '研究', '刷题',
+    'interview', 'mock interview', 'onsite', 'coding round', 'case study', 'bug bash',
+    '面试', '模拟面试', '笔试',
   ]) * 2;
 
   scores.shallow += scoreMatches(source, [
