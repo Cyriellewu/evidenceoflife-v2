@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { nextSwitcherState } from '@/lib/scrollDirection';
+import { writePlanMobilePane } from '@/components/PlanPaneSwitcher';
 import { TodaySwitcherDock } from '@/components/TodaySwitcherDock';
 
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en' }) }));
@@ -24,7 +25,7 @@ describe('nextSwitcherState', () => {
 });
 
 describe('TodaySwitcherDock', () => {
-  beforeEach(() => localStorage.setItem('plan-mobile-pane', 'timeline'));
+  beforeEach(() => writePlanMobilePane('timeline'));
   const props = { pane: 'timeline' as const, todayMode: 'plan' as const, onTodayModeChange: vi.fn(), onExpand: vi.fn() };
 
   it('expanded: full switcher is interactive, chip is hidden from assistive tech', () => {

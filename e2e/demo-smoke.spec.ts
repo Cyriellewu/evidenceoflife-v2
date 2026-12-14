@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { switchToRecap } from './support/phone';
 
 // Smoke test for the synthetic public demo core loop. Uses only the
 // backend-free /demo-app route with deterministic sample data, so it needs no
@@ -26,7 +27,7 @@ test.describe('synthetic demo', () => {
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
-    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+    await switchToRecap(page);
     // The composer is a slim row with just mic and send; the photo / place /
     // tag options open from a long-press on send.
     await expect(page.getByTestId('recap-photo-action')).toHaveCount(0);
@@ -119,6 +120,7 @@ test.describe('synthetic demo', () => {
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
+    await switchToRecap(page);
     const card = page.locator('[class~="group/card"]').filter({ hasText: 'cathedral steps' }).first();
     await card.getByTestId('recap-notes-toggle').click();
 
@@ -158,12 +160,12 @@ test.describe('synthetic demo', () => {
   });
 
   test('adding a moment in Recap puts it in the timeline', async ({ page }) => {
-    // Recap is the default pane on the phone layout.
+    // Phone opens on Tasks; switch to Recap first.
     await page.setViewportSize({ width: 375, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
-    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+    await switchToRecap(page);
     const composer = page.getByPlaceholder('What happened?', { exact: true });
     await composer.fill('Walked along the river');
     // Send via the button: on touch layouts Enter inserts a newline.

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { switchToRecap } from './support/phone';
 
 test.describe('demo doodles', () => {
   test('the week strip circles the demo day', async ({ page }) => {
@@ -13,6 +14,7 @@ test.describe('demo doodles', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await switchToRecap(page);
     const stream = page.getByTestId('recap-stream').first();
     await expect(stream).toBeVisible({ timeout: 20_000 });
     await expect(stream.getByTestId('doodle-wavy-line')).toHaveCount(1);
@@ -27,6 +29,7 @@ test.describe('demo doodles', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await switchToRecap(page);
     const stream = page.getByTestId('recap-stream').first();
     await expect(stream).toBeVisible({ timeout: 20_000 });
     const block = page.getByTestId('recap-distribution').first();

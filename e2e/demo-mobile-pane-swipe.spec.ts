@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
+import { switchToRecap } from './support/phone';
 
 // Swiping the Today content moves between Tasks / Timeline / Recap on a phone,
 // using real touch input through CDP. Edge swipes still belong to the drawer.
@@ -37,7 +38,9 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   const cdp = await page.context().newCDPSession(page);
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
 
-  await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
+  // A phone opens Plan on Tasks.
+  await expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
+  await switchToRecap(page);
   await expectComposerFullWidth(page, /What happened/i);
 
   // The switcher sits below the composer, fully on screen (safe-area aware).
@@ -97,6 +100,7 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
 
 test('the switcher tucks into a chip while reading down and returns on scroll up', async ({ page }) => {
   await openDemo(page);
+  await switchToRecap(page);
   const dock = page.getByTestId('today-switcher-dock');
   await expect(dock).toHaveAttribute('data-state', 'expanded');
   const scrollTo = (top: number) => page.evaluate((y) => {
@@ -155,7 +159,7 @@ test('dragging the switcher thumb follows the finger and snaps to a segment; swi
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
   const thumb = page.getByRole('tablist').filter({ has: page.getByTestId('today-mode-recap') }).getByTestId('sliding-thumb').filter({ visible: true });
   const thumbX = async () => (await thumb.boundingBox())!.x;
-  await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
+  await switchToRecap(page);
   await expect.poll(thumbX).toBeGreaterThan(200);
 
   const sw = (await tab('Tasks').boundingBox())!;

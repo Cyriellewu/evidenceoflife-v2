@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { switchToRecap } from './support/phone';
 
 // Choose on map: pick a place by dragging a free map, on the backend-free /demo-app.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -9,6 +10,7 @@ test('Choose on map saves the place under the pin onto the moment', async ({ pag
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
+  await switchToRecap(page);
   const card = page.locator('[class~="group/card"]').filter({ hasText: 'cathedral steps' }).first();
   await card.getByText('📸', { exact: true }).click();
   await expect(page.getByTestId('moment-edit-text')).toBeVisible();
