@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { authValue } = vi.hoisted(() => ({
@@ -128,18 +128,37 @@ describe('growth graphic is a doodle, not an emoji', () => {
 });
 
 describe('FloatingTimer chip', () => {
-  it('compact chip keeps tree, clock and pause but drops the title text', () => {
+  it('compact (phone, other pages) is a small round badge: ring + sapling, no pill text', () => {
     render(
       <LanguageProvider>
-        <FloatingTimer todo={todo()} isPaused={false} onClick={() => {}} onTogglePause={() => {}} compact />
+        <FloatingTimer todo={todo({ timer_started_at: minutesAgo(12) })} isPaused={false} onClick={() => {}} onTogglePause={() => {}} compact />
       </LanguageProvider>,
     );
     const chip = document.querySelector('[data-floating-timer]') as HTMLElement;
     expect(chip).toHaveAttribute('data-compact', 'true');
-    expect(chip).toHaveAttribute('aria-label', 'Draft notes');
-    expect(chip.textContent).not.toContain('Draft notes');
+    expect(chip.className).toContain('rounded-full');
+    expect(chip.className).toMatch(/\bh-12\b/);
+    expect(chip.className).toMatch(/\bw-12\b/);
+    // Title and clock live in the accessible name, not on screen.
+    expect(chip.getAttribute('aria-label')).toMatch(/^Draft notes · \d{2}:\d{2}/);
+    expect(chip.textContent).toBe('');
     expect(screen.getByTestId('doodle-tree')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    const ring = screen.getByTestId('floating-timer-ring');
+    expect(ring).toHaveAttribute('pathLength', '100');
+    expect(Number(ring.getAttribute('data-progress'))).toBeGreaterThan(0);
+    // Pause lives in the full timer that the badge opens.
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+  });
+
+  it('compact badge opens the full timer on tap', () => {
+    const onClick = vi.fn();
+    render(
+      <LanguageProvider>
+        <FloatingTimer todo={todo()} isPaused={false} onClick={onClick} compact />
+      </LanguageProvider>,
+    );
+    fireEvent.click(document.querySelector('[data-floating-timer]') as HTMLElement);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it('regular chip still shows the title', () => {

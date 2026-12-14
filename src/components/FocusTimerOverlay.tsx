@@ -26,6 +26,7 @@ const TREE_STAGES = [
 ];
 
 const FOCUS_RING_SEED = 5;
+const COMPACT_RING_PATH = wobblyArc(-90, 270, FOCUS_RING_SEED);
 const DEAD_TREE = '🥀';
 
 function colorWithAlpha(color: string, alpha: number): string {
@@ -971,6 +972,51 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
   const sessionClock = sessionSec >= 3600
     ? `${Math.floor(sessionSec / 3600)}:${pad(Math.floor((sessionSec % 3600) / 60))}:${pad(sessionSec % 60)}`
     : `${pad(Math.floor(sessionSec / 60))}:${pad(sessionSec % 60)}`;
+
+  // Phone, any page but Plan: a small round badge (ring + sapling) instead of a
+  // pill, so it never covers content. Tap opens the full timer, which has pause.
+  if (compact) {
+    const stateLabel = isPaused ? `${restLabel} ${restClock}` : sessionClock;
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        data-floating-timer="true"
+        data-compact="true"
+        aria-label={`${todo.title} · ${stateLabel}`}
+        title={`${todo.title} · ${stateLabel}`}
+        onClick={e => { e.stopPropagation(); onClick(); }}
+        onPointerDown={e => { e.stopPropagation(); }}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+        className={cn(
+          'relative flex h-12 w-12 cursor-pointer select-none items-center justify-center rounded-full border shadow-[0_6px_18px_hsl(var(--foreground)/0.12)] animate-in fade-in-0 zoom-in-90 duration-300 motion-reduce:animate-none',
+          isPaused ? 'border-border bg-[hsl(var(--surface-soft))] text-muted-foreground' : 'bg-[hsl(var(--surface-contrast))]',
+        )}
+        style={!isPaused ? { borderColor: colorWithAlpha(treeColor, 0.45), color: treeColor } : undefined}
+      >
+        <svg viewBox="40 40 184 184" className="pointer-events-none absolute inset-0.5 h-[calc(100%-4px)] w-[calc(100%-4px)]" aria-hidden>
+          <path d={COMPACT_RING_PATH} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            data-testid="floating-timer-ring"
+            data-progress={Math.round(progressPct)}
+            d={COMPACT_RING_PATH}
+            pathLength={100}
+            fill="none"
+            stroke={isPaused ? 'currentColor' : treeColor}
+            strokeWidth={14}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={100}
+            strokeDashoffset={100 - progressPct}
+            className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
+          />
+        </svg>
+        <DoodleWobbleDefs />
+        <DoodleTree stage={getTreeStageIndex(progressPct)} color={isPaused ? 'currentColor' : treeColor} size={26} muted={isPaused} wobble={false} />
+      </div>
+    );
+  }
+
 
   return (
     <div
