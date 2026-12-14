@@ -30,6 +30,13 @@ describe('inferWorkType', () => {
     expect(inferWorkType({ title: '准备面试' })).toBe('deep');
   });
 
+  it('does not let the word interview pull errands, replies or rest into deep work', () => {
+    expect(inferWorkType({ title: 'buy shoes for interview' })).toBe('errand');
+    expect(inferWorkType({ title: 'reply to interview email' })).not.toBe('deep');
+    expect(inferWorkType({ title: 'nap after interview' })).toBe('recovery');
+    expect(inferWorkType({ title: 'Lunch with Sam' })).not.toBe('deep');
+  });
+
   it('treats shopping/pickup as an errand', () => {
     expect(inferWorkType({ title: 'buy groceries' })).toBe('errand');
   });
