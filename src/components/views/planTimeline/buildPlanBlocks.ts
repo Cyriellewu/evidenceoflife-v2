@@ -515,8 +515,14 @@ function buildRawBlocks(
       source: 'imported',
       emoji: '📅',
       isCompleted: ev.is_completed,
-      // Google Calendar events are read-only mirrors: no rename/delete/complete.
-      ...(isGoogleImportedEvent(ev) ? { readOnly: true } : {}),
+      // Google Calendar events are read-only unless they are safe to PATCH
+      // (single, non-all-day, and not someone else's invite); see
+      // isGoogleEventEditable. Editable ones carry their upstream id.
+      ...(isGoogleImportedEvent(ev)
+        ? ev.gcal?.editable
+          ? { gcalEventId: ev.gcal.eventId }
+          : { readOnly: true }
+        : {}),
     });
   });
 

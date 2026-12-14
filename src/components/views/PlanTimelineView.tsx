@@ -73,6 +73,10 @@ import {
   type SlotKey,
 } from './planTimeline/planTimelinePrimitives';
 import { buildPlanBlocks } from './planTimeline/buildPlanBlocks';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { EventDetailPopup, type CalendarEvent } from '@/components/Calendar/EventDetailPopup';
 import { StorageImage } from "@/components/StorageImage";
@@ -123,6 +127,10 @@ interface PlanTimelineViewProps {
   onUpdateMoment?: (id: string, updates: Partial<Moment>) => void;
   /** Remove a moment row shown on the timeline. */
   onDeleteMoment?: (id: string) => void;
+  /** Write a move/resize/rename of an editable Google Calendar block straight to Google. */
+  onUpdateGoogleEvent?: (eventId: string, patch: { title?: string; start?: string; end?: string }) => Promise<boolean>;
+  /** Delete an editable Google Calendar block from Google (the caller confirms first). */
+  onDeleteGoogleEvent?: (eventId: string) => Promise<boolean>;
   activeTimerIds?: Set<string>;
   getTimerElapsed?: (todoId: string) => number;
   /** Fired when the user STARTS a rest break from the timeline's Rest toggle.
@@ -138,7 +146,7 @@ interface PlanTimelineViewProps {
 
 type TodoWithPlanMeta = Todo & { parent_due_id?: string | null; habit_category?: string | null };
 
-export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos, prevDayMoments, date, onUpdateTodo, onAddTodo, onDropTodo, onUnscheduleTodo, onDeleteTodo, onRenameTodo, onStartTimer, onUpdateMoment, onDeleteMoment, activeTimerIds, getTimerElapsed, onRestStart, onRestEnd, rhythmPresetId }: PlanTimelineViewProps) {
+export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos, prevDayMoments, date, onUpdateTodo, onAddTodo, onDropTodo, onUnscheduleTodo, onDeleteTodo, onRenameTodo, onStartTimer, onUpdateMoment, onDeleteMoment, onUpdateGoogleEvent, onDeleteGoogleEvent, activeTimerIds, getTimerElapsed, onRestStart, onRestEnd, rhythmPresetId }: PlanTimelineViewProps) {
   const { t, lang } = useLanguage();
   const { getWorkType } = useWorkTypes();
   const tOr = useCallback((key: string, fallback: string) => {
@@ -228,7 +236,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     suggestionToolbarActionBorder,
   } = theme;
   
-  const [dragging, setDragging] = useState<{ id: string; target: 'plan' | 'actual' | 'moment'; edge: 'move' | 'top' | 'bottom'; startY: number; startMin: number; origStart: number; origEnd: number } | null>(null);
+  const [dragging, setDragging] = useState<{ id: string; target: 'plan' | 'actual' | 'moment' | 'gcal'; edge: 'move' | 'top' | 'bottom'; startY: number; startMin: number; origStart: number; origEnd: number } | null>(null);
+  const [confirmDeleteGcal, setConfirmDeleteGcal] = useState<TimeBlock | null>(null);
   const [dragPreview, setDragPreview] = useState<{ startMin: number; endMin: number } | null>(null);
   const [dragOutside, setDragOutside] = useState(false);
   const [slotAddTitle, setSlotAddTitle] = useState('');
@@ -685,12 +694,17 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     // Hover action buttons (timer, rename, …) must get their click; capturing the
     // pointer here retargeted it to the block, so "start timer" sometimes did nothing.
     if ((e.target as HTMLElement).closest('[data-block-action="true"]')) return;
-    if (block.source === 'imported') return;
+    // Only Google blocks that are safe to PATCH (gcalEventId) can be dragged.
+    if (block.source === 'imported' && !(block.gcalEventId && onUpdateGoogleEvent)) return;
 
-    let target: 'plan' | 'actual' | 'moment';
+    let target: 'plan' | 'actual' | 'moment' | 'gcal';
     let origStart: number;
     let origEnd: number;
-    if (block.source === 'moment') {
+    if (block.source === 'imported') {
+      target = 'gcal';
+      origStart = block.startMin;
+      origEnd = block.endMin;
+    } else if (block.source === 'moment') {
       // Moment blocks have a single (actual) span — drag/resize edits that span.
       if (!onUpdateMoment) return;
       target = 'moment';
@@ -750,7 +764,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     e.stopPropagation();
     try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* older WebKit */ }
     begin(e.clientY);
-  }, [activeTimerIds, cancelBlockHold, clientYToMin, displayMode, getBlockEditTarget, onUpdateMoment]);
+  }, [activeTimerIds, cancelBlockHold, clientYToMin, displayMode, getBlockEditTarget, onUpdateMoment, onUpdateGoogleEvent]);
 
   const isOutsideTimeline = useCallback((clientX: number, clientY: number) => {
     if (!containerRef.current) return false;
@@ -826,7 +840,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       // If dragged outside the timeline, act on the block being dragged.
       // In Both mode this can still be a plan frame, so don't key this off the visible tab.
       if (releasedOutside) {
-        if (dragging.target === 'plan' && onUnscheduleTodo) {
+        if (dragging.target === 'gcal') {
+          // Dropping a Google event outside the timeline does nothing (no unschedule).
+        } else if (dragging.target === 'plan' && onUnscheduleTodo) {
           // Plan frame: move task back to the list.
           onUnscheduleTodo(dragging.id);
         } else if (dragging.target === 'actual') {
@@ -839,7 +855,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         const endISO = localMinuteToISOString(targetDay, dragPreview.endMin);
         const diffSec = Math.max(0, (dragPreview.endMin - dragPreview.startMin) * 60);
 
-        if (dragging.target === 'moment') {
+        if (dragging.target === 'gcal') {
+          const gcalId = planBlocks.find(b => b.id === dragging.id)?.gcalEventId;
+          const moved = dragPreview.startMin !== dragging.origStart || dragPreview.endMin !== dragging.origEnd;
+          if (gcalId && moved) void onUpdateGoogleEvent?.(gcalId, { start: startISO, end: endISO });
+        } else if (dragging.target === 'moment') {
           const momentId = parseMomentBlockId(dragging.id);
           if (momentId) {
             onUpdateMoment?.(momentId, {
@@ -891,7 +911,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     setDragging(null);
     setDragPreview(null);
     setDragOutside(false);
-  }, [dragging, dragPreview, dragOutside, onUpdateTodo, onUnscheduleTodo, rangeDragging, activeTimerIds, date, isOutsideTimeline, onUpdateMoment, parseMomentBlockId, nowMin]);
+  }, [dragging, dragPreview, dragOutside, onUpdateTodo, onUnscheduleTodo, rangeDragging, activeTimerIds, date, isOutsideTimeline, onUpdateMoment, onUpdateGoogleEvent, planBlocks, parseMomentBlockId, nowMin]);
 
   const applyManualRange = useCallback(() => {
     if (!selectedRange) return;
@@ -957,6 +977,16 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     const d = date || new Date().toISOString().slice(0, 10);
     const startISO = localMinuteToISOString(d, parsedStart);
     const endISO = localMinuteToISOString(d, parsedEnd);
+    const gcalId = planBlocks.find(b => b.id === blockId)?.gcalEventId;
+    if (gcalId) {
+      // Skip the write when the user only renamed and left the times alone.
+      const blk = planBlocks.find(b => b.id === blockId);
+      if (blk && (blk.startMin !== parsedStart || blk.endMin !== parsedEnd)) {
+        void onUpdateGoogleEvent?.(gcalId, { start: startISO, end: endISO });
+      }
+      setEditingTimeBlockId(null);
+      return;
+    }
     const momentId = parseMomentBlockId(blockId);
     if (momentId) {
       // Moments only have an actual span — write it to the timer fields.
@@ -982,7 +1012,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     }
     onUpdateTodo(blockId, patch);
     setEditingTimeBlockId(null);
-  }, [editingTimeStart, editingTimeEnd, date, onUpdateTodo, onUpdateMoment, parseMomentBlockId, todos]);
+  }, [editingTimeStart, editingTimeEnd, date, onUpdateTodo, onUpdateMoment, onUpdateGoogleEvent, planBlocks, parseMomentBlockId, todos]);
 
   const handleRestToggle = useCallback(() => {
     if (restStartMin !== null) {
@@ -1313,6 +1343,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   const renameBlock = useCallback((block: TimeBlock, title: string) => {
     const trimmed = title.trim();
     if (!trimmed || trimmed === block.title) return;
+    if (block.gcalEventId) {
+      void onUpdateGoogleEvent?.(block.gcalEventId, { title: trimmed });
+      return;
+    }
     const momentId = parseMomentBlockId(block.id);
     if (momentId) {
       // Keep the moment's note: the block title is only the part before it.
@@ -1321,7 +1355,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       return;
     }
     onRenameTodo?.(block.id, trimmed);
-  }, [onRenameTodo, onUpdateMoment, parseMomentBlockId]);
+  }, [onRenameTodo, onUpdateMoment, onUpdateGoogleEvent, parseMomentBlockId]);
 
   const displayBlockTitle = useCallback((title: string) => {
     const trimmed = title?.trim();
@@ -1380,7 +1414,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       block.endMin > nowMin;
     const keepActionsVisible = isResumeBlockSelected || !!isTimerActive || blockCoversNow;
     const editTarget = getBlockEditTarget(block, displayMode, !!isTimerActive);
-    const isEditable = !isImported && !block.readOnly && (isMoment ? !!onUpdateMoment : !!editTarget);
+    const isEditable = !block.readOnly && (isImported
+      ? !!(block.gcalEventId && onUpdateGoogleEvent)
+      : isMoment ? !!onUpdateMoment : !!editTarget);
     const isEditingThis = editingBlockId === block.id;
 
     // Same task across focus-session moments + todo/live strips must share one
@@ -1547,6 +1583,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     else if (displayMode === 'actual' && hasActual) { visibleStart = actualStart; visibleEnd = actualEnd; }
     else if (displayMode === 'both' && editTarget === 'plan' && !hasActual) { visibleStart = planStart; visibleEnd = planEnd; }
     else if (displayMode === 'both' && editTarget === 'actual' && !hasPlan) { visibleStart = actualStart; visibleEnd = actualEnd; }
+
+    if (isDraggingThis && dragging?.target === 'gcal' && dragPreview) {
+      visibleStart = dragPreview.startMin;
+      visibleEnd = dragPreview.endMin;
+    }
 
     const clampedStart = Math.max(visibleStart, axisStartMin);
     const clampedEnd = Math.min(visibleEnd, END_TOTAL_MIN);
@@ -2238,7 +2279,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             onMouseDown={e => e.stopPropagation()}
             onClick={e => e.stopPropagation()}
           >
-            {!block.isCompleted && onStartTimer && (
+            {!block.isCompleted && onStartTimer && !block.gcalEventId && (
               <button
                 onClick={() => onStartTimer(parentTimerId)}
                 className={cn(
@@ -2316,6 +2357,16 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 aria-label={lang === 'zh' ? '清除实际时间' : 'Clear actual time'}
               >
                 <RotateCcw size={14} />
+              </button>
+            )}
+            {block.gcalEventId && onDeleteGoogleEvent && (
+              <button
+                onClick={() => setConfirmDeleteGcal(block)}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive"
+                title={lang === 'zh' ? '从 Google 日历删除' : 'Delete from Google Calendar'}
+                aria-label={lang === 'zh' ? '从 Google 日历删除' : 'Delete from Google Calendar'}
+              >
+                <Trash2 size={14} />
               </button>
             )}
             {block.source === 'moment' && onDeleteMoment && (
@@ -3834,6 +3885,34 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           className="z-[90]"
         />
       )}
+
+      <AlertDialog open={confirmDeleteGcal !== null} onOpenChange={open => { if (!open) setConfirmDeleteGcal(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {lang === 'zh' ? '从 Google 日历删除?' : 'Delete from Google Calendar?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {lang === 'zh'
+                ? `“${confirmDeleteGcal?.title ?? ''}”会从你的 Google 日历中删除。`
+                : `"${confirmDeleteGcal?.title ?? ''}" will be removed from your Google Calendar.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{lang === 'zh' ? '取消' : 'Cancel'}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                const id = confirmDeleteGcal?.gcalEventId;
+                setConfirmDeleteGcal(null);
+                if (id) void onDeleteGoogleEvent?.(id);
+              }}
+            >
+              {lang === 'zh' ? '删除' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
     </div>
   );

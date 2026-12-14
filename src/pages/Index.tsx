@@ -471,8 +471,12 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       return localDate === selectedDateStr;
     });
   }, [importedEvents, selectedDateStr]);
-  // Google Calendar events are read-only and only feed the Plan timeline.
-  const googleDayEvents = useGoogleCalendarEvents(selectedDateStr);
+  // Google Calendar events feed the Plan timeline; editable ones write back to Google.
+  const {
+    events: googleDayEvents,
+    updateEvent: updateGoogleEvent,
+    deleteEvent: deleteGoogleEvent,
+  } = useGoogleCalendarEvents(selectedDateStr);
   const planImportedEvents = useMemo(
     () => mergeGoogleWithImported(dateImportedEvents, googleDayEvents),
     [dateImportedEvents, googleDayEvents],
@@ -729,6 +733,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 updateStepTitle={updateStepTitle}
                 updateStepLink={updateStepLink}
                 importedEvents={planImportedEvents}
+                onUpdateGoogleEvent={updateGoogleEvent}
+                onDeleteGoogleEvent={deleteGoogleEvent}
                 prevDayTodos={prevDayTodos}
                 prevDayMoments={prevDayMoments}
                 onViewDues={openDues}

@@ -229,7 +229,7 @@ export function useGoogleCalendar({ loadCalendars = false }: UseGoogleCalendarOp
     } catch (err) {
       console.error('Failed to delete calendar event:', err);
     }
-  }, [connected, session]);
+  }, [connected, session, selectedCalendarId]);
 
   return {
     connected,

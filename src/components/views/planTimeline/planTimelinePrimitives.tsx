@@ -401,6 +401,8 @@ export interface TimeBlock {
   continuedFromPrevDay?: boolean;
   /** Read-only (e.g. a previous-day tail) — no drag / resize / edit. */
   readOnly?: boolean;
+  /** Editable Google Calendar block: the upstream event id (moves/renames/deletes go to Google). */
+  gcalEventId?: string;
 }
 
 /** Resolve the owning todo id from a timeline block id (`tail-…`, `plan-…`, or raw). */

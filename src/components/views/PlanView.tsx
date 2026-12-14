@@ -1428,6 +1428,8 @@ export function PlanView({
   pastDayOpenTodos = [],
   stepsByParent,
   importedEvents: importedEventsProp = [],
+  onUpdateGoogleEvent,
+  onDeleteGoogleEvent,
   prevDayTodos = [],
   prevDayMoments = [],
   toggleRecurring,
@@ -1464,6 +1466,9 @@ export function PlanView({
   pastDayOpenTodos?: Todo[];
   stepsByParent: TodosApi['stepsByParent'];
   importedEvents?: ImportedEvent[];
+  /** Google Calendar write-back for editable timeline blocks (undefined in demo mode). */
+  onUpdateGoogleEvent?: (eventId: string, patch: { title?: string; start?: string; end?: string }) => Promise<boolean>;
+  onDeleteGoogleEvent?: (eventId: string) => Promise<boolean>;
   prevDayTodos?: Todo[];
   prevDayMoments?: Moment[];
   toggleRecurring: TodosApi['toggleRecurring'];
@@ -3536,6 +3541,8 @@ export function PlanView({
               todos={timelineTodos}
               moments={timelineMoments}
               importedEvents={dateImportedEvents}
+              onUpdateGoogleEvent={onUpdateGoogleEvent}
+              onDeleteGoogleEvent={onDeleteGoogleEvent}
               prevDayTodos={prevDayTodos}
               prevDayMoments={prevDayMoments}
               date={todayStr}
