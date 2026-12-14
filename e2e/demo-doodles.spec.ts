@@ -45,6 +45,10 @@ test.describe('demo doodles', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    // The Tasks | Timeline | Recap switcher rests as one pill: tap it open first.
+    await page.getByTestId('today-switcher-chip').click();
+    await expect(page.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'expanded');
+    await page.waitForTimeout(350);
     await page.getByText('Tasks', { exact: true }).filter({ visible: true }).first().click();
     const row = page.locator('[draggable="true"]').filter({ hasText: 'Draft project notes' }).first();
     await row.getByTestId('doodle-checkbox').click();

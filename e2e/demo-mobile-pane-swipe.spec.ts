@@ -21,12 +21,23 @@ async function openDemo(page: Page) {
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 
+// The Tasks | Timeline | Recap switcher rests collapsed as one pill; tap it to open the full control.
+async function expandDock(page: Page) {
+  const dock = page.getByTestId('today-switcher-dock');
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
+  await page.getByTestId('today-switcher-chip').click();
+  await expect(dock).toHaveAttribute('data-state', 'expanded');
+  await page.waitForTimeout(350);
+}
+
 // The composer is a fixed dock measured from its pane. A measurement taken
 // while the drawer shell was scaled/pushed used to leave it a tiny sliver.
 async function expectComposerFullWidth(page: Page, placeholder: RegExp) {
   const composer = page.getByPlaceholder(placeholder).filter({ visible: true }).first().locator('xpath=ancestor::*[@data-testid="composer-box"]');
   await expect(composer).toBeVisible();
-  await expect.poll(async () => (await composer.boundingBox())?.width ?? 0).toBeGreaterThan(300);
+  // Collapsed, the composer narrows by the pill's width; it must still never be a sliver.
+  const minWidth = (await page.getByTestId('today-switcher-dock').getAttribute('data-state')) === 'collapsed' ? 250 : 300;
+  await expect.poll(async () => (await composer.boundingBox())?.width ?? 0).toBeGreaterThan(minWidth);
   await expect.poll(async () => {
     const b = await composer.boundingBox();
     return b ? b.x + b.width : 0;
@@ -36,13 +47,15 @@ async function expectComposerFullWidth(page: Page, placeholder: RegExp) {
 test('swiping the content switches panes; edge swipes open the drawer instead', async ({ page }) => {
   await openDemo(page);
   const cdp = await page.context().newCDPSession(page);
-  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  const tab = (name: string) => page.getByTestId('today-switcher-dock').locator('[role=tab]').filter({ hasText: new RegExp(`^${name}$`) });
 
   // A phone opens Plan on Tasks.
   await expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
   await switchToRecap(page);
   await expectComposerFullWidth(page, /What happened/i);
 
+  // Collapsed by default: one pill, the composer on the same row. Tap it to open the full switcher.
+  await expandDock(page);
   // The switcher sits below the composer, fully on screen (safe-area aware).
   const composerBox = await page.getByTestId('composer-box').filter({ visible: true }).first().boundingBox();
   const switcherBox = await page.getByRole('tablist', { name: 'Today view' }).filter({ visible: true }).boundingBox();
@@ -78,14 +91,12 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await swipe(cdp, [300, 500], [120, 506]);
   await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
   await swipe(cdp, [200, 600], [190, 300]);
-  // (Reading down may tuck the switcher away, hiding it from the a11y tree, so check the DOM.)
   await expect(page.locator('[data-testid=sliding-segmented] [aria-selected=true]').filter({ visible: true })).toHaveText('Timeline');
 
-  // Tapping a segment still works (bring the switcher back first if reading tucked it away).
-  if ((await page.getByTestId('today-switcher-dock').getAttribute('data-state')) === 'collapsed') {
-    await page.getByTestId('today-switcher-chip').click();
-  }
+  // Tapping a segment still works once the pill is tapped open, and picking one collapses it again.
+  await expandDock(page);
   await tab('Recap').click();
+  await expect(page.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'collapsed');
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
   await expectComposerFullWidth(page, /What happened/i);
 
@@ -98,11 +109,12 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await expectComposerFullWidth(page, /What happened/i);
 });
 
-test('the switcher tucks into a chip while reading down and returns on scroll up', async ({ page }) => {
+test('the switcher rests as a chip; a tap expands it, scrolling down tucks it, scrolling up does not bring it back', async ({ page }) => {
   await openDemo(page);
   await switchToRecap(page);
   const dock = page.getByTestId('today-switcher-dock');
-  await expect(dock).toHaveAttribute('data-state', 'expanded');
+  // Collapsed by default, at scrollTop 0.
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
   const scrollTo = (top: number) => page.evaluate((y) => {
     const els = Array.from(document.querySelectorAll<HTMLElement>('*')).filter(
       (el) => el.scrollHeight > el.clientHeight + 100 && /(auto|scroll)/.test(getComputedStyle(el).overflowY),
@@ -112,17 +124,10 @@ test('the switcher tucks into a chip while reading down and returns on scroll up
   }, top);
 
   const composer = page.getByTestId('composer-box').filter({ visible: true }).first();
-  const expandedBox = (await composer.boundingBox())!;
-
-  await scrollTo(60);
-  await page.waitForTimeout(50);
-  // Scrolling DOWN collapses the three tabs into one pill...
-  await scrollTo(200);
-  await expect(dock).toHaveAttribute('data-state', 'collapsed');
   const chip = page.getByTestId('today-switcher-chip');
   await expect(chip).toBeVisible();
   await page.waitForTimeout(400);
-  // ...on the SAME ROW as the input, immediately to its left (never beneath it).
+  // The pill is on the SAME ROW as the input, immediately to its left (never beneath it).
   const pillBox = (await chip.boundingBox())!;
   const inlineBox = (await composer.boundingBox())!;
   expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(inlineBox.x);
@@ -130,34 +135,40 @@ test('the switcher tucks into a chip while reading down and returns on scroll up
   expect(pillBox.y + pillBox.height).toBeGreaterThan(inlineBox.y);
   expect(pillBox.y).toBeLessThan(inlineBox.y + inlineBox.height);
   expect(Math.abs(pillBox.y + pillBox.height - (inlineBox.y + inlineBox.height))).toBeLessThanOrEqual(6);
-  // Both are pinned to the very bottom; the input dropped and narrowed to make room.
-  expect(inlineBox.y + inlineBox.height).toBeGreaterThan(expandedBox.y + expandedBox.height);
   expect(inlineBox.y + inlineBox.height).toBeLessThanOrEqual(844);
-  expect(inlineBox.width).toBeLessThan(expandedBox.width - 40);
   await page.screenshot({ path: process.env.DOCK_SHOT_COLLAPSED ?? 'test-results/dock-collapsed.png' });
 
-  // Scrolling back UP expands the tabs above/below the input again.
-  await scrollTo(120);
-  await expect(dock).toHaveAttribute('data-state', 'expanded');
-  await page.waitForTimeout(400);
+  // Tapping the pill expands the tabs under the (raised, widened) input.
+  await expandDock(page);
   const back = (await composer.boundingBox())!;
   const tabs = (await page.getByRole('tablist', { name: 'Today view' }).filter({ visible: true }).boundingBox())!;
   expect(tabs.y).toBeGreaterThanOrEqual(back.y + back.height);
   expect(back.width).toBeGreaterThan(inlineBox.width + 40);
   await page.screenshot({ path: process.env.DOCK_SHOT_EXPANDED ?? 'test-results/dock-expanded.png' });
 
-  // Collapse again, then tap the chip to bring the switcher back.
+  // Scrolling down collapses it again; scrolling back up does not re-expand it.
+  await scrollTo(60);
+  await page.waitForTimeout(50);
   await scrollTo(260);
   await expect(dock).toHaveAttribute('data-state', 'collapsed');
-  await page.getByTestId('today-switcher-chip').click();
+  await scrollTo(120);
+  await scrollTo(0);
+  await page.waitForTimeout(300);
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
+
+  // Expand, then a tap outside the dock folds it back.
+  await chip.click();
   await expect(dock).toHaveAttribute('data-state', 'expanded');
+  await page.mouse.click(195, 300);
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
 });
 
 test('dragging the switcher thumb follows the finger and snaps to a segment; swiping content moves it live', async ({ page }) => {
   await openDemo(page);
   const cdp = await page.context().newCDPSession(page);
-  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
-  const thumb = page.getByRole('tablist').filter({ has: page.getByTestId('today-mode-recap') }).getByTestId('sliding-thumb').filter({ visible: true });
+  const tab = (name: string) => page.getByTestId('today-switcher-dock').locator('[role=tab]').filter({ hasText: new RegExp(`^${name}$`) });
+  await expandDock(page);
+  const thumb = page.getByTestId('today-switcher-dock').getByTestId('sliding-thumb').filter({ visible: true });
   const thumbX = async () => (await thumb.boundingBox())!.x;
   await switchToRecap(page);
   await expect.poll(thumbX).toBeGreaterThan(200);
@@ -176,9 +187,15 @@ test('dragging the switcher thumb follows the finger and snaps to a segment; swi
   expect(mid).toBeLessThan(rc.x - 20);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
+  // Picking a pane folds the dock into the pill; open it again to measure the thumb.
+  await expandDock(page);
   await expect.poll(thumbX).toBeLessThan(sw.x + 10);
 
   // Swiping the content left moves the thumb before release.
+  // (Touching the content is a tap outside the dock, so it folds into the pill; settle there first.)
+  await page.mouse.click(195, 300);
+  await expect(page.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'collapsed');
+  await page.waitForTimeout(350);
   const before = await thumbX();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 500, id: 1 }] });
   for (let i = 1; i <= 8; i++) {

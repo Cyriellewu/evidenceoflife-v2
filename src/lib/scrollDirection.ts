@@ -1,30 +1,20 @@
-// Pure logic for the phone Today switcher that tucks away while reading
-// (scrolling down) and returns when scrolling back up.
+// Pure logic for the phone Today switcher: it rests collapsed into one pill and
+// only the user's tap opens it; reading down (scrolling) tucks it away again.
 
-/** Scroll distance (px) in one direction before the state flips; avoids jitter. */
+/** Scroll distance (px) downward before an expanded switcher collapses; avoids jitter. */
 export const SCROLL_DIRECTION_THRESHOLD = 8;
-/**
- * Upward scroll (px, cumulative) needed to bring the dock back. Deliberately
- * larger than the collapse threshold (hysteresis): lifting a finger, iOS
- * momentum or a rubber-band bounce produces small upward deltas that must not
- * pop the tabs back out.
- */
-export const SCROLL_EXPAND_THRESHOLD = 24;
 
 export type SwitcherState = 'expanded' | 'collapsed';
 
 /**
  * Next state after the accumulated scroll `delta` (px, positive = content moved
- * up because the user scrolled down). Always expanded at the very top.
+ * up because the user scrolled down). Scrolling can only collapse the switcher:
+ * scrolling up or reaching the top never expands it (a tap does).
  */
 export function nextSwitcherState(
   current: SwitcherState,
   delta: number,
-  scrollTop: number,
   threshold = SCROLL_DIRECTION_THRESHOLD,
 ): SwitcherState {
-  if (scrollTop <= 0) return 'expanded';
-  if (delta >= threshold) return 'collapsed';
-  if (delta <= -Math.max(threshold, SCROLL_EXPAND_THRESHOLD)) return 'expanded';
-  return current;
+  return delta >= threshold ? 'collapsed' : current;
 }
