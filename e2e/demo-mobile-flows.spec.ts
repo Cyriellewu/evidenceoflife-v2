@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { switchToRecap } from './support/phone';
 
 // The menu button is hidden on phone (edge-swipe opens the drawer); keyboard users can still focus it.
 async function openDrawer(page: import('@playwright/test').Page) {
@@ -42,7 +43,8 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByText('Nothing due right now.')).toBeVisible();
 
     await goViaDrawer(page, 'Day');
-    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+    // Coming back to Plan on a phone lands on Tasks again.
+    await expect(page.getByRole('tab', { name: 'Tasks', exact: true })).toHaveAttribute('aria-selected', 'true');
   });
 
   test('Upcoming deadline composer is fully on screen and not covered by the top bar', async ({ page }) => {
@@ -78,7 +80,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
   test('Today: the moment edit card puts the text area above the photo strip', async ({ page }) => {
     await openDemo(page);
-    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+    await switchToRecap(page);
 
     // "cathedral steps" is a demo moment that has a photo. Tapping its title now edits
     // the title in place, so open the full edit card from the card itself (its emoji).

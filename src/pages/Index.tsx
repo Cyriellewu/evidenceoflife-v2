@@ -143,11 +143,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     !landingDemoMode && !isEmbeddedDemo && isFirstRunAccount({ isDemo, createdAt: user?.created_at })
   ));
   const [guideDismissed, setGuideDismissed] = useState(() => isFirstRunGuideDismissed(user?.id));
-  const [todayMode, setTodayMode] = useState<TodayMode>(() => {
-    if (typeof window === 'undefined') return 'plan';
-    if (isFirstRun && !guideDismissed) return 'plan';
-    return window.matchMedia('(max-width: 767px)').matches ? 'recap' : 'plan';
-  });
+  // Plan (Tasks pane on a phone) is the default on every screen size. Phones
+  // used to open on Recap; Recap is one swipe/tap away on the switcher.
+  const [todayMode, setTodayMode] = useState<TodayMode>('plan');
   const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
   // Words already dictated in a composer, handed to the smart sorter.
   const [voiceSeed, setVoiceSeed] = useState<string | null>(null);
@@ -298,6 +296,14 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   useEffect(() => {
     if (user?.id && !isDemo && !landingDemoMode && activeTab === 'today' && todayMode === 'recap') trackRecapViewed(user.id);
   }, [user?.id, isDemo, landingDemoMode, activeTab, todayMode]);
+
+  // Coming back to Plan from another page starts on Tasks again (phone default);
+  // switching panes while on Plan is kept.
+  useEffect(() => {
+    if (activeTab === 'today') return;
+    writePlanMobilePane('list');
+    if (isMobile) setTodayMode('plan');
+  }, [activeTab, isMobile]);
 
   // A first-run phone user must see the list pane (where the guide lives), even
   // if this device last used the timeline pane for another account.

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { switchToRecap } from './support/phone';
 
 // The inline "Fill in" composer in Recap can attach a photo, same as the main composer.
 test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
@@ -13,6 +14,7 @@ test('inline Fill in composer attaches a photo and sends it with the moment', as
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
+  await switchToRecap(page);
   const fillIn = page.getByRole('button', { name: /Fill in/ }).first();
   await fillIn.scrollIntoViewIfNeeded();
   await fillIn.click({ force: true });

@@ -4,18 +4,23 @@ import { markPaneDirection } from '@/lib/todayPaneSwipe';
 import { getPaneProgress, subscribePaneProgress } from '@/lib/todayPaneProgress';
 import { SlidingSegmented } from '@/components/SlidingSegmented';
 
-const PLAN_MOBILE_PANE_KEY = 'plan-mobile-pane';
 export const PLAN_MOBILE_PANE_EVENT = 'plan-mobile-pane-change';
 
 export type PlanMobilePane = 'list' | 'timeline';
 
+// The phone Plan pane is remembered in memory only: switching Tasks/Timeline
+// within a visit sticks, but a fresh app open (or coming back to Plan from
+// another page, see Index) always starts on Tasks. It used to persist in
+// localStorage, so a phone that last left the Timeline reopened on Timeline.
+let currentPlanMobilePane: PlanMobilePane = 'list';
+
 export function readPlanMobilePane(): PlanMobilePane {
-  if (typeof window === 'undefined') return 'list';
-  return localStorage.getItem(PLAN_MOBILE_PANE_KEY) === 'timeline' ? 'timeline' : 'list';
+  return currentPlanMobilePane;
 }
 
 export function writePlanMobilePane(pane: PlanMobilePane) {
-  localStorage.setItem(PLAN_MOBILE_PANE_KEY, pane);
+  currentPlanMobilePane = pane;
+  if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(PLAN_MOBILE_PANE_EVENT, { detail: pane }));
 }
 

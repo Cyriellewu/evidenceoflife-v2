@@ -201,7 +201,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
   const [story, setStory] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  // null = automatic (follows the language the moments are written in).
+  // null = automatic (follows the UI language).
   const [storyLang, setStoryLang] = useState<'zh' | 'en' | null>(null);
   const lastDateKey = useRef(dateKey);
   const autoTriggered = useRef(false);
@@ -222,7 +222,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
         ? item.data.title
         : item.type === 'imported'
           ? item.data.title
-        : (parseSubtitleDetail(item.data.text ?? '').subtitle || item.data.emoji || 'Moment');
+        : (parseSubtitleDetail(item.data.text ?? '').subtitle || item.data.emoji || (lang === 'zh' ? '记录' : 'Moment'));
       const timeStr = format(item.time, 'HH:mm');
       let duration: string | undefined;
       if (item.endTime) {
@@ -231,7 +231,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
       }
       return { time: timeStr, title, duration };
     }));
-  }, [items]);
+  }, [items, lang]);
 
   const replayLang = storyLang ?? pickReplayLang(events.map(e => e.title), lang);
   const localStory = useMemo(
@@ -245,8 +245,8 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     setError(false);
     try {
       const { data, error: fnError } = await supabase.functions.invoke('life-replay', {
-        // Story language follows what the moments are written in, unless the
-        // person switched it with the translate toggle.
+        // Story language follows the UI language, unless the person switched
+        // it with the translate toggle. Moment titles stay as written.
         body: { events, lang: target },
       });
       if (fnError) throw fnError;

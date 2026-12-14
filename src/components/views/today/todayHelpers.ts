@@ -278,20 +278,14 @@ export function cleanReplayTitle(rawTitle: string): string {
 }
 
 /**
- * Language to tell the story in: the language the moments are written in, not
- * the UI language. A Chinese diary under an English UI used to come out as
- * "You started with <中文> at 10:36, moved through <中文>…".
- * Falls back to the UI language when the text is mixed or has no letters.
+ * Language to tell the story in: the UI language. The connective text of a
+ * summary must be one language, and the person's own moment titles stay as
+ * written. This used to follow the moments' script, which gave an English
+ * sentence in a Chinese UI (and vice versa) for people who write mixed
+ * Chinese/English. The replay's 中文/EN toggle (forceLang) still overrides.
+ * `titles` is kept so callers keep one signature.
  */
-export function pickReplayLang(titles: string[], uiLang: string): 'zh' | 'en' {
-  const text = titles.join(' ');
-  const cjk = (text.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length;
-  const latin = (text.match(/[A-Za-z]/g) || []).length;
-  // A CJK character carries roughly a word; weigh it like ~3 Latin letters.
-  const cjkWeight = cjk * 3;
-  if (cjkWeight === 0 && latin === 0) return uiLang === 'zh' ? 'zh' : 'en';
-  if (cjkWeight >= latin * 1.5) return 'zh';
-  if (latin >= cjkWeight * 1.5) return 'en';
+export function pickReplayLang(_titles: string[], uiLang: string): 'zh' | 'en' {
   return uiLang === 'zh' ? 'zh' : 'en';
 }
 
