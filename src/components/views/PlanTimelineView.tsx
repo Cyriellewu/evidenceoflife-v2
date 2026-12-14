@@ -977,16 +977,6 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     const d = date || new Date().toISOString().slice(0, 10);
     const startISO = localMinuteToISOString(d, parsedStart);
     const endISO = localMinuteToISOString(d, parsedEnd);
-    const gcalId = planBlocks.find(b => b.id === blockId)?.gcalEventId;
-    if (gcalId) {
-      // Skip the write when the user only renamed and left the times alone.
-      const blk = planBlocks.find(b => b.id === blockId);
-      if (blk && (blk.startMin !== parsedStart || blk.endMin !== parsedEnd)) {
-        void onUpdateGoogleEvent?.(gcalId, { start: startISO, end: endISO });
-      }
-      setEditingTimeBlockId(null);
-      return;
-    }
     const momentId = parseMomentBlockId(blockId);
     if (momentId) {
       // Moments only have an actual span — write it to the timer fields.
@@ -1012,7 +1002,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     }
     onUpdateTodo(blockId, patch);
     setEditingTimeBlockId(null);
-  }, [editingTimeStart, editingTimeEnd, date, onUpdateTodo, onUpdateMoment, onUpdateGoogleEvent, planBlocks, parseMomentBlockId, todos]);
+  }, [editingTimeStart, editingTimeEnd, date, onUpdateTodo, onUpdateMoment, parseMomentBlockId, todos]);
 
   const handleRestToggle = useCallback(() => {
     if (restStartMin !== null) {
@@ -1666,6 +1656,49 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
 
     // For non-todo blocks, keep original behavior
     if (!isTodo) {
+      // Editable Google Calendar block: drag/resize/rename/delete write to Google.
+      const isGcalEditable = isImported && isEditable;
+      const gcalEditing = isGcalEditable && editingBlockId === block.id;
+      const commitGcalTitle = () => {
+        if (editingBlockTitle.trim() && editingBlockTitle.trim() !== block.title) renameBlock(block, editingBlockTitle);
+        setEditingBlockId(null);
+      };
+      const renderTitle = (fontSize: string, fallback: React.ReactNode) => {
+        if (gcalEditing) {
+          return (
+            <input
+              autoFocus
+              data-block-title="true"
+              value={editingBlockTitle}
+              onChange={e => setEditingBlockTitle(e.target.value)}
+              onPointerDown={e => e.stopPropagation()}
+              onClick={e => e.stopPropagation()}
+              onBlur={commitGcalTitle}
+              onKeyDown={e => {
+                if (isEnterSubmit(e)) { e.preventDefault(); commitGcalTitle(); }
+                if (e.key === 'Escape') setEditingBlockId(null);
+              }}
+              className="min-w-0 flex-1 bg-transparent font-medium focus:outline-none"
+              style={{ fontSize }}
+            />
+          );
+        }
+        if (!isGcalEditable) return fallback;
+        return (
+          <span
+            role="button"
+            tabIndex={0}
+            data-block-title="true"
+            className="min-w-0 flex-1 truncate leading-none cursor-text"
+            style={{ fontSize, fontWeight: 500, color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))' }}
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); setEditingBlockId(block.id); setEditingBlockTitle(block.title || ''); }}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); setEditingBlockId(block.id); setEditingBlockTitle(block.title || ''); } }}
+          >
+            {block.title}
+          </span>
+        );
+      };
       const isFocusSession = !!block.tags?.includes('focus-session');
       const parentStillOpen = !!sessionParent && !sessionParent.is_completed;
       const effectiveStart = block.startMin;
@@ -1694,9 +1727,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             // overflow-visible so same-task continuation arrows below the block
             // aren't clipped (todo blocks already use overflow-visible).
             "absolute overflow-visible transition-shadow group/block",
-            block.source === 'moment' || block.photos?.length ? "cursor-pointer" : "cursor-default",
-            block.continuedFromPrevDay && "opacity-80"
+            isGcalEditable ? "cursor-grab" : block.source === 'moment' || block.photos?.length ? "cursor-pointer" : "cursor-default",
+            block.continuedFromPrevDay && "opacity-80",
+            isDraggingThis && "shadow-lg ring-2 ring-primary/40 z-30 opacity-60",
           )}
+          onPointerDown={isGcalEditable && !gcalEditing ? (e) => handleBlockPointerDown(e, block, 'move') : undefined}
           onClick={(e) => {
             if (justDraggedRef.current) return;
             if ((e.target as HTMLElement).closest('[data-block-action="true"]')) return;
@@ -1713,7 +1748,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             top, height,
             left: `calc(${leftPct}% + ${gap / 2}px)`,
             width: `calc(${widthPct}% - ${gap}px)`,
-            zIndex: isOverflowCol ? 5 : 20 + visibleCol,
+            zIndex: isDraggingThis ? 30 : isOverflowCol ? 5 : 20 + visibleCol,
             transform: overflowDepth > 0 ? `translateX(${overflowDepth * 4}px)` : undefined,
             opacity: isOverflowCol ? 0.28 : undefined,
             pointerEvents: isOverflowCol ? 'none' : undefined,
@@ -1768,14 +1803,14 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 )}
                 {hideTitleTooNarrow ? (
                   <span className="min-w-0 flex-1" />
-                ) : (
+                ) : renderTitle('14px', (
                   <span
                     className="min-w-0 flex-1 truncate leading-none"
                     style={{ fontSize: '14px', fontWeight: 500, color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))' }}
                   >
                     {block.title}
                   </span>
-                )}
+                ))}
                 <span
                   className="flex-shrink-0 tabular-nums leading-none text-muted-foreground/70"
                   style={{ fontSize: '13px' }}
@@ -1795,7 +1830,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   />
                 )}
                 {(block.emoji || tagIcon) && <span className="flex-shrink-0" style={{ fontSize: '15px' }}><DoodleEmoji emoji={(block.emoji || tagIcon)!} /></span>}
-                {!hideTitleTooNarrow && <span className="truncate" style={{ fontSize: '15px', fontWeight: 500, color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))', textShadow: isDarkMode ? '0 1px 1.5px rgba(0,0,0,0.30)' : undefined }}>{block.title}</span>}
+                {!hideTitleTooNarrow && renderTitle('15px', <span className="truncate" style={{ fontSize: '15px', fontWeight: 500, color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))', textShadow: isDarkMode ? '0 1px 1.5px rgba(0,0,0,0.30)' : undefined }}>{block.title}</span>)}
               </div>
               {height > 34 && (
                 <div className="flex items-center gap-1 mt-0.5">
@@ -1821,6 +1856,51 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           )}
           </div>
           <DoodleBlockOutline color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.5 : 0.42))} radius={blockRadius} />
+          {isGcalEditable && !gcalEditing && (
+            <>
+              {(['top', 'bottom'] as const).map(edge => (
+                <div
+                  key={edge}
+                  className={cn(
+                    'pointer-events-none absolute left-0 right-0 z-[15] h-3',
+                    edge === 'top' ? 'top-0 cursor-n-resize' : 'bottom-0 cursor-s-resize',
+                  )}
+                >
+                  <div
+                    className="pointer-events-auto h-full w-full touch-none"
+                    onPointerDown={(e) => { e.stopPropagation(); handleBlockPointerDown(e, block, edge); }}
+                  />
+                </div>
+              ))}
+              <div
+                className="absolute top-1 right-1 z-30 flex items-center gap-1 rounded-md px-1 py-0.5 bg-card/90 shadow-sm ring-1 ring-border/50 backdrop-blur-sm opacity-0 group-hover/block:opacity-100 focus-within:opacity-100"
+                data-block-action="true"
+                onMouseDown={e => e.stopPropagation()}
+                onClick={e => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => { setEditingBlockId(block.id); setEditingBlockTitle(block.title || ''); }}
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground"
+                  title={lang === 'zh' ? '重命名' : 'Rename'}
+                  aria-label={lang === 'zh' ? '重命名' : 'Rename'}
+                >
+                  <Pencil size={14} />
+                </button>
+                {onDeleteGoogleEvent && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteGcal(block)}
+                    className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive"
+                    title={lang === 'zh' ? '从 Google 日历删除' : 'Delete from Google Calendar'}
+                    aria-label={lang === 'zh' ? '从 Google 日历删除' : 'Delete from Google Calendar'}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       );
     }
@@ -2279,7 +2359,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             onMouseDown={e => e.stopPropagation()}
             onClick={e => e.stopPropagation()}
           >
-            {!block.isCompleted && onStartTimer && !block.gcalEventId && (
+            {!block.isCompleted && onStartTimer && (
               <button
                 onClick={() => onStartTimer(parentTimerId)}
                 className={cn(
@@ -2357,16 +2437,6 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 aria-label={lang === 'zh' ? '清除实际时间' : 'Clear actual time'}
               >
                 <RotateCcw size={14} />
-              </button>
-            )}
-            {block.gcalEventId && onDeleteGoogleEvent && (
-              <button
-                onClick={() => setConfirmDeleteGcal(block)}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive"
-                title={lang === 'zh' ? '从 Google 日历删除' : 'Delete from Google Calendar'}
-                aria-label={lang === 'zh' ? '从 Google 日历删除' : 'Delete from Google Calendar'}
-              >
-                <Trash2 size={14} />
               </button>
             )}
             {block.source === 'moment' && onDeleteMoment && (
