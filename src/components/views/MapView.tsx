@@ -1832,11 +1832,13 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           // map after switching views. Height now lives on the wrapper, so the
           // ref'd node's className never changes.
           <div
+            data-testid="map-frame"
             className={cn(
-              "rounded-2xl overflow-hidden shadow-sm transition-[height] duration-200",
-              viewMode === 'world' ? 'h-[320px] lg:h-[400px]' : 'h-[300px] lg:h-96'
+              "overflow-hidden transition-[height] duration-200",
+              // The globe floats on the page on its own; the flat city map keeps its card.
+              viewMode === 'world' ? 'h-[320px] lg:h-[400px]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
             )}
-            style={{ border: '1px solid hsl(var(--border) / 0.4)' }}
+            style={viewMode === 'world' ? undefined : { border: '1px solid hsl(var(--border) / 0.4)' }}
           >
             {viewMode === 'world' && (
               <LifeGlobe

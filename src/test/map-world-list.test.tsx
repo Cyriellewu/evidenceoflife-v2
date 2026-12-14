@@ -112,3 +112,12 @@ describe('Nearby towns on the map', () => {
     expect(screen.queryAllByRole('button', { name: /^Reno / })).toHaveLength(1);
   });
 });
+
+describe('World map frame', () => {
+  it('lets the globe float on the page with no card border or shadow', async () => {
+    render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
+    const frame = await screen.findByTestId('map-frame');
+    expect(frame.getAttribute('style') ?? '').not.toMatch(/border/);
+    expect(frame.className).not.toMatch(/shadow|rounded/);
+  });
+});

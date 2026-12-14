@@ -125,6 +125,10 @@ describe('globe framing and clustering', () => {
     expect(diameter / Math.min(vp.width, vp.height)).toBeGreaterThanOrEqual(0.85);
     expect(diameter).toBeLessThanOrEqual(Math.min(vp.width, vp.height));
   });
+  it('never crops the sphere, even for a single city', () => {
+    const one = globeFraming([{ lat: 40.7, lng: -74 }], vp);
+    expect((512 * 2 ** one.zoom) / Math.PI).toBeLessThanOrEqual(Math.min(vp.width, vp.height));
+  });
   it('frames one region closer but still shows the curve', () => {
     const one = globeFraming([{ lat: 40.7, lng: -74 }], vp);
     expect(one.zoom).toBeLessThanOrEqual(2.2);

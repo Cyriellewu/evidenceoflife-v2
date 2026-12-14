@@ -94,11 +94,10 @@ export function globeFraming(points: Array<{ lat: number; lng: number }>, viewpo
   const centerLat = (south + north) / 2;
   const spanDeg = Math.max(north - south, (east - west) * Math.max(Math.cos((centerLat * Math.PI) / 180), 0.3));
   const minDim = Math.max(Math.min(viewport.width, viewport.height), 200);
-  const fit = spanDeg < 0.5 ? 10 : Math.log2(((minDim * 0.7) / 512) * (360 / spanDeg));
   // Zoom at which the whole sphere just fits the frame (diameter = 512 * 2^z / pi).
   const sphereFit = Math.log2((Math.PI * minDim * GLOBE_SPHERE_FILL) / 512);
-  const ceiling = spanDeg > 45 ? sphereFit : sphereFit + 0.45;
-  // Far-apart places show the whole sphere, as big as the frame allows.
-  const zoom = spanDeg > 45 ? sphereFit : Math.min(Math.max(fit, 0.5), ceiling);
+  // The globe floats without a card, so it is never cropped by its frame:
+  // it shows the whole sphere, as big as the frame allows.
+  const zoom = sphereFit;
   return { center: [centerLng, centerLat], zoom, spanDeg };
 }

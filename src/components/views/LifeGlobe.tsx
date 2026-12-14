@@ -439,7 +439,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
 
   return (
     <div className="relative h-full w-full">
-      <div ref={containerRef} className="h-full w-full bg-background" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
+      <div ref={containerRef} className="h-full w-full bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
       {hasPlaces && (
         <button
           type="button"
