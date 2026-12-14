@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { DoodleEmoji } from '@/components/DoodleEmoji';
+import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { format, parseISO } from 'date-fns';
 import { Check, Clock, Clock3, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DoodleCheck } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { Moment } from '@/types';
+import { StorageImage } from '@/components/StorageImage';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { supabase } from '@/integrations/supabase/client';
 import {
@@ -201,7 +202,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
   const [story, setStory] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  // null = automatic (follows the language the moments are written in).
+  // null = automatic (follows the UI language).
   const [storyLang, setStoryLang] = useState<'zh' | 'en' | null>(null);
   const lastDateKey = useRef(dateKey);
   const autoTriggered = useRef(false);
@@ -222,7 +223,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
         ? item.data.title
         : item.type === 'imported'
           ? item.data.title
-        : (parseSubtitleDetail(item.data.text ?? '').subtitle || item.data.emoji || 'Moment');
+        : (parseSubtitleDetail(item.data.text ?? '').subtitle || item.data.emoji || (lang === 'zh' ? '记录' : 'Moment'));
       const timeStr = format(item.time, 'HH:mm');
       let duration: string | undefined;
       if (item.endTime) {
@@ -231,7 +232,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
       }
       return { time: timeStr, title, duration };
     }));
-  }, [items]);
+  }, [items, lang]);
 
   const replayLang = storyLang ?? pickReplayLang(events.map(e => e.title), lang);
   const localStory = useMemo(
@@ -245,8 +246,8 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     setError(false);
     try {
       const { data, error: fnError } = await supabase.functions.invoke('life-replay', {
-        // Story language follows what the moments are written in, unless the
-        // person switched it with the translate toggle.
+        // Story language follows the UI language, unless the person switched
+        // it with the translate toggle. Moment titles stay as written.
         body: { events, lang: target },
       });
       if (fnError) throw fnError;
@@ -325,6 +326,77 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
           <button onClick={() => generate()} className="text-caption2 text-primary/60 hover:text-primary">
             {lang === 'zh' ? '重试' : 'Retry'}
           </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Merged row: back-to-back entries with the same name, shown once ── */
+export function MergedRecapSummary({ title, icon, start, end, count, seconds, tags, notes, photos, expanded, onToggle, onOpenPhoto }: {
+  title: string;
+  icon?: string;
+  start: Date;
+  end?: Date;
+  count: number;
+  seconds: number;
+  tags: string[];
+  notes: string[];
+  photos: string[];
+  expanded: boolean;
+  onToggle: () => void;
+  onOpenPhoto?: (index: number) => void;
+}) {
+  const { lang } = useLanguage();
+  const minutes = Math.floor(seconds / 60);
+  const duration = minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 > 0 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
+  const range = end ? `${format(start, 'HH:mm')} → ${format(end, 'HH:mm')}` : format(start, 'HH:mm');
+  const segmentsLabel = lang === 'zh' ? `${count} 段` : `${count} sessions`;
+  return (
+    <div data-testid="recap-merged-row" className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 items-start gap-2">
+        {icon && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={icon} /></span>}
+        <span className="min-w-0 flex-1 break-words font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] text-foreground sm:text-body sm:font-semibold">{title}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-footnote tabular-nums text-muted-foreground/65">
+        <span>{range}</span>
+        {minutes > 0 && <span><DoodleEmoji emoji="⏱" className="mr-1" />{duration}</span>}
+        <button
+          type="button"
+          data-testid="recap-merged-toggle"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          className="rounded-full bg-secondary/40 px-2 py-0.5 text-caption text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {segmentsLabel} {expanded ? '▴' : '▾'}
+        </button>
+      </div>
+      {tags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1">
+          {tags.slice(0, 4).map(tag => (
+            <span key={tag} className="inline-flex items-center rounded-full bg-foreground/[0.04] px-2 py-0.5 text-caption font-medium text-muted-foreground/70"><DoodleTagLabel tag={tag} className="text-caption2" /></span>
+          ))}
+        </div>
+      )}
+      {notes.length > 0 && (
+        <div className="space-y-1">
+          {notes.map((note, i) => (
+            <p key={i} className="line-clamp-3 whitespace-pre-wrap break-words text-footnote text-foreground/70">{note}</p>
+          ))}
+        </div>
+      )}
+      {photos.length > 0 && (
+        <div data-testid="recap-merged-photos" className="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+          {photos.map((photo, i) => (
+            <StorageImage
+              key={photo}
+              src={photo}
+              alt=""
+              draggable={false}
+              onClick={onOpenPhoto ? () => onOpenPhoto(i) : undefined}
+              className="h-14 w-14 flex-shrink-0 cursor-pointer rounded-lg border border-border/25 bg-muted/20 object-cover"
+            />
+          ))}
         </div>
       )}
     </div>

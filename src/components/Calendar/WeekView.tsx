@@ -1,6 +1,6 @@
 import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
 import { nowScrollTop } from '@/components/Calendar/nowScroll';
-import { DoodleNowLine } from '@/components/DoodleCircle';
+import { DoodleBlockOutline, DoodleNowLine, DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { format, parseISO, startOfWeek, addDays, isToday } from 'date-fns';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -10,7 +10,7 @@ import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { useLanguage } from '@/hooks/useLanguage';
 import { EventDetailPopup } from '@/components/Calendar/EventDetailPopup';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
-import { getActivityAccentColor, getActivityTextColor, getCalendarBlockChrome } from '@/lib/activityColors';
+import { getActivityAccentColor, getActivityTextColor, getCalendarBlockChrome, getCalendarBlockOutline } from '@/lib/activityColors';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from '@/components/StorageImage';
@@ -366,6 +366,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <DoodleWobbleDefs />
       {/* Time grid */}
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto" onScroll={guard.onScroll}>
         <div
@@ -467,10 +468,13 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                           left: `calc(${leftPct}% + 1px)`,
                           width: widthPx,
                           ...getCalendarBlockChrome(e.color, isDarkMode),
+                          // Hand-drawn outline replaces the hairline; keep its 1px so nothing shifts.
+                          border: '1px solid transparent',
                         }}
                         onPointerDown={(ev) => ev.stopPropagation()}
                         onClick={(ev) => { ev.stopPropagation(); setSelectedEvent(e); setSelectedEventDate(dateStr); }}
                       >
+                  <DoodleBlockOutline color={getCalendarBlockOutline(e.color, isDarkMode)} radius={14} />
                         {showPhotoCover && (
                           <>
                             <StorageImage

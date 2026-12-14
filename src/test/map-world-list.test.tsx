@@ -48,7 +48,9 @@ describe('Visited cities list', () => {
     const seps = screen.getAllByTestId('city-group-separator');
     expect(seps.length).toBeGreaterThanOrEqual(2);
     expect(seps[0].className).toContain('border-t');
-    expect(seps[0].className).toContain('border-border/40');
+    // The rule itself is a hand-drawn DoodleDivider; the border stays transparent to keep the geometry.
+    expect(seps[0].className).toContain('border-transparent');
+    expect(seps[0].querySelector('[data-testid="doodle-divider"]')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('gives each city a tile: a landmark where drawn, otherwise an accent monogram', async () => {

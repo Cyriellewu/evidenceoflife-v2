@@ -10,6 +10,15 @@ async function openDemo(page: Page) {
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 
+// The Tasks | Timeline | Recap switcher rests collapsed as one pill; tap it to open the full control.
+async function expandDock(page: Page) {
+  const dock = page.getByTestId('today-switcher-dock');
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
+  await page.getByTestId('today-switcher-chip').click();
+  await expect(dock).toHaveAttribute('data-state', 'expanded');
+  await page.waitForTimeout(350);
+}
+
 async function goTo(page: Page, name: string) {
   await page.getByRole('button', { name: 'Open menu' }).click();
   await page.getByRole('dialog').getByText(name, { exact: true }).first().click();
@@ -17,11 +26,12 @@ async function goTo(page: Page, name: string) {
 }
 
 async function startTimerAndMinimize(page: Page) {
+  await expandDock(page);
   await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
   await page.locator('button.h-\\[34px\\].w-\\[34px\\].rounded-full.border').last().click();
-  await expect(page.getByText('Tap outside to minimize')).toBeVisible();
+  await expect(page.getByTestId('focus-ring')).toBeVisible();
   await page.mouse.click(195, 800);
-  await expect(page.getByText('Tap outside to minimize')).toHaveCount(0);
+  await expect(page.getByTestId('focus-ring')).toHaveCount(0);
 }
 
 test.describe('global timer chip (390x844)', () => {
@@ -54,6 +64,7 @@ test.describe('global timer chip (390x844)', () => {
   test('chip sits above the Recap composer and dock without covering them', async ({ page }) => {
     await openDemo(page);
     await startTimerAndMinimize(page);
+    await expandDock(page);
     await page.getByTestId('today-switcher-dock').getByText('Recap', { exact: true }).click();
     const chip = chips(page).first();
     await expect(chip).toBeVisible();
@@ -69,7 +80,7 @@ test.describe('global timer chip (390x844)', () => {
     await startTimerAndMinimize(page);
     await goTo(page, 'Calendar');
     await chips(page).first().click();
-    await expect(page.getByText('Tap outside to minimize')).toBeVisible();
+    await expect(page.getByTestId('focus-ring')).toBeVisible();
     await expect(page.getByTestId('focus-ring-progress')).toBeVisible();
     await page.mouse.click(195, 800);
     await expect(chips(page)).toHaveCount(1);

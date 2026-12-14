@@ -386,3 +386,38 @@ describe('TodayView hero date', () => {
     expect(month.className).not.toContain('font-normal');
   });
 });
+
+describe('TodayView consecutive same-name entries', () => {
+  const timed = (id: string, text: string, from: string, to: string, photos: string[] = []) => moment({
+    id, text, photos,
+    timer_started_at: new Date(`${DATE}T${from}:00`).toISOString(),
+    timer_ended_at: new Date(`${DATE}T${to}:00`).toISOString(),
+    timer_seconds: (Number(to.slice(0, 2)) * 60 + Number(to.slice(3)) - Number(from.slice(0, 2)) * 60 - Number(from.slice(3))) * 60,
+  });
+
+  it('shows back-to-back same-title moments once, with a range, count and all photos', () => {
+    renderToday({}, [
+      timed('m1', 'Deep work', '09:00', '09:30', ['data:image/png;base64,AAA']),
+      timed('m2', 'deep work', '09:30', '10:00', ['data:image/png;base64,BBB']),
+    ]);
+    expect(screen.getAllByText(/deep work/i)).toHaveLength(1);
+    expect(screen.getByText('09:00 → 10:00')).toBeInTheDocument();
+    expect(screen.getByTestId('recap-merged-toggle')).toHaveTextContent('2 sessions');
+    expect(screen.getByTestId('recap-merged-photos').querySelectorAll('img')).toHaveLength(2);
+
+    // Segments stay reachable: expanding lists each record again.
+    fireEvent.click(screen.getByTestId('recap-merged-toggle'));
+    expect(screen.getAllByText(/deep work/i).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps same-title moments apart when another entry sits between them', () => {
+    renderToday({}, [
+      timed('m1', 'Deep work', '09:00', '09:30'),
+      timed('m2', 'Lunch', '09:30', '09:50'),
+      timed('m3', 'Deep work', '09:50', '10:20'),
+    ]);
+    expect(screen.getAllByText(/deep work/i)).toHaveLength(2);
+    expect(screen.queryByTestId('recap-merged-row')).toBeNull();
+  });
+});
+

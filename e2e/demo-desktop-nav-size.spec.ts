@@ -25,9 +25,9 @@ test.describe('desktop', () => {
     const mark = page.getByTestId('sidenav-wordmark');
     await expect(mark).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const { sw, cw, font } = await mark.evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth, font: getComputedStyle(el).fontFamily }));
-    expect(font).toContain('Nanum Pen Script');
-    expect(sw).toBeLessThanOrEqual(cw);
+    expect(await mark.evaluate(el => getComputedStyle(el).fontFamily)).toContain('Nanum Pen Script');
+    // The sidebar animates open after Expand; check once it has finished widening.
+    await expect.poll(() => mark.evaluate(el => el.clientWidth - el.scrollWidth), { timeout: 5_000 }).toBeGreaterThanOrEqual(0);
   });
 });
 

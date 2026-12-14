@@ -15,6 +15,7 @@ import { showUndoToast } from '@/lib/undoToast';
 import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
 import { DueCard } from '@/components/views/dues/DueCard';
 import { DoodleNode, DoodleTick } from '@/components/DoodleCircle';
+import { DoodleDivider } from '@/components/DoodleDivider';
 import { sketchBlock } from '@/components/views/today/DayDistributionChart';
 
 const HUES = ['peach', 'sage', 'cream', 'lavender', 'rose', 'dusty'] as const;
@@ -542,7 +543,8 @@ function HabitDetailsDialog({
           </button>
         </div>
         {editing && editCard}
-        <div className="border-t border-border/40 pt-3">
+        <div className="relative border-t border-transparent pt-3">
+          <DoodleDivider edge="top" className="text-border/40" seed={7} />
           <button
             type="button"
             onClick={onAskDelete}

@@ -143,11 +143,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     !landingDemoMode && !isEmbeddedDemo && isFirstRunAccount({ isDemo, createdAt: user?.created_at })
   ));
   const [guideDismissed, setGuideDismissed] = useState(() => isFirstRunGuideDismissed(user?.id));
-  const [todayMode, setTodayMode] = useState<TodayMode>(() => {
-    if (typeof window === 'undefined') return 'plan';
-    if (isFirstRun && !guideDismissed) return 'plan';
-    return window.matchMedia('(max-width: 767px)').matches ? 'recap' : 'plan';
-  });
+  // Plan (Tasks pane on a phone) is the default on every screen size. Phones
+  // used to open on Recap; Recap is one swipe/tap away on the switcher.
+  const [todayMode, setTodayMode] = useState<TodayMode>('plan');
   const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
   // Words already dictated in a composer, handed to the smart sorter.
   const [voiceSeed, setVoiceSeed] = useState<string | null>(null);
@@ -171,18 +169,15 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [mapFocus, setMapFocus] = useState<{ name: string; lat: number; lng: number; token: number } | null>(null);
   // Only one side sheet can be open at a time.
   const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | 'links' | null>(null);
-  // Phone Today: the Tasks | Timeline | Recap switcher sits under the composer (expanded) or folds into a pill left of it (collapsed).
+  // Phone Today: the Tasks | Timeline | Recap switcher rests as a pill left of the composer (collapsed); tapping it expands the full control under the composer.
   // html[data-today-switcher] reserves its height for the fixed docks (index.css).
   const showTodaySwitcher = isMobile && activeTab === 'today' && !activeSheet && (publicDemo || !landingDemoMode);
   // While typing (keyboard open) the switcher is hidden so only the input shows,
   // and its reserved height is released.
   const typing = useTextEntryFocus(showTodaySwitcher);
   const currentTodayPane: TodayPane = todayMode === 'recap' ? 'recap' : planPane;
-  const scrollState = useScrollDirectionState(showTodaySwitcher && !mobileNavOpen, currentTodayPane);
-  // Tapping the collapsed chip expands it until the next downward scroll.
-  const [chipExpanded, setChipExpanded] = useState(false);
-  useEffect(() => { setChipExpanded(false); }, [scrollState, currentTodayPane]);
-  const switcherState = chipExpanded ? 'expanded' : scrollState;
+  // Collapsed by default (one pill left of the composer); only a tap on the pill expands it.
+  const { state: switcherState, expand: expandSwitcher, collapse: collapseSwitcher } = useScrollDirectionState(showTodaySwitcher && !mobileNavOpen, currentTodayPane);
   // Reserves the dock's height (expanded) or the pill's width (collapsed) for the fixed composers (index.css).
   useEffect(() => {
     if (!showTodaySwitcher || typing) return;
@@ -190,7 +185,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     root.setAttribute('data-today-switcher', switcherState);
     return () => root.removeAttribute('data-today-switcher');
   }, [showTodaySwitcher, typing, switcherState]);
-  const expandSwitcher = useCallback(() => setChipExpanded(true), []);
   useTodayPaneSwipe(
     isMobile && activeTab === 'today' && !activeSheet && !mobileNavOpen && !voiceSheetOpen,
     currentTodayPane,
@@ -298,6 +292,14 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   useEffect(() => {
     if (user?.id && !isDemo && !landingDemoMode && activeTab === 'today' && todayMode === 'recap') trackRecapViewed(user.id);
   }, [user?.id, isDemo, landingDemoMode, activeTab, todayMode]);
+
+  // Coming back to Plan from another page starts on Tasks again (phone default);
+  // switching panes while on Plan is kept.
+  useEffect(() => {
+    if (activeTab === 'today') return;
+    writePlanMobilePane('list');
+    if (isMobile) setTodayMode('plan');
+  }, [activeTab, isMobile]);
 
   // A first-run phone user must see the list pane (where the guide lives), even
   // if this device last used the timeline pane for another account.
@@ -668,6 +670,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               todayMode={todayMode}
               onTodayModeChange={setTodayMode}
               onExpand={expandSwitcher}
+              onCollapse={collapseSwitcher}
               typing={typing}
             />
           )}

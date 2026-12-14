@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { format, subDays, startOfWeek, addDays, getDay } from 'date-fns';
 import { Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
+import { DoodleHeatCell } from '@/components/DoodleHeat';
 
 interface LifeHeatmapProps {
   allMoments: Moment[];
@@ -71,14 +72,15 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
     return { weeks, maxVal, totalDays };
   }, [allMoments, allTodos, mode]);
 
-  const getColor = (value: number): string => {
-    if (value === 0) return 'hsl(var(--muted))';
+  const getLevel = (value: number): 0 | 1 | 2 | 3 | 4 => {
+    if (value === 0) return 0;
     const intensity = maxVal > 0 ? value / maxVal : 0;
-    if (intensity < 0.25) return '#C7E8CA';
-    if (intensity < 0.5) return '#7BC67E';
-    if (intensity < 0.75) return '#3DA142';
-    return '#1A7D22';
+    if (intensity < 0.25) return 1;
+    if (intensity < 0.5) return 2;
+    if (intensity < 0.75) return 3;
+    return 4;
   };
+  const INK = 'hsl(var(--primary))';
 
   const getTooltip = (day: { dateStr: string; value: number }): string => {
     const label = mode === 'activity'
@@ -160,14 +162,13 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
                   {week.map((day, di) => (
                     <div
                       key={di}
-                      className="rounded-[2px] cursor-default"
-                      style={{
-                        width: CELL,
-                        height: CELL,
-                        backgroundColor: getColor(day.value),
-                      }}
+                      className="cursor-default"
+                      data-testid="life-heatmap-cell"
+                      style={{ width: CELL, height: CELL }}
                       title={getTooltip(day)}
-                    />
+                    >
+                      <DoodleHeatCell level={getLevel(day.value)} color={INK} variant={wi * 7 + di} />
+                    </div>
                   ))}
                 </div>
               ))}
@@ -180,11 +181,9 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
       <div className="flex items-center gap-1 mt-2" style={{ paddingLeft: LABEL_W }}>
         <span className="text-caption2 text-muted-foreground/50">Less</span>
         {[0, 0.25, 0.5, 0.75, 1].map((v, i) => (
-          <div
-            key={i}
-            className="rounded-[2px]"
-            style={{ width: CELL, height: CELL, backgroundColor: getColor(v * (maxVal || 1)) }}
-          />
+          <div key={i} style={{ width: CELL, height: CELL }}>
+            <DoodleHeatCell level={getLevel(v * (maxVal || 1))} color={INK} variant={i} />
+          </div>
         ))}
         <span className="text-caption2 text-muted-foreground/50">More</span>
       </div>

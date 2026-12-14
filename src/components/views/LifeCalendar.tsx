@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, CalendarDays, Sparkles, Clock, Tag, X } from
 import { Button } from '@/components/ui/button';
 import { Moment, DayRecord } from '@/types';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
+import { DoodleHeatCell } from '@/components/DoodleHeat';
 import { autoClassifyTag, TAG_CATEGORY_COLORS, TAG_CATEGORY_ICONS } from '@/lib/autoTag';
 import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
@@ -168,12 +169,6 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
     return baseColor;
   };
 
-  const getCellOpacity = (count: number): number => {
-    if (count === 0) return 0.15;
-    const intensity = getIntensity(count, stats.maxCount);
-    return [0, 0.3, 0.5, 0.75, 1][intensity];
-  };
-
   return (
     <div className="flex-1 pb-24 px-4 sm:px-5 lg:px-6 max-w-5xl mx-auto w-full animate-fade-in">
       {/* Header */}
@@ -274,12 +269,14 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
                         day.isToday && "ring-1 ring-primary ring-offset-1 ring-offset-background",
                         selectedDay === day.dateStr && "ring-1 ring-foreground",
                       )}
-                      style={{
-                        backgroundColor: color || 'hsl(var(--muted))',
-                        opacity: getCellOpacity(day.count),
-                      }}
                       title={`${day.dateStr}: ${day.count} ${lang === 'zh' ? '条记录' : 'moments'}`}
-                    />
+                    >
+                      <DoodleHeatCell
+                        level={day.count > 0 ? (Math.max(1, getIntensity(day.count, stats.maxCount)) as 1 | 2 | 3 | 4) : 0}
+                        color={color || 'hsl(var(--primary))'}
+                        variant={weekIdx * 7 + dayIdx}
+                      />
+                    </button>
                   );
                 })}
               </div>
@@ -299,8 +296,10 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
           </div>
           <div className="flex items-center gap-1 text-caption2 text-muted-foreground/40">
             <span>{lang === 'zh' ? '少' : 'Less'}</span>
-            {[0.15, 0.3, 0.5, 0.75, 1].map((op, i) => (
-              <span key={i} className="w-[10px] h-[10px] rounded-[2px] bg-primary" style={{ opacity: op }} />
+            {([0, 1, 2, 3, 4] as const).map(level => (
+              <span key={level} className="block w-[10px] h-[10px]">
+                <DoodleHeatCell level={level} color="hsl(var(--primary))" variant={level} />
+              </span>
             ))}
             <span>{lang === 'zh' ? '多' : 'More'}</span>
           </div>

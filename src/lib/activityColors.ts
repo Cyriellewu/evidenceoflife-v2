@@ -121,6 +121,11 @@ export function getCalendarBlockChrome(accent: string, isDarkMode: boolean): CSS
   };
 }
 
+/** Stroke colour for the hand-drawn outline laid over a calendar event block (same alpha the Plan timeline uses). */
+export function getCalendarBlockOutline(accent: string, isDarkMode: boolean): string {
+  return `color-mix(in srgb, ${accent} ${isDarkMode ? 50 : 42}%, transparent)`;
+}
+
 export function getCalendarMonthBarStyle(accent: string, isDarkMode: boolean): CSSProperties {
   const canvas = isDarkMode ? 'hsl(var(--card))' : '#f9fafc';
   return {

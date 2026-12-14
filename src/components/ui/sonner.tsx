@@ -10,6 +10,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Phone: clear the bottom composer (it now rests at the very bottom edge beside the switcher pill).
+      mobileOffset={{ bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + 4.5rem + var(--today-switcher-h, 0px))' }}
       toastOptions={{
         classNames: {
           toast:

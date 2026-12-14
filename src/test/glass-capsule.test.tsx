@@ -53,6 +53,14 @@ describe('capsules use the shared glass utility', () => {
     expect(readFileSync('src/components/TodaySwitcherDock.tsx', 'utf8')).toContain("style={{ bottom: 'var(--today-dock-bottom)' }}");
   });
 
+  it('the dock rests collapsed: the pill reserves its width and the composer drops to the bottom row', () => {
+    // Index sets html[data-today-switcher="collapsed"] by default; the base (expanded) rule keeps the 3.25rem gap.
+    expect(css).toMatch(/html\[data-today-switcher="collapsed"\]\s*\{[^}]*--today-pill-w:\s*3\.5rem/);
+    expect(readFileSync('src/pages/Index.tsx', 'utf8')).not.toContain('chipExpanded');
+    render(<TodaySwitcherDock {...props} state="collapsed" />);
+    expect(screen.getByTestId('today-switcher-chip').className).toContain('opacity-100');
+  });
+
   it('the dock sits lower than the composer baseline, leaving a gap of at least 1rem above it', () => {
     // composer bottom = max(0.75rem, inset) + 3.25rem; dock top = max(inset - 0.75rem, 0.25rem) + 2.75rem (44px min height).
     const gap = (inset: number) => (Math.max(12, inset) + 52) - (Math.max(inset - 12, 4) + 44);
@@ -70,5 +78,37 @@ describe('capsules use the shared glass utility', () => {
     expect(chip.className).toMatch(/w-\[46px\]/);
     // Composer narrows by chip width + 10px gap.
     expect(css).toMatch(/--today-pill-w:\s*3\.5rem/);
+  });
+});
+
+describe('toasts clear the bottom composer', () => {
+  it('the sonner toaster lifts its phone offset above the composer row (collapsed dock leaves it at the bottom edge)', () => {
+    expect(readFileSync('src/components/ui/sonner.tsx', 'utf8')).toMatch(/mobileOffset=\{\{\s*bottom:[^}]*4\.5rem[^}]*--today-switcher-h/);
+  });
+});
+
+describe('collapsed pill lines up with the composer that is on screen', () => {
+  const props = { pane: 'recap' as const, todayMode: 'recap' as const, onTodayModeChange: () => {}, onExpand: () => {} };
+  const wrap = (left: number) => {
+    const el = document.createElement('div');
+    el.className = 'today-dock-shift';
+    el.getBoundingClientRect = () => ({ left, right: left + 300, width: 300, top: 0, bottom: 50, height: 50, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it('skips a composer still sliding off screen and re-measures after the pane lands', async () => {
+    vi.useFakeTimers();
+    const offscreen = wrap(-320); // previous pane, sliding out to the left
+    const current = wrap(54); // new pane, mid-slide
+    render(<TodaySwitcherDock {...props} state="collapsed" />);
+    const chip = screen.getByTestId('today-switcher-chip');
+    expect(chip.style.left).toBe('54px');
+    current.getBoundingClientRect = () => ({ left: 26, right: 326, width: 300, top: 0, bottom: 50, height: 50, x: 26, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const { act } = await import('@testing-library/react');
+    act(() => { vi.advanceTimersByTime(800); });
+    expect(chip.style.left).toBe('26px');
+    offscreen.remove(); current.remove();
+    vi.useRealTimers();
   });
 });

@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createMask,
+  dilateMask,
+  labelComponents,
+  maskBounds,
+  maskFromAlpha,
+  selectComponents,
+  significantComponents,
+} from '@/lib/sticker/mask';
+import {
+  buildOutlineLoops,
+  seededRandom,
+  signedArea,
+  smoothClosed,
+  traceContours,
+  wobbleClosed,
+  type Point,
+} from '@/lib/sticker/contour';
+import { buildSticker, DEFAULT_STICKER_OPTIONS, stickerMargin, type PixelBuffer } from '@/lib/sticker/composite';
+
+function rectMask(w: number, h: number, x0: number, y0: number, x1: number, y1: number) {
+  const m = createMask(w, h);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) m.data[y * w + x] = 1;
+  return m;
+}
+const count = (m: { data: Uint8Array }) => m.data.reduce((a, b) => a + b, 0);
+
+function circle(n: number, r: number): Point[] {
+  return Array.from({ length: n }, (_, i) => ({ x: 50 + r * Math.cos((2 * Math.PI * i) / n), y: 50 + r * Math.sin((2 * Math.PI * i) / n) }));
+}
+
+describe('dilateMask', () => {
+  it('grows a single pixel into a disc of the given radius', () => {
+    const m = rectMask(21, 21, 10, 10, 11, 11);
+    const d = dilateMask(m, 5);
+    expect(d.data[10 * 21 + 15]).toBe(1); // 5 px right
+    expect(d.data[10 * 21 + 16]).toBe(0); // 6 px right
+    expect(d.data[15 * 21 + 10]).toBe(1);
+    expect(d.data[15 * 21 + 15]).toBe(0); // corner of the box is outside the disc
+    expect(count(d)).toBeGreaterThan(70);
+    expect(count(d)).toBeLessThan(90);
+  });
+  it('radius 0 is a copy and does not mutate the input', () => {
+    const m = rectMask(8, 8, 2, 2, 4, 4);
+    const d = dilateMask(m, 0);
+    expect(Array.from(d.data)).toEqual(Array.from(m.data));
+    expect(d.data).not.toBe(m.data);
+    dilateMask(m, 2);
+    expect(count(m)).toBe(4);
+  });
+});
+
+describe('components', () => {
+  it('labels separate objects and selects one', () => {
+    const m = rectMask(30, 10, 1, 1, 8, 8);
+    for (let y = 2; y < 4; y++) for (let x = 20; x < 22; x++) m.data[y * 30 + x] = 1;
+    const c = labelComponents(m);
+    expect(c.count).toBe(2);
+    expect(significantComponents(c, 0.05)).toEqual([1, 2]);
+    expect(significantComponents(c, 0.5)).toEqual([1]);
+    const only = selectComponents(c, 30, 10, new Set([2]));
+    expect(count(only)).toBe(4);
+    expect(maskBounds(only)).toEqual({ x: 20, y: 2, width: 2, height: 2 });
+  });
+  it('maskFromAlpha thresholds soft alpha', () => {
+    const rgba = new Uint8ClampedArray([0, 0, 0, 127, 0, 0, 0, 128]);
+    expect(Array.from(maskFromAlpha(rgba, 2, 1).data)).toEqual([0, 1]);
+  });
+});
+
+describe('contours', () => {
+  it('traces a filled rectangle as one loop with the right area', () => {
+    const loops = traceContours(rectMask(12, 12, 2, 3, 9, 8));
+    expect(loops).toHaveLength(1);
+    expect(Math.abs(signedArea(loops[0]))).toBe(7 * 5);
+  });
+  it('reports a hole as a second loop', () => {
+    const m = rectMask(12, 12, 1, 1, 10, 10);
+    m.data[5 * 12 + 5] = 0;
+    expect(traceContours(m)).toHaveLength(2);
+  });
+  it('smoothing keeps a closed loop and rounds corners', () => {
+    const sq: Point[] = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }];
+    const s = smoothClosed(sq, 2);
+    expect(s).toHaveLength(16);
+    expect(s.every((p) => !(p.x === 0 && p.y === 0))).toBe(true);
+  });
+  it('seededRandom is deterministic per seed', () => {
+    const a = seededRandom(7);
+    const b = seededRandom(7);
+    expect([a(), a(), a()]).toEqual([b(), b(), b()]);
+    expect(seededRandom(8)()).not.toBe(seededRandom(7)());
+  });
+  it('wobble is deterministic with a seed, differs across seeds, and stays within amplitude', () => {
+    const base = circle(120, 30);
+    const opts = { amplitude: 2, wavelength: 40, seed: 5 };
+    const a = wobbleClosed(base, opts);
+    const b = wobbleClosed(base, opts);
+    const c = wobbleClosed(base, { ...opts, seed: 6 });
+    expect(a).toEqual(b);
+    expect(a).not.toEqual(c);
+    for (let i = 0; i < base.length; i++) {
+      expect(Math.hypot(a[i].x - base[i].x, a[i].y - base[i].y)).toBeLessThanOrEqual(2 + 1e-9);
+    }
+    expect(a.some((p, i) => p.x !== base[i].x || p.y !== base[i].y)).toBe(true);
+  });
+  it('zero amplitude leaves the loop untouched', () => {
+    const base = circle(40, 20);
+    expect(wobbleClosed(base, { amplitude: 0, wavelength: 30, seed: 1 })).toEqual(base);
+  });
+  it('buildOutlineLoops drops specks and is deterministic', () => {
+    const m = rectMask(60, 60, 10, 10, 40, 40);
+    m.data[55 * 60 + 55] = 1;
+    const o = { wobble: { amplitude: 1.5, wavelength: 30, seed: 3 }, minArea: 16 };
+    const a = buildOutlineLoops(m, o);
+    expect(a).toHaveLength(1);
+    expect(buildOutlineLoops(m, o)).toEqual(a);
+  });
+});
+
+describe('buildSticker', () => {
+  function syntheticCutout(): PixelBuffer {
+    const w = 40;
+    const h = 40;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 10; y < 30; y++) {
+      for (let x = 10; x < 30; x++) {
+        const i = (y * w + x) * 4;
+        data[i] = 200;
+        data[i + 1] = 30;
+        data[i + 2] = 30;
+        data[i + 3] = 255;
+      }
+    }
+    return { width: w, height: h, data };
+  }
+  const opts = { border: 6, stroke: 2, wobble: 1, seed: 4, ink: [10, 20, 30] as const };
+
+  it('adds a margin, keeps the object pixels, adds a white border and an ink edge', () => {
+    const cut = syntheticCutout();
+    const m = stickerMargin({ ...DEFAULT_STICKER_OPTIONS, ...opts });
+    const s = buildSticker(cut, opts);
+    expect(s.width).toBe(cut.width + m * 2);
+    const px = (x: number, y: number) => {
+      const i = (y * s.width + x) * 4;
+      return Array.from(s.data.slice(i, i + 4));
+    };
+    // Centre of the object is untouched.
+    expect(px(m + 20, m + 20)).toEqual([200, 30, 30, 255]);
+    // 3 px outside the object: opaque white border.
+    expect(px(m + 7, m + 20)).toEqual([255, 255, 255, 255]);
+    // Far corner stays transparent.
+    expect(px(0, 0)[3]).toBe(0);
+    // Somewhere on the row there is an ink-coloured edge pixel.
+    let inkPixels = 0;
+    for (let x = 0; x < s.width; x++) {
+      const [r, g, b, a] = px(x, m + 20);
+      if (a > 200 && r < 60 && g < 60 && b < 60) inkPixels++;
+    }
+    expect(inkPixels).toBeGreaterThan(0);
+  });
+
+  it('is deterministic for a seed and differs for another seed', () => {
+    const cut = syntheticCutout();
+    const a = buildSticker(cut, opts);
+    const b = buildSticker(cut, opts);
+    const c = buildSticker(cut, { ...opts, seed: 99 });
+    expect(Array.from(a.data)).toEqual(Array.from(b.data));
+    expect(Array.from(a.data)).not.toEqual(Array.from(c.data));
+  });
+
+  it('does not mutate the input cutout', () => {
+    const cut = syntheticCutout();
+    const copy = Array.from(cut.data);
+    buildSticker(cut, opts);
+    expect(Array.from(cut.data)).toEqual(copy);
+  });
+});

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { switchToRecap, todayTab } from './support/phone';
 
 // The menu button is hidden on phone (edge-swipe opens the drawer); keyboard users can still focus it.
 async function openDrawer(page: import('@playwright/test').Page) {
@@ -11,6 +12,15 @@ async function openDrawer(page: import('@playwright/test').Page) {
 // Selectors are roles and visible text; test ids are only the ones the app
 // already ships (moment-edit-text, composer-below).
 test.use({ viewport: { width: 390, height: 844 } });
+
+// The Tasks | Timeline | Recap switcher rests collapsed as one pill; tap it to open the full control.
+async function expandDock(page: Page) {
+  const dock = page.getByTestId('today-switcher-dock');
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
+  await page.getByTestId('today-switcher-chip').click();
+  await expect(dock).toHaveAttribute('data-state', 'expanded');
+  await page.waitForTimeout(350);
+}
 
 async function openDemo(page: Page) {
   await page.goto('/demo-app');
@@ -42,7 +52,8 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByText('Nothing due right now.')).toBeVisible();
 
     await goViaDrawer(page, 'Day');
-    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+    // Coming back to Plan on a phone lands on Tasks again.
+    await expect(todayTab(page, 'Tasks')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('Upcoming deadline composer is fully on screen and not covered by the top bar', async ({ page }) => {
@@ -78,7 +89,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
   test('Today: the moment edit card puts the text area above the photo strip', async ({ page }) => {
     await openDemo(page);
-    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+    await switchToRecap(page);
 
     // "cathedral steps" is a demo moment that has a photo. Tapping its title now edits
     // the title in place, so open the full edit card from the card itself (its emoji).
@@ -106,6 +117,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
   test('a long task title stays on one line: the Tasks row is not taller than a short one', async ({ page }) => {
     await openDemo(page);
+    await expandDock(page);
     await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
     const long = 'AI Coding Interview Prep and then review the whole system design notebook again tonight';
     const composer = page.getByPlaceholder(/Add a task/i).first();
@@ -123,6 +135,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
   test('completing a task shows the Undo capsule above the composer, not hidden by the header', async ({ page }) => {
     await openDemo(page);
+    await expandDock(page);
     await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
     await expect(page.getByText('Draft project notes').first()).toBeVisible();
 
@@ -215,6 +228,18 @@ test.describe('calendar view switcher stays reachable (390x844)', () => {
       await expectSwitcherOnScreen();
     }
   });
+});
+
+test('the public demo strip never makes the page itself scrollable', async ({ page }) => {
+  await openDemo(page);
+  const overflow = () => page.evaluate(() => document.scrollingElement!.scrollHeight - document.scrollingElement!.clientHeight);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await goViaDrawer(page, 'Calendar');
+  for (const view of ['Month', 'Week', 'Day']) {
+    await page.getByRole('tab', { name: view, exact: true }).click();
+    await page.waitForTimeout(300);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+  }
 });
 
 test('Profile has no empty top bar strip above its content', async ({ page }) => {

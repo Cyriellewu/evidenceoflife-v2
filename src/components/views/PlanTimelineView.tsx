@@ -87,6 +87,7 @@ import {
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME } from './planTimeline/planTimelineConstants';
 import { DoodleBlockOutline, DoodleHatchOverlay, DoodleNode, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleBar } from '@/components/DoodleProgress';
 
 interface PlanTimelineViewProps {
   todos: Todo[];
@@ -2715,15 +2716,15 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                           <div className="mt-1.5 space-y-[4px]" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                             <div className="flex items-center gap-1.5">
                               <span className="text-muted-foreground/50 flex-shrink-0 tabular-nums" style={{ fontSize: '12px', minWidth: '22px' }}>plan</span>
-                              <div className="flex-1 h-[4px] rounded-full bg-muted/30 overflow-hidden">
-                                <div className="h-full rounded-full transition-all" style={{ width: `${planBarPct}%`, backgroundColor: colorWithAlpha(0.35) }} />
+                              <div className="relative flex-1 h-[4px]">
+                                <DoodleBar pct={planBarPct} thickness={4} color={colorWithAlpha(0.35)} trackColor="hsl(var(--muted) / 0.3)" seed={1} />
                               </div>
                               <span className="text-muted-foreground/55 tabular-nums flex-shrink-0" style={{ fontSize: '12px', minWidth: '28px', textAlign: 'right' }}>{durationStr}</span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <span className="flex-shrink-0 tabular-nums" style={{ fontSize: '12px', color: blockColor, minWidth: '22px' }}>done</span>
-                              <div className="flex-1 h-[4px] rounded-full bg-muted/30 overflow-hidden">
-                                <div className="h-full rounded-full transition-all" style={{ width: `${actualBarPct}%`, backgroundColor: blockColor }} />
+                              <div className="relative flex-1 h-[4px]">
+                                <DoodleBar pct={actualBarPct} thickness={4} color={blockColor} trackColor="hsl(var(--muted) / 0.3)" seed={2} />
                               </div>
                               <span className="tabular-nums flex-shrink-0" style={{ fontSize: '12px', color: blockColor, minWidth: '28px', textAlign: 'right' }}>
                                 {actualDurationStr}{Math.abs(overrunMin) >= 3 ? ` ${overrunMin > 0 ? '+' : ''}${overrunMin}m` : ''}
@@ -2800,7 +2801,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 {blockProgressPct != null && height > 48 && !isEditingThis && (
                   <div className="flex items-center gap-1 mt-1" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                     <div
-                      className="flex-1 h-1.5 bg-muted/50 rounded-full overflow-hidden cursor-pointer relative"
+                      className="flex-1 h-1.5 cursor-pointer relative"
                       onClick={(e) => {
                         const rect = e.currentTarget.getBoundingClientRect();
                         const pct = Math.round(((e.clientX - rect.left) / rect.width) * 100 / 5) * 5;
@@ -2808,7 +2809,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         onUpdateTodo(parentTimerId, { progress: clamped, is_completed: clamped >= 100 });
                       }}
                     >
-                      <div className="h-full rounded-full transition-all" style={{ width: `${blockProgressPct}%`, backgroundColor: colorWithAlpha(0.5) }} />
+                      <DoodleBar pct={blockProgressPct} thickness={6} color={colorWithAlpha(0.5)} trackColor="hsl(var(--muted) / 0.5)" seed={3} />
                     </div>
                     <span
                       className="text-muted-foreground/50 tabular-nums"

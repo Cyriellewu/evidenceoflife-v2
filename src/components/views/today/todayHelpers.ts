@@ -278,20 +278,14 @@ export function cleanReplayTitle(rawTitle: string): string {
 }
 
 /**
- * Language to tell the story in: the language the moments are written in, not
- * the UI language. A Chinese diary under an English UI used to come out as
- * "You started with <中文> at 10:36, moved through <中文>…".
- * Falls back to the UI language when the text is mixed or has no letters.
+ * Language to tell the story in: the UI language. The connective text of a
+ * summary must be one language, and the person's own moment titles stay as
+ * written. This used to follow the moments' script, which gave an English
+ * sentence in a Chinese UI (and vice versa) for people who write mixed
+ * Chinese/English. The replay's 中文/EN toggle (forceLang) still overrides.
+ * `titles` is kept so callers keep one signature.
  */
-export function pickReplayLang(titles: string[], uiLang: string): 'zh' | 'en' {
-  const text = titles.join(' ');
-  const cjk = (text.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length;
-  const latin = (text.match(/[A-Za-z]/g) || []).length;
-  // A CJK character carries roughly a word; weigh it like ~3 Latin letters.
-  const cjkWeight = cjk * 3;
-  if (cjkWeight === 0 && latin === 0) return uiLang === 'zh' ? 'zh' : 'en';
-  if (cjkWeight >= latin * 1.5) return 'zh';
-  if (latin >= cjkWeight * 1.5) return 'en';
+export function pickReplayLang(_titles: string[], uiLang: string): 'zh' | 'en' {
   return uiLang === 'zh' ? 'zh' : 'en';
 }
 
@@ -379,4 +373,102 @@ export function buildYesterdayNudge(lang: string): string {
   return lang === 'zh'
     ? '昨天留下了痕迹。今天的第一个瞬间是什么？'
     : "Yesterday left a trail. What's today's first moment?";
+}
+
+/**
+ * A focus session saves a `focus-session` moment next to its task. When the
+ * task itself is already in the Recap stream and the moment's span sits inside
+ * the task's span, the moment is the same work: drop it so the task doesn't
+ * show twice ("Integration round 1h 12m" + "☺ Integration round 1h12m").
+ * The parent is found by the `todo-session:<id>` tag, or for older moments by
+ * a unique title match (`<task title>` or `<task title> · <note>`).
+ */
+const FOCUS_COVER_SLACK_MS = 2 * 60_000;
+export function isDuplicateFocusSession(
+  moment: { tags?: string[] | null; text?: string | null; timer_started_at?: string | null; timer_ended_at?: string | null; createdAt?: string },
+  shownTodos: { id: string; title: string; timer_started_at?: string | null; timer_ended_at?: string | null }[],
+): boolean {
+  const tags = moment.tags || [];
+  if (!tags.includes('focus-session')) return false;
+  const sessionTag = tags.find(t => t.startsWith('todo-session:'));
+  let parent = sessionTag ? shownTodos.find(t => t.id === sessionTag.slice('todo-session:'.length)) : undefined;
+  if (!parent && !sessionTag) {
+    const head = (moment.text || '').split(' · ')[0].trim();
+    const hits = head ? shownTodos.filter(t => t.title.trim() === head) : [];
+    if (hits.length === 1) parent = hits[0];
+  }
+  if (!parent?.timer_started_at || !parent.timer_ended_at) return false;
+  const startIso = moment.timer_started_at || moment.createdAt;
+  if (!startIso) return false;
+  const start = Date.parse(startIso);
+  const end = moment.timer_ended_at ? Date.parse(moment.timer_ended_at) : start;
+  const pStart = Date.parse(parent.timer_started_at);
+  const pEnd = Date.parse(parent.timer_ended_at);
+  if (![start, end, pStart, pEnd].every(Number.isFinite)) return false;
+  return start >= pStart - FOCUS_COVER_SLACK_MS && end <= pEnd + FOCUS_COVER_SLACK_MS;
+}
+
+/**
+ * Same-name entries that sit next to each other in the Recap list read as one
+ * piece of work (two timers back to back on one task, two moments titled
+ * alike). Same title rule as `isDuplicateFocusSession`: trim, case-fold, and
+ * only the head before " · ".
+ */
+export function normalizeRecapTitle(title?: string | null): string {
+  return (title || '').split(' · ')[0].trim().toLowerCase();
+}
+
+/**
+ * Group ADJACENT entries with the same normalised title and the same kind.
+ * Display only: every input item lands in exactly one group, in order, and
+ * nothing is changed. Entries with no title, or that `canMerge` rejects
+ * (plan outlines, calendar events), always stay alone.
+ */
+export function groupConsecutiveSameTitle<T>(
+  items: readonly T[],
+  opts: { title: (item: T) => string; kind: (item: T) => string; canMerge?: (item: T) => boolean },
+): T[][] {
+  const groups: T[][] = [];
+  let lastKey: string | null = null;
+  for (const item of items) {
+    const title = normalizeRecapTitle(opts.title(item));
+    const key = title && (opts.canMerge?.(item) ?? true) ? `${opts.kind(item)}\u0000${title}` : null;
+    const last = groups[groups.length - 1];
+    if (key !== null && key === lastKey && last) {
+      last.push(item);
+    } else {
+      groups.push([item]);
+      lastKey = key;
+    }
+  }
+  return groups;
+}
+
+export interface RecapSegment {
+  start: Date;
+  end?: Date;
+  seconds: number;
+  photos: string[];
+  tags: string[];
+  notes: string[];
+}
+
+/** What one merged row shows: first start to last end, summed time, the union of photos, tags and notes. */
+export function summarizeRecapSegments(segments: readonly RecapSegment[]) {
+  const starts = segments.map(s => s.start.getTime());
+  const ends = segments.map(s => (s.end ?? s.start).getTime());
+  const seconds = segments.reduce((sum, s) => {
+    const own = s.seconds > 0 ? s.seconds : s.end ? Math.max(0, Math.round((s.end.getTime() - s.start.getTime()) / 1000)) : 0;
+    return sum + own;
+  }, 0);
+  const lastEnd = segments.some(s => s.end) ? new Date(Math.max(...ends)) : undefined;
+  return {
+    count: segments.length,
+    start: new Date(Math.min(...starts)),
+    end: lastEnd,
+    seconds,
+    photos: uniquePhotoList(segments.flatMap(s => s.photos)),
+    tags: Array.from(new Set(segments.flatMap(s => s.tags))),
+    notes: segments.flatMap(s => s.notes).map(n => n.trim()).filter(Boolean),
+  };
 }

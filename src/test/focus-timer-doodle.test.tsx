@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { authValue } = vi.hoisted(() => ({
@@ -81,11 +81,14 @@ describe('growth graphic is a doodle, not an emoji', () => {
     expect(document.body.textContent).not.toMatch(/[🌱🌿🌳🌲]/u);
   });
 
-  it('keeps the stage · session · task line on one row inside the ring', () => {
+  it('keeps stage · % on one row inside the ring and task progress below it', () => {
     renderOverlay(todo({ timer_started_at: minutesAgo(15), progress: 65 } as Partial<Todo>));
-    const row = screen.getByTitle('Task progress').parentElement!;
-    expect(row.className).toContain('whitespace-nowrap');
-    expect(row).toHaveTextContent(/task 65%/);
+    const caption = screen.getByTestId('focus-ring-caption');
+    expect(caption.className).toContain('whitespace-nowrap');
+    expect(caption).toHaveTextContent(/Tree\s*·\s*60%/);
+    const taskRow = screen.getByTitle('Task progress').parentElement!;
+    expect(screen.getByTestId('focus-ring').contains(taskRow)).toBe(false);
+    expect(taskRow).toHaveTextContent(/Task 65%/);
   });
 
   it('has a distinct drawing per stage and clamps out-of-range stages', () => {
@@ -128,18 +131,37 @@ describe('growth graphic is a doodle, not an emoji', () => {
 });
 
 describe('FloatingTimer chip', () => {
-  it('compact chip keeps tree, clock and pause but drops the title text', () => {
+  it('compact (phone, other pages) is a small round badge: ring + sapling, no pill text', () => {
     render(
       <LanguageProvider>
-        <FloatingTimer todo={todo()} isPaused={false} onClick={() => {}} onTogglePause={() => {}} compact />
+        <FloatingTimer todo={todo({ timer_started_at: minutesAgo(12) })} isPaused={false} onClick={() => {}} onTogglePause={() => {}} compact />
       </LanguageProvider>,
     );
     const chip = document.querySelector('[data-floating-timer]') as HTMLElement;
     expect(chip).toHaveAttribute('data-compact', 'true');
-    expect(chip).toHaveAttribute('aria-label', 'Draft notes');
-    expect(chip.textContent).not.toContain('Draft notes');
+    expect(chip.className).toContain('rounded-full');
+    expect(chip.className).toMatch(/\bh-12\b/);
+    expect(chip.className).toMatch(/\bw-12\b/);
+    // Title and clock live in the accessible name, not on screen.
+    expect(chip.getAttribute('aria-label')).toMatch(/^Draft notes · \d{2}:\d{2}/);
+    expect(chip.textContent).toBe('');
     expect(screen.getByTestId('doodle-tree')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    const ring = screen.getByTestId('floating-timer-ring');
+    expect(ring).toHaveAttribute('pathLength', '100');
+    expect(Number(ring.getAttribute('data-progress'))).toBeGreaterThan(0);
+    // Pause lives in the full timer that the badge opens.
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+  });
+
+  it('compact badge opens the full timer on tap', () => {
+    const onClick = vi.fn();
+    render(
+      <LanguageProvider>
+        <FloatingTimer todo={todo()} isPaused={false} onClick={onClick} compact />
+      </LanguageProvider>,
+    );
+    fireEvent.click(document.querySelector('[data-floating-timer]') as HTMLElement);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it('regular chip still shows the title', () => {
@@ -167,5 +189,52 @@ describe('collectRunningTodos (what the shell chip is built from)', () => {
     const today = [todo({ id: 'a' })];
     const prev = [todo({ id: 'a' }), todo({ id: 'night', timer_started_at: minutesAgo(600) })];
     expect(collectRunningTodos(today, prev, now).map(t => t.id)).toEqual(['a', 'night']);
+  });
+});
+
+describe('phone focus overlay layout', () => {
+  it('has no "tap outside" hint, no status line and no decorative background circle', () => {
+    const { container } = renderOverlay(todo());
+    expect(screen.queryByText(/Tap outside to minimize/i)).toBeNull();
+    expect(screen.queryByText(/轻触空白处/)).toBeNull();
+    expect(screen.queryByText(/^(Focusing|Continuing)/i)).toBeNull();
+    expect(container.querySelector('.opacity-35')).toBeNull();
+    expect(container.querySelector('.top-\\[54\\%\\]')).toBeNull();
+  });
+
+  it('the corner minimize button calls onMinimize', () => {
+    const onMinimize = vi.fn();
+    render(
+      <LanguageProvider>
+        <FocusTimerOverlay todo={todo()} onMinimize={onMinimize} onComplete={() => {}} onSaveAndContinue={() => {}} onCancel={() => {}} />
+      </LanguageProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize' }));
+    expect(onMinimize).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancel is an icon-only button with an aria-label', () => {
+    renderOverlay(todo());
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel.textContent).toBe('');
+    expect(cancel.className).toContain('rounded-full');
+  });
+
+  it('the ring is 208px on phone and 224px from sm up, with tree, clock and caption inside', () => {
+    renderOverlay(todo());
+    const ring = screen.getByTestId('focus-ring');
+    expect(ring.className).toContain('h-[208px]');
+    expect(ring.className).toContain('w-[208px]');
+    expect(ring.className).toContain('sm:h-[224px]');
+    expect(ring.contains(screen.getByTestId('doodle-tree'))).toBe(true);
+    expect(ring.contains(screen.getByTestId('focus-ring-caption'))).toBe(true);
+    expect(ring.textContent).toMatch(/\d\d:\d\d:\d\d/);
+  });
+
+  it('the tag chip sits in the top corner row with the minimize button', () => {
+    renderOverlay(todo({ tags: ['work'] } as Partial<Todo>));
+    const chip = screen.getByText('work');
+    const minimize = screen.getByRole('button', { name: 'Minimize' });
+    expect(chip.closest('div')).toBe(minimize.closest('div'));
   });
 });

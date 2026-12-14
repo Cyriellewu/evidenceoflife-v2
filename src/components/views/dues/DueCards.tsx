@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import type { DueWithStats } from '@/hooks/useDues';
+import { DoodleRing } from '@/components/DoodleProgress';
 
 export function getTimeLeft(due: string, t: (key: string) => string, isCompleted?: boolean) {
   const dueDate = parseISO(due);
@@ -148,8 +149,6 @@ function CheckinRing({
   ariaLabel?: string;
 }) {
   const stroke = 3;
-  const radius = (size - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
   const ratio = Math.min(1, count / Math.max(1, target));
   const met = count >= target;
 
@@ -165,28 +164,15 @@ function CheckinRing({
       )}
       style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} className="-rotate-90">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          strokeWidth={stroke}
-          stroke="hsl(var(--surface-soft-hover))"
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          strokeWidth={stroke}
-          stroke="hsl(var(--habit))"
-          strokeLinecap="round"
-          strokeDasharray={circ}
-          strokeDashoffset={circ * (1 - ratio)}
-          className="transition-[stroke-dashoffset] duration-300 ease-out"
-        />
-      </svg>
+      <DoodleRing
+        ratio={ratio}
+        size={size}
+        strokeWidth={stroke}
+        color="hsl(var(--habit))"
+        trackColor="hsl(var(--surface-soft-hover))"
+        seed={target}
+        testId="checkin-ring"
+      />
       <span
         className={cn(
           'absolute inset-0 flex items-center justify-center text-footnote font-semibold tabular-nums leading-none transition-colors',

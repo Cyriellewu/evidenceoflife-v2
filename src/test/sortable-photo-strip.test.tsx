@@ -4,7 +4,7 @@ import { SortablePhotoStrip } from '@/components/composer/SortablePhotoStrip';
 import { photoIds, reorderPhotos } from '@/components/composer/photoReorder';
 
 vi.mock('@/components/StorageImage', () => ({
-  StorageImage: ({ src }: { src: string }) => <img data-src={src} alt="" />,
+  StorageImage: ({ src, className }: { src: string; className?: string }) => <img data-src={src} alt="" className={className} />,
 }));
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en' }) }));
 
@@ -58,6 +58,21 @@ describe('SortablePhotoStrip', () => {
     expect(screen.getAllByTestId('photo-doodle-tilt').map(el => el.style.transform)).toEqual(['rotate(-1deg)', 'rotate(1deg)', 'rotate(-1deg)']);
     rerender(<SortablePhotoStrip photos={photos} onReorder={() => {}} onRemove={() => {}} size="sm" />);
     expect(screen.queryByTestId('photo-doodle-frame')).toBeNull();
+  });
+
+  it('a single recap photo is shown whole at its own aspect ratio, never cropped into a fixed box', () => {
+    render(<SortablePhotoStrip photos={['u1']} onReorder={() => {}} size="single" />);
+    const img = screen.getByTestId('photo-thumb').querySelector('img')!;
+    expect(img.className).toContain('object-contain');
+    expect(img.className).not.toContain('object-cover');
+    expect(img.className).toMatch(/\bh-auto\b/);
+    expect(img.className).toMatch(/\bw-auto\b/);
+    expect(img.className).not.toMatch(/(^|\s)h-\[\d+px\]/);
+  });
+
+  it('multi-photo thumbnails stay uniform crops', () => {
+    render(<SortablePhotoStrip photos={photos} onReorder={() => {}} size="view" />);
+    screen.getAllByTestId('photo-thumb').forEach(t => expect(t.querySelector('img')!.className).toContain('object-cover'));
   });
 
   it('only photos added after mount draw in (doodle-wipe)', () => {

@@ -3,17 +3,17 @@ import { cn } from '@/lib/utils';
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { useLanguage } from '@/hooks/useLanguage';
 import { PlanPaneSwitcher, type TodayPane } from '@/components/PlanPaneSwitcher';
-import { DoodleClock, DoodleNote } from '@/components/DoodleIcons';
+import { DoodleNote } from '@/components/DoodleIcons';
 import type { SwitcherState } from '@/lib/scrollDirection';
 
 /**
  * Phone Today switcher under the composer. Expanded: the full sliding
- * Tasks | Timeline | Recap control sits below the input. Collapsed (reading
- * downward): the three tabs fold into ONE small pill showing the current
- * mode's icon, on the SAME row as the input, immediately to its left. The
- * input slides down to the bottom edge and narrows by `--today-pill-w`
- * (html[data-today-switcher="collapsed"], index.css), so the pill is never
- * below the input. Scrolling back up, or tapping the pill, expands again.
+ * Tasks | Timeline | Recap control sits below the input. Collapsed (the
+ * default): ONE small pill with a single fixed icon, on the SAME row as the
+ * input, immediately to its left. The input sits at the bottom edge and
+ * narrows by `--today-pill-w` (html[data-today-switcher="collapsed"],
+ * index.css), so the pill is never below the input. Only tapping the pill
+ * expands; picking a pane, scrolling down or tapping outside collapses.
  * While typing (`typing`, keyboard open) the whole dock is hidden so only the
  * input shows. Transitions honour prefers-reduced-motion.
  */
@@ -23,6 +23,7 @@ export function TodaySwitcherDock({
   todayMode,
   onTodayModeChange,
   onExpand,
+  onCollapse,
   typing = false,
 }: {
   state: SwitcherState;
@@ -30,6 +31,8 @@ export function TodaySwitcherDock({
   todayMode: 'plan' | 'recap';
   onTodayModeChange: (mode: 'plan' | 'recap') => void;
   onExpand: () => void;
+  /** A pane was picked from the expanded control. */
+  onCollapse?: () => void;
   /** A text field has focus: hide the dock entirely. */
   typing?: boolean;
 }) {
@@ -41,13 +44,21 @@ export function TodaySwitcherDock({
   useEffect(() => {
     const measure = () => {
       if (dockMeasureBlocked()) return;
-      const wrap = document.querySelector('.today-dock-shift');
-      if (wrap) setPillLeft(Math.round(wrap.getBoundingClientRect().left));
+      // Both panes' composers can be mounted mid-switch: use the one on screen.
+      const wraps = Array.from(document.querySelectorAll<HTMLElement>('.today-dock-shift'));
+      const onScreen = wraps.find((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.left >= 0 && r.left < window.innerWidth;
+      }) ?? wraps[0];
+      if (onScreen) setPillLeft(Math.round(onScreen.getBoundingClientRect().left));
     };
     measure();
     const raf = requestAnimationFrame(measure);
+    // A pane switch slides the new pane in; measure again once it has landed,
+    // or the pill keeps a mid-slide position and overlaps the input.
+    const settle = [320, 700].map((ms) => window.setTimeout(measure, ms));
     const unsubscribe = subscribeDockMeasure(measure);
-    return () => { cancelAnimationFrame(raf); unsubscribe(); };
+    return () => { cancelAnimationFrame(raf); settle.forEach(clearTimeout); unsubscribe(); };
   }, [pane, state]);
   const labels: Record<TodayPane, string> = {
     list: lang === 'zh' ? '任务' : 'Tasks',
@@ -71,6 +82,7 @@ export function TodaySwitcherDock({
         <div
           className={cn(motion, 'origin-bottom-left', collapsed ? 'pointer-events-none -translate-x-3 translate-y-2 scale-90 opacity-0' : 'pointer-events-auto translate-y-0 scale-100 opacity-100')}
           aria-hidden={collapsed}
+          onClick={onCollapse}
           // inert keeps the hidden segments out of the tab order and AT tree.
           {...(collapsed ? { inert: '' as unknown as boolean } : {})}
         >
@@ -97,30 +109,18 @@ export function TodaySwitcherDock({
           // Same baseline as the composer (max(0.75rem, safe inset)), measured from the dock's own bottom.
           style={{ left: pillLeft ?? 8, bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) - var(--today-dock-bottom))' }}
         >
-          <SwitcherDoodle pane={pane} />
+          <SwitcherDoodle />
         </button>
       </div>
     </div>
   );
 }
 
-/** The current mode's hand-inked icon: tasks list, clock for the timeline, note for the recap. */
-function SwitcherDoodle({ pane }: { pane: TodayPane }) {
+/** One unified hand-inked icon for the pill (the Recap note), whatever the current pane. */
+function SwitcherDoodle() {
   return (
-    <span data-testid="switcher-doodle" data-pane={pane} className="flex h-5 w-5 items-center justify-center">
-      {pane === 'timeline' ? (
-        <DoodleClock size={20} strokeWidth={1.8} />
-      ) : pane === 'recap' ? (
-        <DoodleNote size={20} strokeWidth={1.8} />
-      ) : (
-        <svg aria-hidden viewBox="0 0 24 24" fill="none" className="h-5 w-5 overflow-visible" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3.8 6.6 C4.6 7.6 5.2 8.2 5.9 8.8 C7 7.4 7.9 6 8.9 4.9" />
-          <path d="M12.2 7 C14.6 6.6 17.4 7.1 20.2 6.8" />
-          <path d="M3.9 13.1 C4.7 14.1 5.3 14.7 6 15.3 C7.1 13.9 8 12.5 9 11.4" />
-          <path d="M12.3 13.6 C14.5 13.3 17 13.7 19.6 13.4" />
-          <path d="M4.2 19.4 C6.8 19 9 19.6 10.4 19.2 M12.4 20 C14.6 19.7 16.6 20.1 18.4 19.8" />
-        </svg>
-      )}
+    <span data-testid="switcher-doodle" className="flex h-5 w-5 items-center justify-center">
+      <DoodleNote size={20} strokeWidth={1.8} />
     </span>
   );
 }

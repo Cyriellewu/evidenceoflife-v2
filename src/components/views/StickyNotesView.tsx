@@ -5,6 +5,7 @@ import {
   DndContext,
   closestCenter,
   pointerWithin,
+  useDraggable,
   useDroppable,
   type CollisionDetection,
   type DragEndEvent,
@@ -526,12 +527,22 @@ function NoteCard({
 
 
 const CAT_PREFIX = 'cat:';
+/** Drag id of a category chip itself (the chip is also the `cat:` drop target for notes). */
+const TAB_DRAG_PREFIX = 'tabdrag:';
 const SHELL_FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--surface-soft))]';
 const GRIP_BUTTON = 'flex h-8 w-8 flex-shrink-0 touch-none items-center justify-center rounded-full -ml-1.5 -mt-1 cursor-grab active:cursor-grabbing text-current/40 hover:text-current hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/35';
 
 // Chips win only while the pointer is over one (drop = move to that category);
 // otherwise the nearest note decides where the dragged note lands.
 const collisionDetection: CollisionDetection = args => {
+  // Dragging a category chip: only other chips are targets, nearest wins.
+  if (String(args.active.id).startsWith(TAB_DRAG_PREFIX)) {
+    const self = `${CAT_PREFIX}${String(args.active.id).slice(TAB_DRAG_PREFIX.length)}`;
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(c => String(c.id).startsWith(CAT_PREFIX) && c.id !== self),
+    });
+  }
   const chips = pointerWithin(args).filter(c => String(c.id).startsWith(CAT_PREFIX));
   if (chips.length > 0) return chips;
   return closestCenter({
@@ -571,35 +582,47 @@ function SortableNote({ id, children }: {
 }
 
 function CategoryChip({
-  tab, pal, count, isActive, isEditing, draft, isDragging, canEdit,
+  tab, pal, count, isActive, isEditing, draft, canEdit,
   onSelect, onStartEdit, onDraftChange, onCommit, onCancel, onDelete, onCycleColor,
-  onDragStart, onDragEnd, onDropTab,
 }: {
   tab: Tab; pal: StyleConfigPalette; count: number; isActive: boolean; isEditing: boolean; draft: string;
-  isDragging: boolean; canEdit: boolean;
+  canEdit: boolean;
   onSelect: () => void; onStartEdit: () => void; onDraftChange: (v: string) => void;
   onCommit: () => void; onCancel: () => void; onDelete: () => void; onCycleColor: () => void;
-  onDragStart: () => void; onDragEnd: () => void; onDropTab: () => void;
 }) {
   const { t } = useLanguage();
-  const { setNodeRef, isOver } = useDroppable({ id: `${CAT_PREFIX}${tab.id}` });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `${CAT_PREFIX}${tab.id}` });
+  // Reorder with dnd-kit (long-press on touch, small move with a mouse). The old
+  // HTML5 draggable never fires on iOS, so chips could not be reordered on a phone.
+  const { setNodeRef: setDragRef, attributes, listeners, transform, isDragging } = useDraggable({
+    id: `${TAB_DRAG_PREFIX}${tab.id}`,
+    disabled: !canEdit || isEditing,
+  });
+  const setNodeRef = (el: HTMLDivElement | null) => { setDropRef(el); setDragRef(el); };
+  // dnd-kit sets aria-disabled while dragging is off (e.g. renaming). On the chip
+  // that would mark the rename input inside it as disabled, so leave it out.
+  const { 'aria-disabled': _ariaDisabled, ...dragAttributes } = attributes;
   const iconButton = cn('p-1.5 -m-1.5 rounded transition-[opacity,color] flex-shrink-0 text-current/45 hover:text-current/80', SHELL_FOCUS_RING, isActive ? pal.text : 'text-muted-foreground');
   return (
     <div
       ref={setNodeRef}
-      draggable={canEdit}
-      onDragStart={canEdit ? onDragStart : undefined}
-      onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-      onDrop={e => { e.preventDefault(); onDropTab(); }}
-      onDragEnd={onDragEnd}
+      data-testid="category-chip"
+      {...(canEdit ? dragAttributes : {})}
+      {...(canEdit ? listeners : {})}
+      // dnd-kit marks the node role="button"; the chip holds real buttons (name,
+      // colour, delete), so expose it as a group to avoid a button inside a button.
+      role="group"
+      style={transform ? { transform: CSS.Translate.toString(transform), zIndex: 20, position: 'relative' } : undefined}
       className={cn(
-        'group/tab flex min-h-9 items-center gap-1.5 rounded-full border transition-all px-2.5 py-1',
-        canEdit && 'cursor-grab active:cursor-grabbing',
+        'group/tab flex min-h-9 select-none items-center gap-1.5 rounded-full border transition-all px-2.5 py-1 [-webkit-touch-callout:none]',
+        // touch-none: otherwise the browser claims the finger as a pan and cancels the
+        // long-press drag. The chip row sits in the fixed header, so nothing scrolls under it.
+        canEdit && 'cursor-grab touch-none active:cursor-grabbing',
         isActive
           ? cn(pal.bg, pal.border, pal.text, 'shadow-sm ring-1 ring-current/15')
           : 'text-muted-foreground border-border/70 bg-background/70 hover:text-foreground hover:border-border',
         isOver && 'ring-2 ring-primary/50',
-        isDragging && 'opacity-50',
+        isDragging && 'shadow-lg ring-2 ring-primary/40',
       )}
     >
       {canEdit ? (
@@ -714,7 +737,6 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
   const [editingTabId, setEditingTabId] = useState<string | null>(null);
   const [tabDraft, setTabDraft] = useState('');
   const [newNoteTitle, setNewNoteTitle] = useState('');
-  const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
 
   // Notes under a category the list no longer knows (deleted, or created on
   // another device) are shown under a virtual Unsorted chip, never hidden.
@@ -780,8 +802,15 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over) return;
-    const noteId = String(active.id);
     const overId = String(over.id);
+    if (String(active.id).startsWith(TAB_DRAG_PREFIX)) {
+      if (!overId.startsWith(CAT_PREFIX)) return;
+      const from = cats.categories.findIndex(c => c.id === String(active.id).slice(TAB_DRAG_PREFIX.length));
+      const to = cats.categories.findIndex(c => c.id === overId.slice(CAT_PREFIX.length));
+      if (from >= 0 && to >= 0 && from !== to) cats.move(from, to);
+      return;
+    }
+    const noteId = String(active.id);
     const note = notes.find(n => n.id === noteId);
     if (!note || overId === noteId) return;
 
@@ -797,6 +826,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
   };
 
   const nameOf = (id: string) => {
+    if (id.startsWith(TAB_DRAG_PREFIX)) return tabs.find(tab => tab.id === id.slice(TAB_DRAG_PREFIX.length))?.name ?? '';
     if (id.startsWith(CAT_PREFIX)) return tabs.find(tab => tab.id === id.slice(CAT_PREFIX.length))?.name ?? '';
     return notes.find(n => n.id === id)?.title || (lang === 'zh' ? '便签' : 'Note');
   };
@@ -854,7 +884,6 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
                     isActive={activeTab?.id === tab.id}
                     isEditing={editingTabId === tab.id}
                     draft={tabDraft}
-                    isDragging={draggedTabId === tab.id}
                     canEdit={!isVirtual}
                     onSelect={() => setActiveTabId(tab.id)}
                     onStartEdit={() => { setEditingTabId(tab.id); setTabDraft(tab.name); }}
@@ -863,14 +892,6 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
                     onCancel={() => setEditingTabId(null)}
                     onDelete={() => handleDeleteTab(tab.id)}
                     onCycleColor={() => cats.cycleColor(tab.id)}
-                    onDragStart={() => setDraggedTabId(tab.id)}
-                    onDragEnd={() => setDraggedTabId(null)}
-                    onDropTab={() => {
-                      const from = cats.categories.findIndex(c => c.id === draggedTabId);
-                      const to = cats.categories.findIndex(c => c.id === tab.id);
-                      if (from >= 0 && to >= 0) cats.move(from, to);
-                      setDraggedTabId(null);
-                    }}
                   />
                 );
               })}

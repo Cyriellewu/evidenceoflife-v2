@@ -2,29 +2,30 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { nextSwitcherState } from '@/lib/scrollDirection';
+import { writePlanMobilePane } from '@/components/PlanPaneSwitcher';
 import { TodaySwitcherDock } from '@/components/TodaySwitcherDock';
 
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en' }) }));
 
 describe('nextSwitcherState', () => {
-  it('collapses after reading down past the threshold and expands on scrolling back up', () => {
-    expect(nextSwitcherState('expanded', 20, 120)).toBe('collapsed');
-    expect(nextSwitcherState('collapsed', -30, 100)).toBe('expanded');
+  it('collapses after reading down past the threshold', () => {
+    expect(nextSwitcherState('expanded', 20)).toBe('collapsed');
   });
-  it('stays collapsed on small upward jitter (< expand threshold)', () => {
-    expect(nextSwitcherState('collapsed', -20, 100)).toBe('collapsed');
+  it('scrolling up never expands (only a tap does)', () => {
+    expect(nextSwitcherState('collapsed', -30)).toBe('collapsed');
+    expect(nextSwitcherState('collapsed', -500)).toBe('collapsed');
   });
   it('ignores jitter under the threshold', () => {
-    expect(nextSwitcherState('expanded', 5, 50)).toBe('expanded');
-    expect(nextSwitcherState('collapsed', -5, 50)).toBe('collapsed');
+    expect(nextSwitcherState('expanded', 5)).toBe('expanded');
+    expect(nextSwitcherState('collapsed', -5)).toBe('collapsed');
   });
-  it('is always expanded at the top', () => {
-    expect(nextSwitcherState('collapsed', 30, 0)).toBe('expanded');
+  it('an expanded switcher stays expanded on upward scrolling', () => {
+    expect(nextSwitcherState('expanded', -40)).toBe('expanded');
   });
 });
 
 describe('TodaySwitcherDock', () => {
-  beforeEach(() => localStorage.setItem('plan-mobile-pane', 'timeline'));
+  beforeEach(() => writePlanMobilePane('timeline'));
   const props = { pane: 'timeline' as const, todayMode: 'plan' as const, onTodayModeChange: vi.fn(), onExpand: vi.fn() };
 
   it('expanded: full switcher is interactive, chip is hidden from assistive tech', () => {
@@ -34,10 +35,20 @@ describe('TodaySwitcherDock', () => {
     expect(screen.getByTestId('today-switcher-chip')).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('expanded: picking a pane asks the dock to collapse', () => {
+    const onCollapse = vi.fn();
+    render(<TodaySwitcherDock {...props} onCollapse={onCollapse} state="expanded" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Tasks' }));
+    expect(onCollapse).toHaveBeenCalled();
+  });
+
   it('collapsed: shows the current pane as a chip that expands on tap', () => {
     const onExpand = vi.fn();
     render(<TodaySwitcherDock {...props} onExpand={onExpand} state="collapsed" />);
     expect(screen.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'collapsed');
+    // Collapsed hides the full control from assistive tech.
+    expect(screen.getByRole('tablist', { hidden: true })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Timeline' })).toBeNull();
     const chip = screen.getByTestId('today-switcher-chip');
     expect(chip).toHaveAccessibleName(/Timeline/);
     expect(chip).toHaveAttribute('aria-hidden', 'false');
@@ -49,20 +60,25 @@ describe('TodaySwitcherDock', () => {
 describe('collapse direction and inline placement', () => {
   const props = { todayMode: 'plan' as const, onTodayModeChange: vi.fn(), onExpand: vi.fn() };
 
-  it('scrolling DOWN collapses, scrolling UP expands (never inverted)', () => {
+  it('scrolling DOWN collapses, scrolling UP never expands', () => {
     // Positive delta = the user scrolled down.
-    expect(nextSwitcherState('expanded', 40, 300)).toBe('collapsed');
-    expect(nextSwitcherState('collapsed', -40, 260)).toBe('expanded');
-    expect(nextSwitcherState('expanded', -40, 260)).toBe('expanded');
-    expect(nextSwitcherState('collapsed', 40, 300)).toBe('collapsed');
+    expect(nextSwitcherState('expanded', 40)).toBe('collapsed');
+    expect(nextSwitcherState('collapsed', -40)).toBe('collapsed');
+    expect(nextSwitcherState('expanded', -40)).toBe('expanded');
+    expect(nextSwitcherState('collapsed', 40)).toBe('collapsed');
   });
 
-  it('the collapsed pill shows the current mode icon', () => {
-    for (const pane of ['list', 'timeline', 'recap'] as const) {
+  it('the collapsed pill shows one unified icon (the Recap note) and names the current pane', () => {
+    const svgs: string[] = [];
+    for (const [pane, name] of [['list', /Tasks/], ['timeline', /Timeline/], ['recap', /Recap/]] as const) {
       const { unmount } = render(<TodaySwitcherDock {...props} pane={pane} state="collapsed" />);
-      expect(screen.getByTestId('switcher-doodle')).toHaveAttribute('data-pane', pane);
+      const doodle = screen.getByTestId('switcher-doodle');
+      expect(doodle).not.toHaveAttribute('data-pane');
+      svgs.push(doodle.innerHTML);
+      expect(screen.getByTestId('today-switcher-chip')).toHaveAccessibleName(name);
       unmount();
     }
+    expect(new Set(svgs).size).toBe(1);
   });
 
   it('the pill sits on the composer row: bottom-anchored from the same baseline, not below the input', () => {
