@@ -23,4 +23,15 @@ describe('cityFromPlaceNames', () => {
     expect(cityFromPlaceNames([{ name: 'Just a name' }])).toBe('');
     expect(cityFromPlaceNames([{ name: '咖啡店，杭州' }])).toBe('杭州');
   });
+
+  it('skips a trailing country, state or ZIP and handles ties and empty names', () => {
+    expect(cityFromPlaceNames([{ name: 'Cafe, Seattle, USA' }])).toBe('Seattle');
+    expect(cityFromPlaceNames([{ name: 'Pho Ha Noi, Fremont, CA 94538' }])).toBe('Fremont');
+    expect(cityFromPlaceNames([{ name: 'Pho, Fremont, WA' }])).toBe('Fremont');
+    expect(cityFromPlaceNames([{ name: 'Somewhere, United States' }])).toBe('');
+    expect(cityFromPlaceNames([
+      { name: 'A, Reno' }, { name: 'B, Reno' }, { name: 'C, Sparks' }, { name: 'D, Sparks' },
+    ])).toBe('');
+    expect(cityFromPlaceNames([{ name: '' }, { name: undefined as unknown as string }])).toBe('');
+  });
 });

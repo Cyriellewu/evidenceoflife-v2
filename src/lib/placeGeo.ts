@@ -326,10 +326,14 @@ export function cityFromPlaceNames(places: Array<{ name: string }>): string {
   const votes = new Map<string, { label: string; count: number }>();
   let suffixed = 0;
   for (const p of places) {
-    const parts = (p.name ?? '').split(/[,，]/);
+    const parts = (p.name ?? '').split(/[,，]/).map((x) => x.trim());
     if (parts.length < 2) continue;
-    const label = parts[parts.length - 1].trim();
-    if (label.length < 2 || label.length > 40 || /\d/.test(label) || GENERIC_NAME.test(label)) continue;
+    // Walk back past a trailing country ("…, Seattle, USA") or state/ZIP
+    // ("…, Fremont, CA 94538"); the first segment is the place itself.
+    let i = parts.length - 1;
+    while (i > 1 && (countryCodeFromName(parts[i]) || /^[A-Z]{2}(\s+\d{5})?$/.test(parts[i]) || /\d/.test(parts[i]))) i -= 1;
+    const label = parts[i];
+    if (label.length < 2 || label.length > 40 || /\d/.test(label) || GENERIC_NAME.test(label) || countryCodeFromName(label)) continue;
     suffixed += 1;
     const key = label.toLowerCase();
     const entry = votes.get(key) ?? { label, count: 0 };

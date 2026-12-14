@@ -95,3 +95,20 @@ describe('Place sort control', () => {
     expect(within(group).getByRole('tab', { name: 'Most visited' }).getAttribute('aria-selected')).toBe('false');
   });
 });
+
+describe('Nearby towns on the map', () => {
+  it('names two clusters ~60 km apart from their saved place names, not both after the bigger city', async () => {
+    const unknown = (id: string, placeName: string, lat: number, lng: number): CityWithPlaces => ({
+      id, name: 'Unknown', country: null as unknown as string, lat, lng, totalVisits: 1,
+      places: [{ id: `${id}-p`, city_id: id, cityName: 'Unknown', name: placeName, category: 'other', lat, lng,
+        visits: [{ id: `${id}-v`, place_id: `${id}-p`, moment_id: null, date: '2026-11-01', note: null, photos: [] }] }],
+    });
+    render(<MapView moments={[]} placesData={{ cities: [
+      unknown('reno', '999 Pho, Reno', 39.5016, -119.7903),
+      unknown('tahoe', 'Lake Tahoe Vacation Resort, South Lake Tahoe', 38.9499, -119.9577),
+    ], loading: false }} />);
+    expect(await screen.findByRole('button', { name: /^Reno / })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^South Lake Tahoe / })).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /^Reno / })).toHaveLength(1);
+  });
+});
