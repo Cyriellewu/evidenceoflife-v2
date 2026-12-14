@@ -13,6 +13,8 @@ import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
 import { hapticTap, playDoneTick } from '@/lib/feedback';
 import { mergeCarriedTodos, presentCarryOnTimeline } from '@/lib/carryTodos';
 import { buildTodoOrderUpdates, compareTodoListOrder } from '@/lib/todoOrdering';
+import { useTouchTaskDrag } from '@/hooks/useTouchTaskDrag';
+import { RECURRING_HOLD_MS, TOUCH_RECURRING_HOLD_MS } from '@/lib/touchTaskDrag';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
 import { isDailyRepeatTodo } from '@/lib/recurringTodos';
 import { extractLeadingEmoji } from '@/lib/emoji';
@@ -539,7 +541,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       suppressTitleClickRef.current = true;
       setHolding(false);
       setDaily(!isDaily);
-    }, 420);
+    }, e.pointerType === 'touch' ? TOUCH_RECURRING_HOLD_MS : RECURRING_HOLD_MS);
   };
 
   // Live colour for a running task = the same colour the timeline block and
@@ -627,6 +629,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       )}
       style={isOngoing ? activeCategoryStyle : (recurringStyle ?? activeCategoryStyle)}
       draggable={!isEditing}
+      data-task-row={todo.id}
       onPointerDown={armRecurringHold}
       onPointerMove={e => {
         const origin = holdOriginRef.current;
@@ -2466,6 +2469,19 @@ export function PlanView({
     setDragTodoId(null);
   };
 
+  // A finger cannot start the rows' HTML5 drag, so touch lifts a row after a hold
+  // (useTouchTaskDrag) and lands here; same ordering rules as the drops above.
+  useTouchTaskDrag(showListPane, (todoId, target) => {
+    if (!mainListTodos.some(todo => todo.id === todoId)) return;
+    const open = mainListTodos.filter(todo => !todo.is_completed);
+    if (target.segment) {
+      const inSegment = open.filter(todo => todo.time_segment === target.segment).length;
+      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index ?? inSegment, target.segment as Todo['time_segment']));
+    } else {
+      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index ?? open.length));
+    }
+  });
+
   const handleFlatDrop = (dropIndex: number) => (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -3011,12 +3027,14 @@ export function PlanView({
               {listMode === 'flat' ? (
                 <div
                   className="space-y-0.5"
+                  data-drop-flat
                   onDragOver={handleDragOver}
                   onDrop={handleFlatDrop(mainListTodos.filter(todo => !todo.is_completed).length)}
                 >
                   {[...mainListTodos].filter(t => !t.is_completed || lingers(t)).sort(compareTodoListOrder).map((todo, todoIdx) => (
                     <div
                       key={todo.id}
+                      data-drop-index={todoIdx}
                       onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); }}
                       onDrop={handleFlatDrop(todoIdx)}
                     >
@@ -3077,7 +3095,7 @@ export function PlanView({
               ) : (
                 <div className="space-y-8">
                 {grouped.map((seg) => (
-                  <div key={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
+                  <div key={seg.id} data-drop-segment={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
                     <div className="mb-1 flex items-center justify-between px-0.5 py-1.5">
                       <button
@@ -3150,6 +3168,7 @@ export function PlanView({
                         <div className="space-y-0.5">
                         {seg.todos.map((todo, todoIdx) => (
                           <div key={todo.id}
+                            data-drop-index={todoIdx}
                             onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
                             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleDrop(seg.id, todoIdx)(e); }}>
                             <TodoItem
