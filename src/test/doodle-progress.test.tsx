@@ -57,7 +57,7 @@ describe('DoodleBar', () => {
   });
   it('wobble stays inside the 4-unit box', () => {
     const ys = wobblyBar(100, 5).match(/ ([\d.]+)(?= L|$)/g)!.map(s => Number(s));
-    expect(Math.min(...ys)).toBeGreaterThan(0.9);
-    expect(Math.max(...ys)).toBeLessThan(3.1);
+    expect(Math.min(...ys)).toBeGreaterThan(1.4);
+    expect(Math.max(...ys)).toBeLessThan(2.6);
   });
 });

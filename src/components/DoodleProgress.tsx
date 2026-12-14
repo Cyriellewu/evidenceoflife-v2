@@ -68,7 +68,7 @@ export function wobblyBar(to: number, seed: number): string {
   pts.push(end);
   return pts
     .map((x, i) => {
-      const y = 2 + 0.55 * Math.sin(x * 0.19 + seed) + 0.3 * Math.sin(x * 0.51 + seed * 2.3);
+      const y = 2 + 0.3 * Math.sin(x * 0.12 + seed) + 0.15 * Math.sin(x * 0.37 + seed * 2.3);
       return `${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`;
     })
     .join(' ');
