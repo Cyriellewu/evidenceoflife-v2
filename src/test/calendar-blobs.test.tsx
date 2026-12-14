@@ -37,20 +37,17 @@ describe('day blobs', () => {
     expect(dayBlobStyle([{ color: 'red' }, { color: 'blue' }, { color: 'blue' }])).toEqual({ level: 3, color: 'blue' });
     expect(dayBlobStyle([]).color).toBe('hsl(var(--primary))');
   });
-  it('Month: a day with records is pencil-hatched in its activity colour; empty days keep the dashed ring', () => {
+  it('Month: a day with records and no photo gets a colour patch in its activity colour; an empty day is only its number', () => {
     render(<CalendarView {...props} />);
     const cell8 = screen.getByRole('button', { name: /^8/ });
-    const hatch = within(cell8).getByTestId('doodle-hatch');
-    expect(Number(hatch.getAttribute('data-level'))).toBe(dayBlobStyle([{ color: 'x' }, { color: 'x' }]).level);
-    const pattern = within(cell8).getByTestId('hatch-pattern');
-    expect(pattern.getAttribute('patternTransform')).toBe('rotate(45)');
-    expect(pattern.querySelector('line')!.getAttribute('stroke')).toBe(hatch.querySelector('path')!.getAttribute('stroke'));
-    expect(hatch.querySelector('path')!.getAttribute('fill')).toBe(`url(#${pattern.id})`);
+    expect(cell8).toHaveAttribute('data-kind', 'patch');
+    const blob = within(cell8).getByTestId('doodle-blob');
+    expect(Number(blob.getAttribute('data-level'))).toBeGreaterThanOrEqual(2);
+    expect(blob.querySelector('path')!.getAttribute('fill')).toBe(blob.querySelector('path')!.getAttribute('stroke'));
     const cell9 = screen.getByRole('button', { name: /^9/ });
-    const empty = within(cell9).getByTestId('doodle-hatch');
-    expect(empty.getAttribute('data-level')).toBe('0');
-    expect(within(cell9).queryByTestId('hatch-pattern')).toBeNull();
-    expect(empty.querySelector('path')?.getAttribute('stroke-dasharray')).toBeTruthy();
+    expect(cell9).toHaveAttribute('data-kind', 'empty');
+    expect(within(cell9).queryByTestId('doodle-blob')).toBeNull();
+    expect(within(cell9).queryByTestId('doodle-hatch')).toBeNull();
   });
   it('Year: record days are hand-drawn blobs, and month titles are underlined', () => {
     render(<CalendarView {...props} />);
@@ -60,13 +57,15 @@ describe('day blobs', () => {
   });
 });
 
-describe('month agenda rows', () => {
-  it('has no chevrons and opens one small card for the tapped item only', () => {
+describe('month day page rows', () => {
+  it('small entries fold into one line; lifting one into a card and tapping it opens the small card for that item only', () => {
     render(<CalendarView {...props} />);
-    const rows = screen.getAllByTestId('month-day-agenda-item');
-    expect(rows).toHaveLength(2);
-    expect(rows[0].querySelector('.lucide-chevron-right')).toBeNull();
-    fireEvent.click(within(rows[0]).getByRole('button'));
+    expect(screen.queryByTestId('month-day-agenda')).toBeNull();
+    const chips = screen.getAllByTestId('recap-compact-chip');
+    expect(chips).toHaveLength(2);
+    fireEvent.click(chips[0]);
+    const entry = screen.getByTestId('recap-entry');
+    fireEvent.click(within(entry).getByRole('button', { name: /First note/ }));
     const card = screen.getByRole('button', { name: 'Close' }).closest('div.space-y-3') as HTMLElement;
     expect(card).toHaveTextContent('First note');
     expect(card).not.toHaveTextContent('Second note');
@@ -81,7 +80,7 @@ describe('switcher hide on scroll', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentNode; } });
     render(<CalendarView {...props} />);
     const wrap = () => screen.getByTestId('calendar-switcher-wrap');
-    const scroller = screen.getByTestId('month-day-agenda').parentElement as HTMLElement;
+    const scroller = screen.getByTestId('month-day-scroller');
     const scrollTo = (y: number) => { fireEvent.wheel(scroller); scroller.scrollTop = y; fireEvent.scroll(scroller); };
     expect(wrap().dataset.hidden).toBe('false');
     scrollTo(5); scrollTo(30);

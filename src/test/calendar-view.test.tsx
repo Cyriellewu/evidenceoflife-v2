@@ -245,17 +245,25 @@ describe('CalendarView: doodles', () => {
     expect(circles[0].closest('button')).toHaveTextContent('8');
   });
 
-  it('does not circle anything in a month that does not contain today', () => {
+  it('in a month without today, the only circle is the picked day, in foreground ink (not the primary token)', () => {
     render(<CalendarView {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.queryByTestId('doodle-circle')).toBeNull();
+    const circles = screen.getAllByTestId('doodle-circle');
+    expect(circles).toHaveLength(1);
+    expect(circles[0].closest('button')).toHaveTextContent('1');
+    expect(circles[0].querySelector('path')!.getAttribute('stroke')).toContain('--foreground');
   });
 
-  it('gives the picked day a scribble underline instead of a ring', () => {
+  it('circles the picked day by hand next to today, instead of an underline', () => {
     render(<CalendarView {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: /^14/ }));
     const day = screen.getByRole('button', { name: /^14/ });
-    expect(within(day).getByTestId('doodle-underline').parentElement).toHaveTextContent('14');
+    expect(within(day).getByTestId('doodle-circle').parentElement).toHaveTextContent('14');
+    expect(within(day).queryByTestId('doodle-underline')).toBeNull();
+    // Today (the 8th) keeps its own primary circle.
+    const today = screen.getByRole('button', { name: /^8/ });
+    expect(within(today).getByTestId('doodle-circle').querySelector('path')!.getAttribute('stroke')).toContain('--primary');
+    expect(screen.getAllByTestId('doodle-circle')).toHaveLength(2);
   });
 });
 
