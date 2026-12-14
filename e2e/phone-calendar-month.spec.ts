@@ -1,0 +1,77 @@
+import { test, expect, type CDPSession, type Page } from '@playwright/test';
+import { expectNoHorizontalOverflow, expectNotClipped, expectTapTarget } from './support/layout';
+import { goViaDrawer } from './support/phone';
+
+// Calendar Month on a phone (375 / 390 / 430, plus 375 dark), on the backend-free demo:
+// a photo wall of days, a day page below it, and a swipe that steps the day.
+// The demo's moments live in April 2026 (Apr 8 has photos, Apr 6 and 9 have none).
+
+async function openMonth(page: Page) {
+  await page.goto('/demo-app');
+  await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  await goViaDrawer(page, 'Calendar');
+  await page.getByRole('tab', { name: 'Month', exact: true }).click();
+  await expect(page.getByTestId('month-grid')).toBeVisible();
+}
+
+const cell = (page: Page, date: string) => page.locator(`[data-testid="month-day-cell"][data-date="${date}"]`);
+
+async function swipe(cdp: CDPSession, from: [number, number], to: [number, number], steps = 8) {
+  const point = (x: number, y: number) => [{ x, y, id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(...from) });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: point(from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps),
+    });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+test.describe('Calendar month @phone', () => {
+  test.beforeEach(async ({ page }) => {
+    await openMonth(page);
+  });
+
+  test('the wall shows a photo, a colour patch and quiet days; nothing overflows or is clipped; cells are tap-sized', async ({ page }) => {
+    await expectNoHorizontalOverflow(page);
+    await expect(cell(page, '2026-04-08')).toHaveAttribute('data-kind', 'photo');
+    await expect(cell(page, '2026-04-08').locator('img')).toHaveCount(1);
+    await expect(cell(page, '2026-04-09')).toHaveAttribute('data-kind', 'patch');
+    await expect(cell(page, '2026-04-20')).toHaveAttribute('data-kind', 'empty');
+    for (const d of ['2026-04-08', '2026-04-09', '2026-04-20', '2026-04-30']) {
+      await expectNotClipped(cell(page, d));
+      await expectTapTarget(cell(page, d), 44);
+    }
+  });
+
+  test('tapping a day opens its day page below the wall', async ({ page }) => {
+    await cell(page, '2026-04-07').click();
+    const dayPage = page.getByTestId('month-day-page');
+    await expect(dayPage).toHaveAttribute('data-date', '2026-04-07');
+    await dayPage.scrollIntoViewIfNeeded();
+    await expect(dayPage).toBeVisible();
+    await expect(page.getByTestId('month-day-agenda')).toHaveCount(0);
+    const [g, p] = [await page.getByTestId('month-grid').boundingBox(), await dayPage.boundingBox()];
+    expect(p!.y, 'day page sits below the wall').toBeGreaterThanOrEqual(g!.y + g!.height - 1);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('a sideways swipe on the day page moves one day, the arrows too, and the month stays', async ({ page }) => {
+    await cell(page, '2026-04-07').click();
+    const dayPage = page.getByTestId('month-day-page');
+    await dayPage.scrollIntoViewIfNeeded();
+    const title = page.getByTestId('month-day-title');
+    const tb = (await title.boundingBox())!;
+    const y = tb.y + tb.height / 2;
+    const cdp = await page.context().newCDPSession(page);
+    await swipe(cdp, [340, y], [100, y + 4]);
+    await expect(dayPage).toHaveAttribute('data-date', '2026-04-08');
+    await swipe(cdp, [100, y], [340, y + 4]);
+    await expect(dayPage).toHaveAttribute('data-date', '2026-04-07');
+    await page.getByRole('button', { name: 'Next day' }).click();
+    await expect(dayPage).toHaveAttribute('data-date', '2026-04-08');
+    await expect(page.getByRole('heading', { level: 1 }).or(page.getByText('April 2026').first()).first()).toBeVisible();
+    await expectTapTarget(page.getByRole('button', { name: 'Next day' }), 44);
+  });
+});

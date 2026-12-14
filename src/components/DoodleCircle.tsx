@@ -422,6 +422,8 @@ interface DoodleBlobProps {
   /** Any CSS colour. Defaults to the primary token. */
   color?: string;
   className?: string;
+  /** Stretch the blob to fill a non-square box (a patch behind a day tile) instead of centring a square. */
+  stretch?: boolean;
 }
 
 /**
@@ -429,7 +431,7 @@ interface DoodleBlobProps {
  * its box (use a sized, `relative` wrapper); put the number beside or over it.
  * Decorative: aria-hidden, no animation.
  */
-export function DoodleBlob({ variant = 0, level = 1, color = PRIMARY, className }: DoodleBlobProps) {
+export function DoodleBlob({ variant = 0, level = 1, color = PRIMARY, className, stretch = false }: DoodleBlobProps) {
   const d = pick(BLOB_PATHS, variant);
   return (
     <svg
@@ -437,6 +439,7 @@ export function DoodleBlob({ variant = 0, level = 1, color = PRIMARY, className 
       data-testid="doodle-blob"
       data-level={level}
       viewBox="0 0 40 40"
+      preserveAspectRatio={stretch ? 'none' : undefined}
       className={cn('pointer-events-none absolute inset-0 h-full w-full overflow-visible', className)}
     >
       {level === 0 ? (

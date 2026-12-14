@@ -93,8 +93,8 @@ import { InlineMomentEdit } from "@/components/views/today/InlineMomentEdit";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
-import { RecapCompactRun, RecapHourRuler, RecapPhotoCollage, RecapStamp, WashiTape, type CompactEntry } from "@/components/views/today/RecapScrapbook";
-import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, tapeCornerFor, tapeTiltFor, tiltFor, type RecapLayoutInput } from "@/components/views/today/recapLayout";
+import { RecapCompactRun, RecapHourRuler, RecapPhotoCollage, RecapStamp, StreamNode, type CompactEntry } from "@/components/views/today/RecapScrapbook";
+import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
 /** Mobile Recap type grid: 34px time + 12px axis, then the content column. */
@@ -2582,46 +2582,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       </div>
       </>
       )}
-    </div>
-  );
-}
-
-/* ── Life Stream helper components ── */
-function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nodeIndex, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, children }: {
-  fresh?: boolean; nodeVariant?: number; nodeIndex?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: React.ReactNode;
-  /** Stable id: the tilt and tape corner are derived from it, never random per render. */
-  entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: React.ReactNode;
-}) {
-  // A card level with the page while it is being edited, and when it carries a lot of text.
-  const tilt = editing ? 0 : tiltFor(entryId, textLength);
-  const outlineStyle: React.CSSProperties | undefined = isPlanOutline
-    ? { borderStyle: 'dashed', borderWidth: '1.8px', borderColor: color }
-    : undefined;
-  return (
-    <div
-      data-fresh={fresh ? 'true' : undefined}
-      data-testid="recap-entry"
-      className={cn('group min-w-0 max-w-full', wide ? 'col-span-2' : cardIndex % 2 === 1 && 'mt-3')}
-      style={{ '--tilt': `${tilt}deg` } as React.CSSProperties}
-    >
-      <div
-        className={cn(
-          'relative min-w-0 max-w-full rotate-[var(--tilt)] rounded-xl border bg-card px-2.5 pb-2.5 pt-2 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_8px_16px_-10px_hsl(var(--foreground)/0.22)] motion-reduce:rotate-0',
-          isPlanOutline ? '' : 'border-border/50',
-        )}
-        style={outlineStyle}
-      >
-        {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} />}
-        {/* Each card writes its own time; the page margin only orients. */}
-        <div className="mb-1.5 flex items-center gap-1.5">
-          <span data-testid="recap-stream-dot" className={cn('flex flex-shrink-0', fresh && 'doodle-pop')}>
-            <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} animate staggerIndex={nodeIndex} />
-          </span>
-          {timeStr && <span className="tabular-nums text-footnote font-medium text-muted-foreground/80">{timeStr}</span>}
-          {headerExtra && <span className="ml-auto">{headerExtra}</span>}
-        </div>
-        <div className="min-w-0 max-w-full overflow-hidden">{children}</div>
-      </div>
     </div>
   );
 }
