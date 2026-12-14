@@ -57,7 +57,11 @@ test('a mouse drag reorders chips too', async ({ page }) => {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + 10, from.y + 2, { steps: 3 });
+  // dnd-kit measures the drop targets once the drag starts; give it a frame, and
+  // rest on the target before letting go, as a person would (CI is slower).
+  await page.waitForTimeout(100);
   await page.mouse.move(to.x, to.y, { steps: 10 });
+  await page.waitForTimeout(150);
   await page.mouse.up();
   await expect.poll(() => order(page)).toEqual(['Reminders', "When I'm Free"]);
 });

@@ -230,6 +230,18 @@ test.describe('calendar view switcher stays reachable (390x844)', () => {
   });
 });
 
+test('the public demo strip never makes the page itself scrollable', async ({ page }) => {
+  await openDemo(page);
+  const overflow = () => page.evaluate(() => document.scrollingElement!.scrollHeight - document.scrollingElement!.clientHeight);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await goViaDrawer(page, 'Calendar');
+  for (const view of ['Month', 'Week', 'Day']) {
+    await page.getByRole('tab', { name: view, exact: true }).click();
+    await page.waitForTimeout(300);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+  }
+});
+
 test('Profile has no empty top bar strip above its content', async ({ page }) => {
   await openDemo(page);
   await openDrawer(page);

@@ -71,7 +71,10 @@ export default function PublicDemo() {
   }
 
   return (
-    <div className="relative min-h-screen">
+    // Phone: the strip and the app shell share one viewport-high column, so the
+    // shell (h-screen on its own) does not push the document 1 strip taller and
+    // let the page itself scroll (which slid the top bar away).
+    <div className="demo-frame relative min-h-screen max-md:flex max-md:h-screen max-md:flex-col max-md:overflow-hidden">
       {!isEmbedded && (
         <>
           {/* Phone: thin in-flow strip above the app so it never covers the
