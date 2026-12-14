@@ -13,8 +13,8 @@ const { auth, db } = vi.hoisted(() => ({
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => auth }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: db.from } }));
 
-import { useNoteCategories, CATEGORY_SYNC_DEBOUNCE_MS } from '@/hooks/useNoteCategories';
-import { categoriesKey, fromRemoteCategories, mergeCategories } from '@/lib/noteCategories';
+import { useNoteCategories, CATEGORY_SYNC_DEBOUNCE_MS, categoriesDirtyKey, categoriesSyncedKey } from '@/hooks/useNoteCategories';
+import { addCategory, categoriesKey, fromRemoteCategories, mergeCategories, MAX_CATEGORY_NAME, renameCategory } from '@/lib/noteCategories';
 
 const row = (id: string, name: string, color: number, order: number) => ({ id, name, color, order });
 
@@ -120,7 +120,6 @@ describe('note categories sync', () => {
   it.each([
     ['PGRST205', { code: 'PGRST205', message: 'not found' }],
     ['42P01', { code: '42P01', message: 'relation does not exist' }],
-    ['404', { status: 404, message: 'Not Found' }],
   ])('missing table (%s) stays local and silent', async (_n, error) => {
     mockDb({ data: null, error });
     const { result } = renderHook(() => useNoteCategories());
@@ -130,5 +129,65 @@ describe('note categories sync', () => {
     expect(db.upsert).not.toHaveBeenCalled();
     expect(result.current.categories.map(c => c.id)).toContain('n');
     expect(JSON.parse(localStorage.getItem(categoriesKey('user-1')) ?? '[]').map((c: { id: string }) => c.id)).toContain('n');
+  });
+
+  it('flushes a pending write when the view unmounts before the debounce fires', async () => {
+    mockDb({ data: { categories: [row('a', 'A', 0, 0)] }, error: null });
+    const { result, unmount } = renderHook(() => useNoteCategories());
+    await waitFor(() => expect(result.current.categories.map(c => c.id)).toEqual(['a']));
+    await act(async () => { await new Promise(r => setTimeout(r, 20)); });
+    db.upsert.mockClear();
+    act(() => { result.current.rename('a', 'Renamed'); });
+    expect(db.upsert).not.toHaveBeenCalled();
+    unmount();
+    await waitFor(() => expect(db.upsert).toHaveBeenCalledTimes(1));
+    expect(db.upsert.mock.calls[0][0].categories).toEqual([row('a', 'Renamed', 0, 0)]);
+  });
+
+  it('a failed write is not reverted by the next first sync (local wins while dirty)', async () => {
+    mockDb({ data: { categories: [row('a', 'A', 0, 0)] }, error: null });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const first = renderHook(() => useNoteCategories());
+    await waitFor(() => expect(first.result.current.categories.map(c => c.id)).toEqual(['a']));
+    await act(async () => { await new Promise(r => setTimeout(r, 20)); });
+    db.upsert.mockClear();
+    db.upsert.mockResolvedValue({ error: { code: '500', message: 'boom' } });
+    act(() => { first.result.current.rename('a', 'Offline edit'); });
+    first.unmount();
+    await waitFor(() => expect(db.upsert).toHaveBeenCalled());
+    expect(localStorage.getItem(categoriesDirtyKey('user-1'))).toBe('1');
+    expect(warn).toHaveBeenCalled();
+
+    db.upsert.mockReset();
+    db.upsert.mockResolvedValue({ error: null });
+    const second = renderHook(() => useNoteCategories());
+    await waitFor(() => expect(db.upsert).toHaveBeenCalledTimes(1));
+    expect(second.result.current.categories[0].name).toBe('Offline edit');
+    expect(db.upsert.mock.calls[0][0].categories).toEqual([row('a', 'Offline edit', 0, 0)]);
+    await waitFor(() => expect(localStorage.getItem(categoriesDirtyKey('user-1'))).toBeNull());
+    warn.mockRestore();
+  });
+
+  it('a deletion on another device is not resurrected after this device has synced once', async () => {
+    localStorage.setItem(categoriesKey('user-1'), JSON.stringify([
+      { id: 'a', name: 'A', colorIndex: 0 },
+      { id: 'gone', name: 'Deleted elsewhere', colorIndex: 1 },
+    ]));
+    localStorage.setItem(categoriesSyncedKey('user-1'), '1');
+    mockDb({ data: { categories: [row('a', 'A', 0, 0)] }, error: null });
+    const { result } = renderHook(() => useNoteCategories());
+    await waitFor(() => expect(result.current.categories.map(c => c.id)).toEqual(['a']));
+    await act(async () => { await new Promise(r => setTimeout(r, 20)); });
+    expect(db.upsert).not.toHaveBeenCalled();
+  });
+
+  it('caps over-long names and the list size', () => {
+    const long = 'x'.repeat(500);
+    const added = addCategory([], 'a', long);
+    expect(added[0].name).toHaveLength(MAX_CATEGORY_NAME);
+    expect(renameCategory(added, 'a', long)[0].name).toHaveLength(MAX_CATEGORY_NAME);
+    expect(fromRemoteCategories([row('a', long, 0, 0)])?.[0].name).toHaveLength(MAX_CATEGORY_NAME);
+    const full = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, name: 'n', colorIndex: 0 }));
+    expect(addCategory(full, 'extra', 'More')).toBe(full);
   });
 });

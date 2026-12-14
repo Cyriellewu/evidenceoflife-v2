@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
@@ -17,8 +17,54 @@ import {
   type NoteCategory,
 } from '@/lib/noteCategories';
 import { moveItem } from '@/lib/reorder';
+import { withExclusiveWrite } from '@/lib/writeSafety';
 
 export const CATEGORY_SYNC_DEBOUNCE_MS = 800;
+
+/** Set on every local change, cleared once the database has it: while set, local wins the next first sync. */
+export const categoriesDirtyKey = (userId: string) => `sticky-tabs-dirty:${userId}`;
+/** Set after this device's first successful sync: from then on the database is authoritative (unless dirty). */
+export const categoriesSyncedKey = (userId: string) => `sticky-tabs-synced:${userId}`;
+
+function readFlag(key: string): boolean {
+  try { return localStorage.getItem(key) === '1'; } catch { return false; }
+}
+function writeFlag(key: string, on: boolean): void {
+  try {
+    if (on) localStorage.setItem(key, '1');
+    else localStorage.removeItem(key);
+  } catch { /* storage unavailable: behave as before the flag existed */ }
+}
+
+type SyncState = { userId: string | null; json: string | null };
+
+/** Upload the latest list if the database does not have it yet. Serialised per user. */
+function pushCategories(uid: string, sync: MutableRefObject<SyncState>, listRef: MutableRefObject<NoteCategory[]>): Promise<void> {
+  return withExclusiveWrite(`note_categories:${uid}`, async () => {
+    if (sync.current.userId !== uid) return; // first sync not done, or the account changed
+    const rows = toRemoteCategories(listRef.current);
+    const json = JSON.stringify(rows);
+    const clearDirtyIfCurrent = () => {
+      if (JSON.stringify(toRemoteCategories(listRef.current)) === json) writeFlag(categoriesDirtyKey(uid), false);
+    };
+    if (json === sync.current.json) { clearDirtyIfCurrent(); return; }
+    try {
+      const { error } = await supabase
+        .from('note_categories')
+        .upsert({ user_id: uid, categories: rows as unknown as Json }, { onConflict: 'user_id' });
+      if (!error) {
+        sync.current = { userId: uid, json };
+        clearDirtyIfCurrent();
+      } else if (isMissingTableError(error)) {
+        sync.current = { userId: null, json: null }; // migration not applied yet: local only, silently
+      } else {
+        console.warn('note_categories write failed; kept locally and will retry', error.code ?? error.message);
+      }
+    } catch {
+      /* offline: the dirty flag keeps local authoritative until a write lands */
+    }
+  });
+}
 
 /**
  * The user's note categories. localStorage is the offline cache and first paint;
@@ -31,11 +77,12 @@ export function useNoteCategories() {
   const userId = user?.id ?? null;
   const key = categoriesKey(userId);
   const [state, setState] = useState(() => ({ key, list: loadCategories(userId) }));
-  // Which user's first sync finished, and the JSON last known to be in the database.
-  const sync = useRef<{ userId: string | null; json: string | null }>({ userId: null, json: null });
+  const sync = useRef<SyncState>({ userId: null, json: null });
   const listRef = useRef(state.list);
   listRef.current = state.list;
   const syncEnabled = authReady && !!userId && !isDemo;
+  const dirtyUid = useRef<string | null>(null);
+  dirtyUid.current = syncEnabled ? userId : null;
 
   // The account changed (sign-in finishing, demo entered): load that user's list.
   // State carries its own key so a stale list is never written under the new one.
@@ -45,7 +92,9 @@ export function useNoteCategories() {
     saveCategories(state.key, state.list);
   }, [state]);
 
-  // First sync after sign-in: pull, merge, and upload if the database lacks anything.
+  // First sync after sign-in. Local wins if it has unsynced changes (or the row is
+  // missing); otherwise the database wins, and only a device's very first sync
+  // keeps local-only ids (union), so deletions on another device stay deleted.
   useEffect(() => {
     sync.current = { userId: null, json: null };
     if (!syncEnabled || !userId) return;
@@ -59,54 +108,44 @@ export function useNoteCategories() {
           .maybeSingle();
         if (cancelled || error) return; // missing table or transient error: stay local
         const remote = data ? fromRemoteCategories(data.categories) : null;
-        const merged = remote ? mergeCategories(remote, listRef.current) : listRef.current;
-        if (JSON.stringify(merged) !== JSON.stringify(listRef.current)) {
-          setState(prev => ({ ...prev, list: mergeCategories(remote ?? [], prev.list) }));
+        const local = listRef.current;
+        const dirty = readFlag(categoriesDirtyKey(userId));
+        const synced = readFlag(categoriesSyncedKey(userId));
+        const target = !remote || dirty ? local : synced ? remote : mergeCategories(remote, local);
+        if (JSON.stringify(target) !== JSON.stringify(local)) {
+          listRef.current = target;
+          setState(prev => ({ ...prev, list: target }));
         }
-        const remoteJson = remote ? JSON.stringify(toRemoteCategories(remote)) : null;
-        sync.current = { userId, json: remoteJson };
-        if (remoteJson !== JSON.stringify(toRemoteCategories(merged))) {
-          await upload(userId, merged);
-        }
+        sync.current = { userId, json: remote ? JSON.stringify(toRemoteCategories(remote)) : null };
+        await pushCategories(userId, sync, listRef);
+        if (!cancelled && sync.current.userId === userId) writeFlag(categoriesSyncedKey(userId), true);
       } catch {
         /* offline or unavailable: local only */
       }
     })();
-
-    async function upload(uid: string, list: NoteCategory[]) {
-      const json = JSON.stringify(toRemoteCategories(list));
-      const { error } = await supabase
-        .from('note_categories')
-        .upsert({ user_id: uid, categories: toRemoteCategories(list) as unknown as Json }, { onConflict: 'user_id' });
-      if (cancelled) return;
-      if (!error) sync.current = { userId: uid, json };
-      else if (isMissingTableError(error)) sync.current = { userId: null, json: null };
-    }
     return () => { cancelled = true; };
   }, [syncEnabled, userId]);
 
   // Debounced write-through on every change (create, rename, recolour, reorder, delete).
   useEffect(() => {
     if (!syncEnabled || !userId || state.key !== key) return;
-    const timer = setTimeout(async () => {
-      if (sync.current.userId !== userId) return; // first sync has not completed
-      const rows = toRemoteCategories(state.list);
-      const json = JSON.stringify(rows);
-      if (json === sync.current.json) return;
-      try {
-        const { error } = await supabase
-          .from('note_categories')
-          .upsert({ user_id: userId, categories: rows as unknown as Json }, { onConflict: 'user_id' });
-        if (!error) sync.current = { userId, json };
-        else if (isMissingTableError(error)) sync.current = { userId: null, json: null };
-      } catch {
-        /* offline: the local cache keeps it, the next change retries */
-      }
-    }, CATEGORY_SYNC_DEBOUNCE_MS);
+    const timer = setTimeout(() => { void pushCategories(userId, sync, listRef); }, CATEGORY_SYNC_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [state, syncEnabled, userId, key]);
 
+  // Do not lose a pending write when the view unmounts or the page is closed.
+  useEffect(() => {
+    if (!syncEnabled || !userId) return;
+    const flush = () => { void pushCategories(userId, sync, listRef); };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [syncEnabled, userId]);
+
   const update = useCallback((fn: (list: NoteCategory[]) => NoteCategory[]) => {
+    if (dirtyUid.current) writeFlag(categoriesDirtyKey(dirtyUid.current), true);
     setState(prev => ({ ...prev, list: fn(prev.list) }));
   }, []);
 

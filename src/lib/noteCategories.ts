@@ -18,6 +18,10 @@ export const DEFAULT_CATEGORIES: NoteCategory[] = [
 export const CATEGORIES_KEY = 'sticky-tabs-v1';
 const LEGACY_ORDER_KEY = 'sticky-note-category-order';
 const PALETTE_SIZE = 6;
+/** Keeps the synced jsonb comfortably under its 16 KB check. */
+export const MAX_CATEGORY_NAME = 60;
+export const MAX_CATEGORIES = 50;
+const clipName = (name: string) => name.trim().slice(0, MAX_CATEGORY_NAME);
 
 /** Signed-out users keep the original shared key so existing data is found. */
 export function categoriesKey(userId?: string | null): string {
@@ -81,13 +85,13 @@ export function saveCategories(key: string, list: NoteCategory[]): void {
 }
 
 export function addCategory(list: NoteCategory[], id: string, name: string): NoteCategory[] {
-  const trimmed = name.trim();
-  if (!trimmed || list.some(c => c.id === id)) return list;
+  const trimmed = clipName(name);
+  if (!trimmed || list.some(c => c.id === id) || list.length >= MAX_CATEGORIES) return list;
   return [...list, { id, name: trimmed, colorIndex: list.length % PALETTE_SIZE }];
 }
 
 export function renameCategory(list: NoteCategory[], id: string, name: string): NoteCategory[] {
-  const trimmed = name.trim();
+  const trimmed = clipName(name);
   if (!trimmed) return list;
   return list.map(c => (c.id === id ? { ...c, name: trimmed } : c));
 }
@@ -128,13 +132,13 @@ export function fromRemoteCategories(raw: unknown): NoteCategory[] | null {
     seen.add(c.id);
     rows.push({
       id: c.id,
-      name: typeof c.name === 'string' && c.name.trim() ? c.name : c.id,
+      name: typeof c.name === 'string' && c.name.trim() ? clipName(c.name) : c.id,
       color: typeof c.color === 'number' && c.color >= 0 ? c.color % PALETTE_SIZE : 0,
       order: typeof c.order === 'number' ? c.order : i,
     });
   });
   rows.sort((a, b) => a.order - b.order);
-  return rows.map(r => ({ id: r.id, name: r.name, colorIndex: r.color }));
+  return rows.slice(0, MAX_CATEGORIES).map(r => ({ id: r.id, name: r.name, colorIndex: r.color }));
 }
 
 /** First sync with both sides present: the database wins, local-only ids are appended (union by id). */
@@ -142,11 +146,11 @@ export function mergeCategories(remote: NoteCategory[], local: NoteCategory[]): 
   // An untouched default list is just the seed on a fresh device, not something the user made.
   if (JSON.stringify(local) === JSON.stringify(DEFAULT_CATEGORIES)) return remote;
   const ids = new Set(remote.map(c => c.id));
-  return [...remote, ...local.filter(c => !ids.has(c.id))];
+  return [...remote, ...local.filter(c => !ids.has(c.id))].slice(0, MAX_CATEGORIES);
 }
 
-/** True when the table is not deployed yet (production lags migrations): PostgREST 404 / PGRST205 / Postgres 42P01. */
-export function isMissingTableError(error: { code?: string; status?: number; message?: string } | null | undefined): boolean {
+/** True when the table is not deployed yet (production lags migrations): PostgREST PGRST205 / Postgres 42P01. */
+export function isMissingTableError(error: { code?: string } | null | undefined): boolean {
   if (!error) return false;
-  return error.code === '42P01' || error.code === 'PGRST205' || error.status === 404;
+  return error.code === '42P01' || error.code === 'PGRST205';
 }

@@ -17,7 +17,7 @@ import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
 import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useNoteCategories } from '@/hooks/useNoteCategories';
-import { UNSORTED_ID, effectiveCategory, fallbackCategoryId, type NoteCategory } from '@/lib/noteCategories';
+import { MAX_CATEGORY_NAME, UNSORTED_ID, effectiveCategory, fallbackCategoryId, type NoteCategory } from '@/lib/noteCategories';
 import { libraryAnnouncements, pickUpFeedback, useLibrarySensors } from '@/lib/libraryDnd';
 import { useStickyNotes, StickyCategory, StickyNote } from '@/hooks/useStickyNotes';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -643,6 +643,7 @@ function CategoryChip({
         <input
           autoFocus
           value={draft}
+          maxLength={MAX_CATEGORY_NAME}
           aria-label={t('library.category.rename')}
           onChange={e => onDraftChange(e.target.value)}
           onBlur={onCommit}
