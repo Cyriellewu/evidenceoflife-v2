@@ -9,6 +9,7 @@ const { invoke, rpc, auth } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke }, rpc } }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => auth }));
 
 import {
@@ -16,8 +17,10 @@ import {
   mapGoogleEventsToImported,
   mergeGoogleWithImported,
   readShowInApp,
+  isGoogleEventEditable,
   GCAL_SHOW_IN_APP_EVENT,
 } from '@/lib/googleCalendarTimeline';
+import { toast } from 'sonner';
 import { useGoogleCalendarEvents } from '@/hooks/useGoogleCalendarEvents';
 import { buildPlanBlocks } from '@/components/views/planTimeline/buildPlanBlocks';
 
@@ -51,11 +54,31 @@ describe('mapGoogleEventsToImported', () => {
     ], DAY);
     expect(out).toEqual([]);
   });
-  it('renders as a read-only imported block on the timeline', () => {
+  it('renders as a read-only imported block when there is no etag', () => {
     const g = mapGoogleEventsToImported([base], DAY);
     const blocks = buildPlanBlocks([], g, [], undefined, undefined, undefined, DAY);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]).toMatchObject({ source: 'imported', readOnly: true, startMin: 540, endMin: 570 });
+  });
+  it('maps etag and edit metadata, and makes plain events editable', () => {
+    const [ev] = mapGoogleEventsToImported([{ ...base, etag: '"e1"', updated: '2026-03-01T00:00:00Z' }], DAY);
+    expect(ev.gcal).toEqual({ eventId: 'e1', etag: '"e1"', editable: true });
+    const blocks = buildPlanBlocks([], [ev], [], undefined, undefined, undefined, DAY);
+    expect(blocks[0].readOnly).toBeUndefined();
+    expect(blocks[0].gcalEventId).toBe('e1');
+  });
+  it('keeps recurring and guest-owned events read-only, but allows organiser-owned guest events', () => {
+    const etag = '"x"';
+    expect(isGoogleEventEditable({ ...base, etag, recurringEventId: 'series' })).toBe(false);
+    expect(isGoogleEventEditable({ ...base, etag, hasAttendees: true, organizerSelf: false })).toBe(false);
+    expect(isGoogleEventEditable({ ...base, etag, hasAttendees: true, organizerSelf: true })).toBe(true);
+    expect(isGoogleEventEditable({ ...base, etag, allDay: true })).toBe(false);
+    const g = mapGoogleEventsToImported([
+      { ...base, id: 'r', etag, recurringEventId: 'series' },
+      { ...base, id: 'g', etag, hasAttendees: true },
+    ], DAY);
+    const blocks = buildPlanBlocks([], g, [], undefined, undefined, undefined, DAY);
+    expect(blocks.every(b => b.readOnly === true && !b.gcalEventId)).toBe(true);
   });
 });
 
@@ -89,7 +112,7 @@ describe('showInApp gating', () => {
 
   it('fetches once with local bounds when connected and enabled', async () => {
     const { result } = renderHook(() => useGoogleCalendarEvents(DAY));
-    await waitFor(() => expect(result.current).toHaveLength(1));
+    await waitFor(() => expect(result.current.events).toHaveLength(1));
     expect(invoke).toHaveBeenCalledTimes(1);
     const body = invoke.mock.calls[0][1].body;
     expect(body).toMatchObject({ action: 'list', date: DAY, timeMin: localDayBounds(DAY)!.timeMin, timeMax: localDayBounds(DAY)!.timeMax });
@@ -102,9 +125,9 @@ describe('showInApp gating', () => {
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     await act(async () => { await Promise.resolve(); });
     expect(invoke).not.toHaveBeenCalled();
-    expect(result.current).toEqual([]);
+    expect(result.current.events).toEqual([]);
     act(() => { window.localStorage.setItem('gcal.showInApp', 'true'); window.dispatchEvent(new Event(GCAL_SHOW_IN_APP_EVENT)); });
-    await waitFor(() => expect(result.current).toHaveLength(1));
+    await waitFor(() => expect(result.current.events).toHaveLength(1));
   });
 
   it('skips entirely in demo mode', async () => {
@@ -128,7 +151,85 @@ describe('showInApp gating', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { result } = renderHook(() => useGoogleCalendarEvents(DAY));
     await waitFor(() => expect(warn).toHaveBeenCalled());
-    expect(result.current).toEqual([]);
+    expect(result.current.events).toEqual([]);
     warn.mockRestore();
+  });
+});
+
+describe('Google Calendar write-back', () => {
+  const listed = (over = {}) => ({ id: 'e1', title: 'Standup', start: at(9), end: at(10), allDay: false, etag: '"v1"', ...over });
+  const newStart = at(11);
+  const newEnd = at(12);
+
+  beforeEach(() => {
+    invoke.mockReset(); rpc.mockReset();
+    vi.mocked(toast.error).mockReset();
+    rpc.mockResolvedValue({ data: true, error: null });
+    auth.isDemo = false;
+    window.localStorage.clear();
+  });
+
+  const setup = async (list = [listed()]) => {
+    invoke.mockImplementation(async (_fn: string, opts: { body: { action: string } }) =>
+      opts.body.action === 'list' ? { data: { events: list }, error: null } : { data: { event: { id: 'e1' } }, error: null });
+    const hook = renderHook(() => useGoogleCalendarEvents(DAY));
+    await waitFor(() => expect(hook.result.current.events).toHaveLength(1));
+    invoke.mockClear();
+    return hook;
+  };
+
+  it('PATCHes with the etag and tz, then refetches immediately', async () => {
+    const { result } = await setup();
+    await act(async () => { await result.current.updateEvent('e1', { start: newStart, end: newEnd }); });
+    const calls = invoke.mock.calls.map(c => c[1].body);
+    expect(calls[0]).toMatchObject({
+      action: 'update', eventId: 'e1', etag: '"v1"',
+      patch: { start: { dateTime: newStart }, end: { dateTime: newEnd } },
+    });
+    expect(typeof calls[0].patch.timeZone).toBe('string');
+    expect(calls[1]).toMatchObject({ action: 'list', date: DAY });
+  });
+
+  it('renames via summary only (no times, no timeZone)', async () => {
+    const { result } = await setup();
+    await act(async () => { await result.current.updateEvent('e1', { title: 'Sync' }); });
+    expect(invoke.mock.calls[0][1].body.patch).toEqual({ summary: 'Sync' });
+  });
+
+  it('on a 412 conflict it refetches and toasts', async () => {
+    const { result } = await setup();
+    invoke.mockImplementation(async (_fn: string, opts: { body: { action: string } }) =>
+      opts.body.action === 'update' ? { data: { conflict: true }, error: null } : { data: { events: [listed({ etag: '"v2"', title: 'Remote' })] }, error: null });
+    let ok = true;
+    await act(async () => { ok = await result.current.updateEvent('e1', { start: newStart, end: newEnd }); });
+    expect(ok).toBe(false);
+    expect(toast.error).toHaveBeenCalled();
+    expect(invoke.mock.calls.map(c => c[1].body.action)).toEqual(['update', 'list']);
+    await waitFor(() => expect(result.current.events[0].title).toBe('Remote'));
+  });
+
+  it('on gone it refetches and drops the event', async () => {
+    const { result } = await setup();
+    invoke.mockImplementation(async (_fn: string, opts: { body: { action: string } }) =>
+      opts.body.action === 'update' ? { data: { gone: true }, error: null } : { data: { events: [] }, error: null });
+    await act(async () => { await result.current.updateEvent('e1', { title: 'x' }); });
+    await waitFor(() => expect(result.current.events).toEqual([]));
+  });
+
+  it('delete calls the delete action, then refetches', async () => {
+    const { result } = await setup();
+    invoke.mockImplementation(async (_fn: string, opts: { body: { action: string } }) =>
+      opts.body.action === 'delete' ? { data: { success: true }, error: null } : { data: { events: [] }, error: null });
+    await act(async () => { await result.current.deleteEvent('e1'); });
+    expect(invoke.mock.calls.map(c => c[1].body.action)).toEqual(['delete', 'list']);
+    await waitFor(() => expect(result.current.events).toEqual([]));
+  });
+
+  it('makes no calls at all in demo mode', async () => {
+    auth.isDemo = true;
+    const { result } = renderHook(() => useGoogleCalendarEvents(DAY));
+    await act(async () => { await result.current.updateEvent('e1', { title: 'x' }); await result.current.deleteEvent('e1'); });
+    expect(invoke).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

@@ -35,9 +35,10 @@ test('Month and Week page by sideways swipe, Year steps the year, vertical drags
   const title = page.getByText(/^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/).first();
   const before = await title.textContent();
 
-  await swipe(cdp, [300, 600], [100, 606]);
+  // Over the month wall (y=400). Below it the day page claims sideways swipes to step days.
+  await swipe(cdp, [300, 400], [100, 406]);
   await expect(title).not.toHaveText(before!);
-  await swipe(cdp, [100, 600], [300, 606]);
+  await swipe(cdp, [100, 400], [300, 406]);
   await expect(title).toHaveText(before!);
   await expect(page.getByRole('tab', { name: 'Month' })).toHaveAttribute('aria-selected', 'true');
 

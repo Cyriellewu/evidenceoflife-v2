@@ -268,6 +268,24 @@ export type Database = {
         }
         Relationships: []
       }
+      note_categories: {
+        Row: {
+          categories: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          categories?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          categories?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       places: {
         Row: {
           category: string

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 import { TAG_CATEGORY_ICONS } from '@/lib/autoTag';
+import { CategoryDoodle, isDoodleCategory, type DoodleCategory } from '@/components/doodles/CategoryDoodle';
 
 /**
  * Hand-drawn line icons for the emoji the APP itself chooses (mood, category,
@@ -29,17 +30,7 @@ const DOODLES: Record<string, Doodle> = {
   '🙂': { label: 'Calm', shade: FACE, d: `${FACE} M9 9.8v1 M15 9.8v1 M8.6 14.2c2 1.8 4.8 1.8 6.8 0` },
   '😮‍💨': { label: 'Tired', shade: FACE, d: `${FACE} M7.8 10.4c.8.7 1.7.7 2.5 0 M13.7 10.4c.8.7 1.7.7 2.5 0 M9 15.4c1.2-.6 2.4-.5 3.2.1 M15.6 15.6c1.5-.2 2.7.2 3.6 1 M16.2 18.2c1.1 0 1.9.3 2.6.9` },
   '😢': { label: 'Sad', shade: FACE, d: `${FACE} M9 10v1 M15 10v1 M8.8 16.2c2-1.8 4.6-1.8 6.4 0 M16.4 12.6c-1 1.5-1 2.3 0 2.7 1-.4 1-1.2 0-2.7z` },
-  // Category / tag icons
-  '📚': { label: 'Study', shade: 'M4.5 20V7.6h4V20z M9.8 20V5h4v15z', d: 'M4.5 20V7.6h4V20z M4.5 10.5h4 M9.8 20V5h4v15z M9.8 8h4 M15.2 19.6l2.9-13.6 3.7.8-2.9 13.6z M3.5 20.7h17.5' },
-  '💼': { label: 'Work', shade: 'M3.8 9.2c0-.8.6-1.4 1.4-1.4h13.6c.8 0 1.4.6 1.4 1.4v9.4c0 .8-.6 1.4-1.4 1.4H5.2c-.8 0-1.4-.6-1.4-1.4z', d: 'M3.8 9.2c0-.8.6-1.4 1.4-1.4h13.6c.8 0 1.4.6 1.4 1.4v9.4c0 .8-.6 1.4-1.4 1.4H5.2c-.8 0-1.4-.6-1.4-1.4z M9 7.8V6.4c0-.6.5-1.1 1.1-1.1h3.8c.6 0 1.1.5 1.1 1.1v1.4 M3.9 13.2c5.5 1.2 10.7 1.2 16.2 0 M11 12.4v2.2h2v-2.2' },
-  '🗂': { label: 'Admin', shade: 'M3.6 18.4V6.8c0-.6.4-1 1-1h4.4l2 2.2h7.4c.6 0 1 .4 1 1v9.4c0 .6-.4 1-1 1H4.6c-.6 0-1-.4-1-1z', d: 'M3.6 18.4V6.8c0-.6.4-1 1-1h4.4l2 2.2h7.4c.6 0 1 .4 1 1v9.4c0 .6-.4 1-1 1H4.6c-.6 0-1-.4-1-1z M7 12.6h10 M7 15.4h6' },
-  '🏠': { label: 'Life', shade: 'M5.6 10.4v8.8c0 .4.3.7.7.7h11.4c.4 0 .7-.3.7-.7v-8.8L12 4.6z', d: 'M3.4 11.8 12 4.2l8.6 7.6 M5.6 10.4v8.8c0 .4.3.7.7.7h11.4c.4 0 .7-.3.7-.7v-8.8 M10 19.9v-5.2c0-.4.3-.7.7-.7h2.6c.4 0 .7.3.7.7v5.2' },
-  '🏃': { label: 'Health', d: 'M15.2 4.2a1.9 1.9 0 1 1-.1 3.8 1.9 1.9 0 0 1 .1-3.8z M13.6 8.8 10.6 12l3.2 2.4-1.2 4.6 M10.6 12 7.6 11.4 M10.8 11.6l3.4-1.6 2.6 2.4 M13.8 14.4l3.4 1.6 1.6 3.4 M12.6 19l-2.6 1.4' },
-  '🗓': { label: 'Event', shade: 'M4.3 10.4h15.4v8.4c0 .6-.5 1.1-1.1 1.1H5.3c-.6 0-1.1-.5-1.1-1.1z', d: 'M4.2 6.8c0-.6.5-1.1 1.1-1.1h13.4c.6 0 1.1.5 1.1 1.1v12c0 .6-.5 1.1-1.1 1.1H5.3c-.6 0-1.1-.5-1.1-1.1z M4.3 10.4h15.4 M8.2 3.8v3.4 M15.8 3.8v3.4 M8.4 13.8h.1 M12 13.8h.1 M15.6 13.8h.1 M8.4 16.8h.1 M12 16.8h.1' },
-  '☎': { label: 'Social', shade: PHONE, d: `${PHONE} M15 4.6c2.2.4 3.8 2 4.2 4.2 M15.2 7.6c.9.2 1.5.8 1.7 1.7` },
-  '💸': { label: 'Finance', shade: 'M4 8.8c0-.5.4-.9.9-.9h10.2c.5 0 .9.4.9.9v6.4c0 .5-.4.9-.9.9H4.9c-.5 0-.9-.4-.9-.9z', d: 'M4 8.8c0-.5.4-.9.9-.9h10.2c.5 0 .9.4.9.9v6.4c0 .5-.4.9-.9.9H4.9c-.5 0-.9-.4-.9-.9z M10 10.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6z M17.6 9.4l3-1.4 M18 12h2.8 M17.6 14.6l3 1.4' },
-  '✈': { label: 'Travel', shade: 'M20.6 3.8 3.6 10.2l6.4 2.6z', d: 'M20.6 3.8 3.6 10.2l6.4 2.6 2.6 6.6z M20.6 3.8 10 12.8' },
-  '🛍': { label: 'Shopping', shade: 'M5.4 8.4h13.2l.9 11.1c0 .5-.4.9-.9.9H5.4c-.5 0-.9-.4-.9-.9z', d: 'M5.4 8.4h13.2l.9 11.1c0 .5-.4.9-.9.9H5.4c-.5 0-.9-.4-.9-.9z M9 10.6V7.4a3 3 0 0 1 6 0v3.2' },
+  // Category icons (study ... shopping) live in doodles/CategoryDoodle; the rest of the tag icons are here.
   '🛒': { label: 'Shop', d: 'M3.2 4.6h2.6l2.2 10.2h9.4l1.8-7.4H6.6 M9.4 18.4h.1 M16.4 18.4h.1' },
   '🏋': { label: 'Gym', d: 'M7.4 12h9.2 M5.4 8.4v7.2 M7.6 9.6v4.8 M16.4 9.6v4.8 M18.6 8.4v7.2 M3.4 10.4v3.2 M20.6 10.4v3.2' },
   '🍳': { label: 'Dine', shade: 'M11 4.6a6.4 6.4 0 1 1-.1 12.8 6.4 6.4 0 0 1 .1-12.8z', d: 'M11 4.6a6.4 6.4 0 1 1-.1 12.8 6.4 6.4 0 0 1 .1-12.8z M16.6 15.8 21 19.6 M11 9.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8z' },
@@ -72,8 +63,17 @@ const TAG_ALIASES: Record<string, string> = {
   code: '💻', art: '🎨', call: '📞', replace: '🔄',
 };
 
+/** The 10 category emoji (from TAG_CATEGORY_ICONS) are drawn by CategoryDoodle. */
+const CATEGORY_BY_EMOJI: Record<string, DoodleCategory> = Object.fromEntries(
+  Object.entries(TAG_CATEGORY_ICONS)
+    .filter((e): e is [DoodleCategory, string] => isDoodleCategory(e[0]))
+    .map(([cat, emoji]) => [norm(emoji), cat]),
+);
+
 export function hasDoodleEmoji(emoji: string | null | undefined): boolean {
-  return !!emoji && norm(emoji) in DOODLES;
+  if (!emoji) return false;
+  const key = norm(emoji);
+  return key in DOODLES || key in CATEGORY_BY_EMOJI;
 }
 
 interface DoodleEmojiProps {
@@ -86,6 +86,10 @@ interface DoodleEmojiProps {
 
 /** Hand-drawn icon for an app-owned emoji; native glyph for anything else. */
 export function DoodleEmoji({ emoji, className, style, label }: DoodleEmojiProps) {
+  const category = CATEGORY_BY_EMOJI[norm(emoji)];
+  if (category) {
+    return <CategoryDoodle category={category} className={className} style={style} label={label} testId="doodle-emoji" />;
+  }
   const doodle = DOODLES[norm(emoji)];
   if (!doodle) {
     return <span data-testid="native-emoji" className={className} style={style}>{emoji}</span>;
@@ -129,4 +133,4 @@ export function DoodleTagLabel({ tag, className }: { tag: string; className?: st
   return <>{icon && <DoodleEmoji emoji={icon} className={className} />}{tag}</>;
 }
 
-export const DOODLE_EMOJI_KEYS = Object.keys(DOODLES);
+export const DOODLE_EMOJI_KEYS = [...Object.keys(DOODLES), ...Object.keys(CATEGORY_BY_EMOJI)];

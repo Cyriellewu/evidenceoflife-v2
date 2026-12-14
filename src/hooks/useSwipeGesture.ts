@@ -9,6 +9,8 @@ interface Options {
   onSwipe: (dir: SwipeDir) => void;
   /** Move the element with the finger (damped) while dragging, then spring back. */
   follow?: boolean;
+  /** Touches that begin inside a match of this selector belong to a nested handler, not this one. */
+  ignoreSelector?: string;
 }
 
 /** Share of the finger's travel the element follows; the rest is resistance. */
@@ -20,7 +22,7 @@ const FOLLOW_MAX_PX = 36;
  * scrolling is never blocked by the hook itself). The axis locks after a few
  * pixels: a swipe on the other axis is ignored and left to the browser.
  */
-export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = true, onSwipe, follow = false }: Options) {
+export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = true, onSwipe, follow = false, ignoreSelector }: Options) {
   const onSwipeRef = useRef(onSwipe);
   onSwipeRef.current = onSwipe;
 
@@ -48,6 +50,7 @@ export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = t
       if (axis === 'x' && t.clientX <= EDGE_GUARD_PX) { tracking = false; return; }
       const target = e.target as Element | null;
       if (target?.closest?.('input, textarea, select, [data-no-swipe]')) { tracking = false; return; }
+      if (ignoreSelector && target?.closest?.(ignoreSelector)) { tracking = false; return; }
       startX = t.clientX;
       startY = t.clientY;
       startT = performance.now();
@@ -100,5 +103,5 @@ export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = t
       el.removeEventListener('touchend', onEnd);
       el.removeEventListener('touchcancel', onCancel);
     };
-  }, [ref, axis, enabled, follow]);
+  }, [ref, axis, enabled, follow, ignoreSelector]);
 }

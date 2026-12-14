@@ -10,6 +10,22 @@ export interface GoogleCalendarEventLike {
   allDay: boolean;
   description?: string;
   location?: string;
+  etag?: string;
+  updated?: string;
+  recurringEventId?: string;
+  hasAttendees?: boolean;
+  organizerSelf?: boolean;
+}
+
+/**
+ * Safe to PATCH straight to Google: timed, not part of a recurring series, and
+ * either has no guests or is organised by the user. Needs an etag for If-Match.
+ */
+export function isGoogleEventEditable(ev: GoogleCalendarEventLike): boolean {
+  if (ev.allDay || !ev.etag) return false;
+  if (ev.recurringEventId) return false;
+  if (ev.hasAttendees && !ev.organizerSelf) return false;
+  return true;
 }
 
 export const GOOGLE_IMPORT_BATCH_ID = 'google-calendar';
@@ -74,6 +90,7 @@ export function mapGoogleEventsToImported(
       import_batch_id: GOOGLE_IMPORT_BATCH_ID,
       is_completed: false,
       created_at: ev.start,
+      gcal: { eventId: ev.id, etag: ev.etag ?? null, editable: isGoogleEventEditable(ev) },
     });
   }
   return out;

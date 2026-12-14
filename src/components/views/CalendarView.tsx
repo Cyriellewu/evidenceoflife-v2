@@ -21,8 +21,9 @@ import {
   parseISO,
   isSameDay,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, CalendarDays, MoreHorizontal } from 'lucide-react';
-import { DayAgendaList } from '@/components/Calendar/DayAgendaList';
+import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, MoreHorizontal } from 'lucide-react';
+import { MonthDayCell } from '@/components/Calendar/MonthDayCell';
+import { MonthDayPage, type DayPageItem } from '@/components/Calendar/MonthDayPage';
 import { DayDetailSheet } from '@/components/DayDetail/DayDetailSheet';
 import { DayRecord, Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
@@ -41,24 +42,16 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { momentTitle } from '@/components/views/today/todayHelpers';
-import { DoodleBlob, DoodleCircle, DoodleHatch, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleBlob, DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
 import { EventDetailPopup, type CalendarEvent } from '@/components/Calendar/EventDetailPopup';
 import { useHeaderHideOnScroll } from '@/components/Calendar/useHeaderHideOnScroll';
 import { dayBlobStyle } from '@/components/Calendar/dayBlob';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSwipeGesture } from '@/hooks/useSwipeGesture';
 import { stepMonth, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
+import { dayCoverPhoto, stepFocusDay } from '@/lib/calendarMonth';
 
-type DayEventChip = {
-  id: string;
-  label: string;
-  color: string;
-  type: 'moment' | 'todo' | 'imported';
-  timeLabel?: string;
-  photos?: string[];
-  /** a moment's notes (text after the detail separator), shown as a second line */
-  detail?: string;
-};
+type DayEventChip = DayPageItem;
 
 interface CalendarViewProps {
   dayRecords: Map<string, DayRecord>;
@@ -116,6 +109,9 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const bodyRef = useRef<HTMLDivElement>(null);
   const switcherHidden = useHeaderHideOnScroll(viewMode);
   const monthGridRef = useRef<HTMLDivElement>(null);
+  const dayPageRef = useRef<HTMLElement>(null);
+  /** Which way the last day step went, for the day page's page-turn. */
+  const [daySlide, setDaySlide] = useState<'left' | 'right' | undefined>();
   // Phones: the month/week title goes in the top bar's empty centre (like Map).
   const [mobileNavSlot, setMobileNavSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -302,6 +298,9 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           type: 'moment',
           timeLabel: timeOf(m.timer_started_at) || timeOf(m.createdAt),
           photos: hasPhotos ? m.photos : undefined,
+          emoji: m.emoji || undefined,
+          durationMin: Math.floor((m.timer_seconds || 0) / 60) || undefined,
+          pinned: !!m.isSpecial,
         });
       });
       if (existing.length > 0) map.set(dateStr, existing);
@@ -330,6 +329,21 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
       (a.timeLabel ?? '99:99').localeCompare(b.timeLabel ?? '99:99')),
     [dayEvents, monthFocusKey],
   );
+
+  // One cover photo per day, only for days of the shown month. These are the
+  // paths already loaded with the moments (no extra query); each tile loads
+  // lazily through StorageImage's signed URLs.
+  const coverPhotos = useMemo(() => {
+    const map = new Map<string, string>();
+    if (viewMode !== 'month') return map;
+    for (const day of days) {
+      if (!isSameMonth(day, currentDate)) continue;
+      const key = format(day, 'yyyy-MM-dd');
+      const cover = dayCoverPhoto(dayRecords.get(key)?.moments);
+      if (cover) map.set(key, cover);
+    }
+    return map;
+  }, [viewMode, days, currentDate, dayRecords]);
 
   // Search — smart, multi-term, fuzzy-ish ranking across text, tags, location, type
   const searchResults = useMemo(() => {
@@ -420,6 +434,8 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   useSwipeGesture(bodyRef, {
     axis: 'x',
     follow: true,
+    // The day page pages through days itself.
+    ignoreSelector: '[data-day-swipe]',
     onSwipe: (dir) => {
       if (dir !== 'left' && dir !== 'right') return;
       if (viewMode === 'day' || viewMode === 'week') pageTime(dir);
@@ -434,6 +450,35 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     enabled: viewMode === 'month',
     onSwipe: (dir) => goMonth(dir === 'up' ? 'up' : 'down'),
   });
+
+  // Day page: one day back or forward; crossing a month edge moves the grid too.
+  const stepDay = useCallback((delta: 1 | -1) => {
+    const { date, crossesMonth } = stepFocusDay(monthFocusDate, delta);
+    setDaySlide(delta === 1 ? 'left' : 'right');
+    if (crossesMonth) {
+      setSlide(delta === 1 ? 'month-left' : 'month-right');
+      setCurrentDate(date);
+    }
+    setMonthFocusDate(date);
+    onSelectDate?.(date);
+  }, [monthFocusDate, onSelectDate]);
+
+  useSwipeGesture(dayPageRef, {
+    axis: 'x',
+    enabled: viewMode === 'month',
+    onSwipe: (dir) => {
+      if (dir === 'left') stepDay(1);
+      else if (dir === 'right') stepDay(-1);
+    },
+  });
+
+  const handleMonthKeyDown = (e: React.KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
+    e.preventDefault();
+    stepDay(e.key === 'ArrowRight' ? 1 : -1);
+  };
 
   const handleDateSelect = (date: Date) => {
     setSelectedDate(date);
@@ -762,10 +807,13 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
       )}
 
       {viewMode === 'month' && (
-        // Wide screens: grid on the left, the day's list beside it (Apple
-        // Calendar), instead of both stretched edge to edge on a 1900px window.
-        <div className="flex min-h-0 flex-1 flex-col pb-[max(5.5rem,calc(4.25rem+env(safe-area-inset-bottom)))] lg:mx-auto lg:w-full lg:max-w-[1480px] lg:flex-row lg:items-stretch lg:gap-8 lg:px-8 lg:pb-6 lg:pt-2">
-          {/* Compact month grid — Apple-style: dates + dots always fit on screen */}
+        // Wide screens: the wall on the left, the day page beside it, instead of
+        // both stretched edge to edge on a 1900px window.
+        <div
+          onKeyDown={handleMonthKeyDown}
+          className="flex min-h-0 flex-1 flex-col pb-[max(5.5rem,calc(4.25rem+env(safe-area-inset-bottom)))] lg:mx-auto lg:w-full lg:max-w-[1480px] lg:flex-row lg:items-stretch lg:gap-8 lg:px-8 lg:pb-6 lg:pt-2"
+        >
+          {/* Month wall: each day shows its photo (or a colour patch), the date on top */}
           <div ref={monthGridRef} data-testid="month-grid" className="shrink-0 touch-none px-2 sm:px-3 lg:min-w-0 lg:flex-1 lg:px-0">
             <div
               key={format(currentDate, 'yyyy-MM')}
@@ -785,98 +833,50 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             >
               {days.map(day => {
                 const dateStr = format(day, 'yyyy-MM-dd');
-                const isCurrentMonth = isSameMonth(day, currentDate);
-                const dayIsToday = isToday(day);
-                const isFocused = isSameDay(day, monthFocusDate);
+                const inMonth = isSameMonth(day, currentDate);
                 const events = dayEvents.get(dateStr) || [];
                 const blob = dayBlobStyle(events);
-
                 return (
-                  <button
+                  <MonthDayCell
                     key={dateStr}
-                    type="button"
-                    onClick={() => {
-                      if (!isCurrentMonth) return;
+                    day={day}
+                    inMonth={inMonth}
+                    isToday={isToday(day)}
+                    isSelected={isSameDay(day, monthFocusDate)}
+                    photo={coverPhotos.get(dateStr) ?? null}
+                    count={events.length}
+                    color={blob.color}
+                    onSelect={() => {
+                      if (!inMonth) return;
+                      setDaySlide(undefined);
                       setMonthFocusDate(day);
                       onSelectDate?.(day);
                     }}
-                    onDoubleClick={() => {
-                      if (!isCurrentMonth) return;
+                    onOpenDay={() => {
+                      if (!inMonth) return;
                       setCurrentDate(day);
                       setViewMode('day');
                     }}
-                    disabled={!isCurrentMonth}
-                    data-level={blob.level}
-                    className={cn(
-                      'flex min-h-[3.15rem] flex-col items-center gap-1 py-1 transition-colors sm:min-h-[3.5rem] lg:justify-start lg:border-t lg:border-border/35 lg:pt-2',
-                      !isCurrentMonth && 'pointer-events-none opacity-0',
-                      isFocused && !dayIsToday && 'bg-secondary/45',
-                    )}
-                  >
-                    {/* Pencil hatching per day: denser the more was logged, in the day's
-                        main activity colour (same colour logic as Year); empty days get a
-                        faint dashed ring. The number sits below. */}
-                    <span className="relative flex h-7 w-7 items-center justify-center">
-                      <DoodleHatch variant={day.getDate()} level={blob.level} color={blob.color} />
-                      {dayIsToday && isCurrentMonth && <DoodleCircle variant={day.getDate()} />}
-                    </span>
-                    <span
-                      className={cn(
-                        'relative text-footnote leading-none tabular-nums transition-colors',
-                        dayIsToday && 'font-semibold text-foreground',
-                        !dayIsToday && isFocused && 'font-semibold text-foreground',
-                        !dayIsToday && !isFocused && 'text-foreground/85',
-                        !dayIsToday && day.getDay() === 0 && isCurrentMonth && 'text-destructive/70',
-                      )}
-                    >
-                      {format(day, 'd')}
-                      {!dayIsToday && isFocused && <DoodleUnderline variant={day.getDate()} />}
-                    </span>
-                  </button>
+                  />
                 );
               })}
             </div>
             </div>
           </div>
 
-          {/* Selected-day agenda (Apple List) — full titles, no cell truncation */}
-          <div className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-border/35 px-3 pt-3 lg:mt-0 lg:w-[400px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-8 lg:pr-0 lg:pt-1">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-headline text-foreground">
-                  {lang === 'zh'
-                    ? format(monthFocusDate, 'M月d日')
-                    : format(monthFocusDate, 'EEEE, MMM d')}
-                </p>
-                <p className="text-footnote text-muted-foreground/70">
-                  {monthFocusEvents.length === 0
-                    ? (lang === 'zh' ? '这一天还没有记录' : 'No events')
-                    : lang === 'zh'
-                      ? `${monthFocusEvents.length} 条`
-                      : `${monthFocusEvents.length} event${monthFocusEvents.length === 1 ? '' : 's'}`}
-                </p>
-              </div>
-            </div>
-
-            {monthFocusEvents.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => handleDateSelect(monthFocusDate)}
-                className="flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed border-border/45 bg-secondary/20 px-4 py-8 text-center text-muted-foreground/70 transition-colors hover:bg-secondary/35"
-              >
-                <CalendarDays size={18} className="opacity-60" />
-                <span className="text-footnote">
-                  {lang === 'zh' ? '点这里添加一条记录' : 'Tap to add something'}
-                </span>
-              </button>
-            ) : (
-              <DayAgendaList
-                items={monthFocusEvents}
-                variant={monthFocusDate.getDate()}
-                onSelectItem={setOpenItem}
-              />
-            )}
-
+          {/* The picked day as a journal page: Recap layout, arrows and swipe step days */}
+          <div data-testid="month-day-scroller" className="mt-2 min-h-0 flex-1 overflow-y-auto overflow-x-clip border-t border-border/35 px-3 pt-2 lg:mt-0 lg:w-[420px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-8 lg:pr-0 lg:pt-1">
+            <MonthDayPage
+              ref={dayPageRef}
+              date={monthFocusDate}
+              lang={lang}
+              items={monthFocusEvents}
+              slide={daySlide}
+              onPrev={() => stepDay(-1)}
+              onNext={() => stepDay(1)}
+              onOpenItem={setOpenItem}
+              onAddToDay={() => handleDateSelect(monthFocusDate)}
+            />
           </div>
         </div>
       )}

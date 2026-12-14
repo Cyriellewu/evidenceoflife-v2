@@ -1,7 +1,8 @@
 /**
  * Note categories (the tab bar in Library > Notes). Notes already carry a
  * `category` string in the database; the category list itself (names, colours,
- * order) is client-side, stored per user in localStorage.
+ * order) is cached per user in localStorage and, for signed-in non-demo users,
+ * synced to one `note_categories` row (see useNoteCategories).
  */
 
 export type NoteCategory = { id: string; name: string; colorIndex: number };
@@ -17,6 +18,10 @@ export const DEFAULT_CATEGORIES: NoteCategory[] = [
 export const CATEGORIES_KEY = 'sticky-tabs-v1';
 const LEGACY_ORDER_KEY = 'sticky-note-category-order';
 const PALETTE_SIZE = 6;
+/** Keeps the synced jsonb comfortably under its 16 KB check. */
+export const MAX_CATEGORY_NAME = 60;
+export const MAX_CATEGORIES = 50;
+const clipName = (name: string) => name.trim().slice(0, MAX_CATEGORY_NAME);
 
 /** Signed-out users keep the original shared key so existing data is found. */
 export function categoriesKey(userId?: string | null): string {
@@ -80,13 +85,13 @@ export function saveCategories(key: string, list: NoteCategory[]): void {
 }
 
 export function addCategory(list: NoteCategory[], id: string, name: string): NoteCategory[] {
-  const trimmed = name.trim();
-  if (!trimmed || list.some(c => c.id === id)) return list;
+  const trimmed = clipName(name);
+  if (!trimmed || list.some(c => c.id === id) || list.length >= MAX_CATEGORIES) return list;
   return [...list, { id, name: trimmed, colorIndex: list.length % PALETTE_SIZE }];
 }
 
 export function renameCategory(list: NoteCategory[], id: string, name: string): NoteCategory[] {
-  const trimmed = name.trim();
+  const trimmed = clipName(name);
   if (!trimmed) return list;
   return list.map(c => (c.id === id ? { ...c, name: trimmed } : c));
 }
@@ -107,4 +112,45 @@ export function fallbackCategoryId(list: NoteCategory[], removedId: string): str
 /** The category a note is shown under; unknown ids fall into Unsorted. */
 export function effectiveCategory(categoryId: string, list: NoteCategory[]): string {
   return list.some(c => c.id === categoryId) ? categoryId : UNSORTED_ID;
+}
+
+/** Shape stored in note_categories.categories (jsonb array, array order = display order). */
+export type RemoteCategory = { id: string; name: string; color: number; order: number };
+
+export function toRemoteCategories(list: NoteCategory[]): RemoteCategory[] {
+  return list.map((c, order) => ({ id: c.id, name: c.name, color: c.colorIndex, order }));
+}
+
+/** Tolerant parse of the jsonb value; null when it is not an array at all. */
+export function fromRemoteCategories(raw: unknown): NoteCategory[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<string>();
+  const rows: RemoteCategory[] = [];
+  raw.forEach((entry, i) => {
+    const c = entry as Partial<RemoteCategory> | null;
+    if (!c || typeof c.id !== 'string' || !c.id || seen.has(c.id)) return;
+    seen.add(c.id);
+    rows.push({
+      id: c.id,
+      name: typeof c.name === 'string' && c.name.trim() ? clipName(c.name) : c.id,
+      color: typeof c.color === 'number' && c.color >= 0 ? c.color % PALETTE_SIZE : 0,
+      order: typeof c.order === 'number' ? c.order : i,
+    });
+  });
+  rows.sort((a, b) => a.order - b.order);
+  return rows.slice(0, MAX_CATEGORIES).map(r => ({ id: r.id, name: r.name, colorIndex: r.color }));
+}
+
+/** First sync with both sides present: the database wins, local-only ids are appended (union by id). */
+export function mergeCategories(remote: NoteCategory[], local: NoteCategory[]): NoteCategory[] {
+  // An untouched default list is just the seed on a fresh device, not something the user made.
+  if (JSON.stringify(local) === JSON.stringify(DEFAULT_CATEGORIES)) return remote;
+  const ids = new Set(remote.map(c => c.id));
+  return [...remote, ...local.filter(c => !ids.has(c.id))].slice(0, MAX_CATEGORIES);
+}
+
+/** True when the table is not deployed yet (production lags migrations): PostgREST PGRST205 / Postgres 42P01. */
+export function isMissingTableError(error: { code?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === '42P01' || error.code === 'PGRST205';
 }
