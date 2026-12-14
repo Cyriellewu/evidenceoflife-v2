@@ -48,6 +48,15 @@ function getSwitchLabel(): HTMLLabelElement | null {
   return el;
 }
 
+/** The iOS switch path on its own (no vibrate shortcut). Exposed for /lab/haptics. */
+export function switchLabelHaptic(): void {
+  try {
+    getSwitchLabel()?.click();
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Fire one light haptic tick for a committed swipe. */
 export function swipeHaptic(): void {
   try {
