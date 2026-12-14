@@ -1,6 +1,7 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
+import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
@@ -747,13 +748,13 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 className="flex-shrink-0 inline-flex items-center gap-1.5"
                 title={lang === 'zh' ? '完成步骤 / 总步骤' : 'Completed / total steps'}
               >
-                <span className="h-1 w-6 overflow-hidden rounded-full bg-foreground/[0.12]">
-                  <span
-                    className="block h-full rounded-full transition-all"
-                    style={{
-                      width: `${stepCount ? (stepsDone / stepCount) * 100 : 0}%`,
-                      backgroundColor: stepsDone === stepCount ? 'hsl(var(--primary))' : 'hsl(var(--primary) / 0.55)',
-                    }}
+                <span className="relative block h-1 w-6">
+                  <DoodleBar
+                    pct={stepCount ? (stepsDone / stepCount) * 100 : 0}
+                    thickness={4}
+                    color={stepsDone === stepCount ? 'hsl(var(--primary))' : 'hsl(var(--primary) / 0.55)'}
+                    trackColor="hsl(var(--foreground) / 0.12)"
+                    seed={stepCount}
                   />
                 </span>
                 <span
@@ -839,8 +840,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               </Popover>
               {hasProgress && (
                 <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-primary/8 px-1.5 py-0.5 text-caption2 font-medium text-primary">
-                  <span className="inline-block h-1 w-4 overflow-hidden rounded-full bg-primary/14">
-                    <span className="block h-full rounded-full bg-primary/60" style={{ width: `${todo.progress}%` }} />
+                  <span className="relative inline-block h-1 w-4">
+                    <DoodleBar pct={todo.progress ?? 0} thickness={4} color="hsl(var(--primary) / 0.6)" trackColor="hsl(var(--primary) / 0.14)" seed={todo.id.charCodeAt(0) || 1} />
                   </span>
                   <span>{todo.progress}%</span>
                 </span>

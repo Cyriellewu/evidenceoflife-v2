@@ -57,3 +57,59 @@ export function DoodleRing({ ratio, size, strokeWidth = 3, color, trackColor, se
     </svg>
   );
 }
+
+const BAR_STEP = 5;
+
+/** Slightly wobbly horizontal line across a 100x4 box, from x=0 to x=`to`. Deterministic per seed. */
+export function wobblyBar(to: number, seed: number): string {
+  const end = Math.min(100, Math.max(0, to));
+  const pts: number[] = [];
+  for (let x = 0; x < end; x += BAR_STEP) pts.push(x);
+  pts.push(end);
+  return pts
+    .map((x, i) => {
+      const y = 2 + 0.55 * Math.sin(x * 0.19 + seed) + 0.3 * Math.sin(x * 0.51 + seed * 2.3);
+      return `${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`;
+    })
+    .join(' ');
+}
+
+interface DoodleBarProps {
+  /** 0..100 */
+  pct: number;
+  /** Line thickness in px: the same as the plain bar's height it replaces. */
+  thickness: number;
+  /** Any CSS colour for the marker fill. */
+  color: string;
+  /** Any CSS colour for the faint track. */
+  trackColor: string;
+  seed?: number;
+  className?: string;
+}
+
+/**
+ * A hand-drawn progress bar: a faint, slightly wobbly track with a marker-pen
+ * fill, drawn as non-scaling strokes so thickness stays exactly `thickness` px.
+ * Fills its (relative) parent, which keeps the old bar's size and any handlers.
+ * Decorative and static: aria-hidden; the number beside it carries the value.
+ */
+export function DoodleBar({ pct, thickness, color, trackColor, seed = 1, className }: DoodleBarProps) {
+  const clamped = Math.min(100, Math.max(0, Number.isFinite(pct) ? pct : 0));
+  const inset = thickness / 2;
+  return (
+    <svg
+      aria-hidden
+      data-testid="doodle-bar"
+      data-progress={Math.round(clamped)}
+      viewBox="0 0 100 4"
+      preserveAspectRatio="none"
+      className={cn('pointer-events-none absolute inset-y-0 h-full overflow-visible', className)}
+      style={{ left: inset, width: `calc(100% - ${thickness}px)` }}
+    >
+      <path data-testid="doodle-bar-track" d={wobblyBar(100, seed)} fill="none" stroke={trackColor} strokeWidth={thickness} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      {clamped > 0 && (
+        <path data-testid="doodle-bar-fill" d={wobblyBar(clamped, seed)} fill="none" stroke={color} strokeWidth={thickness} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      )}
+    </svg>
+  );
+}

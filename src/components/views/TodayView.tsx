@@ -45,6 +45,7 @@ import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
 import { DoodleArrow, DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleBar } from '@/components/DoodleProgress';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
@@ -1930,8 +1931,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   </div>
                                   {hasProgress && (
                                     <div className="mt-1.5 flex items-center gap-1.5">
-                                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-                                        <div className="h-full rounded-full bg-primary/50" style={{ width: `${todo.progress}%` }} />
+                                      <div className="relative h-1.5 w-16">
+                                        <DoodleBar pct={todo.progress ?? 0} thickness={6} color="hsl(var(--primary) / 0.5)" trackColor="hsl(var(--muted))" seed={todo.id.charCodeAt(0) || 1} />
                                       </div>
                                       <span className="text-caption text-muted-foreground/60">{todo.progress}%</span>
                                     </div>

@@ -35,3 +35,29 @@ describe('CompactHabitCard check-in ring', () => {
     expect(getByTestId('checkin-ring')).toHaveAttribute('aria-hidden', 'true');
   });
 });
+
+import { DoodleBar, wobblyBar } from '@/components/DoodleProgress';
+
+describe('DoodleBar', () => {
+  it('draws a wobbly track and a marker fill, aria-hidden, keeping the value', () => {
+    const { getByTestId } = render(<div className="relative"><DoodleBar pct={65} thickness={6} color="red" trackColor="gray" seed={2} /></div>);
+    const svg = getByTestId('doodle-bar');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).toHaveAttribute('data-progress', '65');
+    expect(getByTestId('doodle-bar-track').getAttribute('d')).toBe(wobblyBar(100, 2));
+    expect(getByTestId('doodle-bar-fill').getAttribute('d')).toBe(wobblyBar(65, 2));
+    expect(getByTestId('doodle-bar-fill')).toHaveAttribute('stroke-width', '6');
+    expect(getByTestId('doodle-bar-fill')).toHaveAttribute('vector-effect', 'non-scaling-stroke');
+  });
+  it('omits the fill at 0 and clamps above 100', () => {
+    const { queryByTestId, rerender, getByTestId } = render(<DoodleBar pct={0} thickness={4} color="red" trackColor="gray" />);
+    expect(queryByTestId('doodle-bar-fill')).toBeNull();
+    rerender(<DoodleBar pct={250} thickness={4} color="red" trackColor="gray" />);
+    expect(getByTestId('doodle-bar')).toHaveAttribute('data-progress', '100');
+  });
+  it('wobble stays inside the 4-unit box', () => {
+    const ys = wobblyBar(100, 5).match(/ ([\d.]+)(?= L|$)/g)!.map(s => Number(s));
+    expect(Math.min(...ys)).toBeGreaterThan(0.9);
+    expect(Math.max(...ys)).toBeLessThan(3.1);
+  });
+});
