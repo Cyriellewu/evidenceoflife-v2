@@ -74,6 +74,7 @@ import {
 } from './planTimeline/planTimelinePrimitives';
 import { buildPlanBlocks } from './planTimeline/buildPlanBlocks';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
+import { EventDetailPopup, type CalendarEvent } from '@/components/Calendar/EventDetailPopup';
 import { StorageImage } from "@/components/StorageImage";
 import { SparkleBurst, type CssVarStyle } from './planTimeline/planTimelineSparkle';
 import {
@@ -269,6 +270,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   const [editingActualEnd, setEditingActualEnd] = useState('');
   const [selectedResumeBlockId, setSelectedResumeBlockId] = useState<string | null>(null);
   const [photoLightbox, setPhotoLightbox] = useState<{ photos: string[]; index: number } | null>(null);
+  // Tapping a moment block opens that moment's card (the same card the Calendar uses).
+  const [openMomentBlockId, setOpenMomentBlockId] = useState<string | null>(null);
   const restKey = `eol_rest_${date || format(new Date(), 'yyyy-MM-dd')}`;
   const [restStartMin, setRestStartMinState] = useState<number | null>(() => {
     try { const v = localStorage.getItem(`${restKey}_start`); return v !== null ? parseInt(v, 10) : null; } catch { return null; }
@@ -343,6 +346,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       format(viewingDate, 'yyyy-MM-dd'),
     ),
     [todos, importedEvents, moments, activeTimerIds, getTimerElapsed, prevDayTodos, prevDayMoments, viewingDate],
+  );
+
+  const openMomentBlock = useMemo(
+    () => (openMomentBlockId ? planBlocks.find(b => b.id === openMomentBlockId && b.source === 'moment') ?? null : null),
+    [openMomentBlockId, planBlocks],
   );
 
   /** Extend the visible axis upward ONLY when a live-running timer that
@@ -1645,10 +1653,17 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             // overflow-visible so same-task continuation arrows below the block
             // aren't clipped (todo blocks already use overflow-visible).
             "absolute overflow-visible transition-shadow group/block",
-            block.photos?.length ? "cursor-zoom-in" : "cursor-default",
+            block.source === 'moment' || block.photos?.length ? "cursor-pointer" : "cursor-default",
             block.continuedFromPrevDay && "opacity-80"
           )}
           onClick={(e) => {
+            if (justDraggedRef.current) return;
+            if ((e.target as HTMLElement).closest('[data-block-action="true"]')) return;
+            if (block.source === 'moment') {
+              e.stopPropagation();
+              setOpenMomentBlockId(block.id);
+              return;
+            }
             if (!block.photos?.length) return;
             e.stopPropagation();
             setPhotoLightbox({ photos: block.photos, index: 0 });
@@ -3780,6 +3795,34 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           )}
         </div>
       </div>
+
+      {openMomentBlock && (() => {
+        const momentId = parseMomentBlockId(openMomentBlock.id);
+        const moment = momentId ? moments.find(m => m.id === momentId) : undefined;
+        const ev: CalendarEvent = {
+          id: momentId ?? openMomentBlock.id,
+          title: openMomentBlock.title,
+          startHour: Math.floor(openMomentBlock.startMin / 60) % 24,
+          startMinute: openMomentBlock.startMin % 60,
+          durationMinutes: Math.max(0, openMomentBlock.endMin - openMomentBlock.startMin),
+          type: 'moment',
+          emoji: openMomentBlock.emoji,
+          photos: openMomentBlock.photos,
+          location: moment?.location?.name,
+          description: openMomentBlock.note ?? undefined,
+          tags: openMomentBlock.tags,
+        };
+        return (
+          <EventDetailPopup
+            event={ev}
+            eventDate={date}
+            onClose={() => setOpenMomentBlockId(null)}
+            onRename={onUpdateMoment ? (_id, _type, title) => renameBlock(openMomentBlock, title) : undefined}
+            onDelete={onDeleteMoment ? () => removeBlockFromTimeline(openMomentBlock) : undefined}
+            onOpenPhoto={(photos, index) => setPhotoLightbox({ photos, index })}
+          />
+        );
+      })()}
 
       {photoLightbox && (
         <PhotoLightbox
