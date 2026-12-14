@@ -19,6 +19,7 @@ const Landing = lazy(() => import("./pages/Landing"));
 const PublicDemo = lazy(() => import("./pages/PublicDemo"));
 // Local-only prototype, unlinked from navigation.
 const StickerLab = lazy(() => import("./pages/StickerLab"));
+const HapticsLab = lazy(() => import("./pages/HapticsLab"));
 
 const queryClient = new QueryClient();
 
@@ -99,6 +100,7 @@ const App = () => (
                     <Route path="/" element={<HomeRoute />} />
                     <Route path="/demo-app" element={<PublicDemo />} />
                     <Route path="/lab/sticker" element={<StickerLab />} />
+                    <Route path="/lab/haptics" element={<HapticsLab />} />
                     <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />
                     <Route path="/auth/callback" element={<AuthCallback />} />
                     <Route path="/app" element={<ProtectedRoute><Index /></ProtectedRoute>} />
