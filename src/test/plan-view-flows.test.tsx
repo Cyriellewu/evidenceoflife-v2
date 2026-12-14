@@ -265,3 +265,75 @@ describe('PlanView reopened task with logged time', () => {
     expect(within(row).getByTitle('Resume timer')).toBeInTheDocument();
   });
 });
+
+describe('PlanView task card with steps', () => {
+  it('keeps steps inside the task card with a single progress signal', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    // Steps count is the one progress mark; the 65% pill and bottom-edge bar are gone.
+    expect(within(card).getAllByTestId('plan-task-progress')).toHaveLength(1);
+    expect(within(card).getByTestId('plan-task-progress')).toHaveTextContent('1/3');
+    expect(within(card).queryByText('65%')).toBeNull();
+    expect(within(card).getByTestId('plan-task-progress')).toHaveAttribute('title', expect.stringContaining('65%'));
+    // Steps render inside the same card once expanded.
+    expect(within(card).queryByText('Outline the sections')).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    const panel = within(card).getByTestId('plan-task-steps');
+    expect(within(panel).getByText('Outline the sections')).toBeInTheDocument();
+    expect(within(panel).getByText('Tidy references')).toBeInTheDocument();
+  });
+
+  it('adds a step from the quiet inline Add step row', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Add step' }));
+    const input = within(card).getByPlaceholderText(/Add step or paste a link/);
+    fireEvent.change(input, { target: { value: 'Send for review' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await within(card).findByText('Send for review')).toBeInTheDocument();
+  });
+
+  it('shows one quiet timer control per idle step and reveals schedule/delete while editing it', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    const step = within(card).getByText('Tidy references').closest('.group\\/step') as HTMLElement;
+    const hiddenMore = within(step).getByRole('button', { name: 'Delete step' }).parentElement as HTMLElement;
+    expect(hiddenMore).toHaveClass('hidden');
+    fireEvent.click(within(step).getByText('Tidy references'));
+    expect(within(step).getByRole('button', { name: 'Delete step' }).parentElement).not.toHaveClass('hidden');
+  });
+
+  it('shows a running indicator on the parent row when a step timer runs, collapsed or expanded', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    expect(within(card).queryByTestId('plan-task-step-running')).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    fireEvent.click(within(card).getAllByRole('button', { name: 'Start step timer' })[0]);
+    const badge = await within(card).findByTestId('plan-task-step-running');
+    expect(badge).toHaveTextContent(/^\d\d:\d\d$/);
+    // Still visible once the steps are collapsed again.
+    fireEvent.click(within(card).getByRole('button', { name: 'Collapse steps' }));
+    expect(within(card).getByTestId('plan-task-step-running')).toBeInTheDocument();
+  });
+
+  it('renders a CJK title on one truncating line with the delete control moved off the collapsed row on phone', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const input = screen.getByPlaceholderText('Add a task...');
+    fireEvent.change(input, { target: { value: '整理逐字稿' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    const cjk = await screen.findByText('整理逐字稿');
+    const p = cjk.closest('p') as HTMLElement;
+    expect(p).toHaveClass('truncate', 'min-w-0');
+    const card = cjk.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    // Header trash is desktop-only so the title gets the phone row width.
+    expect(within(card).getByRole('button', { name: 'Delete' })).toHaveClass('hidden', 'md:flex');
+    expect(within(card).getByTestId('plan-task-meta')).toBeInTheDocument();
+  });
+});
