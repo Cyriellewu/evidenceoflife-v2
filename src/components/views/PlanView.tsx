@@ -1115,7 +1115,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           return (
           <div key={step.id} className="group/step">
           {stepLink ? (
-            <div className="flex items-center gap-2.5 py-1.5">
+            <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
               <button
                 type="button"
                 onClick={() => onToggleStep(step.id, !step.is_completed)}
@@ -1147,7 +1147,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               {stepTimerActions}
             </div>
           ) : (
-          <div className="flex items-center gap-2.5 py-1.5">
+          <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
             <button
               type="button"
               onClick={() => onToggleStep(step.id, !step.is_completed)}
@@ -1260,7 +1260,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         })}
         <div className="flex items-center justify-between gap-2">
           {(showAddStepInput || stepCount === 0) ? (
-            <div className="flex items-center gap-2.5 py-1.5">
+            <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
               <DoodleCheckbox checked={false} size={15} className="border-muted-foreground/30" />
               <input
                 type="text"
@@ -1363,7 +1363,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             <button
               type="button"
               onClick={() => setShowAddStepInput(true)}
-              className="flex items-center gap-2.5 py-1.5 text-subhead text-muted-foreground/60 transition-colors hover:text-foreground/70 self-start"
+              className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0 text-subhead text-muted-foreground/60 transition-colors hover:text-foreground/70 self-start"
             >
               <Plus size={15} strokeWidth={1.75} className="text-muted-foreground/50" />
               <span>{lang === 'zh' ? '添加步骤' : 'Add step'}</span>

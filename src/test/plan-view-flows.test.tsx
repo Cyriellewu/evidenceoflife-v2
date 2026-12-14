@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -320,6 +320,23 @@ describe('PlanView task card with steps', () => {
     // Still visible once the steps are collapsed again.
     fireEvent.click(within(card).getByRole('button', { name: 'Collapse steps' }));
     expect(within(card).getByTestId('plan-task-step-running')).toBeInTheDocument();
+  });
+
+  it('ticks the parent running badge from 00:00 to 00:01 as the clock advances', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date() });
+    try {
+      fireEvent.click(within(card).getAllByRole('button', { name: 'Start step timer' })[0]);
+      const badge = within(card).getByTestId('plan-task-step-running');
+      expect(badge).toHaveTextContent('00:00');
+      await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(within(card).getByTestId('plan-task-step-running')).toHaveTextContent('00:01');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders a CJK title on one truncating line with the delete control moved off the collapsed row on phone', async () => {
