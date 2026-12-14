@@ -44,7 +44,7 @@ import { getDailyArtwork } from '@/lib/dailyArtwork';
 import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
-import { DoodleArrow, DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleArrow, DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -93,6 +93,8 @@ import { InlineMomentEdit } from "@/components/views/today/InlineMomentEdit";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
+import { RecapCompactRun, RecapHourRuler, RecapPhotoCollage, RecapStamp, WashiTape, type CompactEntry } from "@/components/views/today/RecapScrapbook";
+import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, tapeCornerFor, tapeTiltFor, tiltFor, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
 /** Mobile Recap type grid: 34px time + 12px axis, then the content column. */
@@ -335,6 +337,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const [expandedStreamIds, setExpandedStreamIds] = useState<Set<string>>(new Set());
   // Merged same-name rows start collapsed; the key is the first segment's id.
   const [expandedMergeIds, setExpandedMergeIds] = useState<Set<string>>(new Set());
+  // Small entries are folded into one line; opening one lifts it into a full card, "+N" opens a whole run.
+  const [expandedCompactIds, setExpandedCompactIds] = useState<Set<string>>(new Set());
+  const [expandedCompactRuns, setExpandedCompactRuns] = useState<Set<string>>(new Set());
+  const toggleCompactRun = (id: string) => setExpandedCompactRuns(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleMergeExpand = (id: string) => setExpandedMergeIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleStreamExpand = (id: string) => setExpandedStreamIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [editText, setEditText] = useState('');
@@ -1728,45 +1734,26 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               } as const;
               const getPhaseLabel = (hour: number): string => phaseLabels[phaseForHour(hour)];
               let lastPhase = '';
+              // Journal-page accents are budgeted per day: tape on the first photo cards only.
+              let tapeUsed = 0;
+              let cardCounter = 0;
+              let photoCounter = 0;
 
-              return (
-                <div data-testid="recap-stream" className="relative min-w-0 w-full max-w-full overflow-hidden px-0 sm:px-2">
-                  {/* Hand-drawn wavy spine; the entry nodes sit on it. Keyed by date so it redraws on a day change. */}
-                  <DoodleWavyLine
-                    key={selectedDateStr}
-                    waves={Math.max(3, threads.reduce((n, th) => n + th.items.length, 0))}
-                    variant={selectedDate.getDate()}
-                    className="bottom-1 left-[40px] top-8 sm:left-[calc(0.5rem+3.5rem+0.625rem)]"
-                  />
-                  {threads.map((thread, gi) => {
-                    const isThread = thread.tag && thread.items.length > 1;
-                    const firstHour = thread.startTime.getHours();
-                    const phase = getPhaseLabel(firstHour);
-                    const showPhase = phase !== lastPhase;
-                    if (showPhase) lastPhase = phase;
-
-                    const clusterDurMin = Math.round((thread.endTime.getTime() - thread.startTime.getTime()) / 60000);
-                    const durLabel = clusterDurMin >= 60
-                      ? `${Math.floor(clusterDurMin / 60)}h${clusterDurMin % 60 > 0 ? ` ${clusterDurMin % 60}m` : ''}`
-                      : `${clusterDurMin}m`;
-
-                    const prevThread = gi > 0 ? threads[gi - 1] : null;
-                    const gapMinutes = prevThread ? Math.round((thread.startTime.getTime() - prevThread.endTime.getTime()) / 60000) : 0;
-                    const midpointTime = prevThread && gapMinutes > 10
-                      ? new Date(prevThread.endTime.getTime() + (thread.startTime.getTime() - prevThread.endTime.getTime()) / 2)
-                      : null;
-                    const midpointStr = midpointTime ? format(midpointTime, 'HH:mm') : null;
-                    const gapH = Math.floor(gapMinutes / 60);
-                    const gapM = gapMinutes % 60;
-                    const gapLabel = gapMinutes >= 60
-                      ? `${gapH}h${gapM > 0 ? ` ${gapM}m` : ''}`
-                      : `${gapMinutes}m`;
-
-                    return (
-                      <div key={gi}>
-                        {/* ── Inline insert between threads ── */}
-                        {midpointStr && gapMinutes > 10 && (
-                          inlineInsertTime === midpointStr ? (
+              const gapFor = (idx: number) => {
+                const th = threads[idx];
+                const prevThread = idx > 0 ? threads[idx - 1] : null;
+                const gapMinutes = prevThread ? Math.round((th.startTime.getTime() - prevThread.endTime.getTime()) / 60000) : 0;
+                const midpointTime = prevThread && gapMinutes > 10
+                  ? new Date(prevThread.endTime.getTime() + (th.startTime.getTime() - prevThread.endTime.getTime()) / 2)
+                  : null;
+                const gapLabel = gapMinutes >= 60
+                  ? `${Math.floor(gapMinutes / 60)}h${gapMinutes % 60 > 0 ? ` ${gapMinutes % 60}m` : ''}`
+                  : `${gapMinutes}m`;
+                return { gapMinutes, midpointStr: midpointTime ? format(midpointTime, 'HH:mm') : null, gapLabel };
+              };
+              const renderInsert = (midpointStr: string, gapMinutes: number, gapLabel: string) => (
+                <Fragment key={`insert-${midpointStr}`}>
+{inlineInsertTime === midpointStr ? (
                             <div ref={inlineInsertBoxRef} data-testid="inline-insert" className="flex items-stretch gap-0">
                               <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
                               <span className="tabular-nums text-footnote text-primary/60 sm:text-footnote">{midpointStr}</span>
@@ -1839,8 +1826,23 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 </button>
                               </div>
                             </div>
-                          )
-                        )}
+                          )}
+                </Fragment>
+              );
+
+              return (
+                <div data-testid="recap-stream" className="relative mx-auto min-w-0 w-full max-w-2xl overflow-x-clip px-0 sm:px-2">
+                  {threads.map((thread, gi) => {
+                    const firstHour = thread.startTime.getHours();
+                    const phase = getPhaseLabel(firstHour);
+                    const showPhase = phase !== lastPhase;
+                    if (showPhase) lastPhase = phase;
+                    const { gapMinutes, midpointStr, gapLabel } = gapFor(gi);
+
+                    return (
+                      <div key={gi}>
+                        {/* Gap before a new section: an invitation to fill it in */}
+                        {showPhase && midpointStr && gapMinutes > 10 && renderInsert(midpointStr, gapMinutes, gapLabel)}
 
                         {/* Phase label — TimelineView section header style */}
                         {showPhase && (
@@ -1855,36 +1857,59 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               </span>
                             </span>
                             <DoodleDivider className="flex-1 text-border/50" seed={5} />
+                            {gi === 0 && realItemCount > 0 && (
+                              <RecapStamp count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
+                            )}
                           </div>
                         )}
 
-                        {/* Thread header */}
-                        {isThread && (
-                          <div className="flex items-stretch gap-0">
-                            <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-                              <span className="tabular-nums text-footnote text-muted-foreground sm:text-footnote">
-                                {format(thread.startTime, 'HH:mm')}
-                              </span>
-                            </div>
-                            <div className="z-10 flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-                              <DoodleNode className="z-10 mt-[5px]" color={thread.color} hollow variant={gi} />
-                            </div>
-                            <div className="flex-1 py-1.5 pl-1.5 pr-1 sm:pl-2">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-footnote font-medium" style={{ color: thread.color }}>
-                                  {thread.icon || ''} {thread.threadName || `${thread.tag} block`}
-                                </span>
-                                <span className="text-caption font-normal tabular-nums text-muted-foreground/45">
-                                  {durLabel}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Items */}
-                        {(() => {
+                        {/* Items: highlights become paper cards, the small rest folds into one line */}
+                        {showPhase && (() => {
+                          const sectionIdx: number[] = [];
+                          for (let k = gi; k < threads.length && (k === gi || getPhaseLabel(threads[k].startTime.getHours()) === phase); k++) sectionIdx.push(k);
+                          const sectionItems = sectionIdx.flatMap(k => threads[k].items);
+                          const insertFor = new Map<TaggedItem, React.ReactNode>();
+                          for (const k of sectionIdx.slice(1)) {
+                            const g = gapFor(k);
+                            if (g.midpointStr && g.gapMinutes >= 60) insertFor.set(threads[k].items[0], renderInsert(g.midpointStr, g.gapMinutes, g.gapLabel));
+                          }
+                          const itemId = (it: TaggedItem) => (it.data as { id: string }).id;
+                          const toLayoutInput = (it: TaggedItem): RecapLayoutInput => {
+                            const id = itemId(it);
+                            const spanMin = it.endTime ? Math.round((it.endTime.getTime() - it.time.getTime()) / 60000) : 0;
+                            if (it.type === 'todo') {
+                              const td = it.data;
+                              const timed = Math.floor((td.timer_seconds || 0) / 60);
+                              return { id, textLength: td.title.length + (td.note?.length ?? 0), photoCount: 0, durationMin: it.isPlanOutline ? 0 : Math.max(timed, spanMin), hasNote: !!td.note?.trim() || (td.progress > 0 && td.progress < 100), pinned: editingTodoId === td.id || expandedStreamIds.has(td.id) || mergeMembers.has(it) };
+                            }
+                            if (it.type === 'imported') {
+                              const ev = it.data;
+                              const timed = Math.floor((ev.timer_seconds || 0) / 60);
+                              return { id, textLength: ev.title.length, photoCount: 0, durationMin: Math.max(timed, spanMin), hasNote: false, pinned: editingImportedEventId === ev.id };
+                            }
+                            const mo = it.data;
+                            return {
+                              id,
+                              textLength: parseSubtitleDetail(mo.text).subtitle.length + (parseSubtitleDetail(mo.text).detail?.length ?? 0),
+                              photoCount: mo.photos.length,
+                              durationMin: Math.max(Math.floor((mo.timer_seconds || 0) / 60), spanMin),
+                              hasNote: !!parseSubtitleDetail(mo.text).detail?.trim(),
+                              hasLinks: !!mo.links?.length,
+                              pinned: !!mo.isSpecial || freshMomentIds.has(mo.id) || editingMoment === mo.id || inlineEdit?.id === mo.id || mergeMembers.has(it),
+                            };
+                          };
+                          const blocks = planRecapBlocks(sectionItems.map(toLayoutInput), expandedCompactIds);
+                          const cardMeta = new Map<TaggedItem, { wide: boolean; tape: boolean; cardIndex: number; photoIndex: number }>();
+                          for (const block of blocks) {
+                            if (block.kind !== 'card') continue;
+                            const it = sectionItems[block.index];
+                            const hasPhotos = it.type === 'moment' && it.data.photos.length > 0;
+                            const tape = hasPhotos && tapeUsed < MAX_TAPE_STRIPS;
+                            if (tape) tapeUsed += 1;
+                            cardMeta.set(it, { wide: block.wide, tape, cardIndex: cardCounter++, photoIndex: hasPhotos ? photoCounter++ : 0 });
+                          }
                           const renderSegment = (item: TaggedItem, ii: number) => {
+                          const meta = cardMeta.get(item);
                           const timeStr = format(item.time, 'HH:mm');
                           const isPlanOutline = !!item.isPlanOutline;
                           const isLastItem = gi === threads.length - 1 && ii === thread.items.length - 1;
@@ -1901,6 +1926,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             return (
                               <StreamNode
                                 key={`todo-${todo.id}${isPlanOutline ? '-plan' : ''}`}
+                                entryId={todo.id}
+                                textLength={todo.title.length + (todo.note?.length ?? 0)}
+                                editing={editingTodoId === todo.id}
+                                wide={meta?.wide}
+                                tape={meta?.tape}
+                                cardIndex={meta?.cardIndex}
                                 timeStr={timeStr}
                                 color={item.dotColor}
                                 isPlanOutline={isPlanOutline}
@@ -2016,6 +2047,11 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             return (
                               <StreamNode
                                 key={`imported-${event.id}`}
+                                entryId={event.id}
+                                textLength={event.title.length}
+                                editing={editingImportedEventId === event.id}
+                                wide={meta?.wide}
+                                cardIndex={meta?.cardIndex}
                                 timeStr={timeStr}
                                 color={item.dotColor}
                                 isLast={isLastItem}
@@ -2102,6 +2138,23 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           return (
                             <StreamNode
                               key={`moment-${moment.id}`}
+                              entryId={moment.id}
+                              textLength={subtitle.length + (detail?.length ?? 0)}
+                              editing={editingMoment === moment.id}
+                              wide={meta?.wide}
+                              tape={meta?.tape}
+                              cardIndex={meta?.cardIndex}
+                              headerExtra={moment.photos.length > 0 && onEditMoment && editingMoment !== moment.id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openQuickPhoto(moment)}
+                                  aria-label={lang === 'zh' ? '添加照片' : 'Add photo'}
+                                  data-testid="moment-add-photo"
+                                  className="-my-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:text-foreground"
+                                >
+                                  <Plus size={16} />
+                                </button>
+                              ) : undefined}
                               fresh={freshMomentIds.has(moment.id)}
                               timeStr={timeStr}
                               color={item.dotColor}
@@ -2246,7 +2299,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 </div>
                               ) : (
                                 <div
-                                  className="group/card relative flex cursor-pointer flex-col gap-2.5"
+                                  className={cn("group/card relative flex cursor-pointer gap-2.5", moment.photos.length === 1 ? "flex-row items-start gap-3" : "flex-col")}
                                   // Tap anywhere on the moment to edit it — the same editor
                                   // whichever part you tapped. Photos, links, place and the
                                   // small action buttons keep their own taps.
@@ -2278,7 +2331,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           data-inline-return={`${moment.id}:title`}
                                           aria-label={subtitle ? `${t('recap.editTitle')}: ${subtitle}` : t('recap.addTitle')}
                                           className={cn(
-                                            "min-w-0 flex-1 break-words whitespace-normal cursor-text font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
+                                            "line-clamp-4 min-w-0 flex-1 break-words whitespace-normal cursor-text font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
                                             subtitle ? "text-foreground hover:text-primary/80" : "text-muted-foreground/60 hover:text-foreground",
                                           )}
                                           onClick={() => setInlineEdit({ id: moment.id, field: 'title' })}
@@ -2363,7 +2416,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       if (displayTags.length === 0) return null;
                                       return (
                                         <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                                          {displayTags.slice(0, 4).map(tag => {
+                                          {displayTags.slice(0, 2).map(tag => {
                                             return (
                                               <span
                                                 key={tag}
@@ -2408,25 +2461,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     )}
                                   </div>
 
-                                  {/* Photos under text (full width) — snap-scroll strip, not a side thumbnail that steals title width */}
+                                  {/* Photos lead the card like a pasted print; the caption (title) sits under them. */}
                                   {moment.photos.length > 0 && (
-                                    <SortablePhotoStrip
+                                    <RecapPhotoCollage
+                                      className={moment.photos.length === 1 ? cn('w-[38%] max-w-[200px] flex-shrink-0', (meta?.photoIndex ?? 0) % 2 === 1 ? 'order-last' : 'order-first') : 'order-first'}
                                       photos={moment.photos}
-                                      size={moment.photos.length === 1 ? 'single' : 'view'}
-                                      onReorder={(next) => onEditMoment?.(moment.id, { photos: next } as Partial<Moment>)}
+                                      alt={`${subtitle || moment.emoji || 'Photo'} ${timeStr}`}
                                       onOpen={(i) => setLightboxPhotos({ photos: moment.photos, index: i })}
-                                      className="-mx-0.5 items-start px-0.5 pb-0.5 pt-0 no-scrollbar"
-                                      trailing={onEditMoment ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => openQuickPhoto(moment)}
-                                          aria-label={lang === 'zh' ? '添加照片' : 'Add photo'}
-                                          data-testid="moment-add-photo"
-                                          className="flex h-14 w-14 flex-shrink-0 items-center justify-center self-center rounded-xl border border-dashed border-border/60 text-muted-foreground/70 transition-colors hover:text-foreground"
-                                        >
-                                          <Plus size={18} />
-                                        </button>
-                                      ) : undefined}
                                     />
                                   )}
                                 </div>
@@ -2434,7 +2475,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             </StreamNode>
                           );
                           };
-                          return thread.items.map((item, ii) => {
+                          const renderEntry = (item: TaggedItem, ii: number) => {
                             const mergeGroup = mergeMembers.get(item);
                             if (!mergeGroup) return renderSegment(item, ii);
                             const mergeKey = (mergeGroup[0].data as { id: string }).id;
@@ -2445,6 +2486,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             return (
                               <Fragment key={`merge-${item.type}-${mergeKey}`}>
                                 <StreamNode
+                                  entryId={mergeKey}
+                                  textLength={item.title.length}
+                                  wide={cardMeta.get(item)?.wide}
+                                  cardIndex={cardMeta.get(item)?.cardIndex}
                                   timeStr={format(summary.start, 'HH:mm')}
                                   color={item.dotColor}
                                   nodeVariant={gi + ii}
@@ -2468,19 +2513,52 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 {mergeOpen && mergeGroup.map((m, k) => renderSegment(m, ii + k))}
                               </Fragment>
                             );
-                          });
+                          };
+                          const rulerLabels = rulerHours(thread.startTime.getHours(), threads[sectionIdx[sectionIdx.length - 1]].endTime.getHours());
+                          return (
+                            <div className="flex items-stretch gap-1">
+                              <RecapHourRuler hours={rulerLabels} />
+                              <div data-testid="recap-page" className="grid min-w-0 flex-1 grid-cols-2 items-start gap-x-3 gap-y-4">
+                                {blocks.map(block => {
+                                  const blockItems = block.kind === 'card' ? [sectionItems[block.index]] : block.indices.map(k => sectionItems[k]);
+                                  const inserts = blockItems.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="col-span-2">{insertFor.get(it)}</div>] : []));
+                                  if (block.kind === 'card') return <Fragment key={`card-${itemId(blockItems[0])}`}>{inserts}{renderEntry(blockItems[0], block.index)}</Fragment>;
+                                  const runItems = blockItems;
+                                  const runKey = itemId(runItems[0]);
+                                  const entries: CompactEntry[] = runItems.map(it => {
+                                    const min = toLayoutInput(it).durationMin;
+                                    const clock = format(it.time, 'HH:mm');
+                                    return {
+                                      id: itemId(it),
+                                      emoji: it.tagIcon || (it.type === 'moment' ? it.data.emoji || undefined : undefined) || (it.type === 'imported' ? '📅' : undefined),
+                                      title: it.title || (lang === 'zh' ? '记录' : 'Moment'),
+                                      meta: min > 0 ? formatMinutes(min) : clock,
+                                      label: `${clock} ${it.title || ''}${min > 0 ? ` · ${formatMinutes(min)}` : ''}`.trim(),
+                                      faded: !!it.isPlanOutline,
+                                    };
+                                  });
+                                  return (
+                                    <Fragment key={`compact-${runKey}`}>
+                                    {inserts}
+                                    <RecapCompactRun
+                                      entries={entries}
+                                      expanded={expandedCompactRuns.has(runKey)}
+                                      onToggle={() => toggleCompactRun(runKey)}
+                                      onOpen={(id) => setExpandedCompactIds(prev => new Set(prev).add(id))}
+                                      moreLabel={lang === 'zh' ? '+{n} 条' : '+{n} more'}
+                                      lessLabel={lang === 'zh' ? '收起' : 'Less'}
+                                    />
+                                    </Fragment>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
                         })()}
                       </div>
                     );
                   })}
 
-                  {/* End cap */}
-                  <div className="flex items-stretch gap-0">
-                    <div className={STREAM_TIME_RAIL} />
-                    <div className="z-10 flex w-[12px] flex-shrink-0 justify-center sm:w-5">
-                      <div className="h-[7px] w-[7px] rounded-full bg-border ring-2 ring-background" />
-                    </div>
-                  </div>
                 </div>
               );
             })()}
@@ -2509,43 +2587,40 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 }
 
 /* ── Life Stream helper components ── */
-function StreamNode({ timeStr, color, isPlanOutline, isLast, nodeVariant = 0, nodeIndex, fresh = false, children }: {
+function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nodeIndex, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, children }: {
   fresh?: boolean; nodeVariant?: number; nodeIndex?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: React.ReactNode;
+  /** Stable id: the tilt and tape corner are derived from it, never random per render. */
+  entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: React.ReactNode;
 }) {
+  // A card level with the page while it is being edited, and when it carries a lot of text.
+  const tilt = editing ? 0 : tiltFor(entryId, textLength);
+  const outlineStyle: React.CSSProperties | undefined = isPlanOutline
+    ? { borderStyle: 'dashed', borderWidth: '1.8px', borderColor: color }
+    : undefined;
   return (
-    <div data-fresh={fresh ? 'true' : undefined} className="group flex min-w-0 w-full max-w-full items-stretch gap-0">
-      {/* Time column — narrow on mobile so Chinese body copy gets the width */}
-      <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-        {timeStr && (
-          <span className="tabular-nums text-footnote font-medium text-muted-foreground/80 sm:text-subhead sm:font-normal">
-            {timeStr}
-          </span>
+    <div
+      data-fresh={fresh ? 'true' : undefined}
+      data-testid="recap-entry"
+      className={cn('group min-w-0 max-w-full', wide ? 'col-span-2' : cardIndex % 2 === 1 && 'mt-3')}
+      style={{ '--tilt': `${tilt}deg` } as React.CSSProperties}
+    >
+      <div
+        className={cn(
+          'relative min-w-0 max-w-full rotate-[var(--tilt)] rounded-xl border bg-card px-2.5 pb-2.5 pt-2 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_8px_16px_-10px_hsl(var(--foreground)/0.22)] motion-reduce:rotate-0',
+          isPlanOutline ? '' : 'border-border/50',
         )}
-      </div>
-      {/* Dot + line column */}
-      <div className="relative flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-        <span data-testid="recap-stream-dot" className={cn('z-10 mt-[5px] flex flex-shrink-0 sm:mt-[6px]', fresh && 'doodle-pop')}>
-          <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} animate staggerIndex={nodeIndex} />
-        </span>
-      </div>
-      {/* Content column */}
-      <div className="w-0 min-w-0 flex-1 pb-2 pl-1 pr-0.5 sm:pl-2 sm:pr-1">
-        {(() => {
-          const outlineStyle: React.CSSProperties | undefined = isPlanOutline
-            ? { borderStyle: 'dashed', borderWidth: '1.8px', borderColor: color }
-            : undefined;
-          return (
-            <div
-              className={cn(
-                "min-w-0 max-w-full overflow-hidden rounded-xl px-2 py-1.5 transition-colors sm:-ml-1 sm:px-3",
-                isPlanOutline ? "" : "hover:bg-muted/35"
-              )}
-              style={outlineStyle}
-            >
-              {children}
-            </div>
-          );
-        })()}
+        style={outlineStyle}
+      >
+        {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} />}
+        {/* Each card writes its own time; the page margin only orients. */}
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <span data-testid="recap-stream-dot" className={cn('flex flex-shrink-0', fresh && 'doodle-pop')}>
+            <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} animate staggerIndex={nodeIndex} />
+          </span>
+          {timeStr && <span className="tabular-nums text-footnote font-medium text-muted-foreground/80">{timeStr}</span>}
+          {headerExtra && <span className="ml-auto">{headerExtra}</span>}
+        </div>
+        <div className="min-w-0 max-w-full overflow-hidden">{children}</div>
       </div>
     </div>
   );
