@@ -1,5 +1,6 @@
 import { ReactNode, useMemo, useState } from 'react';
 import { LifeHeatmap } from '@/components/today/LifeHeatmap';
+import { DoodleDivider } from '@/components/DoodleDivider';
 import { LifeCalendar } from '@/components/views/LifeCalendar';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
@@ -285,9 +286,10 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
 
         {upcomingDues.length > 0 && (
           <Section title={zh ? '快到期' : 'Coming up'}>
-            <div className="divide-y divide-border/50">
-              {upcomingDues.map(due => (
-                <div key={due.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+            <div className="divide-y divide-transparent">
+              {upcomingDues.map((due, i) => (
+                <div key={due.id} className="relative flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                  {i > 0 && <DoodleDivider edge="top" className="text-border/50" seed={i + 9} />}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-subhead text-foreground">{due.title}</p>
                     {due.steps?.length > 0 && (
