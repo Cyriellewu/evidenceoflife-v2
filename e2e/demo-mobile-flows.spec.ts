@@ -12,6 +12,15 @@ async function openDrawer(page: import('@playwright/test').Page) {
 // already ships (moment-edit-text, composer-below).
 test.use({ viewport: { width: 390, height: 844 } });
 
+// The Tasks | Timeline | Recap switcher rests collapsed as one pill; tap it to open the full control.
+async function expandDock(page: Page) {
+  const dock = page.getByTestId('today-switcher-dock');
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
+  await page.getByTestId('today-switcher-chip').click();
+  await expect(dock).toHaveAttribute('data-state', 'expanded');
+  await page.waitForTimeout(350);
+}
+
 async function openDemo(page: Page) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
@@ -106,6 +115,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
   test('a long task title stays on one line: the Tasks row is not taller than a short one', async ({ page }) => {
     await openDemo(page);
+    await expandDock(page);
     await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
     const long = 'AI Coding Interview Prep and then review the whole system design notebook again tonight';
     const composer = page.getByPlaceholder(/Add a task/i).first();
@@ -123,6 +133,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
   test('completing a task shows the Undo capsule above the composer, not hidden by the header', async ({ page }) => {
     await openDemo(page);
+    await expandDock(page);
     await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
     await expect(page.getByText('Draft project notes').first()).toBeVisible();
 

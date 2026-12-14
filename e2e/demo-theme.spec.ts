@@ -40,6 +40,8 @@ async function goPlan(page: Page) {
   await page.keyboard.press('Enter');
   await page.getByRole('dialog').getByRole('button', { name: /^Day/ }).click();
   // Phone shows Tasks | Timeline | Recap; wider screens show Plan | Recap.
+  const chip = page.getByTestId('today-switcher-chip');
+  if (await chip.isVisible()) { await chip.click(); await page.waitForTimeout(350); } // the phone switcher rests as one pill
   await page.getByRole('tab', { name: /^(Plan|Tasks)$/ }).filter({ visible: true }).first().click();
 }
 

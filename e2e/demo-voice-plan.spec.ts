@@ -51,9 +51,17 @@ test('spoken plan becomes a reviewable list, edits, and Confirm all adds it', as
 
   // The to-do is now on the Plan day: close the sheet and look for it.
   await sheet.getByRole('button', { name: 'Close' }).click();
+  // The Tasks | Timeline | Recap switcher rests as one pill: tap it open first.
+  await page.getByTestId('today-switcher-chip').click();
+  await expect(page.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'expanded');
+  await page.waitForTimeout(350);
   await page.getByRole('tab', { name: /^(Tasks|任务)$/ }).click();
   await expect(page.getByText('开会').filter({ visible: true }).first()).toBeVisible();
   // The done item is a completed block on the timeline (the demo day is pinned to noon)
+  // The Tasks | Timeline | Recap switcher rests as one pill: tap it open first.
+  await page.getByTestId('today-switcher-chip').click();
+  await expect(page.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'expanded');
+  await page.waitForTimeout(350);
   await page.getByRole('tab', { name: /^(Timeline|时间轴)$/ }).click();
   await expect(page.getByText('写报告').filter({ visible: true }).first()).toBeVisible();
   // ...and it wears the diagonal pencil hatching of a finished block, not a strike-through
