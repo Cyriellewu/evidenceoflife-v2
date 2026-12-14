@@ -28,7 +28,7 @@ async function goTo(page: Page, name: string) {
 async function startTimerAndMinimize(page: Page) {
   await expandDock(page);
   await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
-  await page.locator('button.h-\\[34px\\].w-\\[34px\\].rounded-full.border').last().click();
+  await page.getByTestId('task-timer-button').last().click();
   await expect(page.getByTestId('focus-ring')).toBeVisible();
   await page.mouse.click(195, 800);
   await expect(page.getByTestId('focus-ring')).toHaveCount(0);

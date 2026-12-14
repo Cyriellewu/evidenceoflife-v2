@@ -242,13 +242,33 @@ describe('PlanView type and carried-over marker', () => {
 });
 
 describe('PlanView task row title height', () => {
-  it('keeps the title on one line (truncate, never line-clamp) with the full title in the title attribute', async () => {
+  it('clamps the title to 2 lines (wrapping long words) with the full title in the title attribute', async () => {
     renderPlan();
     const title = await screen.findByText('Draft project notes');
     const p = title.closest('p') as HTMLElement;
-    expect(p).toHaveClass('truncate', 'min-w-0');
-    expect(p.className).not.toMatch(/line-clamp/);
+    expect(p).toHaveClass('line-clamp-2', 'break-words', 'min-w-0');
+    expect(p.className).not.toMatch(/\btruncate\b/);
     expect(p).toHaveAttribute('title', 'Draft project notes');
+  });
+
+  it('gives the row actions a 44px phone hit area while keeping the desktop size', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const row = title.closest('[draggable]') as HTMLElement;
+    const expand = within(row).getByRole('button', { name: 'Expand steps' });
+    expect(expand).toHaveClass('h-11', 'w-11', 'md:h-[28px]', 'md:w-[28px]');
+    const timer = within(row).getByTestId('task-timer-button');
+    expect(timer).toHaveClass('h-11', 'w-11', 'md:h-[34px]', 'md:w-[34px]');
+  });
+
+  it('wraps expanded step titles instead of truncating them', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    const step = within(within(card).getByTestId('plan-task-steps')).getByText('Outline the sections').closest('button') as HTMLElement;
+    expect(step).toHaveClass('break-words', 'whitespace-normal');
+    expect(step.className).not.toMatch(/\btruncate\b/);
   });
 });
 
@@ -339,7 +359,7 @@ describe('PlanView task card with steps', () => {
     }
   });
 
-  it('renders a CJK title on one truncating line with the delete control moved off the collapsed row on phone', async () => {
+  it('renders a CJK title clamped to 2 lines with the delete control moved off the collapsed row on phone', async () => {
     renderPlan();
     await screen.findByText('Draft project notes');
     const input = screen.getByPlaceholderText('Add a task...');
@@ -347,7 +367,7 @@ describe('PlanView task card with steps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
     const cjk = await screen.findByText('整理逐字稿');
     const p = cjk.closest('p') as HTMLElement;
-    expect(p).toHaveClass('truncate', 'min-w-0');
+    expect(p).toHaveClass('line-clamp-2', 'min-w-0');
     const card = cjk.closest('[data-testid="plan-task-card"]') as HTMLElement;
     // Header trash is desktop-only so the title gets the phone row width.
     expect(within(card).getByRole('button', { name: 'Delete' })).toHaveClass('hidden', 'md:flex');

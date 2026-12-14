@@ -7,7 +7,7 @@ import { pickTodayPane } from './support/phone';
 const LONG_EN = 'Integration round with the payments team about reconcile flows and refunds'; // 73 chars
 const LONG_ZH = '整理逐字稿并同步给所有相关同事确认细节'; // 19 CJK chars (~38 columns wide)
 // Header row bound: title (22px) + up to two meta lines (20px each) + gap + 20px padding = ~86px; allow slack.
-const MAX_ROW_HEIGHT = 100;
+const MAX_ROW_HEIGHT = 132;
 
 for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
   test.describe(`Tasks card layout (${vp.width}x${vp.height})`, () => {
@@ -54,16 +54,16 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
     }
 
     for (const [label, longTitle] of [['long English', LONG_EN], ['CJK', LONG_ZH]] as const) {
-      test(`${label} title stays on one line, clear of the chevron and timer, meta at most two lines`, async ({ page }) => {
+      test(`${label} title wraps to at most two lines, clear of the chevron and timer, meta at most two lines`, async ({ page }) => {
         await openTasks(page);
         await rename(page, 'Draft project notes', longTitle);
         const c = card(page);
         const title = c.locator(`p[title="${longTitle}"]`);
         const t = (await title.boundingBox())!;
-        // One line: a single line box, same height as a short title would be.
-        expect(t.height).toBeLessThan(30);
+        // At most two lines (line-clamp-2): well under three line boxes.
+        expect(t.height).toBeLessThan(60);
         const chevron = (await c.getByRole('button', { name: 'Expand steps' }).boundingBox())!;
-        const timer = (await c.locator('button.h-\\[34px\\].w-\\[34px\\].rounded-full.border').last().boundingBox())!;
+        const timer = (await c.getByTestId('task-timer-button').last().boundingBox())!;
         expect(t.x + t.width).toBeLessThanOrEqual(chevron.x + 0.5);
         expect(chevron.x + chevron.width).toBeLessThanOrEqual(timer.x + 0.5);
         expect(timer.x + timer.width).toBeLessThanOrEqual(vp.width);

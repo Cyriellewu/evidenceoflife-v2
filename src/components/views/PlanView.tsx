@@ -686,7 +686,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           }
           onToggleWithProgress();
         }}
-        className="mt-0.5 flex-shrink-0 md:mt-0"
+        // 44px hit area on phones; negative margins keep the 17px mark where it was.
+        className="-mb-[22px] -ml-3 -mr-3 -mt-[10px] flex h-11 w-11 flex-shrink-0 items-center justify-center md:m-0 md:h-auto md:w-auto"
       >
         <DoodleCheckbox checked={todo.is_completed} size={17} variant={todo.id.charCodeAt(0) || 0} className="m-px" />
       </button>
@@ -702,7 +703,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           <div className="flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
             <p
               className={cn(
-                "min-w-0 font-serif text-subhead font-semibold leading-snug cursor-pointer truncate transition-colors md:text-body md:leading-tight",
+                "min-w-0 break-words font-serif text-subhead font-semibold leading-snug cursor-pointer line-clamp-2 transition-colors md:text-body md:leading-tight",
                 todo.is_completed
                   ? "text-muted-foreground transition-colors duration-200"
                   : isDaily
@@ -883,7 +884,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           </div>
         ) : null}
       </div>
-      <div className="flex flex-shrink-0 items-center gap-1 self-center md:gap-1.5">
+      <div className="-ml-3 -mr-2 flex flex-shrink-0 items-center gap-0 self-center md:m-0 md:gap-1.5">
         {todo.is_completed && (
           <button
             type="button"
@@ -891,11 +892,13 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               e.stopPropagation();
               handleStartEditTime();
             }}
-            className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 opacity-100 transition-opacity transition-colors hover:border-primary/25 hover:bg-primary/[0.08] hover:text-primary md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+            className="group/act flex h-11 w-11 items-center justify-center md:h-[34px] md:w-[34px] md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
             title={lang === 'zh' ? '编辑完成时间' : 'Edit completion time'}
             aria-label={lang === 'zh' ? '编辑完成时间' : 'Edit completion time'}
           >
-            <Clock size={14} />
+            <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 transition-colors group-hover/act:border-primary/25 group-hover/act:bg-primary/[0.08] group-hover/act:text-primary">
+              <Clock size={14} />
+            </span>
           </button>
         )}
         {todo.is_completed && onReopen && (
@@ -905,11 +908,13 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               e.stopPropagation();
               onReopen();
             }}
-            className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 opacity-100 transition-opacity transition-colors hover:border-primary/25 hover:bg-primary/[0.08] hover:text-primary md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+            className="group/act flex h-11 w-11 items-center justify-center md:h-[34px] md:w-[34px] md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
             title={lang === 'zh' ? '恢复为未完成' : 'Reopen task'}
             aria-label={lang === 'zh' ? '恢复为未完成' : 'Reopen task'}
           >
-            <CornerDownLeft size={14} />
+            <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 transition-colors group-hover/act:border-primary/25 group-hover/act:bg-primary/[0.08] group-hover/act:text-primary">
+              <CornerDownLeft size={14} />
+            </span>
           </button>
         )}
         {!isEditing && (
@@ -921,7 +926,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               if (!isExpanded && stepCount === 0) setShowAddStepInput(true);
             }}
             className={cn(
-              "flex h-[28px] w-[28px] items-center justify-center rounded-full text-muted-foreground/55 transition-all",
+              // 44px hit area on phones; the 28px circle is the inner span.
+              "flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground/55 transition-all md:h-[28px] md:w-[28px]",
               hasSteps
                 ? "opacity-60 hover:opacity-100 hover:text-foreground"
                 // Desktop: reveal on row hover. Phone has no hover, so the
@@ -935,7 +941,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             aria-label={isExpanded ? 'Collapse steps' : 'Expand steps'}
             aria-expanded={isExpanded}
           >
-            <ChevronRight size={14} />
+            <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full">
+              <ChevronRight size={14} />
+            </span>
           </button>
         )}
         <button
@@ -948,17 +956,11 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         </button>
         {(!todo.is_completed || canContinueWhenDone) && (
           <button
+            type="button"
+            data-testid="task-timer-button"
             onClick={onFocus}
-            className={cn(
-              "flex h-[34px] w-[34px] items-center justify-center rounded-full border transition-colors",
-              canContinueWhenDone
-                ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/16 dark:border-primary/28 dark:bg-primary/14"
-                : isTiming
-                ? (isPaused ? "border-border bg-secondary text-foreground/55 opacity-70" : "border-border bg-secondary text-foreground/70 shadow-sm")
-                : isResting
-                  ? "border-[#8A6A4F]/45 bg-transparent text-[#8A6A4F] hover:bg-[#FFF4EA] dark:border-foreground/20 dark:text-foreground/72 dark:hover:bg-foreground/[0.06]"
-                  : "border-[#2F2D29]/45 bg-transparent text-[#2F2D29] hover:bg-[#F2F1EF] dark:border-foreground/20 dark:text-foreground/72 dark:hover:bg-foreground/[0.06]"
-            )}
+            // 44px hit area on phones; the 34px circle is the inner span.
+            className="flex h-11 w-11 items-center justify-center rounded-full md:h-[34px] md:w-[34px]"
             title={
               canContinueWhenDone
                 ? (lang === 'zh' ? '继续计时（自动恢复任务）' : 'Continue timing (reopen task)')
@@ -969,7 +971,18 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   : tLang('plan.startFocusTimer')
             }
           >
-            <Timer size={15} />
+            <span className={cn(
+              "flex h-[34px] w-[34px] items-center justify-center rounded-full border transition-colors",
+              canContinueWhenDone
+                ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/16 dark:border-primary/28 dark:bg-primary/14"
+                : isTiming
+                ? (isPaused ? "border-border bg-secondary text-foreground/55 opacity-70" : "border-border bg-secondary text-foreground/70 shadow-sm")
+                : isResting
+                  ? "border-[#8A6A4F]/45 bg-transparent text-[#8A6A4F] hover:bg-[#FFF4EA] dark:border-foreground/20 dark:text-foreground/72 dark:hover:bg-foreground/[0.06]"
+                  : "border-[#2F2D29]/45 bg-transparent text-[#2F2D29] hover:bg-[#F2F1EF] dark:border-foreground/20 dark:text-foreground/72 dark:hover:bg-foreground/[0.06]"
+            )}>
+              <Timer size={15} />
+            </span>
           </button>
         )}
       </div>
@@ -1189,7 +1202,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 type="button"
                 onClick={() => { setEditingStepId(step.id); setEditingStepTitle(step.title); }}
                 className={cn(
-                  "flex-1 min-w-0 truncate text-left font-serif text-subhead md:text-body leading-relaxed bg-transparent border-none p-0",
+                  "flex-1 min-w-0 break-words whitespace-normal text-left font-serif text-subhead md:text-body leading-relaxed bg-transparent border-none p-0",
                   "cursor-text hover:text-foreground transition-colors",
                   step.is_completed
                     // Line-through + foreground/45 keeps text ≥4.5:1 on both light
