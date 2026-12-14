@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pickTodayPane, todayTab } from './support/phone';
 
 // Phones open Plan on the Tasks pane; desktop keeps the Plan | Recap layout.
 test.describe('phone (390x844)', () => {
@@ -7,13 +8,13 @@ test.describe('phone (390x844)', () => {
   test('opens on Tasks, keeps in-session switching, and returns to Tasks from another page', async ({ page }) => {
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-    const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+    const tab = (name: 'Tasks' | 'Timeline' | 'Recap') => todayTab(page, name);
 
     await expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByPlaceholder(/add a task/i).filter({ visible: true }).first()).toBeVisible();
     await page.screenshot({ path: '/tmp/claude-0/s/842031461968/scratchpad/plan-default/phone-default-tasks.png' });
 
-    await tab('Timeline').click();
+    await pickTodayPane(page, 'Timeline');
     await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
 
     // Leave Plan through the drawer and come back: Tasks again.
@@ -32,7 +33,7 @@ test.describe('phone (390x844)', () => {
     await page.addInitScript(() => localStorage.setItem('plan-mobile-pane', 'timeline'));
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('tab', { name: 'Tasks', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(todayTab(page, 'Tasks')).toHaveAttribute('aria-selected', 'true');
   });
 });
 

@@ -44,13 +44,21 @@ export function TodaySwitcherDock({
   useEffect(() => {
     const measure = () => {
       if (dockMeasureBlocked()) return;
-      const wrap = document.querySelector('.today-dock-shift');
-      if (wrap) setPillLeft(Math.round(wrap.getBoundingClientRect().left));
+      // Both panes' composers can be mounted mid-switch: use the one on screen.
+      const wraps = Array.from(document.querySelectorAll<HTMLElement>('.today-dock-shift'));
+      const onScreen = wraps.find((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.left >= 0 && r.left < window.innerWidth;
+      }) ?? wraps[0];
+      if (onScreen) setPillLeft(Math.round(onScreen.getBoundingClientRect().left));
     };
     measure();
     const raf = requestAnimationFrame(measure);
+    // A pane switch slides the new pane in; measure again once it has landed,
+    // or the pill keeps a mid-slide position and overlaps the input.
+    const settle = [320, 700].map((ms) => window.setTimeout(measure, ms));
     const unsubscribe = subscribeDockMeasure(measure);
-    return () => { cancelAnimationFrame(raf); unsubscribe(); };
+    return () => { cancelAnimationFrame(raf); settle.forEach(clearTimeout); unsubscribe(); };
   }, [pane, state]);
   const labels: Record<TodayPane, string> = {
     list: lang === 'zh' ? '任务' : 'Tasks',

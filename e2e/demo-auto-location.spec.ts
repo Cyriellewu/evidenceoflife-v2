@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { switchToRecap } from './support/phone';
 
 // Starting a moment on today's page attaches where you are, named by a real
 // name or, while that is unavailable, coordinates: never a placeholder.
@@ -11,8 +12,7 @@ test.use({
 test('typing a moment auto-detects the current position and shows a real name', async ({ page }) => {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  const recap = page.getByTestId('today-mode-recap');
-  if ((await recap.getAttribute('aria-selected')) !== 'true') await recap.click();
+  await switchToRecap(page);
   await page.getByPlaceholder('What happened?').fill('walk');
   const chip = page.locator('button:has-text("· here")').first();
   await expect(chip).toBeVisible({ timeout: 20_000 });

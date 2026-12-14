@@ -262,6 +262,13 @@ describe('StickyNotesView categories', () => {
     });
   });
 
+  it('renaming a new category keeps its input enabled (no aria-disabled on the draggable chip)', async () => {
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'New category' }));
+    const rename = await screen.findByRole('textbox', { name: 'Rename category' });
+    expect(rename.closest('[aria-disabled="true"]')).toBeNull();
+  });
+
   it('exposes a keyboard-focusable drag handle on each note', async () => {
     renderView();
     addNote(/New note in/, 'Alpha');

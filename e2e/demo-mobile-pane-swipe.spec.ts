@@ -94,6 +94,8 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await expect(page.locator('[data-testid=sliding-segmented] [aria-selected=true]').filter({ visible: true })).toHaveText('Timeline');
 
   // Tapping a segment still works once the pill is tapped open, and picking one collapses it again.
+  // Let the vertical drag's momentum scroll settle first: a scroll down folds the dock by design.
+  await page.waitForTimeout(800);
   await expandDock(page);
   await tab('Recap').click();
   await expect(page.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'collapsed');
@@ -126,7 +128,13 @@ test('the switcher rests as a chip; a tap expands it, scrolling down tucks it, s
   const composer = page.getByTestId('composer-box').filter({ visible: true }).first();
   const chip = page.getByTestId('today-switcher-chip');
   await expect(chip).toBeVisible();
-  await page.waitForTimeout(400);
+  // Switching to Recap slides the pane in and the pill re-measures as it goes;
+  // wait until it has stopped moving before checking where it rests.
+  await expect.poll(async () => {
+    const a = (await chip.boundingBox())!.x;
+    await page.waitForTimeout(250);
+    return Math.abs((await chip.boundingBox())!.x - a);
+  }, { timeout: 8_000 }).toBeLessThan(0.5);
   // The pill is on the SAME ROW as the input, immediately to its left (never beneath it).
   const pillBox = (await chip.boundingBox())!;
   const inlineBox = (await composer.boundingBox())!;
@@ -167,10 +175,10 @@ test('dragging the switcher thumb follows the finger and snaps to a segment; swi
   await openDemo(page);
   const cdp = await page.context().newCDPSession(page);
   const tab = (name: string) => page.getByTestId('today-switcher-dock').locator('[role=tab]').filter({ hasText: new RegExp(`^${name}$`) });
+  await switchToRecap(page);
   await expandDock(page);
   const thumb = page.getByTestId('today-switcher-dock').getByTestId('sliding-thumb').filter({ visible: true });
   const thumbX = async () => (await thumb.boundingBox())!.x;
-  await switchToRecap(page);
   await expect.poll(thumbX).toBeGreaterThan(200);
 
   const sw = (await tab('Tasks').boundingBox())!;

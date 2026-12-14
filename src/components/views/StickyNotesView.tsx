@@ -599,12 +599,15 @@ function CategoryChip({
     disabled: !canEdit || isEditing,
   });
   const setNodeRef = (el: HTMLDivElement | null) => { setDropRef(el); setDragRef(el); };
+  // dnd-kit sets aria-disabled while dragging is off (e.g. renaming). On the chip
+  // that would mark the rename input inside it as disabled, so leave it out.
+  const { 'aria-disabled': _ariaDisabled, ...dragAttributes } = attributes;
   const iconButton = cn('p-1.5 -m-1.5 rounded transition-[opacity,color] flex-shrink-0 text-current/45 hover:text-current/80', SHELL_FOCUS_RING, isActive ? pal.text : 'text-muted-foreground');
   return (
     <div
       ref={setNodeRef}
       data-testid="category-chip"
-      {...(canEdit ? attributes : {})}
+      {...(canEdit ? dragAttributes : {})}
       {...(canEdit ? listeners : {})}
       // dnd-kit marks the node role="button"; the chip holds real buttons (name,
       // colour, delete), so expose it as a group to avoid a button inside a button.

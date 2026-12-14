@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { pickTodayPane } from './support/phone';
 
 // Focus timer overlay on /demo-app: an edited end time is what gets saved, and
 // every key control stays fully on screen on a small phone with long titles.
@@ -12,7 +13,7 @@ async function openDemo(page: Page) {
 }
 
 async function startTimerOnLastTask(page: Page) {
-  await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
+  await pickTodayPane(page, 'Tasks');
   await page.locator('button.h-\\[34px\\].w-\\[34px\\].rounded-full.border').last().click();
   await expect(page.getByTestId('focus-ring')).toBeVisible();
 }
@@ -46,7 +47,7 @@ test.describe('end time edit (390x844)', () => {
   }
 
   async function expectSavedSessionShort(page: Page) {
-    await page.getByTestId('today-switcher-dock').getByText('Recap', { exact: true }).click();
+    await pickTodayPane(page, 'Recap');
     const row = page.locator('li, div').filter({ hasText: /^10:00\s*Draft project notes/ }).last();
     await expect(row).toBeVisible();
     // ended at 10:40, not at "now" (11:30 = 1h 30m)
@@ -83,7 +84,7 @@ test.describe('overlay stays on screen (360x740)', () => {
   for (const [name, title] of [['en', EN_TITLE], ['zh', ZH_TITLE]] as const) {
     test(`long ${name} title: timer and stop panel fit the viewport`, async ({ page }) => {
       await openDemo(page);
-      await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
+      await pickTodayPane(page, 'Tasks');
       const composer = page.getByPlaceholder(/Add a task/i).first();
       await composer.fill(title);
       await composer.press('Enter');

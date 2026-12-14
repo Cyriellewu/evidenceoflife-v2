@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { switchToRecap } from './support/phone';
 
 // Recap composer polish on the backend-free /demo-app at a phone viewport.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -6,9 +7,9 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function openRecap(page: Page) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  const recap = page.getByTestId('today-mode-recap');
-  if ((await recap.getAttribute('aria-selected')) !== 'true') await recap.click();
-  await expect(recap).toHaveAttribute('aria-selected', 'true');
+  await switchToRecap(page);
+  // Picking a pane folds the switcher back into its chip.
+  await expect(page.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'collapsed');
 }
 
 // The Tasks | Timeline | Recap switcher rests collapsed as one pill; tap it to open the full control.
@@ -64,6 +65,8 @@ test.describe('Today dock collapse (390x844)', () => {
     // Collapsed by default (even at the very top of the page).
     await expect(dock).toHaveAttribute('data-state', 'collapsed');
     // Same row: the pill and the composer share the bottom edge.
+    // Switching to Recap slides the pane in; measure once it has settled.
+    await page.waitForTimeout(800);
     const chip = await page.getByTestId('today-switcher-chip').boundingBox();
     const box = await page.getByTestId('composer-box').boundingBox();
     expect(chip && box).toBeTruthy();

@@ -86,3 +86,29 @@ describe('toasts clear the bottom composer', () => {
     expect(readFileSync('src/components/ui/sonner.tsx', 'utf8')).toMatch(/mobileOffset=\{\{\s*bottom:[^}]*4\.5rem[^}]*--today-switcher-h/);
   });
 });
+
+describe('collapsed pill lines up with the composer that is on screen', () => {
+  const props = { pane: 'recap' as const, todayMode: 'recap' as const, onTodayModeChange: () => {}, onExpand: () => {} };
+  const wrap = (left: number) => {
+    const el = document.createElement('div');
+    el.className = 'today-dock-shift';
+    el.getBoundingClientRect = () => ({ left, right: left + 300, width: 300, top: 0, bottom: 50, height: 50, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it('skips a composer still sliding off screen and re-measures after the pane lands', async () => {
+    vi.useFakeTimers();
+    const offscreen = wrap(-320); // previous pane, sliding out to the left
+    const current = wrap(54); // new pane, mid-slide
+    render(<TodaySwitcherDock {...props} state="collapsed" />);
+    const chip = screen.getByTestId('today-switcher-chip');
+    expect(chip.style.left).toBe('54px');
+    current.getBoundingClientRect = () => ({ left: 26, right: 326, width: 300, top: 0, bottom: 50, height: 50, x: 26, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const { act } = await import('@testing-library/react');
+    act(() => { vi.advanceTimersByTime(800); });
+    expect(chip.style.left).toBe('26px');
+    offscreen.remove(); current.remove();
+    vi.useRealTimers();
+  });
+});

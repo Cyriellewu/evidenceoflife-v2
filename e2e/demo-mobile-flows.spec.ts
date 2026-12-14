@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { switchToRecap } from './support/phone';
+import { switchToRecap, todayTab } from './support/phone';
 
 // The menu button is hidden on phone (edge-swipe opens the drawer); keyboard users can still focus it.
 async function openDrawer(page: import('@playwright/test').Page) {
@@ -53,7 +53,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
     await goViaDrawer(page, 'Day');
     // Coming back to Plan on a phone lands on Tasks again.
-    await expect(page.getByRole('tab', { name: 'Tasks', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(todayTab(page, 'Tasks')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('Upcoming deadline composer is fully on screen and not covered by the top bar', async ({ page }) => {

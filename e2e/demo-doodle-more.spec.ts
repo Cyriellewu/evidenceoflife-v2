@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pickTodayPane, switchToRecap } from './support/phone';
 
 // The hand-drawn (doodle) marks on the surfaces that used to be plain CSS:
 // progress ring and bars, calendar event outlines, heatmap cells and the
@@ -26,8 +27,7 @@ async function noHorizontalOverflow(page: Page) {
 test.describe('more doodles', () => {
   test('Recap: hand-drawn progress bar and section rules', async ({ page }) => {
     await openDemo(page);
-    const recap = page.getByTestId('today-mode-recap');
-    if ((await recap.getAttribute('aria-selected')) !== 'true') await recap.click();
+    await switchToRecap(page);
     await expect(page.getByTestId('recap-stream').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('doodle-bar').first()).toBeAttached();
     await expect(page.getByTestId('doodle-bar').first()).toHaveAttribute('aria-hidden', 'true');
@@ -37,7 +37,7 @@ test.describe('more doodles', () => {
 
   test('Plan (Tasks): progress bars are doodled', async ({ page }) => {
     await openDemo(page);
-    await page.getByText('Tasks', { exact: true }).filter({ visible: true }).first().click();
+    await pickTodayPane(page, 'Tasks');
     await expect(page.getByTestId('doodle-bar').first()).toBeAttached({ timeout: 10_000 });
     await noHorizontalOverflow(page);
   });
