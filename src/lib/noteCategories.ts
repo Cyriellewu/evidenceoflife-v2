@@ -1,7 +1,8 @@
 /**
  * Note categories (the tab bar in Library > Notes). Notes already carry a
  * `category` string in the database; the category list itself (names, colours,
- * order) is client-side, stored per user in localStorage.
+ * order) is cached per user in localStorage and, for signed-in non-demo users,
+ * synced to one `note_categories` row (see useNoteCategories).
  */
 
 export type NoteCategory = { id: string; name: string; colorIndex: number };
@@ -107,4 +108,45 @@ export function fallbackCategoryId(list: NoteCategory[], removedId: string): str
 /** The category a note is shown under; unknown ids fall into Unsorted. */
 export function effectiveCategory(categoryId: string, list: NoteCategory[]): string {
   return list.some(c => c.id === categoryId) ? categoryId : UNSORTED_ID;
+}
+
+/** Shape stored in note_categories.categories (jsonb array, array order = display order). */
+export type RemoteCategory = { id: string; name: string; color: number; order: number };
+
+export function toRemoteCategories(list: NoteCategory[]): RemoteCategory[] {
+  return list.map((c, order) => ({ id: c.id, name: c.name, color: c.colorIndex, order }));
+}
+
+/** Tolerant parse of the jsonb value; null when it is not an array at all. */
+export function fromRemoteCategories(raw: unknown): NoteCategory[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<string>();
+  const rows: RemoteCategory[] = [];
+  raw.forEach((entry, i) => {
+    const c = entry as Partial<RemoteCategory> | null;
+    if (!c || typeof c.id !== 'string' || !c.id || seen.has(c.id)) return;
+    seen.add(c.id);
+    rows.push({
+      id: c.id,
+      name: typeof c.name === 'string' && c.name.trim() ? c.name : c.id,
+      color: typeof c.color === 'number' && c.color >= 0 ? c.color % PALETTE_SIZE : 0,
+      order: typeof c.order === 'number' ? c.order : i,
+    });
+  });
+  rows.sort((a, b) => a.order - b.order);
+  return rows.map(r => ({ id: r.id, name: r.name, colorIndex: r.color }));
+}
+
+/** First sync with both sides present: the database wins, local-only ids are appended (union by id). */
+export function mergeCategories(remote: NoteCategory[], local: NoteCategory[]): NoteCategory[] {
+  // An untouched default list is just the seed on a fresh device, not something the user made.
+  if (JSON.stringify(local) === JSON.stringify(DEFAULT_CATEGORIES)) return remote;
+  const ids = new Set(remote.map(c => c.id));
+  return [...remote, ...local.filter(c => !ids.has(c.id))];
+}
+
+/** True when the table is not deployed yet (production lags migrations): PostgREST 404 / PGRST205 / Postgres 42P01. */
+export function isMissingTableError(error: { code?: string; status?: number; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === '42P01' || error.code === 'PGRST205' || error.status === 404;
 }
