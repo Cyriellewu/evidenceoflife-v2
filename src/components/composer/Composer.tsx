@@ -34,6 +34,11 @@ import { LINE_HEIGHT_PX, composerHeight, isTouchComposer } from './composerLayou
  *   └──────────────────────────────────────────┘
  *   It collapses again on blur when the text is empty.
  *
+ * `slim` opts out of the focus/text expansion for composers that never hold
+ * attachments (the Plan task composer): it stays one row while typing and only
+ * opens to the two-row layout when the text wraps past one line (the box then
+ * grows, so a long title is never hidden) or when dictation is listening.
+ *
  * Keys: with a mouse/keyboard, Enter sends and Shift+Enter adds a line. On a
  * touch screen Enter adds a line (phone keyboards have no Shift) and the send
  * button sends. IME confirmation never sends (isEnterSubmit).
@@ -95,6 +100,8 @@ export interface ComposerProps {
    * separate "Speak — sort it for me" entry, so there is one mic.
    */
   onSortDictation?: (text: string) => void;
+  /** Stay a single slim row while focused/typing; expand only when the text wraps or dictation listens. */
+  slim?: boolean;
 }
 
 export function Composer({
@@ -129,6 +136,7 @@ export function Composer({
   dictation,
   dictationLang = 'zh-CN',
   onSortDictation,
+  slim,
 }: ComposerProps) {
   const dict = useDictation(dictationLang);
   const listening = dict.state !== 'idle';
@@ -141,6 +149,8 @@ export function Composer({
   useImperativeHandle(textareaRef, () => innerRef.current, []);
   const sendable = (canSubmit ?? value.trim().length > 0) && !loading && !disabled;
 
+  // Slim only: latched once the text wraps, so the wider expanded field never flips it back mid-edit.
+  const [wrapped, setWrapped] = useState(false);
   const resize = useCallback(() => {
     const el = innerRef.current;
     if (!el) return;
@@ -149,9 +159,15 @@ export function Composer({
     const { height, scrolls } = composerHeight(el.scrollHeight, rows);
     el.style.height = `${height}px`;
     el.style.overflowY = scrolls ? 'auto' : 'hidden';
-  }, [maxRows.desktop, maxRows.phone]);
+    if (slim && el.value) {
+      const cs = window.getComputedStyle(el);
+      const text = el.scrollHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+      if (text > LINE_HEIGHT_PX * 1.5) setWrapped(true);
+    }
+  }, [maxRows.desktop, maxRows.phone, slim]);
 
   useLayoutEffect(resize, [value, resize]);
+  useEffect(() => { if (!value) setWrapped(false); }, [value]);
   useEffect(() => {
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
@@ -168,7 +184,9 @@ export function Composer({
 
   // Slim single row while idle and empty; the two-row layout otherwise.
   const [focused, setFocused] = useState(false);
-  const expandedLayout = focused || value.length > 0 || !!attachments || !!below || !!expand || listening || !!autoFocus;
+  const expandedLayout = slim
+    ? wrapped || !!attachments || !!below || !!expand || listening
+    : focused || value.length > 0 || !!attachments || !!below || !!expand || listening || !!autoFocus;
   const flatRow = !expandedLayout;
   const boxRef = useRef<HTMLDivElement>(null);
   const lastHeight = useRef<number | null>(null);
@@ -255,7 +273,7 @@ export function Composer({
             autoFocus={autoFocus}
             rows={1}
           // Slim row: never wrap a long placeholder onto a second line.
-          wrap={flatRow ? 'off' : undefined}
+          wrap={flatRow && !(slim && value) ? 'off' : undefined}
             enterKeyHint={isTouchComposer() ? 'enter' : 'send'}
             className={cn('block min-w-0 flex-1 resize-none bg-transparent px-4 font-serif text-body leading-[22px] text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50 sm:text-subhead', flatRow ? 'py-[11px]' : 'pt-3 w-full', listening && '!hidden')}
             style={{ minHeight: LINE_HEIGHT_PX, overflowY: 'hidden' }}
