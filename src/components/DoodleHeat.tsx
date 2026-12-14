@@ -47,7 +47,7 @@ export function DoodleHeatCell({ level, color, variant = 0, className }: DoodleH
       className={cn('pointer-events-none block h-full w-full overflow-visible', className)}
     >
       {level === 0 ? (
-        <path d={d} fill="hsl(var(--muted))" fillOpacity={0.7} />
+        <path d={d} fill="hsl(var(--muted))" />
       ) : (
         <>
           <path d={d} fill={color} fillOpacity={level === 4 ? 0.4 : 0.1} stroke={color} strokeOpacity={0.6} strokeWidth={0.8} strokeLinejoin="round" />
