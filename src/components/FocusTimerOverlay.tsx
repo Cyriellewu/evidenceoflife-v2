@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Slider } from '@/components/ui/slider';
-import { Pause, Play, Square, X, Check, Timer, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Pause, Play, Square, X, Check, Timer, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Todo } from '@/hooks/useTodos';
 import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
@@ -630,36 +630,31 @@ export function FocusTimerOverlay({
       onClick={() => onMinimize()}
     >
       <DoodleWobbleDefs />
-      <div className="absolute inset-0 opacity-35 pointer-events-none">
-        <div className="absolute left-1/2 top-[18%] h-48 w-48 -translate-x-1/2 rounded-full blur-3xl" style={{ backgroundColor: colorWithAlpha(treeColor, 0.09) }} />
-        <div className="absolute left-1/2 top-[54%] h-64 w-64 -translate-x-1/2 rounded-full border border-border/20" />
-      </div>
 
       <div className="relative z-10 flex min-h-full items-center justify-center px-3 py-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
         <div
-          className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[min(100%,360px)] overflow-y-auto overscroll-contain rounded-[28px] border border-border/70 bg-[hsl(var(--surface-contrast)/0.98)] px-3.5 py-4 shadow-[0_18px_54px_hsl(var(--foreground)/0.13)] backdrop-blur-xl sm:max-h-[calc(100vh-3rem)] sm:max-w-[376px] sm:rounded-[32px] sm:px-5 sm:py-5"
+          className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[min(100%,360px)] overflow-y-auto overscroll-contain rounded-[28px] border border-border/70 bg-[hsl(var(--surface-contrast)/0.98)] px-3.5 py-3.5 shadow-[0_18px_54px_hsl(var(--foreground)/0.13)] backdrop-blur-xl sm:max-h-[calc(100vh-3rem)] sm:max-w-[376px] sm:rounded-[32px] sm:px-5 sm:py-4"
           onClick={e => e.stopPropagation()}
         >
-          <div className="text-center">
-            <p className="text-caption text-muted-foreground/52">
-              {isPaused
-                ? (lang === 'zh' ? '已暂停' : 'Paused')
-                : accumulatedSec > 0
-                  ? t('focus.overlayContinuing')
-                  : t('focus.overlayFocusing')}
-            </p>
-
-            <div className="mt-2.5 flex items-center justify-center gap-2 sm:mt-3">
-              <span className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ backgroundColor: treeColor }} />
-              <span className="min-w-0 max-w-[220px] truncate rounded-full bg-[hsl(var(--surface-soft))] px-3 py-1 text-caption font-medium capitalize text-[hsl(var(--text-soft))] shadow-[inset_0_0_0_1px_hsl(var(--border)/0.7)]">
-                {tag}
-              </span>
-            </div>
-
-            <h2 className="mx-auto mt-3 max-w-[280px] text-balance text-body font-semibold leading-snug tracking-[-0.02em] text-foreground break-words sm:mt-4 sm:max-w-[300px] sm:text-[20px] sm:leading-[1.2] sm:tracking-[-0.03em]">
-              {todo.title}
-            </h2>
+          {/* Corner row: what this is (tag) on the left, minimise on the right. */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex min-w-0 max-w-[220px] items-center gap-1.5 rounded-full bg-[hsl(var(--surface-soft))] px-2.5 py-1 text-caption font-medium capitalize text-[hsl(var(--text-soft))] shadow-[inset_0_0_0_1px_hsl(var(--border)/0.7)]">
+              <span className="inline-block h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: treeColor }} />
+              <span className="truncate">{tag}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => onMinimize()}
+              aria-label={lang === 'zh' ? '收起' : 'Minimize'}
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft))] hover:text-foreground"
+            >
+              <ChevronDown size={18} />
+            </button>
           </div>
+
+          <h2 className="mx-auto mt-1.5 max-w-[300px] text-center text-balance text-body font-semibold leading-snug tracking-[-0.02em] text-foreground break-words sm:max-w-[320px] sm:text-[20px] sm:leading-[1.2] sm:tracking-[-0.03em]">
+            {todo.title}
+          </h2>
 
           {/* Compact chrome once the end/progress panel is open — the big ring
               ate the whole phone viewport and hid Complete / Back actions. */}
@@ -674,9 +669,9 @@ export function FocusTimerOverlay({
               <span className="text-caption2 text-muted-foreground/55">· {Math.round(progressPct)}%</span>
             </div>
           ) : (
-          <div className="mt-3.5 flex justify-center sm:mt-5">
-            <div className="relative flex h-[132px] w-[132px] items-center justify-center rounded-full bg-[hsl(var(--surface-soft))] shadow-[inset_0_0_0_1px_hsl(var(--border)/0.55)] sm:h-[172px] sm:w-[172px]">
-              <svg width={122} height={122} viewBox="40 40 184 184" className="absolute inset-1/2 -translate-x-1/2 -translate-y-1/2 sm:h-[160px] sm:w-[160px]" style={{ transform: 'translate(-50%, -50%)' }}>
+          <div className="mt-3 flex justify-center">
+            <div data-testid="focus-ring" className="relative flex h-[208px] w-[208px] items-center justify-center sm:h-[224px] sm:w-[224px]">
+              <svg viewBox="40 40 184 184" className="absolute inset-0 h-full w-full">
                 <path d={ringPath} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
                 <path
                   data-testid="focus-ring-progress"
@@ -698,49 +693,39 @@ export function FocusTimerOverlay({
               <div className="relative z-10 flex flex-col items-center">
                 <span
                   className={cn(
-                    "flex h-[38px] w-[38px] items-center justify-center transition-transform duration-500 sm:h-[48px] sm:w-[48px]",
+                    "flex h-[52px] w-[52px] items-center justify-center transition-transform duration-500",
                     stageAnimating && "animate-scale-in motion-reduce:animate-none",
                   )}
                 >
-                  <DoodleTree stage={currentStage} color={treeColor} size={38} muted={isPaused} className="sm:h-[48px] sm:w-[48px]" />
+                  <DoodleTree stage={currentStage} color={treeColor} size={52} muted={isPaused} />
                 </span>
-                <span className="mt-1.5 font-mono text-[20px] font-light tabular-nums tracking-[0.03em] text-foreground/78 sm:mt-2 sm:text-[24px]">
+                <span className="mt-1.5 font-mono text-[28px] font-light leading-none tabular-nums tracking-[0.02em] text-foreground/80">
                   {pad(hrs)}:{pad(mins)}:{pad(secs)}
                 </span>
+                <div data-testid="focus-ring-caption" className="mt-2 flex items-center justify-center gap-1.5 whitespace-nowrap text-caption2 text-[hsl(var(--text-soft))]">
+                  <span>{isPaused ? (lang === 'zh' ? '已暂停' : 'Paused') : (lang === 'zh' ? stageInfo.labelZh : stageInfo.label)}</span>
+                  <span>·</span>
+                  <span title={lang === 'zh' ? '本轮专注' : 'This session'}>{Math.round(progressPct)}%</span>
+                </div>
               </div>
             </div>
           </div>
           )}
-          {!showStopConfirm && (
-            <div data-testid="focus-stage-line" className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-center text-caption2 text-[hsl(var(--text-soft))]">
-              <span>{lang === 'zh' ? stageInfo.labelZh : stageInfo.label}</span>
-              <span>·</span>
-              <span title={lang === 'zh' ? '本轮专注' : 'This session'}>{Math.round(progressPct)}%</span>
-              {(todo.progress || 0) > 0 && (todo.progress || 0) < 100 && (
-                <>
-                  <span>·</span>
-                  <span className="font-medium text-foreground/55" title={lang === 'zh' ? '任务总进度' : 'Task progress'}>
-                    {lang === 'zh' ? '任务' : 'task'} {Math.round(todo.progress || 0)}%
-                  </span>
-                </>
-              )}
-              {isPaused && (
-                <>
-                  <span>·</span>
-                  <span>{lang === 'zh' ? '暂停' : 'Rest'} {pad(Math.floor(restSec / 60))}:{pad(restSec % 60)}</span>
-                </>
-              )}
-            </div>
-          )}
 
-          {/* Quiet "previously" hint — surfaces only when this task already has
-              prior focus sessions. Confirms continuity ("you've spent Xh on
-              this before") without inflating the live session timer. */}
-          {!showStopConfirm && accumulatedLabel && (
-            <div className="mt-2 flex items-center justify-center">
-              <span className="font-mono text-caption2 tabular-nums tracking-[0.08em] text-muted-foreground/45">
-                {lang === 'zh' ? `之前累计 ${accumulatedLabel}` : `Previously ${accumulatedLabel}`}
-              </span>
+          {/* Quiet context under the ring: earlier focus time and overall task progress. */}
+          {!showStopConfirm && (accumulatedLabel || ((todo.progress || 0) > 0 && (todo.progress || 0) < 100)) && (
+            <div data-testid="focus-task-line" className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-center text-caption2 text-muted-foreground/60">
+              {accumulatedLabel && (
+                <span className="font-mono tabular-nums tracking-[0.08em]">
+                  {lang === 'zh' ? `之前累计 ${accumulatedLabel}` : `Previously ${accumulatedLabel}`}
+                </span>
+              )}
+              {accumulatedLabel && (todo.progress || 0) > 0 && (todo.progress || 0) < 100 && <span>·</span>}
+              {(todo.progress || 0) > 0 && (todo.progress || 0) < 100 && (
+                <span className="font-medium" title={lang === 'zh' ? '任务总进度' : 'Task progress'}>
+                  {lang === 'zh' ? '任务' : 'task'} {Math.round(todo.progress || 0)}%
+                </span>
+              )}
             </div>
           )}
 
@@ -867,29 +852,29 @@ export function FocusTimerOverlay({
           <div className="mt-3 sm:mt-4" onClick={e => e.stopPropagation()}>
             {!showStopConfirm ? (
               <div className="space-y-3">
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-3">
                   <button
                     onClick={handlePauseResume}
-                    className="flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-border bg-[hsl(var(--surface-contrast))] text-foreground/72 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] sm:h-11 sm:gap-2"
+                    className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-[hsl(var(--surface-contrast))] text-foreground/72 transition-colors hover:bg-[hsl(var(--surface-soft-hover))]"
                   >
                     {isPaused ? <Play size={16} /> : <Pause size={16} />}
                     <span className="text-footnote font-medium">{isPaused ? (lang === 'zh' ? '继续' : 'Resume') : (lang === 'zh' ? '暂停' : 'Pause')}</span>
                   </button>
                   <button
                     onClick={() => setShowStopConfirm(true)}
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-white shadow-[0_4px_14px_hsl(var(--foreground)/0.12)] transition-[filter] hover:brightness-[1.06] sm:h-11 sm:w-11"
+                    className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full text-white shadow-[0_4px_14px_hsl(var(--foreground)/0.12)] transition-[filter] hover:brightness-[1.06]"
                     style={{ backgroundColor: treeColor }}
                     title="Stop"
                   >
-                    <Square size={15} className="fill-current" />
+                    <Square size={16} className="fill-current" />
                   </button>
                   <button
                     onClick={handleCancel}
-                    className="flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-destructive/18 bg-[hsl(var(--surface-contrast))] text-destructive/72 transition-colors hover:bg-destructive/8 sm:h-11 sm:gap-2"
+                    className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-destructive/18 bg-[hsl(var(--surface-contrast))] text-destructive/72 transition-colors hover:bg-destructive/8"
                     title="Cancel timer"
+                    aria-label={lang === 'zh' ? '取消' : 'Cancel'}
                   >
-                    <X size={16} />
-                    <span className="text-footnote font-medium">{lang === 'zh' ? '取消' : 'Cancel'}</span>
+                    <X size={18} />
                   </button>
                 </div>
               </div>
@@ -1008,11 +993,6 @@ export function FocusTimerOverlay({
               </div>
             )}
           </div>
-          {!showStopConfirm && (
-            <p className="mt-3 text-center text-caption text-muted-foreground/45 sm:mt-5">
-              {lang === 'zh' ? '轻触空白处最小化' : 'Tap outside to minimize'}
-            </p>
-          )}
         </div>
       </div>
     </div>

@@ -19,9 +19,9 @@ async function goTo(page: Page, name: string) {
 async function startTimerAndMinimize(page: Page) {
   await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
   await page.locator('button.h-\\[34px\\].w-\\[34px\\].rounded-full.border').last().click();
-  await expect(page.getByText('Tap outside to minimize')).toBeVisible();
+  await expect(page.getByTestId('focus-ring')).toBeVisible();
   await page.mouse.click(195, 800);
-  await expect(page.getByText('Tap outside to minimize')).toHaveCount(0);
+  await expect(page.getByTestId('focus-ring')).toHaveCount(0);
 }
 
 test.describe('global timer chip (390x844)', () => {
@@ -69,7 +69,7 @@ test.describe('global timer chip (390x844)', () => {
     await startTimerAndMinimize(page);
     await goTo(page, 'Calendar');
     await chips(page).first().click();
-    await expect(page.getByText('Tap outside to minimize')).toBeVisible();
+    await expect(page.getByTestId('focus-ring')).toBeVisible();
     await expect(page.getByTestId('focus-ring-progress')).toBeVisible();
     await page.mouse.click(195, 800);
     await expect(chips(page)).toHaveCount(1);

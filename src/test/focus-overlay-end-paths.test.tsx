@@ -192,15 +192,14 @@ describe('FocusTimerOverlay: every end path keeps the typed end time', () => {
 });
 
 describe('FocusTimerOverlay layout: nothing is cut off', () => {
-  it('shows the whole title (no line clamp) and keeps the stage line outside the ring', () => {
+  it('shows the whole title (no line clamp) and keeps the task-progress line outside the ring', () => {
     setup(makeTodo({ title: '准备季度规划评审材料并同步给整个领导团队以及所有相关的合作伙伴负责人', progress: 65 }));
     const h2 = screen.getByRole('heading', { level: 2 });
     expect(h2.className).not.toMatch(/line-clamp/);
     expect(h2.className).toContain('break-words');
-    const stage = screen.getByTestId('focus-stage-line');
-    const ring = screen.getByTestId('focus-ring-progress').closest('svg')!.parentElement!;
-    expect(ring.contains(stage)).toBe(false);
-    expect(stage.className).toContain('flex-wrap');
-    expect(stage.textContent).toContain('65%');
+    const line = screen.getByTestId('focus-task-line');
+    expect(screen.getByTestId('focus-ring').contains(line)).toBe(false);
+    expect(line.className).toContain('flex-wrap');
+    expect(line.textContent).toContain('65%');
   });
 });

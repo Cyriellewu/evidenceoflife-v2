@@ -14,7 +14,7 @@ async function openDemo(page: Page) {
 async function startTimerOnLastTask(page: Page) {
   await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
   await page.locator('button.h-\\[34px\\].w-\\[34px\\].rounded-full.border').last().click();
-  await expect(page.getByText('Tap outside to minimize')).toBeVisible();
+  await expect(page.getByTestId('focus-ring')).toBeVisible();
 }
 
 async function goTo(page: Page, name: string) {
@@ -68,7 +68,7 @@ test.describe('end time edit (390x844)', () => {
     await page.getByText(/Ends at/).click();
     await page.locator('input[type="time"]').fill('10:40');
     await page.mouse.click(195, 800); // tap outside: minimise
-    await expect(page.getByText('Tap outside to minimize')).toHaveCount(0);
+    await expect(page.getByTestId('focus-ring')).toHaveCount(0);
     await page.locator('[data-floating-timer]:visible').first().click();
     await page.getByTitle('Stop').click();
     await expect(page.getByLabel('End time')).toHaveValue('10:40');
@@ -89,7 +89,7 @@ test.describe('overlay stays on screen (360x740)', () => {
       await composer.press('Enter');
       await expect(page.getByText(title).first()).toBeVisible();
       await page.locator('button.h-\\[34px\\].w-\\[34px\\].rounded-full.border').last().click();
-      await expect(page.getByText('Tap outside to minimize')).toBeVisible();
+      await expect(page.getByTestId('focus-ring')).toBeVisible();
 
       const heading = page.getByRole('heading', { level: 2 }).filter({ hasText: title.slice(0, 8) });
       await expectInViewport(page, heading, 'title');
@@ -97,16 +97,19 @@ test.describe('overlay stays on screen (360x740)', () => {
       expect(await heading.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
       await expectInViewport(page, page.getByTestId('focus-ring-progress').locator('xpath=ancestor::*[local-name()="svg"][1]'), 'ring');
       await expectInViewport(page, page.getByText(/^\d\d:\d\d:\d\d$/).first(), 'clock');
-      await expectInViewport(page, page.getByTestId('focus-stage-line'), 'stage line');
+      await expectInViewport(page, page.getByTestId('focus-ring-caption'), 'ring caption');
+      await expectInViewport(page, page.getByRole('button', { name: 'Minimize' }), 'minimize');
       await expectInViewport(page, page.getByRole('button', { name: 'Pause' }), 'pause');
       await expectInViewport(page, page.getByTitle('Stop'), 'stop');
       await expectInViewport(page, page.getByRole('button', { name: 'Cancel' }), 'cancel');
-      await expectInViewport(page, page.getByText('Tap outside to minimize'), 'hint');
-
-      // the stage line sits below the ring, never across its stroke
-      const ring = (await page.getByTestId('focus-ring-progress').locator('xpath=ancestor::*[local-name()="svg"][1]/parent::div').boundingBox())!;
-      const stage = (await page.getByTestId('focus-stage-line').boundingBox())!;
-      expect(stage.y).toBeGreaterThanOrEqual(ring.y + ring.height - 1);
+      // tree, clock and caption all sit inside the ring box
+      const ringBox = (await page.getByTestId('focus-ring').boundingBox())!;
+      expect(ringBox.width).toBeGreaterThanOrEqual(207);
+      for (const id of ['focus-ring-caption']) {
+        const b = (await page.getByTestId(id).boundingBox())!;
+        expect(b.x).toBeGreaterThanOrEqual(ringBox.x);
+        expect(b.x + b.width).toBeLessThanOrEqual(ringBox.x + ringBox.width);
+      }
 
       await page.getByTitle('Stop').click();
       await expectInViewport(page, page.getByText('Back to timer'), 'back');
@@ -126,13 +129,12 @@ test.describe('overlay stays on screen (360x740)', () => {
     for (const name of ['Calendar', 'Notes', 'Deadlines', 'Map']) {
       await goTo(page, name);
       await page.locator('[data-floating-timer]:visible').first().click();
-      await expect(page.getByText('Tap outside to minimize'), name).toBeVisible();
-      await expectInViewport(page, page.getByTestId('focus-stage-line'), `${name} stage line`);
-      await expectInViewport(page, page.getByText(/Previously/), `${name} previously`);
-      await expectInViewport(page, page.getByText('Tap outside to minimize'), `${name} hint`);
+      await expect(page.getByTestId('focus-ring'), name).toBeVisible();
+      await expectInViewport(page, page.getByTestId('focus-ring-caption'), `${name} caption`);
+      await expectInViewport(page, page.getByTestId('focus-task-line'), `${name} task line`);
       await expectInViewport(page, page.getByTitle('Stop'), `${name} stop`);
-      await page.mouse.click(180, 725);
-      await expect(page.getByText('Tap outside to minimize')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Minimize' }).click();
+      await expect(page.getByTestId('focus-ring')).toHaveCount(0);
     }
   });
 });
