@@ -80,3 +80,9 @@ describe('capsules use the shared glass utility', () => {
     expect(css).toMatch(/--today-pill-w:\s*3\.5rem/);
   });
 });
+
+describe('toasts clear the bottom composer', () => {
+  it('the sonner toaster lifts its phone offset above the composer row (collapsed dock leaves it at the bottom edge)', () => {
+    expect(readFileSync('src/components/ui/sonner.tsx', 'utf8')).toMatch(/mobileOffset=\{\{\s*bottom:[^}]*4\.5rem[^}]*--today-switcher-h/);
+  });
+});
