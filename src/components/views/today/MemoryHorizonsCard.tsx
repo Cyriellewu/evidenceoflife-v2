@@ -1,3 +1,4 @@
+import { DoodleDivider } from '@/components/DoodleDivider';
 import { useMemo, useState } from 'react';
 import type { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -97,7 +98,8 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
           </dl>
 
           {digest.kept.length > 0 && (
-            <div className="mt-4 border-t border-border/40 pt-3">
+            <div className="relative mt-4 border-t border-transparent pt-3">
+              <DoodleDivider edge="top" className="text-border/40" seed={2} />
               <p className="text-footnote text-muted-foreground">{t('horizon.keptLabel')}</p>
               <ul className="mt-1.5 space-y-1.5">
                 {digest.kept.slice(-3).map(({ dateStr, text }) => (

@@ -45,6 +45,8 @@ import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
 import { DoodleArrow, DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleBar } from '@/components/DoodleProgress';
+import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
@@ -1550,7 +1552,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               return (
             <>
                {/* ─── Today Summary (compact) ─── */}
-               <div className="mb-2 pb-2 border-b border-border/30">
+               <div className="relative mb-2 pb-2 border-b border-transparent">
+                 <DoodleDivider edge="bottom" className="text-border/30" seed={3} />
                  {(() => {
                    const tagTotals = new Map<string, { min: number; color: string }>();
                    for (const seg of rhythmSegments) {
@@ -1616,7 +1619,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 // No recorded minutes -> no chart, so no orphaned heading either.
                 if (!dayChart.buckets.some(bk => bk.totalMin > 0)) return null;
                 return (
-                  <div data-testid="recap-distribution" className="mb-3 border-b border-border/30 px-1 pb-3">
+                  <div data-testid="recap-distribution" className="relative mb-3 border-b border-transparent px-1 pb-3">
+                    <DoodleDivider edge="bottom" className="text-border/30" seed={4} />
                     <p className="text-subhead font-semibold text-foreground/75">{lang === 'zh' ? '今天怎么过的' : 'Your day'}</p>
                     <DayDistributionChart distribution={dayChart} />
                   </div>
@@ -1850,7 +1854,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 {phase}
                               </span>
                             </span>
-                            <div className="flex-1 h-px bg-border/50" />
+                            <DoodleDivider className="flex-1 text-border/50" seed={5} />
                           </div>
                         )}
 
@@ -1956,8 +1960,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   </div>
                                   {hasProgress && (
                                     <div className="mt-1.5 flex items-center gap-1.5">
-                                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-                                        <div className="h-full rounded-full bg-primary/50" style={{ width: `${todo.progress}%` }} />
+                                      <div className="relative h-1.5 w-16">
+                                        <DoodleBar pct={todo.progress ?? 0} thickness={6} color="hsl(var(--primary) / 0.5)" trackColor="hsl(var(--muted))" seed={todo.id.charCodeAt(0) || 1} />
                                       </div>
                                       <span className="text-caption text-muted-foreground/60">{todo.progress}%</span>
                                     </div>
