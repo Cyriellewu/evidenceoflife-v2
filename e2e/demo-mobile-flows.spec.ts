@@ -115,11 +115,11 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(textarea).toHaveCount(0);
   });
 
-  test('a long task title stays on one line: the Tasks row is not taller than a short one', async ({ page }) => {
+  test('a long task title wraps to at most two lines and keeps the full title on hover', async ({ page }) => {
     await openDemo(page);
     await expandDock(page);
     await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
-    const long = 'AI Coding Interview Prep and then review the whole system design notebook again tonight';
+    const long = 'AI Coding Interview Prep and then review the whole system design notebook again tonight before bed and after dinner';
     const composer = page.getByPlaceholder(/Add a task/i).first();
     await composer.fill(long);
     await composer.press('Enter');
@@ -127,8 +127,9 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(title).toBeVisible();
     const short = page.locator('p[title="Draft project notes"]').first();
     const [h1, h2] = [(await title.boundingBox())!.height, (await short.boundingBox())!.height];
-    expect(h1).toBeCloseTo(h2, 0);
-    expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    // Wraps instead of cutting off after a few words, but never past two lines.
+    expect(h1).toBeGreaterThan(h2 * 1.5);
+    expect(h1).toBeLessThanOrEqual(h2 * 2 + 2);
     await expect(title).toHaveAttribute('title', long);
     if (process.env.ROW_SHOT) await page.screenshot({ path: process.env.ROW_SHOT });
   });
