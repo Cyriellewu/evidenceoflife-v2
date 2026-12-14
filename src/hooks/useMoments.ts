@@ -9,6 +9,7 @@ import { fetchAllMoments, isMissingMomentLinksColumn, uploadPhotos } from '@/hoo
 import { hasTrackedFirstAction, markFirstActionTracked, trackEvent } from '@/lib/analytics';
 import { markCoreLoopSignal } from '@/lib/coreLoop';
 import { isUniqueViolation } from '@/lib/writeSafety';
+import { STRESS_FIXTURE, buildStressMoments } from '@/lib/demoFixture';
 import dailyPaintingImage from '@/assets/daily-painting.jpg';
 import monetPaintingImage from '@/assets/monet-impression-sunrise.jpg';
 import footprintLogoImage from '@/assets/footprint-logo.png';
@@ -203,7 +204,7 @@ export function useMoments() {
     }
 
     if (!user || isDemo) {
-      setMoments(isDemo ? buildDemoMoments() : []);
+      setMoments(isDemo ? [...buildDemoMoments(), ...(STRESS_FIXTURE ? buildStressMoments() : [])] : []);
       setLoading(false);
       return;
     }
