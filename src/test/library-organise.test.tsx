@@ -251,6 +251,17 @@ describe('StickyNotesView categories', () => {
     expect(stored[0]).toMatchObject({ title: 'Movie night', category: 'reminder' });
   });
 
+  it('category chips reorder through dnd-kit (works on touch), not the HTML5 draggable that iOS ignores', () => {
+    renderView();
+    const chips = screen.getAllByTestId('category-chip');
+    expect(chips.length).toBeGreaterThanOrEqual(2);
+    chips.forEach(chip => {
+      expect(chip).not.toHaveAttribute('draggable');
+      expect(chip).toHaveAttribute('aria-roledescription', 'draggable');
+      expect(chip.className).toContain('select-none');
+    });
+  });
+
   it('exposes a keyboard-focusable drag handle on each note', async () => {
     renderView();
     addNote(/New note in/, 'Alpha');
