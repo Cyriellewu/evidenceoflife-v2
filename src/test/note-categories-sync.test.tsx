@@ -190,4 +190,88 @@ describe('note categories sync', () => {
     const full = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, name: 'n', colorIndex: 0 }));
     expect(addCategory(full, 'extra', 'More')).toBe(full);
   });
+
+  it.each([
+    ['PGRST205', { code: 'PGRST205', message: 'not in schema cache' }],
+    ['42P01', { code: '42P01', message: 'relation does not exist' }],
+  ])('a write hitting a missing table (%s) goes local-only and stops retrying', async (_n, error) => {
+    mockDb({ data: null, error: null }, { error });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = renderHook(() => useNoteCategories());
+    await waitFor(() => expect(db.upsert).toHaveBeenCalledTimes(1)); // first-sync upload fails
+    act(() => { result.current.add('n', 'New'); });
+    act(() => { result.current.rename('n', 'Newer'); });
+    await new Promise(r => setTimeout(r, CATEGORY_SYNC_DEBOUNCE_MS + 150));
+    expect(db.upsert).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+    expect(result.current.categories.map(c => c.name)).toContain('Newer');
+    warn.mockRestore();
+  });
+
+  it('an account switch never writes one user\'s list under another user_id', async () => {
+    mockDb({ data: { categories: [row('a', 'A', 0, 0)] }, error: null });
+    db.from.mockImplementation(() => ({
+      select: () => ({ eq: (_c: string, uid: string) => ({ maybeSingle: async () => (
+        uid === 'user-1' ? { data: { categories: [row('a', 'A', 0, 0)] }, error: null } : { data: { categories: [row('b', 'B', 0, 0)] }, error: null }
+      ) }) }),
+      upsert: db.upsert,
+    }));
+    const { result, rerender } = renderHook(() => useNoteCategories());
+    await waitFor(() => expect(result.current.categories.map(c => c.id)).toEqual(['a']));
+    await act(async () => { await new Promise(r => setTimeout(r, 20)); });
+    db.upsert.mockClear();
+    act(() => { result.current.rename('a', 'A edited, unsent'); });
+    auth.user = { id: 'user-2' };
+    rerender();
+    await waitFor(() => expect(result.current.categories.map(c => c.id)).toEqual(['b']));
+    await new Promise(r => setTimeout(r, CATEGORY_SYNC_DEBOUNCE_MS + 150));
+    for (const [payload] of db.upsert.mock.calls) {
+      const ids = payload.categories.map((c: { id: string }) => c.id);
+      if (payload.user_id === 'user-2') {
+        expect(ids).toEqual(['b']);
+        expect(JSON.stringify(payload)).not.toContain('A edited');
+      } else {
+        expect(ids).not.toContain('b'); // B's list never lands under A either
+      }
+    }
+  });
+
+  it('two devices both dirty: last writer wins, the second device overwrites the first', async () => {
+    // Device 1 already pushed [r]; this device has its own unsynced edit.
+    localStorage.setItem(categoriesKey('user-1'), JSON.stringify([{ id: 'mine', name: 'Mine', colorIndex: 2 }]));
+    localStorage.setItem(categoriesDirtyKey('user-1'), '1');
+    mockDb({ data: { categories: [row('r', 'Other device', 0, 0)] }, error: null });
+    const { result } = renderHook(() => useNoteCategories());
+    await waitFor(() => expect(db.upsert).toHaveBeenCalledTimes(1));
+    expect(db.upsert.mock.calls[0][0].categories).toEqual([row('mine', 'Mine', 2, 0)]);
+    expect(result.current.categories.map(c => c.id)).toEqual(['mine']);
+  });
+
+  it('fromRemoteCategories tolerates malformed jsonb', () => {
+    for (const bad of [null, undefined, 'x', 3, {}, { id: 'a' }]) expect(fromRemoteCategories(bad)).toBeNull();
+    expect(fromRemoteCategories([])).toEqual([]);
+    const out = fromRemoteCategories([
+      null, 5, 'str', { name: 'no id' }, { id: '' },
+      { id: 'dup', name: 'First', color: 1, order: 0 },
+      { id: 'dup', name: 'Second', color: 2, order: 1 },
+      { id: 'neg', name: 'Neg', color: -3, order: 2 },
+      { id: 'nan', name: 'Nan', color: Number.NaN, order: 3 },
+      { id: 'big', name: 'Big', color: 13, order: 4 },
+      { id: 'noorder', name: 'NoOrder', color: 1 },
+      { id: 'badname', name: 42, color: 1, order: 6 },
+      { id: 'blank', name: '   ', color: 1, order: 7 },
+    ]);
+    expect(out?.map(c => c.id)).toEqual(['dup', 'neg', 'nan', 'big', 'noorder', 'badname', 'blank'].sort((a, b) => {
+      const order: Record<string, number> = { dup: 0, neg: 2, nan: 3, big: 4, noorder: 10, badname: 6, blank: 7 };
+      return order[a] - order[b];
+    }));
+    const byId = Object.fromEntries((out ?? []).map(c => [c.id, c]));
+    expect(byId.dup.name).toBe('First');
+    expect(byId.neg.colorIndex).toBe(0);
+    expect(byId.nan.colorIndex).toBe(0);
+    expect(byId.big.colorIndex).toBe(1);
+    expect(byId.badname.name).toBe('badname');
+    expect(byId.blank.name).toBe('blank');
+    for (const c of out ?? []) expect(Number.isInteger(c.colorIndex) && c.colorIndex >= 0 && c.colorIndex < 6).toBe(true);
+  });
 });
