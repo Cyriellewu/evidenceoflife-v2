@@ -128,7 +128,7 @@ describe('Today composer and Recap use the doodles', () => {
   });
 
   it('a tag chip under a moment shows the doodle, not the native emoji', () => {
-    renderToday([moment({ id: 'a', text: 'Leg day', tags: ['🏋️ Gym'] })]);
+    renderToday([moment({ id: 'a', text: 'Leg day', tags: ['🏋️ Gym'], timer_seconds: 1800 })]);
     const chip = screen.getByText('Gym').parentElement as HTMLElement;
     expect(within(chip).getByTestId('doodle-emoji').getAttribute('aria-label')).toBe('Gym');
     expect(chip.textContent).not.toContain('🏋');

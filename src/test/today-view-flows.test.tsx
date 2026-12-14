@@ -193,7 +193,8 @@ describe('TodayView moment editing', () => {
 });
 
 describe('TodayView moment text edited in place', () => {
-  const plain = [moment({ id: 'm1', text: 'Morning coffee' })];
+  // 30 minutes: long enough to be a card (short plain entries fold into the compact line).
+  const plain = [moment({ id: 'm1', text: 'Morning coffee', timer_seconds: 1800 })];
   const noted = [moment({ id: 'm2', text: `Morning coffee${DETAIL_SEPARATOR}Oat milk` })];
 
   it('Add note opens a focused textarea on the card and Enter saves the note via onEditMoment', async () => {
@@ -262,7 +263,7 @@ describe('TodayView moment text edited in place', () => {
   });
 
   it('a moment without a title offers "Add title"', async () => {
-    const { onEditMoment } = renderToday({}, [moment({ id: 'm3', text: '', emoji: '☕' })]);
+    const { onEditMoment } = renderToday({}, [moment({ id: 'm3', text: '', emoji: '☕', timer_seconds: 1800 })]);
     fireEvent.click(screen.getByRole('button', { name: 'Add title' }));
     const input = await screen.findByLabelText('Edit title');
     fireEvent.change(input, { target: { value: 'Coffee run' } });
@@ -351,15 +352,17 @@ describe('TodayView empty recap', () => {
 
 describe('TodayView recap timeline doodles', () => {
   const entries = [
-    moment({ id: 'a', text: 'Breakfast', createdAt: new Date(`${DATE}T09:30:00`).toISOString() }),
-    moment({ id: 'b', text: 'Walk', createdAt: new Date(`${DATE}T12:00:00`).toISOString() }),
-    moment({ id: 'c', text: 'Tea', createdAt: new Date(`${DATE}T13:00:00`).toISOString() }),
+    moment({ id: 'a', timer_seconds: 1500, text: 'Breakfast', createdAt: new Date(`${DATE}T09:30:00`).toISOString() }),
+    moment({ id: 'b', timer_seconds: 1500, text: 'Walk', createdAt: new Date(`${DATE}T12:00:00`).toISOString() }),
+    moment({ id: 'c', timer_seconds: 1500, text: 'Tea', createdAt: new Date(`${DATE}T13:00:00`).toISOString() }),
   ];
 
-  it('runs one wavy line down the stream with a doodle node and time per entry', () => {
+  it('lays entries out as paper cards with a doodle node and their own time, with an hour ruler and no spine', () => {
     renderToday({}, entries);
     const stream = screen.getByTestId('recap-stream');
-    expect(within(stream).getAllByTestId('doodle-wavy-line')).toHaveLength(1);
+    expect(within(stream).queryAllByTestId('doodle-wavy-line')).toHaveLength(0);
+    expect(within(stream).getAllByTestId('recap-ruler').length).toBeGreaterThan(0);
+    expect(within(stream).getAllByTestId('recap-entry')).toHaveLength(3);
     const dots = within(stream).getAllByTestId('recap-stream-dot');
     expect(dots).toHaveLength(3);
     for (const dot of dots) expect(within(dot).getAllByTestId('doodle-node')).toHaveLength(1);
@@ -421,3 +424,76 @@ describe('TodayView consecutive same-name entries', () => {
   });
 });
 
+
+describe('TodayView recap journal page', () => {
+  const at = (hhmm: string) => new Date(`${DATE}T${hhmm}:00`).toISOString();
+  const short = (id: string, text: string, hhmm: string, min: number) => moment({
+    id, text, createdAt: at(hhmm), timer_seconds: min * 60,
+    timer_started_at: at(hhmm), timer_ended_at: new Date(new Date(at(hhmm)).getTime() + min * 60000).toISOString(),
+  });
+  const SYNTHETIC_PHOTOS = ['data:image/png;base64,AAA', 'data:image/png;base64,BBB', 'data:image/png;base64,CCC', 'data:image/png;base64,DDD', 'data:image/png;base64,EEE'];
+
+  it('folds short, plain entries into one compact line between the cards', () => {
+    renderToday({}, [
+      moment({ id: 'big', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 }),
+      short('c1', 'Coffee', '10:10', 5),
+      short('c2', 'Walk', '10:20', 8),
+      moment({ id: 'p', text: 'Pier', photos: ['user/p.jpg'], createdAt: at('10:40') }),
+    ]);
+    expect(screen.getAllByTestId('recap-entry')).toHaveLength(2);
+    const run = screen.getByTestId('recap-compact-run');
+    expect(run).toHaveTextContent('Coffee');
+    expect(run).toHaveTextContent('5m');
+    expect(run).toHaveTextContent('Walk');
+    expect(run).toHaveTextContent('8m');
+  });
+
+  it('tapping a compact entry lifts it into a full card, and +N opens the rest of a long run', () => {
+    renderToday({}, [
+      short('c1', 'One', '10:00', 2), short('c2', 'Two', '10:05', 2), short('c3', 'Three', '10:10', 2), short('c4', 'Four', '10:15', 2), short('c5', 'Five', '10:20', 2),
+    ]);
+    expect(screen.getAllByTestId('recap-compact-chip')).toHaveLength(3);
+    fireEvent.click(screen.getByTestId('recap-compact-more'));
+    expect(screen.getAllByTestId('recap-compact-chip')).toHaveLength(5);
+    fireEvent.click(screen.getAllByTestId('recap-compact-chip')[1]);
+    expect(screen.getAllByTestId('recap-entry')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Edit title: Two' })).toBeInTheDocument();
+  });
+
+  it('a photo moment is a sticker: tape, a level-or-tiny tilt, a cropped print that opens the viewer', async () => {
+    renderToday({}, [moment({ id: 'ph', text: 'Pier', photos: ['user/p.jpg'], createdAt: at('10:00') })]);
+    expect(screen.getByTestId('recap-washi')).toBeInTheDocument();
+    const entry = screen.getByTestId('recap-entry');
+    const tilt = parseFloat(entry.style.getPropertyValue('--tilt'));
+    expect(Math.abs(tilt)).toBeLessThanOrEqual(2.5);
+    const thumb = screen.getByTestId('photo-thumb');
+    expect(thumb.querySelector('img')!.className).toContain('object-cover');
+    expect(thumb.querySelector('img')!.getAttribute('alt')).toBe('Pier 10:00');
+    fireEvent.click(thumb.querySelector('img')!);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it.each([
+    [2, 'pair', 0],
+    [3, 'trio', 0],
+    [5, 'trio', 2],
+  ])('%i photos draw the %s collage with +%i hidden', (count, variant, more) => {
+    renderToday({}, [moment({ id: 'many', text: 'Trip', photos: SYNTHETIC_PHOTOS.slice(0, count), createdAt: at('10:00') })]);
+    expect(screen.getByTestId('recap-collage')).toHaveAttribute('data-variant', variant);
+    expect(screen.getAllByTestId('photo-thumb')).toHaveLength(Math.min(count, 3));
+    if (more > 0) expect(screen.getByTestId('recap-collage-more')).toHaveTextContent(`+${more}`);
+    else expect(screen.queryByTestId('recap-collage-more')).toBeNull();
+  });
+
+  it('puts tape on at most two photo cards, and keeps the DOM in time order', () => {
+    renderToday({}, ['08:00', '09:00', '10:00', '11:00'].map((t, i) => moment({ id: `p${i}`, text: `Shot ${i}`, photos: ['user/x.jpg'], createdAt: at(t) })));
+    expect(screen.getAllByTestId('recap-washi')).toHaveLength(2);
+    const order = screen.getAllByTestId('recap-entry').map(e => e.textContent);
+    expect(order.map(t => /Shot (\d)/.exec(t ?? '')?.[1])).toEqual(['0', '1', '2', '3']);
+  });
+
+  it('shows one round stamp with the moment count', () => {
+    renderToday({}, [moment({ id: 'a', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 })]);
+    expect(screen.getAllByTestId('recap-stamp')).toHaveLength(1);
+  });
+});

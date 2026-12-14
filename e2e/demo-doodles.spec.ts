@@ -10,19 +10,21 @@ test.describe('demo doodles', () => {
     await expect(circle).toBeVisible();
   });
 
-  test('the recap timeline hangs its entries on a wavy doodle line', async ({ page }) => {
+  test('the recap is a journal page: hour ruler, paper cards with their own time, no spine', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
     await switchToRecap(page);
     const stream = page.getByTestId('recap-stream').first();
     await expect(stream).toBeVisible({ timeout: 20_000 });
-    await expect(stream.getByTestId('doodle-wavy-line')).toHaveCount(1);
+    await expect(stream.getByTestId('doodle-wavy-line')).toHaveCount(0);
+    await expect(stream.getByTestId('recap-ruler').first()).toBeVisible();
     const dots = stream.getByTestId('recap-stream-dot');
     expect(await dots.count()).toBeGreaterThan(0);
     await expect(stream.getByTestId('doodle-node').first()).toBeVisible();
-    const box = await stream.getByTestId('doodle-wavy-line').boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThan(100);
+    // Photo cards carry washi tape (at most two) and never overflow the page.
+    expect(await stream.getByTestId('recap-washi').count()).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
   test('the distribution chart is hand-drawn and sits above the recap stream', async ({ page }) => {

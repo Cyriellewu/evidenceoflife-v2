@@ -140,7 +140,7 @@ describe('Recap composer', () => {
   });
 
   it('a moment added after load gets the doodle entrance; existing rows stay still', async () => {
-    const a = moment({ id: 'a', text: 'First' });
+    const a = moment({ id: 'a', text: 'First', timer_seconds: 1800 });
     const { rerender } = render(todayTree([a]));
     const dots = await screen.findAllByTestId('recap-stream-dot');
     expect(dots).toHaveLength(1);
