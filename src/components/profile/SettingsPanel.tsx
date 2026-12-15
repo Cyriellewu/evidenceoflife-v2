@@ -163,7 +163,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   ];
 
   return (
-    <div className="flex-1 w-full overflow-y-auto bg-[hsl(var(--surface-soft))] pb-28">
+    <div className="flex-1 w-full overflow-y-auto pb-28">
       <PageHeader
         className="mx-auto max-w-[920px]"
         leading={
