@@ -14,12 +14,41 @@ const TILE = 'relative min-w-0 rounded-[3px] bg-white/90 p-1 pb-2.5 shadow-[0_1p
 const PRINT = 'relative h-full w-full overflow-hidden rounded-[1px] bg-muted/30';
 const IMG = 'block h-full w-full cursor-pointer object-cover';
 
+export interface KeepsakePostmarkInfo {
+  /** The place the keepsake was kept at; left out when the moment has none. */
+  place?: string;
+  /** Short date, already formatted for the reader ("Apr 8"). */
+  date: string;
+}
+
 interface CollageProps {
   photos: string[];
   /** Photo alt text: the entry title and its time. */
   alt: string;
   onOpen?: (index: number) => void;
   className?: string;
+  /**
+   * 'photo' (default): polaroid prints. 'sticker': one cut-out keepsake, drawn
+   * without a frame, with a drop shadow, as a die-cut sticker on the page.
+   */
+  kind?: 'photo' | 'sticker';
+  /** Sticker only: the postmark (place and date) stamped on the corner. */
+  postmark?: KeepsakePostmarkInfo;
+}
+
+/** A round postmark: one hand-drawn ring around the place and the date. Decorative (the info is in the image alt). */
+export function KeepsakePostmark({ place, date }: KeepsakePostmarkInfo) {
+  return (
+    <span
+      aria-hidden
+      data-testid="keepsake-postmark"
+      className="pointer-events-none absolute bottom-0 right-1.5 z-10 flex h-[72px] w-[72px] -rotate-[8deg] flex-col items-center justify-center px-3 text-center motion-reduce:rotate-0"
+    >
+      <DoodleCircle animate={false} strokeWidth={1.6} variant={2} className="text-primary/70" color="hsl(var(--primary) / 0.7)" />
+      {place && <span className="line-clamp-2 w-full break-words text-caption2 font-medium leading-[1.1] text-foreground/85">{place}</span>}
+      <span className={cn('text-caption2 leading-none text-muted-foreground', place && 'mt-0.5')}>{date}</span>
+    </span>
+  );
 }
 
 /**
@@ -27,9 +56,27 @@ interface CollageProps {
  * past its card: 1 = a single 4:5 print, 2 = side by side (second one dropped a
  * little), 3+ = one large with two small and a "+N" circle for the rest.
  */
-export function RecapPhotoCollage({ photos, alt, onOpen, className }: CollageProps) {
+export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'photo', postmark }: CollageProps) {
   const variant = collageVariant(photos.length);
   if (variant === 'none') return null;
+  if (kind === 'sticker') {
+    return (
+      <div data-testid="recap-collage" data-variant="single" data-kind="sticker" className={cn('w-full', className)}>
+        <div className="relative mx-auto w-full max-w-[160px] pb-12">
+          <div data-testid="photo-thumb" className="relative min-w-0">
+            <StorageImage
+              src={photos[0]}
+              alt={alt}
+              draggable={false}
+              onClick={onOpen ? () => onOpen(0) : undefined}
+              className="block h-auto max-h-[200px] w-full cursor-pointer object-contain drop-shadow-[0_2px_3px_hsl(var(--foreground)/0.35)]"
+            />
+          </div>
+          {postmark && <KeepsakePostmark {...postmark} />}
+        </div>
+      </div>
+    );
+  }
   const { shown, more } = collageShown(photos.length);
   const tile = (i: number, cls: string, overlay?: ReactNode) => (
     <div key={photos[i]} data-testid="photo-thumb" className={cn(TILE, cls)}>

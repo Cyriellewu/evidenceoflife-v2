@@ -261,6 +261,18 @@ const translations: Record<string, Record<Lang, string>> = {
   'recap.detail': { zh: '详情', en: 'detail' },
   'recap.hideDetail': { zh: '收起详情', en: 'Hide detail' },
   'recap.viewDetail': { zh: '查看详情', en: 'View detail' },
+  // Keepsakes: a small thing kept as a cut-out sticker
+  'recap.keep': { zh: '抠图', en: 'Cut out' },
+  'recap.keepHint': { zh: '把照片里的东西抠出来，贴在今天的回顾里', en: 'Cut the object out of the photo and stick it on today' },
+  'recap.keepConfirm': { zh: '首次使用需要下载一个抠图模型（体积较大，仅一次）。继续吗？', en: 'Cut-out downloads a large model, one time. Continue?' },
+  'recap.keepContinue': { zh: '继续', en: 'Continue' },
+  'recap.keepCancel': { zh: '取消', en: 'Cancel' },
+  'recap.keepReading': { zh: '正在读取照片', en: 'Reading photo' },
+  'recap.keepLibrary': { zh: '正在加载抠图工具', en: 'Loading the cut-out tool' },
+  'recap.keepDownload': { zh: '正在下载模型（仅首次）', en: 'Downloading model (first time only)' },
+  'recap.keepCutting': { zh: '正在抠图', en: 'Cutting out' },
+  'recap.keepNoObject': { zh: '没找到清晰的物体，已按普通照片保存。', en: 'No clear object found. Kept as a normal photo.' },
+  'recap.keepAlt': { zh: '收藏', en: 'Keepsake' },
   // Profile custom tags
   'profile.planTags': { zh: '计划标签', en: 'Plan Tags' },
   'profile.recapTags': { zh: '回顾标签', en: 'Recap Tags' },

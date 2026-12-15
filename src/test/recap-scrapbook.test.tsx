@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('@/components/StorageImage', () => ({
-  StorageImage: ({ src, alt, onClick }: { src: string; alt: string; onClick?: () => void }) => (
-    <img src={src} alt={alt} onClick={onClick} />
+  StorageImage: ({ src, alt, onClick, className }: { src: string; alt: string; onClick?: () => void; className?: string }) => (
+    <img src={src} alt={alt} onClick={onClick} className={className} />
   ),
 }));
 
@@ -46,6 +46,44 @@ describe('RecapPhotoCollage', () => {
     expect(screen.getByTestId('recap-collage-more')).toHaveTextContent('+2');
     fireEvent.click(screen.getAllByRole('img')[2]);
     expect(onOpen).toHaveBeenCalledWith(2);
+  });
+});
+
+describe('RecapPhotoCollage kind="sticker" (keepsake)', () => {
+  it('draws one frameless sticker with a shadow, and the same testids', () => {
+    render(<RecapPhotoCollage kind="sticker" photos={['data:image/webp;base64,AAAA']} alt="Keepsake: cup" postmark={{ place: 'Joe Coffee', date: 'Apr 8' }} />);
+    const collage = screen.getByTestId('recap-collage');
+    expect(collage).toHaveAttribute('data-kind', 'sticker');
+    const thumb = screen.getByTestId('photo-thumb');
+    // No polaroid tile: no white paper frame around the print.
+    expect(thumb.className).not.toContain('bg-white');
+    const img = within(thumb).getByRole('img');
+    expect(img.className).toContain('object-contain');
+    expect(img.className).toContain('drop-shadow');
+    expect(img.className).not.toContain('object-cover');
+    expect(collage.innerHTML).toContain('max-w-[160px]');
+  });
+
+  it('stamps one postmark ring with the place and the date, hidden from assistive tech', () => {
+    render(<RecapPhotoCollage kind="sticker" photos={['x.webp']} alt="Keepsake" postmark={{ place: 'Joe Coffee', date: 'Apr 8' }} />);
+    const mark = screen.getByTestId('keepsake-postmark');
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(mark).toHaveTextContent('Joe Coffee');
+    expect(mark).toHaveTextContent('Apr 8');
+    expect(mark.className).toContain('motion-reduce:rotate-0');
+    expect(mark.querySelectorAll('svg')).toHaveLength(1);
+  });
+
+  it('is date-only without a place', () => {
+    render(<RecapPhotoCollage kind="sticker" photos={['x.webp']} alt="Keepsake" postmark={{ date: 'Apr 8' }} />);
+    expect(screen.getByTestId('keepsake-postmark')).toHaveTextContent(/^Apr 8$/);
+  });
+
+  it('the default kind is the polaroid collage with no postmark', () => {
+    render(<RecapPhotoCollage photos={['user/p.jpg']} alt="Walk" postmark={{ place: 'Joe Coffee', date: 'Apr 8' }} />);
+    expect(screen.getByTestId('recap-collage')).not.toHaveAttribute('data-kind');
+    expect(screen.queryByTestId('keepsake-postmark')).toBeNull();
+    expect(screen.getByTestId('photo-thumb').className).toContain('bg-white');
   });
 });
 

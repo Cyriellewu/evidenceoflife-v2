@@ -1,0 +1,65 @@
+import { test, expect, type Page } from '@playwright/test';
+import { switchToRecap } from './support/phone';
+
+// Keep (keepsakes) on the backend-free /demo-app. The real model is never
+// downloaded in CI: a dev-only window hook stands in for segmentation (same
+// mock as e2e/lab-sticker.spec.ts) and Hugging Face is blocked outright.
+test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+
+async function installMock(page: Page) {
+  await page.route('**/huggingface.co/**', (r) => r.abort());
+  await page.addInitScript(() => {
+    window.localStorage.setItem('eol-keepsake-model-ok', '1');
+    window.__EOL_STICKER_SEGMENT__ = async ({ imageUrl }) => {
+      const img = new Image();
+      img.src = imageUrl;
+      await img.decode();
+      const { width, height } = img;
+      const alpha = new Uint8ClampedArray(width * height);
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++)
+          if (((x - width * 0.5) / (width * 0.3)) ** 2 + ((y - height * 0.5) / (height * 0.34)) ** 2 <= 1) alpha[y * width + x] = 255;
+      return { width, height, alpha };
+    };
+  });
+}
+
+async function syntheticPng(page: Page): Promise<Buffer> {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 240;
+    c.height = 180;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#8a7f6a';
+    ctx.fillRect(0, 0, 240, 180);
+    ctx.fillStyle = '#e8e2d0';
+    ctx.fillRect(70, 40, 100, 100);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  return Buffer.from(b64, 'base64');
+}
+
+test('the demo shows one keepsake sticker with a postmark in the Recap', async ({ page }) => {
+  await installMock(page);
+  await page.goto('/demo-app');
+  await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  await switchToRecap(page);
+  const sticker = page.locator('[data-kind="sticker"]');
+  await expect(sticker).toHaveCount(1);
+  await expect(sticker.getByTestId('keepsake-postmark')).toContainText('Joe Coffee');
+});
+
+test('Cut out on the attached photo turns it into a keepsake on today', async ({ page }) => {
+  await installMock(page);
+  await page.goto('/demo-app');
+  await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  await switchToRecap(page);
+  await expect(page.getByTestId('keepsake-cut')).toHaveCount(0);
+  const png = await syntheticPng(page);
+  await page.getByTestId('composer-photo-input').setInputFiles({ name: 'cup.png', mimeType: 'image/png', buffer: png });
+  await page.getByTestId('keepsake-cut').click();
+  await expect(page.locator('img[src^="data:image/webp"]').first()).toBeVisible({ timeout: 20_000 });
+  await page.getByPlaceholder('What happened?').fill('Cup from the corner cafe');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('[data-kind="sticker"]')).toHaveCount(2, { timeout: 10_000 });
+});

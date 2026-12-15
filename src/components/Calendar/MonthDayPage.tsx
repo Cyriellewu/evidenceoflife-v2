@@ -2,7 +2,7 @@ import { forwardRef, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
-import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from '@/components/views/today/RecapScrapbook';
+import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type KeepsakePostmarkInfo, type MiniEntry } from '@/components/views/today/RecapScrapbook';
 import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from '@/components/views/today/recapLayout';
 import { cn } from '@/lib/utils';
 import { pickRecapSticker } from '@/lib/recapSticker';
@@ -23,6 +23,8 @@ export interface DayPageItem {
   durationMin?: number;
   /** A kept (special) moment always earns a card. */
   pinned?: boolean;
+  /** A cut-out keepsake: its photo is drawn as a sticker with this postmark. */
+  keepsake?: KeepsakePostmarkInfo;
 }
 
 interface MonthDayPageProps {
@@ -52,7 +54,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
   ref,
 ) {
   const zh = lang === 'zh';
-  const [lightbox, setLightbox] = useState<{ photos: string[]; index: number } | null>(null);
+  const [lightbox, setLightbox] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker' } | null>(null);
   const dateKey = format(date, 'yyyy-MM-dd');
 
   const blocks = useMemo(() => {
@@ -161,8 +163,12 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
                         <RecapPhotoCollage
                           className={photos.length === 1 ? cn('w-[38%] max-w-[200px] flex-shrink-0', cardIndex % 2 === 1 ? 'order-last' : 'order-first') : 'order-first'}
                           photos={photos}
-                          alt={`${item.label} ${item.timeLabel ?? ''}`.trim()}
-                          onOpen={(i) => setLightbox({ photos, index: i })}
+                          alt={item.keepsake
+                            ? `${zh ? '收藏' : 'Keepsake'}: ${[item.label, item.keepsake.place, item.keepsake.date].filter(Boolean).join(', ')}`
+                            : `${item.label} ${item.timeLabel ?? ''}`.trim()}
+                          onOpen={(i) => setLightbox({ photos, index: i, kind: item.keepsake ? 'sticker' : 'photo' })}
+                          kind={item.keepsake ? 'sticker' : 'photo'}
+                          postmark={item.keepsake}
                         />
                       )}
                     </div>
@@ -178,6 +184,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
         <PhotoLightbox
           photos={lightbox.photos}
           index={lightbox.index}
+          kind={lightbox.kind}
           onIndexChange={(index) => setLightbox({ ...lightbox, index })}
           onClose={() => setLightbox(null)}
           closeLabel={zh ? '关闭' : 'Close'}

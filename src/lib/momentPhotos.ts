@@ -93,7 +93,12 @@ const SHRINK_MAX_EDGE = 1600;
 const MAX_STORED_PHOTO_BYTES = 8 * 1024 * 1024;
 const SHRINK_MIN_BYTES = 450 * 1024;
 
-/** Downscale large raster photos to a JPEG; null when not worth it or unsupported. */
+/**
+ * Downscale large raster photos; null when not worth it or unsupported. JPEG
+ * and HEIC inputs become a JPEG. PNG and WebP inputs may carry transparency
+ * (keepsake cut-outs), so they stay WebP and are never flattened to JPEG.
+ * The returned blob's `type` is the real encoded type.
+ */
 export async function shrinkPhoto(blob: Blob, contentType: string): Promise<Blob | null> {
   if (!/^image\/(jpeg|jpg|png|webp|heic|heif)$/i.test(contentType) || blob.size < SHRINK_MIN_BYTES) return null;
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null;
@@ -107,8 +112,14 @@ export async function shrinkPhoto(blob: Blob, contentType: string): Promise<Blob
     if (!ctx) return null;
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close?.();
-    const out = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-    return out && out.size < blob.size ? out : null;
+    const keepsAlpha = /^image\/(png|webp)$/i.test(contentType);
+    const wanted = keepsAlpha ? 'image/webp' : 'image/jpeg';
+    const out = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, wanted, 0.82));
+    // A browser without WebP encoding (older Safari) hands back a PNG: for an
+    // alpha-capable input keep the original rather than store a bigger or
+    // mislabelled file; never fall back to JPEG for these.
+    if (!out || (keepsAlpha && out.type !== wanted)) return null;
+    return out.size < blob.size ? out : null;
   } catch {
     return null; // e.g. HEIC the browser can't decode: upload the original
   }
@@ -123,12 +134,12 @@ export async function uploadMomentPhotoObject(
 ): Promise<string | null> {
   const supabase = await getSupabase();
   // Phone photos are 2–6 MB; the app never shows them larger than a card, so
-  // store a 1600 px JPEG (~200–400 KB). Every later view downloads this copy.
+  // store a 1600 px JPEG, or WebP when the photo may be transparent (~200–400 KB). Every later view downloads this copy.
   const shrunk = await shrinkPhoto(blob, contentType);
   if (shrunk) {
     blob = shrunk;
-    contentType = 'image/jpeg';
-    ext = 'jpg';
+    contentType = shrunk.type || 'image/jpeg';
+    ext = contentType === 'image/webp' ? 'webp' : 'jpg';
   }
   // If the browser couldn't downscale it (e.g. a format it can't decode), don't
   // store a huge original that every later view would download in full.

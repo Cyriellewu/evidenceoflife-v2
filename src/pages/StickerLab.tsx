@@ -2,31 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ClipboardPaste, Download, ImagePlus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { buildSticker, stickerMargin, DEFAULT_STICKER_OPTIONS, type PixelBuffer } from '@/lib/sticker/composite';
-import {
-  alphaIfAlreadyCutOut,
-  labelComponents,
-  maskFromAlpha,
-  selectComponents,
-  significantComponents,
-  type Components,
-} from '@/lib/sticker/mask';
-import { segmentImage, type SegmentProgress } from '@/lib/sticker/segment';
-import { cropToContent, drawPixels, loadPhoto, pixelsToPngBlob, resolveInkColor, type LoadedPhoto } from '@/lib/sticker/image';
+import { stickerMargin, DEFAULT_STICKER_OPTIONS } from '@/lib/sticker/composite';
+import type { SegmentProgress } from '@/lib/sticker/segment';
+import { cropToContent, drawPixels, pixelsToPngBlob, type LoadedPhoto } from '@/lib/sticker/image';
+import { analyzePhoto, composeSticker, largestOf, type Cutout } from '@/lib/sticker/keepsake';
 
 // Local-only prototype: photo -> cut-out -> hand-drawn die-cut sticker.
 // Everything stays in memory in this tab; nothing is uploaded or stored.
 
 type Stage = 'idle' | 'working' | 'ready' | 'error';
 type Backdrop = 'checker' | 'paper';
-
-interface Cutout {
-  photo: PixelBuffer;
-  alpha: Uint8ClampedArray;
-  components: Components;
-  /** Component ids the user can toggle. */
-  choices: number[];
-}
 
 function progressLabel(p: SegmentProgress | null): string {
   if (!p) return 'Reading photo';
@@ -35,29 +20,6 @@ function progressLabel(p: SegmentProgress | null): string {
     return p.percent === null ? 'Downloading model (first time only)' : `Downloading model, ${p.percent}% (first time only)`;
   }
   return 'Cutting out';
-}
-
-function composeSticker(cutout: Cutout, selected: ReadonlySet<number>, seed: number, border: boolean): PixelBuffer {
-  const { photo, alpha, components } = cutout;
-  const data = new Uint8ClampedArray(photo.data);
-  for (let i = 0; i < photo.width * photo.height; i++) {
-    const label = components.labels[i];
-    // Selected objects keep the model's alpha; others are hidden here and shown as a ghost by the page.
-    data[i * 4 + 3] = selected.has(label) ? alpha[i] : 0;
-  }
-  const cut = { width: photo.width, height: photo.height, data };
-  return border ? buildSticker(cut, { seed, ink: resolveInkColor() }) : padPixels(cut, stickerMargin(DEFAULT_STICKER_OPTIONS));
-}
-
-/** Plain cut-out: the object on a transparent canvas, same layout as the sticker. */
-function padPixels(src: PixelBuffer, pad: number): PixelBuffer {
-  const width = src.width + pad * 2;
-  const height = src.height + pad * 2;
-  const data = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0; y < src.height; y++) {
-    data.set(src.data.subarray(y * src.width * 4, (y + 1) * src.width * 4), ((y + pad) * width + pad) * 4);
-  }
-  return { width, height, data };
 }
 
 export default function StickerLab() {
@@ -116,31 +78,24 @@ export default function StickerLab() {
     setProgress(null);
     setFileName((file instanceof File ? file.name : name).replace(/\.[^.]+$/, '') || 'sticker');
     try {
-      const photo = await loadPhoto(file);
-      if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
-      photoRef.current = photo;
-      // Already cut out (a subject copied from Photos, a transparent PNG): keep its own edges, skip the model.
-      const own = alphaIfAlreadyCutOut(photo.pixels.data);
-      const result = own
-        ? { width: photo.pixels.width, height: photo.pixels.height, alpha: own }
-        : await segmentImage({
-          imageUrl: photo.url,
-          onProgress: (p) => {
-            if (id === runId.current) setProgress(p);
-          },
-        });
+      const analyzed = await analyzePhoto(file, {
+        onProgress: (p) => {
+          if (id === runId.current) setProgress(p);
+        },
+        onLoaded: (photo) => {
+          if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
+          photoRef.current = photo;
+        },
+      });
       if (id !== runId.current) return;
-      if (result.width !== photo.pixels.width || result.height !== photo.pixels.height) {
-        throw new Error('The model returned a different image size');
-      }
-      const components = labelComponents(maskFromAlpha(rgbaFromAlpha(result.alpha), result.width, result.height));
-      const choices = significantComponents(components);
-      if (choices.length === 0) {
+      if (analyzed.status === 'no-object') {
         setStage('error');
         setError('No clear object found in this photo. Try a closer shot with the object in the middle.');
         return;
       }
-      setCutout({ photo: photo.pixels, alpha: result.alpha, components, choices });
+      const { cutout: found } = analyzed;
+      const { components, choices } = found;
+      setCutout(found);
       setSelected(new Set(choices.length > 1 ? [largestOf(components, choices)] : choices));
       setSeed(1);
       setStage('ready');
@@ -332,12 +287,3 @@ export default function StickerLab() {
   );
 }
 
-function rgbaFromAlpha(alpha: Uint8ClampedArray): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(alpha.length * 4);
-  for (let i = 0; i < alpha.length; i++) out[i * 4 + 3] = alpha[i];
-  return out;
-}
-
-function largestOf(c: Components, ids: number[]): number {
-  return ids.reduce((best, id) => (c.areas[id] > c.areas[best] ? id : best), ids[0]);
-}

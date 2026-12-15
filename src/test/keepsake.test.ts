@@ -1,0 +1,78 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const segmentImage = vi.fn();
+vi.mock('@/lib/sticker/segment', () => ({ segmentImage: (...a: unknown[]) => segmentImage(...a) }));
+const pixelsToWebpBlob = vi.fn();
+const revoke = vi.fn();
+vi.mock('@/lib/sticker/image', () => ({
+  loadPhoto: async () => ({ pixels: { width: 4, height: 4, data: new Uint8ClampedArray(64).fill(200) }, url: 'blob:photo' }),
+  cropToContent: (b: unknown) => b,
+  pixelsToWebpBlob: (...a: unknown[]) => pixelsToWebpBlob(...a),
+  resolveInkColor: () => [10, 10, 10],
+}));
+
+import { KEEPSAKE_MAX_BYTES, KEEPSAKE_MAX_EDGE, makeKeepsake } from '@/lib/sticker/keepsake';
+import { keepsakeMomentId } from '@/lib/keepsakeCapture';
+
+const photo = () => new Blob(['original-photo'], { type: 'image/png' });
+
+beforeEach(() => {
+  segmentImage.mockReset();
+  pixelsToWebpBlob.mockReset();
+  pixelsToWebpBlob.mockResolvedValue(new Blob(['webp'], { type: 'image/webp' }));
+  revoke.mockReset();
+  URL.revokeObjectURL = revoke;
+});
+afterEach(() => vi.clearAllMocks());
+
+describe('makeKeepsake', () => {
+  it('cuts the main object out and returns a small WebP', async () => {
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+    const onProgress = vi.fn();
+    const out = await makeKeepsake(photo(), { onProgress });
+    expect(out).not.toBeNull();
+    expect(out!.type).toBe('image/webp');
+    // The size budget is handed to the encoder (768 px edge, under 300 KB).
+    expect(pixelsToWebpBlob).toHaveBeenCalledTimes(1);
+    const [buf, edge, bytes] = pixelsToWebpBlob.mock.calls[0] as [{ width: number; height: number }, number, number];
+    expect(edge).toBe(KEEPSAKE_MAX_EDGE);
+    expect(bytes).toBe(KEEPSAKE_MAX_BYTES);
+    // The die-cut edge adds a margin around the 4x4 photo.
+    expect(buf.width).toBeGreaterThan(4);
+    expect(segmentImage.mock.calls[0][0]).toMatchObject({ imageUrl: 'blob:photo' });
+    expect(revoke).toHaveBeenCalledWith('blob:photo');
+  });
+
+  it('returns null when the model fails, so the caller can save the photo as it is', async () => {
+    segmentImage.mockRejectedValue(new Error('Could not load or run the cut-out model.'));
+    expect(await makeKeepsake(photo())).toBeNull();
+    expect(pixelsToWebpBlob).not.toHaveBeenCalled();
+    expect(revoke).toHaveBeenCalledWith('blob:photo');
+  });
+
+  it('returns null when no clear object is found', async () => {
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16) });
+    expect(await makeKeepsake(photo())).toBeNull();
+    expect(pixelsToWebpBlob).not.toHaveBeenCalled();
+  });
+
+  it('returns null when cancelled', async () => {
+    const ctrl = new AbortController();
+    segmentImage.mockImplementation(async () => {
+      ctrl.abort();
+      return { width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) };
+    });
+    expect(await makeKeepsake(photo(), { signal: ctrl.signal })).toBeNull();
+    expect(pixelsToWebpBlob).not.toHaveBeenCalled();
+  });
+});
+
+describe('keepsakeMomentId', () => {
+  it('is the same for the same photo and person, different otherwise', async () => {
+    const a = await keepsakeMomentId('user-1', photo());
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(await keepsakeMomentId('user-1', photo())).toBe(a);
+    expect(await keepsakeMomentId('user-2', photo())).not.toBe(a);
+    expect(await keepsakeMomentId('user-1', new Blob(['another photo'], { type: 'image/png' }))).not.toBe(a);
+  });
+});

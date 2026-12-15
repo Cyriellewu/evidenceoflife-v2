@@ -16,6 +16,7 @@ export function PhotoLightbox({
   onClose,
   closeLabel = 'Close',
   className,
+  kind = 'photo',
 }: {
   photos: string[];
   index?: number;
@@ -24,6 +25,8 @@ export function PhotoLightbox({
   closeLabel?: string;
   /** Override the stacking class (default z-[260]). */
   className?: string;
+  /** 'sticker': a cut-out keepsake, shown on a paper-toned backdrop so its edge reads. */
+  kind?: 'photo' | 'sticker';
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -49,7 +52,12 @@ export function PhotoLightbox({
       role="dialog"
       aria-modal="true"
       data-testid="photo-lightbox"
-      className={cn('fixed inset-0 z-[260] flex flex-col items-center justify-center gap-3 bg-background/95 p-4 backdrop-blur-sm animate-fade-in', className)}
+      data-kind={kind === 'sticker' ? 'sticker' : undefined}
+      className={cn(
+        'fixed inset-0 z-[260] flex flex-col items-center justify-center gap-3 p-4 backdrop-blur-sm animate-fade-in',
+        kind === 'sticker' ? 'bg-[hsl(var(--surface-cream-shell))] dark:bg-[hsl(var(--surface-cream-shell-dark))]' : 'bg-background/95',
+        className,
+      )}
       onClick={onBackdrop}
     >
       <button

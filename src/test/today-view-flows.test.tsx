@@ -23,6 +23,17 @@ vi.mock('@/lib/geoClient', () => ({
   reversePlace: vi.fn(async () => ({ name: 'Joe Coffee', lat: 40.8, lng: -73.96, category: 'coffee' })),
 }));
 
+// The cut-out model and canvas work: faked at the edge. The real keepsake pipeline
+// (analyse, compose the die-cut edge, pick the object) runs on top of them.
+const segmentImage = vi.fn();
+vi.mock('@/lib/sticker/segment', () => ({ segmentImage: (...a: unknown[]) => segmentImage(...a) }));
+vi.mock('@/lib/sticker/image', () => ({
+  loadPhoto: async () => ({ pixels: { width: 4, height: 4, data: new Uint8ClampedArray(64).fill(200) }, url: 'blob:photo' }),
+  cropToContent: (b: unknown) => b,
+  pixelsToWebpBlob: async () => new Blob(['webp-bytes'], { type: 'image/webp' }),
+  resolveInkColor: () => [10, 10, 10],
+}));
+
 // The day-route card draws a Leaflet map, which needs real layout; not testable in jsdom.
 vi.mock('@/components/views/DayRouteSheet', () => ({ DayRouteCard: () => null }));
 
@@ -512,5 +523,124 @@ describe('TodayView recap journal page', () => {
   it('shows one round stamp with the moment count', () => {
     renderToday({}, [moment({ id: 'a', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 })]);
     expect(screen.getAllByTestId('recap-stamp')).toHaveLength(1);
+  });
+});
+
+describe('TodayView Cut out (keepsake) on the draft photo', () => {
+  const at = (hhmm: string) => new Date(`${DATE}T${hhmm}:00`).toISOString();
+  const pngFile = () => new File(['png-bytes'], 'cup.png', { type: 'image/png' });
+  const objectFound = () => segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+  const pick = (file: File) => fireEvent.change(screen.getByTestId('composer-photo-input'), { target: { files: [file] } });
+  const attach = async () => {
+    pick(pngFile());
+    await waitFor(() => expect(document.querySelector('img[src^="data:image/png"]')).not.toBeNull());
+  };
+
+  beforeEach(() => {
+    segmentImage.mockReset();
+    URL.revokeObjectURL = vi.fn();
+    localStorage.removeItem('eol-keepsake-model-ok');
+  });
+
+  it('the resting composer row has no cut-out button; it appears once one photo is attached', async () => {
+    renderToday();
+    expect(screen.queryByRole('button', { name: /Cut out/ })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'x' } });
+    expect(screen.queryByRole('button', { name: /Cut out/ })).toBeNull();
+    await attach();
+    expect(screen.getByTestId('keepsake-cut')).toHaveTextContent('Cut out');
+    expect(screen.getByTestId('composer-trailing')).not.toContainElement(screen.getByTestId('keepsake-cut'));
+  });
+
+  it('is not offered with two photos', async () => {
+    renderToday();
+    await attach();
+    pick(pngFile());
+    await waitFor(() => expect(document.querySelectorAll('img[src^="data:image/png"]').length).toBeGreaterThan(1));
+    expect(screen.queryByTestId('keepsake-cut')).toBeNull();
+  });
+
+  it('asks before the one-time model download, then replaces the photo and saves a keepsake moment with a stable id', async () => {
+    objectFound();
+    const { onAddMoment } = renderToday();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    const confirm = await screen.findByTestId('keepsake-confirm');
+    expect(confirm).toHaveTextContent(/large model, one time/);
+    expect(segmentImage).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(document.querySelector('img[src^="data:image/webp"]')).not.toBeNull());
+    expect(document.querySelector('img[src^="data:image/png"]')).toBeNull();
+    expect(localStorage.getItem('eol-keepsake-model-ok')).toBe('1');
+    expect(screen.queryByTestId('keepsake-cut')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { id?: string; tags?: string[]; photos: string[] };
+    expect(payload.tags).toContain('keepsake');
+    expect(payload.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(payload.photos).toHaveLength(1);
+    expect(payload.photos[0]).toMatch(/^data:image\/webp/);
+    expect(segmentImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask again once agreed, and the same photo gets the same id', async () => {
+    localStorage.setItem('eol-keepsake-model-ok', '1');
+    objectFound();
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const { onAddMoment, unmount } = renderToday();
+      await attach();
+      fireEvent.click(screen.getByTestId('keepsake-cut'));
+      expect(screen.queryByTestId('keepsake-confirm')).toBeNull();
+      await waitFor(() => expect(document.querySelector('img[src^="data:image/webp"]')).not.toBeNull());
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+      ids.push(((onAddMoment.mock.calls[0] as unknown[])[0] as { id: string }).id);
+      unmount();
+    }
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it('keeps the original photo (no keepsake tag) and says so when nothing can be cut out', async () => {
+    localStorage.setItem('eol-keepsake-model-ok', '1');
+    segmentImage.mockRejectedValue(new Error('model failed'));
+    const { onAddMoment } = renderToday();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    expect(await screen.findByTestId('keepsake-fallback')).toHaveTextContent(/normal photo/);
+    expect(document.querySelector('img[src^="data:image/png"]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { id?: string; tags?: string[]; photos: string[] };
+    expect(payload.id).toBeUndefined();
+    expect(payload.tags ?? []).not.toContain('keepsake');
+    expect(payload.photos).toHaveLength(1);
+    expect(payload.photos[0]).toMatch(/^data:image\/png/);
+  });
+
+  it('a photo sent without tapping Cut out stays a normal print and never runs the model', async () => {
+    const { onAddMoment } = renderToday();
+    await attach();
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { id?: string; tags?: string[] };
+    expect(payload.id).toBeUndefined();
+    expect(payload.tags ?? []).not.toContain('keepsake');
+    expect(segmentImage).not.toHaveBeenCalled();
+  });
+
+  it('draws a keepsake moment as a sticker with a postmark (place and date) in the Recap', () => {
+    renderToday({}, [moment({
+      id: 'k1', text: 'Kept the cup', photos: ['data:image/webp;base64,AAAA'], tags: ['keepsake'], createdAt: at('10:00'),
+      location: { name: 'Joe Coffee', lat: 40.8, lng: -73.96, category: 'coffee' },
+    })]);
+    expect(screen.getByTestId('recap-collage')).toHaveAttribute('data-kind', 'sticker');
+    const mark = screen.getByTestId('keepsake-postmark');
+    expect(mark).toHaveTextContent('Joe Coffee');
+    expect(mark).toHaveTextContent('Jun 10');
+    expect(screen.getByAltText(/Keepsake: Kept the cup, Joe Coffee, Jun 10/)).toBeInTheDocument();
+    // The plumbing tag is never shown as a label.
+    expect(screen.queryByText('keepsake')).toBeNull();
   });
 });
