@@ -141,7 +141,7 @@ describe('MobileNavChrome menu button', () => {
 });
 
 describe('MobileNavChrome drawer redesign', () => {
-  it('has a hand-inked rule under the logo row and marks the selected row with a hand-drawn underline', async () => {
+  it('has a hand-inked rule under the logo row and marks the selected row with a soft fill, no underline', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const divider = screen.getByTestId('drawer-header-divider');
@@ -152,7 +152,9 @@ describe('MobileNavChrome drawer redesign', () => {
     expect(day).toHaveAttribute('aria-current', 'true');
     expect(day.className).toContain('rounded-full');
     expect(day.className).not.toContain('bg-foreground/[0.09]');
-    expect(day.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
+    expect(day.querySelector('[data-testid="doodle-underline"]')).toBeNull();
+    expect(day.className).toContain('bg-primary/10');
+    expect(day.querySelector('[data-testid="nav-label"]')!.className).toContain('font-semibold');
     expect(day.className).not.toContain('glass-thin');
   });
 

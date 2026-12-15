@@ -230,7 +230,7 @@ export function MobileNavChrome({
         className={cn(
           'flex w-full items-center gap-3.5 rounded-full px-4 text-left transition-colors active:bg-foreground/[0.12]',
           opts.child ? 'min-h-11' : opts.secondary ? 'min-h-[52px]' : 'min-h-14',
-          'hover:bg-foreground/[0.04]',
+          opts.active ? 'bg-primary/10' : 'hover:bg-foreground/[0.04]',
           opts.tint,
         )}
       >

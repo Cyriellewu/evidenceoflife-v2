@@ -44,17 +44,20 @@ describe('expanded desktop sidebar', () => {
     expect(screen.getByTestId('sidenav-wordmark').className).toContain('font-brand');
   });
 
-  it('marks only the active tab with a hand-drawn underline, no filled pill', () => {
+  it('marks only the active tab with a soft fill and semibold label, never an underline', () => {
     renderExpanded();
     const today = screen.getAllByTestId('nav-label')[0].closest('button')!;
     expect(today.getAttribute('aria-current')).toBe('page');
-    expect(today.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
-    expect(today.className).not.toContain('bg-primary');
-    const marked = document.querySelectorAll('nav [data-testid="doodle-underline"]');
-    expect(marked).toHaveLength(1);
+    expect(today.className).toContain('bg-primary/10');
+    expect(screen.getAllByTestId('nav-label')[0].className).toContain('font-semibold');
+    expect(document.querySelectorAll('nav [data-testid="doodle-underline"]')).toHaveLength(0);
     for (const l of screen.getAllByTestId('nav-label')) {
       const b = l.closest('button')!;
-      if (b !== today) expect(b.getAttribute('aria-current')).not.toBe('page');
+      if (b !== today) {
+        expect(b.getAttribute('aria-current')).not.toBe('page');
+        expect(b.className).not.toContain('bg-primary/10');
+        expect(l.className).not.toContain('font-semibold');
+      }
     }
   });
 

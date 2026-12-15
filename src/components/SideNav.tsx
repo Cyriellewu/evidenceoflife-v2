@@ -222,9 +222,11 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                 expanded && !isPanel && 'cursor-grab active:cursor-grabbing',
                 NAV_TINT[id],
                 draggedTab === id && 'opacity-60',
-                // Expanded: no filled pill. The hand-drawn underline under the label is the active marker.
+                // Expanded: the active row gets a soft tinted fill (no underline).
                 expanded
-                  ? 'text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]'
+                  ? (activeTab === id
+                    ? 'bg-primary/10 text-foreground'
+                    : 'text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]')
                   : activeTab === id
                     ? 'bg-primary/12 text-primary'
                     : 'text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]',
@@ -272,9 +274,11 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                           "group/lib flex w-full items-center rounded-[10px] text-left transition-colors",
                           NAV_TINT[id],
                           isPanel ? 'h-10 gap-2.5 px-2.5' : (big ? 'h-12 gap-2.5 px-3' : 'h-10 gap-2.5 px-3'),
-                          isPanel
-                            ? "text-foreground/80 hover:bg-foreground/[0.04]"
-                            : "text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]"
+                          isOpen
+                            ? 'bg-primary/10 text-foreground'
+                            : isPanel
+                              ? "text-foreground/80 hover:bg-foreground/[0.04]"
+                              : "text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]"
                         )}
                       >
                         <Icon size={big ? 24 : 20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
