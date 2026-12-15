@@ -67,6 +67,37 @@ How to use this in the product:
 - The surround structures (4 and 7) suit exported posters and list pages.
 - Pick one structure per surface; do not mix several on one screen.
 
+## Material and layering tips (owner reference)
+
+- **Same hue, light to dark**: a pale base, a deeper note in the same family, plus one small neighbouring accent (e.g. pale blue, deep blue, a little mint).
+- **Colours from the photo**: pick 2–3 main colours from the day's photo before choosing any material.
+- **Layering ladder**: base paper is the largest, notes are smaller, figure stickers are the smallest. Never invert the order.
+- **Calm a busy page** with grey or black text.
+- **Shaped frames**: ovals, bursts and speech bubbles instead of plain boxes, used sparingly.
+- **Write while placing**: size each sticker to the amount of text so nothing gets crowded out.
+- **Centre focus**: one large photo or illustration in the centre, surrounded by text and small stickers.
+
+## Style directions the owner collected
+
+| Direction | Recipe | Fits |
+|---|---|---|
+| Vintage brown | kraft torn edges, dark red and forest green accents, typewriter tape, old-newspaper borders | travel, reading notes |
+| Sweet-cool contrast | black with pink, or white with blue; the main colour fills large areas, the accent goes on frames and highlights | moods, fandom |
+| Monochrome | black, white and grey plus a metallic accent, aligned to the millimetre, wide date boxes | planning pages |
+| Japanese salt / forest | chalky fonts and naturally worn edges | holiday titles, notes to self |
+
+Default when unsure: one main colour plus script titles is enough.
+
+Fonts the owner bookmarked: 随峰体 Plus, 小赖字体, 日系豆豆体, 851 力弱体, and English script fonts. Their "free for commercial use" claims are **unverified**. Check each font's own licence file before bundling it. The app currently ships LXGW WenKai (OFL) and Caveat (OFL).
+
+## Layout rule by photo orientation (from a gouache-poster prompt)
+
+- Landscape photo: the photo on top and the graphic below, split 50:50.
+- Portrait photo: an asymmetric split, with the photo on the left at 40% and the graphic on the right at 60%.
+- Never crop or enlarge the subject to fill a zone. Only extend the background.
+
+Use this for the postcard and poster templates and for desktop Recap cards.
+
 ## Photo-to-poster templates (planned)
 
 All templates are drawn client-side on canvas from data the page already has: the photo, the keepsake cut-out, the title, the place and the date. They use no model and no new Supabase query. Text comes only from real moment data, in the UI language, and is never invented.
@@ -78,6 +109,8 @@ All templates are drawn client-side on canvas from data the page already has: th
 | Abstract memory panel | Photo above a flat ivory panel; 3–6 soft colour masses, a horizon line and figure dots taken from the photo's layout; one serif title | later (the abstraction will be rough without a model) |
 | Geometric window poster | Strict 50/50; the subject crosses one pale geometric band | later |
 | Small-subject cover | Strict 50/50; a tiny hand-painted subject (10–20% of the lower half) on rough paper | later |
+| Doodle companions | Cut-out photo subject on cream; a few naive black-line stick figures interact with it (climb, carry, peek); one short handwritten caption | later. Draw the figures from our own small SVG pose library; the caption comes from the moment text, since a witty line needs a model |
+| Gouache print | Orientation rule above; the subject repainted as flat matte gouache planes (4–12 colours from the photo) at 50–55%, a tiny typewriter title plus the year | later. A posterised cut-out plus a dry-brush texture gets close |
 
 Cut-out rule (owner request): if the cut-out covers almost the whole frame, or only scattered fragments (typical of landscapes), keep the original photo and do not make it a sticker.
 
