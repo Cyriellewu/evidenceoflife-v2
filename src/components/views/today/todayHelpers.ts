@@ -354,11 +354,30 @@ export function replayStoryMatchesLang(story: string, lang: 'zh' | 'en'): boolea
   return lang === 'zh' ? cjk / (cjk + latin) >= 0.5 : latin / (cjk + latin) >= 0.7;
 }
 
+/** Whether a moment title can sit inside a story written in `lang` without mixing scripts. */
+export function replayTitleFitsLang(title: string, lang: 'zh' | 'en'): boolean {
+  return lang === 'zh' ? !/[A-Za-z]/.test(title) : !/[\u3400-\u9fff]/.test(title);
+}
+
+/** Small stable hash, so the same day always picks the same wording. */
+function replaySeed(seed: string): number {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+/**
+ * The on-device story: at most two short sentences in ONE language. A title
+ * written in the other script is never put inside the sentence; it is counted
+ * ("another 2 moments") instead. `seed` (the date key) picks the wording, so a
+ * re-render does not reshuffle it.
+ */
 export function buildLocalLifeReplay(
   events: { time: string; title: string; duration?: string }[],
   lang: string,
   // Set when the person picked a language with the replay's translate toggle.
-  forceLang?: 'zh' | 'en'
+  forceLang?: 'zh' | 'en',
+  seed = ''
 ): string | null {
   if (events.length < 3) return null;
 
@@ -370,41 +389,42 @@ export function buildLocalLifeReplay(
     .filter(event => event.title.length > 0);
 
   if (cleaned.length < 3) return null;
-  lang = forceLang ?? pickReplayLang(cleaned.map(event => event.title), lang);
+  const storyLang = forceLang ?? pickReplayLang(cleaned.map(event => event.title), lang);
 
-  const first = cleaned[0];
-  const middle = cleaned[Math.floor(cleaned.length / 2)];
-  const last = cleaned[cleaned.length - 1];
-  const totalMoments = cleaned.length;
+  const total = cleaned.length;
   const totalMinutes = cleaned.reduce((sum, event) => {
     const match = event.duration?.match(/(\d+)m/i);
     return sum + (match ? Number(match[1]) : 0);
   }, 0);
-  const timeHint = totalMinutes > 0 ? formatReplayDuration(totalMinutes, lang) : null;
+  const timeHint = totalMinutes > 0 ? formatReplayDuration(totalMinutes, storyLang) : null;
 
-  const middleFragments = cleaned
-    .slice(1, -1)
-    .map(event => event.title)
-    .filter((title, index, arr) => arr.indexOf(title) === index)
-    .slice(0, 2);
+  // Only short titles in the story's own language are named (a long one would swamp the note): the first and, if different, the last.
+  const usable = cleaned.map(event => event.title).filter(title => title.length <= 30 && replayTitleFitsLang(title, storyLang));
+  const first = usable[0];
+  const last = usable.length > 1 && usable[usable.length - 1] !== first ? usable[usable.length - 1] : undefined;
+  const named = first ? (last ? 2 : 1) : 0;
+  const rest = total - named;
+  const pick = replaySeed(seed) % 3;
 
-  if (lang === 'zh') {
-    const fragments = [
-      `${first.time}从「${first.title}」开始`,
-      middleFragments.length > 0 ? `中间经过「${middleFragments.join('」和「')}」` : `中间还记录了「${middle.title}」`,
-      `最后落在「${last.title}」`,
-    ];
-    if (timeHint) fragments.push(`总共活跃了大约 ${timeHint}`);
-    return `今天一共串起了 ${totalMoments} 个片段，${fragments.join('，')}。`;
+  if (storyLang === 'zh') {
+    const opening = !first ? '' : [
+      `今天从「${first}」开始${last ? `，以「${last}」收尾` : ''}`,
+      `一天先从「${first}」说起${last ? `，最后是「${last}」` : ''}`,
+      `「${first}」是今天的第一件事${last ? `，「${last}」是最后一件` : ''}`,
+    ][pick];
+    const count = first ? `另外还有${rest}个瞬间` : `今天记下了${total}个瞬间`;
+    const second = `${count}${timeHint ? `，约${timeHint}` : ''}`;
+    return opening ? `${opening}。${second}。` : `${second}。`;
   }
 
-  const fragments = [
-    `You started with ${first.title} at ${first.time}`,
-    middleFragments.length > 0 ? `moved through ${middleFragments.join(' and ')}` : `moved through ${middle.title}`,
-    `and wrapped with ${last.title}`,
-  ];
-  if (timeHint) fragments.push(`for about ${timeHint} of active time`);
-  return `${fragments.join(', ')} across ${totalMoments} moments today.`;
+  const opening = !first ? '' : [
+    `It began with \u201c${first}\u201d${last ? ` and closed on \u201c${last}\u201d` : ''}`,
+    `The day opened with \u201c${first}\u201d${last ? ` and wound down with \u201c${last}\u201d` : ''}`,
+    `\u201c${first}\u201d came first${last ? `, \u201c${last}\u201d last` : ''}`,
+  ][pick];
+  const count = first ? `Plus ${rest} other moment${rest === 1 ? '' : 's'}` : `${total} moments today`;
+  const second = `${count}${timeHint ? `, about ${timeHint}` : ''}`;
+  return opening ? `${opening}. ${second}.` : `${second}.`;
 }
 
 // Quiet sign-off under the day's recap. Past dates read as "that day".

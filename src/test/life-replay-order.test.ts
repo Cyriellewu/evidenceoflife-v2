@@ -20,20 +20,18 @@ describe('Look back summary reads chronologically', () => {
     expect(sortReplayEvents(tied).map(e => e.title)).toEqual(['a', 'b', 'c']);
   });
 
-  it('English: starts at the earliest entry and ends on the latest', () => {
+  it('English: names the earliest entry first and the latest last', () => {
     const story = buildLocalLifeReplay(newestFirst, 'en')!;
-    expect(story).toContain('You started with Dine at 09:30');
-    expect(story).toContain('moved through Park walk');
-    expect(story).toContain('wrapped with Cozy');
-    expect(story.indexOf('Dine')).toBeLessThan(story.indexOf('Park walk'));
-    expect(story.indexOf('Park walk')).toBeLessThan(story.indexOf('Cozy'));
+    expect(story).toContain('\u201cDine\u201d');
+    expect(story).toContain('\u201cCozy\u201d');
+    expect(story.indexOf('Dine')).toBeLessThan(story.indexOf('Cozy'));
   });
 
-  it('Chinese: starts at 09:30 and ends on the latest', () => {
+  it('Chinese: names the earliest entry first and the latest last', () => {
     const story = buildLocalLifeReplay(zhNewestFirst, 'zh')!;
-    expect(story).toContain('09:30从「早餐」开始');
-    expect(story).toContain('中间经过「好可爱宝宝」');
-    expect(story).toContain('最后落在「安静的咖啡馆」');
+    expect(story).toContain('「早餐」');
+    expect(story).toContain('「安静的咖啡馆」');
+    expect(story.indexOf('「早餐」')).toBeLessThan(story.indexOf('「安静的咖啡馆」'));
   });
 
   it('gives the same story whatever order the events arrive in', () => {
