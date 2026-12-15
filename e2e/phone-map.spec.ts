@@ -7,13 +7,15 @@ import { openStress, shot } from './support/stress';
 // South Lake Tahoe-like pair of places), a place with a very long name, and a
 // city whose country is long ("United Arab Emirates").
 
+// City cards are labelled "Name — N places"; the travel stamp strip under the
+// globe has its own "Name, Mon YYYY" buttons, so selectors match the em dash.
 test.describe('Map list @phone', () => {
   test.beforeEach(async ({ page }, info) => {
     await openStress(page);
     await goViaDrawer(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
-    await expect(page.locator('[aria-label^="Dubai"]')).toBeVisible();
-    await page.locator('[aria-label^="Dubai"]').scrollIntoViewIfNeeded();
+    await expect(page.locator('[aria-label^="Dubai —"]')).toBeVisible();
+    await page.locator('[aria-label^="Dubai —"]').scrollIntoViewIfNeeded();
     await shot(page, info, 'map');
   });
 
@@ -44,7 +46,7 @@ test.describe('Map list @phone', () => {
   });
 
   test('opened city: every place card meta line is a single line', async ({ page }, info) => {
-    await page.locator('[aria-label^="Reno"]').first().click();
+    await page.locator('[aria-label^="Reno —"]').first().click();
     const cards = page.locator('[role="button"][aria-label$="visit"], [role="button"][aria-label$="visits"]');
     await expect(cards.first()).toBeVisible();
     const n = await cards.count();
