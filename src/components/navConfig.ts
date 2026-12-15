@@ -1,4 +1,4 @@
-import { DoodleCalendar, DoodleLibrary, DoodleMap, DoodlePin, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
+import { DoodleBowl, DoodleCalendar, DoodleLibrary, DoodleMap, DoodlePin, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
 import type { TabType } from '@/types';
 
 // Icon tint per section (nav-tint-* classes in index.css set --nav-tint).
@@ -8,15 +8,17 @@ export const NAV_TINT: Record<string, string> = {
   map: 'nav-tint-dusty',
   notes: 'nav-tint-lavender',
   dues: 'nav-tint-cream',
+  food: 'nav-tint-peach',
 };
 
-export type SheetKey = 'notes' | 'dues' | 'habits';
+<<X>>>>>>>>> 3215a1f (feat: add 'What to eat' spinning dish wheel)
 
 // Maps a sheet-opener tab id to the Index activeSheet keys it covers. Notes is a
 // single sheet; Deadlines + Habits share the Upcoming sheet.
 export const SHEET_KEYS_BY_TAB: Partial<Record<TabType, SheetKey[]>> = {
   notes: ['notes'],
   dues: ['dues', 'habits'],
+  food: ['food'],
 };
 
 // Primary navigation tabs (full-page views)
@@ -35,6 +37,7 @@ export const sheetGroups: { labelKey: string; items: SheetItem[] }[] = [
     items: [
       { id: 'notes', icon: DoodleLibrary, shortLabel: 'Notes', hint: 'Lists & things to remember' },
       { id: 'dues', icon: DoodlePin, shortLabel: 'Upcoming', hint: 'Deadlines & habits' },
+      { id: 'food', icon: DoodleBowl, shortLabel: 'What to eat', hint: 'Spin for a meal' },
     ],
   },
 ];
