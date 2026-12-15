@@ -168,7 +168,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // Pending "focus this place on the map" request, carried into MapView when we jump there.
   const [mapFocus, setMapFocus] = useState<{ name: string; lat: number; lng: number; token: number } | null>(null);
   // Only one side sheet can be open at a time.
-<<X>>>>>>>>> 3215a1f (feat: add 'What to eat' spinning dish wheel)
+  const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | 'food' | null>(null);
   // Phone Today: the Tasks | Timeline | Recap switcher rests as a pill left of the composer (collapsed); tapping it expands the full control under the composer.
   // html[data-today-switcher] reserves its height for the fixed docks (index.css).
   const showTodaySwitcher = isMobile && activeTab === 'today' && !activeSheet && (publicDemo || !landingDemoMode);
@@ -623,7 +623,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       <div className="flex min-w-0 flex-1 h-full min-h-0">
         <AppSectionErrorBoundary label="SideNav">
           <SideNav
-<<X>>>>>>>>> 3215a1f (feat: add 'What to eat' spinning dish wheel)
+            activeTab={activeSheet ? (activeSheet === 'food' ? 'food' : activeSheet === 'notes' ? 'notes' : 'dues') : activeTab}
             activeSheet={activeSheet}
             onTabChange={(tab) => {
               if (tab === 'notes') { setActiveSheet('notes'); return; }
@@ -641,7 +641,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             <MobileNavChrome
               open={mobileNavOpen}
               onOpenChange={setMobileNavOpen}
-<<X>>>>>>>>> 3215a1f (feat: add 'What to eat' spinning dish wheel)
+              activeTab={activeSheet ? (activeSheet === 'food' ? 'food' : activeSheet === 'notes' ? 'notes' : 'dues') : activeTab}
               activeSheet={activeSheet}
               onTabChange={(tab) => {
                 if (tab === 'notes') { setActiveSheet('notes'); return; }
@@ -653,7 +653,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               }}
               hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile')}
               centerSlot={
-<<X>>>>>>>>> 3215a1f (feat: add 'What to eat' spinning dish wheel)
+                activeSheet && activeSheet !== 'food'
+                  ? (activeSheet === 'notes'
+                    ? <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">{lang === 'zh' ? '笔记' : 'Notes'}</span>
+                    : upcomingSwitcher)
                   : undefined
               }
             />

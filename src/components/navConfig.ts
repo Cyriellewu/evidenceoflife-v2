@@ -11,7 +11,7 @@ export const NAV_TINT: Record<string, string> = {
   food: 'nav-tint-peach',
 };
 
-<<X>>>>>>>>> 3215a1f (feat: add 'What to eat' spinning dish wheel)
+export type SheetKey = 'notes' | 'dues' | 'habits' | 'food';
 
 // Maps a sheet-opener tab id to the Index activeSheet keys it covers. Notes is a
 // single sheet; Deadlines + Habits share the Upcoming sheet.

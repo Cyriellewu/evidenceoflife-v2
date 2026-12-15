@@ -50,5 +50,5 @@ export interface DayRecord {
   hasSpecial: boolean;
 }
 
-<<X>>>>>>>>> 3215a1f (feat: add 'What to eat' spinning dish wheel)
+export type TabType = 'today' | 'calendar' | 'map' | 'dues' | 'habits' | 'profile' | 'notes' | 'food';
 export type TodayMode = 'plan' | 'recap';
