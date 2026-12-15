@@ -34,7 +34,6 @@ import { DuesView } from '@/components/views/DuesView';
 import { HabitsView } from '@/components/views/HabitsView';
 import { ProfileView } from '@/components/views/ProfileView';
 import { StickyNotesView } from '@/components/views/StickyNotesView';
-import { LinksView } from '@/components/views/LinksView';
 import { VoiceInputSheet } from '@/components/VoiceInputSheet';
 import { useMoments } from '@/hooks/useMoments';
 import { useTodos, type Todo } from '@/hooks/useTodos';
@@ -168,7 +167,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // Pending "focus this place on the map" request, carried into MapView when we jump there.
   const [mapFocus, setMapFocus] = useState<{ name: string; lat: number; lng: number; token: number } | null>(null);
   // Only one side sheet can be open at a time.
-  const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | 'links' | null>(null);
+  const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | null>(null);
   // Phone Today: the Tasks | Timeline | Recap switcher rests as a pill left of the composer (collapsed); tapping it expands the full control under the composer.
   // html[data-today-switcher] reserves its height for the fixed docks (index.css).
   const showTodaySwitcher = isMobile && activeTab === 'today' && !activeSheet && (publicDemo || !landingDemoMode);
@@ -198,16 +197,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const mainScrollRef = useRef<HTMLElement>(null);
   useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo, onEdgeBack: () => setMobileNavOpen(true) });
   const openDues = useCallback(() => setActiveSheet('dues'), []);
-  const librarySwitcher = (
-    <SheetSwitcher<'notes' | 'links'>
-      options={[
-        { key: 'notes', label: lang === 'zh' ? '笔记' : 'Notes' },
-        { key: 'links', label: lang === 'zh' ? '链接' : 'Links' },
-      ]}
-      value={activeSheet === 'links' ? 'links' : 'notes'}
-      onChange={setActiveSheet}
-    />
-  );
   const upcomingSwitcher = (
     <SheetSwitcher<'dues' | 'habits'>
       options={[
@@ -633,14 +622,13 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       <div className="flex min-w-0 flex-1 h-full min-h-0">
         <AppSectionErrorBoundary label="SideNav">
           <SideNav
-            activeTab={activeSheet ? (activeSheet === 'notes' || activeSheet === 'links' ? 'notes' : 'dues') : activeTab}
+            activeTab={activeSheet ? (activeSheet === 'notes' ? 'notes' : 'dues') : activeTab}
             activeSheet={activeSheet}
             onTabChange={(tab) => {
               if (tab === 'notes') { setActiveSheet('notes'); return; }
               if (tab === 'dues') { setActiveSheet('dues'); return; }
               if (tab === 'habits') { setActiveSheet('habits'); return; }
-              if (tab === 'linkup') { setActiveSheet('links'); return; }
-              setActiveSheet(null);
+                            setActiveSheet(null);
               goToTab(tab);
             }}
           />
@@ -651,20 +639,21 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             <MobileNavChrome
               open={mobileNavOpen}
               onOpenChange={setMobileNavOpen}
-              activeTab={activeSheet ? (activeSheet === 'notes' || activeSheet === 'links' ? 'notes' : 'dues') : activeTab}
+              activeTab={activeSheet ? (activeSheet === 'notes' ? 'notes' : 'dues') : activeTab}
               activeSheet={activeSheet}
               onTabChange={(tab) => {
                 if (tab === 'notes') { setActiveSheet('notes'); return; }
                 if (tab === 'dues') { setActiveSheet('dues'); return; }
                 if (tab === 'habits') { setActiveSheet('habits'); return; }
-                if (tab === 'linkup') { setActiveSheet('links'); return; }
-                setActiveSheet(null);
+                                setActiveSheet(null);
                 goToTab(tab);
               }}
               hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile')}
               centerSlot={
                 activeSheet
-                  ? (activeSheet === 'notes' || activeSheet === 'links' ? librarySwitcher : upcomingSwitcher)
+                  ? (activeSheet === 'notes'
+                    ? <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">{lang === 'zh' ? '笔记' : 'Notes'}</span>
+                    : upcomingSwitcher)
                   : undefined
               }
             />
@@ -779,15 +768,13 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           </AppSectionErrorBoundary>
           )}
 
-          {/* Library (Notes · Links) and Upcoming (Deadlines · Habits) are pages
+          {/* Notes and Upcoming (Deadlines · Habits) are pages
               like Today / Calendar / Map — same place, same transition on phone
               and desktop — not panels sliding in from the side. */}
           <PageTitleInTopBarContext.Provider value={isMobile}>
-          {(activeSheet === 'notes' || activeSheet === 'links') && (
+          {activeSheet === 'notes' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
-              {activeSheet === 'links'
-                ? <LinksView titleSlot={librarySwitcher} />
-                : <StickyNotesView titleSlot={librarySwitcher} />}
+              <StickyNotesView />
             </div>
           )}
           {(activeSheet === 'dues' || activeSheet === 'habits') && (

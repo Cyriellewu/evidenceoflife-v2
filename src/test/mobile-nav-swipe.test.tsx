@@ -74,15 +74,15 @@ describe('MobileNavChrome swipe-to-close', () => {
 });
 
 describe('MobileNavChrome drawer hierarchy', () => {
-  it('sets Library and Upcoming a step smaller than the main tabs, and their children smaller again (one step below the first WenKai pass, owner: too big)', async () => {
+  it('sets Notes and Upcoming a step smaller than the main tabs, and their children smaller again (one step below the first WenKai pass, owner: too big)', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const label = (name: RegExp) => screen.getAllByText(name)[0];
     expect(label(/^Day$/).className).toContain('text-title2');
-    expect(label(/^Library$/).className).toContain('text-title3');
+    expect(label(/^Notes$/).className).toContain('text-title3');
     expect(label(/^Upcoming$/).className).toContain('text-title3');
-    // A Library child such as Notes sits a size below its parent.
-    expect(label(/^Notes$/).className).toContain('text-headline');
+    // An Upcoming child such as Deadlines sits a size below its parent.
+    expect(label(/^Deadlines$/).className).toContain('text-headline');
   });
 });
 
@@ -114,7 +114,7 @@ describe('MobileNavChrome drawer branding and tree', () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const connectors = screen.getAllByTestId('drawer-connector');
-    expect(connectors.length).toBeGreaterThanOrEqual(4);
+    expect(connectors.length).toBeGreaterThanOrEqual(2);
     for (const c of connectors) {
       expect(c.tagName.toLowerCase()).toBe('svg');
       expect(c.getAttribute('stroke')).toBe('currentColor');

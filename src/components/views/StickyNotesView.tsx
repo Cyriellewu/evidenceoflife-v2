@@ -1,6 +1,6 @@
 import { Composer } from '@/components/composer/Composer';
 import { KeyboardEvent, useEffect, useRef, useState, type ReactNode } from 'react';
-import { FolderInput, GripVertical, Link2, Pencil, Plus, X } from 'lucide-react';
+import { FolderInput, GripVertical, Link2, Plus, X } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -614,7 +614,7 @@ function CategoryChip({
       role="group"
       style={transform ? { transform: CSS.Translate.toString(transform), zIndex: 20, position: 'relative' } : undefined}
       className={cn(
-        'group/tab flex min-h-9 select-none items-center gap-1.5 rounded-full border transition-all px-2.5 py-1 [-webkit-touch-callout:none]',
+        'group/tab flex min-h-9 max-w-full shrink-0 select-none items-center gap-1 whitespace-nowrap rounded-full border transition-all px-1.5 py-1 [-webkit-touch-callout:none]',
         // touch-none: otherwise the browser claims the finger as a pan and cancels the
         // long-press drag. The chip row sits in the fixed header, so nothing scrolls under it.
         canEdit && 'cursor-grab touch-none active:cursor-grabbing',
@@ -628,14 +628,14 @@ function CategoryChip({
       {canEdit ? (
         <button
           onClick={onCycleColor}
-          className={cn('flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full hover:bg-current/10 transition-colors', SHELL_FOCUS_RING, pal.text)}
+          className={cn('flex h-6 w-5 flex-shrink-0 items-center justify-center rounded-full hover:bg-current/10 transition-colors', SHELL_FOCUS_RING, pal.text)}
           title={t('library.category.color')}
           aria-label={t('library.category.color')}
         >
           <span className={cn('h-2.5 w-2.5 rounded-full', pal.tone, pal.dot)} />
         </button>
       ) : (
-        <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center" aria-hidden="true">
+        <span className="flex h-6 w-5 flex-shrink-0 items-center justify-center" aria-hidden="true">
           <span className={cn('h-2.5 w-2.5 rounded-full', pal.tone, pal.dot)} />
         </span>
       )}
@@ -656,10 +656,11 @@ function CategoryChip({
         />
       ) : (
         <button
-          onClick={onSelect}
+          onClick={isActive && canEdit ? onStartEdit : onSelect}
           onDoubleClick={canEdit ? onStartEdit : undefined}
           aria-pressed={isActive}
-          className={cn('rounded-sm px-0.5', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING, isActive ? pal.text : '')}
+          className={cn('min-w-0 max-w-[11rem] truncate whitespace-nowrap rounded-sm px-0.5', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING, isActive ? pal.text : '')}
+          title={tab.name}
         >
           {tab.name}
         </button>
@@ -675,21 +676,11 @@ function CategoryChip({
           {count}
         </span>
       )}
+      {/* Delete lives on the selected chip only (tap its name again to rename), so a row of chips stays one line wide. */}
       {canEdit && isActive && !isEditing && (
         <button
-          onClick={e => { e.stopPropagation(); onStartEdit(); }}
-          className={iconButton}
-          title={t('library.category.rename')}
-          aria-label={t('library.category.rename')}
-        >
-          <Pencil size={12} />
-        </button>
-      )}
-      {/* Delete: hover-reveal on pointer devices, always visible on touch */}
-      {canEdit && (
-        <button
           onClick={e => { e.stopPropagation(); onDelete(); }}
-          className={cn(iconButton, 'sm:opacity-0 sm:group-hover/tab:opacity-100 sm:group-focus-within/tab:opacity-100', isActive && 'sm:opacity-100')}
+          className={iconButton}
           title={t('library.category.delete')}
           aria-label={t('library.category.delete')}
         >
@@ -873,7 +864,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
           title={titleSlot ?? t('notes.header')}
           subtitle={lang === 'zh' ? '小清单、图片和需要记住的事。' : 'Small lists, images, and things to remember.'}
           secondaryRow={
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl glass-thin px-2 py-1.5">
+            <div data-testid="category-chip-row" className="flex flex-wrap items-center gap-1 rounded-2xl glass-thin px-1 py-1.5">
               {tabs.map(tab => {
                 const isVirtual = tab.id === UNSORTED_ID;
                 return (
@@ -899,7 +890,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
               {/* Add category */}
               <button
                 onClick={handleAddTab}
-                className={cn('flex min-h-9 items-center gap-1 rounded-full border border-dashed border-border/85 px-2.5 py-1 text-muted-foreground/70 transition-colors hover:text-foreground hover:border-border', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING)}
+                className={cn('flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-dashed border-border/85 px-2 py-1 text-muted-foreground/70 transition-colors hover:text-foreground hover:border-border', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING)}
                 aria-label={t('library.category.new')}
                 title={t('library.category.new')}
               >

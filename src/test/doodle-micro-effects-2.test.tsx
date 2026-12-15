@@ -88,7 +88,7 @@ describe('drawer connectors', () => {
   it('stagger 40ms per row, 300ms each', () => {
     render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} /></LanguageProvider>);
     const connectors = screen.getAllByTestId('drawer-connector');
-    expect(connectors.length).toBeGreaterThanOrEqual(4);
+    expect(connectors.length).toBeGreaterThanOrEqual(2);
     connectors.forEach((c, i) => {
       expect(c).toHaveClass('doodle-connector-draw');
       expect(c.style.getPropertyValue('--connector-i')).toBe(String(i));

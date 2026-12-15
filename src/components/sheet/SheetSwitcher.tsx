@@ -7,7 +7,7 @@ export interface SheetSwitcherOption<K extends string> {
 
 /**
  * Segmented title used when two related sheets share one nav entry
- * (Notes + Links, Deadlines + Habits). Rendered in place of the sheet title.
+ * (Deadlines + Habits). Rendered in place of the sheet title.
  */
 export function SheetSwitcher<K extends string>({
   options,

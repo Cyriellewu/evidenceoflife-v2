@@ -27,7 +27,7 @@ interface SheetComposerProps {
 }
 
 /**
- * iOS-style composer for the side-sheets (Notes / Links / Deadlines / Habits).
+ * iOS-style composer for the side-sheets (Notes / Deadlines / Habits).
  *
  * The visual structure is intentionally simple: one rounded-full input pill
  * on a soft surface, a single accent submit button on the right, and optional

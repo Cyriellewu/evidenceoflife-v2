@@ -50,5 +50,5 @@ export interface DayRecord {
   hasSpecial: boolean;
 }
 
-export type TabType = 'today' | 'calendar' | 'map' | 'dues' | 'habits' | 'profile' | 'notes' | 'linkup';
+export type TabType = 'today' | 'calendar' | 'map' | 'dues' | 'habits' | 'profile' | 'notes';
 export type TodayMode = 'plan' | 'recap';
