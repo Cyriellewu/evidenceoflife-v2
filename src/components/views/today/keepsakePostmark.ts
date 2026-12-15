@@ -20,3 +20,10 @@ export function keepsakePostmarkFor(
     date: formatDate(parseISO(moment.date), lang === 'zh' ? 'M月d日' : 'MMM d'),
   };
 }
+
+/** The place to write under a photo (polaroid caption): the moment's own named place, or undefined. */
+export function placeCaptionFor(location: { name: string } | null | undefined, lang: string): string | undefined {
+  if (!location) return undefined;
+  const place = displayPlaceName(location.name, lang);
+  return place.unnamed ? undefined : place.text;
+}

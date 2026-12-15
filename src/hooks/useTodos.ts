@@ -441,7 +441,14 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     }
 
     if (!user || isDemo) {
-      setTodos(isDemo ? [...buildDemoTodos(targetDate), ...(STRESS_FIXTURE ? buildStressTodos(targetDate) : [])] : []);
+      setTodos(prev => {
+        if (!isDemo) return [];
+        const seeded = [...buildDemoTodos(targetDate), ...(STRESS_FIXTURE ? buildStressTodos(targetDate) : [])];
+        // Demo has no database: tasks added this visit (e.g. a meal from the food wheel) survive a refetch.
+        const seededIds = new Set(seeded.map(t => t.id));
+        const added = prev.filter(t => t.date === targetDate && !seededIds.has(t.id));
+        return [...added, ...seeded];
+      });
       setPastDayOpenTodos([]);
       setStepsByParent(isDemo ? { ...buildDemoSteps(targetDate), ...(STRESS_FIXTURE ? buildStressSteps(targetDate) : {}) } : {});
       setLoading(false);

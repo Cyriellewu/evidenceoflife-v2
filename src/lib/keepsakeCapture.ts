@@ -1,22 +1,48 @@
 import { stableWriteUuid } from '@/lib/writeSafety';
 import type { SegmentProgress } from '@/lib/sticker/segment';
 
-/** Remembers that the person agreed to the one-time cut-out model download. */
-const CONSENT_KEY = 'eol-keepsake-model-ok';
+/** Which one-time notice a cut-out needs: sending the photo to the server, or downloading the model. */
+export type KeepsakeConsentKind = 'server' | 'local';
 
-export function hasKeepsakeConsent(): boolean {
+/** Remembers that the person agreed to the one-time notice, one key per kind. */
+const CONSENT_KEYS: Record<KeepsakeConsentKind, string> = {
+  server: 'eol-keepsake-upload-ok',
+  local: 'eol-keepsake-model-ok',
+};
+
+export function hasKeepsakeConsent(kind: KeepsakeConsentKind = 'local'): boolean {
   try {
-    return localStorage.getItem(CONSENT_KEY) === '1';
+    return localStorage.getItem(CONSENT_KEYS[kind]) === '1';
   } catch {
     return false;
   }
 }
 
-export function rememberKeepsakeConsent() {
+export function rememberKeepsakeConsent(kind: KeepsakeConsentKind = 'local') {
   try {
-    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(CONSENT_KEYS[kind], '1');
   } catch {
     /* private mode: ask again next time */
+  }
+}
+
+/** Opt-in "auto cut-out": a single attached photo is cut out without tapping (server only). Off by default. */
+const AUTO_KEY = 'eol-keepsake-auto';
+
+export function getAutoKeepsake(): boolean {
+  try {
+    return localStorage.getItem(AUTO_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setAutoKeepsake(on: boolean) {
+  try {
+    if (on) localStorage.setItem(AUTO_KEY, '1');
+    else localStorage.removeItem(AUTO_KEY);
+  } catch {
+    /* private mode: the choice lasts until the page closes */
   }
 }
 
@@ -49,6 +75,8 @@ export function keepsakeProgressKey(p: SegmentProgress | null): string {
   if (!p) return 'recap.keepReading';
   if (p.phase === 'loading-library') return 'recap.keepLibrary';
   if (p.phase === 'downloading-model') return 'recap.keepDownload';
+  if (p.phase === 'uploading') return 'recap.keepUploading';
+  if (p.phase === 'waking-server') return 'recap.keepWaking';
   return 'recap.keepCutting';
 }
 
@@ -73,3 +101,13 @@ export function dataUrlToBlob(dataUrl: string): Blob | null {
     return null;
   }
 }
+
+export type KeepsakeNote = 'no-object' | 'failed' | 'server-down' | 'phone';
+
+/** i18n key for the note shown when the photo stays a normal photo. */
+export const KEEPSAKE_NOTE_KEYS: Record<KeepsakeNote, string> = {
+  'no-object': 'recap.keepNoObject',
+  failed: 'recap.keepFailed',
+  'server-down': 'recap.keepServerDown',
+  phone: 'recap.keepPhoneNA',
+};

@@ -19,6 +19,8 @@ function progressLabel(p: SegmentProgress | null): string {
   if (p.phase === 'downloading-model') {
     return p.percent === null ? 'Downloading model (first time only)' : `Downloading model, ${p.percent}% (first time only)`;
   }
+  if (p.phase === 'uploading') return 'Sending photo';
+  if (p.phase === 'waking-server') return 'Waking the cut-out server, this can take up to a minute';
   return 'Cutting out';
 }
 

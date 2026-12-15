@@ -1,0 +1,127 @@
+# Journal style guide (owner's taste, collected)
+
+This file records the owner's visual preferences, the reference material they shared, and the designs they rejected. Read it before any visual work on Recap, notes, the map, stickers, postmarks or the postcard/poster templates. Append to it whenever the owner shares new references or rejects a design. Do not let material they send get lost in chat.
+
+Ready-to-use image prompts (rewritten in our own words) are in [journal-prompts.md](journal-prompts.md).
+
+## What the owner likes
+
+- A quiet, restrained magazine or independent-press feel with lots of white space. Not commercial and not glossy.
+- Real photographs paired with a hand-made touch: naive hand-drawn lines, small doodles, paper texture, torn edges, stamps, washi tape and die-cut stickers.
+- Few colours, all taken from the photo and desaturated. As a rule, 1 colour plus 2 neutrals.
+- "A small subject surrounded by a lot of white space."
+- One language per surface. Never mix zh and en in one sentence or label (e.g. no "地点 · PLACE").
+- Free or near-free over paid APIs. Prefer client-side drawing to generative models.
+
+## What the owner rejected ("太 AI")
+
+- Four-point sparkle or star glyphs (✨). Replaced with a daisy or doodles.
+- Generic card kits, gradients and glossy shadows. The first food-wheel design was rejected for this.
+- Tiny content stranded in an empty page. The first postmark album put one small ring in the top-left corner.
+- Shopping stickers on Deep or Admin work items. Stickers must follow the work type.
+- Mixed-language daily summaries.
+- A Notes icon that looked like a map or a book. Notes is now a spiral notepad.
+- Globe replay that turned into a square map or clipped the sphere.
+
+## Journal layout principles (from the owner's tutorials)
+
+- Set the frame before the content: choose the main colour, then the title, text and decoration zones, then add material.
+- Three-colour rule: at most 3 main colours per page.
+- Keep at least 1/3 of the page empty.
+- Every page has one visual centre: a large photo, a key line or a title.
+- Roughly 70% content, 20% images, 10% decoration.
+- Vary the size of material and layer it front to back. Do not lay everything out flat.
+- Desktop (wide):
+  - two columns, with photos and stickers in the left 1/3 and text in the right 2/3; or
+  - a diagonal, with the main material top-left, small accents bottom-right and text in the middle.
+- Phone (narrow): stack top to bottom, with one visual centre on top, content zones below, and stamps or small stickers as the final accents.
+- The point of a journal is to record life. Decoration always yields to content.
+
+## Collage page structures (owner reference: TatianaWoo, "9 journal collage layouts")
+
+Wireframes, redrawn in our own simple blocks: [collage-layouts.svg](collage-layouts.svg) (grey = text, blue = photo, pink = title/label, yellow = tape/sticker).
+
+The source is a maximalist, densely filled journal. We take the **structures** only and keep our restraint: white space of at least 1/3 and few colours.
+
+| # | Structure | How it works | Fits |
+|---|---|---|---|
+| 1 | Left–right (pattern band + text) | A wide sticker or pattern band covers 1/4–1/3 of the page as a base. Photos and stickers overlap on top of it. The other side holds the title and text, with long text split by tape or rules. | Desktop day page; Recap on wide screens |
+| 2 | Left–right (staggered) | The page is split at the centre line. Images and text alternate side to side, so the eye moves diagonally. A light geometric base sits underneath. | Desktop; a two-photo Recap |
+| 3 | Three bands (horizontal) | Top band: a picture with a title label. Middle: plain, regular text. Bottom band: a picture with weight equal to the top. Same-colour tape on the edges. | Phone Recap (stacks naturally) |
+| 4 | Surround (frame) | Solid or multi-colour blocks around the edges set the page's colour tone. The centre holds images and text densely, with subtitles and stickers layered over the frame. | Postcard and poster templates; month cover |
+| 5 | Three bands (title on top) | A centred title at the very top, then a grid of several photos with tape and stickers at the seams. | Many-photo days; postmark album month header |
+| 6 | Diagonal symmetry (title in middle) | Images and text sit on a diagonal with equal visual weight and a consistent tone. The title is centred in the page. | Desktop week or month spread |
+| 7 | Surround (side strips) | Colour blocks or lines run down both sides; the centre is a column of portraits or items, each with a short note. | People, food or places lists (e.g. a food log) |
+| 8 | Top–bottom | A title band on top, a row of small pictures, a colour band, then two large blocks. It combines elements from the other structures. | Phone; daily summary |
+
+Tips from the same source:
+- Keep a page to few colours, using contrasting or neighbouring hues. Take colours from the theme itself (a trip's tickets, buildings, the photo).
+- If the page is already busy or has a large pattern, use grey or black text to calm it.
+- A neat title also works as a divider and fills awkward gaps.
+- Keep long text on even line spacing; ruled guides help.
+- Maps suit travel pages, either cut neatly or torn to show a rough edge.
+
+How to use this in the product:
+- Phone = top-to-bottom: structures 3, 5 and 8.
+- Desktop = left–right or diagonal: structures 1, 2 and 6.
+- The surround structures (4 and 7) suit exported posters and list pages.
+- Pick one structure per surface; do not mix several on one screen.
+
+## Material and layering tips (owner reference)
+
+- **Same hue, light to dark**: a pale base, a deeper note in the same family, plus one small neighbouring accent (e.g. pale blue, deep blue, a little mint).
+- **Colours from the photo**: pick 2–3 main colours from the day's photo before choosing any material.
+- **Layering ladder**: base paper is the largest, notes are smaller, figure stickers are the smallest. Never invert the order.
+- **Calm a busy page** with grey or black text.
+- **Shaped frames**: ovals, bursts and speech bubbles instead of plain boxes, used sparingly.
+- **Write while placing**: size each sticker to the amount of text so nothing gets crowded out.
+- **Centre focus**: one large photo or illustration in the centre, surrounded by text and small stickers.
+
+## Style directions the owner collected
+
+| Direction | Recipe | Fits |
+|---|---|---|
+| Vintage brown | kraft torn edges, dark red and forest green accents, typewriter tape, old-newspaper borders | travel, reading notes |
+| Sweet-cool contrast | black with pink, or white with blue; the main colour fills large areas, the accent goes on frames and highlights | moods, fandom |
+| Monochrome | black, white and grey plus a metallic accent, aligned to the millimetre, wide date boxes | planning pages |
+| Japanese salt / forest | chalky fonts and naturally worn edges | holiday titles, notes to self |
+
+Default when unsure: one main colour plus script titles is enough.
+
+Fonts the owner bookmarked: 随峰体 Plus, 小赖字体, 日系豆豆体, 851 力弱体, and English script fonts. Their "free for commercial use" claims are **unverified**. Check each font's own licence file before bundling it. The app currently ships LXGW WenKai (OFL) and Caveat (OFL).
+
+## Layout rule by photo orientation (from a gouache-poster prompt)
+
+- Landscape photo: the photo on top and the graphic below, split 50:50.
+- Portrait photo: an asymmetric split, with the photo on the left at 40% and the graphic on the right at 60%.
+- Never crop or enlarge the subject to fill a zone. Only extend the background.
+
+Use this for the postcard and poster templates and for desktop Recap cards.
+
+## Photo-to-poster templates (planned)
+
+All templates are drawn client-side on canvas from data the page already has: the photo, the keepsake cut-out, the title, the place and the date. They use no model and no new Supabase query. Text comes only from real moment data, in the UI language, and is never invented.
+
+| Template | Gist | Status |
+|---|---|---|
+| Postcard | Top ~55% photo, torn fibrous edge, ivory margin with a typewriter label, small riso/silkscreen subject below (posterised cut-out, 2–4 colours), worn blue-black postmark on the seam, place and date footer | in progress |
+| Enamel badge | Cut-out simplified into flat enamel colours with a gold outline and fake bevel, on a dark linen panel taken from the photo, under the original photo | next |
+| Abstract memory panel | Photo above a flat ivory panel; 3–6 soft colour masses, a horizon line and figure dots taken from the photo's layout; one serif title | later (the abstraction will be rough without a model) |
+| Geometric window poster | Strict 50/50; the subject crosses one pale geometric band | later |
+| Small-subject cover | Strict 50/50; a tiny hand-painted subject (10–20% of the lower half) on rough paper | later |
+| Doodle companions | Cut-out photo subject on cream; a few naive black-line stick figures interact with it (climb, carry, peek); one short handwritten caption | later. Draw the figures from our own small SVG pose library; the caption comes from the moment text, since a witty line needs a model |
+| Gouache print | Orientation rule above; the subject repainted as flat matte gouache planes (4–12 colours from the photo) at 50–55%, a tiny typewriter title plus the year | later. A posterised cut-out plus a dry-brush texture gets close |
+
+Cut-out rule (owner request): if the cut-out covers almost the whole frame, or only scattered fragments (typical of landscapes), keep the original photo and do not make it a sticker.
+
+## Sources and licences
+
+We borrow ideas, never text. Write our own prompts, code and copy.
+
+- `iiArius/liminal-editorial-posters`: no licence file, so all rights are reserved by default. Ideas only.
+- `Zeejay0/gathered-scenes-zine-skill`: Personal Non-Commercial License. It forbids bundling it into any app or monetised product. Never copy its files or text into this repo.
+- Xiaohongshu prompt posts (@Vaeen Ai Design postcard, @顾翠西 enamel badge, AM.老师 photo-abstract-editorial, the small-subject cover prompt): no stated licence. Ideas only.
+
+## Reference images
+
+The repo is public. Owner-shared screenshots of other people's work (journals, prompt posts, creators' photos) are **not** committed here. We commit only our own redrawn diagrams and written descriptions. The originals stay in the owner's private storage. A working copy is kept in `docs/design/references-local/`, which is git-excluded through `.git/info/exclude` and must never be pushed. It exists only on the machine that has it.

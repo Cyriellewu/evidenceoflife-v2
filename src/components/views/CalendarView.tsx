@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef, type CSSProperties } from 'react';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
-import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
+import { keepsakePostmarkFor, placeCaptionFor } from '@/components/views/today/keepsakePostmark';
 import { createPortal } from 'react-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -304,6 +304,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           durationMin: Math.floor((m.timer_seconds || 0) / 60) || undefined,
           pinned: !!m.isSpecial,
           keepsake: hasPhotos ? keepsakePostmarkFor(m, lang, formatDate) ?? undefined : undefined,
+          place: hasPhotos ? placeCaptionFor(m.location, lang) : undefined,
         });
       });
       if (existing.length > 0) map.set(dateStr, existing);

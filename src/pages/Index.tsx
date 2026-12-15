@@ -2,8 +2,10 @@ import { PageTitleInTopBarContext } from '@/components/sheet/SheetShell';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { isRouteRecordingEnabled, startRouteRecorder } from '@/lib/routeRecorder';
 import { useState, useCallback, useEffect, useMemo, useRef, Component, type ErrorInfo, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { STICKER_LAB_PATH, tabForSheet, type SheetKey } from '@/components/navConfig';
 import { toast } from 'sonner';
+import { addMealToDay, type MealSlot } from '@/lib/foodWheel';
 import { useDues } from '@/hooks/useDues';
 import { DueNotifications } from '@/components/DueNotifications';
 import { usePlaces } from '@/hooks/usePlaces';
@@ -33,6 +35,7 @@ import { MapView } from '@/components/views/MapView';
 import { DuesView } from '@/components/views/DuesView';
 import { HabitsView } from '@/components/views/HabitsView';
 import { FoodWheelView } from '@/components/views/FoodWheelView';
+import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
 import { ProfileView } from '@/components/views/ProfileView';
 import { StickyNotesView } from '@/components/views/StickyNotesView';
 import { VoiceInputSheet } from '@/components/VoiceInputSheet';
@@ -95,6 +98,7 @@ class AppSectionErrorBoundary extends Component<
 
 const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { t, lang } = useLanguage();
   const isEmbeddedDemo = searchParams.get('embed') === '1';
   const forcedDemoStep = searchParams.get('demoStep');
@@ -168,7 +172,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // Pending "focus this place on the map" request, carried into MapView when we jump there.
   const [mapFocus, setMapFocus] = useState<{ name: string; lat: number; lng: number; token: number } | null>(null);
   // Only one side sheet can be open at a time.
-  const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | 'food' | null>(null);
+  const [activeSheet, setActiveSheet] = useState<SheetKey | null>(null);
   // Phone Today: the Tasks | Timeline | Recap switcher rests as a pill left of the composer (collapsed); tapping it expands the full control under the composer.
   // html[data-today-switcher] reserves its height for the fixed docks (index.css).
   const showTodaySwitcher = isMobile && activeTab === 'today' && !activeSheet && (publicDemo || !landingDemoMode);
@@ -607,6 +611,27 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setActiveTab(tab);
   }, [landingDemoMode]);
 
+  // "What to eat" is about today: opening it brings the day back to the real date (like the Today tab).
+  const openFood = useCallback(() => {
+    if (!landingDemoMode) {
+      const now = new Date();
+      setSelectedDate(prev => (isSameDay(prev, now) ? prev : now));
+      setAutoFollowToday(true);
+    }
+    setActiveSheet('food');
+  }, [landingDemoMode]);
+
+  // The food wheel's "Eat this today": the meal goes in through the same addTodo
+  // every task uses (so demo mode, Today, Recap and Calendar all see it).
+  const eatThisToday = useCallback(
+    (title: string, slot: MealSlot) => addMealToDay({ addTodo, updateTodo }, title, selectedDate, slot),
+    [addTodo, updateTodo, selectedDate],
+  );
+  const viewToday = useCallback(() => {
+    setActiveSheet(null);
+    goToTab('today');
+  }, [goToTab]);
+
   // Jump from a map visit back to the day it happened (Today recap).
   const handleOpenDate = useCallback((dateStr: string) => {
     const parsed = parseISO(dateStr);
@@ -623,12 +648,14 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       <div className="flex min-w-0 flex-1 h-full min-h-0">
         <AppSectionErrorBoundary label="SideNav">
           <SideNav
-            activeTab={activeSheet ? (activeSheet === 'food' ? 'food' : activeSheet === 'notes' ? 'notes' : 'dues') : activeTab}
+            activeTab={activeSheet ? tabForSheet(activeSheet) : activeTab}
             activeSheet={activeSheet}
             onTabChange={(tab) => {
               if (tab === 'notes') { setActiveSheet('notes'); return; }
               if (tab === 'dues') { setActiveSheet('dues'); return; }
-              if (tab === 'food') { setActiveSheet('food'); return; }
+              if (tab === 'food') { openFood(); return; }
+              if (tab === 'postmarks') { setActiveSheet('postmarks'); return; }
+              if (tab === 'sticker') { navigate(STICKER_LAB_PATH); return; }
               if (tab === 'habits') { setActiveSheet('habits'); return; }
               setActiveSheet(null);
               goToTab(tab);
@@ -641,12 +668,14 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             <MobileNavChrome
               open={mobileNavOpen}
               onOpenChange={setMobileNavOpen}
-              activeTab={activeSheet ? (activeSheet === 'food' ? 'food' : activeSheet === 'notes' ? 'notes' : 'dues') : activeTab}
+              activeTab={activeSheet ? tabForSheet(activeSheet) : activeTab}
               activeSheet={activeSheet}
               onTabChange={(tab) => {
                 if (tab === 'notes') { setActiveSheet('notes'); return; }
                 if (tab === 'dues') { setActiveSheet('dues'); return; }
-                if (tab === 'food') { setActiveSheet('food'); return; }
+                if (tab === 'food') { openFood(); return; }
+              if (tab === 'postmarks') { setActiveSheet('postmarks'); return; }
+              if (tab === 'sticker') { navigate(STICKER_LAB_PATH); return; }
                 if (tab === 'habits') { setActiveSheet('habits'); return; }
                 setActiveSheet(null);
                 goToTab(tab);
@@ -654,8 +683,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile')}
               centerSlot={
                 activeSheet && activeSheet !== 'food'
-                  ? (activeSheet === 'notes'
-                    ? <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">{lang === 'zh' ? '笔记' : 'Notes'}</span>
+                  ? (activeSheet === 'notes' || activeSheet === 'postmarks'
+                    ? <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">{activeSheet === 'postmarks' ? t('postmarks.title') : lang === 'zh' ? '笔记' : 'Notes'}</span>
                     : upcomingSwitcher)
                   : undefined
               }
@@ -780,9 +809,17 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               <StickyNotesView />
             </div>
           )}
+          {activeSheet === 'postmarks' && (
+            <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
+              <PostmarkAlbumView
+                moments={moments}
+                onOpenDate={(day) => { setActiveSheet(null); handleOpenDate(day); }}
+              />
+            </div>
+          )}
           {activeSheet === 'food' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh]">
-              <FoodWheelView />
+              <FoodWheelView onEatToday={eatThisToday} onViewToday={viewToday} />
             </div>
           )}
           {(activeSheet === 'dues' || activeSheet === 'habits') && (

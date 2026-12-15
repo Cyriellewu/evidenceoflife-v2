@@ -8,7 +8,7 @@ import { autoClassifyTag } from '@/lib/autoTag';
 import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { classifyMood } from '@/lib/moodClassifier';
-import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Sparkles, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
+import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
 import { InputPlusMenu, detectAutoTags } from '@/components/InputPlusMenu';
 import { useReminders } from '@/hooks/useReminders';
 import { Button } from '@/components/ui/button';
@@ -52,9 +52,11 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
 import { KEEPSAKE_TAG, getMomentDisplayTags, withoutKeepsakeTag } from '@/lib/momentTags';
 import { useKeepsakeCapture, type KeptPhoto } from '@/hooks/useKeepsakeCapture';
-import { dataUrlToBlob } from '@/lib/keepsakeCapture';
-import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
-import { KeepsakeCutButton, KeepsakeStatus } from '@/components/views/today/KeepsakeControls';
+import { registerKeepsakeLander } from '@/lib/keepsakeJobs';
+import { dataUrlToBlob, getAutoKeepsake, rememberKeepsakeConsent, setAutoKeepsake } from '@/lib/keepsakeCapture';
+import { resolveCutoutMode } from '@/lib/sticker/cutoutMode';
+import { keepsakePostmarkFor, placeCaptionFor } from '@/components/views/today/keepsakePostmark';
+import { KeepsakeAutoSwitch, KeepsakeCutButton, KeepsakeStatus } from '@/components/views/today/KeepsakeControls';
 import { cutOutAvailable } from '@/lib/sticker/segment';
 import { useCustomOptions } from '@/hooks/useCustomOptions';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
@@ -399,12 +401,43 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const fileInputRef = useRef<HTMLInputElement>(null);
   // "Cut out" on the draft's one photo turns it into a keepsake sticker (see useKeepsakeCapture).
   const [keptPhoto, setKeptPhoto] = useState<KeptPhoto | null>(null);
+  const serverCutout = resolveCutoutMode() === 'server';
+  const [autoKeep, setAutoKeep] = useState(() => getAutoKeepsake());
+  const autoTriedRef = useRef<string | null>(null);
+  const selectedPhotosRef = useRef<string[]>([]);
+  selectedPhotosRef.current = selectedPhotos;
   const keep = useKeepsakeCapture({
     userId: user?.id ?? 'demo',
-    onReady: (kept) => { setKeptPhoto(kept); setSelectedPhotos([kept.dataUrl]); },
+    onReady: (kept) => {
+      // Only while the draft still holds the photo it was cut from (it may have been sent or swapped meanwhile).
+      if (selectedPhotosRef.current.length !== 1 || selectedPhotosRef.current[0] !== kept.sourceUrl) return;
+      setKeptPhoto(kept);
+      setSelectedPhotos([kept.dataUrl]);
+    },
   });
   /** The keepsake this draft sends: only while it is the one photo in the composer. */
+  const toggleAutoKeep = useCallback((on: boolean) => {
+    setAutoKeep(on);
+    setAutoKeepsake(on);
+    if (on) rememberKeepsakeConsent('server'); // the switch says the photo is sent to the server: that is the consent
+  }, []);
   const draftKeepsake = keptPhoto && selectedPhotos.length === 1 && selectedPhotos[0] === keptPhoto.dataUrl ? keptPhoto : null;
+  // A cut-out that finishes after the draft was sent updates that saved moment in place (existing edit path).
+  const landRefs = useRef({ allMoments, getMomentsForDate, onEditMoment, t });
+  landRefs.current = { allMoments, getMomentsForDate, onEditMoment, t };
+  useEffect(() => registerKeepsakeLander({
+    land: ({ momentId, dateStr }, kept) => {
+      const { allMoments: all, getMomentsForDate: forDate, onEditMoment: edit, t: tr } = landRefs.current;
+      const moment = (all ?? []).find((m) => m.id === momentId) ?? forDate(dateStr).find((m) => m.id === momentId);
+      // Deleted meanwhile, or its photo was changed: leave it alone.
+      if (!moment || !edit || moment.photos.length !== 1) return false;
+      const tags = moment.tags ?? [];
+      edit(momentId, { photos: [kept.dataUrl], tags: tags.includes(KEEPSAKE_TAG) ? tags : [...tags, KEEPSAKE_TAG] });
+      toast.success(tr('recap.keepReady'));
+      return true;
+    },
+    failed: () => { toast(landRefs.current.t('recap.keepLateFailed')); },
+  }), []);
   const recapContentRef = useRef<HTMLDivElement>(null);
   const recapRightColRef = useRef<HTMLDivElement>(null);
   const [recapMenuOpen, setRecapMenuOpen] = useState(false);
@@ -426,6 +459,21 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const autoLocDismissedRef = useRef(false);
   const autoLocBusyRef = useRef(false);
   const [locationAutoFilled, setLocationAutoFilled] = useState(false);
+  // Auto cut-out (opt-in, server only): exactly one attached photo starts a background cut-out, once per photo.
+  useEffect(() => {
+    if (selectedPhotos.length === 0) { autoTriedRef.current = null; return; }
+    if (!autoKeep || !serverCutout || selectedPhotos.length !== 1 || draftKeepsake || keep.busy || keep.pending) return;
+    if (autoTriedRef.current === selectedPhotos[0]) return;
+    const photo = selectedPhotos[0];
+    // A short pause, so picking several photos at once is seen as several and never starts a cut-out.
+    const timer = setTimeout(() => {
+      if (selectedPhotosRef.current.length !== 1 || selectedPhotosRef.current[0] !== photo) return;
+      autoTriedRef.current = photo;
+      const blob = dataUrlToBlob(photo);
+      if (blob) keep.start(blob, photo);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [autoKeep, serverCutout, selectedPhotos, draftKeepsake, keep.busy, keep.pending, keep.start]);
   const composing = Boolean(text.trim() || selectedPhotos.length > 0);
   useEffect(() => {
     if (!composing || !isSelectedToday || selectedLocation || autoLocDismissedRef.current || autoLocBusyRef.current) return;
@@ -697,6 +745,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         location: selectedLocation || undefined,
         tags: finalTags.length > 0 ? finalTags : undefined,
       });
+      keep.settle({ momentId: result ? result.id : undefined, dateStr: format(selectedDate, 'yyyy-MM-dd'), photos: selectedPhotos });
 
       if (result && result.id && inputStartTime && onEditMoment) {
         const dateStr = format(selectedDate, 'yyyy-MM-dd');
@@ -736,7 +785,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     } finally {
       setIsSubmitting(false);
     }
-  }, [isSubmitting, text, selectedEmoji, selectedLocation, selectedPhotos, selectedLinks, selectedTags, onAddMoment, inputStartTime, inputEndTime, selectedDate, onEditMoment, reminderConfig, addReminder, allFinalTags, draftKeepsake]);
+  }, [isSubmitting, text, selectedEmoji, selectedLocation, selectedPhotos, selectedLinks, selectedTags, onAddMoment, inputStartTime, inputEndTime, selectedDate, onEditMoment, reminderConfig, addReminder, allFinalTags, draftKeepsake, keep.settle]);
 
   const addLinkPreview = useCallback(async (rawUrl: string) => {
     const url = normalizeUrl(rawUrl);
@@ -812,6 +861,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                       location: selectedLocation || undefined,
                       tags: finalTags.length > 0 ? finalTags : undefined,
                     });
+                    keep.settle({ momentId: result ? result.id : undefined, dateStr: format(selectedDate, 'yyyy-MM-dd'), photos: selectedPhotos });
                     if (result && result.id && inputStartTime && onEditMoment) {
                       const dateStr = format(selectedDate, 'yyyy-MM-dd');
                       const startISO = new Date(`${dateStr}T${inputStartTime}:00`).toISOString();
@@ -944,6 +994,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   };
 
   const removePhoto = (index: number) => {
+    if (keep.busy) keep.cancel(); // the photo being cut out is going away
     setSelectedPhotos(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -1307,7 +1358,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           dictation
           dictationLang={lang === 'zh' ? 'zh-CN' : 'en-US'}
           onSortDictation={onOpenVoiceSheet}
-          attachments={(selectedTags.length > 0 || autoDetectedTags.length > 0 || selectedPhotos.length > 0 || selectedLinks.length > 0 || isResolvingLink || selectedLocation || keep.pending || keep.busy || keep.fellBack) ? (
+          attachments={(selectedTags.length > 0 || autoDetectedTags.length > 0 || selectedPhotos.length > 0 || selectedLinks.length > 0 || isResolvingLink || selectedLocation || keep.pending || keep.busy || keep.note) ? (
             <div className="space-y-2 [&>*]:!px-0 [&>*]:!pt-0">
         {(selectedTags.length > 0 || autoDetectedTags.length > 0) && (
           <div className="flex gap-1.5  overflow-x-auto">
@@ -1319,23 +1370,28 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             ))}
           </div>
         )}
-          <KeepsakeStatus t={t} pending={!!keep.pending} busy={keep.busy} fellBack={keep.fellBack} onConfirm={keep.confirm} onCancel={keep.cancel} />
+          <KeepsakeStatus t={t} pendingKind={keep.pendingKind} busy={keep.busy} note={keep.note} onConfirm={keep.confirm} onCancel={keep.cancel} />
           {/* Photo previews */}
           {selectedPhotos.length > 0 && (
             <SortablePhotoStrip
               photos={selectedPhotos}
               onReorder={setSelectedPhotos}
               onRemove={removePhoto}
+              size={keep.busy && selectedPhotos.length === 1 ? 'lg' : 'sm'}
+              busyLabel={keep.busy && selectedPhotos.length === 1 ? t('recap.keepWorking') : undefined}
               className="px-2.5 pt-2.5"
             />
           )}
-          {selectedPhotos.length === 1 && !draftKeepsake && !keep.busy && !keep.pending && cutOutAvailable() && (
-            <div className="px-2.5 pt-1">
-              <KeepsakeCutButton
-                label={t('recap.keep')}
-                hint={t('recap.keepHint')}
-                onCut={() => { const blob = dataUrlToBlob(selectedPhotos[0]); if (blob) keep.start(blob); }}
-              />
+          {selectedPhotos.length === 1 && !keep.pending && cutOutAvailable() && (
+            <div className="flex flex-wrap items-center gap-x-3 px-2.5 pt-1">
+              {!draftKeepsake && !keep.busy && (
+                <KeepsakeCutButton
+                  label={t('recap.keep')}
+                  hint={t('recap.keepHint')}
+                  onCut={() => { const blob = dataUrlToBlob(selectedPhotos[0]); if (blob) keep.start(blob, selectedPhotos[0]); }}
+                />
+              )}
+              {serverCutout && <KeepsakeAutoSwitch label={t('recap.keepAuto')} hint={t('recap.keepAutoHint')} checked={autoKeep} onChange={toggleAutoKeep} />}
             </div>
           )}
 
@@ -1682,16 +1738,18 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 const title = item.type === 'todo' ? item.data.title : item.type === 'imported' ? item.data.title : (parseSubtitleDetail(item.data.text).subtitle || '');
                 const tags = item.type === 'todo' ? item.data.tags : item.type === 'imported' ? undefined : withoutKeepsakeTag(item.data.tags);
                 const tag = tags?.[0]?.toLowerCase() || autoClassifyTag(title) || '';
-                const workTypeFallback = item.type === 'todo'
-                  ? WORK_TYPE_META[getWorkType({ entity: 'todo', id: item.data.id, title, tags })]?.color
+                const workType = item.type === 'todo'
+                  ? getWorkType({ entity: 'todo', id: item.data.id, title, tags })
                   : item.type === 'moment'
-                    ? WORK_TYPE_META[getWorkType({ entity: 'moment', id: item.data.id, text: title, tags })]?.color
+                    ? getWorkType({ entity: 'moment', id: item.data.id, text: title, tags })
                     : undefined;
+                const workTypeFallback = workType ? WORK_TYPE_META[workType]?.color : undefined;
                 const fallback = workTypeFallback || (item.type === 'todo' ? 'hsl(var(--primary))' : item.type === 'imported' ? 'hsl(var(--accent))' : '#D5AE4C');
                 const dotColor = getActivityAccentColor({ title, tags, isDarkMode }) || fallback;
                 const sticker = pickRecapSticker({
                   title,
                   tags,
+                  workType,
                   emoji: item.type === 'moment' ? item.data.emoji || undefined : item.type === 'imported' ? '📅' : undefined,
                 });
                 return { ...item, tag, dotColor, sticker, title };
@@ -1904,7 +1962,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             </span>
                             <DoodleDivider className="flex-1 text-border/50" seed={5} />
                             {gi === 0 && realItemCount > 0 && (
-                              <RecapStamp count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
+                              <RecapStamp date={formatDate(selectedDate, lang === 'zh' ? 'M月d日' : 'MMM d')} count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
                             )}
                           </div>
                         )}
@@ -2513,6 +2571,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       onOpen={(i) => setLightboxPhotos({ photos: moment.photos, index: i, kind: keepsakeInfo ? 'sticker' : 'photo' })}
                                       kind={keepsakeInfo ? 'sticker' : 'photo'}
                                       postmark={keepsakeInfo ?? undefined}
+                                      caption={keepsakeInfo ? undefined : placeCaptionFor(moment.location, lang)}
                                     />
                                   )}
                                 </div>

@@ -74,7 +74,7 @@ function buildDemoMoments(): Moment[] {
       id: 'demo-moment-3',
       date: previousDayStr,
       text: 'Finished the rough draft and felt the day click into place.',
-      emoji: '✨',
+      emoji: '📝',
       photos: [],
       tags: ['work'],
       createdAt: new Date(`${previousDayStr}T18:20:00`).toISOString(),

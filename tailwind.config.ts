@@ -32,6 +32,8 @@ export default {
       fontFamily: {
         sans: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
         serif: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
+        // Photo captions only (the polaroid hand): Caveat for Latin, the app's WenKai for Chinese.
+        caption: ['Caveat', '"LXGW WenKai TC"', 'cursive'],
         handwriting: ['"LXGW WenKai TC"', '"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'cursive'],
       },
       colors: {

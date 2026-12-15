@@ -9,7 +9,7 @@ import { DoodleRule } from '@/components/DoodleDivider';
 import { BrandLogo } from '@/components/BrandLogo';
 import { StorageImage } from '@/components/StorageImage';
 import { NavLabel } from '@/components/NavLabel';
-import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
+import { SHEET_KEYS_BY_TAB, sheetGroups, sheetItemText, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 import { AXIS_LOCK_PX, lockAxis, openProgress, shouldClose } from '@/lib/navSwipe';
 import { swipeHaptic } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
@@ -338,7 +338,9 @@ export function MobileNavChrome({
               </div>
               <div className="mt-3 space-y-1">
                 <DoodleRule variant={2} className="mb-2 text-foreground/25" />
-                {sheetGroups.flatMap((group) => group.items).map(({ id, icon, shortLabel, hint }) => {
+                {sheetGroups.flatMap((group) => group.items).map((item) => {
+                  const { id, icon } = item;
+                  const { shortLabel, hint } = sheetItemText(item, lang);
                   const children = SHEET_CHILDREN[id] ?? [];
                   const sheetOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
                   return (

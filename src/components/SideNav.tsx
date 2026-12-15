@@ -12,7 +12,7 @@ import { NavLabel } from '@/components/NavLabel';
 import { DoodleWavyLine } from '@/components/DoodleCircle';
 import { DoodleRule } from '@/components/DoodleDivider';
 import { StorageImage } from '@/components/StorageImage';
-import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
+import { SHEET_KEYS_BY_TAB, sheetGroups, sheetItemText, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 
 interface SideNavProps {
   activeTab: TabType;
@@ -25,7 +25,7 @@ interface SideNavProps {
 const TAB_ORDER_KEY = 'side-nav-tab-order';
 
 export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' }: SideNavProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { profile } = useProfile();
   const { dues } = useDues();
   const isPanel = variant === 'panel';
@@ -261,7 +261,9 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                     {t(group.labelKey)}
                   </span>
                   <div className="space-y-0.5">
-                    {group.items.map(({ id, icon: Icon, shortLabel, hint }, index) => {
+                    {group.items.map((item, index) => {
+                      const { id, icon: Icon } = item;
+                      const { shortLabel, hint } = sheetItemText(item, lang);
                       const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
                       return (
                       <button
@@ -296,7 +298,9 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             <div className="mt-3 flex flex-col gap-0.5">
               <DoodleRule variant={2} className="mb-2 text-foreground/25" />
               {sheetGroups.flatMap((group) =>
-                group.items.map(({ id, icon: Icon, shortLabel, hint }) => {
+                group.items.map((item) => {
+                  const { id, icon: Icon } = item;
+                  const { shortLabel, hint } = sheetItemText(item, lang);
                   const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
                   return (
                     <button

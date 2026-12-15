@@ -1,6 +1,7 @@
 // Keepsake maker: photo -> in-browser cut-out -> hand-drawn die-cut sticker ->
 // a small transparent WebP. Shared by the Sticker lab and the Recap composer.
-// Everything runs in this tab; nothing is uploaded here.
+// The cut-out runs on the cut-out server when one is configured, else in this tab
+// (desktop only); the die-cut border and encoding always run here.
 
 import { buildSticker, stickerMargin, DEFAULT_STICKER_OPTIONS, type PixelBuffer } from './composite';
 import {
@@ -91,6 +92,8 @@ export function composeSticker(cutout: Cutout, selected: ReadonlySet<number>, se
 
 export interface MakeKeepsakeOptions {
   onProgress?: (p: SegmentProgress) => void;
+  /** Told why a keepsake could not be made (the caller still gets null). */
+  onError?: (err: unknown) => void;
   /** Abort the work (e.g. the user cancelled). makeKeepsake then returns null. */
   signal?: AbortSignal;
 }
@@ -115,7 +118,8 @@ export async function makeKeepsake(file: Blob, opts: MakeKeepsakeOptions = {}): 
     const sticker = cropToContent(composeSticker(cutout, selected, 1, true));
     const blob = await pixelsToWebpBlob(sticker, KEEPSAKE_MAX_EDGE, KEEPSAKE_MAX_BYTES);
     return opts.signal?.aborted ? null : blob;
-  } catch {
+  } catch (err) {
+    opts.onError?.(err);
     return null;
   } finally {
     const url = (loaded as LoadedPhoto | null)?.url;

@@ -15,6 +15,28 @@ describe('pickRecapSticker', () => {
     expect(pickRecapSticker({ title: 'Call home' })).toBe('social');
   });
 
+  it('a Deep or Admin entry wears a work sticker, never the shopping bag', () => {
+    expect(pickRecapSticker({ title: 'Payments to reconcile' })).toBe('errand');
+    expect(pickRecapSticker({ title: 'Payments to reconcile', workType: 'deep' })).toBe('work');
+    expect(pickRecapSticker({ title: 'Payments to reconcile', workType: 'admin' })).toBe('work');
+    expect(pickRecapSticker({ title: 'Buy groceries', workType: 'deep' })).toBe('work');
+    expect(pickRecapSticker({ title: 'Read chapter 3', tags: ['study'], workType: 'deep' })).toBe('study');
+    expect(pickRecapSticker({ title: 'Grocery pickup', workType: 'errand' })).toBe('errand');
+  });
+
+  it('puts the food wheel dishes (English and Chinese) on the meal sticker, and the meal tag too', () => {
+    for (const title of ['Udon', 'Vietnamese pho', 'Celery & beef', 'Eggplant & mince', 'Pao fan', 'Bolognese', 'Spaghetti carbonara', 'Chicken noodle soup']) {
+      expect(pickRecapSticker({ title }), title).toBe('meal');
+    }
+    for (const title of ['乌冬面', '越南粉', '芹菜炒肉', '茄丁肉末', '泡饭', '意式肉酱意面']) {
+      expect(pickRecapSticker({ title }), title).toBe('meal');
+    }
+    // A dish the keywords have never heard of still wears it through the tag the wheel adds.
+    expect(pickRecapSticker({ title: 'Grandma special', tags: ['meal'] })).toBe('meal');
+    // "pho" is a whole word: a photo is still a photo.
+    expect(pickRecapSticker({ title: 'Took a photo of the steps' })).toBe('photo');
+  });
+
   it('matches Chinese keywords', () => {
     expect(pickRecapSticker({ title: '吃午饭' })).toBe('meal');
     expect(pickRecapSticker({ title: '去跑步' })).toBe('move');

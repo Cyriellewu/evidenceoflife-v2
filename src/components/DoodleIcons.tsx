@@ -98,6 +98,37 @@ export const DoodleNote = make(
   </>,
 );
 
+/** Spiral-bound notepad: binding loops, a turned-up corner and three handwritten lines (Notes nav). */
+export const DoodleNotepad = make(
+  'notepad',
+  <>
+    <path d="M5 6.3 C8.6 6 15.4 6.1 19 6.2 C19.3 10 19.2 13.4 18.9 16.1 L15.7 19.9 C11.4 20.2 8 20.1 5.2 19.9 C4.8 15.4 4.9 10.6 5 6.3" />
+    <path d="M15.7 19.9 C15.6 18.3 16.2 16.8 18.9 16.1" />
+    <path d="M8.2 3.2 C7.3 3.9 7.3 5.6 8.3 6.9 M12 3 C11.1 3.7 11.1 5.5 12 6.9 M15.8 3.2 C14.9 3.9 14.9 5.6 15.8 6.9" />
+    <path d="M8.3 10.6 C10.6 10.3 13.4 10.5 15.8 10.4 M8.3 13.6 C10 13.4 12 13.6 14.4 13.5 M8.3 16.6 C9.2 16.5 10.2 16.6 11.2 16.5" />
+  </>,
+);
+
+/** A postage stamp with a wobbly postmark ring beside it (Postmarks). */
+export const DoodleStamp = make(
+  'stamp',
+  <>
+    <path d="M5.2 6.2 C5.2 4.9 7.4 4.7 8.6 5 C9.4 4 11.6 4 12.4 5 C13.6 4.6 15.4 4.9 15.4 6.2 C16.5 7.2 16.5 9 15.4 9.8 C15.9 11 15.9 12.6 15.4 13.6 C16.6 14.6 16.4 16.6 15.2 17.2 C14.4 18.2 12.6 18.3 11.8 17.4 C10.6 18.4 8.6 18.2 8 17.2 C6.4 17.5 5 16.6 5.4 15.2 C4.5 14.2 4.7 12.4 5.4 11.6 C4.6 10.4 4.6 8.2 5.4 7.4 Z" />
+    <path d="M17.2 14.6 C19.8 14 21.6 15.8 21 18.2 C20.4 20.4 17.8 21 16.2 19.6 C14.8 18.2 15.4 15.6 17.2 14.6" />
+    <path d="M8.4 9.6 C9.6 8.8 11.2 9 12.2 9.8" />
+  </>,
+);
+
+/** A sticker with one corner peeling up (Sticker maker). */
+export const DoodleSticker = make(
+  'sticker',
+  <>
+    <path d="M5 5.6 C9.2 5.2 14.4 5.3 18.8 5.6 C19.1 9.4 19.1 12.6 18.8 14 C16.6 14.2 15 15.8 14.6 18.8 C11 19 7.4 18.9 5.2 18.7 C4.8 14.6 4.8 9.8 5 5.6" />
+    <path d="M14.6 18.8 C14.8 16.8 16.4 14.4 18.8 14" />
+    <path d="M9.2 10 C9.8 8.8 11.6 9 11.8 10.2 C12 11.6 9.8 12 9.2 10" />
+  </>,
+);
+
 /** Two chain links (Links). */
 export const DoodleLink = make(
   'link',

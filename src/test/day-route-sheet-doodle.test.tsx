@@ -118,7 +118,7 @@ describe('Day route sheet doodle route and date switcher', () => {
     const yesterday = subDays(today, 1);
     fireEvent.click(within(strip).getByText(format(yesterday, 'd')));
     expect(screen.getAllByTestId('day-route-stop')).toHaveLength(1);
-    expect(screen.getByText('Yesterday Cafe')).toBeInTheDocument();
+    expect(within(screen.getByTestId('day-route-stops')).getByText('Yesterday Cafe')).toBeInTheDocument();
     expect(within(strip).getAllByTestId('doodle-circle')).toHaveLength(1);
     expect(within(strip).getAllByTestId('doodle-circle')[0].parentElement).toHaveTextContent(format(yesterday, 'd'));
   });

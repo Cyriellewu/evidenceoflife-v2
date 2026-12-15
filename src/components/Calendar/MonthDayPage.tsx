@@ -6,6 +6,15 @@ import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type Keeps
 import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from '@/components/views/today/recapLayout';
 import { cn } from '@/lib/utils';
 import { pickRecapSticker } from '@/lib/recapSticker';
+import { resolveWorkType } from '@/lib/workType';
+
+/** The entry's sticker; Deep / Admin entries (incl. the person's own override) wear the work one. */
+function stickerFor(it: DayPageItem) {
+  const workType = it.type === 'imported'
+    ? undefined
+    : resolveWorkType({ entity: it.type, id: it.id, title: it.label, text: it.label });
+  return pickRecapSticker({ title: it.label, emoji: it.emoji || (it.type === 'imported' ? '📅' : undefined), workType });
+}
 
 /** One entry of the day: a moment, a scheduled task or an imported event, in the shape the page needs. */
 export interface DayPageItem {
@@ -23,6 +32,8 @@ export interface DayPageItem {
   durationMin?: number;
   /** A kept (special) moment always earns a card. */
   pinned?: boolean;
+  /** The place a photo moment was taken at, written under its print; left out when unnamed. */
+  place?: string;
   /** A cut-out keepsake: its photo is drawn as a sticker with this postmark. */
   keepsake?: KeepsakePostmarkInfo;
 }
@@ -116,7 +127,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
                     const it = items[i];
                     return {
                       id: it.id,
-                      sticker: pickRecapSticker({ title: it.label, emoji: it.emoji || (it.type === 'imported' ? '📅' : undefined) }),
+                      sticker: stickerFor(it),
                       color: it.color,
                       title: it.label,
                       time: it.timeLabel,
@@ -155,7 +166,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
                     cardIndex={cardIndex}
                     timeStr={item.timeLabel}
                     color={item.color}
-                    sticker={pickRecapSticker({ title: item.label, emoji: item.emoji || (item.type === 'imported' ? '📅' : undefined) })}
+                    sticker={stickerFor(item)}
                   >
                     <div className={cn('flex min-w-0 gap-2.5', photos.length > 1 ? 'flex-col' : 'items-start')}>
                       {caption}
@@ -169,6 +180,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
                           onOpen={(i) => setLightbox({ photos, index: i, kind: item.keepsake ? 'sticker' : 'photo' })}
                           kind={item.keepsake ? 'sticker' : 'photo'}
                           postmark={item.keepsake}
+                          caption={item.keepsake ? undefined : item.place}
                         />
                       )}
                     </div>

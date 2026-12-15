@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { cleanFillerWords } from '@/lib/fillerWords';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 
@@ -306,6 +307,51 @@ export function sortReplayEvents<T extends { time: string }>(events: T[]): T[] {
       return a.at - b.at;
     })
     .map(entry => entry.event);
+}
+
+/** One Recap entry as the replay sees it (a task, an imported event or a moment). */
+export interface ReplaySourceItem {
+  type: string;
+  time: Date;
+  endTime?: Date;
+  isPlanOutline?: boolean;
+  data: { title?: string; text?: string | null; emoji?: string | null };
+}
+
+/**
+ * The events the replay is told from, earliest first. The person's own titles
+ * stay as written; the only text made here is the stand-in for an untitled
+ * moment, which is in the STORY's language (the UI language, or the replay's
+ * toggle), so a Chinese story never carries "Moment" and an English one never "记录".
+ */
+export function buildReplayEvents(items: ReplaySourceItem[], storyLang: 'zh' | 'en'): { time: string; title: string; duration?: string }[] {
+  const untitled = storyLang === 'zh' ? '记录' : 'Moment';
+  return sortReplayEvents(items.filter(i => !i.isPlanOutline).map(item => {
+    const title = item.type === 'todo' || item.type === 'imported'
+      ? (item.data.title ?? '')
+      : (parseSubtitleDetail(item.data.text ?? '').subtitle || item.data.emoji || untitled);
+    let duration: string | undefined;
+    if (item.endTime) {
+      const durMin = Math.round((item.endTime.getTime() - item.time.getTime()) / 60000);
+      if (durMin > 0) duration = `${durMin}m`;
+    }
+    return { time: format(item.time, 'HH:mm'), title, duration };
+  }));
+}
+
+/**
+ * Whether a story written by the replay service is in the language asked for.
+ * The model sometimes answers in the other one (or in both); that story is
+ * dropped for the on-device template, which is always one language. Counts
+ * letters only: a Chinese story with the odd Latin title passes, an English
+ * one with a quoted Chinese title passes, but a story that is mostly the other
+ * script does not.
+ */
+export function replayStoryMatchesLang(story: string, lang: 'zh' | 'en'): boolean {
+  const cjk = (story.match(/[\u3400-\u9fff]/g) ?? []).length;
+  const latin = (story.match(/[A-Za-z]/g) ?? []).length;
+  if (cjk + latin === 0) return true;
+  return lang === 'zh' ? cjk / (cjk + latin) >= 0.5 : latin / (cjk + latin) >= 0.7;
 }
 
 export function buildLocalLifeReplay(

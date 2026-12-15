@@ -3,7 +3,7 @@ import { DoodleCircle } from '@/components/DoodleCircle';
 import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
 import type { RecapStickerKind } from '@/lib/recapSticker';
-import { RecapSticker } from './RecapSticker';
+import { PAPER_INK, RecapSticker, STAMP_INK, STICKER_SIZE_MINI } from './RecapSticker';
 import { collageShown, collageVariant, miniHasTape, miniShapeFor, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
 
 /* The Recap "journal page" pieces: photo collage, washi tape, hour ruler,
@@ -34,6 +34,8 @@ interface CollageProps {
   kind?: 'photo' | 'sticker';
   /** Sticker only: the postmark (place and date) stamped on the corner. */
   postmark?: KeepsakePostmarkInfo;
+  /** Photo only: a few handwritten words under the first print, like a polaroid. */
+  caption?: string;
 }
 
 /** A round postmark: one hand-drawn ring around the place and the date. Decorative (the info is in the image alt). */
@@ -52,11 +54,29 @@ export function KeepsakePostmark({ place, date }: KeepsakePostmarkInfo) {
 }
 
 /**
+ * The handwriting under a print: one line in the caption script, in ink on the
+ * paper (white in both themes), laid over the print's wide foot. Decorative
+ * (aria-hidden): the place it names is also on the card as text.
+ */
+function PolaroidCaption({ text }: { text: string }) {
+  return (
+    <span
+      aria-hidden
+      data-testid="photo-caption"
+      className="pointer-events-none absolute inset-x-1 bottom-0 block truncate text-center font-caption text-subhead leading-[1.1]"
+      style={{ color: PAPER_INK }}
+    >
+      {text}
+    </span>
+  );
+}
+
+/**
  * Photos as one polaroid-sized collage, cropped (object-cover), never upscaled
  * past its card: 1 = a single 4:5 print, 2 = side by side (second one dropped a
  * little), 3+ = one large with two small and a "+N" circle for the rest.
  */
-export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'photo', postmark }: CollageProps) {
+export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'photo', postmark, caption }: CollageProps) {
   const variant = collageVariant(photos.length);
   if (variant === 'none') return null;
   if (kind === 'sticker') {
@@ -78,12 +98,14 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
     );
   }
   const { shown, more } = collageShown(photos.length);
+  const note = caption?.trim();
   const tile = (i: number, cls: string, overlay?: ReactNode) => (
-    <div key={photos[i]} data-testid="photo-thumb" className={cn(TILE, cls)}>
+    <div key={photos[i]} data-testid="photo-thumb" data-captioned={i === 0 && note ? 'true' : undefined} className={cn(TILE, i === 0 && note && 'pb-6', cls)}>
       <div className={PRINT}>
         <StorageImage src={photos[i]} alt={alt} draggable={false} onClick={onOpen ? () => onOpen(i) : undefined} className={IMG} />
         {overlay}
       </div>
+      {i === 0 && note && <PolaroidCaption text={note} />}
     </div>
   );
   return (
@@ -229,7 +251,7 @@ export function RecapMiniCard({ entry, index, onOpen }: { entry: MiniEntry; inde
       )}
       <span className="relative flex min-w-0 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-1.5 text-caption tabular-nums text-muted-foreground/80">
-          <RecapSticker kind={entry.sticker} color={entry.color} seed={entry.id} faded={entry.faded} size={24} className="-my-0.5" />
+          <RecapSticker kind={entry.sticker} color={entry.color} seed={entry.id} faded={entry.faded} size={STICKER_SIZE_MINI} className="-my-1" />
           {entry.time && (
             <span className="relative">
               {entry.time}
@@ -257,19 +279,26 @@ export function RecapMiniRun({ entries, onOpen }: { entries: MiniEntry[]; onOpen
 }
 
 /**
- * The single stamp accent: moments and active time, rotated, inside a hand-drawn
- * circle. Decorative summary (the stats line says the same in words).
+ * The single stamp accent: the day's date inked like a rubber stamp (rotated,
+ * a double ink outline, muted tomato from the sticker palette), with the moments
+ * and active time in small type under it. Decorative summary (the stats line
+ * says the same in words).
  */
-export function RecapStamp({ count, active, unit }: { count: number; active?: string; unit: string }) {
+export function RecapStamp({ count, active, unit, date }: { count: number; active?: string; unit: string; date?: string }) {
   return (
     <span
       aria-hidden
       data-testid="recap-stamp"
-      className="relative ml-2 mr-1 inline-flex h-14 w-14 flex-shrink-0 -rotate-[8deg] flex-col items-center justify-center text-center motion-reduce:rotate-0"
+      className="relative ml-2 mr-1 inline-flex min-h-12 min-w-[68px] flex-shrink-0 -rotate-[5deg] flex-col items-center justify-center rounded-[5px] border-2 px-2 py-1 text-center opacity-90 motion-reduce:rotate-0"
+      style={{ color: STAMP_INK, borderColor: STAMP_INK }}
     >
-      <DoodleCircle animate={false} strokeWidth={1.6} variant={2} className="text-primary/70" color="hsl(var(--primary) / 0.7)" />
-      <span className="text-subhead font-semibold leading-none text-foreground/85">{count}</span>
-      <span className="mt-0.5 text-caption2 leading-none text-muted-foreground">{active ?? unit}</span>
+      {/* The second, thinner ring of the stamp. */}
+      <span className="pointer-events-none absolute inset-[2px] rounded-[3px] border" style={{ borderColor: STAMP_INK }} />
+      {date && <span data-testid="recap-stamp-date" className="relative whitespace-nowrap text-footnote font-semibold leading-none">{date}</span>}
+      <span className={cn('relative flex items-baseline gap-1 whitespace-nowrap leading-none', date ? 'mt-1 text-caption2' : 'text-footnote font-semibold')}>
+        <span>{count}</span>
+        <span>{active ?? unit}</span>
+      </span>
     </span>
   );
 }

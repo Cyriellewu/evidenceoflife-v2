@@ -115,3 +115,85 @@ export function labelPlacement(centreDeg: number, radius: number): { flip: boole
     ? { flip, extraRotate: 180, x: -radius, anchor: 'start' }
     : { flip, extraRotate: 0, x: radius, anchor: 'end' };
 }
+
+/** Returns a new list with one dish renamed; unchanged for blank or duplicate names. Edits `zh` or `name` (whichever the person sees). */
+export function renameDish(dishes: readonly Dish[], id: string, rawName: string, field: 'name' | 'zh' = 'name'): Dish[] {
+  const name = rawName.trim().slice(0, 24);
+  const target = dishes.find((d) => d.id === id);
+  if (!name || !target) return [...dishes];
+  const clash = dishes.some((d) => d.id !== id && (d.name.toLowerCase() === name.toLowerCase() || d.zh === name));
+  if (clash) return [...dishes];
+  return dishes.map((d) => {
+    if (d.id !== id) return d;
+    if (field === 'zh' && d.zh) return { ...d, zh: name };
+    // The wedge's short label belonged to the old name.
+    const { short: _short, ...rest } = d;
+    return { ...rest, name };
+  });
+}
+
+/* ---- Eat this today: the meal that lands on the Today timeline ---- */
+
+export interface MealSlot {
+  kind: 'lunch' | 'dinner';
+  /** Minutes after local midnight. */
+  startMin: number;
+  endMin: number;
+}
+
+export const MEAL_MINUTES = 45;
+const LUNCH_AT = 12 * 60;
+const DINNER_AT = 18 * 60 + 30;
+
+const roundUp15 = (m: number) => Math.ceil(m / 15) * 15;
+
+/**
+ * The next sensible meal for `now`: lunch at 12:00 until then, lunch "now" while
+ * it is still lunchtime (to 14:00), dinner at 18:30 in the afternoon, and dinner
+ * "now" later in the evening (never past 22:30, so it stays on the same day).
+ */
+export function nextMealSlot(now: Date): MealSlot {
+  const t = now.getHours() * 60 + now.getMinutes();
+  if (t < LUNCH_AT) return { kind: 'lunch', startMin: LUNCH_AT, endMin: LUNCH_AT + MEAL_MINUTES };
+  if (t < 14 * 60) { const s = roundUp15(t); return { kind: 'lunch', startMin: s, endMin: s + MEAL_MINUTES }; }
+  if (t < DINNER_AT) return { kind: 'dinner', startMin: DINNER_AT, endMin: DINNER_AT + MEAL_MINUTES };
+  const s = Math.min(roundUp15(t), 22 * 60 + 30);
+  return { kind: 'dinner', startMin: s, endMin: s + MEAL_MINUTES };
+}
+
+export const slotClock = (min: number) =>
+  `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
+const atMinute = (day: Date, min: number) =>
+  new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(min / 60), min % 60, 0, 0);
+
+/** The tag the meal carries; the Recap maps it to the bowl sticker whatever the dish is called. */
+export const MEAL_TAG = 'meal';
+
+/** The slice of the Today todo API the action needs (the app's own `useTodos` functions). */
+export interface MealTodoApi {
+  addTodo: (
+    title: string,
+    timeSegment: 'morning' | 'afternoon' | 'evening' | 'anytime',
+    dueDate?: string,
+    options?: { plan_started_at?: string | null; plan_ended_at?: string | null },
+  ) => Promise<{ id: string } | null>;
+  updateTodo: (id: string, updates: { tags: string[] }) => Promise<unknown>;
+}
+
+/**
+ * Adds one meal to `day` through the same `addTodo` every task uses (a planned
+ * time block, titled with the dish) and tags it `meal`. Returns false when the
+ * todo could not be created (nothing is left half-made).
+ */
+export async function addMealToDay(api: MealTodoApi, title: string, day: Date, slot: MealSlot): Promise<boolean> {
+  const hour = Math.floor(slot.startMin / 60);
+  const segment = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+  const todo = await api.addTodo(title, segment, undefined, {
+    plan_started_at: atMinute(day, slot.startMin).toISOString(),
+    plan_ended_at: atMinute(day, slot.endMin).toISOString(),
+  });
+  if (!todo) return false;
+  await api.updateTodo(todo.id, { tags: [MEAL_TAG] });
+  return true;
+}
