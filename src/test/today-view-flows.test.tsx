@@ -383,6 +383,8 @@ describe('TodayView recap timeline doodles', () => {
     const stream = screen.getByTestId('recap-stream');
     expect(within(stream).queryAllByTestId('doodle-wavy-line')).toHaveLength(0);
     expect(within(stream).getAllByTestId('recap-ruler').length).toBeGreaterThan(0);
+    // The ruler's wrapper is a flex box, so the ruler stretches over the whole section and its marks spread apart.
+    for (const wrap of within(stream).getAllByTestId('recap-ruler-wrap')) expect(wrap.className).toMatch(/(^|\s)flex(\s|$)/);
     expect(within(stream).getAllByTestId('recap-entry')).toHaveLength(3);
     const stickers = within(stream).getAllByTestId('recap-sticker');
     expect(stickers).toHaveLength(3);

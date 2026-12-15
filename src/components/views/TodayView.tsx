@@ -2672,7 +2672,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           const rulerLabels = rulerHours(thread.startTime.getHours(), threads[sectionIdx[sectionIdx.length - 1]].endTime.getHours());
                           return (
                             <div className="flex items-stretch gap-1">
-                              <div className={cn(colMode && 'lg:hidden')}><RecapHourRuler hours={rulerLabels} /></div>
+                              {/* flex: so the ruler stretches to the section's height and its marks spread down it (not stack at the top). */}
+                              <div data-testid="recap-ruler-wrap" className={cn('flex', colMode && 'lg:hidden')}><RecapHourRuler hours={rulerLabels} /></div>
                               {/* Phone: rows stacked. Wide: the blocks flow down masonry columns (two, or one in a packed section), packed tight. */}
                               <div data-testid="recap-page" className={cn('flex min-w-0 flex-1 flex-col gap-y-5 lg:block', colMode ? 'lg:columns-1' : 'lg:columns-2 lg:gap-x-6')}>
                                 {rows.map(row => {
