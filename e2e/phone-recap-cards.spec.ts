@@ -14,7 +14,8 @@ test.describe('Recap half-width cards @phone', () => {
       const card = page.getByTestId('recap-entry').filter({ hasText: name }).first();
       await card.scrollIntoViewIfNeeded();
       const title = card.getByText(name, { exact: true }).first();
-      const lines = await title.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+      // offsetHeight: cards are tilted a few degrees, which inflates the on-screen box.
+      const lines = await title.evaluate((el) => Math.round((el as HTMLElement).offsetHeight / parseFloat(getComputedStyle(el).lineHeight)));
       expect(lines, `${name} should not wrap`).toBe(1);
       const status = card.getByTestId('recap-todo-status');
       await expect(status).toBeVisible();
