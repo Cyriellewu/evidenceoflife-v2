@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Pipette } from 'lucide-react';
+import { Pipette } from 'lucide-react';
 import { AccentChoice, AccentOption, CUSTOM_ID } from '@/hooks/useAccentColor';
 import { hexToHsl, hslToHex, normalizeHex } from '@/lib/accentColor';
 
@@ -36,7 +36,7 @@ export function AccentPicker({ value, options, onChange, zh }: {
   const ring = (hsl: string) => ({ boxShadow: `0 0 0 2px hsl(var(--card)), 0 0 0 4px hsl(${hsl})` });
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
       {options.map(opt => {
         const selected = opt.id === value.id;
         return (
@@ -47,22 +47,21 @@ export function AccentPicker({ value, options, onChange, zh }: {
             title={zh ? opt.labelZh : opt.labelEn}
             aria-label={`${opt.labelEn} accent`}
             aria-pressed={selected}
-            className="relative h-8 w-8 rounded-full"
+            data-selected={selected ? 'true' : undefined}
+            className="h-7 w-7 rounded-full border border-foreground/10 transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             style={{ backgroundColor: `hsl(${opt.hsl})`, ...(selected ? ring(opt.hsl) : {}) }}
-          >
-            {selected && <Check size={14} strokeWidth={2.6} className="absolute inset-0 m-auto text-white" />}
-          </button>
+          />
         );
       })}
 
       {/* Custom: a native colour input painted as a round swatch. */}
       <label
         title={zh ? '自定义' : 'Custom'}
-        className="relative inline-flex h-8 w-8 cursor-pointer items-center justify-center overflow-hidden rounded-full"
+        className="relative inline-flex h-7 w-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-foreground/10"
         style={{
           background: customSelected
             ? `hsl(${hexToHsl(customHex)})`
-            : 'conic-gradient(hsl(0 70% 60%), hsl(60 70% 55%), hsl(120 55% 50%), hsl(180 60% 50%), hsl(240 65% 62%), hsl(300 60% 60%), hsl(0 70% 60%))',
+            : `conic-gradient(${[...options, options[0]].map(o => `hsl(${o.hsl})`).join(', ')})`,
           ...(customSelected ? ring(hexToHsl(customHex)) : {}),
         }}
       >
@@ -73,7 +72,6 @@ export function AccentPicker({ value, options, onChange, zh }: {
           onChange={e => pickCustom(e.target.value)}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
-        {customSelected && <Check size={14} strokeWidth={2.6} className="pointer-events-none text-white" />}
       </label>
       <span className="text-footnote text-muted-foreground">{zh ? '自定义' : 'Custom'}</span>
 
@@ -83,7 +81,7 @@ export function AccentPicker({ value, options, onChange, zh }: {
           onClick={() => void eyedrop()}
           aria-label={zh ? '从屏幕取色' : 'Pick color from screen'}
           title={zh ? '从屏幕取色' : 'Pick color from screen'}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary/70 text-foreground hover:bg-secondary"
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary/70 text-foreground hover:bg-secondary"
         >
           <Pipette size={15} />
         </button>

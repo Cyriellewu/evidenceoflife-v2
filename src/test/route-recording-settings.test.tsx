@@ -8,7 +8,6 @@ vi.mock('@/hooks/useProfile', () => ({
   useProfile: () => ({ profile: null, updateProfile: vi.fn(), uploadHomepageImage: vi.fn() }),
 }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
-vi.mock('@/components/CircularTimeRing', () => ({ CircularTimeRing: () => null }));
 vi.mock('@/components/GoogleCalendarButton', () => ({ GoogleCalendarButton: () => null }));
 vi.mock('@/components/PasswordSetting', () => ({ PasswordSetting: () => null }));
 vi.mock('@/components/StorageImage', () => ({ StorageImage: () => null }));
