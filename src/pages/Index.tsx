@@ -38,7 +38,7 @@ import { LinksView } from '@/components/views/LinksView';
 import { VoiceInputSheet } from '@/components/VoiceInputSheet';
 import { useMoments } from '@/hooks/useMoments';
 import { useTodos, type Todo } from '@/hooks/useTodos';
-import { collectRunningTodos } from '@/lib/focusTimer';
+import { collectRunningSteps, collectRunningTodos } from '@/lib/focusTimer';
 import { onPauseChange, pauseStates as sharedPauseStates } from '@/lib/pauseStore';
 import { usePrevDayTodos } from '@/hooks/usePrevDayTodos';
 import { useImportedEvents } from '@/hooks/useImportedEvents';
@@ -484,6 +484,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // Running timers for the shell chip + overlay: this day's, plus one that
   // started yesterday and is still going (same rule the Plan view uses).
   const activeTimerTodos = useMemo(() => collectRunningTodos(todos, prevDayTodos), [todos, prevDayTodos]);
+  // Step timers aren't todos; give them a capsule too (tap opens Plan).
+  const runningSteps = useMemo(() => collectRunningSteps(stepsByParent, todos), [stepsByParent, todos]);
   // /demo-app (publicDemo) runs real timers; only the scripted landing embeds don't.
   const showShellTimer = !landingDemoMode || publicDemo;
   const landingDemoFocusTodo = useMemo(() => {
@@ -916,7 +918,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       {/* Shell timer chip: the one floating timer for every page. The Plan view
           keeps its own draggable dock, so this steps aside only while that dock is visible
           (it hides itself while a side sheet is open). */}
-      {showShellTimer && activeTimerTodos.length > 0 && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet) && (
+      {showShellTimer && (activeTimerTodos.length > 0 || runningSteps.length > 0) && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet) && (
         <div
           data-testid="shell-timer-chips"
           className="fixed right-4 z-[60] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-6"
@@ -938,6 +940,17 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               onClick={() => setGlobalFocusId(t.id)}
               onTogglePause={() => toggleFocusPause(t.id)}
             />
+          ))}
+          {runningSteps.map(rs => (
+            <div key={rs.step.id} data-testid="step-timer-capsule" data-step-id={rs.step.id}>
+              <FloatingTimer
+                todo={rs.todo}
+                compact={isMobile}
+                isPaused={false}
+                ariaLabel={rs.parentTitle ? `${rs.parentTitle} · ${rs.step.title}` : rs.step.title}
+                onClick={() => { setActiveTab('today'); setTodayMode('plan'); }}
+              />
+            </div>
           ))}
         </div>
       )}

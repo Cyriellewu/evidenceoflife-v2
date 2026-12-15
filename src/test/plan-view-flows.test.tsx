@@ -342,6 +342,22 @@ describe('PlanView task card with steps', () => {
     expect(within(card).getByTestId('plan-task-step-running')).toBeInTheDocument();
   });
 
+  it('floats a capsule for a running step timer, labelled with the step, with no pause control', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    expect(screen.queryByTestId('step-timer-capsule')).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    fireEvent.click(within(card).getAllByRole('button', { name: 'Start step timer' })[0]);
+    const capsule = await screen.findByTestId('step-timer-capsule');
+    expect(capsule).toHaveTextContent(/\d\d:\d\d$/);
+    expect(within(capsule).getByRole('button', { name: /^Draft project notes · / })).toBeInTheDocument();
+    expect(within(capsule).queryByRole('button', { name: 'Pause' })).toBeNull();
+    // Collapsing the steps keeps it: the capsule is the point when the list is scrolled away.
+    fireEvent.click(within(card).getByRole('button', { name: 'Collapse steps' }));
+    expect(screen.getAllByTestId('step-timer-capsule')).toHaveLength(1);
+  });
+
   it('ticks the parent running badge from 00:00 to 00:01 as the clock advances', async () => {
     renderPlan();
     const title = await screen.findByText('Draft project notes');

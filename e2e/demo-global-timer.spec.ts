@@ -85,4 +85,20 @@ test.describe('global timer chip (390x844)', () => {
     await page.mouse.click(195, 800);
     await expect(chips(page)).toHaveCount(1);
   });
+
+  test('a running sub-step timer gets its own capsule in Plan and on other pages', async ({ page }) => {
+    await openDemo(page);
+    await expandDock(page);
+    await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
+    const card = page.getByTestId('plan-task-card').filter({ has: page.locator('p[title]') }).first();
+    await card.getByRole('button', { name: 'Expand steps' }).click();
+    await card.getByRole('button', { name: 'Start step timer' }).first().click();
+    await card.getByRole('button', { name: 'Collapse steps' }).click();
+    const capsule = page.getByTestId('step-timer-capsule');
+    await expect(capsule).toHaveCount(1);
+    await expect(capsule.locator('[data-floating-timer]')).toBeVisible();
+    await goTo(page, 'Calendar');
+    await expect(capsule).toHaveCount(1);
+    await expect(capsule.locator('[data-floating-timer]')).toBeVisible();
+  });
 });

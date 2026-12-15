@@ -1011,9 +1011,11 @@ interface FloatingTimerProps {
   accentColor?: string;
   /** Phone shell chip: drop the title, keep tree + clock + pause. */
   compact?: boolean;
+  /** Override the accessible name (a step capsule reads "task · step"). */
+  ariaLabel?: string;
 }
 
-export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, accentColor, compact = false }: FloatingTimerProps) {
+export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, accentColor, compact = false, ariaLabel }: FloatingTimerProps) {
   const { lang } = useLanguage();
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -1069,8 +1071,8 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
         tabIndex={0}
         data-floating-timer="true"
         data-compact="true"
-        aria-label={`${todo.title} · ${stateLabel}`}
-        title={`${todo.title} · ${stateLabel}`}
+        aria-label={`${ariaLabel ?? todo.title} · ${stateLabel}`}
+        title={`${ariaLabel ?? todo.title} · ${stateLabel}`}
         onClick={e => { e.stopPropagation(); onClick(); }}
         onPointerDown={e => { e.stopPropagation(); }}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
@@ -1110,7 +1112,8 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       tabIndex={0}
       data-floating-timer="true"
       data-compact={compact ? 'true' : undefined}
-      aria-label={compact ? todo.title : undefined}
+      aria-label={ariaLabel ?? (compact ? todo.title : undefined)}
+      title={ariaLabel}
       onClick={e => { e.stopPropagation(); onClick(); }}
       onPointerDown={e => { e.stopPropagation(); }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}

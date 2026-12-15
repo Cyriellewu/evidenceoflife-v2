@@ -30,7 +30,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
-import { isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause } from '@/lib/focusTimer';
+import { collectRunningSteps, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause } from '@/lib/focusTimer';
 import { TIMER_AUTO_STOPPED_EVENT } from '@/hooks/useTimerAutoStop';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
@@ -627,6 +627,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       <ContextMenuTrigger asChild>
     <div
       data-testid="plan-task-card"
+      data-task-id={todo.id}
       className={cn(
         "flex w-full max-w-[920px] flex-col overflow-hidden rounded-[16px] border transition-colors",
         holding && "brightness-110",
@@ -1836,6 +1837,8 @@ export function PlanView({
     () => [...todayActiveTimerTodos, ...prevDayActiveTimerTodos],
     [todayActiveTimerTodos, prevDayActiveTimerTodos],
   );
+  // Step timers aren't todos, so the dock needs its own list (one capsule per running step).
+  const runningSteps = collectRunningSteps(stepsByParent, todos);
   const restingTodos = todos.filter(t => !t.is_completed && !isActivelyRunningTodo(t) && (t.timer_seconds || 0) > 0 && !!t.timer_ended_at);
   // Tasks whose work is happening via a running STEP timer (not the task's own
   // timer). Maps parentId → the running step's `timer_started_at`. Used to
@@ -2975,7 +2978,7 @@ export function PlanView({
           }}
         />
       )}
-      {!captureSheetOpen && !overlayOpen && activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 && (
+      {!captureSheetOpen && !overlayOpen && (activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 || runningSteps.length > 0) && (
         <div
           ref={timerDockRef}
           className="fixed z-[70] flex cursor-grab touch-none select-none flex-col items-end gap-2 active:cursor-grabbing"
@@ -3021,6 +3024,18 @@ export function PlanView({
               }}
               accentColor={getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
             />
+          ))}
+          {runningSteps.map(rs => (
+            <div key={rs.step.id} data-testid="step-timer-capsule" data-step-id={rs.step.id}>
+              <FloatingTimer
+                todo={rs.todo}
+                isPaused={false}
+                ariaLabel={rs.parentTitle ? `${rs.parentTitle} · ${rs.step.title}` : rs.step.title}
+                // Tap = jump to the parent task; stopping stays on the step's own button.
+                onClick={() => document.querySelector(`[data-task-id="${rs.parentId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+                accentColor={getActivityAccentColor({ title: rs.todo.title, tags: rs.todo.tags, isDarkMode: planViewIsDark })}
+              />
+            </div>
           ))}
         </div>
       )}
