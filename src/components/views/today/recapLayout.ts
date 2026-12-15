@@ -147,6 +147,46 @@ export function planRecapRows(items: readonly RecapRowInput[]): RecapRow[] {
   return rows.map((r, n) => ({ ...r, side: n % 2 === 0 ? 'left' : 'right' }));
 }
 
+/** A section with this many entries or fewer is "small": on a wide page it shares a row of columns with its neighbours. */
+export const SMALL_SECTION_MAX = 2;
+/** At most this many sections side by side. */
+export const MAX_SECTION_COLUMNS = 3;
+
+export interface SectionGroup {
+  /** Section indices (time-of-day order) that share one row of columns. */
+  sections: number[];
+  /** True when two or more small sections share the row. */
+  packed: boolean;
+}
+
+/**
+ * Wide pages only: runs of consecutive small sections (Midday, Afternoon,
+ * Evening with one or two moments each) sit side by side, like several entries
+ * on one spread, each under its own heading. A run is split evenly (never
+ * leaving a lone straggler when two columns would do); big sections keep a row
+ * of their own. Reading order stays left to right, then down.
+ */
+export function planSectionGroups(counts: readonly number[]): SectionGroup[] {
+  const out: SectionGroup[] = [];
+  let i = 0;
+  while (i < counts.length) {
+    if (counts[i] > SMALL_SECTION_MAX) { out.push({ sections: [i], packed: false }); i++; continue; }
+    let j = i;
+    while (j < counts.length && counts[j] <= SMALL_SECTION_MAX) j++;
+    const run = j - i;
+    const groups = Math.ceil(run / MAX_SECTION_COLUMNS);
+    let at = i;
+    for (let g = 0; g < groups; g++) {
+      const size = Math.floor(run / groups) + (g < run % groups ? 1 : 0);
+      const sections = Array.from({ length: size }, (_, k) => at + k);
+      out.push({ sections, packed: size > 1 });
+      at += size;
+    }
+    i = j;
+  }
+  return out;
+}
+
 function hashId(id: string): number {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) {

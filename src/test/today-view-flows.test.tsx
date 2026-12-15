@@ -532,6 +532,18 @@ describe('TodayView recap journal page', () => {
     expect(screen.getByTestId('recap-stats-line')).toHaveTextContent(/1\s*moment/);
   });
 
+  it('small sections share one row of columns on wide pages, each under its own heading, in time order', () => {
+    renderToday({}, [
+      moment({ id: 'a', text: 'Lunch', createdAt: at('12:10'), timer_seconds: 25 * 60 }),
+      moment({ id: 'b', text: 'Cafe', createdAt: at('15:20'), timer_seconds: 25 * 60 }),
+      moment({ id: 'c', text: 'River', createdAt: at('17:40'), timer_seconds: 25 * 60 }),
+    ]);
+    const row = screen.getByTestId('recap-section-row');
+    expect(row.className).toContain('lg:grid-cols-3');
+    expect(within(row).getAllByTestId('recap-phase').map(e => e.textContent)).toEqual(['Midday', 'Afternoon', 'Evening']);
+    expect(within(row).getAllByTestId('recap-entry')).toHaveLength(3);
+  });
+
   it('a day of photo moments is a spread: print and text sit side by side in a row, notes share rows, nothing is boxed', () => {
     renderToday({}, [
       moment({ id: 'p1', text: 'Juicy.', photos: ['user/p.jpg'], createdAt: at('09:00') }),

@@ -87,7 +87,7 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
       type="button"
       data-testid="postcard-open"
       onClick={onPostcard}
-      className="mx-auto mt-1 flex min-h-8 items-center px-2 font-handwriting text-footnote text-muted-foreground/80 underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground"
+      className="mx-auto mt-1 flex min-h-8 items-center px-2 font-handwriting text-footnote text-muted-foreground/80 underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground focus-visible:opacity-100 [@media(hover:hover)]:lg:absolute [@media(hover:hover)]:lg:right-2 [@media(hover:hover)]:lg:top-3 [@media(hover:hover)]:lg:z-10 [@media(hover:hover)]:lg:mt-0 [@media(hover:hover)]:lg:min-h-8 [@media(hover:hover)]:lg:rounded-full [@media(hover:hover)]:lg:bg-background/85 [@media(hover:hover)]:lg:opacity-0 [@media(hover:hover)]:lg:group-focus-within:opacity-100 [@media(hover:hover)]:lg:group-hover:opacity-100"
     >
       {postcardLabel}
     </button>
@@ -124,7 +124,7 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
   );
   return (
     <div data-testid="recap-collage" data-variant={variant} className={cn('w-full', className)}>
-      {variant === 'single' && <div className="w-full">{tile(0, 'aspect-[4/5] w-full')}{postcardButton}</div>}
+      {variant === 'single' && <div className="relative w-full">{tile(0, 'aspect-[4/5] w-full')}{postcardButton}</div>}
       {variant === 'pair' && (
         <div className="flex w-full max-w-[300px] items-start gap-2 lg:max-w-[340px]">
           {tile(0, 'aspect-[4/5] w-[48%]')}
@@ -339,7 +339,7 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
           <div
             data-testid="recap-print"
             style={lean(tilt)}
-            className={cn('relative min-w-0 flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0', mediaStack ? 'w-full max-w-[300px] lg:w-[300px]' : 'w-[54%] max-w-[230px] lg:w-[300px] lg:max-w-[300px]')}
+            className={cn('relative min-w-0 flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0', mediaBelow ? 'lg:w-full lg:max-w-[260px]' : mediaStack ? 'lg:w-[300px]' : 'lg:w-[300px] lg:max-w-[300px]', mediaStack ? 'w-full max-w-[300px]' : 'w-[54%] max-w-[230px]')}
           >
             {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} color={color} />}
             {media}

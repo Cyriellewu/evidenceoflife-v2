@@ -104,7 +104,7 @@ import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
 import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, RecapStamp, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
-import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planRecapBlocks, planRecapRows, rulerHours, type RecapLayoutInput } from "@/components/views/today/recapLayout";
+import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planRecapBlocks, planRecapRows, planSectionGroups, rulerHours, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
 /** Mobile Recap type grid: 34px time + 12px axis, then the content column. */
@@ -1951,17 +1951,39 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 </Fragment>
               );
 
+              // Wide pages: small sections (one or two entries) share a row of columns.
+              const sectionStarts: number[] = [];
+              const sectionCounts: number[] = [];
+              {
+                let seen = '';
+                threads.forEach((th, gi) => {
+                  const ph = getPhaseLabel(th.startTime.getHours());
+                  if (ph !== seen) { seen = ph; sectionStarts.push(gi); sectionCounts.push(0); }
+                  sectionCounts[sectionCounts.length - 1] += th.items.length;
+                });
+              }
+              const sectionGroups = planSectionGroups(sectionCounts);
+              const packedStarts = new Set(sectionGroups.filter(g => g.packed).flatMap(g => g.sections.map(si => sectionStarts[si])));
+              const COLUMNS_CLASS: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' };
+              const groupSections = (nodes: React.ReactNode[]) => sectionGroups.map(g => (g.packed ? (
+                <div key={`cols-${g.sections[0]}`} data-testid="recap-section-row" className={cn('lg:grid lg:items-start lg:gap-x-6', COLUMNS_CLASS[g.sections.length])}>
+                  {g.sections.map(si => nodes[sectionStarts[si]])}
+                </div>
+              ) : g.sections.map(si => nodes[sectionStarts[si]])));
+
               return (
                 <div data-testid="recap-stream" className="relative mx-auto min-w-0 w-full max-w-2xl overflow-x-clip px-0 sm:px-2 lg:max-w-4xl">
-                  {threads.map((thread, gi) => {
+                  {groupSections(threads.map((thread, gi) => {
                     const firstHour = thread.startTime.getHours();
                     const phase = getPhaseLabel(firstHour);
                     const showPhase = phase !== lastPhase;
                     if (showPhase) lastPhase = phase;
                     const { gapMinutes, midpointStr, gapLabel } = gapFor(gi);
+                    if (!showPhase) return null;
+                    const colMode = packedStarts.has(gi);
 
                     return (
-                      <div key={gi}>
+                      <div key={gi} className="min-w-0">
                         {/* Gap before a new section: an invitation to fill it in */}
                         {showPhase && midpointStr && gapMinutes > 10 && renderInsert(midpointStr, gapMinutes, gapLabel)}
 
@@ -2038,16 +2060,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           const rows = planRecapRows(blockInput);
                           const rowSideOf = new Map<number, 'left' | 'right'>();
                           for (const row of rows) for (const bi of row.cells) rowSideOf.set(bi, row.side);
-                          const rowKindOf = new Map<number, string>();
-                          for (const row of rows) for (const bi of row.cells) rowKindOf.set(bi, row.kind);
-                          const cardMeta = new Map<TaggedItem, { tape: boolean; side: 'left' | 'right'; media: boolean; below: boolean }>();
+                          const cardMeta = new Map<TaggedItem, { tape: boolean; side: 'left' | 'right'; media: boolean }>();
                           for (const block of blocks) {
                             if (block.kind !== 'card') continue;
                             const it = sectionItems[block.index];
                             const media = hasMedia(it) && !mergeMembers.has(it);
                             const tape = media && tapeUsed < MAX_TAPE_STRIPS;
                             if (tape) tapeUsed += 1;
-                            cardMeta.set(it, { tape, side: rowSideOf.get(blocks.indexOf(block)) ?? 'left', media, below: rowKindOf.get(blocks.indexOf(block)) === 'duo' });
+                            cardMeta.set(it, { tape, side: rowSideOf.get(blocks.indexOf(block)) ?? 'left', media });
                           }
                           const renderSegment = (item: TaggedItem, ii: number) => {
                           const meta = cardMeta.get(item);
@@ -2290,7 +2310,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 />
                               ) : undefined}
                               mediaSide={meta?.side}
-                              mediaBelow={meta?.below}
+                              mediaBelow
                               mediaStack={moment.photos.length > 1}
                               headerExtra={moment.photos.length > 0 && onEditMoment && editingMoment !== moment.id ? (
                                 <button
@@ -2652,34 +2672,25 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           const rulerLabels = rulerHours(thread.startTime.getHours(), threads[sectionIdx[sectionIdx.length - 1]].endTime.getHours());
                           return (
                             <div className="flex items-stretch gap-1">
-                              <RecapHourRuler hours={rulerLabels} />
-                              <div data-testid="recap-page" className="flex min-w-0 flex-1 flex-col gap-y-5 lg:gap-y-8">
+                              <div className={cn(colMode && 'lg:hidden')}><RecapHourRuler hours={rulerLabels} /></div>
+                              {/* Phone: rows stacked. Wide: the blocks flow down masonry columns (two, or one in a packed section), packed tight. */}
+                              <div data-testid="recap-page" className={cn('flex min-w-0 flex-1 flex-col gap-y-5 lg:block', colMode ? 'lg:columns-1' : 'lg:columns-2 lg:gap-x-6')}>
                                 {rows.map(row => {
                                   const rowInserts = row.cells.flatMap(bi => {
                                     const blk = blocks[bi];
                                     const its = blk.kind === 'card' ? [sectionItems[blk.index]] : blk.indices.map(k => sectionItems[k]);
-                                    return its.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`}>{insertFor.get(it)}</div>] : []));
+                                    return its.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="lg:mb-8 lg:break-inside-avoid">{insertFor.get(it)}</div>] : []));
                                   });
                                   const pairShort = row.kind === 'pair' && row.cells.every(bi => blockInput[bi].short);
                                   const left = row.side === 'left';
-                                  const cellClass = (ci: number, isPhoto: boolean) => {
-                                    const base = 'min-w-0 lg:row-start-1';
+                                  const cellClass = (ci: number, isPhoto: boolean, bi: number) => {
+                                    const base = 'min-w-0 lg:mb-8 lg:break-inside-avoid';
+                                    // Slips stuck on the page: every other small note sits a touch to the side.
+                                    const slip = !isPhoto && !colMode && bi % 2 === 1 && 'lg:translate-x-3';
                                     switch (row.kind) {
-                                      case 'solo': return cn(base, 'lg:col-span-12');
-                                      case 'duo':
-                                        return ci === 0
-                                          ? cn(base, 'lg:col-span-6 lg:col-start-1')
-                                          : cn(base, 'lg:col-span-6 lg:col-start-7 lg:mt-12');
-                                      case 'photo': return cn(base, 'lg:col-span-8', left ? 'lg:col-start-1' : 'lg:col-start-5');
-                                      case 'mixed':
-                                        return isPhoto
-                                          ? cn(base, 'lg:col-span-8', left ? 'lg:col-start-1' : 'lg:col-start-5')
-                                          : cn(base, 'lg:col-span-4', left ? 'lg:col-start-9 lg:self-start max-lg:self-end' : 'lg:col-start-1 lg:self-start');
-                                      case 'pair':
-                                        return ci === 0
-                                          ? cn(base, 'lg:col-span-5', left ? 'lg:col-start-1' : 'lg:col-start-2')
-                                          : cn(base, 'lg:col-span-5 lg:mt-6', left ? 'lg:col-start-7' : 'lg:col-start-8', !pairShort && 'max-lg:self-end');
-                                      default: return cn(base, 'lg:col-span-5', left ? 'lg:col-start-1' : 'lg:col-start-8 max-lg:self-end');
+                                      case 'mixed': return cn(base, slip, !isPhoto && !left && 'max-lg:self-end');
+                                      case 'pair': return cn(base, slip, ci === 1 && !pairShort && 'max-lg:self-end');
+                                      default: return cn(base, slip, row.kind === 'small' && !left && 'max-lg:self-end');
                                     }
                                   };
                                   return (
@@ -2688,11 +2699,11 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       <div
                                         data-testid="recap-row"
                                         data-kind={row.kind}
-                                        className={cn(pairShort ? 'grid grid-cols-2 items-start gap-x-3' : 'flex flex-col gap-y-4', 'lg:grid lg:grid-cols-12 lg:gap-x-6 lg:gap-y-0', (pairShort || row.kind === 'duo') ? 'lg:items-start' : 'lg:items-center')}
+                                        className={cn(pairShort ? 'grid grid-cols-2 items-start gap-x-3' : 'flex flex-col gap-y-4', 'lg:contents')}
                                       >
                                         {row.cells.map((bi, ci) => {
                                           const block = blocks[bi];
-                                          const cls = cellClass(ci, blockInput[bi].photo);
+                                          const cls = cellClass(ci, blockInput[bi].photo, bi);
                                           if (block.kind === 'card') {
                                             const cardItem = sectionItems[block.index];
                                             return <div key={itemId(cardItem)} className={cls}>{renderEntry(cardItem, block.index)}</div>;
@@ -2713,7 +2724,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           });
                                           return (
                                             <div key={`mini-${entries[0].id}`} className={cls}>
-                                              <RecapMiniRun className="col-span-1 px-0 sm:grid-cols-2" entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
+                                              <RecapMiniRun className={cn('col-span-1 px-0 sm:grid-cols-2', colMode && 'lg:grid-cols-1')} entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
                                             </div>
                                           );
                                         })}
@@ -2727,7 +2738,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                         })()}
                       </div>
                     );
-                  })}
+                  }))}
 
                 </div>
               );

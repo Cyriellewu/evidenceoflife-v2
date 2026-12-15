@@ -9,6 +9,7 @@ import {
   SHORT_NOTE_CHARS,
   planRecapBlocks,
   planRecapRows,
+  planSectionGroups,
   rulerHours,
   tapeCornerFor,
   tapeTiltFor,
@@ -210,5 +211,34 @@ describe('half cards pair up', () => {
       entry('e', { hasNote: true }),
     ]);
     expect(blocks.map(b => b.kind === 'card' && b.wide)).toEqual([false, false, true, true, false, false]);
+  });
+});
+
+describe('planSectionGroups (small sections share a row on wide pages)', () => {
+  it('Midday, Afternoon and Evening with one moment each become one row of three', () => {
+    expect(planSectionGroups([5, 1, 1, 1])).toEqual([
+      { sections: [0], packed: false },
+      { sections: [1, 2, 3], packed: true },
+    ]);
+  });
+
+  it('a big section always keeps a row of its own, and keeps reading order', () => {
+    const groups = planSectionGroups([1, 1, 4, 2, 1]);
+    expect(groups).toEqual([
+      { sections: [0, 1], packed: true },
+      { sections: [2], packed: false },
+      { sections: [3, 4], packed: true },
+    ]);
+    expect(groups.flatMap(g => g.sections)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('splits a long run evenly and never leaves a lone straggler when two columns would do', () => {
+    expect(planSectionGroups([1, 1, 1, 1]).map(g => g.sections)).toEqual([[0, 1], [2, 3]]);
+    expect(planSectionGroups([1, 1, 1, 1, 1]).map(g => g.sections)).toEqual([[0, 1, 2], [3, 4]]);
+  });
+
+  it('a lone small section is not packed; nothing gives nothing', () => {
+    expect(planSectionGroups([3, 1, 3])[1]).toEqual({ sections: [1], packed: false });
+    expect(planSectionGroups([])).toEqual([]);
   });
 });
