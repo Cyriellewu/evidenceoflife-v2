@@ -37,6 +37,8 @@ export interface KeepsakeJob {
   progress: SegmentProgress | 'reading';
   kept: KeptPhoto | null;
   failure: unknown;
+  /** The photo was a scene (a landscape), so it stays a photo. */
+  scene: boolean;
   attached: JobAttachment | null;
   abort: AbortController;
   listeners: Set<() => void>;
@@ -105,6 +107,7 @@ export async function startKeepsakeJob(opts: { file: Blob; userId: string; sourc
     progress: 'reading',
     kept: null,
     failure: null,
+    scene: false,
     attached: null,
     abort: new AbortController(),
     listeners: new Set(),
@@ -121,6 +124,7 @@ export async function startKeepsakeJob(opts: { file: Blob; userId: string; sourc
           emit(job);
         },
         onError: (err) => { failure = err; },
+        onScene: () => { job.scene = true; },
       });
       if (job.abort.signal.aborted) return;
       if (out) {

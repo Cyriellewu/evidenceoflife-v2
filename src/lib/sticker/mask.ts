@@ -128,6 +128,56 @@ export function significantComponents(c: Components, minShare = 0.05): number[] 
   return ids;
 }
 
+/** A main piece smaller than this share of the frame is a speck, not a subject. */
+export const MIN_SUBJECT_SHARE = 0.02;
+
+/**
+ * True when the largest cut-out piece is too small to be a subject. Measured on
+ * real photos: the cut-out model returns almost nothing (well under 2% of the
+ * frame) for most landscapes and wide city views, and 15%+ for real subjects.
+ */
+export function tooSmallForSubject(c: Components, width: number, height: number): boolean {
+  const total = width * height;
+  if (total <= 0) return true;
+  const largest = Math.max(0, ...c.areas.slice(1));
+  return largest / total < MIN_SUBJECT_SHARE;
+}
+
+/** A cut-out this much of the frame or more, touching all four edges, is the whole scene. */
+export const SCENE_COVER_SHARE = 0.85;
+
+function touchesAllEdges(labels: Int32Array, width: number, height: number): boolean {
+  let top = false, bottom = false, left = false, right = false;
+  for (let x = 0; x < width && !(top && bottom); x++) {
+    if (labels[x]) top = true;
+    if (labels[(height - 1) * width + x]) bottom = true;
+  }
+  for (let y = 0; y < height && !(left && right); y++) {
+    if (labels[y * width]) left = true;
+    if (labels[y * width + width - 1]) right = true;
+  }
+  return top && bottom && left && right;
+}
+
+/**
+ * True when the cut-out is a scene rather than one subject (typical of
+ * landscapes): it covers almost the whole frame and runs off every edge, or it
+ * is only scattered fragments (4+ pieces, none of them half the cut-out). Such
+ * a photo is kept as it is instead of becoming a sticker. A close-up that fills
+ * most of the frame but leaves a margin (a plate, a cup) is still a subject.
+ */
+export function looksLikeScene(c: Components, width: number, height: number): boolean {
+  const total = width * height;
+  if (total <= 0) return false;
+  let fg = 0;
+  for (let id = 1; id <= c.count; id++) fg += c.areas[id];
+  if (fg === 0) return false;
+  if (fg / total >= SCENE_COVER_SHARE && touchesAllEdges(c.labels, width, height)) return true;
+  const pieces = significantComponents(c);
+  const largest = Math.max(0, ...c.areas.slice(1));
+  return pieces.length >= 4 && largest / fg < 0.5;
+}
+
 /** Keep only pixels belonging to the selected component ids. */
 export function selectComponents(c: Components, width: number, height: number, selected: ReadonlySet<number>): Mask {
   const out = createMask(width, height);

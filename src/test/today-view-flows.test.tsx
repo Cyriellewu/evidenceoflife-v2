@@ -538,7 +538,7 @@ describe('TodayView Cut out runs in the background', () => {
   let finish: (r: { width: number; height: number; alpha: Uint8ClampedArray }) => void;
   let fail: (e: Error) => void;
   const slowCutout = () => segmentImage.mockImplementation(() => new Promise((res, rej) => { finish = res; fail = rej; }));
-  const objectFound = () => finish({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+  const objectFound = () => finish({ width: 4, height: 4, alpha: Uint8ClampedArray.from({ length: 16 }, (_, i) => ([5, 6, 9, 10].includes(i) ? 255 : 0)) /* a centred subject */ });
   /** A host that saves into a list the view can read back, like the real Recap does. */
   const hostWithList = () => {
     const list: Moment[] = [];
@@ -699,7 +699,7 @@ describe('TodayView Cut out runs in the background', () => {
 describe('TodayView Cut out (keepsake) on the draft photo', () => {
   const at = (hhmm: string) => new Date(`${DATE}T${hhmm}:00`).toISOString();
   const pngFile = () => new File(['png-bytes'], 'cup.png', { type: 'image/png' });
-  const objectFound = () => segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+  const objectFound = () => segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: Uint8ClampedArray.from({ length: 16 }, (_, i) => ([5, 6, 9, 10].includes(i) ? 255 : 0)) /* a centred subject */ });
   const pick = (file: File) => fireEvent.change(screen.getByTestId('composer-photo-input'), { target: { files: [file] } });
   const attach = async () => {
     pick(pngFile());
@@ -843,6 +843,20 @@ describe('TodayView Cut out (keepsake) on the draft photo', () => {
     expect(payload.id).toBeUndefined();
     expect(payload.tags ?? []).not.toContain('keepsake');
     expect(payload.photos).toHaveLength(1);
+    expect(payload.photos[0]).toMatch(/^data:image\/png/);
+  });
+
+  it('a landscape (cut-out fills the frame edge to edge) stays a photo and says it looks like a scene', async () => {
+    localStorage.setItem('eol-keepsake-model-ok', '1');
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+    const { onAddMoment } = renderToday();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    expect(await screen.findByTestId('keepsake-fallback')).toHaveTextContent('This looks like a scene, so it stays a normal photo.');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { tags?: string[]; photos: string[] };
+    expect(payload.tags ?? []).not.toContain('keepsake');
     expect(payload.photos[0]).toMatch(/^data:image\/png/);
   });
 
