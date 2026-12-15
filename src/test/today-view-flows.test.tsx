@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Moment } from '@/types';
 import { DETAIL_SEPARATOR } from '@/components/views/today/todayHelpers';
@@ -43,6 +43,7 @@ import { LanguageProvider, useLanguage } from '@/hooks/useLanguage';
 import { useMoments } from '@/hooks/useMoments';
 import { showUndoToast } from '@/lib/undoToast';
 import { Toaster } from '@/components/ui/toaster';
+import { resetKeepsakeJobs } from '@/lib/keepsakeJobs';
 
 const NOW = new Date('2026-06-10T15:00:00');
 const DATE = '2026-06-10';
@@ -527,6 +528,174 @@ describe('TodayView recap journal page', () => {
   });
 });
 
+describe('TodayView Cut out runs in the background', () => {
+  const pngFile = (name = 'cup.png') => new File(['png-bytes-' + name], name, { type: 'image/png' });
+  const pick = (...files: File[]) => fireEvent.change(screen.getByTestId('composer-photo-input'), { target: { files } });
+  const attach = async () => {
+    pick(pngFile());
+    await waitFor(() => expect(document.querySelector('img[src^="data:image/png"]')).not.toBeNull());
+  };
+  let finish: (r: { width: number; height: number; alpha: Uint8ClampedArray }) => void;
+  let fail: (e: Error) => void;
+  const slowCutout = () => segmentImage.mockImplementation(() => new Promise((res, rej) => { finish = res; fail = rej; }));
+  const objectFound = () => finish({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+  /** A host that saves into a list the view can read back, like the real Recap does. */
+  const hostWithList = () => {
+    const list: Moment[] = [];
+    const onAddMoment = vi.fn(async (d: { photos: string[]; tags?: string[] }) => {
+      const m = moment({ id: 'm-new', text: 'Cup', photos: d.photos, tags: d.tags ?? [] });
+      list.push(m);
+      return m;
+    });
+    const view = renderToday({ onAddMoment: onAddMoment as never, getMomentsForDate: (d: string) => list.filter((m) => m.date === d), allMoments: list, historyMoments: list });
+    return { ...view, list, onAddMoment };
+  };
+  const photoEdits = (onEditMoment: ReturnType<typeof vi.fn>) =>
+    onEditMoment.mock.calls.filter((c) => Object.prototype.hasOwnProperty.call(c[1] as object, 'photos'));
+
+  beforeEach(() => {
+    resetKeepsakeJobs();
+    segmentImage.mockReset();
+    URL.revokeObjectURL = vi.fn();
+    localStorage.clear();
+    localStorage.setItem('app-language', 'en');
+    localStorage.setItem('eol-keepsake-model-ok', '1');
+    slowCutout();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetKeepsakeJobs();
+  });
+
+  it('keeps the composer usable while the cut-out runs, with a quiet badge on the photo', async () => {
+    renderToday();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    expect(await screen.findByTestId('keepsake-progress')).toBeInTheDocument();
+    expect(screen.getByTestId('photo-busy')).toHaveTextContent('Cutting out…');
+    const input = screen.getByPlaceholderText('What happened?') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'still typing' } });
+    expect(input.value).toBe('still typing');
+    expect(screen.getByRole('button', { name: 'Send' })).not.toBeDisabled();
+  });
+
+  it('Send before it is done saves the original photo, then updates that same moment to the sticker exactly once', async () => {
+    const { onEditMoment, onAddMoment } = hostWithList();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    await screen.findByTestId('keepsake-progress');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const first = (onAddMoment.mock.calls[0] as unknown[])[0] as { id?: string; photos: string[]; tags?: string[] };
+    expect(first.id).toBeUndefined();
+    expect(first.photos[0]).toMatch(/^data:image\/png/);
+    expect(first.tags ?? []).not.toContain('keepsake');
+    expect(photoEdits(onEditMoment)).toHaveLength(0);
+    await waitFor(() => expect(screen.queryByTestId('keepsake-progress')).toBeNull());
+    // The composer is free again and does not get the sticker back.
+    expect(document.querySelector('img[src^="data:image/webp"]')).toBeNull();
+
+    await act(async () => { objectFound(); });
+    await waitFor(() => expect(photoEdits(onEditMoment)).toHaveLength(1));
+    const [id, patch] = photoEdits(onEditMoment)[0] as [string, { photos: string[]; tags: string[] }];
+    expect(id).toBe('m-new');
+    expect(patch.photos).toHaveLength(1);
+    expect(patch.photos[0]).toMatch(/^data:image\/webp/);
+    expect(patch.tags).toContain('keepsake');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(photoEdits(onEditMoment)).toHaveLength(1);
+    expect(segmentImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed cut-out after Send leaves the normal photo alone', async () => {
+    const { onEditMoment, onAddMoment } = hostWithList();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    await screen.findByTestId('keepsake-progress');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    await act(async () => { fail(new Error('server down')); });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(photoEdits(onEditMoment)).toHaveLength(0);
+  });
+
+  it('does nothing when the moment was deleted before the sticker arrived', async () => {
+    const { onEditMoment, onAddMoment, list } = hostWithList();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    await screen.findByTestId('keepsake-progress');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    list.length = 0; // deleted meanwhile
+    await act(async () => { objectFound(); });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(photoEdits(onEditMoment)).toHaveLength(0);
+  });
+
+  describe('auto cut-out (opt-in, server only)', () => {
+    beforeEach(() => {
+      vi.stubEnv('VITE_CUTOUT_API_URL', 'https://eol-cutout.example.hf.space');
+      localStorage.setItem('eol-keepsake-upload-ok', '1');
+    });
+
+    it('ON: attaching one photo starts exactly one cut-out without a tap', async () => {
+      localStorage.setItem('eol-keepsake-auto', '1');
+      renderToday();
+      await attach();
+      await waitFor(() => expect(segmentImage).toHaveBeenCalledTimes(1));
+      expect(await screen.findByTestId('keepsake-progress')).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(segmentImage).toHaveBeenCalledTimes(1);
+    });
+
+    it('OFF (the default): nothing runs until Cut out is tapped', async () => {
+      renderToday();
+      await attach();
+      expect(screen.getByRole('switch', { name: 'Auto cut-out' })).toHaveAttribute('aria-checked', 'false');
+      await new Promise((r) => setTimeout(r, 50));
+      expect(segmentImage).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('keepsake-cut'));
+      await waitFor(() => expect(segmentImage).toHaveBeenCalledTimes(1));
+    });
+
+    it('ON: two photos never auto-start', async () => {
+      localStorage.setItem('eol-keepsake-auto', '1');
+      renderToday();
+      pick(pngFile('a.png'), pngFile('b.png'));
+      await waitFor(() => expect(document.querySelectorAll('img[src^="data:image/png"]').length).toBeGreaterThan(1));
+      await new Promise((r) => setTimeout(r, 700));
+      expect(segmentImage).not.toHaveBeenCalled();
+    });
+
+    it('the choice is remembered across a reload and counts as agreeing to send the photo', async () => {
+      localStorage.removeItem('eol-keepsake-upload-ok');
+      const first = renderToday();
+      await attach();
+      fireEvent.click(screen.getByRole('switch', { name: 'Auto cut-out' }));
+      expect(localStorage.getItem('eol-keepsake-auto')).toBe('1');
+      expect(localStorage.getItem('eol-keepsake-upload-ok')).toBe('1');
+      first.unmount();
+      cleanup();
+      segmentImage.mockClear();
+      renderToday();
+      await attach();
+      await waitFor(() => expect(segmentImage).toHaveBeenCalledTimes(1)); // ON after the "reload", no consent prompt
+      expect(screen.queryByTestId('keepsake-confirm')).toBeNull();
+      expect(screen.getByRole('switch', { name: 'Auto cut-out' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('is not offered without a server', async () => {
+      vi.stubEnv('VITE_CUTOUT_API_URL', '');
+      localStorage.setItem('eol-keepsake-auto', '1');
+      renderToday();
+      await attach();
+      expect(screen.queryByRole('switch', { name: 'Auto cut-out' })).toBeNull();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(segmentImage).not.toHaveBeenCalled();
+    });
+  });
+});
+
 describe('TodayView Cut out (keepsake) on the draft photo', () => {
   const at = (hhmm: string) => new Date(`${DATE}T${hhmm}:00`).toISOString();
   const pngFile = () => new File(['png-bytes'], 'cup.png', { type: 'image/png' });
@@ -538,9 +707,15 @@ describe('TodayView Cut out (keepsake) on the draft photo', () => {
   };
 
   beforeEach(() => {
+    resetKeepsakeJobs();
     segmentImage.mockReset();
     URL.revokeObjectURL = vi.fn();
     localStorage.removeItem('eol-keepsake-model-ok');
+    localStorage.removeItem('eol-keepsake-upload-ok');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it('the resting composer row has no cut-out button; it appears once one photo is attached', async () => {
@@ -572,13 +747,53 @@ describe('TodayView Cut out (keepsake) on the draft photo', () => {
     expect(screen.queryByTestId('keepsake-cut')).toBeNull();
   });
 
-  it('asks before the one-time model download, then replaces the photo and saves a keepsake moment with a stable id', async () => {
+  it('with a cut-out server: says the photo is sent there and not stored, then cuts out and remembers the answer', async () => {
+    vi.stubEnv('VITE_CUTOUT_API_URL', 'https://eol-cutout.example.hf.space');
     objectFound();
     const { onAddMoment } = renderToday();
     await attach();
     fireEvent.click(screen.getByTestId('keepsake-cut'));
     const confirm = await screen.findByTestId('keepsake-confirm');
-    expect(confirm).toHaveTextContent(/large model, one time/);
+    expect(confirm).toHaveTextContent('Send this photo to the cut-out server?');
+    expect(confirm).toHaveTextContent(/removes the background/);
+    expect(confirm).toHaveTextContent(/not stored/);
+    expect(confirm).not.toHaveTextContent(/download/i);
+    expect(segmentImage).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Send and cut out' }));
+    await waitFor(() => expect(document.querySelector('img[src^="data:image/webp"]')).not.toBeNull());
+    expect(localStorage.getItem('eol-keepsake-upload-ok')).toBe('1');
+    expect(localStorage.getItem('eol-keepsake-model-ok')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    expect(((onAddMoment.mock.calls[0] as unknown[])[0] as { tags: string[] }).tags).toContain('keepsake');
+  });
+
+  it('on a phone with no server: shows a clear note, never asks, never cuts out, keeps the photo', async () => {
+    vi.stubEnv('VITE_CUTOUT_API_URL', '');
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148');
+    const { onAddMoment } = renderToday();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    expect(await screen.findByTestId('keepsake-fallback')).toHaveTextContent('Cut out is not available on phones yet');
+    expect(screen.queryByTestId('keepsake-confirm')).toBeNull();
+    expect(segmentImage).not.toHaveBeenCalled();
+    expect(document.querySelector('img[src^="data:image/png"]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { tags?: string[]; photos: string[] };
+    expect(payload.tags ?? []).not.toContain('keepsake');
+    expect(payload.photos[0]).toMatch(/^data:image\/png/);
+  });
+
+  it('asks before the one-time model download (desktop, no server), then replaces the photo and saves a keepsake moment with a stable id', async () => {
+    objectFound();
+    const { onAddMoment } = renderToday();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    const confirm = await screen.findByTestId('keepsake-confirm');
+    expect(confirm).toHaveTextContent('Download the cut-out model?');
+    expect(confirm).toHaveTextContent(/one-time download/);
+    expect(confirm).not.toHaveTextContent(/sent|server/i);
     expect(segmentImage).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(document.querySelector('img[src^="data:image/webp"]')).not.toBeNull());

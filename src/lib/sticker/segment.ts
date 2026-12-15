@@ -1,9 +1,14 @@
-// Lazy segmentation loader for the sticker prototype.
+// Segmentation entry point for the sticker prototype and keepsakes.
 //
-// Nothing in this file imports the ML library at module load. The library
-// (@huggingface/transformers, Apache-2.0) is pulled in with a dynamic import
-// only when `segmentImage` actually runs, and the model weights are fetched by
-// the user's browser at that moment and cached by the browser (Cache API).
+// With VITE_CUTOUT_API_URL set, photos are cut out by that server (remoteCutout.ts).
+// Otherwise, on desktop-class devices only, the in-browser model runs: nothing
+// here imports the ML library at module load; @huggingface/transformers
+// (Apache-2.0) is pulled in with a dynamic import only when the local model
+// actually runs. Phones and tablets never load it (it exhausts memory in iOS
+// Safari and the page crashes).
+
+import { isPhoneClassDevice, resolveCutoutMode } from './cutoutMode';
+import { remoteSegment } from './remoteCutout';
 
 export interface SegmentConfig {
   /** Hugging Face style model id, or a path under `host`. */
@@ -29,7 +34,7 @@ export function resolveSegmentConfig(env: Record<string, string | undefined> = i
   };
 }
 
-export type SegmentPhase = 'loading-library' | 'downloading-model' | 'running';
+export type SegmentPhase = 'loading-library' | 'downloading-model' | 'uploading' | 'waking-server' | 'running';
 
 export interface SegmentProgress {
   phase: SegmentPhase;
@@ -61,7 +66,7 @@ declare global {
 }
 
 export class SegmentError extends Error {
-  constructor(message: string, readonly cause?: unknown) {
+  constructor(message: string, readonly cause?: unknown, readonly code?: 'phone-unsupported') {
     super(message);
     this.name = 'SegmentError';
   }
@@ -114,6 +119,10 @@ export function canRunLocalModel(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoi
 let cached: { key: string; promise: Promise<(url: string) => Promise<{ data: ArrayLike<number>; width: number; height: number; channels: number }>> } | null = null;
 
 export const realSegment: SegmentFn = async ({ imageUrl, config, onProgress }) => {
+  // Never load the local model on a phone or tablet: it crashes the page there.
+  if (isPhoneClassDevice()) {
+    throw new SegmentError('Cut out is not available on phones yet.', undefined, 'phone-unsupported');
+  }
   const cfg = { ...resolveSegmentConfig(), ...config };
   const key = JSON.stringify(cfg);
   if (!canRunLocalModel()) {
@@ -160,15 +169,16 @@ export const realSegment: SegmentFn = async ({ imageUrl, config, onProgress }) =
 
 /** Whether the UI should offer cut-out at all on this device. */
 export function cutOutAvailable(): boolean {
-  if (import.meta.env.DEV && typeof window !== 'undefined' && window.__EOL_STICKER_SEGMENT__) return true;
-  return canRunLocalModel();
+  const mode = resolveCutoutMode();
+  if (mode === 'hook' || mode === 'server') return true;
+  return mode === 'local' && canRunLocalModel();
 }
 
 /** Entry point used by the UI. In dev/test builds a window hook can stand in for the model. */
 export const segmentImage: SegmentFn = (req) => {
-  if (import.meta.env.DEV && typeof window !== 'undefined' && window.__EOL_STICKER_SEGMENT__) {
-    return window.__EOL_STICKER_SEGMENT__(req);
-  }
+  const mode = resolveCutoutMode();
+  if (mode === 'hook' && window.__EOL_STICKER_SEGMENT__) return window.__EOL_STICKER_SEGMENT__(req);
+  if (mode === 'server') return remoteSegment(req);
   return realSegment(req);
 };
 

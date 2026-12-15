@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useRef, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { StorageImage } from '@/components/StorageImage';
 import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
@@ -73,6 +73,8 @@ interface SortablePhotoStripProps {
   onOpen?: (index: number) => void;
   size?: PhotoStripSize;
   className?: string;
+  /** Calm in-progress badge on the first photo (e.g. "Cutting out…"); the strip stays interactive. */
+  busyLabel?: string;
   /** Rendered after the last photo, inside the scrolling strip (e.g. an add button). */
   trailing?: ReactNode;
 }
@@ -89,9 +91,10 @@ interface ItemProps {
   removeLabel: string;
   onRemove?: (index: number) => void;
   onOpen?: (index: number) => void;
+  busyLabel?: string;
 }
 
-function SortablePhoto({ id, photo, index, size, sortable, showCover, fresh, coverLabel, removeLabel, onRemove, onOpen }: ItemProps) {
+function SortablePhoto({ id, photo, index, size, sortable, showCover, fresh, coverLabel, removeLabel, onRemove, onOpen, busyLabel }: ItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
     disabled: !sortable,
@@ -137,6 +140,16 @@ function SortablePhoto({ id, photo, index, size, sortable, showCover, fresh, cov
           {coverLabel}
         </span>
       )}
+      {busyLabel && (
+        <span
+          data-testid="photo-busy"
+          role="status"
+          className="pointer-events-none absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-background/80 px-2 py-0.5 text-caption2 text-foreground/85 backdrop-blur-sm"
+        >
+          <Loader2 size={12} aria-hidden className="flex-shrink-0 motion-safe:animate-spin" />
+          <span>{busyLabel}</span>
+        </span>
+      )}
       {onRemove && (
         <button
           type="button"
@@ -152,7 +165,7 @@ function SortablePhoto({ id, photo, index, size, sortable, showCover, fresh, cov
 }
 
 /** Horizontal photo strip; long-press (touch) or drag (mouse/keyboard) to reorder. The first photo is the cover. */
-export function SortablePhotoStrip({ photos, onReorder, onRemove, onOpen, size = 'sm', className, trailing }: SortablePhotoStripProps) {
+export function SortablePhotoStrip({ photos, onReorder, onRemove, onOpen, size = 'sm', className, trailing, busyLabel }: SortablePhotoStripProps) {
   const { lang } = useLanguage();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -197,6 +210,7 @@ export function SortablePhotoStrip({ photos, onReorder, onRemove, onOpen, size =
               removeLabel={lang === 'zh' ? '删除照片' : 'Remove photo'}
               onRemove={onRemove}
               onOpen={onOpen}
+              busyLabel={i === 0 ? busyLabel : undefined}
             />
           ))}
           {trailing}

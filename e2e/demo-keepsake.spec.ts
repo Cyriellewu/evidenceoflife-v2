@@ -64,6 +64,30 @@ test('Cut out on the attached photo turns it into a keepsake on today', async ({
   await expect(page.locator('[data-kind="sticker"]')).toHaveCount(2, { timeout: 10_000 });
 });
 
+test('Send before the cut-out is done: the moment is saved as a photo, then becomes a sticker in place', async ({ page }) => {
+  await installMock(page);
+  // Hold the (mock) cut-out until the test releases it, like a sleeping server.
+  await page.addInitScript(() => {
+    const inner = window.__EOL_STICKER_SEGMENT__!;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    (window as unknown as { __releaseCutout: () => void }).__releaseCutout = release;
+    window.__EOL_STICKER_SEGMENT__ = async (req) => { await gate; return inner(req); };
+  });
+  await page.goto('/demo-app');
+  await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  await switchToRecap(page);
+  const png = await syntheticPng(page);
+  await page.getByTestId('composer-photo-input').setInputFiles({ name: 'cup.png', mimeType: 'image/png', buffer: png });
+  await page.getByTestId('keepsake-cut').click();
+  await expect(page.getByTestId('photo-busy')).toContainText('Cutting out');
+  await page.getByPlaceholder('What happened?').fill('Cup, sent while cutting out');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('[data-kind="sticker"]')).toHaveCount(1); // still only the demo's own sticker
+  await page.evaluate(() => (window as unknown as { __releaseCutout: () => void }).__releaseCutout());
+  await expect(page.locator('[data-kind="sticker"]')).toHaveCount(2, { timeout: 20_000 });
+});
+
 test.describe('on an iPhone', () => {
   test.use({
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',

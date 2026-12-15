@@ -50,6 +50,14 @@ describe('makeKeepsake', () => {
     expect(revoke).toHaveBeenCalledWith('blob:photo');
   });
 
+  it('reports why a keepsake failed (the caller still gets null)', async () => {
+    const boom = new Error('server down');
+    segmentImage.mockRejectedValue(boom);
+    const onError = vi.fn();
+    expect(await makeKeepsake(photo(), { onError })).toBeNull();
+    expect(onError).toHaveBeenCalledWith(boom);
+  });
+
   it('returns null when no clear object is found', async () => {
     segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16) });
     expect(await makeKeepsake(photo())).toBeNull();
