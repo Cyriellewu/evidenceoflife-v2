@@ -1207,8 +1207,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
           {/* Right: date on top, Plan/Recap switch below. On phone the date
               sits low and to the right instead of matching the image height. */}
-          <div className="flex min-w-0 flex-1 flex-col gap-2 md:items-start md:justify-center">
-            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
+            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
               <span className="self-start text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {format(today, 'd')}
               </span>

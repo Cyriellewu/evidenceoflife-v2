@@ -28,3 +28,20 @@ for (const width of [1100, 1440, 2000]) {
     });
   });
 }
+
+for (const width of [1280, 1440]) {
+  test.describe(`desktop header balance ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test('date and Plan/Recap toggle use the row: toggle at far right, no overlap', async ({ page }) => {
+      await open(page);
+      const header = (await page.getByTestId('today-header').boundingBox())!;
+      const month = (await page.getByTestId('today-month').boundingBox())!;
+      const toggle = (await page.getByTestId('today-mode-toggle-plan').locator('xpath=..').boundingBox())!;
+      // Toggle hugs the right edge of the header (within the gutter).
+      expect(header.x + header.width - (toggle.x + toggle.width)).toBeLessThan(40);
+      // Date block ends well before the toggle starts.
+      expect(toggle.x - (month.x + month.width)).toBeGreaterThan(48);
+    });
+  });
+}
