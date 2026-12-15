@@ -150,14 +150,14 @@ describe('Month day page', () => {
     expect(screen.getByTestId('month-day-page')).toHaveTextContent('2 events');
   });
 
-  it('reuses the Recap journal layout: a collage on a paper card for photos, one folded line for small entries', () => {
+  it('reuses the Recap journal layout: a collage on a paper card for photos, mini cards for small entries', () => {
     render(<CalendarView {...props} />);
     const page = screen.getByTestId('month-day-page');
     expect(within(page).getByTestId('month-day-recap')).toBeInTheDocument();
     expect(within(page).getAllByTestId('recap-entry').length).toBeGreaterThanOrEqual(2);
     expect(within(page).getAllByTestId('recap-collage').length).toBeGreaterThanOrEqual(1);
     fireEvent.click(cell(10));
-    expect(within(screen.getByTestId('month-day-page')).getByTestId('recap-compact-run')).toBeInTheDocument();
+    expect(within(screen.getByTestId('month-day-page')).getByTestId('recap-mini-run')).toBeInTheDocument();
     expect(within(screen.getByTestId('month-day-page')).queryByTestId('recap-entry')).toBeNull();
   });
 

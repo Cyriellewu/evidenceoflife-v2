@@ -1,7 +1,7 @@
 /**
- * Pure layout rules for the Recap "journal page": which entries become paper
- * cards (highlights), which fold into one small line, how a photo collage is
- * laid out, and the deterministic tilt of a card. No React, no data fetching.
+ * Pure layout rules for the Recap "journal page": which entries become full
+ * paper cards (highlights), which become small mini cards, how a photo collage
+ * is laid out, and the deterministic tilt of a card. No React, no data fetching.
  */
 
 /** A moment that ran at least this long is a highlight even without a photo or note. */
@@ -10,10 +10,6 @@ export const HIGHLIGHT_MIN_MINUTES = 20;
 export const TOP_DURATION_COUNT = 3;
 /** Shortest run that can earn a "top by duration" spot. */
 export const TOP_DURATION_FLOOR_MINUTES = 10;
-/** At most this many cards per section; the rest fold into the small line. */
-export const MAX_CARDS_PER_SECTION = 6;
-/** Compact line shows this many entries, the rest hide behind "+N". */
-export const COMPACT_VISIBLE = 3;
 
 export type CollageVariant = 'none' | 'single' | 'pair' | 'trio';
 
@@ -43,7 +39,7 @@ export interface RecapLayoutInput {
   pinned?: boolean;
 }
 
-/** True when the entry earns a paper card (before the per-section cap). */
+/** True when the entry earns a full paper card (otherwise it is a mini card). */
 export function isHighlight(input: RecapLayoutInput): boolean {
   return input.photoCount > 0
     || input.hasNote
@@ -54,20 +50,20 @@ export function isHighlight(input: RecapLayoutInput): boolean {
 
 export type RecapBlock =
   | { kind: 'card'; index: number; wide: boolean }
-  | { kind: 'compact'; indices: number[] };
+  | { kind: 'mini'; indices: number[] };
 
 /**
- * Turns one section's entries (in time order) into cards and compact runs.
- * - Highlights: photo / note / link / pinned / long, plus the longest few timed ones.
- * - Over MAX_CARDS_PER_SECTION, the lowest-value extras fold into the compact line.
- * - Neighbouring non-highlights share one compact run.
+ * Turns one section's entries (in time order) into full cards and mini-card runs.
+ * - Highlights: photo / note / link / pinned / long, plus the longest few timed
+ *   ones, are full cards. There is no cap: every entry is a card of some size.
+ * - Neighbouring plain entries share one run of mini cards, packed several to a row.
  * - Photo cards and text-heavy cards span both columns (a single print sits
  *   beside its caption); the rest pair up in two loose columns.
- * `forceCard` ids (opened from the compact line) always stay cards.
+ * `lifted` ids (a mini card opened in place) always become full cards.
  */
 export function planRecapBlocks(
   inputs: readonly RecapLayoutInput[],
-  forceCard: ReadonlySet<string> = new Set(),
+  lifted: ReadonlySet<string> = new Set(),
 ): RecapBlock[] {
   const longest = inputs
     .map((it, index) => ({ index, min: it.durationMin }))
@@ -76,25 +72,9 @@ export function planRecapBlocks(
     .slice(0, TOP_DURATION_COUNT)
     .map(it => it.index);
 
-  const wanted = inputs.map((it, i) => forceCard.has(it.id) || it.pinned || isHighlight(it) || longest.includes(i));
-  // Cap: keep forced/pinned, then the richest (photos, then duration), drop the rest.
-  const cardIdx = wanted.flatMap((w, i) => (w ? [i] : []));
-  if (cardIdx.length > MAX_CARDS_PER_SECTION) {
-    const keep = new Set(
-      [...cardIdx]
-        .sort((a, b) => {
-          const sa = forceCard.has(inputs[a].id) || inputs[a].pinned ? 1 : 0;
-          const sb = forceCard.has(inputs[b].id) || inputs[b].pinned ? 1 : 0;
-          return sb - sa || inputs[b].photoCount - inputs[a].photoCount || inputs[b].durationMin - inputs[a].durationMin || a - b;
-        })
-        .slice(0, MAX_CARDS_PER_SECTION),
-    );
-    cardIdx.forEach(i => { if (!keep.has(i)) wanted[i] = false; });
-  }
-
   const blocks: RecapBlock[] = [];
   inputs.forEach((it, index) => {
-    if (wanted[index]) {
+    if (lifted.has(it.id) || isHighlight(it) || longest.includes(index)) {
       const variant = collageVariant(it.photoCount);
       // A photo card spans the page: one print beside its caption, or a collage above it.
       const wide = variant !== 'none' || (it.textLength ?? 0) > TEXT_HEAVY_CHARS;
@@ -102,16 +82,23 @@ export function planRecapBlocks(
       return;
     }
     const last = blocks[blocks.length - 1];
-    if (last && last.kind === 'compact') last.indices.push(index);
-    else blocks.push({ kind: 'compact', indices: [index] });
+    if (last && last.kind === 'mini') last.indices.push(index);
+    else blocks.push({ kind: 'mini', indices: [index] });
   });
+  // Half cards pair up two to a row. One left without a partner (before a wide
+  // card, a mini run or the end) takes the whole row instead of squeezing
+  // its title into half the page next to empty space.
+  let run: Extract<RecapBlock, { kind: 'card' }>[] = [];
+  const closeRun = () => {
+    if (run.length % 2 === 1) run[run.length - 1].wide = true;
+    run = [];
+  };
+  for (const block of blocks) {
+    if (block.kind === 'card' && !block.wide) run.push(block);
+    else closeRun();
+  }
+  closeRun();
   return blocks;
-}
-
-/** Entries a collapsed compact run shows, and how many sit behind "+N". */
-export function foldCompactRun<T>(items: readonly T[], expanded: boolean, visible = COMPACT_VISIBLE): { shown: T[]; hidden: number } {
-  if (expanded || items.length <= visible) return { shown: [...items], hidden: 0 };
-  return { shown: items.slice(0, visible), hidden: items.length - visible };
 }
 
 function hashId(id: string): number {
@@ -167,4 +154,14 @@ export function rulerHours(startHour: number, endHour: number): string[] {
   const out: string[] = [];
   for (let h = first; h <= last; h += 3) out.push(String(h).padStart(2, '0'));
   return out;
+}
+
+/** Which of three hand-drawn outlines a mini card uses, stable per id. */
+export function miniShapeFor(id: string): 0 | 1 | 2 {
+  return (hashId(`${id}:shape`) % 3) as 0 | 1 | 2;
+}
+
+/** About one mini card in five carries a small strip of tape. */
+export function miniHasTape(id: string): boolean {
+  return hashId(`${id}:mini-tape`) % 5 === 0;
 }

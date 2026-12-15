@@ -14,7 +14,7 @@ import { FloatingTimer, FocusTimerOverlay } from '@/components/FocusTimerOverlay
 import { DoodleTree, DOODLE_TREE_STAGES } from '@/components/DoodleTree';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import { wobblyArc } from '@/lib/timeRing';
-import { collectRunningTodos } from '@/lib/focusTimer';
+import { collectRunningSteps, collectRunningTodos } from '@/lib/focusTimer';
 import type { Todo } from '@/hooks/useTodos';
 
 beforeEach(() => { localStorage.setItem('app-language', 'en'); });
@@ -189,6 +189,24 @@ describe('collectRunningTodos (what the shell chip is built from)', () => {
     const today = [todo({ id: 'a' })];
     const prev = [todo({ id: 'a' }), todo({ id: 'night', timer_started_at: minutesAgo(600) })];
     expect(collectRunningTodos(today, prev, now).map(t => t.id)).toEqual(['a', 'night']);
+  });
+});
+
+describe('collectRunningSteps (shell capsule for sub-step timers)', () => {
+  const now = Date.now();
+  const step = (over: Record<string, unknown> = {}) =>
+    ({ id: 's1', title: 'Wire up API', is_completed: false, sort_order: 0, parent_due_id: 'p1', timer_started_at: new Date(now - 2 * 60_000).toISOString(), timer_seconds: 60, ...over }) as never;
+
+  it('lists a running step once, labelled by its parent, with banked seconds folded into the clock', () => {
+    const out = collectRunningSteps({ p1: [step(), step({ id: 's2', timer_started_at: null })] }, [todo({ id: 'p1', title: 'integration' })], now);
+    expect(out.map(r => r.step.id)).toEqual(['s1']);
+    expect(out[0].parentTitle).toBe('integration');
+    const elapsed = (now - new Date(out[0].todo.timer_started_at as string).getTime()) / 1000;
+    expect(Math.round(elapsed)).toBe(180);
+  });
+
+  it('skips steps of a completed parent', () => {
+    expect(collectRunningSteps({ p1: [step()] }, [todo({ id: 'p1', is_completed: true })], now)).toEqual([]);
   });
 });
 

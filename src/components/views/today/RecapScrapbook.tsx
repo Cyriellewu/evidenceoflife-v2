@@ -3,12 +3,14 @@ import { DoodleCircle, DoodleNode } from '@/components/DoodleCircle';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
-import { collageShown, collageVariant, foldCompactRun, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
+import { collageShown, collageVariant, miniHasTape, miniShapeFor, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
 
 /* The Recap "journal page" pieces: photo collage, washi tape, hour ruler,
-   the folded line of small entries, and the one round stamp. Presentational only. */
+   the mini cards for small entries, and the one round stamp. Presentational only. */
 
-const TILE = 'relative min-w-0 overflow-hidden rounded-md border border-border/40 bg-muted/20';
+/* A thin paper frame, wider at the foot: a small print, not a bare crop. */
+const TILE = 'relative min-w-0 rounded-[3px] bg-white/90 p-1 pb-2.5 shadow-[0_1px_2px_hsl(var(--foreground)/0.18),0_6px_10px_-6px_hsl(var(--foreground)/0.4)] dark:bg-white/85';
+const PRINT = 'relative h-full w-full overflow-hidden rounded-[1px] bg-muted/30';
 const IMG = 'block h-full w-full cursor-pointer object-cover';
 
 interface CollageProps {
@@ -30,8 +32,10 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className }: CollagePro
   const { shown, more } = collageShown(photos.length);
   const tile = (i: number, cls: string, overlay?: ReactNode) => (
     <div key={photos[i]} data-testid="photo-thumb" className={cn(TILE, cls)}>
-      <StorageImage src={photos[i]} alt={alt} draggable={false} onClick={onOpen ? () => onOpen(i) : undefined} className={IMG} />
-      {overlay}
+      <div className={PRINT}>
+        <StorageImage src={photos[i]} alt={alt} draggable={false} onClick={onOpen ? () => onOpen(i) : undefined} className={IMG} />
+        {overlay}
+      </div>
     </div>
   );
   return (
@@ -103,72 +107,101 @@ export function RecapHourRuler({ hours }: { hours: string[] }) {
   );
 }
 
-export interface CompactEntry {
+export interface MiniEntry {
   id: string;
   emoji?: string;
   title: string;
-  /** "5m", or the clock time when no duration was logged. */
-  meta: string;
+  /** Clock time, "09:30". */
+  time?: string;
+  /** Logged length ("5m"), when any. */
+  duration?: string;
   /** Spoken/tooltip text: time, title, length. */
   label: string;
   faded?: boolean;
 }
 
+/* Three pencilled outlines (viewBox 0 0 100 100, stretched to the card): corners
+   rounded unevenly and the lines bowed a little, as if drawn by hand. */
+const MINI_OUTLINES = [
+  'M3 2.5 Q50 0.5 97 2 Q99.5 8 98 50 Q99 92 96.5 97.5 Q50 99.5 3.5 97 Q0.5 90 2 50 Q0.5 10 3 2.5Z',
+  'M4 1.5 Q50 3 96 1 Q99 6 99 52 Q97.5 94 95 98.5 Q50 96.5 2.5 98 Q1 92 1.5 48 Q1 8 4 1.5Z',
+  'M2 3 Q48 1 98 3.5 Q99 10 97.5 48 Q99.5 90 97 96 Q52 99 4 98.5 Q1 92 2.5 52 Q0 12 2 3Z',
+] as const;
+
 /**
- * Small entries folded into one wrapped line: icon, title, length. Past three,
- * the rest sit behind "+N"; a tap on that opens them all, a tap on one entry
- * lifts it into a full card.
+ * A small hand-drawn paper card for a short, plain entry: icon, title (two
+ * lines at most), the time with a hand-ticked underline and the length. The
+ * outline is an SVG stroke, the tilt comes from the id (never random per render).
+ * Tapping it opens the entry.
  */
-export function RecapCompactRun({ entries, expanded, onToggle, onOpen, moreLabel, lessLabel }: {
-  entries: CompactEntry[];
-  expanded: boolean;
-  onToggle: () => void;
-  onOpen: (id: string) => void;
-  moreLabel: string;
-  lessLabel: string;
-}) {
-  const { shown, hidden } = foldCompactRun(entries, expanded);
+export function RecapMiniCard({ entry, index, onOpen }: { entry: MiniEntry; index: number; onOpen: (id: string) => void }) {
+  const tilt = tiltFor(entry.id);
+  const shape = miniShapeFor(entry.id);
+  const tape = miniHasTape(entry.id);
   return (
-    <div data-testid="recap-compact-run" className="col-span-2 flex min-h-11 flex-wrap items-center gap-x-1 gap-y-0.5 px-1 text-footnote text-muted-foreground">
-      {shown.map((entry, i) => (
-        <span key={entry.id} className="inline-flex min-w-0 items-center">
-          {i > 0 && <span aria-hidden className="mr-1 text-muted-foreground/40">·</span>}
-          <button
-            type="button"
-            data-testid="recap-compact-chip"
-            title={entry.label}
-            aria-label={entry.label}
-            onClick={() => onOpen(entry.id)}
-            className={cn('inline-flex min-h-11 min-w-0 max-w-[10rem] items-center gap-1 rounded-full px-1.5 transition-colors hover:text-foreground', entry.faded && 'opacity-60')}
-          >
-            {entry.emoji && <span className="flex-shrink-0 text-subhead leading-none"><DoodleEmoji emoji={entry.emoji} /></span>}
-            <span className="truncate text-foreground/75">{entry.title}</span>
-            <span className="flex-shrink-0 tabular-nums text-muted-foreground/70">{entry.meta}</span>
-          </button>
+    <button
+      type="button"
+      data-testid="recap-mini-card"
+      title={entry.label}
+      aria-label={entry.label}
+      onClick={() => onOpen(entry.id)}
+      style={{ '--tilt': `${tilt}deg` } as CSSProperties}
+      className={cn(
+        'group relative block min-h-14 min-w-0 max-w-full rotate-[var(--tilt)] px-3 pb-2 pt-2.5 text-left transition-transform active:scale-[0.98] motion-reduce:rotate-0',
+        index % 2 === 1 && 'mt-1.5',
+        entry.faded && 'opacity-60',
+      )}
+    >
+      <svg
+        aria-hidden
+        data-testid="recap-mini-outline"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 h-full w-full overflow-visible drop-shadow-[0_6px_8px_hsl(var(--foreground)/0.14)]"
+      >
+        <path
+          d={MINI_OUTLINES[shape]}
+          fill="hsl(var(--card))"
+          stroke="hsl(var(--foreground) / 0.32)"
+          strokeWidth={1.4}
+          strokeLinejoin="round"
+          strokeDasharray={entry.faded ? '4 3' : undefined}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      {tape && (
+        <span
+          aria-hidden
+          data-testid="recap-mini-tape"
+          className={cn('pointer-events-none absolute -top-1.5 z-10 h-3 w-8 rounded-[2px] bg-primary/30 dark:bg-primary/40', tapeCornerFor(entry.id) === 'left' ? 'left-2' : 'right-2')}
+          style={{ transform: `rotate(${tapeTiltFor(entry.id)}deg)` }}
+        />
+      )}
+      <span className="relative flex min-w-0 flex-col gap-1">
+        <span className="flex min-w-0 items-center gap-1.5 text-caption tabular-nums text-muted-foreground/80">
+          {entry.emoji && <span className="flex-shrink-0 text-subhead leading-none"><DoodleEmoji emoji={entry.emoji} /></span>}
+          {entry.time && (
+            <span className="relative">
+              {entry.time}
+              {/* The hand-ticked underline of the time. */}
+              <svg aria-hidden viewBox="0 0 24 4" className="absolute -bottom-1 left-0 h-1 w-full overflow-visible text-primary/60" fill="none" preserveAspectRatio="none">
+                <path d="M0.5 2.6 C6 0.8 12 3.4 23.5 1.4" stroke="currentColor" strokeWidth={1.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              </svg>
+            </span>
+          )}
+          {entry.duration && <span className="ml-auto flex-shrink-0 text-muted-foreground/70">{entry.duration}</span>}
         </span>
-      ))}
-      {hidden > 0 && (
-        <button
-          type="button"
-          data-testid="recap-compact-more"
-          aria-expanded={expanded}
-          onClick={onToggle}
-          className="inline-flex min-h-11 items-center rounded-full px-2 text-caption text-muted-foreground/80 transition-colors hover:text-foreground"
-        >
-          {moreLabel.replace('{n}', String(hidden))}
-        </button>
-      )}
-      {expanded && entries.length > 3 && (
-        <button
-          type="button"
-          data-testid="recap-compact-less"
-          aria-expanded
-          onClick={onToggle}
-          className="inline-flex min-h-11 items-center rounded-full px-2 text-caption text-muted-foreground/80 transition-colors hover:text-foreground"
-        >
-          {lessLabel}
-        </button>
-      )}
+        <span className="line-clamp-2 break-words text-footnote font-medium leading-snug text-foreground/90">{entry.title}</span>
+      </span>
+    </button>
+  );
+}
+
+/** A run of mini cards: two to a row on a phone, three on wider pages. */
+export function RecapMiniRun({ entries, onOpen }: { entries: MiniEntry[]; onOpen: (id: string) => void }) {
+  return (
+    <div data-testid="recap-mini-run" className="col-span-2 grid grid-cols-2 items-start gap-x-3 gap-y-3 px-0.5 sm:grid-cols-3">
+      {entries.map((entry, i) => <RecapMiniCard key={entry.id} entry={entry} index={i} onOpen={onOpen} />)}
     </div>
   );
 }
@@ -196,16 +229,19 @@ export function RecapStamp({ count, active, unit }: { count: number; active?: st
  * tape corner derived from the entry id (never random per render). Shared by
  * Today's Recap and the Calendar month day page.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nodeIndex, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, children }: {
+export function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nodeIndex, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, headerIcon, children }: {
   fresh?: boolean; nodeVariant?: number; nodeIndex?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
+  /** The category doodle, drawn by the time so the title keeps the card's full width. */
+  headerIcon?: ReactNode;
 }) {
   // A card level with the page while it is being edited, and when it carries a lot of text.
   const tilt = editing ? 0 : tiltFor(entryId, textLength);
   const outlineStyle: CSSProperties | undefined = isPlanOutline
     ? { borderStyle: 'dashed', borderWidth: '1.8px', borderColor: color }
     : undefined;
+  const shape = miniShapeFor(entryId);
   return (
     <div
       data-fresh={fresh ? 'true' : undefined}
@@ -215,11 +251,20 @@ export function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nod
     >
       <div
         className={cn(
-          'relative min-w-0 max-w-full rotate-[var(--tilt)] rounded-xl border bg-card px-2.5 pb-2.5 pt-2 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_8px_16px_-10px_hsl(var(--foreground)/0.22)] motion-reduce:rotate-0',
+          'relative min-w-0 max-w-full rotate-[var(--tilt)] rounded-xl border bg-gradient-to-br from-card via-card to-secondary/40 px-2.5 pb-2.5 pt-2 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_8px_16px_-10px_hsl(var(--foreground)/0.22)] motion-reduce:rotate-0',
           isPlanOutline ? '' : 'border-border/50',
         )}
         style={outlineStyle}
       >
+        {/* A second, faint pencil line a hair off the first: the card edge reads as drawn twice. */}
+        {!isPlanOutline && (
+          <span
+            aria-hidden
+            data-testid="recap-card-outline"
+            className="pointer-events-none absolute -inset-[2px] rounded-[0.8rem] border border-foreground/15"
+            style={{ transform: `rotate(${shape === 1 ? -0.5 : 0.5}deg)` }}
+          />
+        )}
         {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} />}
         {/* Each card writes its own time; the page margin only orients. */}
         <div className="mb-1.5 flex items-center gap-1.5">
@@ -227,6 +272,7 @@ export function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nod
             <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} animate staggerIndex={nodeIndex} />
           </span>
           {timeStr && <span className="tabular-nums text-footnote font-medium text-muted-foreground/80">{timeStr}</span>}
+          {headerIcon && <span data-testid="recap-header-icon" className="flex flex-shrink-0 text-footnote leading-none">{headerIcon}</span>}
           {headerExtra && <span className="ml-auto">{headerExtra}</span>}
         </div>
         <div className="min-w-0 max-w-full overflow-hidden">{children}</div>

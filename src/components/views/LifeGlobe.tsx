@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { Shuffle } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plane, Shuffle, X } from 'lucide-react';
 import { hapticTap } from '@/lib/feedback';
-import type { Map as MapLibreMap, GeoJSONSource, Popup, MapMouseEvent, ExpressionSpecification } from 'maplibre-gl';
+import type { Map as MapLibreMap, GeoJSONSource, Popup, Marker, MapMouseEvent, ExpressionSpecification } from 'maplibre-gl';
 import { GLOBE_ATTRIBUTION, LIFE_MAP_COLOR, VECTOR_STYLE_URLS, webglAvailable } from '@/lib/mapBasemap';
 import { clusterCitiesForZoom, globeFraming, type GlobeCity } from '@/lib/lifeGlobe';
 import { readAccentTriplet } from '@/lib/accentPalette';
 import { doodlePinImage } from '@/lib/doodlePin';
+import { doodlePlaneImage } from '@/lib/doodlePlane';
+import {
+  JOURNEY_START_MS, handDrawnArc, journeyFrame, journeyLabel, journeyPlayedToday, legDurationMs, markJourneyPlayed,
+  partialPath, pathPosition, type JourneyStop,
+} from '@/lib/globeJourney';
+import { haversineKm } from '@/lib/lifeGlobe';
 
 /** Globe pin scale: 0.42 for a single quiet city up to 0.6 for a busy cluster (kept small so pins don't crowd the globe). */
 export function globePinScale(isCluster: boolean, intensity: number): number {
@@ -38,6 +44,12 @@ interface LifeGlobeProps {
   spinDegPerSec?: number;
   /** Idle time before the spin resumes. */
   idleMs?: number;
+  /**
+   * Chronological city sequence (already collapsed and capped by buildJourney).
+   * With 2+ stops the globe auto-plays a paper-plane flight through them once
+   * per calendar day and offers a replay button.
+   */
+  journey?: JourneyStop[];
 }
 
 const BOUNDARY_SOURCE = 'life-boundaries';
@@ -46,6 +58,11 @@ const CLUSTER_LAYER = 'life-clusters-dot';
 const HIT_LAYER = 'life-clusters-hit';
 const PIN_IMAGE = 'life-doodle-pin';
 const BOUNDARY_LAYER = 'life-boundaries-fill';
+const ARC_SOURCE = 'life-journey-arc';
+const ARC_LAYER = 'life-journey-arc-line';
+const PLANE_SOURCE = 'life-journey-plane';
+const PLANE_LAYER = 'life-journey-plane-icon';
+const PLANE_IMAGE = 'life-journey-plane';
 
 /** `--token` ("18 45% 55%") as a comma-separated hsl() colour MapLibre can parse. */
 function token(name: string, fallback: string): string {
@@ -77,15 +94,18 @@ function toFeatures(geojson: GeoJSON.GeoJsonObject, props: GeoJSON.GeoJsonProper
  * OpenFreeMap vector style). Zooming in flattens it into the regular map.
  * Marks are GeoJSON circle layers so they sit correctly on the sphere.
  */
-export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin = true, spinDegPerSec = 3, idleMs = 5000 }: LifeGlobeProps) {
+export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin = true, spinDegPerSec = 3, idleMs = 5000, journey }: LifeGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   // Latest props for map callbacks, which are bound once.
-  const latest = useRef({ cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin, spinDegPerSec, idleMs });
-  latest.current = { cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin, spinDegPerSec, idleMs };
+  const latest = useRef({ cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin, spinDegPerSec, idleMs, journey });
+  latest.current = { cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin, spinDegPerSec, idleMs, journey };
   const refreshRef = useRef<() => void>(() => {});
   const labelLanguageRef = useRef<() => void>(() => {});
   const memoryRef = useRef<() => void>(() => {});
+  const journeyToggleRef = useRef<() => void>(() => {});
+  const journeyAutoRef = useRef<() => void>(() => {});
+  const [journeyPlaying, setJourneyPlaying] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -260,6 +280,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       labelLanguageRef.current = applyLabelLanguage;
 
       m.on('style.load', () => {
+        if (journeyActive) stopJourney(); // a theme swap drops the journey layers
         // Keep the basemap quiet under the marks.
         for (const l of m.getStyle()?.layers ?? []) {
           if (/^(poi_|road_one_way_arrow|airport)/.test(l.id)) m.setLayoutProperty(l.id, 'visibility', 'none');
@@ -317,13 +338,15 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       // ---- idle auto-spin: chained linear easeTo, ~3 deg/s ----
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
       let onScreen = true;
+      let journeyActive = false;
+      let stopJourney: () => void = () => {};
       let lastTouch = performance.now();
       const memoryPopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, offset: 12, className: 'life-globe-popup' });
       const STEP_MS = 1000;
       const canSpin = () => {
         const { autoSpin: on } = latest.current;
         return !!on && !reduced?.matches && !document.hidden && onScreen && m.getZoom() < 3
-          && !popup?.isOpen() && !memoryPopup.isOpen() && !m.isMoving();
+          && !popup?.isOpen() && !memoryPopup.isOpen() && !m.isMoving() && !journeyActive;
       };
       const schedule = () => {
         clearTimeout(spinTimer);
@@ -349,7 +372,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       // Only note the touch. Never call m.stop() here: it also cancels the drag
       // gesture that this very mousedown / touchstart is starting. MapLibre
       // already halts the running spin animation itself when a drag begins.
-      const interrupt = () => { lastTouch = performance.now(); schedule(); };
+      const interrupt = () => { lastTouch = performance.now(); if (journeyActive) stopJourney(); schedule(); };
       for (const type of ['mousedown', 'touchstart', 'wheel', 'dragstart'] as const) {
         // Capture phase: note the touch before MapLibre's own handlers run, so
         // the spin step that their stop() triggers sees it and stays paused.
@@ -368,6 +391,145 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       // Intro first, then idle countdown.
       lastTouch = performance.now() + (intro ? 3200 : 0);
       schedule();
+
+
+      // ---- journey: a paper plane flies the owner's cities in order ----
+      let journeyRaf = 0;
+      let journeyTimer: ReturnType<typeof setTimeout> | undefined;
+      let labelMarker: Marker | null = null;
+      let planeReady = false;
+      const emptyFc = (): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features: [] });
+      const clearJourneyMap = () => {
+        labelMarker?.remove();
+        labelMarker = null;
+        for (const id of [PLANE_LAYER, ARC_LAYER]) if (m.getLayer(id)) m.removeLayer(id);
+        for (const id of [PLANE_SOURCE, ARC_SOURCE]) if (m.getSource(id)) m.removeSource(id);
+      };
+      stopJourney = () => {
+        cancelAnimationFrame(journeyRaf);
+        clearTimeout(journeyTimer);
+        journeyActive = false;
+        try { clearJourneyMap(); } catch { /* style swapped out */ }
+        if (!cancelled) setJourneyPlaying(false);
+      };
+      cleanups.push(() => { journeyActive = false; cancelAnimationFrame(journeyRaf); clearTimeout(journeyTimer); labelMarker?.remove(); });
+      const ensureJourneyLayers = async () => {
+        if (!planeReady) {
+          try {
+            const c = globePinColors();
+            const img = await doodlePlaneImage({ color: c.fill, outline: c.outline, width: 40 });
+            if (cancelled) return;
+            if (m.hasImage(PLANE_IMAGE)) m.removeImage(PLANE_IMAGE);
+            m.addImage(PLANE_IMAGE, img, { pixelRatio: 2 });
+            planeReady = true;
+          } catch { /* the arc still draws without the plane */ }
+        }
+        if (cancelled || !journeyActive) return;
+        if (!m.getSource(ARC_SOURCE)) m.addSource(ARC_SOURCE, { type: 'geojson', data: emptyFc() });
+        if (!m.getSource(PLANE_SOURCE)) m.addSource(PLANE_SOURCE, { type: 'geojson', data: emptyFc() });
+        if (!m.getLayer(ARC_LAYER)) {
+          m.addLayer({
+            id: ARC_LAYER, type: 'line', source: ARC_SOURCE,
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': token('--globe-pin', LIFE_MAP_COLOR), 'line-width': 2.4, 'line-dasharray': [2, 1.6], 'line-opacity': ['case', ['==', ['get', 'live'], 1], 0.95, 0.55] },
+          });
+        }
+        if (planeReady && !m.getLayer(PLANE_LAYER)) {
+          m.addLayer({
+            id: PLANE_LAYER, type: 'symbol', source: PLANE_SOURCE,
+            layout: {
+              'icon-image': PLANE_IMAGE, 'icon-size': 0.9, 'icon-rotate': ['get', 'bearing'], 'icon-rotation-alignment': 'map',
+              'icon-pitch-alignment': 'viewport', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+            },
+          });
+        }
+      };
+      const showLabel = (stop: JourneyStop | undefined) => {
+        if (!stop) { labelMarker?.remove(); labelMarker = null; return; }
+        if (!labelMarker) {
+          const el = document.createElement('div');
+          el.className = 'life-globe-journey-label';
+          labelMarker = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -16] });
+        }
+        labelMarker.getElement().textContent = journeyLabel(stop.firstAt, stop.cityName, latest.current.lang);
+        labelMarker.setLngLat([stop.lng, stop.lat]).addTo(m);
+      };
+      const startJourney = () => {
+        const stops = latest.current.journey ?? [];
+        if (stops.length < 2 || !m.isStyleLoaded()) return;
+        stopJourney();
+        journeyActive = true;
+        setJourneyPlaying(true);
+        lastTouch = performance.now();
+        popup?.remove();
+        memoryPopup.remove();
+        const legs = stops.slice(1).map((b, i) => {
+          const a = stops[i];
+          return { a, b, path: handDrawnArc(a, b, i), km: haversineKm(a.lat, a.lng, b.lat, b.lng) };
+        });
+        const arcFeature = (coords: Array<[number, number]>, live: number): GeoJSON.Feature => ({ type: 'Feature', properties: { live }, geometry: { type: 'LineString', coordinates: coords } });
+        const setArc = (features: GeoJSON.Feature[]) => (m.getSource(ARC_SOURCE) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+        const setPlane = (p: { lng: number; lat: number; bearing: number } | null) =>
+          (m.getSource(PLANE_SOURCE) as GeoJSONSource | undefined)?.setData(p
+            ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { bearing: p.bearing }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } }] }
+            : emptyFc());
+        const reduce = !!reduced?.matches;
+        void ensureJourneyLayers().then(() => {
+          if (cancelled || !journeyActive) return;
+          if (reduce) {
+            // No flight: show the whole route as a static drawing for a few seconds.
+            setArc(legs.map((l) => arcFeature(l.path, 0)));
+            journeyTimer = setTimeout(() => stopJourney(), 4500);
+            return;
+          }
+          const durations = legs.map((l) => legDurationMs(l.km));
+          const first = pathPosition(legs[0].path, 0);
+          setPlane(first);
+          showLabel(stops[0]);
+          m.easeTo({ center: [stops[0].lng, stops[0].lat], zoom: Math.min(Math.max(m.getZoom(), 2.2), 4), duration: JOURNEY_START_MS - 100, essential: true }, { journey: true });
+          let elapsed = 0;
+          let last = performance.now();
+          let shownStop: number | null = 0;
+          const tick = (now: number) => {
+            if (cancelled || !journeyActive) return;
+            // Cap the step so a hidden tab (no frames) simply pauses the flight.
+            elapsed += Math.min(now - last, 100);
+            last = now;
+            lastTouch = now;
+            const f = journeyFrame(durations, elapsed);
+            if (f.done) {
+              stopJourney();
+              lastTouch = performance.now();
+              m.easeTo({ center: [target.lng, target.lat], zoom: frame.zoom, duration: 1200, essential: true }, { journey: true });
+              return;
+            }
+            if (f.leg >= 0) {
+              const done = legs.slice(0, f.leg).map((l) => arcFeature(l.path, 0));
+              const cur = legs[f.leg];
+              setArc([...done, arcFeature(partialPath(cur.path, f.t), 1)]);
+              const pos = pathPosition(cur.path, f.t);
+              setPlane(pos);
+              if (elapsed >= JOURNEY_START_MS) m.jumpTo({ center: [pos.lng, pos.lat] }, { journey: true });
+            }
+            if (f.labelStop !== shownStop) { shownStop = f.labelStop; showLabel(f.labelStop == null ? undefined : stops[f.labelStop]); }
+            journeyRaf = requestAnimationFrame(tick);
+          };
+          journeyRaf = requestAnimationFrame((t0) => { last = t0; tick(t0); });
+        });
+      };
+      journeyToggleRef.current = () => { if (journeyActive) stopJourney(); else startJourney(); };
+      // Auto-play once per calendar day, after the intro fly-in has settled.
+      let autoArmed = false;
+      journeyAutoRef.current = () => {
+        if (!autoArmed || cancelled || journeyActive) return;
+        if (reduced?.matches || document.hidden || !onScreen || !latest.current.autoSpin) return;
+        if ((latest.current.journey?.length ?? 0) < 2 || !m.isStyleLoaded() || journeyPlayedToday()) return;
+        markJourneyPlayed();
+        startJourney();
+      };
+      m.once('load', () => {
+        journeyTimer = setTimeout(() => { autoArmed = true; journeyAutoRef.current(); }, intro ? 3600 : 800);
+      });
 
       // ---- random memory: quick spin, then fly to a random place ----
       memoryRef.current = () => {
@@ -424,6 +586,8 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       popup?.remove();
       refreshRef.current = () => {};
       memoryRef.current = () => {};
+      journeyToggleRef.current = () => {};
+      journeyAutoRef.current = () => {};
       mapRef.current = null;
       try { map?.remove(); } catch { /* already gone */ }
     };
@@ -432,14 +596,29 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
   // Data changes (names resolving, boundaries arriving) update the sources in place.
   useEffect(() => { refreshRef.current(); }, [cities, boundaries, maxVisits, lang]);
   useEffect(() => { labelLanguageRef.current(); }, [lang]);
+  // The journey can arrive after the map is ready; try the once-a-day auto-play again.
+  useEffect(() => { journeyAutoRef.current(); }, [journey, autoSpin]);
 
   const hasPlaces = cities.some((c) => c.places.length > 0);
   const zh = lang.startsWith('zh');
   const onMemory = useCallback(() => memoryRef.current(), []);
+  const onJourney = useCallback(() => journeyToggleRef.current(), []);
+  const canJourney = (journey?.length ?? 0) >= 2;
 
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
+      {canJourney && (
+        <button
+          type="button"
+          onClick={onJourney}
+          aria-label={journeyPlaying ? (zh ? '停止旅程' : 'Stop journey') : (zh ? '回放旅程' : 'Replay journey')}
+          className="absolute left-3 top-3 z-10 flex h-11 items-center gap-1.5 rounded-full px-3.5 glass-thin text-footnote text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:opacity-60"
+        >
+          {journeyPlaying ? <X size={16} /> : <Plane size={16} />}
+          <span>{journeyPlaying ? (zh ? '停止' : 'Stop') : (zh ? '回放旅程' : 'Replay journey')}</span>
+        </button>
+      )}
       {hasPlaces && (
         <button
           type="button"

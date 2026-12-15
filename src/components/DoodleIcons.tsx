@@ -38,6 +38,10 @@ function make(name: string, children: ReactNode): DoodleIcon {
       aria-hidden="true"
       focusable="false"
     >
+      {/* A fainter second pass, nudged off the first: the pen went over it twice. */}
+      <g data-sketch="" opacity={0.35} transform="translate(0.45 0.35)">
+        {paths}
+      </g>
       {paths}
     </svg>
   );

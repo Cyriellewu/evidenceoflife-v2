@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COMPACT_VISIBLE,
   HIGHLIGHT_MIN_MINUTES,
-  MAX_CARDS_PER_SECTION,
   TEXT_HEAVY_CHARS,
   collageShown,
   collageVariant,
-  foldCompactRun,
   formatMinutes,
   isHighlight,
+  miniHasTape,
+  miniShapeFor,
   planRecapBlocks,
   rulerHours,
   tapeCornerFor,
@@ -47,7 +46,7 @@ describe('isHighlight', () => {
 });
 
 describe('planRecapBlocks', () => {
-  it('folds neighbouring small entries into one compact run between cards', () => {
+  it('turns neighbouring plain entries into one run of mini cards between full cards', () => {
     const blocks = planRecapBlocks([
       entry('photo', { photoCount: 1 }),
       entry('coffee', { durationMin: 5 }),
@@ -57,17 +56,18 @@ describe('planRecapBlocks', () => {
     ]);
     expect(blocks).toEqual([
       { kind: 'card', index: 0, wide: true },
-      { kind: 'compact', indices: [1, 2, 3] },
-      { kind: 'card', index: 4, wide: false },
+      { kind: 'mini', indices: [1, 2, 3] },
+      // Alone in its row, so it takes the full width.
+      { kind: 'card', index: 4, wide: true },
     ]);
   });
 
   it('photo cards span the page; text cards share two columns', () => {
-    const blocks = planRecapBlocks([entry('a', { photoCount: 2 }), entry('b', { hasNote: true }), entry('c', { photoCount: 5 })]);
-    expect(blocks.map(b => b.kind === 'card' && b.wide)).toEqual([true, false, true]);
+    const blocks = planRecapBlocks([entry('a', { photoCount: 2 }), entry('b', { hasNote: true }), entry('b2', { hasNote: true }), entry('c', { photoCount: 5 })]);
+    expect(blocks.map(b => b.kind === 'card' && b.wide)).toEqual([true, false, false, true]);
   });
 
-  it('the longest few timed entries are cards even without a photo or note', () => {
+  it('the longest few timed entries are full cards even without a photo or note', () => {
     const blocks = planRecapBlocks([
       entry('a', { durationMin: 12 }),
       entry('b', { durationMin: 18 }),
@@ -77,40 +77,44 @@ describe('planRecapBlocks', () => {
     ]);
     const cards = blocks.flatMap(b => (b.kind === 'card' ? [b.index] : []));
     expect(cards).toEqual([1, 2, 3]);
-    expect(blocks[0]).toEqual({ kind: 'compact', indices: [0] });
-    expect(blocks[blocks.length - 1]).toEqual({ kind: 'compact', indices: [4] });
+    expect(blocks[0]).toEqual({ kind: 'mini', indices: [0] });
+    expect(blocks[blocks.length - 1]).toEqual({ kind: 'mini', indices: [4] });
   });
 
-  it('keeps at most MAX_CARDS_PER_SECTION cards and folds the rest', () => {
-    const many = Array.from({ length: MAX_CARDS_PER_SECTION + 3 }, (_, i) => entry(`n${i}`, { hasNote: true, durationMin: i }));
+  it('has no per-section cap: every highlight stays a full card and nothing is dropped', () => {
+    const many = Array.from({ length: 12 }, (_, i) => entry(`n${i}`, { hasNote: true, durationMin: i }));
     const blocks = planRecapBlocks(many);
-    expect(blocks.filter(b => b.kind === 'card')).toHaveLength(MAX_CARDS_PER_SECTION);
+    expect(blocks.filter(b => b.kind === 'card')).toHaveLength(12);
+    expect(blocks.some(b => b.kind === 'mini')).toBe(false);
   });
 
-  it('never drops a pinned entry (being edited, kept, merged) or one opened from the line', () => {
-    const many = Array.from({ length: MAX_CARDS_PER_SECTION + 2 }, (_, i) => entry(`n${i}`, { photoCount: 1 }));
-    many.push(entry('edit', { pinned: true }));
-    const blocks = planRecapBlocks(many);
-    expect(blocks.some(b => b.kind === 'card' && b.index === many.length - 1)).toBe(true);
-    const opened = planRecapBlocks([entry('quick'), entry('other')], new Set(['quick']));
-    expect(opened[0]).toEqual({ kind: 'card', index: 0, wide: false });
-    expect(opened[1]).toEqual({ kind: 'compact', indices: [1] });
+  it('every entry is in exactly one block', () => {
+    const inputs = [entry('a'), entry('b', { photoCount: 1 }), entry('c'), entry('d'), entry('e', { pinned: true }), entry('f')];
+    const seen = planRecapBlocks(inputs).flatMap(b => (b.kind === 'card' ? [b.index] : b.indices));
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
-  it('an all-small day is a single compact line', () => {
-    expect(planRecapBlocks([entry('a'), entry('b', { durationMin: 2 })])).toEqual([{ kind: 'compact', indices: [0, 1] }]);
+  it('a pinned entry is a full card; a lifted mini card becomes one too', () => {
+    const blocks = planRecapBlocks([entry('edit', { pinned: true }), entry('other')]);
+    expect(blocks[0]).toEqual({ kind: 'card', index: 0, wide: true });
+    const lifted = planRecapBlocks([entry('quick'), entry('other')], new Set(['quick']));
+    expect(lifted[0]).toEqual({ kind: 'card', index: 0, wide: true });
+    expect(lifted[1]).toEqual({ kind: 'mini', indices: [1] });
+  });
+
+  it('an all-small day is a single run of mini cards', () => {
+    expect(planRecapBlocks([entry('a'), entry('b', { durationMin: 2 })])).toEqual([{ kind: 'mini', indices: [0, 1] }]);
   });
 });
 
-describe('foldCompactRun', () => {
-  const items = [1, 2, 3, 4, 5];
-  it('shows three and hides the rest behind +N', () => {
-    expect(foldCompactRun(items, false)).toEqual({ shown: [1, 2, 3], hidden: 2 });
-    expect(COMPACT_VISIBLE).toBe(3);
-  });
-  it('shows everything when expanded or short', () => {
-    expect(foldCompactRun(items, true)).toEqual({ shown: items, hidden: 0 });
-    expect(foldCompactRun([1, 2], false)).toEqual({ shown: [1, 2], hidden: 0 });
+describe('mini card details', () => {
+  it('pick a stable outline and tape per id', () => {
+    expect([0, 1, 2]).toContain(miniShapeFor('x'));
+    expect(miniShapeFor('x')).toBe(miniShapeFor('x'));
+    expect(miniHasTape('x')).toBe(miniHasTape('x'));
+    const taped = Array.from({ length: 50 }, (_, i) => miniHasTape(`id-${i}`)).filter(Boolean).length;
+    expect(taped).toBeGreaterThan(0);
+    expect(taped).toBeLessThan(25);
   });
 });
 
@@ -149,7 +153,26 @@ describe('text-heavy cards', () => {
     const blocks = planRecapBlocks([entry('long', { hasNote: true, textLength: TEXT_HEAVY_CHARS + 1 }), entry('short', { hasNote: true, textLength: 10 })]);
     expect(blocks).toEqual([
       { kind: 'card', index: 0, wide: true },
-      { kind: 'card', index: 1, wide: false },
+      { kind: 'card', index: 1, wide: true },
     ]);
+  });
+});
+
+describe('half cards pair up', () => {
+  it('a half card with no partner in its row spans the page (owner: "payment reconcile" wrapped next to empty space)', () => {
+    const lone = planRecapBlocks([entry('payment', { durationMin: 104 })]);
+    expect(lone).toEqual([{ kind: 'card', index: 0, wide: true }]);
+  });
+
+  it('two half cards share a row; a third one alone takes the next row', () => {
+    const blocks = planRecapBlocks([
+      entry('a', { hasNote: true }),
+      entry('b', { hasNote: true }),
+      entry('c', { hasNote: true }),
+      entry('p', { photoCount: 1 }),
+      entry('d', { hasNote: true }),
+      entry('e', { hasNote: true }),
+    ]);
+    expect(blocks.map(b => b.kind === 'card' && b.wide)).toEqual([false, false, true, true, false, false]);
   });
 });

@@ -165,7 +165,7 @@ export function ICSImportManager({ events, batches, loading, onImport, onDeleteB
                 {selectedIds.has(ev.id) ? <CheckSquare size={12} className="text-primary flex-shrink-0" /> : <Square size={12} className="text-muted-foreground/40 flex-shrink-0" />}
                 <div className="flex-1 min-w-0">
                   <p className="truncate font-medium">{ev.title}</p>
-                  <p className="text-caption2 text-muted-foreground font-mono">{format(parseISO(ev.start_time), 'yyyy-MM-dd HH:mm')}</p>
+                  <p className="text-caption2 text-muted-foreground tabular-nums">{format(parseISO(ev.start_time), 'yyyy-MM-dd HH:mm')}</p>
                 </div>
               </div>
             ))}

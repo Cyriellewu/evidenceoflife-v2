@@ -8,6 +8,9 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
 import { useDues } from '@/hooks/useDues';
 import { format } from 'date-fns';
+import { NavLabel } from '@/components/NavLabel';
+import { DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleRule } from '@/components/DoodleDivider';
 import { StorageImage } from '@/components/StorageImage';
 import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 
@@ -102,15 +105,25 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
     <aside
       ref={sideNavRef}
       className={cn(
-        'border-border transition-[width] duration-200 ease-out',
+        'relative border-border transition-[width] duration-200 ease-out',
         isPanel
           ? 'flex w-full flex-col border-0 bg-transparent'
           : // Phone layout uses a hamburger drawer (MobileNavChrome) — keep the
             // permanent rail out of the flex flow so content is full-bleed.
-            'hidden md:block flex-shrink-0 border-r bg-[hsl(var(--surface-contrast))]',
+            'nav-paper hidden md:block flex-shrink-0 border-r border-transparent bg-[hsl(var(--surface-contrast))]',
         !isPanel && (expanded ? 'w-[268px]' : 'w-[52px]'),
       )}
     >
+      {!isPanel && (
+        // The right edge is drawn by hand, not ruled: a wobbly pen line instead of a straight border.
+        <DoodleWavyLine
+          animate={false}
+          waveLength={120}
+          strokeWidth={1.4}
+          color="hsl(var(--foreground) / 0.2)"
+          className="inset-y-0 right-0 z-10 w-2 translate-x-1/2"
+        />
+      )}
       <div className={cn(
         'flex flex-col',
         isPanel ? 'py-0.5' : 'sticky top-0 h-screen py-2.5',
@@ -124,13 +137,13 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             className={cn(
               'flex w-full items-center rounded-[12px] transition-colors',
               expanded ? 'h-14' : 'h-10',
-              expanded ? 'justify-between gap-2 bg-[hsl(var(--surface-soft))] px-2' : 'justify-center',
+              expanded ? 'relative justify-between gap-2 px-2' : 'justify-center',
             )}
             title={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
           >
             <span className={cn(
               'flex items-center justify-center rounded-[10px]',
-              expanded ? 'h-12 w-12 bg-[hsl(var(--surface-contrast))] shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]' : 'h-11 w-11'
+              expanded ? 'h-12 w-12' : 'h-11 w-11'
             )}>
               {logoVisible ? (
                 <span onError={() => setLogoVisible(false) as never}>
@@ -174,7 +187,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             </span>
           )}
           {/* Primary nav tabs */}
-          {orderedTabs.map(({ id, icon: Icon, labelKey }) => (
+          {orderedTabs.map(({ id, icon: Icon, labelKey }, index) => (
             <button
               key={id}
               draggable={expanded && !isPanel}
@@ -201,6 +214,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               }}
               onDragEnd={() => setDraggedTab(null)}
               title={t(labelKey)}
+              aria-current={activeTab === id ? 'page' : undefined}
               className={cn(
                 'relative flex items-center rounded-[10px] transition-colors',
                 isPanel ? 'h-10 w-full justify-start gap-2.5 px-2.5' : (big ? 'h-12' : 'h-10'),
@@ -208,36 +222,33 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                 expanded && !isPanel && 'cursor-grab active:cursor-grabbing',
                 NAV_TINT[id],
                 draggedTab === id && 'opacity-60',
-                activeTab === id
-                  ? (isPanel ? 'bg-primary/10 font-semibold text-primary' : 'bg-primary/12 text-primary')
-                  : (isPanel ? 'text-foreground/80 hover:bg-foreground/[0.04]' : cn(big ? 'text-foreground' : 'text-muted-foreground hover:text-foreground', 'hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]'))
+                // Expanded: no filled pill. The hand-drawn underline under the label is the active marker.
+                expanded
+                  ? 'text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]'
+                  : activeTab === id
+                    ? 'bg-primary/12 text-primary'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]',
               )}
             >
-              {activeTab === id && !isPanel && (
+              {activeTab === id && !expanded && (
                 <span
                   aria-hidden
-                  className={cn(
-                    'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary',
-                    !expanded && !isPanel && '-translate-x-1.5',
-                    isPanel && 'left-0.5 h-4',
-                  )}
+                  className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 -translate-x-1.5 rounded-full bg-primary"
                 />
               )}
               <NavDoodleIcon icon={Icon} active={activeTab === id} size={big ? 24 : 20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
               {expanded && (
-                <span data-testid="nav-label" className={cn('font-handwriting font-normal text-inherit', big ? 'text-title3' : 'text-headline')}>
+                <NavLabel active={activeTab === id} variant={index} className={cn('font-normal text-inherit', big ? 'text-title3' : 'text-headline')}>
                   {t(labelKey)}
-                </span>
+                </NavLabel>
               )}
             </button>
           ))}
 
           {/* Utility library: sheet openers grouped by role (Evidence / Obligations) */}
           {expanded ? (
-            <div className={cn(
-              'border-t border-border/40',
-              isPanel ? 'mt-1.5 space-y-1.5 pt-1.5' : 'mt-4 space-y-3 border-border/45 pt-3',
-            )}>
+            <div className={cn(isPanel ? 'mt-1.5 space-y-1.5' : 'mt-4 space-y-3')}>
+              <DoodleRule variant={1} className="text-foreground/25" />
               {sheetGroups.map((group) => (
                 <div key={group.labelKey}>
                   <span className={cn(
@@ -248,7 +259,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                     {t(group.labelKey)}
                   </span>
                   <div className="space-y-0.5">
-                    {group.items.map(({ id, icon: Icon, shortLabel, hint }) => {
+                    {group.items.map(({ id, icon: Icon, shortLabel, hint }, index) => {
                       const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
                       return (
                       <button
@@ -261,17 +272,15 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                           "group/lib flex w-full items-center rounded-[10px] text-left transition-colors",
                           NAV_TINT[id],
                           isPanel ? 'h-10 gap-2.5 px-2.5' : (big ? 'h-12 gap-2.5 px-3' : 'h-10 gap-2.5 px-3'),
-                          isOpen
-                            ? "bg-primary/10 text-primary"
-                            : isPanel
-                              ? "text-foreground/80 hover:bg-foreground/[0.04]"
-                              : "text-foreground hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]"
+                          isPanel
+                            ? "text-foreground/80 hover:bg-foreground/[0.04]"
+                            : "text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]"
                         )}
                       >
                         <Icon size={big ? 24 : 20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
-                        <span data-testid="nav-label" className={cn('font-handwriting truncate font-normal leading-tight text-inherit', big ? 'text-title3' : 'text-headline')}>
+                        <NavLabel active={isOpen} variant={index + 1} wrapperClassName="min-w-0" className={cn('font-normal text-inherit', big ? 'text-title3' : 'text-headline')}>
                           {shortLabel}
-                        </span>
+                        </NavLabel>
                       </button>
                       );
                     })}
@@ -280,7 +289,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               ))}
             </div>
           ) : (
-            <div className="mt-3 flex flex-col gap-0.5 border-t border-border/45 pt-3">
+            <div className="mt-3 flex flex-col gap-0.5">
+              <DoodleRule variant={2} className="mb-2 text-foreground/25" />
               {sheetGroups.flatMap((group) =>
                 group.items.map(({ id, icon: Icon, shortLabel, hint }) => {
                   const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);

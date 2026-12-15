@@ -6,7 +6,9 @@ import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ChevronRight, RefreshCw, Settings, X } from 'lucide-react';
-import { DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
+import { StreamNode } from '@/components/views/today/RecapScrapbook';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { useProfile } from '@/hooks/useProfile';
 import { useDues } from '@/hooks/useDues';
@@ -317,11 +319,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                   : `This week: ${digest.week.days} ${digest.week.days === 1 ? 'day' : 'days'}, ${digest.week.moments} ${digest.week.moments === 1 ? 'moment' : 'moments'}${digest.week.focusSeconds > 0 ? `, ${formatDuration(digest.week.focusSeconds, lang)}` : ''}`}
               </p>
               )}
-              <ol data-testid="recent-timeline" className="relative">
-                <DoodleWavyLine
-                  waves={Math.max(2, digest.days.length * 2)}
-                  className="bottom-2 left-[5px] top-2"
-                />
+              <ol data-testid="recent-timeline" className="space-y-3">
                 {digest.days.map((day, di) => {
                   const open = openDay === day.key;
                   const meta = [
@@ -331,51 +329,57 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                     day.photos.length === 0 && day.focusSeconds <= 0 ? day.topTag : null,
                   ].filter(Boolean).join(', ');
                   return (
-                    <li key={day.key} data-testid="recent-day" className="relative pb-4 pl-6 last:pb-0">
-                      <span className="absolute left-0 top-[5px] z-10 flex h-[11px] w-[11px] items-center justify-center">
-                        <DoodleNode color="hsl(var(--primary))" variant={di} />
-                      </span>
-                      <div className="flex items-start gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setOpenDay(open ? null : day.key)}
-                          aria-expanded={open}
-                          data-testid="recent-day-toggle"
-                          className="min-w-0 flex-1 text-left"
-                        >
-                          <p className="text-footnote font-medium tabular-nums text-muted-foreground">{dayTitle(day.key, zh)}</p>
-                          <p className="mt-0.5 line-clamp-1 text-subhead text-foreground">
-                            {day.headline.emoji && <span className="mr-1">{day.headline.emoji}</span>}
-                            {momentTitle(day.headline.text) || (zh ? '一条记录' : 'A moment')}
-                          </p>
-                          {meta && <p className="mt-0.5 text-footnote text-muted-foreground">{meta}</p>}
-                        </button>
-                        {day.photos.length > 0 && (
-                          <div className="flex flex-shrink-0 gap-1.5">
-                            {day.photos.slice(0, 2).map(url => (
-                              <button
-                                key={url}
-                                type="button"
-                                onClick={() => setLightboxPhotos(day.photos)}
-                                aria-label={zh ? '查看照片' : 'View photos'}
-                                className="h-11 w-11 overflow-hidden rounded-xl bg-secondary/40"
-                              >
-                                <StorageImage src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
-                              </button>
+                    <li key={day.key} data-testid="recent-day" className="list-none">
+                      <StreamNode
+                        entryId={day.headline.id}
+                        textLength={momentTitle(day.headline.text).length}
+                        timeStr={dayTitle(day.key, zh)}
+                        color="hsl(var(--primary))"
+                        nodeVariant={di}
+                        nodeIndex={di}
+                        tape={day.photos.length > 0}
+                        headerIcon={day.headline.emoji ? <DoodleEmoji emoji={day.headline.emoji} /> : undefined}
+                      >
+                        <div className="flex items-start gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setOpenDay(open ? null : day.key)}
+                            aria-expanded={open}
+                            data-testid="recent-day-toggle"
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <p className="line-clamp-2 text-subhead text-foreground">
+                              {momentTitle(day.headline.text) || (zh ? '一条记录' : 'A moment')}
+                            </p>
+                            {meta && <p className="mt-0.5 text-footnote text-muted-foreground">{meta}</p>}
+                          </button>
+                          {day.photos.length > 0 && (
+                            <div className="flex flex-shrink-0 gap-1.5">
+                              {day.photos.slice(0, 2).map(url => (
+                                <button
+                                  key={url}
+                                  type="button"
+                                  onClick={() => setLightboxPhotos(day.photos)}
+                                  aria-label={zh ? '查看照片' : 'View photos'}
+                                  className="h-11 w-11 overflow-hidden rounded-xl bg-secondary/40"
+                                >
+                                  <StorageImage src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        {open && (
+                          <ul data-testid="recent-day-entries" className="mt-2 space-y-1.5">
+                            {day.entries.map(entry => (
+                              <li key={entry.id} className="flex items-start gap-1.5 text-subhead leading-snug text-foreground/85">
+                                {entry.emoji && <DoodleEmoji emoji={entry.emoji} className="mt-0.5 flex-shrink-0" />}
+                                <span className="line-clamp-2 min-w-0">{momentTitle(entry.text) || (zh ? '一条记录' : 'A moment')}</span>
+                              </li>
                             ))}
-                          </div>
+                          </ul>
                         )}
-                      </div>
-                      {open && (
-                        <ul data-testid="recent-day-entries" className="mt-2 space-y-1.5">
-                          {day.entries.map(entry => (
-                            <li key={entry.id} className="line-clamp-2 text-subhead leading-snug text-foreground/85">
-                              {entry.emoji && <span className="mr-1">{entry.emoji}</span>}
-                              {momentTitle(entry.text) || (zh ? '一条记录' : 'A moment')}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                      </StreamNode>
                     </li>
                   );
                 })}

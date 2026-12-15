@@ -60,3 +60,31 @@ export function DoodleDivider({ className, edge, seed = 1 }: DoodleDividerProps)
     </span>
   );
 }
+
+const RULE_PATHS = [
+  'M2 5.2 C14 3.6 26 6.4 40 4.6 C54 3 66 6 80 4.4 C88 3.6 94 4.4 98 4.8',
+  'M2 4.4 C12 6 24 3.4 38 5 C52 6.4 64 3.6 78 5.2 C86 6 93 4.6 98 4',
+  'M2 5 C16 4 22 6.2 38 4.8 C50 3.6 62 5.8 76 4.6 C85 3.8 92 5.4 98 5.2',
+] as const;
+
+/**
+ * A short hand-inked rule for section headings: one marker stroke with a
+ * second, fainter pass, stretched to its width. Use in place of a hairline
+ * `border-t` between nav groups. Decorative, static: aria-hidden.
+ */
+export function DoodleRule({ className, variant = 0 }: { className?: string; variant?: number }) {
+  const d = RULE_PATHS[((variant % RULE_PATHS.length) + RULE_PATHS.length) % RULE_PATHS.length];
+  return (
+    <svg
+      aria-hidden
+      data-testid="doodle-rule"
+      viewBox="0 0 100 8"
+      preserveAspectRatio="none"
+      fill="none"
+      className={cn('pointer-events-none block h-2 w-full overflow-visible text-foreground/25', className)}
+    >
+      <path d={d} stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={0.9} />
+      <path d={d} stroke="currentColor" strokeWidth={0.9} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={0.45} transform="translate(0 1.1)" />
+    </svg>
+  );
+}

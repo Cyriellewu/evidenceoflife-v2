@@ -40,6 +40,7 @@ import { LifeGlobe } from '@/components/views/LifeGlobe';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
 import { groupPlacesByVenue } from '@/lib/placeVenues';
+import { buildJourney, journeyVisitsFromCities } from '@/lib/globeJourney';
 
 interface MapViewProps {
   moments: Moment[];
@@ -1612,6 +1613,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     const countries = cityGroups.reduce((n, g) => n + g.countries.filter((c) => c.known).length, 0);
     return formatCityCountryLine(cities.length, countries, lang);
   }, [cities, cityGroups, lang]);
+  // Cities in the order they were visited (from visits already in memory): the globe's journey flight.
+  const journey = useMemo(() => buildJourney(journeyVisitsFromCities(cities)), [cities]);
   // Most recently visited place: where the globe's fly-in lands.
   const recentFocus = useMemo(() => {
     let best: PlaceInfo | null = null;
@@ -1853,6 +1856,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                 onEnterCity={(index) => { setSelectedPlace(null); setSelectedCityIdx(index); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); }}
                 onFail={() => setMapPreviewFailed(true)}
                 autoSpin={!showDayRoute}
+                journey={journey}
               />
             )}
             <div ref={mapContainerRef} className="h-full w-full" style={viewMode === 'world' ? { display: 'none' } : undefined} />

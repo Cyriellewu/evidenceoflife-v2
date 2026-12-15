@@ -3,14 +3,17 @@ import { createPortal } from 'react-dom';
 import { format, parseISO } from 'date-fns';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CalendarDays, ChevronLeft, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { Calendar } from '@/components/ui/calendar';
 import { WeekDateBar } from '@/components/WeekDateBar';
-import { DoodleNode, DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
+import { WashiTape } from '@/components/views/today/RecapScrapbook';
+import { tapeCornerFor, tapeTiltFor, tiltFor } from '@/components/views/today/recapLayout';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
 import { StorageImage } from '@/components/StorageImage';
@@ -20,48 +23,30 @@ import {
   clearRouteDay,
   getRoutePoints,
   isRouteRecordingEnabled,
-  distanceM,
   localDayKey,
   type RoutePoint,
 } from '@/lib/routeRecorder';
 import { dayRouteLine } from '@/lib/doodleRoute';
-import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
+import {
+  groupStops,
+  rangeBounds,
+  rangeLabel,
+  rangeMapData,
+  shiftRange,
+  stopsByDay,
+  stopsForDay,
+  summarizeRange,
+  type RangeKind,
+  type RangeMapData,
+  type RangeSummary,
+  type RouteStop as Stop,
+} from '@/lib/rangeRoute';
 import { photoMarkerHtml, escapeHtml, MAP_PIN_COLOR, MAP_FRAME_COLOR } from '@/lib/photoMarker';
 import { resolveMomentPhotoUrl } from '@/lib/momentPhotos';
 import { cn } from '@/lib/utils';
 
-interface Stop {
-  id: string;
-  t: number;
-  lat: number;
-  lng: number;
-  text: string;
-  /** The note under the title, when there is one. */
-  detail: string;
-  place: string;
-  photos: string[];
-}
-
-function stopsForDay(moments: Moment[], dayKey: string): Stop[] {
-  return moments
-    .filter(m => m.location && m.date?.slice(0, 10) === dayKey)
-    .map(m => {
-      const iso = m.timer_started_at || m.createdAt;
-      const { subtitle, detail } = parseSubtitleDetail(m.text);
-      return {
-        id: m.id,
-        t: iso ? parseISO(iso).getTime() : 0,
-        lat: m.location!.lat,
-        lng: m.location!.lng,
-        text: subtitle.trim() || m.emoji || '',
-        detail: detail?.trim() ?? '',
-        place: m.location!.name,
-        photos: (m.photos ?? []).filter((p): p is string => typeof p === 'string' && p.length > 0),
-      };
-    })
-    .filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng))
-    .sort((a, b) => a.t - b.t);
-}
+// Stops and range helpers live in @/lib/rangeRoute (pure, tested).
+export { groupStops };
 
 /** Pin width for a label like "2" or "2·3", so grouped stops never clip. */
 export const stopPinWidth = (label: string) => Math.max(24, 12 + label.length * 7);
@@ -79,26 +64,6 @@ const stopIconHtml = (label: string, selected: boolean) => {
 /** Photo marker (same look as the city map) with the stop number as a small badge. */
 const stopPhotoIconHtml = (photoUrl: string, label: string, place: string, selected: boolean) =>
   `<div style="position:relative">${photoMarkerHtml(photoUrl, MAP_PIN_COLOR, selected, place)}<span style="position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:${MAP_PIN_COLOR};color:hsl(var(--map-ink));border:2px solid ${MAP_FRAME_COLOR};font-family:inherit;font-size:11px;font-weight:700;line-height:14px;text-align:center;white-space:nowrap">${escapeHtml(label)}</span></div>`;
-
-/**
- * Stops within ~80 m share one pin instead of stacking on top of each other.
- * The label lists every stop number at that spot ("2·3", "1·4"), so a return
- * visit isn't hidden behind a range; long runs collapse to "2–6".
- */
-export function groupStops(stops: { lat: number; lng: number }[]): { lat: number; lng: number; label: string; members: number[] }[] {
-  const groups: { lat: number; lng: number; nums: number[] }[] = [];
-  stops.forEach((s, i) => {
-    const near = groups.find(g => distanceM(g, s) < 80);
-    if (near) near.nums.push(i + 1);
-    else groups.push({ lat: s.lat, lng: s.lng, nums: [i + 1] });
-  });
-  return groups.map(g => {
-    const { nums } = g;
-    const consecutive = nums.every((n, k) => k === 0 || n === nums[k - 1] + 1);
-    const label = nums.length <= 3 ? nums.join('·') : consecutive ? `${nums[0]}–${nums[nums.length - 1]}` : `${nums.slice(0, 2).join('·')}+${nums.length - 2}`;
-    return { lat: g.lat, lng: g.lng, label, members: nums.map(n => n - 1) };
-  });
-}
 
 /** The demo must never read or start a real track on this device. */
 function useRouteOwner(): string | undefined {
@@ -168,6 +133,8 @@ function useRouteMap(
   interactive: boolean,
   selectedId: string | null = null,
   onSelect?: (id: string) => void,
+  /** A month / quarter / year: lines per day and dots per place instead of one day's path. */
+  range: RangeMapData | null = null,
 ) {
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -233,6 +200,20 @@ function useRouteMap(
     layer.clearLayers();
     map.stop(); // cancel a zoom/pan still animating from the previous day
     map.invalidateSize({ animate: false });
+    if (range) {
+      // One hand-drawn line per day; colour and width live in CSS (.range-route-line), the ramp is the line's opacity.
+      for (const l of range.lines) {
+        L.polyline(l.pts.map(p => L.latLng(p.lat, p.lng)), { className: 'range-route-line', opacity: l.opacity, lineJoin: 'round', lineCap: 'round', smoothFactor: 1, interactive: false }).addTo(layer);
+      }
+      if (range.dots.length === 0) {
+        fitRef.current = null;
+        if (fallbackCenter) map.setView(fallbackCenter, 13, { animate: false });
+        return;
+      }
+      fitRef.current = L.latLngBounds(range.dots.map(d => L.latLng(d.lat, d.lng)));
+      map.fitBounds(fitRef.current, { padding: [28, 28], maxZoom: 16, animate: false });
+      return;
+    }
     if (path.length === 0) {
       fitRef.current = null;
       if (fallbackCenter) map.setView(fallbackCenter, 13, { animate: false });
@@ -254,7 +235,7 @@ function useRouteMap(
     }
     fitRef.current = L.latLngBounds(latlngs);
     map.fitBounds(fitRef.current, { padding: [28, 28], maxZoom: 16, animate: false });
-  }, [path, stops, fallbackCenter]);
+  }, [path, stops, fallbackCenter, range]);
 
   // Markers live in their own layer so selecting one restyles it without refitting the map.
   useEffect(() => {
@@ -262,6 +243,13 @@ function useRouteMap(
     const layer = markerLayerRef.current;
     if (!map || !layer) return;
     layer.clearLayers();
+    if (range) {
+      // Small gold dots, bigger for places visited on more days. Capped upstream.
+      for (const d of range.dots) {
+        L.circleMarker(L.latLng(d.lat, d.lng), { radius: 4 + Math.min(5, d.days - 1), weight: 2, fillOpacity: 1, className: 'day-route-dot', interactive: false }).addTo(layer);
+      }
+      return;
+    }
     groupStops(stops).forEach(g => {
       const rep = g.members.map(i => stops[i]).find(st => st.photos[0] && signed[st.photos[0]]) ?? stops[g.members[0]];
       const url = rep.photos[0] ? signed[rep.photos[0]] : undefined;
@@ -290,7 +278,7 @@ function useRouteMap(
       if (interactive) marker.on('click', () => onSelectRef.current?.((g.members.map(i => stops[i]).find(st => st.id === selectedId) ?? stops[g.members[0]]).id));
       marker.addTo(layer);
     });
-  }, [stops, signed, selectedId, interactive]);
+  }, [stops, signed, selectedId, interactive, range]);
 
   // A stop chosen from the list brings its marker to the middle of the map.
   useEffect(() => {
@@ -358,6 +346,85 @@ function RouteMiniMap({ path, stops }: { path: { lat: number; lng: number }[]; s
   );
 }
 
+const EMPTY_PATH: { lat: number; lng: number }[] = [];
+const EMPTY_STOPS: Stop[] = [];
+
+type Mode = 'day' | RangeKind;
+const MODES: Mode[] = ['day', 'month', 'quarter', 'year'];
+const MODE_LABEL: Record<Mode, { en: string; zh: string }> = {
+  day: { en: 'Day', zh: '日' },
+  month: { en: 'Month', zh: '月' },
+  quarter: { en: 'Quarter', zh: '季' },
+  year: { en: 'Year', zh: '年' },
+};
+
+const formatKm = (km: number) => (km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString('en-US'));
+
+/** The range's numbers on a small tilted paper card, in the Recap's hand-journal style. */
+function RangeSummaryCard({ summary, zh }: { summary: RangeSummary; zh: boolean }) {
+  const rows: { key: string; text: string }[] = [];
+  if (summary.top) {
+    rows.push({
+      key: 'top',
+      text: zh ? `去得最多：${summary.top.name}（${summary.top.days} 天）` : `Most visited: ${summary.top.name} (${summary.top.days} days)`,
+    });
+  }
+  if (summary.farthest) {
+    const km = formatKm(summary.farthest.km);
+    rows.push({ key: 'far', text: zh ? `最远：${summary.farthest.name}，${km} 公里外` : `Farthest: ${summary.farthest.name}, ${km} km away` });
+  }
+  if (summary.cities >= 2) rows.push({ key: 'cities', text: zh ? `${summary.cities} 个城市` : `${summary.cities} cities` });
+  const chips = summary.ranked.slice(0, 5);
+  return (
+    <div data-testid="day-route-range-summary" className="relative mt-4 -rotate-1 rounded-xl border border-border/50 bg-card px-3.5 pb-3.5 pt-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_8px_16px_-10px_hsl(var(--foreground)/0.22)] motion-reduce:rotate-0">
+      <WashiTape corner="right" tilt={-4} />
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
+        <p className="relative text-title3 text-foreground">
+          {zh ? `${summary.places} 个地点` : `${summary.places} ${summary.places === 1 ? 'place' : 'places'}`}
+          <DoodleUnderline variant={summary.places} animate={false} />
+        </p>
+        <p className="text-subhead text-muted-foreground">
+          {zh ? `出门 ${summary.days} 天` : `${summary.days} ${summary.days === 1 ? 'day' : 'days'} out`}
+        </p>
+      </div>
+      {rows.length > 0 && (
+        <ul className="mt-2.5 space-y-1.5">
+          {rows.map((r, i) => (
+            <li key={r.key} className="flex items-start gap-2 text-footnote text-foreground">
+              <DoodleNode color="hsl(var(--primary))" variant={i + 1} className="mt-1.5" />
+              <span className="min-w-0 break-words">{r.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {chips.length > 1 && (
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label={zh ? '常去的地点' : 'Places'}>
+          {chips.map((p, i) => (
+            <li
+              key={`${p.lat},${p.lng}`}
+              className="max-w-full rotate-[var(--tilt)] truncate rounded-lg border border-border/50 bg-background px-2 py-1 text-footnote text-foreground motion-reduce:rotate-0"
+              style={{ '--tilt': `${tiltFor(`${p.name}:${i}`)}deg` } as React.CSSProperties}
+            >
+              {p.name}
+              {p.days > 1 && <span className="ml-1 tabular-nums text-muted-foreground">{p.days}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* The ramp on the map: earlier days fade, later days are inked in. */}
+      <div className="mt-3 flex items-center gap-2 text-caption2 text-muted-foreground" aria-hidden>
+        <span>{zh ? '较早' : 'Earlier'}</span>
+        <svg viewBox="0 0 60 6" className="h-1.5 w-16 overflow-visible" fill="none">
+          {[0.3, 0.45, 0.6, 0.75, 0.9].map((o, i) => (
+            <path key={o} d={`M${i * 12 + 1} ${i % 2 ? 4 : 2.5} C${i * 12 + 4} ${i % 2 ? 1.5 : 4.5} ${i * 12 + 8} ${i % 2 ? 4.5 : 1.5} ${i * 12 + 11} ${i % 2 ? 2.5 : 4}`} stroke="hsl(var(--globe-pin))" strokeOpacity={o} strokeWidth={2.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          ))}
+        </svg>
+        <span>{zh ? '较近' : 'Later'}</span>
+      </div>
+    </div>
+  );
+}
+
 export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Moment[]; onClose: () => void; initialDayKey?: string }) {
   const { lang } = useLanguage();
   const zh = lang === 'zh';
@@ -365,6 +432,10 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   const owner = useRouteOwner();
   const todayKey = localDayKey(Date.now());
   const [dayKey, setDayKey] = useState(initialDayKey ?? todayKey);
+  const [mode, setMode] = useState<Mode>('day');
+  // Any day inside the period shown in Month / Quarter / Year.
+  const [anchor, setAnchor] = useState(initialDayKey ?? todayKey);
+  const range: RangeKind | null = mode === 'day' ? null : mode;
   // Recording is switched in Settings; here it only decides whether to keep polling.
   const recording = useRouteRecordingFlag(owner);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -376,7 +447,14 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   }, [moments]);
   const routeDays = useMemo(() => [...routeDayKeys].map(k => parseISO(k)), [routeDayKeys]);
   const mapEl = useRef<HTMLDivElement | null>(null);
-  const { stops, tracked, path, refresh } = useDayRoute(moments, dayKey, owner, recording);
+  // A range is drawn from the moments in memory only: recorded points are per-day and
+  // never asked for here, so Month / Quarter / Year cost the server nothing.
+  const { stops, tracked, path, refresh } = useDayRoute(moments, dayKey, range ? undefined : owner, recording && !range);
+
+  const bounds = useMemo(() => (range ? rangeBounds(range, anchor) : null), [range, anchor]);
+  const rangeDays = useMemo(() => (bounds ? stopsByDay(moments, bounds.start, bounds.end) : []), [moments, bounds]);
+  const summary = useMemo(() => summarizeRange(rangeDays), [rangeDays]);
+  const mapData = useMemo(() => (range ? rangeMapData(rangeDays, summary) : null), [range, rangeDays, summary]);
 
   // With nothing for the day, open on the last place you recorded, not a fixed city.
   const fallbackCenter = useMemo<[number, number] | null>(() => {
@@ -389,9 +467,9 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   }, [moments]);
   // The stop whose detail card is open; tapping a marker or a row sets it.
   const [pick, setPick] = useState<{ dayKey: string; id: string } | null>(null);
-  const selectedId = pick && pick.dayKey === dayKey ? pick.id : null;
+  const selectedId = !range && pick && pick.dayKey === dayKey ? pick.id : null;
   const selectStop = (id: string) => setPick({ dayKey, id });
-  useRouteMap(mapEl, path, stops, fallbackCenter, true, selectedId, selectStop);
+  useRouteMap(mapEl, range ? EMPTY_PATH : path, range ? EMPTY_STOPS : stops, fallbackCenter, true, selectedId, selectStop, mapData);
   const selectedStop = stops.find(s => s.id === selectedId) ?? null;
   const selectedNo = selectedStop ? stops.indexOf(selectedStop) + 1 : 0;
 
@@ -410,8 +488,20 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
     });
   };
 
+  const chooseMode = (next: Mode) => {
+    if (next === mode) return;
+    if (mode === 'day') setAnchor(dayKey);
+    setMode(next);
+  };
+
   const isToday = dayKey === todayKey;
   const dayLabel = formatDate(parseISO(dayKey), zh ? 'M月d日 EEE' : 'EEE, MMM d');
+  const periodLabel = range
+    ? rangeLabel(range, anchor, zh, (y, m) => formatDate(new Date(y, m - 1, 1), zh ? 'yyyy年M月' : 'MMMM yyyy'))
+    : '';
+  const unitEn = range ?? 'month';
+  const canNext = !!bounds && bounds.end < todayKey;
+  const moveRange = (dir: -1 | 1) => { if (range) setAnchor(shiftRange(range, anchor, dir)); };
 
   return createPortal(
     <div className="fixed inset-0 z-[240] flex flex-col bg-background" role="dialog" aria-label={zh ? '一天的路线' : 'Day route'}>
@@ -425,15 +515,43 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
           <ChevronLeft size={26} strokeWidth={2.4} className="-mr-0.5" />
           {zh ? '足迹' : 'Map'}
         </button>
+        {range ? (
+          <h2 className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => moveRange(-1)}
+              aria-label={zh ? `上一${MODE_LABEL[range].zh}` : `Previous ${unitEn}`}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground active:opacity-50"
+            >
+              <ChevronLeft size={20} />
+            </button>
+            <span className="relative min-w-[6.5rem] px-1 text-center text-headline text-foreground" aria-live="polite">
+              {periodLabel}
+              <DoodleUnderline key={`${range}:${anchor}`} variant={anchor.length + (bounds?.start.charCodeAt(6) ?? 0)} />
+            </span>
+            <button
+              type="button"
+              onClick={() => moveRange(1)}
+              disabled={!canNext}
+              aria-label={zh ? `下一${MODE_LABEL[range].zh}` : `Next ${unitEn}`}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground active:opacity-50 disabled:opacity-30"
+            >
+              <ChevronRight size={20} />
+            </button>
+          </h2>
+        ) : (
         <h2>
           <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
             <PopoverTrigger asChild>
               <button
                 type="button"
                 aria-label={zh ? `选择日期，当前 ${dayLabel}` : `Choose a day, showing ${dayLabel}`}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-1 text-headline text-foreground active:opacity-60"
+                className="relative inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-1 text-headline text-foreground active:opacity-60"
               >
-                {dayLabel}
+                <span className="relative">
+                  {dayLabel}
+                  <DoodleUnderline key={dayKey} variant={parseISO(dayKey).getDate()} />
+                </span>
                 <CalendarDays size={15} className="text-muted-foreground" aria-hidden />
               </button>
             </PopoverTrigger>
@@ -463,20 +581,46 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
             </PopoverContent>
           </Popover>
         </h2>
+        )}
+      </div>
+
+      {/* Day | Month | Quarter | Year. Ranges come from the moments already loaded. */}
+      <div className="flex justify-center border-b border-border/40 py-1.5">
+        <div role="group" aria-label={zh ? '路线范围' : 'Route range'} className="inline-flex rounded-full bg-secondary/60 p-0.5">
+          {MODES.map(k => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => chooseMode(k)}
+              aria-pressed={mode === k}
+              className={cn(
+                'rounded-full px-3.5 py-1 text-footnote font-medium transition-colors active:opacity-60',
+                mode === k ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground',
+              )}
+            >
+              <span className="relative">
+                {zh ? MODE_LABEL[k].zh : MODE_LABEL[k].en}
+                {mode === k && <DoodleUnderline animate={false} variant={MODES.indexOf(k)} />}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Same week strip as the Calendar: the selected day is circled, days with a place get a dot. */}
-      <div className="border-b border-border/40 py-1" data-testid="day-route-week">
-        <WeekDateBar
-          selectedDate={parseISO(dayKey)}
-          onDateSelect={d => { if (format(d, 'yyyy-MM-dd') <= todayKey) setDayKey(format(d, 'yyyy-MM-dd')); }}
-          recordedDates={routeDayKeys}
-          todayDate={parseISO(todayKey)}
-          circleSelected
-        />
-      </div>
+      {!range && (
+        <div className="border-b border-border/40 py-1" data-testid="day-route-week">
+          <WeekDateBar
+            selectedDate={parseISO(dayKey)}
+            onDateSelect={d => { if (format(d, 'yyyy-MM-dd') <= todayKey) setDayKey(format(d, 'yyyy-MM-dd')); }}
+            recordedDates={routeDayKeys}
+            todayDate={parseISO(todayKey)}
+            circleSelected
+          />
+        </div>
+      )}
 
-      <div className="relative h-[52vh] shrink-0 lg:h-[60vh]">
+      <div className={cn('relative shrink-0', range ? 'h-[44vh] lg:h-[54vh]' : 'h-[52vh] lg:h-[60vh]')}>
         <div ref={mapEl} className="absolute inset-0" />
         {selectedStop && (
           <div
@@ -516,7 +660,17 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 lg:mx-auto lg:w-full lg:max-w-[720px]">
-        {tracked.length > 0 && (
+        {range && (
+          rangeDays.length === 0 ? (
+            <p className="mt-6 text-center text-footnote text-muted-foreground">
+              {zh ? `这${MODE_LABEL[range].zh}还没有地点` : `No places this ${range}`}
+            </p>
+          ) : (
+            <RangeSummaryCard summary={summary} zh={zh} />
+          )
+        )}
+
+        {!range && tracked.length > 0 && (
           <div className="mt-3 flex items-center justify-between px-1 text-footnote text-muted-foreground">
             <span>{zh ? `这天记录了 ${tracked.length} 个位置点` : `${tracked.length} recorded ${tracked.length === 1 ? 'point' : 'points'} this day`}</span>
             <button type="button" onClick={clearDay} className="text-destructive active:opacity-50">
@@ -525,31 +679,42 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
           </div>
         )}
 
-        {path.length === 0 && (
+        {!range && path.length === 0 && (
           <p className="mt-6 text-center text-footnote text-muted-foreground">
             {zh ? '这天还没有位置记录' : 'No locations for this day yet'}
           </p>
         )}
 
-        {stops.length > 0 && (
+        {!range && stops.length > 0 && (
           <ol data-testid="day-route-stops" className="relative mt-3">
-            {/* The day's path, drawn by hand; each stop is a node on it. */}
+            {/* The day's path, drawn by hand; each stop is a node on it, and every stop is a small paper card. */}
             <DoodleWavyLine
               key={dayKey}
               waves={Math.max(2, stops.length)}
               variant={parseISO(dayKey).getDate()}
-              className="bottom-5 left-[4.625rem] top-5"
+              className="bottom-5 left-[5.5rem] top-5"
             />
             {stops.map((s, i) => (
-              <li key={s.id} data-testid="day-route-stop" data-selected={s.id === selectedId ? 'true' : undefined}>
+              <li
+                key={s.id}
+                data-testid="day-route-stop"
+                data-selected={s.id === selectedId ? 'true' : undefined}
+                className="py-1.5"
+                style={{ '--tilt': `${tiltFor(s.id)}deg` } as React.CSSProperties}
+              >
                 <button
                   type="button"
                   onClick={() => selectStop(s.id)}
                   aria-pressed={s.id === selectedId}
-                  className={cn('flex w-full items-start gap-2 rounded-xl py-2.5 text-left transition-colors active:opacity-60', s.id === selectedId && 'bg-primary/10')}
+                  className={cn(
+                    'relative flex w-full rotate-[var(--tilt)] items-start gap-2 rounded-xl border bg-card px-3 py-2.5 text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_8px_16px_-10px_hsl(var(--foreground)/0.22)] transition-colors active:opacity-60 motion-reduce:rotate-0',
+                    s.id === selectedId ? 'border-primary/60 bg-primary/10' : 'border-border/50',
+                  )}
                 >
-                  <span className="w-14 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">
-                    {s.t ? formatDate(new Date(s.t), 'p') : ''}
+                  {i === 0 && <WashiTape corner={tapeCornerFor(s.id)} tilt={tapeTiltFor(s.id)} />}
+                  {/* The time is ticked in by hand: a short wobbly stroke under it. */}
+                  <span className="relative w-12 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">
+                    {s.t ? <span className="relative inline-block">{formatDate(new Date(s.t), 'p')}<DoodleUnderline animate={false} variant={i} className="opacity-60" /></span> : ''}
                   </span>
                   <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center">
                     <DoodleNode color="hsl(var(--primary))" variant={i} className="absolute inset-0 h-5 w-5" />
@@ -557,10 +722,15 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-subhead text-foreground">{s.place}</span>
-                    {s.text && <span className="block truncate text-footnote text-muted-foreground">{s.text}</span>}
+                    {s.text && (
+                      <span className="flex items-center gap-1 text-footnote text-muted-foreground">
+                        {s.emoji && <span className="flex-shrink-0 leading-none"><DoodleEmoji emoji={s.emoji} /></span>}
+                        <span className="truncate">{s.text}</span>
+                      </span>
+                    )}
                   </span>
                   {s.photos[0] && (
-                    <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-secondary/50">
+                    <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 border-background bg-secondary/50 shadow-sm">
                       <StorageImage src={s.photos[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     </span>
                   )}

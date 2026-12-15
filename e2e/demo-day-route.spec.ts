@@ -79,3 +79,29 @@ test.describe('phone 390x844 stop markers', () => {
     await page.screenshot({ path: process.env.DAY_ROUTE_SHOT ?? 'test-results/day-route-marker.png' });
   });
 });
+
+test.describe('phone 390x844 range view', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('Month shows the located demo moments as a range summary and returns to the day', async ({ page }) => {
+    // The demo's located moments are on 2026-04-08 (five places).
+    await page.clock.install({ time: new Date(2026, 3, 8, 15, 0) });
+    await openDemo(page);
+    await openMap(page, true);
+    await page.getByRole('button', { name: 'Day route' }).filter({ visible: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Day route' });
+    await expect(sheet).toBeVisible();
+    const range = sheet.getByRole('group', { name: 'Route range' });
+    await range.getByRole('button', { name: 'Month' }).click();
+    await expect(sheet.getByText('April 2026')).toBeVisible();
+    const summary = sheet.getByTestId('day-route-range-summary');
+    await expect(summary).toBeVisible();
+    await expect(summary).toContainText(/\d+ places/);
+    await expect(sheet.getByTestId('week-date-strip')).toHaveCount(0);
+    await page.screenshot({ path: process.env.DAY_ROUTE_SHOT_MONTH ?? 'test-results/day-route-month.png' });
+    await sheet.getByRole('button', { name: 'Previous month' }).click();
+    await expect(sheet.getByText('No places this month')).toBeVisible();
+    await range.getByRole('button', { name: 'Day' }).click();
+    await expect(sheet.getByTestId('week-date-strip')).toBeVisible();
+  });
+});

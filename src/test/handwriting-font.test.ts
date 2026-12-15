@@ -36,14 +36,15 @@ describe('handwriting font stack', () => {
     expect(html).toContain('rel="preconnect" href="https://fonts.googleapis.com"');
   });
 
-  it('nav labels use the handwriting utility, not the wordmark brand font', () => {
-    for (const src of nav) {
-      const labels = src.split('\n').filter((l) => l.includes('data-testid="nav-label"'));
-      expect(labels.length).toBeGreaterThan(0);
-      for (const l of labels) {
-        expect(l).toContain('font-handwriting');
-        expect(l).not.toContain('font-brand');
-      }
+  it('nav labels use the app body font (as Plan section headers do), not the handwriting or brand font', () => {
+    // Labels render through NavLabel; SideNav and MobileNavChrome only add size/colour classes.
+    const sources = [...nav, readFileSync(resolve(root, 'src/components/NavLabel.tsx'), 'utf8')];
+    const labels = sources.flatMap((src) => src.split('\n').filter((l) => l.includes('data-testid="nav-label"')));
+    expect(labels.length).toBeGreaterThan(0);
+    for (const l of labels) {
+      expect(l).not.toContain('font-handwriting');
+      expect(l).not.toContain('font-brand');
     }
+    for (const src of nav) expect(src).not.toContain('font-handwriting');
   });
 });

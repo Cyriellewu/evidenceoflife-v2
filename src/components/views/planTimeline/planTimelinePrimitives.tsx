@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { SketchOutline, sketchRadiusCss, sketchDashArray } from '@/components/doodles/SketchOutline';
 import { TAG_CATEGORY_COLORS, TAG_CATEGORY_ICONS, autoClassifyTag } from '@/lib/autoTag';
 
 export const HOUR_HEIGHT = 68;
@@ -75,22 +76,29 @@ export function TimelineIntervalPill({
   children,
   className,
   variant = 'default',
+  seed,
 }: {
   isDarkMode: boolean;
   children: ReactNode;
   className?: string;
   /** `subtle` — short gaps / low remaining: lighter, no floating shadow */
   variant?: 'default' | 'subtle';
+  /** Stable key for the pencilled outline; defaults to the label text. */
+  seed?: string;
 }) {
   const subtle = variant === 'subtle';
+  const sketchSeed = seed ?? (typeof children === 'string' ? children : 'interval-pill');
   return (
     <div
+      data-testid="timeline-interval-pill"
       className={cn(
-        'inline-flex max-w-[min(100%,280px)] items-center justify-center truncate rounded-full tabular-nums font-medium tracking-tight',
+        'relative inline-flex max-w-[min(100%,280px)] items-center justify-center rounded-full tabular-nums font-medium tracking-tight',
         subtle ? 'px-2 py-px text-caption' : 'px-2.5 py-[3px] text-footnote sm:text-footnote',
         className,
       )}
       style={{
+        // Hand-cut label: each corner a little different, outlined with a pencil stroke (no CSS border).
+        borderRadius: sketchRadiusCss(sketchSeed, subtle ? 9 : 12),
         backgroundColor: subtle
           ? isDarkMode
             ? 'hsl(var(--muted) / 0.4)'
@@ -98,13 +106,6 @@ export function TimelineIntervalPill({
           : isDarkMode
             ? 'hsl(var(--card))'
             : '#ffffff',
-        border: subtle
-          ? isDarkMode
-            ? '1px solid hsl(var(--border) / 0.3)'
-            : '1px solid rgba(60, 60, 67, 0.07)'
-          : isDarkMode
-            ? '1px solid hsl(var(--border) / 0.42)'
-            : '1px solid rgba(60, 60, 67, 0.09)',
         // Light: sits on the canvas instead of floating above it.
         boxShadow: subtle
           ? 'none'
@@ -120,7 +121,13 @@ export function TimelineIntervalPill({
             : 'rgba(72, 72, 74, 0.78)',
       }}
     >
-      {children}
+      <SketchOutline
+        seed={sketchSeed}
+        color={isDarkMode ? `hsl(var(--border) / ${subtle ? 0.55 : 0.75})` : `rgba(60, 60, 67, ${subtle ? 0.16 : 0.24})`}
+        radius={subtle ? 9 : 12}
+        width={1}
+      />
+      <span className="relative truncate">{children}</span>
     </div>
   );
 }
@@ -214,7 +221,7 @@ const WOBBLE_LINES = [
  * positioned across its box: it sits centred on the box's top edge (the slot's
  * top), so it replaces a 1px border-top without shifting anything.
  */
-export function TimelineHourLine({ variant = 0, color }: { variant?: number; color: string }) {
+export function TimelineHourLine({ variant = 0, color, strokeWidth = 1.1 }: { variant?: number; color: string; strokeWidth?: number }) {
   return (
     <svg
       aria-hidden
@@ -224,7 +231,57 @@ export function TimelineHourLine({ variant = 0, color }: { variant?: number; col
       fill="none"
       className="pointer-events-none absolute inset-x-0 -top-[3px] h-1.5 w-full overflow-visible"
     >
-      <path d={WOBBLE_LINES[((variant % 3) + 3) % 3]} stroke={color} strokeWidth={1.1} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path d={WOBBLE_LINES[((variant % 3) + 3) % 3]} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/**
+ * A hand-drawn dashed half-hour line: a wobbly stroke broken into uneven
+ * dashes (screen-space, so they stay the same size at any width) instead of a
+ * ruler-straight CSS dashed border.
+ */
+export function TimelineHalfHourLine({ variant = 0, color }: { variant?: number; color: string }) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="timeline-half-hour-line"
+      viewBox="0 0 100 6"
+      preserveAspectRatio="none"
+      fill="none"
+      className="pointer-events-none absolute inset-x-0 -top-[3px] h-1.5 w-full overflow-visible"
+    >
+      <path
+        d={WOBBLE_LINES[((variant + 1) % 3 + 3) % 3]}
+        stroke={color}
+        strokeWidth={1}
+        strokeLinecap="round"
+        strokeDasharray={sketchDashArray(`half-${variant}`, '5 5')}
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+/** Wobbly vertical dashed stroke (session-continuation connector). Fills its box, centred horizontally. */
+export function TimelineSketchVLine({ seed, color }: { seed: string; color: string }) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="timeline-sketch-vline"
+      viewBox="0 0 6 100"
+      preserveAspectRatio="none"
+      fill="none"
+      className="pointer-events-none absolute left-1/2 top-0 h-full w-1.5 -translate-x-1/2 overflow-visible"
+    >
+      <path
+        d="M3 0 C4.4 14 1.6 28 3 42 C4.2 56 1.8 70 3 84 C3.6 92 2.6 97 3 100"
+        stroke={color}
+        strokeWidth={1.2}
+        strokeLinecap="round"
+        strokeDasharray={sketchDashArray(seed, '5 4')}
+        vectorEffect="non-scaling-stroke"
+      />
     </svg>
   );
 }

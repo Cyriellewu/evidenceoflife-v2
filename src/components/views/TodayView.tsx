@@ -93,7 +93,7 @@ import { InlineMomentEdit } from "@/components/views/today/InlineMomentEdit";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
-import { RecapCompactRun, RecapHourRuler, RecapPhotoCollage, RecapStamp, StreamNode, type CompactEntry } from "@/components/views/today/RecapScrapbook";
+import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, RecapStamp, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
 import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
@@ -338,9 +338,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   // Merged same-name rows start collapsed; the key is the first segment's id.
   const [expandedMergeIds, setExpandedMergeIds] = useState<Set<string>>(new Set());
   // Small entries are folded into one line; opening one lifts it into a full card, "+N" opens a whole run.
-  const [expandedCompactIds, setExpandedCompactIds] = useState<Set<string>>(new Set());
-  const [expandedCompactRuns, setExpandedCompactRuns] = useState<Set<string>>(new Set());
-  const toggleCompactRun = (id: string) => setExpandedCompactRuns(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const [liftedMiniIds, setLiftedMiniIds] = useState<Set<string>>(new Set());
   const toggleMergeExpand = (id: string) => setExpandedMergeIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleStreamExpand = (id: string) => setExpandedStreamIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [editText, setEditText] = useState('');
@@ -1207,8 +1205,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
           {/* Right: date on top, Plan/Recap switch below. On phone the date
               sits low and to the right instead of matching the image height. */}
-          <div className="flex min-w-0 flex-1 flex-col gap-2 md:items-start md:justify-center">
-            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
+            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
               <span className="self-start text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {format(today, 'd')}
               </span>
@@ -1463,6 +1461,17 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           }
 
           const totalRhythmMin = rhythmSegments.reduce((s, r) => s + r.durationMin, 0);
+
+          if (timelineItems.length === 0 && !isSelectedToday) {
+            // Nothing to recap on another day: one quiet line, no prompt card and no arrow at the composer.
+            return (
+              <div className="flex min-h-[42vh] items-center justify-center">
+                <p data-testid="recap-empty-past" className="text-footnote text-muted-foreground">
+                  {lang === 'zh' ? '这天没有记录' : 'No entries this day'}
+                </p>
+              </div>
+            );
+          }
 
           if (timelineItems.length === 0) {
             return (
@@ -1898,7 +1907,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               pinned: !!mo.isSpecial || freshMomentIds.has(mo.id) || editingMoment === mo.id || inlineEdit?.id === mo.id || mergeMembers.has(it),
                             };
                           };
-                          const blocks = planRecapBlocks(sectionItems.map(toLayoutInput), expandedCompactIds);
+                          const blocks = planRecapBlocks(sectionItems.map(toLayoutInput), liftedMiniIds);
                           const cardMeta = new Map<TaggedItem, { wide: boolean; tape: boolean; cardIndex: number; photoIndex: number }>();
                           for (const block of blocks) {
                             if (block.kind !== 'card') continue;
@@ -1938,7 +1947,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 isLast={isLastItem}
                                 nodeVariant={gi + ii}
                                 nodeIndex={ii}
-                                // Status marks sit by the time, so the title gets the card's full width.
+                                // Status marks and the category doodle sit by the time, so the title gets the card's full width.
+                                headerIcon={item.tagIcon ? <DoodleEmoji emoji={item.tagIcon} /> : undefined}
                                 headerExtra={isPlanOutline ? (
                                   <span data-testid="recap-todo-status" className="inline-flex items-center text-caption2 font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full">
                                     {t('recap.missed')}
@@ -1955,7 +1965,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               >
                                 <div className="group/card relative">
                                   <div className={cn("flex min-w-0 items-start gap-2", isPlanOutline && "opacity-50")}>
-                                    {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={item.tagIcon} /></span>}
                                     {editingTodoId === todo.id && !isPlanOutline ? (
                                       <input
                                         autoFocus
@@ -2156,6 +2165,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 </button>
                               ) : undefined}
                               fresh={freshMomentIds.has(moment.id)}
+                              // The doodle by the time still opens the full edit card, as it did beside the title.
+                              headerIcon={item.tagIcon || moment.emoji ? (
+                                <button type="button" aria-label={`${t('recap.editMoment')} · ${parseSubtitleDetail(moment.text).subtitle || timeStr}`} className="-m-1 rounded p-1" onClick={() => startEdit(moment)}>
+                                  <DoodleEmoji emoji={(item.tagIcon || moment.emoji)!} />
+                                </button>
+                              ) : undefined}
                               timeStr={timeStr}
                               color={item.dotColor}
                               isLast={isLastItem}
@@ -2313,8 +2328,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   <div className="min-w-0">
                                     {/* Title — full content width; ~16px is normal mobile “medium-large” */}
                                     <div className="relative flex items-start gap-2 min-w-0 pr-0 sm:pr-16">
-                                      {!item.tagIcon && moment.emoji && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={moment.emoji} /></span>}
-                                      {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={item.tagIcon} /></span>}
                                       {inlineEdit?.id === moment.id && inlineEdit.field === 'title' ? (
                                         <InlineMomentEdit
                                           variant="title"
@@ -2524,31 +2537,23 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   const blockItems = block.kind === 'card' ? [sectionItems[block.index]] : block.indices.map(k => sectionItems[k]);
                                   const inserts = blockItems.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="col-span-2">{insertFor.get(it)}</div>] : []));
                                   if (block.kind === 'card') return <Fragment key={`card-${itemId(blockItems[0])}`}>{inserts}{renderEntry(blockItems[0], block.index)}</Fragment>;
-                                  const runItems = blockItems;
-                                  const runKey = itemId(runItems[0]);
-                                  const entries: CompactEntry[] = runItems.map(it => {
+                                  const entries: MiniEntry[] = blockItems.map(it => {
                                     const min = toLayoutInput(it).durationMin;
                                     const clock = format(it.time, 'HH:mm');
                                     return {
                                       id: itemId(it),
                                       emoji: it.tagIcon || (it.type === 'moment' ? it.data.emoji || undefined : undefined) || (it.type === 'imported' ? '📅' : undefined),
                                       title: it.title || (lang === 'zh' ? '记录' : 'Moment'),
-                                      meta: min > 0 ? formatMinutes(min) : clock,
+                                      time: clock,
+                                      duration: min > 0 ? formatMinutes(min) : undefined,
                                       label: `${clock} ${it.title || ''}${min > 0 ? ` · ${formatMinutes(min)}` : ''}`.trim(),
                                       faded: !!it.isPlanOutline,
                                     };
                                   });
                                   return (
-                                    <Fragment key={`compact-${runKey}`}>
+                                    <Fragment key={`mini-${itemId(blockItems[0])}`}>
                                     {inserts}
-                                    <RecapCompactRun
-                                      entries={entries}
-                                      expanded={expandedCompactRuns.has(runKey)}
-                                      onToggle={() => toggleCompactRun(runKey)}
-                                      onOpen={(id) => setExpandedCompactIds(prev => new Set(prev).add(id))}
-                                      moreLabel={lang === 'zh' ? '+{n} 条' : '+{n} more'}
-                                      lessLabel={lang === 'zh' ? '收起' : 'Less'}
-                                    />
+                                    <RecapMiniRun entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
                                     </Fragment>
                                   );
                                 })}

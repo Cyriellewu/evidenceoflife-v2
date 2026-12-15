@@ -70,8 +70,7 @@ describe('Timeline block borders are hand-drawn', () => {
     const block = blockOf('Write report');
     expectDoodleFrame(block);
     const outline = within(block).getByTestId('doodle-block-outline');
-    expect(outline.querySelector('rect')?.getAttribute('stroke-dasharray')).toBeTruthy();
-    expect(outline.getAttribute('style')).toContain('url(#doodle-block-wobble)');
+    expect(outline.querySelector('path')?.getAttribute('stroke-dasharray')).toBeTruthy();
   });
 
   it('completed without a timer: solid wobbly outline plus hatching', () => {
@@ -79,7 +78,7 @@ describe('Timeline block borders are hand-drawn', () => {
     const block = blockOf('Write report');
     expectDoodleFrame(block);
     expect(within(block).getByTestId('timeline-done-hatch')).toBeInTheDocument();
-    expect(within(block).getByTestId('doodle-block-outline').tagName.toLowerCase()).toBe('div');
+    expect(within(block).getByTestId('doodle-block-outline').tagName.toLowerCase()).toBe('svg');
   });
 
   it('completed with a timer: actual block keeps its outline', () => {

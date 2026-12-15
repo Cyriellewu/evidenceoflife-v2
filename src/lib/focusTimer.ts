@@ -18,6 +18,7 @@
  */
 
 import { extractLeadingEmoji } from '@/lib/emoji';
+import type { Todo, TodoStep } from '@/hooks/useTodos';
 
 export interface PauseState {
   /** epoch ms when the current pause began, or null if not paused */
@@ -65,6 +66,62 @@ export function collectRunningTodos<T extends { id: string; timer_started_at: st
     t => isTodoTimerRunning(t, now) && !todos.some(td => td.id === t.id),
   );
   return [...running, ...carried];
+}
+
+export interface RunningStep {
+  step: TodoStep;
+  parentId: string;
+  parentTitle: string;
+  /** Todo-shaped view of the step so the shared FloatingTimer can render it.
+   *  Its start is back-dated by the banked seconds, so the capsule reads
+   *  timer_seconds + (now - timer_started_at), the step's lifetime time. */
+  todo: Todo;
+}
+
+/**
+ * Steps whose own timer is running, each once, skipping steps of a completed
+ * parent (a forgotten step must not float forever). Step timers live only in
+ * `stepsByParent`, so the todo-level scan above never sees them.
+ */
+export function collectRunningSteps(
+  stepsByParent: Readonly<Record<string, readonly TodoStep[]>>,
+  todos: readonly Todo[],
+  now = Date.now(),
+): RunningStep[] {
+  const out: RunningStep[] = [];
+  const seen = new Set<string>();
+  for (const [parentId, steps] of Object.entries(stepsByParent)) {
+    const parent = todos.find(t => t.id === parentId);
+    if (parent?.is_completed) continue;
+    for (const step of steps) {
+      if (seen.has(step.id) || !isTimerRunning({ timer_started_at: step.timer_started_at ?? null, timer_ended_at: null }, now)) continue;
+      seen.add(step.id);
+      const banked = Math.max(0, step.timer_seconds ?? 0);
+      out.push({
+        step,
+        parentId,
+        parentTitle: parent?.title ?? '',
+        todo: {
+          id: step.id,
+          title: step.title,
+          date: parent?.date ?? '',
+          time_segment: parent?.time_segment ?? 'anytime',
+          progress: 0,
+          is_completed: false,
+          due_date: null,
+          sort_order: step.sort_order,
+          created_at: parent?.created_at ?? '',
+          timer_started_at: new Date(new Date(step.timer_started_at as string).getTime() - banked * 1000).toISOString(),
+          timer_ended_at: null,
+          timer_seconds: 0,
+          tags: parent?.tags ?? [],
+          plan_started_at: null,
+          plan_ended_at: null,
+        },
+      });
+    }
+  }
+  return out;
 }
 
 /**

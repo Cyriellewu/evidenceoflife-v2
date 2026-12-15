@@ -11,8 +11,8 @@ test('Choose on map saves the place under the pin onto the moment', async ({ pag
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
   await switchToRecap(page);
-  const card = page.locator('[class~="group/card"]').filter({ hasText: 'cathedral steps' }).first();
-  await card.getByText('📸', { exact: true }).click();
+  const card = page.getByTestId('recap-entry').filter({ hasText: 'cathedral steps' }).first();
+  await card.getByTestId('recap-header-icon').getByText('📸', { exact: true }).click();
   await expect(page.getByTestId('moment-edit-text')).toBeVisible();
 
   await page.getByTestId('edit-place-chip').click();
