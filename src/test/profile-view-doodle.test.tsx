@@ -57,7 +57,6 @@ describe('ProfileView recent digest', () => {
     renderProfile();
     vi.useRealTimers();
     const tl = screen.getByTestId('recent-timeline');
-    expect(tl.querySelector('[data-testid="doodle-wavy-line"]')).toBeTruthy();
     const days = screen.getAllByTestId('recent-day');
     expect(days).toHaveLength(2);
     days.forEach(d => expect(d.querySelectorAll('[data-testid="doodle-node"]')).toHaveLength(1));
@@ -68,6 +67,20 @@ describe('ProfileView recent digest', () => {
     expect(within(days[0]).getByText(/\+1 more/)).toBeTruthy();
     expect(within(days[0]).queryByText('Lunch')).toBeNull();
     expect(screen.getByTestId('recent-week').textContent).toContain('This week: 1 day, 2 moments');
+  });
+
+  it('draws each recent day as a journal card (the Recap StreamNode) with the day on its header', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 6, 12));
+    renderProfile();
+    vi.useRealTimers();
+    const cards = within(screen.getByTestId('recent-timeline')).getAllByTestId('recap-entry');
+    expect(cards).toHaveLength(2);
+    expect(within(cards[0]).getByText('Thu, Mar 5')).toBeTruthy();
+    expect(within(cards[0]).getByText('Walked the canal')).toBeTruthy();
+    expect(within(cards[1]).getByText('Sat, Feb 14')).toBeTruthy();
+    // Both days carry photos, so the card is taped like a pasted print.
+    cards.forEach(c => expect(c.querySelector('[data-testid="recap-washi"]')).toBeTruthy());
   });
 
   it('expands a day inline on tap and opens its photos in the lightbox', () => {
