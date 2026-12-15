@@ -1,4 +1,4 @@
-import { DoodleBowl, DoodleCalendar, DoodleLibrary, DoodleMap, DoodlePin, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
+import { DoodleBowl, DoodleCalendar, DoodleMap, DoodleNotepad, DoodlePin, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
 import type { TabType } from '@/types';
 
 // Icon tint per section (nav-tint-* classes in index.css set --nav-tint).
@@ -35,7 +35,7 @@ export const sheetGroups: { labelKey: string; items: SheetItem[] }[] = [
   {
     labelKey: 'sidenav.more',
     items: [
-      { id: 'notes', icon: DoodleLibrary, shortLabel: 'Notes', hint: 'Lists & things to remember' },
+      { id: 'notes', icon: DoodleNotepad, shortLabel: 'Notes', hint: 'Lists & things to remember' },
       { id: 'dues', icon: DoodlePin, shortLabel: 'Upcoming', hint: 'Deadlines & habits' },
       { id: 'food', icon: DoodleBowl, shortLabel: 'What to eat', hint: 'Spin for a meal' },
     ],

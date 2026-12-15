@@ -78,6 +78,14 @@ export function globePinColors(): { fill: string; outline: string } {
   return { fill: token('--globe-pin', 'hsl(40, 90%, 58%)'), outline: token('--background', 'hsl(0, 0%, 0%)') };
 }
 
+/**
+ * Camera latitude during replay. Looking straight down at a high-latitude
+ * point (a great-circle leg can cross the pole) makes the sphere balloon past
+ * the frame, so the camera never tilts further than this from the equator.
+ */
+export const JOURNEY_MAX_CAMERA_LAT = 55;
+export const clampCameraLat = (lat: number) => Math.max(-JOURNEY_MAX_CAMERA_LAT, Math.min(JOURNEY_MAX_CAMERA_LAT, lat));
+
 const isDark = () => document.documentElement.classList.contains('dark');
 
 function toFeatures(geojson: GeoJSON.GeoJsonObject, props: GeoJSON.GeoJsonProperties): GeoJSON.Feature[] {
@@ -121,7 +129,11 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       if (cancelled || !container.isConnected) return;
       const maplibregl = mod.default ?? mod;
       const rect = container.getBoundingClientRect();
-      const frame = globeFraming(latest.current.cities.map((c) => ({ lat: c.centerLat, lng: c.centerLng })), { width: rect.width, height: rect.height });
+      const framePoints = latest.current.cities.map((c) => ({ lat: c.centerLat, lng: c.centerLng }));
+      // `frame.zoom` is the zoom at which the WHOLE sphere fits the container
+      // (min of width and height). Resting, the intro and the journey all stay
+      // at it, so the globe is never clipped or zoomed into a flat-looking map.
+      let frame = globeFraming(framePoints, { width: rect.width, height: rect.height });
       const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       // One gentle ease in from the whole planet, never for reduced motion.
       const target = latest.current.focus ?? { lat: frame.center[1], lng: frame.center[0] };
@@ -472,16 +484,30 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         void ensureJourneyLayers().then(() => {
           if (cancelled || !journeyActive) return;
           if (reduce) {
-            // No flight: show the whole route as a static drawing for a few seconds.
+            // No flight: draw the whole route on the globe and jump from stop to stop.
             setArc(legs.map((l) => arcFeature(l.path, 0)));
-            journeyTimer = setTimeout(() => stopJourney(), 4500);
+            let i = 0;
+            const hop = () => {
+              if (cancelled || !journeyActive) return;
+              if (i >= stops.length) {
+                stopJourney();
+                m.jumpTo({ center: [target.lng, target.lat], zoom: frame.zoom }, { journey: true });
+                return;
+              }
+              const s = stops[i++];
+              m.jumpTo({ center: [s.lng, clampCameraLat(s.lat)], zoom: frame.zoom }, { journey: true });
+              showLabel(s);
+              journeyTimer = setTimeout(hop, 1500);
+            };
+            hop();
             return;
           }
           const durations = legs.map((l) => legDurationMs(l.km));
           const first = pathPosition(legs[0].path, 0);
           setPlane(first);
           showLabel(stops[0]);
-          m.easeTo({ center: [stops[0].lng, stops[0].lat], zoom: Math.min(Math.max(m.getZoom(), 2.2), 4), duration: JOURNEY_START_MS - 100, essential: true }, { journey: true });
+          // Same zoom as resting: the camera turns the sphere, it never zooms into a flat-looking map.
+          m.easeTo({ center: [stops[0].lng, clampCameraLat(stops[0].lat)], zoom: frame.zoom, duration: JOURNEY_START_MS - 100, essential: true }, { journey: true });
           let elapsed = 0;
           let last = performance.now();
           let shownStop: number | null = 0;
@@ -504,7 +530,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
               setArc([...done, arcFeature(partialPath(cur.path, f.t), 1)]);
               const pos = pathPosition(cur.path, f.t);
               setPlane(pos);
-              if (elapsed >= JOURNEY_START_MS) m.jumpTo({ center: [pos.lng, pos.lat] }, { journey: true });
+              if (elapsed >= JOURNEY_START_MS) m.jumpTo({ center: [pos.lng, clampCameraLat(pos.lat)] }, { journey: true });
             }
             if (f.labelStop !== shownStop) { shownStop = f.labelStop; showLabel(f.labelStop == null ? undefined : stops[f.labelStop]); }
             journeyRaf = requestAnimationFrame(tick);
@@ -526,7 +552,16 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         journeyTimer = setTimeout(() => { autoArmed = true; journeyAutoRef.current(); }, intro ? 3600 : 800);
       });
 
-      resizeObserver = new ResizeObserver(() => m.resize());
+      resizeObserver = new ResizeObserver(() => {
+        m.resize();
+        // Keep the whole sphere in view when the frame changes size (rotation, window resize).
+        const r = container.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+        const next = globeFraming(framePoints, { width: r.width, height: r.height });
+        const resting = Math.abs(m.getZoom() - frame.zoom) < 0.05 && !m.isMoving();
+        frame = next;
+        if (resting && !journeyActive && Math.abs(m.getZoom() - next.zoom) > 0.01) m.jumpTo({ zoom: next.zoom });
+      });
       resizeObserver.observe(container);
       // Theme switch: swap to the matching basemap; style.load re-adds the marks.
       let wasDark = isDark();
@@ -568,21 +603,22 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
   const canJourney = (journey?.length ?? 0) >= 2;
 
   return (
-    // The replay control sits in its own row under the globe so it never covers it.
-    <div className="flex h-full w-full flex-col">
-      <div ref={containerRef} className="min-h-0 w-full flex-1 bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
+    // The globe fills the whole frame, so the sphere fits min(width, height) and
+    // is never shortened by the control. Replay is a small icon button pinned in
+    // the bottom-left corner, which lies outside the inscribed sphere.
+    <div className="relative h-full w-full">
+      <div ref={containerRef} data-testid="globe-canvas" className="h-full w-full bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
       {canJourney && (
-        <div data-testid="globe-journey-row" className="flex shrink-0 justify-center pt-1">
-          <button
-            type="button"
-            onClick={onJourney}
-            aria-label={journeyPlaying ? (zh ? '停止旅程' : 'Stop journey') : (zh ? '回放旅程' : 'Replay journey')}
-            className="flex h-11 items-center gap-1.5 rounded-full px-3.5 text-footnote text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:opacity-60"
-          >
-            {journeyPlaying ? <X size={16} /> : <Plane size={16} />}
-            <span>{journeyPlaying ? (zh ? '停止' : 'Stop') : (zh ? '回放旅程' : 'Replay journey')}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          data-testid="globe-journey-button"
+          onClick={onJourney}
+          aria-label={journeyPlaying ? (zh ? '停止旅程' : 'Stop journey') : (zh ? '回放旅程' : 'Replay journey')}
+          title={journeyPlaying ? (zh ? '停止旅程' : 'Stop journey') : (zh ? '回放旅程' : 'Replay journey')}
+          className="absolute bottom-0 left-0 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:opacity-60"
+        >
+          {journeyPlaying ? <X size={18} /> : <Plane size={18} />}
+        </button>
       )}
     </div>
   );

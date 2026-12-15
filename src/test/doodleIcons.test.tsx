@@ -28,3 +28,13 @@ describe('DoodleIcons', () => {
     for (const icon of icons) expect(all.map(([, I]) => I)).toContain(icon);
   });
 });
+
+describe('Notes nav icon', () => {
+  it('uses the spiral notepad, not the library books', () => {
+    const notes = sheetGroups.flatMap((g) => g.items).find((i) => i.id === 'notes')!;
+    expect(notes.icon).toBe(Icons.DoodleNotepad);
+    const { getByTestId, container } = render(<notes.icon size={22} />);
+    expect(getByTestId('doodle-icon-notepad')).toBeTruthy();
+    expect(container.querySelector('[data-testid="doodle-icon-library"]')).toBeNull();
+  });
+});

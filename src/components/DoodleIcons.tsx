@@ -98,6 +98,17 @@ export const DoodleNote = make(
   </>,
 );
 
+/** Spiral-bound notepad: binding loops, a turned-up corner and three handwritten lines (Notes nav). */
+export const DoodleNotepad = make(
+  'notepad',
+  <>
+    <path d="M5 6.3 C8.6 6 15.4 6.1 19 6.2 C19.3 10 19.2 13.4 18.9 16.1 L15.7 19.9 C11.4 20.2 8 20.1 5.2 19.9 C4.8 15.4 4.9 10.6 5 6.3" />
+    <path d="M15.7 19.9 C15.6 18.3 16.2 16.8 18.9 16.1" />
+    <path d="M8.2 3.2 C7.3 3.9 7.3 5.6 8.3 6.9 M12 3 C11.1 3.7 11.1 5.5 12 6.9 M15.8 3.2 C14.9 3.9 14.9 5.6 15.8 6.9" />
+    <path d="M8.3 10.6 C10.6 10.3 13.4 10.5 15.8 10.4 M8.3 13.6 C10 13.4 12 13.6 14.4 13.5 M8.3 16.6 C9.2 16.5 10.2 16.6 11.2 16.5" />
+  </>,
+);
+
 /** Two chain links (Links). */
 export const DoodleLink = make(
   'link',
