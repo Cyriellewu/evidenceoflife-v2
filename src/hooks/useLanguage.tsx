@@ -280,6 +280,7 @@ const translations: Record<string, Record<Lang, string>> = {
   'recap.keepNoObject': { zh: '没找到清晰的物体，已按普通照片保存。', en: 'No clear object found. Kept as a normal photo.' },
   'recap.keepScene': { zh: '这更像一整个场景，已按普通照片保存。', en: 'This looks like a scene, so it stays a normal photo.' },
   'postmarks.title': { zh: '邮戳册', en: 'Postmarks' },
+  'postmarks.makeSticker': { zh: '做贴纸', en: 'Make a sticker' },
   'postmarks.count': { zh: '{n} 枚邮戳', en: '{n} kept' },
   'postmarks.emptyTitle': { zh: '剪下第一件收藏吧', en: 'Cut out your first keepsake' },
   'postmarks.emptyHint': { zh: '在今天里选一张照片，点“抠图”，它会变成带邮戳的贴纸，邮戳就收在这里。', en: 'Pick a photo on Today and tap Cut out. It becomes a sticker with a postmark, and the postmark is kept here.' },

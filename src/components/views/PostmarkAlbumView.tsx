@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react';
 import { parseISO } from 'date-fns';
-import { DoodleStamp } from '@/components/DoodleIcons';
+import { DoodleStamp, DoodleSticker } from '@/components/DoodleIcons';
 import { SheetHeader } from '@/components/sheet/SheetShell';
 import type { KeepsakePostmarkInfo } from '@/components/views/today/RecapScrapbook';
 import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
@@ -61,7 +61,7 @@ function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: num
  * moments the app already holds: no photo is shown or fetched here, and nothing new
  * is queried. Tapping a stamp opens that day on Today.
  */
-export function PostmarkAlbumView({ moments, onOpenDate }: { moments: Moment[]; onOpenDate: (day: string) => void }) {
+export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker }: { moments: Moment[]; onOpenDate: (day: string) => void; onMakeSticker?: () => void }) {
   const { lang, t } = useLanguage();
   const { formatDate } = useDateLocale();
   const entries = useMemo<Entry[]>(
@@ -139,6 +139,17 @@ export function PostmarkAlbumView({ moments, onOpenDate }: { moments: Moment[]; 
             <p data-testid="postmark-invite" className="max-w-[18rem] text-footnote text-muted-foreground">
               {entries.length === 0 ? t('postmarks.emptyHint') : t('postmarks.nextHint')}
             </p>
+            {onMakeSticker && (
+              <button
+                type="button"
+                data-testid="postmark-make-sticker"
+                onClick={onMakeSticker}
+                className="mt-2 inline-flex h-11 items-center gap-2 rounded-[10px] border border-border bg-card px-4 text-subhead text-foreground transition-colors hover:bg-foreground/[0.04]"
+              >
+                <DoodleSticker size={20} className="text-foreground/70" />
+                {t('postmarks.makeSticker')}
+              </button>
+            )}
           </div>
         </div>
       </div>

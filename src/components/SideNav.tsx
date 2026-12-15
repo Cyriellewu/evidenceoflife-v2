@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { DoodleProfile, NavDoodleIcon } from '@/components/DoodleIcons';
+import { DoodleProfile } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -8,11 +8,11 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
 import { useDues } from '@/hooks/useDues';
 import { format } from 'date-fns';
-import { NavLabel } from '@/components/NavLabel';
+import { NavRow, NAV_ICON_SIZE } from '@/components/NavRow';
 import { DoodleWavyLine } from '@/components/DoodleCircle';
 import { DoodleRule } from '@/components/DoodleDivider';
 import { StorageImage } from '@/components/StorageImage';
-import { SHEET_KEYS_BY_TAB, sheetGroups, sheetItemText, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
+import { SHEET_KEYS_BY_TAB, sheetGroups, sheetItemLabel, tabConfig, type SheetKey } from '@/components/navConfig';
 
 interface SideNavProps {
   activeTab: TabType;
@@ -172,24 +172,23 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
         </div>
         )}
 
-        <nav className={cn(
-          'flex flex-col',
-          isPanel ? 'mt-0.5 gap-0 px-1.5 pb-1.5' : 'mt-3 gap-1',
-          !isPanel && (expanded ? 'px-1.5' : 'px-2'),
-        )}>
-          {/* Daily loop: full-page core surfaces (plan → live → capture → revisit) */}
-          {expanded && (
-            <span className={cn(
-              isPanel ? 'text-caption font-semibold text-muted-foreground/70' : 'text-footnote font-semibold text-muted-foreground',
-              isPanel ? 'mb-1 mt-1 px-2.5' : 'mb-0.5 px-3',
-            )}>
-              {t('sidenav.dailyLoop')}
-            </span>
+        <nav
+          aria-label="Navigation"
+          className={cn(
+            'flex min-h-0 flex-col gap-0.5 overflow-y-auto',
+            isPanel ? 'mt-0.5 px-1.5 pb-1.5' : 'mt-3',
+            !isPanel && (expanded ? 'px-1.5' : 'px-2'),
           )}
-          {/* Primary nav tabs */}
-          {orderedTabs.map(({ id, icon: Icon, labelKey }, index) => (
-            <button
+        >
+          {/* Group 1: full-page views */}
+          {orderedTabs.map(({ id, icon, labelKey }) => (
+            <NavRow
               key={id}
+              icon={icon}
+              label={t(labelKey)}
+              active={activeTab === id}
+              collapsed={!expanded}
+              aria-current={activeTab === id ? 'page' : undefined}
               draggable={expanded && !isPanel}
               onClick={() => onTabChange(id)}
               onDragStart={() => setDraggedTab(id)}
@@ -213,123 +212,25 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                 setDraggedTab(null);
               }}
               onDragEnd={() => setDraggedTab(null)}
-              title={t(labelKey)}
-              aria-current={activeTab === id ? 'page' : undefined}
-              className={cn(
-                'relative flex items-center rounded-[10px] transition-colors',
-                isPanel ? 'h-10 w-full justify-start gap-2.5 px-2.5' : (big ? 'h-12' : 'h-10'),
-                !isPanel && (expanded ? 'w-full justify-start gap-2.5 px-3' : 'w-10 justify-center self-center'),
-                expanded && !isPanel && 'cursor-grab active:cursor-grabbing',
-                NAV_TINT[id],
-                draggedTab === id && 'opacity-60',
-                // Expanded: the active row gets a soft tinted fill (no underline).
-                expanded
-                  ? (activeTab === id
-                    ? 'bg-primary/10 text-foreground'
-                    : 'text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]')
-                  : activeTab === id
-                    ? 'bg-primary/12 text-primary'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]',
-              )}
-            >
-              {activeTab === id && !expanded && (
-                <span
-                  aria-hidden
-                  className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 -translate-x-1.5 rounded-full bg-primary"
-                />
-              )}
-              <NavDoodleIcon icon={Icon} active={activeTab === id} size={big ? 24 : 20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
-              {expanded && (
-                <NavLabel active={activeTab === id} variant={index} className={cn('font-normal text-inherit', big ? 'text-title3' : 'text-headline')}>
-                  {t(labelKey)}
-                </NavLabel>
-              )}
-            </button>
+              className={cn(expanded && !isPanel && 'cursor-grab active:cursor-grabbing', draggedTab === id && 'opacity-60')}
+            />
           ))}
 
-          {/* Utility library: sheet openers grouped by role (Evidence / Obligations) */}
-          {expanded ? (
-            <div className={cn(isPanel ? 'mt-1.5 space-y-1.5' : 'mt-4 space-y-3')}>
-              <DoodleRule variant={1} className="text-foreground/25" />
-              {sheetGroups.map((group) => (
-                <div key={group.labelKey}>
-                  <span className={cn(
-                    'mb-0.5 block',
-                    isPanel ? 'text-caption font-semibold text-muted-foreground/70' : 'text-footnote font-semibold text-muted-foreground',
-                    isPanel ? 'mt-1 px-2.5' : 'px-3',
-                  )}>
-                    {t(group.labelKey)}
-                  </span>
-                  <div className="space-y-0.5">
-                    {group.items.map((item, index) => {
-                      const { id, icon: Icon } = item;
-                      const { shortLabel, hint } = sheetItemText(item, lang);
-                      const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
-                      return (
-                      <button
-                        key={id}
-                        onClick={() => onTabChange(id)}
-                        title={`${shortLabel} · ${hint}`}
-                        aria-label={`${shortLabel}: ${hint}`}
-                        aria-current={isOpen ? 'true' : undefined}
-                        className={cn(
-                          "group/lib flex w-full items-center rounded-[10px] text-left transition-colors",
-                          NAV_TINT[id],
-                          isPanel ? 'h-10 gap-2.5 px-2.5' : (big ? 'h-12 gap-2.5 px-3' : 'h-10 gap-2.5 px-3'),
-                          isOpen
-                            ? 'bg-primary/10 text-foreground'
-                            : isPanel
-                              ? "text-foreground/80 hover:bg-foreground/[0.04]"
-                              : "text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]"
-                        )}
-                      >
-                        <Icon size={big ? 24 : 20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
-                        <NavLabel active={isOpen} variant={index + 1} wrapperClassName="min-w-0" className={cn('font-normal text-inherit', big ? 'text-title3' : 'text-headline')}>
-                          {shortLabel}
-                        </NavLabel>
-                      </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-3 flex flex-col gap-0.5">
-              <DoodleRule variant={2} className="mb-2 text-foreground/25" />
-              {sheetGroups.flatMap((group) =>
-                group.items.map((item) => {
-                  const { id, icon: Icon } = item;
-                  const { shortLabel, hint } = sheetItemText(item, lang);
-                  const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
-                  return (
-                    <button
-                      key={id}
-                      onClick={() => onTabChange(id)}
-                      title={`${shortLabel} · ${hint}`}
-                      aria-label={`${shortLabel}: ${hint}`}
-                      aria-current={isOpen ? 'true' : undefined}
-                      className={cn(
-                        "relative flex h-10 w-10 items-center justify-center self-center rounded-[10px] transition-colors",
-                        NAV_TINT[id],
-                        isOpen
-                          ? "bg-primary/12 text-primary"
-                          : "text-muted-foreground hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
-                      )}
-                    >
-                      {isOpen && (
-                        <span
-                          aria-hidden
-                          className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 -translate-x-1.5 rounded-full bg-primary"
-                        />
-                      )}
-                      <Icon size={19} strokeWidth={isOpen ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          )}
+          {/* One rule, then group 2: sheets (Upcoming holds Deadlines and Habits) */}
+          <DoodleRule variant={1} className={cn('my-2 text-foreground/25', !expanded && 'mx-auto w-6')} />
+          {sheetGroups.flatMap((group) => group.items).map((item) => {
+            const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[item.id]?.includes(activeSheet);
+            return (
+              <NavRow
+                key={item.id}
+                icon={item.icon}
+                label={sheetItemLabel(item, lang)}
+                active={isOpen}
+                collapsed={!expanded}
+                onClick={() => onTabChange(item.id)}
+              />
+            );
+          })}
         </nav>
 
         {expanded && nextDue && !isPanel && (
@@ -367,37 +268,28 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
         )}
 
         <div
+          data-testid="sidenav-footer"
           className={cn(
-            'relative',
-            // Phone drawer: pack profile under nav (no stretched empty middle).
-            // Desktop rail: pin profile to the bottom like before.
-            isPanel ? 'mt-1.5 border-t border-border/35 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5' : 'mt-auto pt-3.5',
+            'relative shrink-0',
+            // The profile row owns its own footer: nothing floats over the nav rows.
+            isPanel ? 'mt-1.5 border-t border-border/35 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5' : 'mt-auto pt-3',
             !isPanel && (expanded ? 'px-1.5' : 'px-2'),
           )}
         >
-          <button
+          <NavRow
+            label={displayName}
+            active={activeTab === 'profile'}
+            collapsed={!expanded && !isPanel}
+            aria-label={displayName}
             onClick={() => onTabChange('profile')}
-            title={displayName}
-            className={cn(
-              'flex items-center overflow-hidden rounded-[10px] transition-colors',
-              isPanel ? 'h-10 w-full justify-start gap-2.5 px-2.5' : 'h-9',
-              !isPanel && (expanded ? 'w-full justify-start gap-2 px-3' : 'w-9 justify-center self-center'),
-              activeTab === 'profile'
-                ? 'bg-black/[0.05] dark:bg-[hsl(var(--surface-soft))]'
-                : 'hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]'
-            )}
-          >
-            {profile?.avatar_url ? (
-              <StorageImage src={profile.avatar_url} alt="" className={cn(expanded || isPanel ? 'h-7 w-7' : 'h-9 w-9', 'rounded-full object-cover')} />
-            ) : (
-              <DoodleProfile size={20} className="text-[hsl(var(--text-soft))]" />
-            )}
-            {(expanded || isPanel) && (
-              <span className="text-headline font-normal text-foreground">
-                {displayName}
-              </span>
-            )}
-          </button>
+            leading={
+              profile?.avatar_url ? (
+                <StorageImage src={profile.avatar_url} alt="" className="h-[22px] w-[22px] flex-shrink-0 rounded-full object-cover" />
+              ) : (
+                <DoodleProfile size={NAV_ICON_SIZE} strokeWidth={1.85} className="flex-shrink-0 text-foreground/70" />
+              )
+            }
+          />
         </div>
       </div>
     </aside>

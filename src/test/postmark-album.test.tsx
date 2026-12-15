@@ -81,36 +81,45 @@ describe('Postmark album', () => {
   });
 });
 
-describe('Postmarks and Sticker maker in the nav sheet group', () => {
-  it('config lists both after What to eat, with plain names in English and Chinese', () => {
+describe('Postmarks in the nav, with the sticker tool inside its sheet', () => {
+  it('config ends with Postmarks, has no Sticker maker entry, and the lab route stays', () => {
     const items = sheetGroups.flatMap((g) => g.items);
-    expect(items.map((i) => i.id).slice(-2)).toEqual(['postmarks', 'sticker']);
-    expect(items.find((i) => i.id === 'sticker')).toMatchObject({ shortLabel: 'Sticker maker', zh: { shortLabel: '贴纸工具' } });
+    expect(items.map((i) => i.id)).toEqual(['notes', 'dues', 'food', 'postmarks']);
     expect(items.find((i) => i.id === 'postmarks')).toMatchObject({ shortLabel: 'Postmarks', zh: { shortLabel: '邮戳册' } });
     expect(SHEET_KEYS_BY_TAB.postmarks).toEqual(['postmarks']);
-    expect(SHEET_KEYS_BY_TAB.sticker).toBeUndefined(); // a page, not a sheet
     expect(tabForSheet('postmarks')).toBe('postmarks');
     expect(STICKER_LAB_PATH).toBe('/lab/sticker');
   });
 
-  it('the sidebar opens the album and the sticker tool', () => {
+  it('the sidebar has a Postmarks row but no Sticker maker row', () => {
     const onTabChange = vi.fn();
     wrap(<SideNav activeTab="today" onTabChange={onTabChange} variant="panel" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Postmarks: Your keepsake stamps' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sticker maker: Cut a photo into a sticker' }));
-    expect(onTabChange.mock.calls.map((c) => c[0])).toEqual(['postmarks', 'sticker']);
+    fireEvent.click(screen.getByRole('button', { name: 'Postmarks' }));
+    expect(screen.queryByRole('button', { name: /Sticker maker/ })).toBeNull();
+    expect(onTabChange.mock.calls.map((c) => c[0])).toEqual(['postmarks']);
   });
 
-  it('the phone drawer carries both rows, in Chinese too', () => {
+  it('the phone drawer carries Postmarks (no Sticker maker), in Chinese too', () => {
     const { unmount } = wrap(<MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} />);
     let drawer = screen.getByRole('dialog');
     expect(within(drawer).getByText('Postmarks')).toBeInTheDocument();
-    expect(within(drawer).getByText('Sticker maker')).toBeInTheDocument();
+    expect(within(drawer).queryByText('Sticker maker')).toBeNull();
     unmount();
     localStorage.setItem('app-language', 'zh');
     wrap(<MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} />);
     drawer = screen.getByRole('dialog');
     expect(within(drawer).getByText('邮戳册')).toBeInTheDocument();
-    expect(within(drawer).getByText('贴纸工具')).toBeInTheDocument();
+    expect(within(drawer).queryByText('贴纸工具')).toBeNull();
+  });
+
+  it('the Postmarks sheet has one "Make a sticker" action that goes to the sticker tool', () => {
+    const onMakeSticker = vi.fn();
+    const { unmount } = wrap(<PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} onMakeSticker={onMakeSticker} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Make a sticker' }));
+    expect(onMakeSticker).toHaveBeenCalledTimes(1);
+    unmount();
+    localStorage.setItem('app-language', 'zh');
+    wrap(<PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} onMakeSticker={vi.fn()} />);
+    expect(screen.getByRole('button', { name: '做贴纸' })).toBeInTheDocument();
   });
 });

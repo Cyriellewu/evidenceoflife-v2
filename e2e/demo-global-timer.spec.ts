@@ -48,7 +48,7 @@ test.describe('global timer chip (390x844)', () => {
     await openDemo(page);
     await startTimerAndMinimize(page);
     await expect(chips(page)).toHaveCount(1);
-    for (const name of ['Calendar', 'Notes', 'Deadlines', 'Map']) {
+    for (const name of ['Calendar', 'Notes', 'Upcoming', 'Map']) {
       await goTo(page, name);
       await expect(chips(page), `chip on ${name}`).toHaveCount(1);
       // Fully on screen and compact (title dropped) on a phone. Poll: the app

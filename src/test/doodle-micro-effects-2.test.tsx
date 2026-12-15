@@ -84,19 +84,6 @@ describe('city stamp press', () => {
   });
 });
 
-describe('drawer connectors', () => {
-  it('stagger 40ms per row, 300ms each', () => {
-    render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} /></LanguageProvider>);
-    const connectors = screen.getAllByTestId('drawer-connector');
-    expect(connectors.length).toBeGreaterThanOrEqual(2);
-    connectors.forEach((c, i) => {
-      expect(c).toHaveClass('doodle-connector-draw');
-      expect(c.style.getPropertyValue('--connector-i')).toBe(String(i));
-    });
-    expect(css).toMatch(/\.doodle-connector-draw \{ animation: doodle-wipe-y 300ms [^;]*calc\(var\(--connector-i, 0\) \* 40ms\)/);
-  });
-});
-
 describe('looping breathe under reduced motion', () => {
   it('stops both today-breathe loops', () => {
     expect(tailwind).toMatch(/"today-rule-breathe":\s+"today-rule-breathe 4s ease-in-out infinite"/);

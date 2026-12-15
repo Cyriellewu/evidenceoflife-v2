@@ -655,7 +655,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               if (tab === 'dues') { setActiveSheet('dues'); return; }
               if (tab === 'food') { openFood(); return; }
               if (tab === 'postmarks') { setActiveSheet('postmarks'); return; }
-              if (tab === 'sticker') { navigate(STICKER_LAB_PATH); return; }
               if (tab === 'habits') { setActiveSheet('habits'); return; }
               setActiveSheet(null);
               goToTab(tab);
@@ -675,7 +674,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 if (tab === 'dues') { setActiveSheet('dues'); return; }
                 if (tab === 'food') { openFood(); return; }
               if (tab === 'postmarks') { setActiveSheet('postmarks'); return; }
-              if (tab === 'sticker') { navigate(STICKER_LAB_PATH); return; }
                 if (tab === 'habits') { setActiveSheet('habits'); return; }
                 setActiveSheet(null);
                 goToTab(tab);
@@ -814,6 +812,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               <PostmarkAlbumView
                 moments={moments}
                 onOpenDate={(day) => { setActiveSheet(null); handleOpenDate(day); }}
+                onMakeSticker={() => navigate(STICKER_LAB_PATH)}
               />
             </div>
           )}

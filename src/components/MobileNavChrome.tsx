@@ -1,15 +1,15 @@
 import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { DoodleClock, DoodleHabit, DoodleProfile, NavDoodleIcon, type DoodleIcon } from '@/components/DoodleIcons';
+import { DoodleProfile } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
 import { DoodleRule } from '@/components/DoodleDivider';
 import { BrandLogo } from '@/components/BrandLogo';
 import { StorageImage } from '@/components/StorageImage';
-import { NavLabel } from '@/components/NavLabel';
-import { SHEET_KEYS_BY_TAB, sheetGroups, sheetItemText, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
+import { NavRow, NAV_ICON_SIZE } from '@/components/NavRow';
+import { SHEET_KEYS_BY_TAB, sheetGroups, sheetItemLabel, tabConfig, type SheetKey } from '@/components/navConfig';
 import { AXIS_LOCK_PX, lockAxis, openProgress, shouldClose } from '@/lib/navSwipe';
 import { swipeHaptic } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
@@ -18,16 +18,6 @@ import { cn } from '@/lib/utils';
 const NAV_WIDTH_RATIO = 0.8;
 /** The pushed card takes this long to settle; html[data-nav-active] outlives it. */
 const NAV_SETTLE_MS = 380;
-
-// Icon tint per section (classes in index.css), and parent/child pages for the
-// the one sheet that genuinely has sub-pages (Upcoming).
-const TAB_TINT = NAV_TINT;
-const SHEET_CHILDREN: Record<string, { tab: TabType; sheet: SheetKey; icon: DoodleIcon; en: string; zh: string }[]> = {
-  dues: [
-    { tab: 'dues', sheet: 'dues', icon: DoodleClock, en: 'Deadlines', zh: '截止' },
-    { tab: 'habits', sheet: 'habits', icon: DoodleHabit, en: 'Habits', zh: '习惯' },
-  ],
-};
 
 interface MobileNavChromeProps {
   open: boolean;
@@ -202,66 +192,6 @@ export function MobileNavChrome({
     onOpenChange(false);
   };
 
-  const row = (opts: {
-    key: string;
-    icon: DoodleIcon;
-    tint?: string;
-    label: string;
-    hint?: string;
-    active: boolean;
-    child?: boolean;
-    /** Notes / Upcoming: one step smaller than the main tabs. */
-    secondary?: boolean;
-    ariaLabel?: string;
-    onClick: () => void;
-  }) => {
-    const Icon = opts.icon;
-    return (
-      <button
-        key={opts.key}
-        type="button"
-        onClick={opts.onClick}
-        aria-label={opts.ariaLabel}
-        aria-current={opts.active ? 'true' : undefined}
-        className={cn(
-          'flex w-full items-center gap-3.5 rounded-full px-4 text-left transition-colors active:bg-foreground/[0.12]',
-          opts.child ? 'min-h-11' : opts.secondary ? 'min-h-[52px]' : 'min-h-14',
-          opts.active ? 'bg-primary/10' : 'hover:bg-foreground/[0.04]',
-          opts.tint,
-        )}
-      >
-        <NavDoodleIcon
-          icon={Icon}
-          active={opts.active}
-          size={opts.child ? 20 : opts.secondary ? 24 : 26}
-          strokeWidth={1.9}
-          className="flex-shrink-0"
-          style={{ color: 'hsl(var(--nav-tint, var(--muted-foreground)))' }}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1">
-          <NavLabel
-            active={opts.active}
-            variant={opts.key.length}
-            wrapperClassName="max-w-full"
-            className={cn('font-normal text-foreground', opts.child ? 'text-headline' : opts.secondary ? 'text-title3' : 'text-title2')}
-          >
-            {opts.label}
-          </NavLabel>
-          {opts.hint && (
-            <span className={cn('block truncate text-muted-foreground', opts.secondary ? 'text-caption' : 'text-footnote')}>{opts.hint}</span>
-          )}
-        </span>
-      </button>
-    );
-  };
-
-  // Drawer-wide row order, so the connectors draw on one after another.
-  const connectorIndex = new Map<TabType, number>();
-  sheetGroups.flatMap((g) => g.items).forEach(({ id }) => (SHEET_CHILDREN[id] ?? []).forEach((c) => connectorIndex.set(c.tab, connectorIndex.size)));
-
-  const glassButton = 'glass flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-foreground/85 transition-transform active:scale-95';
-
   return (
     <>
       {/* No visible menu button: the drawer opens with the left-edge swipe. This
@@ -308,7 +238,7 @@ export function MobileNavChrome({
         <DialogPrimitive.Portal>
           <DialogPrimitive.Content
             aria-describedby={undefined}
-            className="nav-drawer-content fixed inset-y-0 left-0 z-[220] flex w-[80vw] flex-col outline-none"
+            className="nav-drawer-content nav-paper fixed inset-y-0 left-0 z-[220] flex w-[80vw] flex-col outline-none"
           >
             <DialogPrimitive.Title className="sr-only">
               {lang === 'zh' ? '导航' : 'Navigation'}
@@ -322,96 +252,51 @@ export function MobileNavChrome({
             <div data-testid="drawer-header-divider" className="mx-4"><DoodleRule variant={0} className="text-foreground/25" /></div>
             <nav
               aria-label={lang === 'zh' ? '导航' : 'Navigation'}
-              className="min-h-0 flex-1 touch-pan-y overflow-y-auto px-3 pb-28 pt-4"
+              className="min-h-0 flex-1 touch-pan-y overflow-y-auto px-3 pb-3 pt-4"
             >
-              <div className="space-y-1">
-                {tabConfig.map(({ id, icon, labelKey }) =>
-                  row({
-                    key: id,
-                    icon,
-                    tint: TAB_TINT[id],
-                    label: t(labelKey),
-                    active: activeTab === id && !activeSheet,
-                    onClick: () => go(id),
-                  }),
-                )}
+              <div className="space-y-0.5">
+                {tabConfig.map(({ id, icon, labelKey }) => (
+                  <NavRow
+                    key={id}
+                    icon={icon}
+                    label={t(labelKey)}
+                    active={activeTab === id && !activeSheet}
+                    onClick={() => go(id)}
+                  />
+                ))}
               </div>
-              <div className="mt-3 space-y-1">
-                <DoodleRule variant={2} className="mb-2 text-foreground/25" />
-                {sheetGroups.flatMap((group) => group.items).map((item) => {
-                  const { id, icon } = item;
-                  const { shortLabel, hint } = sheetItemText(item, lang);
-                  const children = SHEET_CHILDREN[id] ?? [];
-                  const sheetOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
-                  return (
-                    <div key={id}>
-                      {row({
-                        key: id,
-                        icon,
-                        tint: TAB_TINT[id],
-                        label: shortLabel,
-                        hint,
-                        ariaLabel: `${shortLabel}: ${hint}`,
-                        active: false,
-                        secondary: true,
-                        onClick: () => go(id),
-                      })}
-                      {children.length > 0 && (
-                        <ul className="ml-[24px] mt-0.5 space-y-0.5">
-                          {children.map((c) => (
-                            <li key={c.tab} className="relative pl-2">
-                              {/* Short, thin elbow from the parent's icon column into the child row. */}
-                              <svg
-                                aria-hidden
-                                focusable="false"
-                                data-testid="drawer-connector"
-                                style={{ '--connector-i': connectorIndex.get(c.tab) } as CSSProperties}
-                                viewBox="0 0 14 18"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth={1.5}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className="doodle-connector-draw pointer-events-none absolute left-0 top-[calc(50%-17px)] h-[18px] w-[14px] overflow-visible text-muted-foreground/40"
-                              >
-                                <path d="M1.5 0 V11 Q1.5 16.5 7 16.5 H13" />
-                              </svg>
-                              {row({
-                                key: c.tab,
-                                icon: c.icon,
-                                tint: TAB_TINT[id],
-                                label: lang === 'zh' ? c.zh : c.en,
-                                active: sheetOpen && activeSheet === c.sheet,
-                                child: true,
-                                onClick: () => go(c.tab),
-                              })}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  );
-                })}
+              <DoodleRule variant={2} className="my-2 text-foreground/25" />
+              <div className="space-y-0.5">
+                {sheetGroups.flatMap((group) => group.items).map((item) => (
+                  <NavRow
+                    key={item.id}
+                    icon={item.icon}
+                    label={sheetItemLabel(item, lang)}
+                    active={activeSheet != null && !!SHEET_KEYS_BY_TAB[item.id]?.includes(activeSheet)}
+                    onClick={() => go(item.id)}
+                  />
+                ))}
               </div>
             </nav>
-            <button
-              type="button"
-              onClick={() => go('profile')}
-              title={displayName}
-              aria-label={displayName}
-              aria-current={activeTab === 'profile' ? 'true' : undefined}
-              className={cn(
-                glassButton,
-                'absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 h-14 w-14 overflow-hidden',
-                activeTab === 'profile' && 'ring-2 ring-foreground/20',
-              )}
+            {/* The profile owns a footer row below the list, so it never overlaps the last rows. */}
+            <div
+              data-testid="drawer-footer"
+              className="shrink-0 border-t border-border/35 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2"
             >
-              {profile?.avatar_url ? (
-                <StorageImage src={profile.avatar_url} alt="" className="h-full w-full rounded-full object-cover" />
-              ) : (
-                <DoodleProfile size={24} strokeWidth={1.8} />
-              )}
-            </button>
+              <NavRow
+                label={displayName}
+                active={activeTab === 'profile'}
+                aria-label={displayName}
+                onClick={() => go('profile')}
+                leading={
+                  profile?.avatar_url ? (
+                    <StorageImage src={profile.avatar_url} alt="" className="h-[22px] w-[22px] flex-shrink-0 rounded-full object-cover" />
+                  ) : (
+                    <DoodleProfile size={NAV_ICON_SIZE} strokeWidth={1.85} className="flex-shrink-0 text-foreground/70" />
+                  )
+                }
+              />
+            </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

@@ -181,14 +181,13 @@ describe('SideNav More group', () => {
   it('lists What to eat after Notes and Upcoming and opens the food sheet', () => {
     const onTabChange = vi.fn();
     render(<SideNav activeTab="today" onTabChange={onTabChange} variant="panel" />);
-    const items = screen.getAllByRole('button').filter((b) => /: /.test(b.getAttribute('aria-label') ?? ''));
-    expect(items.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Notes: Lists & things to remember',
-      'Upcoming: Deadlines & habits',
-      'What to eat: Spin for a meal',
-      'Postmarks: Your keepsake stamps',
-      'Sticker maker: Cut a photo into a sticker',
-    ]);
+    const labels = ['Notes', 'Upcoming', 'What to eat', 'Postmarks'];
+    const items = labels.map((name) => screen.getByRole('button', { name }));
+    expect(screen.queryByRole('button', { name: /Sticker maker/ })).toBeNull();
+    expect(screen.queryByText('Spin for a meal')).toBeNull();
+    // document order: Notes, Upcoming, What to eat, Postmarks
+    const all = screen.getAllByRole('button');
+    expect(items.map((i) => all.indexOf(i))).toEqual([...items.map((i) => all.indexOf(i))].sort((x, y) => x - y));
     fireEvent.click(items[2]);
     expect(onTabChange).toHaveBeenCalledWith('food');
   });
