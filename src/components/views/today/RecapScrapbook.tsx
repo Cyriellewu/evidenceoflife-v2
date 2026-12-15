@@ -3,7 +3,7 @@ import { DoodleCircle } from '@/components/DoodleCircle';
 import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
 import type { RecapStickerKind } from '@/lib/recapSticker';
-import { PAPER_INK, RecapSticker, STAMP_INK, STICKER_SIZE_MINI } from './RecapSticker';
+import { PAPER_INK, RecapSticker, STICKER_SIZE_MINI } from './RecapSticker';
 import { collageShown, collageVariant, miniHasTape, miniShapeFor, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
 
 /* The Recap "journal page" pieces: photo collage, washi tape, hour ruler,
@@ -293,26 +293,20 @@ export function RecapMiniRun({ entries, onOpen }: { entries: MiniEntry[]; onOpen
 }
 
 /**
- * The single stamp accent: the day's date inked like a rubber stamp (rotated,
- * a double ink outline, muted tomato from the sticker palette), with the moments
- * and active time in small type under it. Decorative summary (the stats line
- * says the same in words).
+ * The single stamp accent: the moments count and active time inside one
+ * hand-drawn circle, tilted. Decorative summary (the stats line says the same
+ * in words). The owner prefers this drawn ring to an inked date frame.
  */
-export function RecapStamp({ count, active, unit, date }: { count: number; active?: string; unit: string; date?: string }) {
+export function RecapStamp({ count, active, unit }: { count: number; active?: string; unit: string }) {
   return (
     <span
       aria-hidden
       data-testid="recap-stamp"
-      className="relative ml-2 mr-1 inline-flex min-h-12 min-w-[68px] flex-shrink-0 -rotate-[5deg] flex-col items-center justify-center rounded-[5px] border-2 px-2 py-1 text-center opacity-90 motion-reduce:rotate-0"
-      style={{ color: STAMP_INK, borderColor: STAMP_INK }}
+      className="relative ml-2 mr-1 inline-flex h-14 w-14 flex-shrink-0 -rotate-[8deg] flex-col items-center justify-center text-center motion-reduce:rotate-0"
     >
-      {/* The second, thinner ring of the stamp. */}
-      <span className="pointer-events-none absolute inset-[2px] rounded-[3px] border" style={{ borderColor: STAMP_INK }} />
-      {date && <span data-testid="recap-stamp-date" className="relative whitespace-nowrap text-footnote font-semibold leading-none">{date}</span>}
-      <span className={cn('relative flex items-baseline gap-1 whitespace-nowrap leading-none', date ? 'mt-1 text-caption2' : 'text-footnote font-semibold')}>
-        <span>{count}</span>
-        <span>{active ?? unit}</span>
-      </span>
+      <DoodleCircle animate={false} strokeWidth={1.6} variant={2} className="text-primary/70" color="hsl(var(--primary) / 0.7)" />
+      <span className="text-subhead font-semibold leading-none text-foreground/85">{count}</span>
+      <span className="mt-0.5 text-caption2 leading-none text-muted-foreground">{active ?? unit}</span>
     </span>
   );
 }

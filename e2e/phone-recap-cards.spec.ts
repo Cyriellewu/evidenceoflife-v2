@@ -56,11 +56,11 @@ test.describe('Recap half-width cards @phone', () => {
       expect(sbb.x + sbb.width).toBeLessThanOrEqual(mb.x + mb.width + 2);
     }
 
-    // One rubber-stamp date, fully on screen.
+    // One drawn-circle day stamp, fully on screen.
     const stamp = page.getByTestId('recap-stamp');
     await expect(stamp).toHaveCount(1);
     await stamp.scrollIntoViewIfNeeded();
-    await expect(page.getByTestId('recap-stamp-date')).toHaveText(/\S/);
+    await expect(stamp.locator('svg')).toHaveCount(1);
     const vw = page.viewportSize()!.width;
     const stampBox = (await stamp.boundingBox())!;
     expect(stampBox.x).toBeGreaterThanOrEqual(0);

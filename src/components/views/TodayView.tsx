@@ -1973,7 +1973,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             </span>
                             <DoodleDivider className="flex-1 text-border/50" seed={5} />
                             {gi === 0 && realItemCount > 0 && (
-                              <RecapStamp date={formatDate(selectedDate, lang === 'zh' ? 'M月d日' : 'MMM d')} count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
+                              <RecapStamp count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
                             )}
                           </div>
                         )}

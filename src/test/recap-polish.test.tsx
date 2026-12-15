@@ -11,7 +11,7 @@ vi.mock('@/components/StorageImage', () => ({
 }));
 
 import { RecapMiniRun, RecapPhotoCollage, RecapStamp, StreamNode } from '@/components/views/today/RecapScrapbook';
-import { RecapSticker, STAMP_INK, STICKER_SIZE_CARD, STICKER_SIZE_MINI } from '@/components/views/today/RecapSticker';
+import { RecapSticker, STICKER_SIZE_CARD, STICKER_SIZE_MINI } from '@/components/views/today/RecapSticker';
 import { placeCaptionFor } from '@/components/views/today/keepsakePostmark';
 import { LifeReplay } from '@/components/views/today/TodayRecapParts';
 import { buildLocalLifeReplay, buildReplayEvents, replayStoryMatchesLang } from '@/components/views/today/todayHelpers';
@@ -64,22 +64,23 @@ describe('no AI sparkle on the Recap / Today / day page', () => {
   });
 });
 
-describe('the date stamp', () => {
-  it('inks the day on the Recap header: date, then moments and time, in the sticker tomato', () => {
-    render(<RecapStamp date="Apr 8" count={7} active="3h" unit="moments" />);
+describe('the day stamp', () => {
+  it('is the hand-drawn circle with moments and time, tilted, no inked date frame', () => {
+    render(<RecapStamp count={7} active="3h" unit="moments" />);
     const stamp = screen.getByTestId('recap-stamp');
-    expect(within(stamp).getByTestId('recap-stamp-date')).toHaveTextContent('Apr 8');
     expect(stamp).toHaveTextContent('73h');
     expect(stamp.className).toMatch(/-rotate-\[/);
     expect(stamp.className).toContain('motion-reduce:rotate-0');
-    expect(STAMP_INK).toBe('hsl(11 62% 57%)'); // the sticker palette's tomato (jsdom cannot read the space-syntax colour back)
     expect(stamp.getAttribute('aria-hidden')).toBe('true');
-    expect(stamp.querySelector('svg')).toBeNull(); // an inked frame, not the old drawn circle
+    expect(stamp.querySelector('svg')).not.toBeNull(); // the drawn circle
+    expect(stamp.className).not.toMatch(/\bborder-2\b|rounded-\[5px\]/); // not the rectangular rubber stamp
+    expect(screen.queryByTestId('recap-stamp-date')).toBeNull();
   });
 
-  it('TodayView hands the stamp the selected day, in the app language', () => {
+  it('TodayView passes no date to the stamp (the header already shows the day)', () => {
     const src = read('src/components/views/TodayView.tsx');
-    expect(src).toMatch(/<RecapStamp date=\{formatDate\(selectedDate, lang === 'zh' \? 'M月d日' : 'MMM d'\)\}/);
+    expect(src).toMatch(/<RecapStamp count=/);
+    expect(src).not.toMatch(/<RecapStamp date=/);
   });
 });
 
