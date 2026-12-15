@@ -90,7 +90,7 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker }: { mome
   const emptySlots = Math.max(COLUMNS - (lastCount % COLUMNS || COLUMNS), months.length ? 0 : COLUMNS);
 
   return (
-    <div className="flex h-full flex-col bg-background" data-testid="postmark-album">
+    <div className="flex h-full flex-col" data-testid="postmark-album">
       <SheetHeader
         title={t('postmarks.title')}
         subtitle={entries.length > 0 ? t('postmarks.count').replace('{n}', String(entries.length)) : undefined}

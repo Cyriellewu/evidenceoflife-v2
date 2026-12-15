@@ -1,5 +1,6 @@
 import { Composer } from '@/components/composer/Composer';
 import { KeyboardEvent, useEffect, useRef, useState, type ReactNode } from 'react';
+import { DoodleNotepad } from '@/components/DoodleIcons';
 import { FolderInput, GripVertical, Link2, Plus, X } from 'lucide-react';
 import {
   DndContext,
@@ -33,7 +34,7 @@ import { showUndoToast } from '@/lib/undoToast';
 import { WashiTape } from '@/components/views/today/RecapScrapbook';
 import { tapeCornerFor, tapeTiltFor } from '@/components/views/today/recapLayout';
 import { noteTiltFor } from '@/lib/noteTilt';
-import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
+import { SheetHeader } from '@/components/sheet/SheetShell';
 
 // Note tones: each entry is a `.note-<hue>` class (index.css) that derives
 // surface / ink / hairline from one existing habit hue token, so light and
@@ -859,7 +860,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
   };
 
   return (
-    <div className="flex h-full flex-col bg-background">
+    <div className="flex h-full flex-col">
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetection}
@@ -911,11 +912,10 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-2">
           {/* Cards — masonry columns, each card sizes to its own content */}
           {filtered.length === 0 ? (
-            <SheetEmptyState
-              icon={<Plus size={20} />}
-              title={t('notes.empty')}
-              hint={lang === 'zh' ? '在下方输入便签名,按 Enter 创建。' : 'Type a note name below and press Enter to create one.'}
-            />
+            <div data-testid="notes-empty" className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <DoodleNotepad size={40} strokeWidth={1.6} className="text-foreground/50" />
+              <p className="font-handwriting text-title2 text-foreground/80">{t('notes.empty')}</p>
+            </div>
           ) : (
             <SortableContext items={filtered.map(n => n.id)} strategy={rectSortingStrategy}>
               <div className="[column-gap:1.25rem] [column-width:260px]">
@@ -947,7 +947,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         </div>
       </DndContext>
 
-      <div className="flex-shrink-0 bg-gradient-to-t from-background via-background/95 to-background/0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
+      <div className="flex-shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
         <Composer
           value={newNoteTitle}
           onChange={setNewNoteTitle}

@@ -200,7 +200,7 @@ const translations: Record<string, Record<Lang, string>> = {
   'notes.notePlaceholder.reminder': { zh: '便签标题，如"国内要买的"', en: 'Note title, e.g. "Books to read"' },
   'notes.notePlaceholder.freeTime': { zh: '便签标题，如"想看的电影"', en: 'Note title, e.g. "Movies to watch"' },
   'notes.addItem': { zh: '添加项目...', en: 'Add item...' },
-  'notes.empty': { zh: '还没有便签，新建一个吧', en: 'No notes yet — create one above' },
+  'notes.empty': { zh: '还没有笔记，在下面写一条', en: 'No notes yet — type one below' },
   'notes.confirmDelete': { zh: '删除?', en: 'Delete?' },
   // Library: organise (categories, drag to reorder)
   'library.category.new': { zh: '新建分类', en: 'New category' },
