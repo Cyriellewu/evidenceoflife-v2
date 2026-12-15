@@ -5,6 +5,7 @@ import { useState, useCallback, useEffect, useMemo, useRef, Component, type Erro
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { STICKER_LAB_PATH, tabForSheet, type SheetKey } from '@/components/navConfig';
 import { toast } from 'sonner';
+import { anchoredTodayStr } from '@/lib/demoAnchor';
 import { addMealToDay, type MealSlot } from '@/lib/foodWheel';
 import { useDues } from '@/hooks/useDues';
 import { DueNotifications } from '@/components/DueNotifications';
@@ -634,6 +635,12 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     (title: string, slot: MealSlot) => addMealToDay({ addTodo, updateTodo }, title, selectedDate, slot),
     [addTodo, updateTodo, selectedDate],
   );
+  // "Stick on today" always lands on today's page (the real date, or the demo's pinned day),
+  // even while another day is being viewed.
+  const stickOnToday = useCallback(
+    (draft: Parameters<typeof handleAddMoment>[0]) => handleAddMoment({ ...draft, date: anchoredTodayStr(landingDemoMode) }),
+    [handleAddMoment, landingDemoMode],
+  );
   const viewToday = useCallback(() => {
     setActiveSheet(null);
     goToTab('today');
@@ -844,7 +851,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           )}
           {activeSheet === 'food' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh]">
-              <FoodWheelView onStickToday={handleAddMoment} onEatToday={eatThisToday} onViewToday={viewToday} />
+              <FoodWheelView onStickToday={stickOnToday} onEatToday={eatThisToday} onViewToday={viewToday} />
             </div>
           )}
           {(activeSheet === 'dues' || activeSheet === 'habits') && (

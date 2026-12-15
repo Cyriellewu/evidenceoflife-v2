@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { anchoredTodayStr, DEMO_DAY_STR } from '@/lib/demoAnchor';
 
 const index = readFileSync('src/pages/Index.tsx', 'utf8');
 
 describe('B4 integration wiring in Index', () => {
   it('passes onStickToday (the moment writer) to the food wheel', () => {
-    expect(index).toMatch(/<FoodWheelView[^>]*onStickToday=\{handleAddMoment\}/);
+    expect(index).toMatch(/<FoodWheelView[^>]*onStickToday=\{stickOnToday\}/);
     expect(index).toMatch(/<FoodWheelView[^>]*onEatToday=\{eatThisToday\}/);
     expect(index).toMatch(/<FoodWheelView[^>]*onViewToday=\{viewToday\}/);
+  });
+});
+
+describe('Stick on today lands on today', () => {
+  it('writes the moment with today\'s date, not the viewed day', () => {
+    expect(index).toMatch(/handleAddMoment\(\{ \.\.\.draft, date: anchoredTodayStr\(landingDemoMode\) \}\)/);
+  });
+
+  it('today is the real date normally and the pinned day in the public demo', () => {
+    const now = new Date('2026-12-15T09:00:00');
+    expect(anchoredTodayStr(false, now)).toBe('2026-12-15');
+    expect(anchoredTodayStr(true, now)).toBe(DEMO_DAY_STR);
   });
 });
 
