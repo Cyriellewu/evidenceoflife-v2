@@ -1088,6 +1088,14 @@
   fill: none;
 }
 
+/* Month / quarter / year route: one thin ink line per day. The ramp is the line's own
+   stroke-opacity (set per day), so earlier days fade and later days read first. */
+.leaflet-container path.range-route-line {
+  stroke: hsl(var(--globe-pin));
+  stroke-width: 2.2px;
+  fill: none;
+}
+
 /* Start / end dot of a recorded track: gold fill in a paper ring (tokens, not Leaflet's colour attributes). */
 .leaflet-container path.day-route-dot {
   fill: hsl(var(--globe-pin));
