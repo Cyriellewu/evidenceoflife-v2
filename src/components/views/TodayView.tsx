@@ -1938,6 +1938,20 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 isLast={isLastItem}
                                 nodeVariant={gi + ii}
                                 nodeIndex={ii}
+                                // Status marks sit by the time, so the title gets the card's full width.
+                                headerExtra={isPlanOutline ? (
+                                  <span data-testid="recap-todo-status" className="inline-flex items-center text-caption2 font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full">
+                                    {t('recap.missed')}
+                                  </span>
+                                ) : todo.is_completed ? (
+                                  <span data-testid="recap-todo-status" className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full">
+                                    <RecapDoneMark />
+                                  </span>
+                                ) : isSavedSession ? (
+                                  <span data-testid="recap-todo-status" className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full">
+                                    <Timer size={8} strokeWidth={2.2} /> <span className="hidden sm:inline">saved</span>
+                                  </span>
+                                ) : undefined}
                               >
                                 <div className="group/card relative">
                                   <div className={cn("flex min-w-0 items-start gap-2", isPlanOutline && "opacity-50")}>
@@ -1972,21 +1986,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                         )}
                                         onClick={() => { if (!isPlanOutline) { setEditingTodoId(todo.id); setEditingTodoTitle(todo.title); } }}
                                       >{todo.title}</span>
-                                    )}
-                                    {isPlanOutline && (
-                                      <span className="inline-flex items-center text-caption2 font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
-                                        {t('recap.missed')}
-                                      </span>
-                                    )}
-                                    {!isPlanOutline && todo.is_completed && (
-                                      <span className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
-                                        <RecapDoneMark />
-                                      </span>
-                                    )}
-                                    {isSavedSession && (
-                                      <span className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
-                                        <Timer size={8} strokeWidth={2.2} /> <span className="hidden sm:inline">saved</span>
-                                      </span>
                                     )}
                                   </div>
                                   {hasProgress && (

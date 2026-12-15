@@ -204,7 +204,8 @@ describe('Recap stream', () => {
     } as Todo;
     renderToday([moment({ id: 'a' })], [done]);
     const title = screen.getByText('Send invoice');
-    const card = title.closest('[data-testid="recap-stream-dot"]')?.parentElement ?? title.parentElement!.parentElement!;
+    // The done tick sits in the card header, by the time.
+    const card = title.closest('[data-testid="recap-entry"]')!;
     expect(within(card as HTMLElement).getAllByTestId('doodle-check').length).toBeGreaterThan(0);
     expect(card.querySelector('.lucide-check')).toBeNull();
   });
