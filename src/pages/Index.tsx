@@ -813,6 +813,15 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 moments={moments}
                 onOpenDate={(day) => { setActiveSheet(null); handleOpenDate(day); }}
                 onMakeSticker={() => navigate(STICKER_LAB_PATH)}
+                cities={placesData.cities}
+                momentFallback={isDemo}
+                onOpenCity={(cityId, center) => {
+                  const saved = placesData.cities.find((c) => c.id === cityId);
+                  const target = center ?? (saved ? { name: saved.name, lat: saved.lat, lng: saved.lng } : null);
+                  if (!target) return;
+                  setActiveSheet(null);
+                  handleFocusLocationOnMap(target);
+                }}
               />
             </div>
           )}
