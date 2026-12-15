@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useLanguage } from '@/hooks/useLanguage';
 import { canvasToPngBlob, drawPostcardToCanvas, loadPostcardImage } from '@/lib/postcard/browser';
@@ -106,26 +106,21 @@ export default function PostcardSheet({ request, onClose }: { request: PostcardR
     <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
       <DialogContent data-testid="postcard-sheet" className="max-h-[94dvh] max-w-md gap-3 overflow-y-auto p-4">
         <DialogHeader>
-          <DialogTitle className="font-handwriting text-title3 font-normal">{t('postcard.title')}</DialogTitle>
-          <DialogDescription className="text-footnote">{t('postcard.hint')}</DialogDescription>
+          <DialogTitle className="font-handwriting text-title3 font-normal">{t(activeTemplate === 'enamel-badge' ? 'postcard.badgeTitle' : 'postcard.title')}</DialogTitle>
+          <DialogDescription className="text-footnote">{t(activeTemplate === 'enamel-badge' ? 'postcard.badgeHint' : 'postcard.hint')}</DialogDescription>
         </DialogHeader>
         {canBadge && (
-          <ToggleGroup
-            type="single"
-            size="sm"
-            variant="outline"
-            value={activeTemplate}
-            onValueChange={(v) => v && setTemplate(v as PostcardTemplateId)}
-            aria-label={t('postcard.template')}
-            data-testid="postcard-templates"
-          >
-            <ToggleGroupItem value="paper-riso" data-testid="postcard-template-postcard" className="text-footnote">
-              {t('postcard.templatePostcard')}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="enamel-badge" data-testid="postcard-template-badge" className="text-footnote">
-              {t('postcard.templateBadge')}
-            </ToggleGroupItem>
-          </ToggleGroup>
+          <div className="flex justify-center">
+            <SlidingSegmented<PostcardTemplateId>
+              ariaLabel={t('postcard.template')}
+              value={activeTemplate}
+              buttonClassName="px-3.5 py-1 text-subhead"
+              options={[
+                { value: 'paper-riso', label: t('postcard.templatePostcard'), testId: 'postcard-template-postcard', onSelect: () => setTemplate('paper-riso') },
+                { value: 'enamel-badge', label: t('postcard.templateBadge'), testId: 'postcard-template-badge', onSelect: () => setTemplate('enamel-badge') },
+              ]}
+            />
+          </div>
         )}
         <div className="relative mx-auto aspect-[3/4] w-[min(100%,calc(56dvh*0.75))] overflow-hidden rounded-[3px] bg-muted/40 shadow-[0_1px_2px_hsl(var(--foreground)/0.18)]">
           <canvas

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { alphaBounds, buildBadge, countSet, dilateMask, enamelColours, linenColour, alphaMask, quantiseToEnamel } from '@/lib/postcard/enamel';
+import { alphaBounds, buildBadge, countSet, dropSmallComponents, dilateMask, enamelColours, linenColour, alphaMask, quantiseToEnamel } from '@/lib/postcard/enamel';
 import { extractPalette, luma, type Rgb } from '@/lib/postcard/palette';
 import { renderPostcard } from '@/lib/postcard/render';
 import { enamelBadgeTemplate } from '@/lib/postcard/templates/enamelBadge';
@@ -46,12 +46,21 @@ describe('enamel colours', () => {
     // Opaque pixels are all assigned; transparent ones are not.
     expect(idx[0]).toBe(255);
     expect(idx[30 * 60 + 30]).not.toBe(255);
-    // The badge fills are flat: each enamel pixel is exactly one palette colour (or the gold cell line / rim).
-    const badge = buildBadge(img, colours, 4, 1);
+    // The enamel is flat: every enamel pixel is exactly one palette colour, nothing else
+    // (no cell lines, no shine, no gradient), and the centre of each region is its own colour.
+    const badge = buildBadge(img, colours, 4);
+    const names = new Set(colours.map((c) => Uint8ClampedArray.from([c.r, c.g, c.b]).join(',')));
     const fills = new Set<string>();
     for (let i = 0; i < badge.alpha.length; i++)
       if (badge.alpha[i]) fills.add(`${badge.data[i * 4]},${badge.data[i * 4 + 1]},${badge.data[i * 4 + 2]}`);
-    expect(fills.size).toBeLessThanOrEqual(colours.length * 2 + 4); // flat fills plus shine-tinted copies, never a gradient
+    for (const f of fills) expect(names.has(f)).toBe(true);
+    const centre = (badge.height >> 1) * badge.width + (badge.width >> 1);
+    expect(names.has(`${badge.data[centre * 4]},${badge.data[centre * 4 + 1]},${badge.data[centre * 4 + 2]}`)).toBe(true);
+    // The rim is only the three golds: base, bevel highlight, bevel shadow.
+    const rimColours = new Set<string>();
+    for (let i = 0; i < badge.alpha.length; i++)
+      if (badge.rimMask[i] && !badge.alpha[i]) rimColours.add(`${badge.data[i * 4]},${badge.data[i * 4 + 1]},${badge.data[i * 4 + 2]}`);
+    expect(rimColours.size).toBe(3);
   });
 
   it('adds a cream to reach three when the photo is nearly flat', () => {
@@ -71,14 +80,14 @@ describe('gold rim', () => {
   });
 
   it('is about 3 to 4% of the badge width and padded so nothing clips', () => {
-    const badge = buildBadge(disc(), enamelColours(extractPalette(disc())), 6, 1);
-    expect(badge.width).toBeGreaterThan(60);
+    const badge = buildBadge(disc(), enamelColours(extractPalette(disc())), 6);
+    expect(badge.width).toBeGreaterThan(41 + 12);
     expect(badge.rimMask[0]).toBe(0); // the padded border stays clear
   });
 
-  it('is deterministic for the same seed', () => {
+  it('is deterministic', () => {
     const c = enamelColours(extractPalette(disc()));
-    expect(buildBadge(disc(), c, 5, 7).data).toEqual(buildBadge(disc(), c, 5, 7).data);
+    expect(buildBadge(disc(), c, 5).data).toEqual(buildBadge(disc(), c, 5).data);
   });
 });
 
@@ -115,11 +124,21 @@ describe('enamel badge template', () => {
     return main.calls;
   };
 
-  it('is registered, takes the top half, and draws title and footer once each with no postmark', () => {
+  it('is registered, is the whole card (no photo half), and draws title and footer once each with no postmark', () => {
     expect(getPostcardTemplate('enamel-badge')).toBe(enamelBadgeTemplate);
-    expect(computeLayout(undefined, undefined, { photoFraction: enamelBadgeTemplate.photoFraction }).tearY).toBe(800);
+    expect(enamelBadgeTemplate.photoFraction ?? 0).toBe(0);
+    expect(computeLayout(undefined, undefined, { photoFraction: enamelBadgeTemplate.photoFraction }).tearY).toBe(0);
+    const rects = run().filter(([n]) => n === 'fillRect').map(([, a]) => a as number[]);
+    expect(rects[0]).toEqual([0, 0, 1200, 1600]); // linen over the full card
+    expect(rects.some((r) => r[1] === 0 && r[3] === 800)).toBe(false); // no top tint block
     const texts = run().filter(([n]) => n === 'fillText').map(([, a]) => String(a[0]));
     expect(texts).toEqual(['Cup of coffee', 'Place · Joe Coffee   Date · Apr 8']);
+  });
+
+  it('writes the footer in the UI language (zh has no Latin template words)', () => {
+    const texts = run({ lang: 'zh', dateText: '4月8日' }).filter(([n]) => n === 'fillText').map(([, a]) => String(a[0]));
+    expect(texts[1]).toBe('地点 · Joe Coffee   日期 · 4月8日');
+    expect(texts[1]).not.toMatch(/Place|Date/);
   });
 
   it('paints the same badge for the same id and a different one for another', () => {
@@ -137,6 +156,7 @@ describe('PostcardSheet templates', () => {
     render(<PostcardSheet request={{ ...base, photoSrc: 'a.jpg', isCutout: false }} onClose={() => {}} />);
     await waitFor(() => expect(drawSpy).toHaveBeenCalled());
     expect(screen.queryByTestId('postcard-template-badge')).toBeNull();
+    expect(screen.getByText('postcard.title')).toBeInTheDocument();
     expect(drawSpy.mock.calls.at(-1)?.[2]).toBe('paper-riso');
   });
 
@@ -148,8 +168,29 @@ describe('PostcardSheet templates', () => {
     fireEvent.click(await screen.findByTestId('postcard-template-badge'));
     await waitFor(() => expect(drawSpy.mock.calls.at(-1)?.[2]).toBe('enamel-badge'));
     expect(screen.getByTestId('postcard-canvas')).toHaveAttribute('data-template', 'enamel-badge');
+    expect(screen.getByText('postcard.badgeTitle')).toBeInTheDocument();
+    expect(screen.getByText('postcard.badgeHint')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('postcard-template-postcard'));
     await waitFor(() => expect(screen.getByTestId('postcard-canvas')).toHaveAttribute('data-template', 'paper-riso'));
+    expect(screen.getByText('postcard.hint')).toBeInTheDocument();
+  });
+});
+
+describe('small components', () => {
+  it('keeps the big blob and drops a 1 to 2 px stroke', () => {
+    const w = 80, h = 80;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 30; y < 70; y++) for (let x = 20; x < 60; x++) data.set([120, 90, 60, 255], (y * w + x) * 4);
+    for (let y = 4; y < 22; y++) data.set([130, 130, 130, 255], (y * w + 40) * 4); // steam: 1px wide
+    for (let y = 4; y < 22; y++) data.set([130, 130, 130, 255], (y * w + 44) * 4);
+    const out = dropSmallComponents({ data, width: w, height: h });
+    expect(out.data[(50 * w + 40) * 4 + 3]).toBe(255);
+    expect(out.data[(10 * w + 40) * 4 + 3]).toBe(0);
+    expect(out.data[(10 * w + 44) * 4 + 3]).toBe(0);
+    expect(data[(10 * w + 40) * 4 + 3]).toBe(255); // input untouched
+    // And the badge is trimmed to what is left: no empty band where the steam was.
+    const badge = buildBadge({ data, width: w, height: h }, enamelColours(extractPalette(disc())), 4);
+    expect(badge.height).toBeLessThan(60);
   });
 });
 

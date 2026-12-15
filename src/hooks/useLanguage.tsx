@@ -302,6 +302,8 @@ const translations: Record<string, Record<Lang, string>> = {
   'postcard.share': { zh: '分享', en: 'Share' },
   'postcard.templatePostcard': { zh: '明信片', en: 'Postcard' },
   'postcard.templateBadge': { zh: '徽章', en: 'Badge' },
+  'postcard.badgeTitle': { zh: '徽章', en: 'Badge' },
+  'postcard.badgeHint': { zh: '用这条记录画的珐琅徽章，在你的设备上生成。', en: 'An enamel badge drawn from this moment, made on your device.' },
   'postcard.template': { zh: '样式', en: 'Style' },
   'postcard.preview': { zh: '明信片预览', en: 'Postcard preview' },
   // Profile custom tags

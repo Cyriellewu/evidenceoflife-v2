@@ -1,9 +1,9 @@
 import { footerLine } from '../labels';
-import { alphaBounds, buildBadge, enamelColours, linenColour } from '../enamel';
-import type { PostcardLayout, Rect } from '../layout';
-import { extractPalette, paperTint, type Rgb } from '../palette';
+import { alphaBounds, buildBadge, dropSmallComponents, enamelColours, linenColour } from '../enamel';
+import type { PostcardLayout } from '../layout';
+import { extractPalette, type Rgb } from '../palette';
 import { hashSeed, makeRng } from '../prng';
-import { drawContain, fitText, readPixels, rgba } from '../shared';
+import { fitText, readPixels, rgba } from '../shared';
 import type { PostcardDeps, PostcardImage, PostcardInput, PostcardTemplate } from '../types';
 import type { PixelData } from '../palette';
 
@@ -30,14 +30,6 @@ function readCutout(deps: PostcardDeps, img: PostcardImage, maxW: number, maxH: 
   c.drawImage(img.source, sx, sy, sw, sh, 0, 0, w, h);
   const out = c.getImageData(0, 0, w, h);
   return { data: out.data, width: w, height: h };
-}
-
-/** The top half: the keepsake on a soft tint of its own colours, straight edge. */
-function drawTop(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput, pal: Rgb[]) {
-  ctx.fillStyle = rgba(paperTint(pal));
-  ctx.fillRect(0, 0, l.width, l.tearY);
-  const box: Rect = { x: l.width * 0.14, y: l.tearY * 0.1, w: l.width * 0.72, h: l.tearY * 0.8 };
-  drawContain(ctx, input.photo, box);
 }
 
 /** Dark linen: a flat base and a fine, low-contrast woven cross-hatch. Seeded. */
@@ -75,31 +67,35 @@ function drawLinen(ctx: CanvasRenderingContext2D, l: PostcardLayout, base: Rgb, 
   }
 }
 
+function readCutoutPalette(deps: PostcardDeps, img: PostcardImage): Rgb[] {
+  const px = readPixels(deps, img, 64, 64, 'contain');
+  return px ? extractPalette(px) : FALLBACK_PALETTE;
+}
+
 /**
- * The enamel badge: the keepsake cut-out above, and below it on dark linen the
- * same subject as a small enamel pin: three to five flat palette colours, a
- * muted gold rim with a fake bevel, a soft drop shadow, one faint shine.
- * Needs a cut-out; the sheet never offers it for a plain photo.
+ * The enamel badge: the keepsake's cut-out as a small enamel pin on dark linen
+ * that fills the whole card (a keepsake has no original photo): three to five
+ * flat palette colours, a muted gold rim with a fake bevel and a soft drop
+ * shadow, then the title and the place and date line. Needs a cut-out; the
+ * sheet never offers it for a plain photo.
  */
 export const enamelBadgeTemplate: PostcardTemplate = {
   id: 'enamel-badge',
-  photoFraction: 0.5,
+  photoFraction: 0,
   draw(ctx, layout, input, deps: PostcardDeps) {
     const seed = hashSeed(input.id);
-    const whole = readPixels(deps, input.photo, 64, 64, 'contain');
-    const pal = whole ? extractPalette(whole) : FALLBACK_PALETTE;
-    drawTop(ctx, layout, input, pal);
-    drawLinen(ctx, layout, linenColour(pal), seed);
+    const whole = readCutoutPalette(deps, input.photo);
+    drawLinen(ctx, layout, linenColour(whole), seed);
 
-    // The badge: about half the panel width, centred in the panel above the text.
-    const bw = Math.round(layout.width * 0.5);
-    const lower = layout.height - layout.tearY;
-    const bh = Math.round(lower * 0.62);
+    // The badge: about 62% of the card width, a little above the middle.
+    const bw = Math.round(layout.width * 0.62);
+    const bh = Math.round(layout.height * 0.5);
     const rim = Math.max(3, Math.round(bw * 0.035));
     const pad = rim + 2;
     const inner = readCutout(deps, input.photo, bw - pad * 2, bh - pad * 2);
     if (inner) {
-      const badge = buildBadge(inner, enamelColours(extractPalette(inner)), rim, seed);
+      const cleaned = dropSmallComponents(inner);
+      const badge = buildBadge(cleaned, enamelColours(extractPalette(cleaned)), rim);
       const c = deps.createCanvas(badge.width, badge.height);
       const g = c.getContext('2d');
       if (g) {
@@ -107,7 +103,7 @@ export const enamelBadgeTemplate: PostcardTemplate = {
         px.data.set(badge.data);
         g.putImageData(px, 0, 0);
         const x = Math.round((layout.width - badge.width) / 2);
-        const y = layout.tearY + Math.round(lower * 0.05 + (lower * 0.71 - badge.height) / 2);
+        const y = Math.round(layout.height * 0.46 - badge.height / 2);
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,0.5)';
         ctx.shadowBlur = Math.round(layout.width * 0.02);
@@ -122,18 +118,18 @@ export const enamelBadgeTemplate: PostcardTemplate = {
     ctx.textAlign = 'center';
     const mid = layout.width / 2;
     const maxW = layout.width - Math.round(layout.width * 0.16);
+    const footY = layout.height - Math.round(layout.height * 0.035);
     const title = input.title?.trim();
     if (title) {
       const size = Math.round(layout.width * 0.032);
       ctx.fillStyle = rgba(CREAM, 0.92);
       fitText(ctx, title, size, maxW);
-      ctx.fillText(title, mid, layout.tearY + Math.round((layout.height - layout.tearY) * 0.835), maxW);
+      ctx.fillText(title, mid, footY - Math.round(layout.height * 0.05), maxW);
     }
     const foot = footerLine(input.lang, input.dateText, input.place);
     ctx.fillStyle = rgba(CREAM, 0.58);
     fitText(ctx, foot, layout.footer.size, maxW);
-    ctx.fillText(foot, mid, layout.footer.baselineY, maxW);
+    ctx.fillText(foot, mid, footY, maxW);
     ctx.textAlign = 'left';
   },
 };
-

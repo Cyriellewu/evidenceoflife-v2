@@ -3,7 +3,7 @@
  * badge pixels. Pure (arrays in, arrays out): the template only blits the result.
  */
 import { hslToRgb, luma, rgbToHsl, type PixelData, type Rgb } from './palette';
-import { makeRng } from './prng';
+import { labelComponents } from '../sticker/mask';
 
 const dist2 = (a: Rgb, b: Rgb) => (a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2;
 
@@ -11,7 +11,6 @@ const dist2 = (a: Rgb, b: Rgb) => (a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b
 export const GOLD: Rgb = { r: 164, g: 138, b: 90 };
 const GOLD_HI: Rgb = { r: 214, g: 190, b: 132 };
 const GOLD_LO: Rgb = { r: 104, g: 80, b: 44 };
-const GOLD_LINE: Rgb = { r: 128, g: 100, b: 56 };
 
 /**
  * The 3 to 5 flat enamel colours: the muted palette itself, plus one soft cream
@@ -127,6 +126,39 @@ export function linenColour(palette: Rgb[]): Rgb {
   return c;
 }
 
+/**
+ * Clear opaque specks and hair-thin strokes (steam, stray fragments): connected
+ * components under `minShare` of the subject's area. They would only balloon
+ * once the rim is grown. Returns a copy; the input is untouched.
+ */
+export function dropSmallComponents(img: PixelData, minShare = 0.015): PixelData {
+  const { width: w, height: h } = img;
+  const comp = labelComponents({ width: w, height: h, data: alphaMask(img) });
+  const total = comp.areas.reduce((a, b) => a + b, 0);
+  const data = Uint8ClampedArray.from(img.data as ArrayLike<number>);
+  for (let i = 0; i < w * h; i++) {
+    const id = comp.labels[i];
+    if (id && comp.areas[id] < total * minShare) data[i * 4 + 3] = 0;
+  }
+  return { data, width: w, height: h };
+}
+
+/** Crop to the opaque bounds so the badge is centred on what is left. */
+export function trimToSubject(img: PixelData): PixelData {
+  const b = alphaBounds(img);
+  if (!b) return img;
+  const x0 = Math.floor(b.x0 * img.width), y0 = Math.floor(b.y0 * img.height);
+  const x1 = Math.ceil(b.x1 * img.width), y1 = Math.ceil(b.y1 * img.height);
+  const w = x1 - x0, h = y1 - y0;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const s = ((y + y0) * img.width + x + x0) * 4;
+      data.set([img.data[s], img.data[s + 1], img.data[s + 2], img.data[s + 3]], (y * w + x) * 4);
+    }
+  return { data, width: w, height: h };
+}
+
 export interface BadgePixels {
   data: Uint8ClampedArray;
   width: number;
@@ -141,11 +173,11 @@ export interface BadgePixels {
 
 /**
  * Build the badge: `inner` is the cut-out (RGBA); the result is padded by the rim
- * so nothing is clipped. Flat enamel fills, thin gold cell lines between colours,
- * a gold rim, a highlight on the rim's upper-left inner edge and a shadow on its
- * lower-right, and one faint diagonal shine. No gradients inside any fill.
+ * so nothing is clipped. Flat enamel fills, a gold rim, a highlight on the rim's upper-left inner edge and a shadow on its
+ * lower-right. No gradients inside any fill, no extra lines or highlights.
  */
-export function buildBadge(inner: PixelData, colours: Rgb[], rimWidth: number, seed = 1): BadgePixels {
+export function buildBadge(source: PixelData, colours: Rgb[], rimWidth: number): BadgePixels {
+  const inner = trimToSubject(dropSmallComponents(source));
   const pad = Math.round(rimWidth) + 2;
   const w = inner.width + pad * 2;
   const h = inner.height + pad * 2;
@@ -171,11 +203,7 @@ export function buildBadge(inner: PixelData, colours: Rgb[], rimWidth: number, s
       const i = y * w + x;
       if (!rimMask[i]) continue;
       if (alpha[i]) {
-        const c = idxAt(x, y);
-        // A fine gold cell line wherever two enamel colours meet (cloisonne).
-        const differs = (v: number) => v !== c && v !== NO_COLOUR;
-        const meets = differs(idxAt(x + 1, y)) || differs(idxAt(x, y + 1));
-        put(i, meets ? GOLD_LINE : colours[c]);
+        put(i, colours[idxAt(x, y)]);
       } else {
         let g = GOLD;
         // The enamel sits below the rim: its upper-left inner edge catches light, its lower-right is in shade.
@@ -185,17 +213,5 @@ export function buildBadge(inner: PixelData, colours: Rgb[], rimWidth: number, s
       }
     }
 
-  // One faint diagonal shine (a flat band, under 15% white), only over the badge.
-  const rng = makeRng(seed ^ 0x51ee);
-  const centre = (0.34 + rng() * 0.12) * (w + h);
-  const half = (w + h) * 0.035;
-  const shine = 0.07;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      if (!rimMask[i] || Math.abs(x + y - centre) > half) continue;
-      const o = i * 4;
-      out[o] += (255 - out[o]) * shine; out[o + 1] += (255 - out[o + 1]) * shine; out[o + 2] += (255 - out[o + 2]) * shine;
-    }
   return { data: out, width: w, height: h, colourIndex, rimMask, alpha, rimWidth };
 }
