@@ -858,6 +858,25 @@
   .maplibregl-ctrl-attrib a { color: hsl(var(--foreground) / 0.8); }
   .dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
+  /* Journey arrival label: a small handwritten journal note over the city. */
+  .life-globe-journey-label {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border) / 0.5);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.14);
+    color: hsl(var(--foreground));
+    font-family: "LXGW WenKai TC", "Source Serif 4", "Songti SC", "Noto Serif SC", cursive;
+    font-size: 14px;
+    line-height: 20px;
+    padding: 3px 9px;
+    white-space: nowrap;
+    pointer-events: none;
+    transform-origin: bottom center;
+    animation: life-journey-label-in 220ms ease-out both;
+  }
+  @keyframes life-journey-label-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .life-globe-journey-label { animation: none; } }
+
   .life-globe-popup-title { font-size: 14px; font-weight: 600; margin: 0; }
   .life-globe-popup-sub { color: hsl(var(--muted-foreground)); font-size: 13px; margin: 2px 0 0; }
 
