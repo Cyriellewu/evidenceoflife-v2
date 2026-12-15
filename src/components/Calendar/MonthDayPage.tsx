@@ -142,6 +142,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
                     <RecapMiniRun
                       key={`mini-${entries[0].id}`}
                       entries={entries}
+                      twoColumns
                       onOpen={(id) => { const it = items.find((x) => x.id === id); if (it) onOpenItem(it); }}
                     />
                   );

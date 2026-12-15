@@ -284,9 +284,9 @@ export function RecapMiniCard({ entry, index, onOpen }: { entry: MiniEntry; inde
 }
 
 /** A run of mini cards: two to a row on a phone, three on wider pages. */
-export function RecapMiniRun({ entries, onOpen }: { entries: MiniEntry[]; onOpen: (id: string) => void }) {
+export function RecapMiniRun({ entries, onOpen, twoColumns = false }: { entries: MiniEntry[]; onOpen: (id: string) => void; /** Narrow side panels keep two to a row so titles wrap instead of cutting off. */ twoColumns?: boolean }) {
   return (
-    <div data-testid="recap-mini-run" className="col-span-2 grid grid-cols-2 items-start gap-x-3 gap-y-3 px-0.5 sm:grid-cols-3">
+    <div data-testid="recap-mini-run" className={cn('col-span-2 grid grid-cols-2 items-start gap-x-3 gap-y-3 px-0.5', !twoColumns && 'sm:grid-cols-3')}>
       {entries.map((entry, i) => <RecapMiniCard key={entry.id} entry={entry} index={i} onOpen={onOpen} />)}
     </div>
   );

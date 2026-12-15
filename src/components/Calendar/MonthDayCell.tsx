@@ -65,7 +65,7 @@ export function MonthDayCell({ day, inMonth, isToday, isSelected, photo, morePho
           <span
             data-testid="month-day-photo"
             style={{ transform: `rotate(${printTilt(dateNum)}deg)` }}
-            className="absolute bottom-1 right-1 block h-[50%] max-h-[5.5rem] lg:h-[62%] aspect-[5/6] overflow-hidden rounded-[2px] border-[3px] border-b-[7px] border-white bg-white shadow-sm ring-1 ring-black/5 lg:bottom-1.5 lg:right-1.5"
+            className="absolute bottom-1.5 right-1.5 block h-[50%] max-h-[5.5rem] max-w-[calc(100%-1.25rem)] lg:h-[62%] aspect-[5/6] overflow-hidden rounded-[2px] border-[3px] border-b-[7px] border-white bg-white shadow-sm ring-1 ring-black/5"
           >
             <StorageImage src={photo} alt="" draggable={false} loading="lazy" className="block h-full w-full object-cover" />
           </span>
@@ -77,9 +77,9 @@ export function MonthDayCell({ day, inMonth, isToday, isSelected, photo, morePho
         </>
       )}
       {inMonth && kind === 'marks' && (
-        <span data-testid="month-day-marks" className="absolute bottom-1.5 right-1.5 flex items-center gap-0.5 text-muted-foreground lg:bottom-2 lg:right-2 lg:gap-1">
+        <span data-testid="month-day-marks" className="absolute bottom-1.5 left-1.5 flex max-w-[calc(100%-0.75rem)] items-center gap-0.5 text-muted-foreground lg:bottom-2 lg:left-2 lg:gap-1">
           {(categories.length > 0 ? categories : ['']).map((c, i) => (
-            <CategoryDoodle key={`${c}-${i}`} category={c} size={16} decorative strokeWidth={1.5} testId="month-day-doodle" />
+            <CategoryDoodle key={`${c}-${i}`} category={c} size={20} className="h-4 w-4 lg:h-5 lg:w-5" decorative strokeWidth={1.5} testId="month-day-doodle" />
           ))}
         </span>
       )}

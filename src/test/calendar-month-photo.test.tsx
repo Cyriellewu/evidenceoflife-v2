@@ -159,6 +159,20 @@ describe('Month photo wall', () => {
   });
 });
 
+describe('Month wall layout', () => {
+  it('draws faint pencil rules between the weeks without taking a grid cell, and keeps marks inside their cell', () => {
+    render(<CalendarView {...props} />);
+    const rules = screen.getByTestId('month-rules');
+    expect(rules.querySelectorAll('svg').length).toBeGreaterThanOrEqual(4);
+    expect(rules.className).toContain('absolute');
+    expect(screen.getAllByTestId('month-day-cell')).toHaveLength(35);
+    expect(within(cell(8)).getByTestId('month-day-photo').className).toContain('right-1.5');
+    const marks = within(cell(10)).getByTestId('month-day-marks');
+    expect(marks.className).toContain('left-1.5');
+    expect(within(cell(10)).getAllByTestId('month-day-doodle')[0].getAttribute('class')).toContain('lg:h-5');
+  });
+});
+
 describe('Month day page', () => {
   it('shows the picked day below the wall, with no strung-down agenda list', () => {
     render(<CalendarView {...props} />);
