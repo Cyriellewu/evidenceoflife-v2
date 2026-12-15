@@ -5,55 +5,18 @@ import { DishDoodle } from '@/components/doodles/DishDoodles';
 import { hashSeed } from '@/components/doodles/SketchOutline';
 import { useLanguage } from '@/hooks/useLanguage';
 import {
-  MAX_DISHES, addDish, labelPlacement, loadDishes, nextMealSlot, pickIndex, removeDish, renameDish, saveDishes, slotClock, targetRotation,
+  MAX_DISHES, addDish, loadDishes, nextMealSlot, pickIndex, pickLine, removeDish, renameDish, saveDishes, slotClock, stickDraft,
   type Dish, type MealSlot,
 } from '@/lib/foodWheel';
 
-// The wheel is a paper plate from the owner's journal: thin brown ink, muted
-// gouache fills, die-cut dish stickers, one slightly tilted object on the page.
-// Paints are fixed on purpose (a printed plate looks the same in light and dark).
+// "What to eat" is a page of the journal: every dish is a die-cut sticker lying
+// on the paper. Shuffle hops a strip of tape from sticker to sticker and it
+// settles on one; that dish can then be stuck on today's page (a real moment,
+// so it shows up in the Recap with its own doodle). Tap a sticker to leave it
+// out of the draw. The accent is --primary only; the doodles keep their own ink.
 
-const SIZE = 320;
-const C = SIZE / 2;
-const R = 150;
-const SPIN_MS = 2600;
-const PAPER = 'hsl(40 45% 93%)';
-const CUT = 'hsl(0 0% 100% / 0.95)';
-const INK = 'hsl(24 32% 25%)';
-const TOMATO = 'hsl(11 62% 57%)';
-const GOUACHE = [
-  'hsl(14 52% 80%)',
-  'hsl(96 24% 74%)',
-  'hsl(41 62% 80%)',
-  'hsl(210 26% 78%)',
-  'hsl(8 46% 86%)',
-  'hsl(76 26% 72%)',
-] as const;
-
-const fillFor = (i: number, n: number) => {
-  // Keep the last wedge from sharing a paint with the first when n % 6 === 1.
-  if (i === n - 1 && n > 1 && i % GOUACHE.length === 0) return GOUACHE[3];
-  return GOUACHE[i % GOUACHE.length];
-};
-
-const rad = (deg: number) => (deg * Math.PI) / 180;
-const pt = (r: number, deg: number) => `${(C + r * Math.sin(rad(deg))).toFixed(1)} ${(C - r * Math.cos(rad(deg))).toFixed(1)}`;
-
-/** A wedge drawn by hand: each edge bows a little, seeded so it never jitters. */
-function wedgePath(i: number, n: number, seed: string): string {
-  const sweep = 360 / n;
-  const a0 = i * sweep;
-  const a1 = (i + 1) * sweep;
-  const h = rad(sweep / 2);
-  const j = (k: string) => ((hashSeed(`${seed}:${k}`) % 1000) / 1000 - 0.5) * 3.2;
-  const outerCtl = 2 * R - R * Math.cos(h) + j('o');
-  return [
-    `M ${C} ${C}`,
-    `Q ${pt(R * 0.5, a0 + j('a') * 0.5)} ${pt(R, a0)}`,
-    `Q ${pt(outerCtl, a0 + sweep / 2)} ${pt(R, a1)}`,
-    `Q ${pt(R * 0.5, a1 + j('b') * 0.5)} ${C} ${C} Z`,
-  ].join(' ');
-}
+/** Each hop of the tape waits a little longer, so it slows down and settles. */
+const HOP_MS = [70, 70, 80, 90, 105, 125, 150, 180, 215, 260];
 
 /** A small hand-placed tilt for each sticker, from its id. */
 const stickerTilt = (id: string) => ((hashSeed(`food:${id}`) % 9) - 4) * 2;
@@ -71,121 +34,153 @@ const label = (dish: Dish, zh: boolean, short = false) =>
 
 const clip = (s: string, max = 11) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
+/** A strip of washi tape in the accent colour. */
+const Tape = ({ className = '' }: { className?: string }) => (
+  <span aria-hidden data-testid="food-tape" className={`pointer-events-none absolute h-4 w-11 bg-primary/30 ${className}`} style={{ clipPath: 'polygon(0 8%, 6% 0, 12% 10%, 100% 0, 100% 100%, 94% 90%, 88% 100%, 0 92%)' }} />
+);
+
 export interface FoodWheelViewProps {
   /** Injectable for tests; must return a value in [0, 1). */
   random?: () => number;
+  /** Sticks the dish on today's page: a moment titled with the dish, tagged `meal` and `dish:<art>`. Resolves false when nothing was added. */
+  onStickToday?: (draft: ReturnType<typeof stickDraft>) => Promise<unknown>;
   /** Adds the dish to Today as a planned meal (the app's own todo path). Resolves false when nothing was added. */
   onEatToday?: (title: string, slot: MealSlot) => Promise<boolean>;
-  /** Leaves the wheel for the Today page. */
+  /** Leaves this page for the Today page. */
   onViewToday?: () => void;
 }
 
-export function FoodWheelView({ random = Math.random, onEatToday, onViewToday }: FoodWheelViewProps = {}) {
+export function FoodWheelView({ random = Math.random, onStickToday, onEatToday, onViewToday }: FoodWheelViewProps = {}) {
   const { lang } = useLanguage();
   const zh = lang === 'zh';
   const [dishes, setDishes] = useState<Dish[]>(() => loadDishes());
-  const [rotation, setRotation] = useState(0);
-  const [spinning, setSpinning] = useState(false);
-  const [animate, setAnimate] = useState(false);
-  const [landed, setLanded] = useState<{ id: string; slot: MealSlot; n: number } | null>(null);
-  const [addedKey, setAddedKey] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [out, setOut] = useState<ReadonlySet<string>>(new Set());
+  const [hot, setHot] = useState<string | null>(null);
+  const [shuffling, setShuffling] = useState(false);
+  const [landed, setLanded] = useState<{ id: string; slot: MealSlot; n: number; pool: number; repeat: boolean } | null>(null);
+  const [stuckN, setStuckN] = useState<number | null>(null);
+  const [plannedKey, setPlannedKey] = useState<string | null>(null);
+  const [busyKind, setBusyKind] = useState<'stick' | 'plan' | null>(null);
   const [draft, setDraft] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const timer = useRef<number | undefined>();
   const spins = useRef(0);
+  const lastId = useRef<string | null>(null);
   const busy = useRef(false);
-  /** Dish + start time already put on Today this visit: a second tap never adds it twice. */
-  const done = useRef(new Set<string>());
+  /** Picks already stuck / planned this visit: a second tap never adds one twice. */
+  const stuckDone = useRef(new Set<number>());
+  const plannedDone = useRef(new Set<string>());
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => { saveDishes(dishes); }, [dishes]);
 
   const n = dishes.length;
+  const candidates = useMemo(() => dishes.filter((d) => !out.has(d.id)), [dishes, out]);
+  const canPick = candidates.length >= 2;
   const result = landed ? dishes.find((d) => d.id === landed.id) ?? null : null;
-  const resultKey = landed ? `${landed.id}:${landed.slot.startMin}` : null;
-  const onToday = !!resultKey && (addedKey === resultKey || done.current.has(resultKey));
+  const plannedId = landed ? `${landed.id}:${landed.slot.startMin}` : null;
+  const stuck = !!landed && (stuckN === landed.n || stuckDone.current.has(landed.n));
+  const planned = !!plannedId && (plannedKey === plannedId || plannedDone.current.has(plannedId));
+
+  const reset = () => {
+    window.clearTimeout(timer.current);
+    setShuffling(false);
+    setHot(null);
+    setLanded(null);
+    setStuckN(null);
+    setPlannedKey(null);
+  };
 
   const changeList = (next: Dish[]) => {
-    window.clearTimeout(timer.current);
+    reset();
     setDishes(next);
-    setSpinning(false);
-    setAnimate(false);
-    setRotation(0);
-    setLanded(null);
-    setAddedKey(null);
+    setOut((prev) => new Set([...prev].filter((id) => next.some((d) => d.id === id))));
   };
 
-  const land = (winner: Dish) => {
+  const toggle = (id: string) => {
+    if (shuffling) return;
+    reset();
+    setOut((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const land = (winner: Dish, pool: number) => {
     spins.current += 1;
-    setLanded({ id: winner.id, slot: nextMealSlot(new Date()), n: spins.current });
+    setHot(winner.id);
+    setLanded({ id: winner.id, slot: nextMealSlot(new Date()), n: spins.current, pool, repeat: lastId.current === winner.id });
+    lastId.current = winner.id;
   };
 
-  const spin = () => {
-    if (spinning || n < 2) return;
-    const idx = pickIndex(n, random);
-    const winner = dishes[idx];
-    const reduced = prefersReducedMotion();
+  const shuffle = () => {
+    if (shuffling || !canPick) return;
+    const m = candidates.length;
+    const winnerAt = pickIndex(m, random);
+    const winner = candidates[winnerAt];
     setLanded(null);
-    setAddedKey(null);
-    if (reduced) {
-      setAnimate(false);
-      setRotation(targetRotation(rotation, idx, n, 0));
-      land(winner);
+    setStuckN(null);
+    setPlannedKey(null);
+    if (prefersReducedMotion()) {
+      land(winner, m);
       return;
     }
-    setAnimate(true);
-    setSpinning(true);
-    setRotation(targetRotation(rotation, idx, n, 5));
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      setSpinning(false);
-      land(winner);
-    }, SPIN_MS + 100);
+    setShuffling(true);
+    // The tape hops round the candidates and its last hop is the winner.
+    const steps = HOP_MS.length;
+    let k = 0;
+    const hop = () => {
+      const at = (((winnerAt - (steps - 1 - k)) % m) + m) % m;
+      setHot(candidates[at].id);
+      if (k === steps - 1) {
+        setShuffling(false);
+        land(winner, m);
+        return;
+      }
+      timer.current = window.setTimeout(hop, HOP_MS[k]);
+      k += 1;
+    };
+    hop();
   };
-
-  const wedges = useMemo(() => dishes.map((d, i) => {
-    const sweep = 360 / n;
-    return { d, i, centre: (i + 0.5) * sweep, fill: fillFor(i, n), path: wedgePath(i, n, d.id), tilt: stickerTilt(d.id) };
-  }), [dishes, n]);
 
   const text = {
     title: zh ? '今天吃什么' : 'What to eat today',
-    spin: zh ? '转一下' : 'Spin',
-    spinning: zh ? '转啊转…' : 'Spinning…',
-    again: zh ? '再转一次' : 'Spin again',
-    tonight: zh ? '今天就吃' : 'Today we eat',
-    eat: zh ? '今天吃这个' : 'Eat this today',
-    adding: zh ? '放进今天…' : 'Adding…',
+    hint: zh ? '点一下贴纸，可以把它先放一边。' : 'Tap a sticker to leave it out.',
+    shuffle: zh ? '帮我挑一个' : 'Pick for me',
+    shuffling: zh ? '挑着呢…' : 'Picking…',
+    again: zh ? '再挑一次' : 'Pick again',
+    few: zh ? '至少留两道菜' : 'Leave at least two dishes in',
+    out: (name: string) => (zh ? `${name}，先放一边` : `${name}, left out`),
+    in: (name: string) => (zh ? `${name}，在候选里` : `${name}, in the draw`),
+    stick: zh ? '贴到今天' : 'Stick on today',
+    sticking: zh ? '正在贴…' : 'Sticking…',
+    stuckStamp: zh ? '已贴到今天' : 'Stuck on today',
+    toastStuck: zh ? '已贴到今天' : 'Stuck on today',
+    open: zh ? '去今天看看' : 'View in Today',
+    plan: zh ? '或者排进今天的时间表' : 'Or plan it on today’s timeline',
     meal: (k: MealSlot['kind']) => (k === 'lunch' ? (zh ? '午饭' : 'Lunch') : (zh ? '晚饭' : 'Dinner')),
-    onToday: (clock: string) => (zh ? `已放进今天 ${clock}` : `On Today at ${clock}`),
-    view: zh ? '去今天看看' : 'View in Today',
-    open: zh ? '打开今天' : 'Open Today',
-    toastAdded: (name: string, clock: string) => (zh ? `${name} 已加入今天 ${clock}` : `${name} is on Today at ${clock}`),
-    toastFailed: zh ? '没能加入今天，再试一次' : 'Could not add it to Today. Try again.',
+    planned: (clock: string) => (zh ? `已排进今天 ${clock}` : `Planned for ${clock}`),
+    toastPlanned: (name: string, clock: string) => (zh ? `${name} 已加入今天 ${clock}` : `${name} is on Today at ${clock}`),
+    toastFailed: zh ? '没能贴上，再试一次' : 'Could not add it. Try again.',
     addPh: zh ? '加一道菜' : 'Add a dish',
     add: zh ? '添加' : 'Add',
-    yours: zh ? '菜单' : 'Your dishes',
+    yours: zh ? '改菜单' : 'Edit dishes',
     remove: (name: string) => (zh ? `移除 ${name}` : `Remove ${name}`),
     rename: (name: string) => (zh ? `重命名 ${name}` : `Rename ${name}`),
     min: zh ? '至少留两道菜' : 'Keep at least two dishes',
-    full: zh ? '菜单满了' : 'The wheel is full',
+    full: zh ? '菜单满了' : 'The page is full',
   };
 
-  const eatToday = async () => {
-    if (!onEatToday || !result || !landed || !resultKey) return;
+  const run = async (kind: 'stick' | 'plan', job: () => Promise<boolean>, done: () => void, okToast: () => void) => {
     // Synchronous guard: two quick taps must make one entry.
-    if (busy.current || done.current.has(resultKey)) return;
+    if (busy.current) return;
     busy.current = true;
-    setAdding(true);
-    const title = label(result, zh);
-    const { slot } = landed;
+    setBusyKind(kind);
     try {
-      const ok = await onEatToday(title, slot);
-      if (ok) {
-        done.current.add(resultKey);
-        setAddedKey(resultKey);
-        toast.success(text.toastAdded(title, slotClock(slot.startMin)), onViewToday ? { action: { label: text.view, onClick: onViewToday } } : undefined);
+      if (await job()) {
+        done();
+        okToast();
       } else {
         toast.error(text.toastFailed);
       }
@@ -193,8 +188,34 @@ export function FoodWheelView({ random = Math.random, onEatToday, onViewToday }:
       toast.error(text.toastFailed);
     } finally {
       busy.current = false;
-      setAdding(false);
+      setBusyKind(null);
     }
+  };
+
+  const viewAction = onViewToday ? { action: { label: text.open, onClick: onViewToday } } : undefined;
+
+  const stickToday = () => {
+    if (!onStickToday || !result || !landed || stuck) return;
+    const { n: pickN } = landed;
+    return run(
+      'stick',
+      async () => (await onStickToday(stickDraft(label(result, zh), result.art))) !== false,
+      () => { stuckDone.current.add(pickN); setStuckN(pickN); },
+      () => toast.success(text.toastStuck, viewAction),
+    );
+  };
+
+  const planToday = () => {
+    if (!onEatToday || !result || !landed || !plannedId || planned) return;
+    const title = label(result, zh);
+    const { slot } = landed;
+    const key = plannedId;
+    return run(
+      'plan',
+      () => onEatToday(title, slot),
+      () => { plannedDone.current.add(key); setPlannedKey(key); },
+      () => toast.success(text.toastPlanned(title, slotClock(slot.startMin)), viewAction),
+    );
   };
 
   const onAdd = (e: FormEvent) => {
@@ -207,114 +228,97 @@ export function FoodWheelView({ random = Math.random, onEatToday, onViewToday }:
   const commitRename = (d: Dish, value: string) => {
     setEditingId(null);
     const next = renameDish(dishes, d.id, value, zh && d.zh ? 'zh' : 'name');
-    // A rename leaves the plate where it is: only the words change.
+    // A rename keeps the draw as it is: only the words change.
     if (JSON.stringify(next) !== JSON.stringify(dishes)) setDishes(next);
   };
 
   const clock = landed ? slotClock(landed.slot.startMin) : '';
+  const line = landed ? pickLine({ lang: zh ? 'zh' : 'en', kind: landed.slot.kind, pool: landed.pool, repeat: landed.repeat }) : '';
 
   return (
-    <div data-testid="food-wheel" className="mx-auto flex w-full max-w-[460px] flex-col gap-5 px-4 pb-10 pt-4 md:pt-20">
+    <div data-testid="food-wheel" className="mx-auto flex w-full max-w-[520px] flex-col gap-6 px-4 pb-10 pt-4 md:pt-20">
       <header>
         <h1 className="font-handwriting text-title1 text-foreground">{text.title}</h1>
         <svg aria-hidden viewBox="0 0 120 8" className="mt-1 h-2 w-28 text-foreground/45" fill="none">
           <path d="M1 5 C 14 1.5 26 7 42 4 S 70 2 84 5 S 108 3 119 4.5" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" />
         </svg>
+        <p className="mt-2 text-footnote text-muted-foreground">{text.hint}</p>
       </header>
 
-      <div className="relative mx-auto aspect-square w-full max-w-[350px] -rotate-2 motion-reduce:rotate-0 drop-shadow-[0_0_0.6px_hsl(var(--foreground)/0.5)] drop-shadow-[0_2px_3px_hsl(var(--foreground)/0.28)]">
-        <div
-          data-testid="food-wheel-disc"
-          className="absolute inset-0"
-          style={{
-            transform: `rotate(${rotation}deg)`,
-            transition: animate ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.7, 0.12, 1)` : 'none',
-          }}
-        >
-          <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full w-full overflow-visible" role="img" aria-label={text.title} strokeLinecap="round" strokeLinejoin="round">
-            {/* The die-cut paper rim, then the plate. */}
-            <circle cx={C} cy={C} r={R + 9} fill={CUT} />
-            <circle cx={C} cy={C} r={R + 3} fill={PAPER} />
-            {wedges.map(({ d, centre, fill, path, tilt }) => (
-              <g key={d.id} data-testid="food-wedge">
-                <path d={path} fill={fill} stroke={INK} strokeWidth={1.4} />
-                <g transform={`translate(${C} ${C}) rotate(${centre - 90})`}>
-                  {(() => {
-                    const lp = labelPlacement(centre, 84);
-                    return (
-                      <g transform={`rotate(${lp.extraRotate})`}>
-                        <text
-                          x={lp.x}
-                          y={4}
-                          textAnchor={lp.anchor}
-                          className="font-handwriting text-caption2"
-                          fill={INK}
-                          stroke="none"
-                          style={{ fontWeight: 600 }}
-                        >
-                          {clip(label(d, zh, true))}
-                        </text>
-                      </g>
-                    );
-                  })()}
-                  <g data-testid="food-sticker" transform={`translate(117 0) rotate(${90 + tilt}) translate(-30 -30)`}>
-                    <DishDoodle art={d.art} size={60} />
-                  </g>
-                </g>
-              </g>
-            ))}
-            {/* The plate's groove and its inked rim. */}
-            <circle cx={C} cy={C} r={R - 7} fill="none" stroke={INK} strokeWidth={0.8} strokeDasharray="1.5 5" opacity={0.55} />
-            <path d={`M ${C - R - 3} ${C + 1} C ${C - R - 2} ${C - 90} ${C - 90} ${C - R - 2} ${C} ${C - R - 3} C ${C + 90} ${C - R - 1} ${C + R + 2} ${C - 90} ${C + R + 3} ${C - 1} C ${C + R + 1} ${C + 90} ${C + 90} ${C + R + 2} ${C + 1} ${C + R + 3} C ${C - 90} ${C + R + 1} ${C - R - 2} ${C + 90} ${C - R - 3} ${C + 1}`} fill="none" stroke={INK} strokeWidth={1.8} />
-            <circle cx={C} cy={C} r={13} fill={PAPER} stroke={INK} strokeWidth={1.4} />
-            <circle cx={C} cy={C} r={2.4} fill={INK} />
-          </svg>
-        </div>
-        {/* The pointer: an inked tomato tab pressed on the rim, with its own paper edge. */}
-        <svg aria-hidden data-testid="food-wheel-pointer" viewBox="0 0 40 52" className="pointer-events-none absolute left-1/2 top-0 h-12 w-9 -translate-x-1/2 -translate-y-5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M7 6 C15 3 25 3 33 6 C33 20 27 33 20 46 C13 33 7 20 7 6 Z" fill={CUT} stroke={CUT} strokeWidth={5} />
-          <path d="M7 6 C15 3 25 3 33 6 C33 20 27 33 20 46 C13 33 7 20 7 6 Z" fill={TOMATO} stroke={INK} strokeWidth={1.6} />
-          <path d="M14 11 C18 10 22 10 26 11 M16 17 C18.5 16.4 21.5 16.4 24 17" fill="none" stroke="hsl(40 55% 92%)" strokeWidth={1.4} />
-        </svg>
-      </div>
+      {/* The page: dish stickers lying on the paper. */}
+      <ul data-testid="food-page" className="flex flex-wrap justify-center gap-x-3 gap-y-5 px-1 pt-2">
+        {dishes.map((d) => {
+          const off = out.has(d.id);
+          const isHot = hot === d.id;
+          const name = label(d, zh);
+          return (
+            <li key={d.id} className="w-[27%] min-w-[84px] max-w-[110px]">
+              <button
+                type="button"
+                data-testid="food-dish"
+                data-hot={isHot ? 'true' : undefined}
+                data-out={off ? 'true' : undefined}
+                aria-pressed={!off}
+                aria-label={off ? text.out(name) : text.in(name)}
+                onClick={() => toggle(d.id)}
+                disabled={shuffling}
+                className="group relative flex min-h-11 w-full flex-col items-center rounded-md py-1 transition-transform motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                style={{ transform: `rotate(${stickerTilt(d.id)}deg) ${isHot ? 'translateY(-4px) scale(1.08)' : ''}` }}
+              >
+                {isHot && <Tape className="-top-2 left-1/2 -translate-x-1/2 -rotate-6" />}
+                <span data-testid="food-sticker" className={`block drop-shadow-[0_0_0.6px_hsl(var(--foreground)/0.5)] drop-shadow-[0_2px_2px_hsl(var(--foreground)/0.3)] transition-[opacity,filter] ${off ? 'opacity-35 grayscale' : ''}`}>
+                  <DishDoodle art={d.art} size={84} />
+                </span>
+                <span className={`mt-0.5 font-handwriting text-subhead text-foreground ${off ? 'line-through opacity-60' : ''}`}>{clip(label(d, zh, true))}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
 
-      <button
-        type="button"
-        onClick={spin}
-        disabled={spinning}
-        className={
-          result
-            ? 'mx-auto inline-flex h-11 min-w-[148px] items-center justify-center rounded-full border border-foreground/40 px-7 text-headline text-foreground transition-transform active:scale-95 disabled:opacity-60'
-            : 'mx-auto inline-flex h-12 min-w-[160px] items-center justify-center rounded-full bg-primary px-8 text-headline text-primary-foreground transition-transform active:scale-95 disabled:opacity-70'
-        }
-      >
-        {spinning ? text.spinning : result ? text.again : text.spin}
-      </button>
+      <div className="flex flex-col items-center gap-1">
+        <button
+          type="button"
+          onClick={shuffle}
+          disabled={shuffling || !canPick}
+          className={
+            landed
+              ? 'inline-flex h-11 min-w-[148px] items-center justify-center rounded-full border border-foreground/40 px-7 text-headline text-foreground transition-transform active:scale-95 disabled:opacity-60'
+              : 'inline-flex h-12 min-w-[168px] items-center justify-center rounded-full bg-primary px-8 text-headline text-primary-foreground transition-transform active:scale-95 disabled:opacity-60'
+          }
+        >
+          {shuffling ? text.shuffling : landed ? text.again : text.shuffle}
+        </button>
+        {!canPick && <p className="text-footnote text-muted-foreground">{text.few}</p>}
+      </div>
 
       <div aria-live="polite" className="min-h-[1px] w-full">
         {result && landed && (
-          <div data-testid="food-wheel-result" className="flex flex-col gap-4 border-t border-dashed border-foreground/25 pt-5">
+          <div data-testid="food-wheel-result" className="flex flex-col gap-4 border-t border-dashed border-foreground/25 pt-6">
             <div className="flex items-center gap-5">
               <div
                 key={landed.n}
                 data-testid="food-wheel-result-sticker"
-                className="food-stick flex-shrink-0 drop-shadow-[0_0_0.6px_hsl(var(--foreground)/0.5)] drop-shadow-[0_2px_2px_hsl(var(--foreground)/0.3)]"
+                className="food-stick relative flex-shrink-0 drop-shadow-[0_0_0.6px_hsl(var(--foreground)/0.5)] drop-shadow-[0_2px_2px_hsl(var(--foreground)/0.3)]"
                 style={{ ['--food-tilt' as string]: `${stickerTilt(result.id) / 2 - 3}deg` }}
               >
-                <DishDoodle art={result.art} size={116} />
+                <Tape className="-top-1 left-1/2 -translate-x-1/2 rotate-3" />
+                <DishDoodle art={result.art} size={124} />
               </div>
               <div className="min-w-0">
-                <p className="text-footnote text-muted-foreground">{text.tonight}</p>
                 <p data-testid="food-wheel-result-name" className="font-handwriting text-title2 text-foreground">{label(result, zh)}</p>
                 {result.zh && result.name && (
                   <p className="text-footnote text-muted-foreground">{zh ? result.name : result.zh}</p>
                 )}
+                <p data-testid="food-wheel-line" className="mt-1 font-handwriting text-subhead text-muted-foreground">{line}</p>
               </div>
             </div>
 
-            {onEatToday && (onToday ? (
-              <div data-testid="food-wheel-added" className="flex items-center justify-between gap-3">
-                <span className="text-subhead text-foreground">{text.onToday(clock)}</span>
+            {onStickToday && (stuck ? (
+              <div data-testid="food-wheel-stuck" className="flex items-center justify-between gap-3">
+                <span className="inline-block -rotate-2 rounded-sm border-2 border-primary/70 px-3 py-1 font-handwriting text-headline text-primary motion-reduce:rotate-0">
+                  {text.stuckStamp}
+                </span>
                 {onViewToday && (
                   <button type="button" onClick={onViewToday} className="inline-flex h-11 items-center px-2 text-subhead font-semibold text-primary underline underline-offset-4">
                     {text.open}
@@ -324,21 +328,34 @@ export function FoodWheelView({ random = Math.random, onEatToday, onViewToday }:
             ) : (
               <button
                 type="button"
-                data-testid="food-wheel-eat"
-                onClick={eatToday}
-                disabled={adding || spinning}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-headline text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-70"
+                data-testid="food-wheel-stick"
+                onClick={stickToday}
+                disabled={busyKind !== null || shuffling}
+                className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary px-6 text-headline text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-70"
               >
-                <span>{adding ? text.adding : text.eat}</span>
-                {!adding && <span className="text-subhead font-normal opacity-80">{text.meal(landed.slot.kind)} {clock}</span>}
+                {busyKind === 'stick' ? text.sticking : text.stick}
+              </button>
+            ))}
+
+            {onEatToday && (planned ? (
+              <p data-testid="food-wheel-added" className="text-footnote text-muted-foreground">{text.planned(clock)}</p>
+            ) : (
+              <button
+                type="button"
+                data-testid="food-wheel-eat"
+                onClick={planToday}
+                disabled={busyKind !== null || shuffling}
+                className="inline-flex min-h-11 items-center justify-center self-start text-subhead text-muted-foreground underline underline-offset-4 disabled:opacity-60"
+              >
+                {text.plan} · {text.meal(landed.slot.kind)} {clock}
               </button>
             ))}
           </div>
         )}
       </div>
 
-      <section className="w-full" aria-label={text.yours}>
-        <p className="font-handwriting text-subhead text-muted-foreground">{text.yours}</p>
+      <details className="w-full">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center font-handwriting text-subhead text-muted-foreground">{text.yours}</summary>
         <ul className="mt-1">
           {dishes.map((d) => (
             <li key={d.id} className="flex items-center border-b border-foreground/10 text-footnote text-foreground">
@@ -399,7 +416,7 @@ export function FoodWheelView({ random = Math.random, onEatToday, onViewToday }:
             {text.add}
           </button>
         </form>
-      </section>
+      </details>
     </div>
   );
 }
