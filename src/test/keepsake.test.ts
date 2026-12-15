@@ -51,9 +51,18 @@ describe('makeKeepsake', () => {
 
   it('keeps a landscape as a photo: a cut-out covering the whole frame makes no sticker', async () => {
     segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
-    expect(await makeKeepsake(photo())).toBeNull();
+    const onScene = vi.fn();
+    expect(await makeKeepsake(photo(), { onScene })).toBeNull();
+    expect(onScene).toHaveBeenCalledTimes(1);
     expect(pixelsToWebpBlob).not.toHaveBeenCalled();
     expect(revoke).toHaveBeenCalledWith('blob:photo');
+  });
+
+  it('a big subject that does not run off every edge is still a sticker (3 of 4 columns)', async () => {
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: Uint8ClampedArray.from({ length: 16 }, (_, i) => (i % 4 < 3 ? 255 : 0)) });
+    const onScene = vi.fn();
+    expect(await makeKeepsake(photo(), { onScene })).not.toBeNull();
+    expect(onScene).not.toHaveBeenCalled();
   });
 
   it('returns null when the model fails, so the caller can save the photo as it is', async () => {

@@ -52,6 +52,14 @@ describe('StickerLab', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/No clear object/);
   });
 
+  it('says a whole-frame scene stays a photo, not that nothing was found', async () => {
+    URL.revokeObjectURL = vi.fn();
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+    render(<MemoryRouter><StickerLab /></MemoryRouter>);
+    pick();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/looks like a whole scene/);
+  });
+
   it('a pasted image that is already cut out skips the model and can drop the border', async () => {
     URL.revokeObjectURL = vi.fn();
     photoData = new Uint8ClampedArray(64);

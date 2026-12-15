@@ -846,6 +846,20 @@ describe('TodayView Cut out (keepsake) on the draft photo', () => {
     expect(payload.photos[0]).toMatch(/^data:image\/png/);
   });
 
+  it('a landscape (cut-out fills the frame edge to edge) stays a photo and says it looks like a scene', async () => {
+    localStorage.setItem('eol-keepsake-model-ok', '1');
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+    const { onAddMoment } = renderToday();
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
+    expect(await screen.findByTestId('keepsake-fallback')).toHaveTextContent('This looks like a scene, so it stays a normal photo.');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { tags?: string[]; photos: string[] };
+    expect(payload.tags ?? []).not.toContain('keepsake');
+    expect(payload.photos[0]).toMatch(/^data:image\/png/);
+  });
+
   it('a photo sent without tapping Cut out stays a normal print and never runs the model', async () => {
     const { onAddMoment } = renderToday();
     await attach();

@@ -209,14 +209,38 @@ describe('looksLikeScene (landscape cut-out rule)', () => {
     expect(looksLikeScene(maskWith((x, y) => x >= 10 && x < 30 && y >= 5 && y < 25), W, H)).toBe(false);
   });
 
-  it('a cut-out covering almost the whole frame is a scene', () => {
+  it('a cut-out covering almost the whole frame and every edge is a scene', () => {
     expect(looksLikeScene(maskWith((x, y) => !(x < 3 && y < 3)), W, H)).toBe(true);
+  });
+
+  it('cover threshold: edge to edge, 85% is a scene and just under it is not', () => {
+    // Full-height bands keep all four edges touched; only the hole size changes.
+    const withHole = (cols: number) => maskWith((x) => !(x >= 10 && x < 10 + cols));
+    expect(looksLikeScene(withHole(6), W, H)).toBe(true); // 34/40 = 85%
+    expect(looksLikeScene(withHole(7), W, H)).toBe(false); // 33/40 = 82.5%
+  });
+
+  it('a close-up filling ~90% but leaving a margin (a plate) is still a subject', () => {
+    expect(looksLikeScene(maskWith((x, y) => x >= 1 && x < W - 1 && y >= 1 && y < H - 1), W, H)).toBe(false);
   });
 
   it('scattered fragments with no main piece are a scene', () => {
     // Six separate 6x6 blocks of the same size.
     const blocks = [[2, 2], [16, 2], [30, 2], [2, 18], [16, 18], [30, 18]];
     expect(looksLikeScene(maskWith((x, y) => blocks.some(([bx, by]) => x >= bx && x < bx + 6 && y >= by && y < by + 6)), W, H)).toBe(true);
+  });
+
+  it('fragment count threshold: 3 equal pieces are not a scene, 4 are', () => {
+    const blocksAt = (blocks: number[][]) => maskWith((x, y) => blocks.some(([bx, by]) => x >= bx && x < bx + 6 && y >= by && y < by + 6));
+    expect(looksLikeScene(blocksAt([[2, 2], [16, 2], [30, 2]]), W, H)).toBe(false);
+    expect(looksLikeScene(blocksAt([[2, 2], [16, 2], [30, 2], [2, 18]]), W, H)).toBe(true);
+  });
+
+  it('largest-piece threshold: 4 pieces where one is over half the cut-out is not a scene', () => {
+    // A 10x10 main piece (100 px) plus three 5x5 pieces (75 px): the main one is 57%.
+    const big = (x: number, y: number) => x >= 2 && x < 12 && y >= 2 && y < 12;
+    const small = [[20, 2], [30, 2], [20, 20]];
+    expect(looksLikeScene(maskWith((x, y) => big(x, y) || small.some(([bx, by]) => x >= bx && x < bx + 5 && y >= by && y < by + 5)), W, H)).toBe(false);
   });
 
   it('one main subject with a few crumbs is not a scene', () => {
