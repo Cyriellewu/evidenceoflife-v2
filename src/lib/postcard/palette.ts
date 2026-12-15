@@ -34,14 +34,14 @@ export function hslToRgb(h: number, s: number, l: number): Rgb {
 
 export const luma = ({ r, g, b }: Rgb) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
-const MAX_SAT = 0.42;
+const MAX_SAT = 0.45;
 const MIN_L = 0.24;
 const MAX_L = 0.74;
 
 /** Soften one colour into riso territory: capped saturation, never black, never paper. */
 export function muteColour(c: Rgb): Rgb {
   const { h, s, l } = rgbToHsl(c);
-  return hslToRgb(h, Math.min(s * 0.75, MAX_SAT), Math.min(MAX_L, Math.max(MIN_L, l)));
+  return hslToRgb(h, Math.min(s * 0.9, MAX_SAT), Math.min(MAX_L, Math.max(MIN_L, l)));
 }
 
 const dist2 = (a: Rgb, b: Rgb) => (a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2;
@@ -92,7 +92,7 @@ export function extractPalette(img: PixelData, maxColours = 4): Rgb[] {
   const base = samples.length ? medianCut(samples, k) : [{ r: 110, g: 100, b: 90 }];
   const muted: Rgb[] = [];
   for (const c of base.map(muteColour)) {
-    if (muted.every((m) => dist2(m, c) > 22 ** 2)) muted.push(c);
+    if (muted.every((m) => dist2(m, c) > 16 ** 2)) muted.push(c);
   }
   // A flat image yields one colour: add a deeper ink of the same hue so there are always two layers.
   if (muted.length < 2) {

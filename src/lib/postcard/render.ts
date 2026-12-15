@@ -12,7 +12,7 @@ export function renderPostcard(
   deps: PostcardDeps,
   template: PostcardTemplate = paperRisoTemplate,
 ) {
-  const layout = computeLayout();
+  const layout = computeLayout(undefined, undefined, { calm: input.isCutout });
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   template.draw(ctx, layout, input, deps);

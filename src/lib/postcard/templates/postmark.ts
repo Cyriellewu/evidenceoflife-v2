@@ -1,33 +1,19 @@
 import { makeRng } from '../prng';
-import { clipText } from '../labels';
 import { FONT_SERIF } from '../shared';
 import type { PostcardDeps } from '../types';
 
 const INK = '#26314a';
 
-function arcText(g: CanvasRenderingContext2D, text: string, radius: number, centre: number, span: number) {
-  const chars = Array.from(text);
-  const step = chars.length > 1 ? span / (chars.length - 1) : 0;
-  chars.forEach((ch, i) => {
-    const a = centre - span / 2 + i * step;
-    g.save();
-    g.rotate(a);
-    g.translate(0, -radius);
-    g.fillText(ch, 0, 0);
-    g.restore();
-  });
-}
-
 /**
- * The round postmark: double ring, the place curved over the top, the date in
- * the middle. Blue-black and worn: random ink gaps are knocked out of it. The
- * same look as the Recap's postmark, drawn on a canvas.
+ * The round postmark: a double ring, a few wavy cancellation lines and the year
+ * (the place and date are in the footer, so they are not repeated here).
+ * Blue-black and worn: random ink gaps are knocked out of it.
  */
 export function drawPostmark(
   ctx: CanvasRenderingContext2D,
   deps: PostcardDeps,
   at: { cx: number; cy: number; r: number },
-  info: { place?: string; dateText: string },
+  info: { year?: string },
   seed: number,
 ) {
   const rng = makeRng(seed ^ 0x2545f491);
@@ -44,15 +30,27 @@ export function drawPostmark(
   g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
   g.lineWidth = 2.4;
   g.beginPath(); g.arc(0, 0, r * 0.87, 0, Math.PI * 2); g.stroke();
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  const place = info.place ? clipText(info.place, 16) : '';
-  if (place) {
-    g.font = `600 ${Math.round(r * 0.2)}px ${FONT_SERIF}`;
-    arcText(g, place, r * 0.66, 0, Math.min(Math.PI * 1.15, 0.2 * Array.from(place).length));
+  // Wavy cancellation lines, clipped to the inner ring, the year on the middle line.
+  g.save();
+  g.beginPath(); g.arc(0, 0, r * 0.85, 0, Math.PI * 2); g.clip();
+  g.lineWidth = 3;
+  const lines = info.year ? [-0.52, -0.3, 0.3, 0.52] : [-0.5, -0.25, 0, 0.25, 0.5];
+  const phase = rng() * Math.PI * 2;
+  for (const f of lines) {
+    g.beginPath();
+    for (let x = -r; x <= r; x += 6) {
+      const y = f * r + Math.sin((x / r) * 5.2 + phase + f * 3) * r * 0.045;
+      if (x === -r) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
   }
-  g.font = `${Math.round(r * 0.25)}px ${FONT_SERIF}`;
-  g.fillText(info.dateText, 0, place ? r * 0.3 : 0, r * 1.3);
+  g.restore();
+  if (info.year) {
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `600 ${Math.round(r * 0.3)}px ${FONT_SERIF}`;
+    g.fillText(info.year, 0, 0, r * 1.3);
+  }
 
   // Wear: knock small gaps and a few scratches out of the ink.
   g.globalCompositeOperation = 'destination-out';

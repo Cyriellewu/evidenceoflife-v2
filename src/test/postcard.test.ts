@@ -3,7 +3,7 @@ import { computeLayout, coverCrop, POSTCARD_H, POSTCARD_W } from '@/lib/postcard
 import { tornEdgePoints, tornFibres } from '@/lib/postcard/tornEdge';
 import { hashSeed } from '@/lib/postcard/prng';
 import { extractPalette, rgbToHsl, luma } from '@/lib/postcard/palette';
-import { layerPixels, posterize } from '@/lib/postcard/posterize';
+import { extractBands, findAccent } from '@/lib/postcard/bands';
 import { footerLine } from '@/lib/postcard/labels';
 import { renderPostcard } from '@/lib/postcard/render';
 import { postcardTextFor } from '@/lib/postcard/input';
@@ -76,7 +76,7 @@ describe('palette', () => {
     expect(pal.length).toBeLessThanOrEqual(4);
     for (const c of pal) {
       const { s, l } = rgbToHsl(c);
-      expect(s).toBeLessThanOrEqual(0.43);
+      expect(s).toBeLessThanOrEqual(0.46);
       expect(l).toBeGreaterThanOrEqual(0.23);
       expect(l).toBeLessThanOrEqual(0.75);
     }
@@ -89,26 +89,63 @@ describe('palette', () => {
   });
 });
 
-describe('posterize', () => {
-  it('is deterministic, uses only palette indices, and leaves transparent pixels unprinted', () => {
-    const img = synthetic();
-    img.data[3] = 0;
-    const pal = extractPalette(img);
-    const a = posterize(img, pal, { seed: 7 });
-    const b = posterize(img, pal, { seed: 7 });
-    expect(Array.from(a.index)).toEqual(Array.from(b.index));
-    expect(a.index[0]).toBe(255);
-    for (const i of a.index) expect(i === 255 || i < pal.length).toBe(true);
-    const layer = layerPixels(a, pal, (i) => i);
-    expect(layer[3]).toBe(0);
+/** Sky-like stripes: three rows of one colour, then two of another, then one more. */
+function striped(w = 24, h = 36) {
+  const rows = [[200, 205, 210], [200, 205, 210], [198, 204, 212], [90, 110, 120], [92, 108, 118], [60, 50, 40]];
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) data.set([...rows[Math.floor((y / h) * 6)], 255], (y * w + x) * 4);
+  return { data, width: w, height: h };
+}
+
+describe('band extraction', () => {
+  const palette = [{ r: 62, g: 52, b: 44 }, { r: 95, g: 112, b: 122 }, { r: 190, g: 196, b: 200 }];
+
+  it('is deterministic, covers the full height, and merges equal neighbours into 2 to 6 bands', () => {
+    const img = striped();
+    const a = extractBands(img, palette);
+    expect(extractBands(img, palette)).toEqual(a);
+    expect(a.length).toBeGreaterThanOrEqual(2);
+    expect(a.length).toBeLessThanOrEqual(6);
+    expect(a.length).toBeLessThan(6); // six rows, equal neighbours merged
+    expect(a[0].from).toBe(0);
+    expect(a[a.length - 1].to).toBe(1);
+    for (let i = 1; i < a.length; i++) {
+      expect(a[i].from).toBeCloseTo(a[i - 1].to);
+      expect(a[i].colour).not.toBe(a[i - 1].colour);
+    }
+    expect(a.map((b) => b.colour)).toEqual([2, 1, 0]);
   });
 
-  it('a photo without a cut-out gets a soft edge instead of a full rectangle', () => {
-    const img = synthetic(60, 60);
-    const pal = extractPalette(img);
-    const p = posterize(img, pal, { seed: 3, softEdge: true });
-    expect(p.index[0]).toBe(255); // corner is paper
-    expect(Array.from(p.index).some((v) => v !== 255)).toBe(true);
+  it('still gives two bands for a flat photo', () => {
+    const flat = { data: new Uint8ClampedArray(8 * 8 * 4).map((_, i) => (i % 4 === 3 ? 255 : 120)), width: 8, height: 8 };
+    const bands = extractBands(flat, palette);
+    expect(bands.length).toBe(2);
+    expect(bands[0].colour).not.toBe(bands[1].colour);
+  });
+});
+
+describe('accent dot', () => {
+  it('finds one saturated patch at its relative position, softened', () => {
+    const w = 40, h = 30;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const patch = x >= 26 && x < 31 && y >= 6 && y < 11;
+        data.set(patch ? [235, 70, 20, 255] : [150, 150, 148, 255], (y * w + x) * 4);
+      }
+    const a = findAccent({ data, width: w, height: h });
+    expect(a).not.toBeNull();
+    expect(a!.x).toBeGreaterThan(0.6);
+    expect(a!.x).toBeLessThan(0.8);
+    expect(a!.y).toBeLessThan(0.45);
+    expect(rgbToHsl(a!.colour).s).toBeLessThan(0.63);
+  });
+
+  it('is absent for a flat or evenly coloured image', () => {
+    const flat = { data: new Uint8ClampedArray(30 * 30 * 4).map((_, i) => (i % 4 === 3 ? 255 : 140)), width: 30, height: 30 };
+    expect(findAccent(flat)).toBeNull();
+    expect(findAccent(synthetic())).toBeNull(); // saturated everywhere: nothing stands out
   });
 });
 
@@ -130,7 +167,7 @@ describe('label language', () => {
 
   it('builds the text from the moment only: unnamed or placeholder places are dropped', () => {
     const fmt = (_d: Date, f: string) => (f.includes('月') ? '4月8日' : 'Apr 8');
-    expect(postcardTextFor({ date: '2026-04-08' }, ' Cup ', 'en', fmt)).toEqual({ lang: 'en', title: 'Cup', place: undefined, dateText: 'Apr 8' });
+    expect(postcardTextFor({ date: '2026-04-08' }, ' Cup ', 'en', fmt)).toEqual({ lang: 'en', title: 'Cup', place: undefined, dateText: 'Apr 8', year: '2026' });
     expect(postcardTextFor({ date: '2026-04-08', location: { name: 'Current location' } }, '', 'zh', fmt).place).toBeUndefined();
     expect(postcardTextFor({ date: '2026-04-08', location: { name: 'Joe Coffee' } }, '', 'zh', fmt)).toMatchObject({ lang: 'zh', place: 'Joe Coffee', dateText: '4月8日', title: undefined });
   });
@@ -186,10 +223,27 @@ describe('renderPostcard', () => {
     expect(texts).toEqual(['日期 · 4月8日']);
   });
 
-  it('draws the photo cover-cropped into the top block, and the posterised print from a cut-out', () => {
-    const { main, offscreen } = renderWith({ isCutout: true });
-    expect(main.calls.some(([n]) => n === 'drawImage')).toBe(true);
-    expect(offscreen.length).toBeGreaterThanOrEqual(3); // palette probe, print layers, postmark
+  it('a keepsake has no illustration below (only the sticker above); a plain photo does', () => {
+    const clips = (c: ReturnType<typeof recordingCtx>) => c.calls.filter(([n]) => n === 'clip').length;
+    const keep = renderWith({ isCutout: true });
+    const plain = renderWith();
+    expect(keep.main.calls.some(([n]) => n === 'drawImage')).toBe(true);
+    expect(clips(plain.main)).toBeGreaterThanOrEqual(clips(keep.main) + 3);
+  });
+
+  it('the postmark carries the year only: no place and no date text', () => {
+    const { offscreen } = renderWith({ year: '2026' });
+    const texts = offscreen.flatMap((o) => o.calls.filter(([n]) => n === 'fillText').map(([, a]) => String(a[0])));
+    expect(texts).toEqual(['2026']);
+    expect(renderWith({ year: undefined }).offscreen.flatMap((o) => o.calls.filter(([n]) => n === 'fillText'))).toEqual([]);
+  });
+
+  it('a keepsake title sits centred and lower than a plain photo title', () => {
+    const calm = computeLayout(undefined, undefined, { calm: true });
+    const plain = computeLayout();
+    expect(calm.title.align).toBe('center');
+    expect(calm.title.baselineY).toBeGreaterThan(plain.title.baselineY);
+    expect(calm.title.baselineY).toBeGreaterThan(plain.postmark.cy + plain.postmark.r);
   });
 
   it('paints the same picture for the same id', () => {

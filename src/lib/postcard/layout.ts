@@ -16,14 +16,18 @@ export interface PostcardLayout {
   /** The photo is drawn into this rect (it reaches a little below tearY; the tear clips it). */
   photo: Rect;
   /** Left edge and widest extent of the typewriter title. */
-  title: { x: number; baselineY: number; maxWidth: number; size: number };
+  title: { x: number; baselineY: number; maxWidth: number; size: number; align: 'left' | 'center' };
   /** The riso illustration box (about half of the lower area, centred, lots of white around). */
   illustration: Rect;
   footer: { x: number; baselineY: number; maxWidth: number; size: number };
   postmark: { cx: number; cy: number; r: number };
 }
 
-export function computeLayout(width = POSTCARD_W, height = POSTCARD_H): PostcardLayout {
+/**
+ * `calm`: no illustration below (a keepsake already shows its sticker above), so
+ * the title sits lower and centred in the open paper.
+ */
+export function computeLayout(width = POSTCARD_W, height = POSTCARD_H, opts: { calm?: boolean } = {}): PostcardLayout {
   const tearY = Math.round(height * PHOTO_FRACTION);
   const lower = height - tearY;
   const margin = Math.round(width * 0.08);
@@ -36,12 +40,15 @@ export function computeLayout(width = POSTCARD_W, height = POSTCARD_H): Postcard
     height,
     tearY,
     photo: { x: 0, y: 0, w: width, h: tearY + Math.round(height * 0.02) },
-    title: {
-      x: margin,
-      baselineY: tearY + Math.round(lower * 0.16),
-      maxWidth: pm.cx - r - margin - Math.round(width * 0.02),
-      size: Math.round(width * 0.03),
-    },
+    title: opts.calm
+      ? { x: width / 2, baselineY: tearY + Math.round(lower * 0.46), maxWidth: width - margin * 2, size: Math.round(width * 0.034), align: 'center' }
+      : {
+          x: margin,
+          baselineY: tearY + Math.round(lower * 0.16),
+          maxWidth: pm.cx - r - margin - Math.round(width * 0.02),
+          size: Math.round(width * 0.03),
+          align: 'left',
+        },
     illustration: { x: Math.round((width - illW) / 2), y: tearY + Math.round(lower * 0.3), w: illW, h: illH },
     footer: { x: margin, baselineY: height - Math.round(lower * 0.07), maxWidth: width - margin * 2, size: Math.round(width * 0.0225) },
     postmark: pm,

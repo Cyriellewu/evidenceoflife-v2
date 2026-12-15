@@ -17,6 +17,7 @@ export interface PostcardRequest {
   title?: string;
   place?: string;
   dateText: string;
+  year?: string;
 }
 
 /**
@@ -52,6 +53,7 @@ export default function PostcardSheet({ request, onClose }: { request: PostcardR
           title: request.title,
           place: request.place,
           dateText: request.dateText,
+          year: request.year,
           photo: img,
           isCutout: request.isCutout,
         });

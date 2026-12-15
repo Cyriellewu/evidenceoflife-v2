@@ -18,6 +18,8 @@ export interface PostcardInput {
   place?: string;
   /** Short date, already formatted for the reader ("Apr 8" / "4月8日"). */
   dateText: string;
+  /** The moment's year, the only text inside the postmark. */
+  year?: string;
   /** The photo, or the keepsake cut-out when `isCutout`. */
   photo: PostcardImage;
   /** True when `photo` is a transparent cut-out (a keepsake) rather than a full photo. */

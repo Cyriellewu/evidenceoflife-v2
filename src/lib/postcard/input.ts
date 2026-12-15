@@ -8,13 +8,14 @@ export function postcardTextFor(
   title: string | undefined,
   lang: string,
   formatDate: (date: Date, formatStr: string) => string,
-): { lang: PostcardLang; title?: string; place?: string; dateText: string } {
+): { lang: PostcardLang; title?: string; place?: string; dateText: string; year: string } {
   const l: PostcardLang = lang === 'zh' ? 'zh' : 'en';
   const place = moment.location ? displayPlaceName(moment.location.name, l) : null;
   return {
     lang: l,
     title: title?.trim() || undefined,
     place: place && !place.unnamed ? place.text : undefined,
+    year: String(parseISO(moment.date).getFullYear()),
     dateText: formatDate(parseISO(moment.date), l === 'zh' ? 'M月d日' : 'MMM d'),
   };
 }
