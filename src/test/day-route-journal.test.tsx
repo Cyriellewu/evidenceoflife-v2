@@ -95,7 +95,7 @@ describe('Day route in the hand-journal style', () => {
   it('names the day\'s places on a signboard over the map', async () => {
     render(<DayRouteSheet moments={moments} onClose={() => {}} />);
     await act(async () => { await Promise.resolve(); });
-    expect(screen.getByTestId('day-route-signboard')).toHaveTextContent('Dine · Park · Library');
+    expect(screen.getByTestId('day-route-signboard')).toHaveTextContent('Dine · Park · +1');
   });
 
   it('draws the route as a wide, round, see-through highlighter stroke', () => {

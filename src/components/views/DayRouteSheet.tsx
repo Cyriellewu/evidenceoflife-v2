@@ -56,7 +56,7 @@ const BADGE_RING = 'M12 2.6C17.6 2.2 21.8 6.4 21.4 12.2C21 17.8 16.8 21.6 11.6 2
 
 /** The numbered badge: gold paper, thin ink ring drawn by hand, the number in ink. */
 const stopBadgeHtml = (label: string, w: number, h: number, size: number) =>
-  `<div data-stop-badge style="position:relative;width:${w}px;height:${h}px"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><path d="${BADGE_RING}" fill="${MAP_PIN_COLOR}" stroke="hsl(var(--map-ink))" stroke-width="1.4" stroke-linejoin="round" vector-effect="non-scaling-stroke" /></svg><span style="position:absolute;inset:0;font-family:inherit;font-size:${size}px;font-weight:700;line-height:${h}px;text-align:center;white-space:nowrap;color:hsl(var(--map-ink))">${escapeHtml(label)}</span></div>`;
+  `<div data-stop-badge style="position:relative;isolation:isolate;width:${w}px;height:${h}px"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;z-index:-1;width:100%;height:100%;overflow:visible"><path d="${BADGE_RING}" fill="${MAP_PIN_COLOR}" stroke="hsl(var(--map-ink))" stroke-width="1.4" stroke-linejoin="round" vector-effect="non-scaling-stroke" /></svg><span style="position:absolute;inset:0;z-index:1;font-family:inherit;font-size:${size}px;font-weight:700;line-height:${h}px;text-align:center;white-space:nowrap;color:hsl(var(--map-ink))">${escapeHtml(label)}</span></div>`;
 
 /** A little flag on a pole, planted on the last stop of the day. */
 const STOP_FLAG_HTML =
@@ -487,7 +487,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   // The day's places, in order, once each: the signboard over the map names them.
   const signboardPlaces = useMemo(() => {
     const names = [...new Set(stops.map(st => st.place.trim()).filter(Boolean))];
-    return names.length > 3 ? [...names.slice(0, 3), `+${names.length - 3}`] : names;
+    return names.length > 2 ? [...names.slice(0, 2), `+${names.length - 2}`] : names;
   }, [stops]);
   const selectedStop = stops.find(s => s.id === selectedId) ?? null;
   const selectedNo = selectedStop ? stops.indexOf(selectedStop) + 1 : 0;
