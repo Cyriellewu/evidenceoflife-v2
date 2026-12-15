@@ -3,6 +3,7 @@ import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { parseISO, format, isToday as isTodayFn } from 'date-fns';
 import { Clock, Check, X, Plus, CalendarDays, Trash2, ArrowLeft, Pencil, Timer, RotateCcw } from 'lucide-react';
 import { DETAIL_SEPARATOR } from '@/components/views/today/todayHelpers';
+import { createPortal } from 'react-dom';
 import { cn, isEnterSubmit, isImeEnter } from '@/lib/utils';
 import { Todo } from '@/hooks/useTodos';
 import { Moment } from '@/types';
@@ -171,9 +172,23 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   const [autoPanelOpen, setAutoPanelOpen] = useState(() => {
     try { return window.matchMedia('(min-width: 768px)').matches; } catch { return true; }
   });
-  const firstGhostStartMin = suggestions && suggestions.length > 0
-    ? Math.min(...suggestions.map(x => x.startMin))
-    : null;
+  // md+: the proposals list lives in the Plan left column (#auto-plan-slot) so it never
+  // covers the timeline; hosts without that slot fall back to a floating panel.
+  const [wide, setWide] = useState(() => {
+    try { return window.matchMedia('(min-width: 768px)').matches; } catch { return true; }
+  });
+  useEffect(() => {
+    let mq: MediaQueryList;
+    try { mq = window.matchMedia('(min-width: 768px)'); } catch { return undefined; }
+    const on = () => setWide(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  const [autoSlot, setAutoSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setAutoSlot(wide && suggestions ? document.getElementById('auto-plan-slot') : null);
+  }, [wide, suggestions]);
+  const autoInSlot = wide && !!autoSlot;
   const [laneOverrides, setLaneOverrides] = useState<Record<string, ScheduleLane>>({});
   // Learned habit history (Phase 2): real durations + preferred time-of-day per
   // work type. Degrades to empty (rule-based) when signed out / no history.
@@ -548,18 +563,6 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     const m = Math.max(axisStartMin, Math.min(minute, END_TOTAL_MIN));
     return (m - axisStartMin) * PX_PER_MIN;
   }, [axisStartMin]);
-
-  // Bring the first proposed block into view, below the proposals panel, so the
-  // user can see where things would land.
-  useEffect(() => {
-    const el = containerRef.current;
-    if (firstGhostStartMin == null || !el) return;
-    const wide = typeof window !== 'undefined' && window.innerWidth >= 768;
-    const clearOfPanel = wide ? 200 : 130;
-    const y = minToY(firstGhostStartMin);
-    // Park the first proposal just under the panel (it can't be seen if it is already high up).
-    el.scrollTop = Math.max(0, y - clearOfPanel);
-  }, [firstGhostStartMin, minToY]);
 
   const yToMin = useCallback((y: number) => {
     return Math.round(axisStartMin + y / PX_PER_MIN);
@@ -3918,7 +3921,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           </button>
           {isViewingToday && (unscheduledTodos.length > 0 || suggestions) && (
             <div className="pointer-events-auto flex min-w-0 items-center gap-1">
-              {suggestions ? (
+              {suggestions && !autoInSlot ? (
                 <div
                   className="flex max-w-[min(100%,280px)] flex-wrap items-center justify-start gap-1 rounded-full border p-[3px] backdrop-blur-md shadow-[0_8px_20px_hsl(var(--foreground)/0.08)] sm:justify-end"
                   style={{ background: suggestionToolbarBg, borderColor: suggestionToolbarBorder }}
@@ -3982,8 +3985,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   title={lang === 'zh' ? '按截止日期和习惯，把未排任务排进空档' : 'Fit unscheduled tasks into free time by deadline and habit'}
                   className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-[5px] text-caption font-medium transition-colors backdrop-blur-md shadow-[0_4px_12px_hsl(var(--foreground)/0.05)] sm:px-2.5 sm:py-[3px] sm:text-footnote"
                   data-testid="auto-plan-button"
+                  aria-pressed={!!suggestions}
                   style={{
-                    background: 'hsl(var(--primary) / 0.12)',
+                    background: suggestions ? 'hsl(var(--primary) / 0.22)' : 'hsl(var(--primary) / 0.12)',
                     border: '1px solid hsl(var(--primary) / 0.38)',
                     color: 'hsl(var(--primary))',
                   }}
@@ -3997,7 +4001,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         </div>
       </div>
 
-      {isViewingToday && suggestions && (
+      {isViewingToday && suggestions && !autoInSlot && (
         <div
           className="pointer-events-auto absolute left-1.5 top-[46px] z-30 w-[min(calc(100%-0.75rem),22rem)] rounded-2xl border p-2 backdrop-blur-md shadow-[0_8px_20px_hsl(var(--foreground)/0.08)] sm:left-auto sm:right-12 sm:top-12 md:w-80"
           style={{ background: suggestionToolbarBg, borderColor: suggestionToolbarBorder }}
@@ -4010,13 +4014,13 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             <p className="px-1 py-0.5 text-caption text-muted-foreground">
               {lang === 'zh' ? '今天没有合适的空档' : 'No free slot fits today'}
             </p>
-          ) : (
+          ) : autoInSlot ? null : (
             <button
               type="button"
               onClick={() => setAutoPanelOpen(o => !o)}
               aria-expanded={autoPanelOpen}
               data-testid="auto-plan-toggle"
-              className="flex w-full items-center justify-between gap-2 px-1 py-0.5 text-caption text-muted-foreground md:hidden"
+              className="flex w-full items-center justify-between gap-2 px-1 py-0.5 text-caption text-muted-foreground"
             >
               <span>
                 {lang === 'zh' ? `${suggestions.length} 条建议` : `${suggestions.length} proposed`}
@@ -4026,7 +4030,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             </button>
           )}
           {suggestions.length > 0 && (
-            <ul className={cn('max-h-[30vh] space-y-0.5 overflow-y-auto md:max-h-[40vh]', !autoPanelOpen && 'hidden md:block')}>
+            <ul className={cn('max-h-[30vh] space-y-0.5 overflow-y-auto md:max-h-[40vh]', autoInSlot && 'max-h-none md:max-h-none', !autoPanelOpen && !autoInSlot && 'hidden md:block')}>
               {suggestions.map(s => (
                 <li key={s.todoId} className="flex items-center gap-1.5 rounded-lg px-1 py-1" data-testid="auto-plan-item">
                   <div className="min-w-0 flex-1">
@@ -4061,7 +4065,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           )}
           {unfitTasks.length > 0 && (
             <p
-              className={cn('mt-1 border-t border-border/60 px-1 pt-1 text-caption2 text-muted-foreground', suggestions.length > 0 && !autoPanelOpen && 'hidden md:block')}
+              className={cn('mt-1 border-t border-border/60 px-1 pt-1 text-caption2 text-muted-foreground', suggestions.length > 0 && !autoPanelOpen && !autoInSlot && 'hidden md:block')}
               data-testid="auto-plan-unfit"
               title={unfitTasks.map(u => u.title).join(', ')}
             >
@@ -4071,6 +4075,106 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             </p>
           )}
         </div>
+      )}
+      {isViewingToday && suggestions && autoInSlot && autoSlot && createPortal(
+        <section
+          className="rounded-2xl border border-border/60 p-2.5"
+          data-testid="auto-plan-panel"
+          aria-label={lang === 'zh' ? '自动排程' : 'Auto plan'}
+        >
+          <div className="mb-1 flex items-center justify-between gap-2 px-1">
+            <h3 className="text-footnote font-semibold text-foreground">{lang === 'zh' ? '自动排程' : 'Auto plan'}</h3>
+            <div className="flex items-center gap-1">
+              {suggestions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={acceptAllSuggestions}
+                  data-testid="auto-plan-accept-all"
+                  className="flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[3px] text-caption font-medium"
+                  style={{ background: 'hsl(var(--primary) / 0.16)', border: '1px solid hsl(var(--primary) / 0.40)', color: 'hsl(var(--primary))' }}
+                >
+                  <Check size={12} />
+                  <span>{lang === 'zh' ? '全部接受' : 'Accept all'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={dismissSuggestions}
+                data-testid="auto-plan-dismiss"
+                title={lang === 'zh' ? '关闭' : 'Close'}
+                aria-label={lang === 'zh' ? '关闭' : 'Close'}
+                className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-foreground/10"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+          {suggestions.length === 0 ? (
+            <p className="px-1 py-0.5 text-caption text-muted-foreground">
+              {lang === 'zh' ? '今天没有合适的空档' : 'No free slot fits today'}
+            </p>
+          ) : autoInSlot ? null : (
+            <button
+              type="button"
+              onClick={() => setAutoPanelOpen(o => !o)}
+              aria-expanded={autoPanelOpen}
+              data-testid="auto-plan-toggle"
+              className="flex w-full items-center justify-between gap-2 px-1 py-0.5 text-caption text-muted-foreground"
+            >
+              <span>
+                {lang === 'zh' ? `${suggestions.length} 条建议` : `${suggestions.length} proposed`}
+                {unfitTasks.length > 0 ? (lang === 'zh' ? ` · ${unfitTasks.length} 条排不下` : ` · ${unfitTasks.length} didn't fit`) : ''}
+              </span>
+              <span>{autoPanelOpen ? (lang === 'zh' ? '收起' : 'Hide') : (lang === 'zh' ? '展开' : 'Show')}</span>
+            </button>
+          )}
+          {suggestions.length > 0 && (
+            <ul className={cn('max-h-[30vh] space-y-0.5 overflow-y-auto md:max-h-[40vh]', autoInSlot && 'max-h-none md:max-h-none', !autoPanelOpen && !autoInSlot && 'hidden md:block')}>
+              {suggestions.map(s => (
+                <li key={s.todoId} className="flex items-center gap-1.5 rounded-lg px-1 py-1" data-testid="auto-plan-item">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-footnote font-medium text-foreground">
+                      <span className="tabular-nums text-muted-foreground">{fmtTime(s.startMin)}</span>
+                      {' '}
+                      {todos.find(t => t.id === s.todoId)?.title ?? s.title}
+                    </div>
+                    <div className="truncate text-caption2 text-muted-foreground">{s.reason}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => acceptSuggestion(s)}
+                    title={lang === 'zh' ? '接受' : 'Accept'}
+                    aria-label={lang === 'zh' ? '接受' : 'Accept'}
+                    className="shrink-0 rounded-full p-1 text-primary transition-colors hover:bg-primary/15"
+                  >
+                    <Check size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeSuggestion(s.todoId)}
+                    title={lang === 'zh' ? '移除' : 'Remove'}
+                    aria-label={lang === 'zh' ? '移除' : 'Remove'}
+                    className="shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-foreground/10"
+                  >
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {unfitTasks.length > 0 && (
+            <p
+              className={cn('mt-1 border-t border-border/60 px-1 pt-1 text-caption2 text-muted-foreground', suggestions.length > 0 && !autoPanelOpen && !autoInSlot && 'hidden md:block')}
+              data-testid="auto-plan-unfit"
+              title={unfitTasks.map(u => u.title).join(', ')}
+            >
+              {lang === 'zh'
+                ? `${unfitTasks.length} 个任务今天排不下`
+                : `${unfitTasks.length} ${unfitTasks.length === 1 ? 'task' : 'tasks'} didn't fit today`}
+            </p>
+          )}
+        </section>,
+        autoSlot,
       )}
 
       {openMomentBlock && (() => {

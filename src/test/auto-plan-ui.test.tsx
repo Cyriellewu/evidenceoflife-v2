@@ -81,6 +81,29 @@ describe('Auto plan chrome', () => {
 });
 
 describe('Auto plan empty and layout states', () => {
+  it('on desktop, proposals render in the left-column slot, outside the timeline', () => {
+    const slot = document.createElement('div');
+    slot.id = 'auto-plan-slot';
+    document.body.appendChild(slot);
+    const realMatchMedia = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ ...realMatchMedia(q), matches: true })) as typeof window.matchMedia;
+    try {
+      setup({ todos: [todo({ id: 'a', title: 'Pay rent' }), todo({ id: 'b', title: 'Read paper' })] });
+      fireEvent.click(screen.getByTestId('auto-plan-button'));
+      const panel = screen.getByTestId('auto-plan-panel');
+      expect(slot.contains(panel)).toBe(true);
+      expect(panel).toHaveTextContent('Auto plan');
+      expect(screen.getAllByTestId('auto-plan-item')).toHaveLength(2);
+      expect(screen.getByTestId('auto-plan-accept-all')).toBeInTheDocument();
+      // The timeline chrome keeps only the toggle: no count pill.
+      expect(screen.queryByTestId('auto-plan-count')).toBeNull();
+      expect(screen.getByTestId('auto-plan-button')).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      window.matchMedia = realMatchMedia;
+      slot.remove();
+    }
+  });
+
   it('with nothing to propose, shows only the empty line (no count pill, no Accept all)', () => {
     vi.setSystemTime(new Date(`${TODAY}T23:58:00`));
     setup({ todos: [todo({ id: 'a', title: 'Late thing' })] });
