@@ -526,6 +526,13 @@ describe('TodayView recap journal page', () => {
     renderToday({}, [moment({ id: 'a', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 })]);
     expect(screen.getAllByTestId('recap-stamp')).toHaveLength(1);
   });
+
+  it('puts the day stamp with the day summary ("Your day"), not beside the first time-of-day heading', () => {
+    renderToday({}, [moment({ id: 'a', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 })]);
+    const stamp = screen.getByTestId('recap-stamp');
+    expect(screen.getByTestId('recap-distribution')).toContainElement(stamp);
+    expect(screen.getByTestId('recap-stream')).not.toContainElement(stamp);
+  });
 });
 
 describe('TodayView Cut out runs in the background', () => {

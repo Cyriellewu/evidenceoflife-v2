@@ -114,6 +114,16 @@ All templates are drawn client-side on canvas from data the page already has: th
 
 Cut-out rule (owner request, done: `looksLikeScene` in `src/lib/sticker/mask.ts`): if the cut-out covers almost the whole frame (85% or more) and runs off all four edges, or is only scattered fragments with no main piece (typical of landscapes), keep the original photo and say it looks like a scene. A close-up that leaves a margin (a plate, a cup) is still a subject. Measured with the real model (isnet-general-use) on 16 photos: landscapes and wide city views mostly come back as a speck under 2% of the frame, so a main piece under 2% also keeps the photo (`tooSmallForSubject`); real subjects measured 15%+.
 
+## Next journal batch (agreed direction, plan first)
+
+From a review of the live site with the owner's main chat. Each item gets a plan reviewed by the critic agents and the owner before any code.
+
+1. Moment cards as paper: small radius, off-white paper base, a very faint paper grain, one soft shadow. No big radius, gradients or double outlines.
+2. Washi tape with colours taken from the photo, torn ends, a light texture, at most two strips a day (the existing limit).
+3. Time-of-day headings in the handwriting faces (LXGW WenKai / Caveat) with a hand-drawn underline.
+4. A very faint dot-grid paper texture on the **Recap** page. The owner was explicit: Recap, not Notes. Notes gets no dot grid. Keep at least a third of the page empty.
+5. Life Replay as a slightly tilted sticky note: tape on top, handwritten body, its last line as a small date stamp.
+
 ## Sources and licences
 
 We borrow ideas, never text. Write our own prompts, code and copy.

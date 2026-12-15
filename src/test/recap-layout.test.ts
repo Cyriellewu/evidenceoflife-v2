@@ -142,9 +142,12 @@ describe('formatMinutes / rulerHours', () => {
     expect(formatMinutes(80)).toBe('1h 20m');
   });
   it('labels every third hour the section spans', () => {
-    expect(rulerHours(7, 8)).toEqual(['06']);
-    expect(rulerHours(7, 13)).toEqual(['06', '09', '12']);
-    expect(rulerHours(17, 17)).toEqual(['15']);
+    expect(rulerHours(7, 8)).toEqual(['07']);
+    expect(rulerHours(7, 13)).toEqual(['07', '09', '12']);
+    expect(rulerHours(9, 12)).toEqual(['09', '12']);
+    // Never earlier than the first entry: 17:40 starts at 17, not 15.
+    expect(rulerHours(17, 17)).toEqual(['17']);
+    expect(rulerHours(17, 21)).toEqual(['17', '18', '21']);
   });
 });
 
