@@ -3,7 +3,7 @@ import type { PostcardLayout, Rect } from '../layout';
 import { extractBands, findAccent } from '../bands';
 import { extractPalette, paperTint, type Rgb } from '../palette';
 import { hashSeed, makeRng } from '../prng';
-import { FONT_TYPEWRITER, drawContain, drawCover, readPixels, rgba } from '../shared';
+import { drawContain, drawCover, fitText, readPixels, rgba } from '../shared';
 import { tornEdgePoints, tornFibres, type Pt } from '../tornEdge';
 import type { PostcardDeps, PostcardInput, PostcardTemplate } from '../types';
 import { drawPostmark } from './postmark';
@@ -89,16 +89,6 @@ function drawPhotoWithTear(ctx: CanvasRenderingContext2D, l: PostcardLayout, inp
     ctx.lineWidth = f.width;
     ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x1 + (f.x2 - f.x1) * 0.6, f.y1 + (f.y2 - f.y1) * 0.5); ctx.stroke();
   }
-}
-
-function fitText(ctx: CanvasRenderingContext2D, text: string, size: number, maxWidth: number, weight = ''): number {
-  let s = size;
-  ctx.font = `${weight}${s}px ${FONT_TYPEWRITER}`;
-  while (s > size * 0.6 && ctx.measureText(text).width > maxWidth) {
-    s -= 1;
-    ctx.font = `${weight}${s}px ${FONT_TYPEWRITER}`;
-  }
-  return s;
 }
 
 function drawLabels(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput) {

@@ -2,6 +2,7 @@ import { resolveMomentPhotoUrl } from '@/lib/momentPhotos';
 import { POSTCARD_H, POSTCARD_W } from './layout';
 import { loadPostcardFonts } from './fonts';
 import { renderPostcard } from './render';
+import { getPostcardTemplate, type PostcardTemplateId } from './templates';
 import type { PostcardImage, PostcardInput } from './types';
 
 export interface LoadedPostcardImage extends PostcardImage {
@@ -33,7 +34,7 @@ export async function loadPostcardImage(src: string): Promise<LoadedPostcardImag
 }
 
 /** Draw a postcard into a (visible) canvas, after the fonts are in. */
-export async function drawPostcardToCanvas(canvas: HTMLCanvasElement, input: PostcardInput): Promise<void> {
+export async function drawPostcardToCanvas(canvas: HTMLCanvasElement, input: PostcardInput, templateId: PostcardTemplateId = 'paper-riso'): Promise<void> {
   await loadPostcardFonts();
   canvas.width = POSTCARD_W;
   canvas.height = POSTCARD_H;
@@ -46,7 +47,7 @@ export async function drawPostcardToCanvas(canvas: HTMLCanvasElement, input: Pos
       c.height = h;
       return c;
     },
-  });
+  }, getPostcardTemplate(templateId));
 }
 
 export const canvasToPngBlob = (canvas: HTMLCanvasElement) =>

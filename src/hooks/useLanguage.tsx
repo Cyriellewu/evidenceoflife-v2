@@ -300,6 +300,9 @@ const translations: Record<string, Record<Lang, string>> = {
   'postcard.failed': { zh: '这张明信片没画成，照片可能没加载出来。', en: 'Could not draw this postcard. The photo may not have loaded.' },
   'postcard.save': { zh: '保存', en: 'Save' },
   'postcard.share': { zh: '分享', en: 'Share' },
+  'postcard.templatePostcard': { zh: '明信片', en: 'Postcard' },
+  'postcard.templateBadge': { zh: '徽章', en: 'Badge' },
+  'postcard.template': { zh: '样式', en: 'Style' },
   'postcard.preview': { zh: '明信片预览', en: 'Postcard preview' },
   // Profile custom tags
   'profile.planTags': { zh: '计划标签', en: 'Plan Tags' },

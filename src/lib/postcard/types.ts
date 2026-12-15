@@ -41,10 +41,12 @@ export interface PostcardDeps {
  * A look for the bottom half and the seam. The shared composer owns the 3:4
  * card, the photo-on-top plus panel-below structure and the image/palette
  * helpers; a template draws everything that gives the card its character
- * (tear, label, illustration, postmark). An enamel-badge template can plug in
- * here later without touching the sheet, export or share code.
+ * (tear, label, illustration, postmark). The enamel badge plugs in here
+ * without touching the sheet, export or share code.
  */
 export interface PostcardTemplate {
   id: string;
+  /** Share of the card height the photo takes (default 0.55). */
+  photoFraction?: number;
   draw(ctx: CanvasRenderingContext2D, layout: PostcardLayout, input: PostcardInput, deps: PostcardDeps): void;
 }
