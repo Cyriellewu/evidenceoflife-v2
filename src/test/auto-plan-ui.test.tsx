@@ -80,6 +80,35 @@ describe('Auto plan chrome', () => {
   });
 });
 
+describe('Auto plan empty and layout states', () => {
+  it('with nothing to propose, shows only the empty line (no count pill, no Accept all)', () => {
+    vi.setSystemTime(new Date(`${TODAY}T23:58:00`));
+    setup({ todos: [todo({ id: 'a', title: 'Late thing' })] });
+    fireEvent.click(screen.getByTestId('auto-plan-button'));
+    expect(screen.getByTestId('auto-plan-panel')).toHaveTextContent('No free slot fits today');
+    expect(screen.queryByTestId('auto-plan-count')).toBeNull();
+    expect(screen.queryByTestId('auto-plan-accept-all')).toBeNull();
+    expect(screen.getByTestId('auto-plan-dismiss')).toBeInTheDocument();
+  });
+
+  it('gap pills never sit under the "left today" pill', () => {
+    setup({
+      todos: [
+        todo({ id: 'p1', title: 'Early', plan_started_at: `${TODAY}T06:30:00`, plan_ended_at: `${TODAY}T07:30:00` }),
+        todo({ id: 'p2', title: 'Later', plan_started_at: `${TODAY}T08:30:00`, plan_ended_at: `${TODAY}T09:00:00` }),
+        todo({ id: 'p3', title: 'Last', plan_started_at: `${TODAY}T16:00:00`, plan_ended_at: `${TODAY}T16:30:00` }),
+      ],
+    });
+    const remaining = screen.getByText('left today').closest('div[style*="top"]') as HTMLElement;
+    const remTop = parseFloat(remaining.style.top);
+    for (const pill of screen.queryAllByTestId('timeline-interval-pill')) {
+      const top = parseFloat((pill.parentElement as HTMLElement).style.top);
+      if (Number.isNaN(top)) continue;
+      expect(top + 36 <= remTop || top >= remTop + 30, `pill at ${top} vs left-today at ${remTop}`).toBe(true);
+    }
+  });
+});
+
 describe('Auto plan colours', () => {
   it.each([true, false])('every chrome / ghost token follows --primary or neutrals (dark=%s)', dark => {
     const theme = getTimelineTheme(dark);

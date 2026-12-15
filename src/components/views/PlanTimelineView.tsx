@@ -167,6 +167,13 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   // `null` = not previewing. laneOverrides lets the user flip a task focus↔background.
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [unfitTasks, setUnfitTasks] = useState<UnfitTask[]>([]);
+  // Phone: the proposal list starts as a one-line summary so ghost blocks stay visible.
+  const [autoPanelOpen, setAutoPanelOpen] = useState(() => {
+    try { return window.matchMedia('(min-width: 768px)').matches; } catch { return true; }
+  });
+  const firstGhostStartMin = suggestions && suggestions.length > 0
+    ? Math.min(...suggestions.map(x => x.startMin))
+    : null;
   const [laneOverrides, setLaneOverrides] = useState<Record<string, ScheduleLane>>({});
   // Learned habit history (Phase 2): real durations + preferred time-of-day per
   // work type. Degrades to empty (rule-based) when signed out / no history.
@@ -541,6 +548,18 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     const m = Math.max(axisStartMin, Math.min(minute, END_TOTAL_MIN));
     return (m - axisStartMin) * PX_PER_MIN;
   }, [axisStartMin]);
+
+  // Bring the first proposed block into view, below the proposals panel, so the
+  // user can see where things would land.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (firstGhostStartMin == null || !el) return;
+    const wide = typeof window !== 'undefined' && window.innerWidth >= 768;
+    const clearOfPanel = wide ? 200 : 130;
+    const y = minToY(firstGhostStartMin);
+    // Park the first proposal just under the panel (it can't be seen if it is already high up).
+    el.scrollTop = Math.max(0, y - clearOfPanel);
+  }, [firstGhostStartMin, minToY]);
 
   const yToMin = useCallback((y: number) => {
     return Math.round(axisStartMin + y / PX_PER_MIN);
@@ -3025,6 +3044,43 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     );
   };
 
+  // Vertical position of the "left today" pill (null when it is not shown). Shared by
+  // the pill itself and by the free-time gap pills, so the two never collide.
+  const remainingPillLayout = (() => {
+    if (!(isViewingToday && nowMin < END_TOTAL_MIN - 5 && planBlocks.length > 0)) return null;
+    const GAP_AFTER_BLOCK_PX = 22;
+    /** Clear the 1px now line + blur so the pill sits clearly in "future".
+        Bumped past the 14px comfort floor because 14px still reads as "stuck to the
+        block that just ended" when the block ends right on the now line. */
+    const CLEAR_BELOW_NOW_PX = 24;
+    const bedMin = BEDTIME_HOUR * 60 + BEDTIME_MINUTE;
+    const remainingMin = Math.max(0, bedMin - nowMin);
+    const remainingFullPill = remainingMin >= 45;
+    const belowNowY = minToY(nowPreciseMin) + CLEAR_BELOW_NOW_PX;
+    // Anchor to the live now-line, but never let the pill land on top of a
+    // block whose vertical span it would overlap (e.g. a planned block that
+    // straddles the now line). Tuck it just below any such block instead.
+    const PILL_HEIGHT_PX = 30;
+    /** Same rationale as CLEAR_BELOW_NOW_PX — the pill needs breathing room from
+        the block above, not just non-overlap. 10px reads as visually glued. */
+    const CLEAR_BELOW_BLOCK_PX = 22;
+    const ranges = blocksForColumns
+      .map(b => ({
+        top: minToY(Math.min(b.startMin, b.planStartMin ?? Infinity, b.actualStartMin ?? Infinity)),
+        bottom: minToY(Math.max(b.endMin, b.planEndMin ?? -Infinity, b.actualEndMin ?? -Infinity)),
+      }))
+      .sort((a, b) => a.bottom - b.bottom);
+    let anchorY = belowNowY;
+    for (const r of ranges) {
+      if (r.bottom > anchorY - CLEAR_BELOW_BLOCK_PX && r.top < anchorY + PILL_HEIGHT_PX) {
+        anchorY = r.bottom + CLEAR_BELOW_BLOCK_PX;
+      }
+    }
+    const maxTopBeforeBed = Math.max(0, minToY(END_TOTAL_MIN) - 48);
+    const topPx = Math.min(Math.max(GAP_AFTER_BLOCK_PX + minToY(WAKE_TOTAL_MIN), anchorY), maxTopBeforeBed);
+    return { topPx, heightPx: PILL_HEIGHT_PX, remainingFullPill };
+  })();
+
   return (
     <div
       className="select-none flex-1 flex flex-col min-h-0 relative isolate"
@@ -3550,6 +3606,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             return (
               <div
                 key={`ghost-${s.todoId}`}
+                data-testid="auto-plan-ghost"
                 className="absolute z-[9] overflow-hidden rounded-[12px] px-2.5 py-1.5 transition-shadow pointer-events-auto group/ghost"
                 style={{
                   top: top + 1,
@@ -3737,6 +3794,15 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               });
               if (coveredBySessionGap) return;
               const centerY = (minToY(gap.startMin) + minToY(gap.endMin)) / 2;
+              // The "left today" pill sits in the free stretch below now; a gap pill
+              // whose box would touch it is dropped instead of peeking out underneath.
+              if (remainingPillLayout) {
+                const GAP_PILL_HALF_PX = 18;
+                if (
+                  centerY + GAP_PILL_HALF_PX > remainingPillLayout.topPx
+                  && centerY - GAP_PILL_HALF_PX < remainingPillLayout.topPx + remainingPillLayout.heightPx
+                ) return;
+              }
               const diffMin = gap.endMin - gap.startMin;
               const useFullPill = diffMin >= FULL_PILL_MIN_MINUTES;
               const labelOffset = useFullPill ? 11 : 7;
@@ -3803,51 +3869,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
 
           {/* Today remaining — always tuck *below* the precise now line (not last block end alone, which can land on the line).
               Suppressed when the timeline is empty: the empty-state card already labels an unstarted day, and stacking a "13h left" pill on top of it just doubles the same signal in overlapping copy. */}
-          {isViewingToday && nowMin < END_TOTAL_MIN - 5 && planBlocks.length > 0 && (() => {
-            const GAP_AFTER_BLOCK_PX = 22;
-            /** Clear the 1px now line + blur so the pill sits clearly in "future".
-                Bumped past the 14px comfort floor because 14px still reads as "stuck to the
-                block that just ended" when the block ends right on the now line. */
-            const CLEAR_BELOW_NOW_PX = 24;
-            const bedMin = BEDTIME_HOUR * 60 + BEDTIME_MINUTE;
-            const remainingMin = Math.max(0, bedMin - nowMin);
-            const remainingFullPill = remainingMin >= 45;
-            const belowNowY = minToY(nowPreciseMin) + CLEAR_BELOW_NOW_PX;
-            // Anchor to the live now-line, but never let the pill land on top of a
-            // block whose vertical span it would overlap (e.g. a planned block that
-            // straddles the now line). Tuck it just below any such block instead.
-            const PILL_HEIGHT_PX = 30;
-            /** Same rationale as CLEAR_BELOW_NOW_PX — the pill needs breathing room from
-                the block above, not just non-overlap. 10px reads as visually glued. */
-            const CLEAR_BELOW_BLOCK_PX = 22;
-            const ranges = blocksForColumns
-              .map(b => ({
-                top: minToY(Math.min(b.startMin, b.planStartMin ?? Infinity, b.actualStartMin ?? Infinity)),
-                bottom: minToY(Math.max(b.endMin, b.planEndMin ?? -Infinity, b.actualEndMin ?? -Infinity)),
-              }))
-              .sort((a, b) => a.bottom - b.bottom);
-            let anchorY = belowNowY;
-            for (const r of ranges) {
-              if (r.bottom > anchorY - CLEAR_BELOW_BLOCK_PX && r.top < anchorY + PILL_HEIGHT_PX) {
-                anchorY = r.bottom + CLEAR_BELOW_BLOCK_PX;
-              }
-            }
-            const maxTopBeforeBed = Math.max(0, minToY(END_TOTAL_MIN) - 48);
-            const topPx = Math.min(Math.max(GAP_AFTER_BLOCK_PX + minToY(WAKE_TOTAL_MIN), anchorY), maxTopBeforeBed);
-            return (
+          {remainingPillLayout && (
               <div
                 className="absolute left-0 right-0 z-[48] pointer-events-none flex justify-center px-3"
-                style={{ top: topPx }}
+                style={{ top: remainingPillLayout.topPx }}
               >
                 <TimelineTodayRemainingPill
                   isDarkMode={isDarkMode}
                   time={remainingTimeStr}
                   label={lang === 'zh' ? '今日剩余' : 'left today'}
-                  variant={remainingFullPill ? 'default' : 'subtle'}
+                  variant={remainingPillLayout.remainingFullPill ? 'default' : 'subtle'}
                 />
               </div>
-            );
-          })()}
+          )}
 
         </div>
       </div>
@@ -3892,6 +3926,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   onMouseDown={e => e.stopPropagation()}
                   onClick={e => e.stopPropagation()}
                 >
+                  {suggestions.length > 0 && (
                   <span
                     className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[5px] text-caption font-medium leading-none"
                     style={{ background: suggestionToolbarLabelBg, color: suggestionToolbarLabelFg }}
@@ -3899,10 +3934,12 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     <CalendarDays size={11} />
                     <span data-testid="auto-plan-count">{lang === 'zh' ? `${suggestions.length} 条` : `${suggestions.length}`}</span>
                   </span>
+                  )}
                   <div
                     className="flex items-center gap-0.5 rounded-full border p-[2px]"
                     style={{ background: suggestionToolbarActionBg, borderColor: suggestionToolbarActionBorder }}
                   >
+                    {suggestions.length > 0 && (
                     <button
                       type="button"
                       onPointerDown={e => e.stopPropagation()}
@@ -3919,6 +3956,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       <Check size={12} />
                       <span>{lang === 'zh' ? '全部接受' : 'Accept all'}</span>
                     </button>
+                    )}
                     <button
                       type="button"
                       onPointerDown={e => e.stopPropagation()}
@@ -3961,7 +3999,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
 
       {isViewingToday && suggestions && (
         <div
-          className="pointer-events-auto absolute left-1.5 top-[46px] z-30 w-[min(calc(100%-0.75rem),22rem)] rounded-2xl border p-2 backdrop-blur-md shadow-[0_8px_20px_hsl(var(--foreground)/0.08)] sm:left-auto sm:right-12 sm:top-12"
+          className="pointer-events-auto absolute left-1.5 top-[46px] z-30 w-[min(calc(100%-0.75rem),22rem)] rounded-2xl border p-2 backdrop-blur-md shadow-[0_8px_20px_hsl(var(--foreground)/0.08)] sm:left-auto sm:right-12 sm:top-12 md:w-80"
           style={{ background: suggestionToolbarBg, borderColor: suggestionToolbarBorder }}
           data-testid="auto-plan-panel"
           onPointerDown={e => e.stopPropagation()}
@@ -3973,7 +4011,22 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               {lang === 'zh' ? '今天没有合适的空档' : 'No free slot fits today'}
             </p>
           ) : (
-            <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setAutoPanelOpen(o => !o)}
+              aria-expanded={autoPanelOpen}
+              data-testid="auto-plan-toggle"
+              className="flex w-full items-center justify-between gap-2 px-1 py-0.5 text-caption text-muted-foreground md:hidden"
+            >
+              <span>
+                {lang === 'zh' ? `${suggestions.length} 条建议` : `${suggestions.length} proposed`}
+                {unfitTasks.length > 0 ? (lang === 'zh' ? ` · ${unfitTasks.length} 条排不下` : ` · ${unfitTasks.length} didn't fit`) : ''}
+              </span>
+              <span>{autoPanelOpen ? (lang === 'zh' ? '收起' : 'Hide') : (lang === 'zh' ? '展开' : 'Show')}</span>
+            </button>
+          )}
+          {suggestions.length > 0 && (
+            <ul className={cn('max-h-[30vh] space-y-0.5 overflow-y-auto md:max-h-[40vh]', !autoPanelOpen && 'hidden md:block')}>
               {suggestions.map(s => (
                 <li key={s.todoId} className="flex items-center gap-1.5 rounded-lg px-1 py-1" data-testid="auto-plan-item">
                   <div className="min-w-0 flex-1">
@@ -4008,7 +4061,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           )}
           {unfitTasks.length > 0 && (
             <p
-              className="mt-1 border-t border-border/60 px-1 pt-1 text-caption2 text-muted-foreground"
+              className={cn('mt-1 border-t border-border/60 px-1 pt-1 text-caption2 text-muted-foreground', suggestions.length > 0 && !autoPanelOpen && 'hidden md:block')}
               data-testid="auto-plan-unfit"
               title={unfitTasks.map(u => u.title).join(', ')}
             >
