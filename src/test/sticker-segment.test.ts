@@ -19,6 +19,7 @@ import {
   resolveSegmentConfig,
   SegmentError,
   segmentImage,
+  canRunLocalModel,
 } from '@/lib/sticker/segment';
 
 beforeEach(() => {
@@ -92,5 +93,31 @@ describe('sticker segmentation loader', () => {
     track({ status: 'done', file: 'b.json' });
     track({ status: 'done', file: 'a.onnx' });
     expect(seen).toEqual([50, 25, 75, 100]);
+  });
+});
+
+describe('phone guard (the in-browser model crashed iPhone Safari)', () => {
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const IPAD_DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+
+  it('only desktop-class devices may load the local model', () => {
+    expect(canRunLocalModel({ userAgent: IPHONE, maxTouchPoints: 5 })).toBe(false);
+    expect(canRunLocalModel({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36', maxTouchPoints: 5 })).toBe(false);
+    expect(canRunLocalModel({ userAgent: IPAD_DESKTOP_UA, maxTouchPoints: 5 })).toBe(false);
+    expect(canRunLocalModel({ userAgent: DESKTOP, maxTouchPoints: 0, deviceMemory: 4 })).toBe(false);
+    expect(canRunLocalModel({ userAgent: DESKTOP, maxTouchPoints: 0, deviceMemory: 8 })).toBe(true);
+    expect(canRunLocalModel({ userAgent: IPAD_DESKTOP_UA, maxTouchPoints: 0 })).toBe(true);
+  });
+
+  it('on an iPhone the model library is never imported', async () => {
+    const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE);
+    try {
+      await expect(realSegment({ imageUrl: 'blob:x' })).rejects.toBeInstanceOf(SegmentError);
+      expect(libLoaded).not.toHaveBeenCalled();
+      expect(pipelineMock).not.toHaveBeenCalled();
+    } finally {
+      ua.mockRestore();
+    }
   });
 });

@@ -95,11 +95,30 @@ export function createDownloadTracker(onPercent: (pct: number) => void) {
   };
 }
 
+/**
+ * The in-browser model needs hundreds of MB of memory; phones and tablets
+ * (iOS Safari above all) kill the page instead ("this webpage repeatedly had a
+ * problem"). Only desktop-class devices may load it.
+ */
+export function canRunLocalModel(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> & { deviceMemory?: number } | undefined =
+  typeof navigator !== 'undefined' ? navigator : undefined): boolean {
+  if (!nav) return false;
+  const ua = nav.userAgent || '';
+  if (/iPhone|iPad|iPod|Android|Mobile/i.test(ua)) return false;
+  // iPadOS reports a Mac user agent; it is the Mac with a touch screen.
+  if (/Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1) return false;
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 4) return false;
+  return true;
+}
+
 let cached: { key: string; promise: Promise<(url: string) => Promise<{ data: ArrayLike<number>; width: number; height: number; channels: number }>> } | null = null;
 
 export const realSegment: SegmentFn = async ({ imageUrl, config, onProgress }) => {
   const cfg = { ...resolveSegmentConfig(), ...config };
   const key = JSON.stringify(cfg);
+  if (!canRunLocalModel()) {
+    throw new SegmentError('Cut-out is not available on this device yet.');
+  }
   try {
     if (!cached || cached.key !== key) {
       onProgress?.({ phase: 'loading-library', percent: null });
@@ -138,6 +157,12 @@ export const realSegment: SegmentFn = async ({ imageUrl, config, onProgress }) =
     );
   }
 };
+
+/** Whether the UI should offer cut-out at all on this device. */
+export function cutOutAvailable(): boolean {
+  if (import.meta.env.DEV && typeof window !== 'undefined' && window.__EOL_STICKER_SEGMENT__) return true;
+  return canRunLocalModel();
+}
 
 /** Entry point used by the UI. In dev/test builds a window hook can stand in for the model. */
 export const segmentImage: SegmentFn = (req) => {
