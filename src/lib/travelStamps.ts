@@ -163,3 +163,14 @@ export function stampTiltFor(name: string): number {
 export function latestStamps(stamps: TravelStamps, n: number): CityStamp[] {
   return [...stamps.cities].reverse().slice(0, n);
 }
+
+/** Empty slots so a stamp page is never full: at least a third of it is left for the next trip. */
+export function emptySlotsFor(filled: number, cols: number): number {
+  if (filled === 0) return cols;
+  const total = Math.ceil((filled + Math.ceil(filled / 2)) / cols) * cols;
+  return total - filled;
+}
+
+/** Accessible name of a stamp: the place and when you first went. */
+export const stampLabel = (name: string, month?: string, year?: string, lang = 'en') =>
+  month && year ? `${name}, ${lang === 'zh' ? `${year}年${month}` : `${month} ${year}`}` : name;
