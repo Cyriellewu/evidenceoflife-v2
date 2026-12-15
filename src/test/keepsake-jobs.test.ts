@@ -23,6 +23,8 @@ const lander = (): KeepsakeLander & { land: ReturnType<typeof vi.fn>; failed: Re
   failed: vi.fn(),
 });
 const flush = () => new Promise((r) => setTimeout(r, 20));
+// Wait for this test's cut-out to start, so finish/fail never resolve a previous test's promise on a slow runner.
+const started = () => vi.waitFor(() => expect(segmentImage).toHaveBeenCalledTimes(1));
 let finish: (v: unknown) => void;
 let fail: (e: Error) => void;
 
@@ -34,7 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => resetKeepsakeJobs());
 
-const found = () => finish({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+const found = () => finish({ width: 4, height: 4, alpha: Uint8ClampedArray.from({ length: 16 }, (_, i) => ([5, 6, 9, 10].includes(i) ? 255 : 0)) /* a centred subject */ });
 
 describe('keepsake jobs', () => {
   it('asking again for the same photo joins the running job (no duplicate cut-out)', async () => {
@@ -52,8 +54,9 @@ describe('keepsake jobs', () => {
     const job = await startKeepsakeJob({ file: photo(), userId: 'u1', sourceUrl: 'data:a' });
     attachKeepsakeJob(job, { momentId: 'm1', dateStr: '2026-06-10' });
     attachKeepsakeJob(job, { momentId: 'm2', dateStr: '2026-06-10' }); // a second attach is ignored
-    await flush();
+    await started();
     found();
+    await vi.waitFor(() => expect(l.land).toHaveBeenCalledTimes(1));
     await flush();
     expect(l.land).toHaveBeenCalledTimes(1);
     expect(l.land.mock.calls[0][0]).toMatchObject({ momentId: 'm1' });
@@ -66,19 +69,18 @@ describe('keepsake jobs', () => {
     registerKeepsakeLander(l);
     const job = await startKeepsakeJob({ file: photo(), userId: 'u1', sourceUrl: 'data:a' });
     attachKeepsakeJob(job, { momentId: 'm1', dateStr: '2026-06-10' });
-    await flush();
+    await started();
     fail(new Error('server down'));
-    await flush();
+    await vi.waitFor(() => expect(l.failed).toHaveBeenCalledTimes(1));
     expect(l.land).not.toHaveBeenCalled();
-    expect(l.failed).toHaveBeenCalledTimes(1);
   });
 
   it('a result that arrives while no Recap is on screen lands when one comes back', async () => {
     const job = await startKeepsakeJob({ file: photo(), userId: 'u1', sourceUrl: 'data:a' });
     attachKeepsakeJob(job, { momentId: 'm1', dateStr: '2026-06-10' });
-    await flush();
+    await started();
     found();
-    await flush();
+    await vi.waitFor(() => expect(job.kept).not.toBeNull());
     const l = lander();
     registerKeepsakeLander(l);
     expect(l.land).toHaveBeenCalledTimes(1);

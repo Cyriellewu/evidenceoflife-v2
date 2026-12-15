@@ -37,7 +37,7 @@ describe('StickerLab', () => {
 
   it('shows the preview and Download button after a cut-out', async () => {
     URL.revokeObjectURL = vi.fn();
-    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: Uint8ClampedArray.from({ length: 16 }, (_, i) => ([5, 6, 9, 10].includes(i) ? 255 : 0)) /* a centred subject */ });
     render(<MemoryRouter><StickerLab /></MemoryRouter>);
     pick();
     await waitFor(() => expect(screen.getByRole('button', { name: /Download PNG/ })).toBeInTheDocument());
@@ -50,6 +50,14 @@ describe('StickerLab', () => {
     render(<MemoryRouter><StickerLab /></MemoryRouter>);
     pick();
     expect(await screen.findByRole('alert')).toHaveTextContent(/No clear object/);
+  });
+
+  it('says a whole-frame scene stays a photo, not that nothing was found', async () => {
+    URL.revokeObjectURL = vi.fn();
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+    render(<MemoryRouter><StickerLab /></MemoryRouter>);
+    pick();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/looks like a whole scene/);
   });
 
   it('a pasted image that is already cut out skips the model and can drop the border', async () => {

@@ -147,12 +147,16 @@ export function formatMinutes(min: number): string {
   return `${min}m`;
 }
 
-/** Ruler labels for one section: every 3rd hour that its entries span (at least one). */
+/**
+ * Ruler labels for one section: the hour of its first entry, then every 3rd
+ * hour after it that its entries reach. Never an hour earlier than the first
+ * entry (a 17:40 entry under a "15" read as wrong).
+ */
 export function rulerHours(startHour: number, endHour: number): string[] {
-  const first = Math.floor(startHour / 3) * 3;
-  const last = Math.max(first, Math.floor(endHour / 3) * 3);
-  const out: string[] = [];
-  for (let h = first; h <= last; h += 3) out.push(String(h).padStart(2, '0'));
+  const pad = (h: number) => String(h).padStart(2, '0');
+  const out = [pad(startHour)];
+  // Skip a 3-hour mark that sits within an hour of the first label, so labels never crowd.
+  for (let h = (Math.floor(startHour / 3) + 1) * 3; h <= endHour; h += 3) if (h - startHour >= 2) out.push(pad(h));
   return out;
 }
 

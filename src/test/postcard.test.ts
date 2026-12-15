@@ -3,7 +3,7 @@ import { computeLayout, coverCrop, POSTCARD_H, POSTCARD_W } from '@/lib/postcard
 import { tornEdgePoints, tornFibres } from '@/lib/postcard/tornEdge';
 import { hashSeed } from '@/lib/postcard/prng';
 import { extractPalette, rgbToHsl, luma } from '@/lib/postcard/palette';
-import { extractBands, findAccent } from '@/lib/postcard/bands';
+import { findAccent, pickSwatches, labDistance, MIN_SWATCH_DISTANCE } from '@/lib/postcard/swatches';
 import { footerLine } from '@/lib/postcard/labels';
 import { renderPostcard } from '@/lib/postcard/render';
 import { postcardTextFor } from '@/lib/postcard/input';
@@ -89,66 +89,6 @@ describe('palette', () => {
   });
 });
 
-/** Sky-like stripes: three rows of one colour, then two of another, then one more. */
-function striped(w = 24, h = 36) {
-  const rows = [[200, 205, 210], [200, 205, 210], [198, 204, 212], [90, 110, 120], [92, 108, 118], [60, 50, 40]];
-  const data = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) data.set([...rows[Math.floor((y / h) * 6)], 255], (y * w + x) * 4);
-  return { data, width: w, height: h };
-}
-
-describe('band extraction', () => {
-  const palette = [{ r: 62, g: 52, b: 44 }, { r: 95, g: 112, b: 122 }, { r: 190, g: 196, b: 200 }];
-
-  it('is deterministic, covers the full height, and merges equal neighbours into 2 to 6 bands', () => {
-    const img = striped();
-    const a = extractBands(img, palette);
-    expect(extractBands(img, palette)).toEqual(a);
-    expect(a.length).toBeGreaterThanOrEqual(2);
-    expect(a.length).toBeLessThanOrEqual(6);
-    expect(a.length).toBeLessThan(6); // six rows, equal neighbours merged
-    expect(a[0].from).toBe(0);
-    expect(a[a.length - 1].to).toBe(1);
-    for (let i = 1; i < a.length; i++) {
-      expect(a[i].from).toBeCloseTo(a[i - 1].to);
-      expect(a[i].colour).not.toBe(a[i - 1].colour);
-    }
-    expect(a.map((b) => b.colour)).toEqual([2, 1, 0]);
-  });
-
-  it('still gives two bands for a flat photo', () => {
-    const flat = { data: new Uint8ClampedArray(8 * 8 * 4).map((_, i) => (i % 4 === 3 ? 255 : 120)), width: 8, height: 8 };
-    const bands = extractBands(flat, palette);
-    expect(bands.length).toBe(2);
-    expect(bands[0].colour).not.toBe(bands[1].colour);
-  });
-});
-
-describe('accent dot', () => {
-  it('finds one saturated patch at its relative position, softened', () => {
-    const w = 40, h = 30;
-    const data = new Uint8ClampedArray(w * h * 4);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const patch = x >= 26 && x < 31 && y >= 6 && y < 11;
-        data.set(patch ? [235, 70, 20, 255] : [150, 150, 148, 255], (y * w + x) * 4);
-      }
-    const a = findAccent({ data, width: w, height: h });
-    expect(a).not.toBeNull();
-    expect(a!.x).toBeGreaterThan(0.6);
-    expect(a!.x).toBeLessThan(0.8);
-    expect(a!.y).toBeLessThan(0.45);
-    expect(rgbToHsl(a!.colour).s).toBeLessThan(0.63);
-  });
-
-  it('is absent for a flat or evenly coloured image', () => {
-    const flat = { data: new Uint8ClampedArray(30 * 30 * 4).map((_, i) => (i % 4 === 3 ? 255 : 140)), width: 30, height: 30 };
-    expect(findAccent(flat)).toBeNull();
-    expect(findAccent(synthetic())).toBeNull(); // saturated everywhere: nothing stands out
-  });
-});
-
 describe('label language', () => {
   it('zh UI has no Latin template words and en UI has no CJK', () => {
     const zh = footerLine('zh', '4月8日', '某某咖啡');
@@ -223,12 +163,19 @@ describe('renderPostcard', () => {
     expect(texts).toEqual(['日期 · 4月8日']);
   });
 
-  it('a keepsake has no illustration below (only the sticker above); a plain photo does', () => {
+  it('a plain photo draws three paint chips, a keepsake none, and neither draws bands', () => {
+    const chipRects = (c: ReturnType<typeof recordingCtx>) => c.calls.filter(([n, a]) => n === 'fillRect' && (a[2] as number) > 150 && (a[2] as number) < 300 && (a[3] as number) > 200 && (a[3] as number) < 320);
     const clips = (c: ReturnType<typeof recordingCtx>) => c.calls.filter(([n]) => n === 'clip').length;
-    const keep = renderWith({ isCutout: true });
     const plain = renderWith();
+    const keep = renderWith({ isCutout: true });
+    expect(chipRects(plain.main)).toHaveLength(6); // paper border + colour, three times
+    const rotates = (c: ReturnType<typeof recordingCtx>) => c.calls.filter(([n]) => n === 'rotate').length;
+    expect(rotates(plain.main)).toBe(rotates(keep.main) + 3); // one seeded tilt per chip (the postmark has its own)
+    expect(chipRects(keep.main)).toHaveLength(0);
     expect(keep.main.calls.some(([n]) => n === 'drawImage')).toBe(true);
-    expect(clips(plain.main)).toBeGreaterThanOrEqual(clips(keep.main) + 3);
+    expect(clips(plain.main)).toBe(clips(keep.main)); // only the tear clips: no band shapes
+    const texts = plain.main.calls.filter(([n]) => n === 'fillText').map(([, a]) => String(a[0]));
+    expect(texts).toEqual(['Cup of coffee', 'Place · Joe Coffee   Date · Apr 8']); // no text on the chips
   });
 
   it('the postmark carries the year only: no place and no date text', () => {
@@ -252,3 +199,83 @@ describe('renderPostcard', () => {
     expect(strip(renderWith({ id: 'other' }).main)).not.toBe(strip(renderWith().main));
   });
 });
+
+describe('accent chip', () => {
+  /** A muted grey-green field with one small saturated orange patch. */
+  function field(withPatch: boolean, w = 64, h = 48) {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const patch = withPatch && x >= 44 && x < 52 && y >= 10 && y < 18;
+        const base = y < h / 2 ? [128, 142, 134] : [92, 108, 100];
+        data.set(patch ? [235, 100, 30, 255] : [...base, 255], (y * w + x) * 4);
+      }
+    return { data, width: w, height: h };
+  }
+
+  it('puts an orange accent last, more saturated than the two muted chips', () => {
+    const a = pickSwatches(field(true));
+    expect(a).toHaveLength(3);
+    const hue = rgbToHsl(a[2]).h * 360;
+    expect(hue).toBeGreaterThan(10);
+    expect(hue).toBeLessThan(40);
+    expect(rgbToHsl(a[2]).s).toBeGreaterThan(rgbToHsl(a[0]).s);
+    expect(rgbToHsl(a[2]).s).toBeGreaterThan(rgbToHsl(a[1]).s);
+    expect(luma(a[0])).toBeLessThanOrEqual(luma(a[1])); // the muted pair stays dark to light
+    expect(pickSwatches(field(true))).toEqual(a);
+  });
+
+  it('is softened: less saturated than the raw patch', () => {
+    expect(rgbToHsl(findAccent(field(true))!).s).toBeLessThan(rgbToHsl({ r: 235, g: 100, b: 30 }).s * 0.9);
+  });
+
+  it('is absent without a stand-out patch: three muted chips, no accent', () => {
+    expect(findAccent(field(false))).toBeNull();
+    const a = pickSwatches(field(false));
+    expect(a).toHaveLength(3);
+    for (const c of a) expect(rgbToHsl(c).s).toBeLessThanOrEqual(0.46);
+  });
+});
+
+describe('paint chip swatches', () => {
+  const grey = (v: number) => ({ data: new Uint8ClampedArray(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 255 : v)), width: 16, height: 16 });
+
+  it('picks exactly three distinct palette colours, dark to light, deterministically', () => {
+    const img = synthetic();
+    const a = pickSwatches(img);
+    expect(a).toHaveLength(3);
+    expect(pickSwatches(img)).toEqual(a);
+    const palette = extractPalette(img, 4);
+    for (const c of a) expect(palette).toContainEqual(c);
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(labDistance(a[i], a[j])).toBeGreaterThanOrEqual(MIN_SWATCH_DISTANCE);
+    expect(luma(a[0])).toBeLessThanOrEqual(luma(a[1]));
+    expect(luma(a[1])).toBeLessThanOrEqual(luma(a[2]));
+  });
+
+  it('keeps the most different three when the palette has four', () => {
+    const four = striped4();
+    const a = pickSwatches(four);
+    const pal = extractPalette(four, 4);
+    expect(pal.length).toBe(4);
+    const score = (t: typeof a) => Math.min(labDistance(t[0], t[1]), labDistance(t[0], t[2]), labDistance(t[1], t[2]));
+    const triples = [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]].map((ix) => ix.map((i) => pal[i]) as typeof a);
+    expect(score(a)).toBeCloseTo(Math.max(...triples.map(score)), 6);
+  });
+
+  it('still gives three different chips for a flat or near-mono photo by stepping lightness', () => {
+    for (const v of [120, 20, 235]) {
+      const a = pickSwatches(grey(v));
+      expect(a).toHaveLength(3);
+      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(labDistance(a[i], a[j])).toBeGreaterThanOrEqual(MIN_SWATCH_DISTANCE);
+    }
+  });
+});
+
+/** Four clearly different colour blocks. */
+function striped4(w = 32, h = 32) {
+  const cols = [[40, 50, 120], [200, 60, 50], [60, 160, 80], [230, 210, 90]];
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) data.set([...cols[Math.floor((x / w) * 4)], 255], (y * w + x) * 4);
+  return { data, width: w, height: h };
+}

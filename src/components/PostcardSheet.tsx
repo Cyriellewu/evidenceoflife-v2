@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useLanguage } from '@/hooks/useLanguage';
 import { canvasToPngBlob, drawPostcardToCanvas, loadPostcardImage } from '@/lib/postcard/browser';
 import type { PostcardLang } from '@/lib/postcard/labels';
+import type { PostcardTemplateId } from '@/lib/postcard/templates';
 
 export interface PostcardRequest {
   /** The moment id (seeds the torn edge). */
@@ -28,6 +30,7 @@ export interface PostcardRequest {
 export default function PostcardSheet({ request, onClose }: { request: PostcardRequest | null; onClose: () => void }) {
   const { t } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [template, setTemplate] = useState<PostcardTemplateId>('paper-riso');
   const [state, setState] = useState<'drawing' | 'ready' | 'failed'>('drawing');
   const canShare = useMemo(() => {
     try {
@@ -36,6 +39,14 @@ export default function PostcardSheet({ request, onClose }: { request: PostcardR
       return false;
     }
   }, []);
+
+  // The badge needs the keepsake's cut-out; a plain photo only ever gets the postcard.
+  const canBadge = !!request?.isCutout;
+  const activeTemplate: PostcardTemplateId = canBadge ? template : 'paper-riso';
+
+  useEffect(() => {
+    setTemplate('paper-riso');
+  }, [request]);
 
   useEffect(() => {
     if (!request) return;
@@ -56,7 +67,7 @@ export default function PostcardSheet({ request, onClose }: { request: PostcardR
           year: request.year,
           photo: img,
           isCutout: request.isCutout,
-        });
+        }, activeTemplate);
         if (!cancelled) setState('ready');
       } catch {
         if (!cancelled) setState('failed');
@@ -66,9 +77,9 @@ export default function PostcardSheet({ request, onClose }: { request: PostcardR
       cancelled = true;
       release?.();
     };
-  }, [request]);
+  }, [request, activeTemplate]);
 
-  const fileName = `postcard-${(request?.id ?? 'moment').slice(0, 8)}.png`;
+  const fileName = `${activeTemplate === 'enamel-badge' ? 'badge' : 'postcard'}-${(request?.id ?? 'moment').slice(0, 8)}.png`;
   const save = async () => {
     if (!canvasRef.current) return;
     const blob = await canvasToPngBlob(canvasRef.current);
@@ -95,14 +106,28 @@ export default function PostcardSheet({ request, onClose }: { request: PostcardR
     <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
       <DialogContent data-testid="postcard-sheet" className="max-h-[94dvh] max-w-md gap-3 overflow-y-auto p-4">
         <DialogHeader>
-          <DialogTitle className="font-handwriting text-title3 font-normal">{t('postcard.title')}</DialogTitle>
-          <DialogDescription className="text-footnote">{t('postcard.hint')}</DialogDescription>
+          <DialogTitle className="font-handwriting text-title3 font-normal">{t(activeTemplate === 'enamel-badge' ? 'postcard.badgeTitle' : 'postcard.title')}</DialogTitle>
+          <DialogDescription className="text-footnote">{t(activeTemplate === 'enamel-badge' ? 'postcard.badgeHint' : 'postcard.hint')}</DialogDescription>
         </DialogHeader>
+        {canBadge && (
+          <div className="flex justify-center">
+            <SlidingSegmented<PostcardTemplateId>
+              ariaLabel={t('postcard.template')}
+              value={activeTemplate}
+              buttonClassName="px-3.5 py-2 text-subhead"
+              options={[
+                { value: 'paper-riso', label: t('postcard.templatePostcard'), testId: 'postcard-template-postcard', onSelect: () => setTemplate('paper-riso') },
+                { value: 'enamel-badge', label: t('postcard.templateBadge'), testId: 'postcard-template-badge', onSelect: () => setTemplate('enamel-badge') },
+              ]}
+            />
+          </div>
+        )}
         <div className="relative mx-auto aspect-[3/4] w-[min(100%,calc(56dvh*0.75))] overflow-hidden rounded-[3px] bg-muted/40 shadow-[0_1px_2px_hsl(var(--foreground)/0.18)]">
           <canvas
             ref={canvasRef}
             data-testid="postcard-canvas"
             data-state={state}
+            data-template={activeTemplate}
             role="img"
             aria-label={t('postcard.preview')}
             className="block h-full w-full"

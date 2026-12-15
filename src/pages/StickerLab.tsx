@@ -95,6 +95,11 @@ export default function StickerLab() {
         setError('No clear object found in this photo. Try a closer shot with the object in the middle.');
         return;
       }
+      if (analyzed.status === 'scene') {
+        setStage('error');
+        setError('This looks like a whole scene, so it stays a photo. Try a closer shot of one object.');
+        return;
+      }
       const { cutout: found } = analyzed;
       const { components, choices } = found;
       setCutout(found);

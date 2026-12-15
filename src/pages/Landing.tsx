@@ -7,7 +7,6 @@ import {
   PlayCircle,
   Route,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { trackEvent } from '@/lib/analytics';
@@ -188,7 +187,6 @@ export default function Landing() {
 
           <Reveal className="relative mx-auto flex max-w-3xl flex-col items-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-[rgb(var(--lp-terracotta)/0.22)] bg-[rgb(var(--lp-warm-white)/0.92)] px-3.5 py-1.5 text-sm font-medium text-[rgb(var(--lp-terracotta-accent))] shadow-[0_4px_14px_-6px_rgb(var(--lp-terracotta)/0.4)]">
-              <Sparkles size={14} />
               {t('landing.eyebrow')}
             </div>
 

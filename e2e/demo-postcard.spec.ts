@@ -49,6 +49,36 @@ test('a plain photo moment makes a postcard too', async ({ page }) => {
   await exportCanvas(page, 'postcard-export-plain.png');
 });
 
+test('a keepsake can switch to the enamel badge and still save', async ({ page }) => {
+  await openRecap(page);
+  const open = page.locator('[data-kind="sticker"]').getByTestId('postcard-open');
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const canvas = page.getByTestId('postcard-canvas');
+  await expect(canvas).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
+  await page.getByTestId('postcard-template-badge').click();
+  await expect(canvas).toHaveAttribute('data-template', 'enamel-badge');
+  await expect(canvas).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
+  await expect(canvas).toBeVisible();
+  const save = page.getByTestId('postcard-save');
+  await expect(save).toBeEnabled();
+  const download = page.waitForEvent('download');
+  await save.click();
+  expect((await download).suggestedFilename()).toMatch(/^badge-.*\.png$/);
+  await exportCanvas(page, 'badge-export-keepsake.png');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/badge-sheet-390-${await page.evaluate(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))}.png` });
+});
+
+test('a plain photo has no badge option', async ({ page }) => {
+  await openRecap(page);
+  const open = page.locator('[data-kind="photo"], [data-testid="recap-collage"]:not([data-kind="sticker"])').getByTestId('postcard-open').first();
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  await expect(page.getByTestId('postcard-canvas')).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
+  await expect(page.getByTestId('postcard-template-badge')).toHaveCount(0);
+  await expect(page.getByTestId('postcard-canvas')).toHaveAttribute('data-template', 'paper-riso');
+});
+
 test.describe('dark', () => {
   test.use({ colorScheme: 'dark' });
   test('the sheet in dark mode', async ({ page }) => {
@@ -58,5 +88,9 @@ test.describe('dark', () => {
     await open.click();
     await expect(page.getByTestId('postcard-canvas')).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/postcard-sheet-390-dark.png` });
+    await page.getByTestId('postcard-template-badge').click();
+    await expect(page.getByTestId('postcard-canvas')).toHaveAttribute('data-template', 'enamel-badge');
+    await expect(page.getByTestId('postcard-canvas')).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/badge-sheet-390-dark.png` });
   });
 });

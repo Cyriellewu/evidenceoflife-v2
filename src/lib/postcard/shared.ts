@@ -42,3 +42,14 @@ export function photoPalette(deps: PostcardDeps, img: PostcardImage): Rgb[] {
 }
 
 export const rgba = (c: Rgb, a = 1) => `rgba(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)},${a})`;
+
+/** Shrink a line (down to 60%) until it fits `maxWidth`; returns the size used. */
+export function fitText(ctx: CanvasRenderingContext2D, text: string, size: number, maxWidth: number, weight = ''): number {
+  let s = size;
+  ctx.font = `${weight}${s}px ${FONT_TYPEWRITER}`;
+  while (s > size * 0.6 && ctx.measureText(text).width > maxWidth) {
+    s -= 1;
+    ctx.font = `${weight}${s}px ${FONT_TYPEWRITER}`;
+  }
+  return s;
+}

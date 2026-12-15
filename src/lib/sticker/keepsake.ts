@@ -7,6 +7,8 @@ import { buildSticker, stickerMargin, DEFAULT_STICKER_OPTIONS, type PixelBuffer 
 import {
   alphaIfAlreadyCutOut,
   labelComponents,
+  looksLikeScene,
+  tooSmallForSubject,
   maskFromAlpha,
   significantComponents,
   type Components,
@@ -29,7 +31,9 @@ export interface Cutout {
 
 export type AnalyzeResult =
   | { status: 'ok'; cutout: Cutout; loaded: LoadedPhoto }
-  | { status: 'no-object'; loaded: LoadedPhoto };
+  | { status: 'no-object'; loaded: LoadedPhoto }
+  /** A landscape or whole-frame scene: kept as a photo, not a sticker. */
+  | { status: 'scene'; loaded: LoadedPhoto };
 
 function rgbaFromAlpha(alpha: Uint8ClampedArray): Uint8ClampedArray {
   const out = new Uint8ClampedArray(alpha.length * 4);
@@ -64,6 +68,11 @@ export async function analyzePhoto(
   const components = labelComponents(maskFromAlpha(rgbaFromAlpha(result.alpha), result.width, result.height));
   const choices = significantComponents(components);
   if (choices.length === 0) return { status: 'no-object', loaded };
+  // Only a speck came out (most landscapes): nothing to make a sticker of.
+  if (!own && tooSmallForSubject(components, result.width, result.height)) return { status: 'no-object', loaded };
+  // A landscape or a whole-frame scene: keep the photo, no sticker. A photo
+  // that is already cut out keeps its own edges.
+  if (!own && looksLikeScene(components, result.width, result.height)) return { status: 'scene', loaded };
   return { status: 'ok', cutout: { photo: pixels, alpha: result.alpha, components, choices }, loaded };
 }
 
@@ -96,6 +105,8 @@ export interface MakeKeepsakeOptions {
   onError?: (err: unknown) => void;
   /** Abort the work (e.g. the user cancelled). makeKeepsake then returns null. */
   signal?: AbortSignal;
+  /** Told when the photo is a scene (a landscape) and stays a photo (the caller still gets null). */
+  onScene?: () => void;
 }
 
 /**
@@ -111,7 +122,9 @@ export async function makeKeepsake(file: Blob, opts: MakeKeepsakeOptions = {}): 
       onProgress: opts.onProgress,
       onLoaded: (p) => { loaded = p; },
     });
-    if (opts.signal?.aborted || analyzed.status !== 'ok') return null;
+    if (opts.signal?.aborted) return null;
+    if (analyzed.status === 'scene') opts.onScene?.();
+    if (analyzed.status !== 'ok') return null;
     const { cutout } = analyzed;
     // The main object only: a receipt next to a cup is two keepsakes, not one.
     const selected = new Set([largestOf(cutout.components, cutout.choices)]);

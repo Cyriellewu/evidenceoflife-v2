@@ -42,7 +42,7 @@ import {
 } from '@/components/ui/dialog';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
-import { getDailyArtwork } from '@/lib/dailyArtwork';
+import { getDailyArtwork, headerImageAlt } from '@/lib/dailyArtwork';
 import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
@@ -1255,7 +1255,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           >
             <StorageImage
               src={headerImageSrc}
-              alt={homepageImageUrl ? 'Home image' : `${dailyArtwork.title} by ${dailyArtwork.artist}`}
+              alt={headerImageAlt(headerImageSrc, dailyArtwork, { monet: monetPainting, still: dailyPainting }, !!homepageImageUrl)}
               draggable={false}
               referrerPolicy="no-referrer"
               style={{
@@ -1663,6 +1663,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
               const maxDensity = Math.max(...landscapeBuckets.map(b => b.density), 0.1);
               const realItemCount = timelineItems.filter(i => !i.isPlanOutline).length;
+              const dayChart = bucketDayDistribution(distributionItems, {
+                wakeMin: WAKE_HOUR * 60 + WAKE_MINUTE,
+                bedMin: BEDTIME_HOUR * 60 + BEDTIME_MINUTE,
+              });
+              // No recorded minutes -> no chart, so no orphaned heading either.
+              const dayChartShown = dayChart.buckets.some(bk => bk.totalMin > 0);
 
               return (
             <>
@@ -1727,16 +1733,17 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                  })()}
                </div>
               {(() => {
-                const dayChart = bucketDayDistribution(distributionItems, {
-                  wakeMin: WAKE_HOUR * 60 + WAKE_MINUTE,
-                  bedMin: BEDTIME_HOUR * 60 + BEDTIME_MINUTE,
-                });
-                // No recorded minutes -> no chart, so no orphaned heading either.
-                if (!dayChart.buckets.some(bk => bk.totalMin > 0)) return null;
+                if (!dayChartShown) return null;
                 return (
                   <div data-testid="recap-distribution" className="relative mb-3 border-b border-transparent px-1 pb-3">
                     <DoodleDivider edge="bottom" className="text-border/30" seed={4} />
-                    <p className="text-subhead font-semibold text-foreground/75">{lang === 'zh' ? '今天怎么过的' : 'Your day'}</p>
+                    {/* The day stamp sums the whole day, so it sits with the day's summary, not under Morning. */}
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-subhead font-semibold text-foreground/75">{lang === 'zh' ? '今天怎么过的' : 'Your day'}</p>
+                      {realItemCount > 0 && (
+                        <RecapStamp count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
+                      )}
+                    </div>
                     <DayDistributionChart distribution={dayChart} />
                   </div>
                 );
@@ -1924,7 +1931,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               <div className="flex-1 pl-2 pr-1">
                                 <button
                                   onClick={() => { setInlineInsertTime(midpointStr); setInlineInsertText(''); setInlineInsertPhotos([]); }}
-                                  className="w-full py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 transition-opacity duration-200"
+                                  data-testid="recap-fill-in"
+                                  className="w-full py-2 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
                                 >
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
                                   {/* A gap with nothing logged — an invitation to fill it in, not a
@@ -1972,7 +1980,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               </span>
                             </span>
                             <DoodleDivider className="flex-1 text-border/50" seed={5} />
-                            {gi === 0 && realItemCount > 0 && (
+                            {gi === 0 && realItemCount > 0 && !dayChartShown && (
                               <RecapStamp count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
                             )}
                           </div>

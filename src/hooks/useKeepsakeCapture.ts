@@ -79,7 +79,7 @@ export function useKeepsakeCapture({ userId, onReady }: {
     } else if (job.failure instanceof RemoteCutoutError && job.failure.code !== 'bad-response') {
       setNote('server-down');
     } else {
-      setNote(job.failure ? 'failed' : 'no-object');
+      setNote(job.failure ? 'failed' : job.scene ? 'scene' : 'no-object');
     }
     releaseKeepsakeJob(job);
   }, [detach]);

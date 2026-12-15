@@ -102,11 +102,12 @@ export function dataUrlToBlob(dataUrl: string): Blob | null {
   }
 }
 
-export type KeepsakeNote = 'no-object' | 'failed' | 'server-down' | 'phone';
+export type KeepsakeNote = 'no-object' | 'scene' | 'failed' | 'server-down' | 'phone';
 
 /** i18n key for the note shown when the photo stays a normal photo. */
 export const KEEPSAKE_NOTE_KEYS: Record<KeepsakeNote, string> = {
   'no-object': 'recap.keepNoObject',
+  scene: 'recap.keepScene',
   failed: 'recap.keepFailed',
   'server-down': 'recap.keepServerDown',
   phone: 'recap.keepPhoneNA',

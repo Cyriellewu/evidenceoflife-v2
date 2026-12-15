@@ -27,8 +27,8 @@ export interface PostcardLayout {
  * `calm`: no illustration below (a keepsake already shows its sticker above), so
  * the title sits lower and centred in the open paper.
  */
-export function computeLayout(width = POSTCARD_W, height = POSTCARD_H, opts: { calm?: boolean } = {}): PostcardLayout {
-  const tearY = Math.round(height * PHOTO_FRACTION);
+export function computeLayout(width = POSTCARD_W, height = POSTCARD_H, opts: { calm?: boolean; photoFraction?: number } = {}): PostcardLayout {
+  const tearY = Math.round(height * (opts.photoFraction ?? PHOTO_FRACTION));
   const lower = height - tearY;
   const margin = Math.round(width * 0.08);
   const r = Math.round(width * 0.1);
