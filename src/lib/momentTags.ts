@@ -2,6 +2,7 @@
 // evidence labels. Keeps meaningful category tags (e.g. "thought", "study").
 const HIDDEN_MOMENT_TAGS = new Set([
   'focus-session',
+  'step-session',
   'capture-note',
   'daily-reflection',
   '__recap_daily__',

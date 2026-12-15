@@ -1997,8 +1997,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       <span className="text-caption text-muted-foreground/60">{todo.progress}%</span>
                                     </div>
                                   )}
-                                  {/* Meta row */}
-                                  <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
+                                  {/* Meta row: duration and "Add note" share one line. */}
+                                  <div data-testid="recap-meta-row" className="flex items-center gap-x-2 gap-y-1 mt-1 flex-wrap">
                                     {!isPlanOutline && hasTime && durationMin > 0 && (
                                       <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
                                         <DoodleEmoji emoji="⏱" className="mr-1" />{todoDurLabel}
@@ -2016,7 +2016,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                         onClick={() => toggleStreamExpand(todo.id)}
                                       >
                                         <Plus size={13} />
-                                        {t('recap.addNote')}
+                                        {/* Half-width cards keep just the "+" so the row stays one line. */}
+                                        <span className={cn(!meta?.wide && 'sr-only')}>{t('recap.addNote')}</span>
                                       </button>
                                     )}
                                   </div>
@@ -2355,8 +2356,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       </div>
                                     </div>
 
-                                    {/* Meta row */}
-                                    <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
+                                    {/* Meta row: duration, place, tags and "Add note" share one wrapping line. */}
+                                    <div data-testid="recap-meta-row" className="flex items-center gap-x-2 gap-y-1 mt-1 flex-wrap">
                                       {hasTimer && durationMin > 0 && (
                                         <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
                                           <DoodleEmoji emoji="⏱" className="mr-1" />{momentDurLabel}
@@ -2391,20 +2392,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           onClose={() => setPlaceSearchMomentId(null)}
                                         />
                                       )}
-                                      {!detail && !(inlineEdit?.id === moment.id && inlineEdit.field === 'note') && (
-                                        <button
-                                          type="button"
-                                          data-testid="recap-notes-toggle"
-                                          data-inline-return={`${moment.id}:note`}
-                                          className={RECAP_ADD_NOTE_CLASS}
-                                          onClick={() => setInlineEdit({ id: moment.id, field: 'note' })}
-                                        >
-                                          <Plus size={13} />
-                                          {t('recap.addNote')}
-                                        </button>
-                                      )}
-                                    </div>
-
                                     {/* Evidence tag chips */}
                                     {(() => {
                                       // Moments saved before a keyword was known ("pho") still get
@@ -2415,20 +2402,35 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                         : detectAutoTags(`${subtitle} ${moment.location?.name ?? ''}`);
                                       if (displayTags.length === 0) return null;
                                       return (
-                                        <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                                        <>
                                           {displayTags.slice(0, 2).map(tag => {
                                             return (
                                               <span
                                                 key={tag}
+                                                data-testid="recap-tag-chip"
                                                 className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.04] px-2 py-0.5 text-caption font-medium text-muted-foreground/70"
                                               >
                                                 <DoodleTagLabel tag={tag} className="text-caption2" />
                                               </span>
                                             );
                                           })}
-                                        </div>
+                                        </>
                                       );
                                     })()}
+                                      {!detail && !(inlineEdit?.id === moment.id && inlineEdit.field === 'note') && (
+                                        <button
+                                          type="button"
+                                          data-testid="recap-notes-toggle"
+                                          data-inline-return={`${moment.id}:note`}
+                                          className={RECAP_ADD_NOTE_CLASS}
+                                          onClick={() => setInlineEdit({ id: moment.id, field: 'note' })}
+                                        >
+                                          <Plus size={13} />
+                                          {/* Half-width cards keep just the "+" so the row stays one line. */}
+                                          <span className={cn(!meta?.wide && 'sr-only')}>{t('recap.addNote')}</span>
+                                        </button>
+                                      )}
+                                    </div>
 
                                     {/* Expandable notes/detail */}
                                     {inlineEdit?.id === moment.id && inlineEdit.field === 'note' ? (
