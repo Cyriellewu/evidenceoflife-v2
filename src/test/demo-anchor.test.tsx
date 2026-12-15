@@ -40,7 +40,6 @@ vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1' }, isDemo
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 
 import { DayRouteSheet } from '@/components/views/DayRouteSheet';
-import { DayRouteSheet } from '@/components/views/DayRouteSheet';
 
 describe('public demo anchors "today" to its data day', () => {
   it('Day route sheet opens on the demo day, not the real date', () => {
