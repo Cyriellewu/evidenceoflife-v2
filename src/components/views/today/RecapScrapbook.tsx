@@ -36,6 +36,9 @@ interface CollageProps {
   postmark?: KeepsakePostmarkInfo;
   /** Photo only: a few handwritten words under the first print, like a polaroid. */
   caption?: string;
+  /** A single photo or keepsake only: a small "Postcard" action under it (opens the postcard maker). */
+  onPostcard?: () => void;
+  postcardLabel?: string;
 }
 
 /** A round postmark: one hand-drawn ring around the place and the date. Decorative (the info is in the image alt). */
@@ -76,9 +79,19 @@ function PolaroidCaption({ text }: { text: string }) {
  * past its card: 1 = a single 4:5 print, 2 = side by side (second one dropped a
  * little), 3+ = one large with two small and a "+N" circle for the rest.
  */
-export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'photo', postmark, caption }: CollageProps) {
+export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'photo', postmark, caption, onPostcard, postcardLabel }: CollageProps) {
   const variant = collageVariant(photos.length);
   if (variant === 'none') return null;
+  const postcardButton = onPostcard && photos.length === 1 && (
+    <button
+      type="button"
+      data-testid="postcard-open"
+      onClick={onPostcard}
+      className="mx-auto mt-1 flex min-h-8 items-center px-2 font-handwriting text-footnote text-muted-foreground/80 underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground"
+    >
+      {postcardLabel}
+    </button>
+  );
   if (kind === 'sticker') {
     return (
       <div data-testid="recap-collage" data-variant="single" data-kind="sticker" className={cn('w-full', className)}>
@@ -94,6 +107,7 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
           </div>
           {postmark && <KeepsakePostmark {...postmark} />}
         </div>
+        {postcardButton}
       </div>
     );
   }
@@ -110,7 +124,7 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
   );
   return (
     <div data-testid="recap-collage" data-variant={variant} className={cn('w-full', className)}>
-      {variant === 'single' && <div className="mx-auto w-full max-w-[220px]">{tile(0, 'aspect-[4/5] w-full')}</div>}
+      {variant === 'single' && <div className="mx-auto w-full max-w-[220px]">{tile(0, 'aspect-[4/5] w-full')}{postcardButton}</div>}
       {variant === 'pair' && (
         <div className="mx-auto flex max-w-[300px] items-start gap-2">
           {tile(0, 'aspect-[4/5] w-[48%]')}
