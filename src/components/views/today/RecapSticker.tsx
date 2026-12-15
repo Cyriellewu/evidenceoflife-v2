@@ -34,6 +34,18 @@ interface Scene {
 /** A body paint pulled a little towards the entry's activity colour. */
 const lean = (base: string, accent: string) => `color-mix(in srgb, ${base} 74%, ${accent})`;
 
+/** Five rounded petals around (12, 10), each an ellipse path, for the daisy sticker. */
+const DAISY_PETALS = [0, 72, 144, 216, 288].map((deg) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  const r = 4.6;
+  const [cx, cy] = [12 + r * Math.cos(a), 10 + r * Math.sin(a)];
+  const [rx, ry] = [3.3, 2.3];
+  const [dx, dy] = [rx * Math.cos(a), rx * Math.sin(a)];
+  const f = (n: number) => n.toFixed(2);
+  return `M${f(cx - dx)} ${f(cy - dy)}A${rx} ${ry} ${deg - 90} 1 0 ${f(cx + dx)} ${f(cy + dy)}A${rx} ${ry} ${deg - 90} 1 0 ${f(cx - dx)} ${f(cy - dy)}Z`;
+});
+const DAISY_STEM = 'M12 14.4C12.4 17 11.6 19.2 12.2 21.4M12.1 18.6C13.6 17.4 15.2 17.6 16 18.4';
+
 const stroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 function scene(kind: RecapStickerKind, c: string): Scene {
@@ -234,21 +246,22 @@ function scene(kind: RecapStickerKind, c: string): Scene {
             <path d={ticket} fill={lean(MUSTARD, c)} />
             <path d="M15.6 6.6H20C20.8 6.6 21.2 7 21.2 7.8V10.6C19.6 10.6 19.6 13.6 21.2 13.6V16.4C21.2 17.2 20.8 17.6 20 17.6H15.6Z" fill={TOMATO} />
             <path d="M15.6 7.4V16.8" {...stroke} stroke={CREAM} strokeWidth={1} strokeDasharray="1.2 1.4" />
-            <path d="M8.8 9.2C9.1 10.6 9.4 10.9 10.8 11.2C9.4 11.5 9.1 11.8 8.8 13.2C8.5 11.8 8.2 11.5 6.8 11.2C8.2 10.9 8.5 10.6 8.8 9.2Z" fill={CREAM} />
+            <circle cx={8.8} cy={11.2} r={1.6} fill={CREAM} />
             <path d="M12.2 13.4H13.4" {...stroke} stroke={CREAM} strokeWidth={1} />
           </>
         ),
       };
     }
     default: {
-      const star = 'M12 3.4C12.9 7 13.6 8.6 14.4 9.4C15.4 10.2 17.2 10.6 20.8 11C17.4 11.8 15.6 12.4 14.6 13.4C13.8 14.4 13.2 16.4 12.2 20.6C11.2 16.6 10.6 14.4 9.6 13.4C8.8 12.4 6.8 11.8 3.2 11.2C6.8 10.6 8.8 10 9.6 9.2C10.6 8.2 11.2 6.6 12 3.4Z';
+      // A hand-drawn daisy: the catch-all sticker. (Not a four-point sparkle,
+      // which reads as an "AI" icon.)
       return {
-        sil: [star],
+        sil: [...DAISY_PETALS, DAISY_STEM],
         art: (
           <>
-            <path d={star} fill={lean(MUSTARD, c)} />
-            <path d="M12 7.4C12.2 9 12.6 10 13.6 10.8" {...stroke} stroke={CREAM} strokeWidth={1} />
-            <circle cx={18.2} cy={5.6} r={1.1} fill={TOMATO} />
+            <path d={DAISY_STEM} {...stroke} stroke={OLIVE} strokeWidth={1.6} />
+            {DAISY_PETALS.map(d => <path key={d} d={d} fill={CREAM} stroke={INK} strokeWidth={0.7} />)}
+            <circle cx={12} cy={10} r={2.6} fill={lean(MUSTARD, c)} stroke={INK} strokeWidth={0.7} />
           </>
         ),
       };

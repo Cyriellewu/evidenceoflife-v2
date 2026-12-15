@@ -15,6 +15,15 @@ describe('pickRecapSticker', () => {
     expect(pickRecapSticker({ title: 'Call home' })).toBe('social');
   });
 
+  it('a Deep or Admin entry wears a work sticker, never the shopping bag', () => {
+    expect(pickRecapSticker({ title: 'Payments to reconcile' })).toBe('errand');
+    expect(pickRecapSticker({ title: 'Payments to reconcile', workType: 'deep' })).toBe('work');
+    expect(pickRecapSticker({ title: 'Payments to reconcile', workType: 'admin' })).toBe('work');
+    expect(pickRecapSticker({ title: 'Buy groceries', workType: 'deep' })).toBe('work');
+    expect(pickRecapSticker({ title: 'Read chapter 3', tags: ['study'], workType: 'deep' })).toBe('study');
+    expect(pickRecapSticker({ title: 'Grocery pickup', workType: 'errand' })).toBe('errand');
+  });
+
   it('matches Chinese keywords', () => {
     expect(pickRecapSticker({ title: '吃午饭' })).toBe('meal');
     expect(pickRecapSticker({ title: '去跑步' })).toBe('move');

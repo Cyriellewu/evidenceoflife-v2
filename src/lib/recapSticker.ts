@@ -1,4 +1,5 @@
 import { autoClassifyTag } from '@/lib/autoTag';
+import type { WorkType } from '@/lib/workType';
 
 /**
  * Which little hand-journal sticker an entry wears on the Recap page.
@@ -71,14 +72,22 @@ export interface RecapStickerInput {
   title?: string;
   tags?: string[];
   emoji?: string;
+  /** The entry's Deep / Admin / ... type (the label shown on the timeline). */
+  workType?: WorkType;
 }
 
 /**
- * Order: title keywords, then the entry's own tag, then the auto-classified
+ * Order: a Deep / Admin work type, then title keywords, then the entry's own tag, then the auto-classified
  * category, then a typed emoji, then the generic star. Never returns undefined,
  * so every entry has exactly one sticker.
  */
-export function pickRecapSticker({ title, tags, emoji }: RecapStickerInput): RecapStickerKind {
+export function pickRecapSticker({ title, tags, emoji, workType }: RecapStickerInput): RecapStickerKind {
+  // Deep and Admin are work, whatever words the title has ("Payments to
+  // reconcile" is not shopping). Study keeps its own sticker.
+  if (workType === 'deep' || workType === 'admin') {
+    const isStudy = tags?.some(t => t.toLowerCase() === 'study') || (title ? autoClassifyTag(title) === 'study' : false);
+    return isStudy ? 'study' : 'work';
+  }
   const text = (title ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (text) {
     for (const [kind, words] of KEYWORDS) {

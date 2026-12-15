@@ -1682,16 +1682,18 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 const title = item.type === 'todo' ? item.data.title : item.type === 'imported' ? item.data.title : (parseSubtitleDetail(item.data.text).subtitle || '');
                 const tags = item.type === 'todo' ? item.data.tags : item.type === 'imported' ? undefined : withoutKeepsakeTag(item.data.tags);
                 const tag = tags?.[0]?.toLowerCase() || autoClassifyTag(title) || '';
-                const workTypeFallback = item.type === 'todo'
-                  ? WORK_TYPE_META[getWorkType({ entity: 'todo', id: item.data.id, title, tags })]?.color
+                const workType = item.type === 'todo'
+                  ? getWorkType({ entity: 'todo', id: item.data.id, title, tags })
                   : item.type === 'moment'
-                    ? WORK_TYPE_META[getWorkType({ entity: 'moment', id: item.data.id, text: title, tags })]?.color
+                    ? getWorkType({ entity: 'moment', id: item.data.id, text: title, tags })
                     : undefined;
+                const workTypeFallback = workType ? WORK_TYPE_META[workType]?.color : undefined;
                 const fallback = workTypeFallback || (item.type === 'todo' ? 'hsl(var(--primary))' : item.type === 'imported' ? 'hsl(var(--accent))' : '#D5AE4C');
                 const dotColor = getActivityAccentColor({ title, tags, isDarkMode }) || fallback;
                 const sticker = pickRecapSticker({
                   title,
                   tags,
+                  workType,
                   emoji: item.type === 'moment' ? item.data.emoji || undefined : item.type === 'imported' ? '📅' : undefined,
                 });
                 return { ...item, tag, dotColor, sticker, title };
