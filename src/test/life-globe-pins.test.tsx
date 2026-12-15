@@ -90,11 +90,14 @@ describe('globe pin size', () => {
 });
 
 describe('globe pin colour', () => {
-  it('uses the --globe-pin token (not the accent) with a thin outline', async () => {
+  it('follows the chosen accent (--primary), not the orange --globe-pin, with a thin outline', async () => {
     document.documentElement.style.setProperty('--globe-pin', '40 90% 58%');
+    document.documentElement.style.setProperty('--primary', '210 60% 50%');
     document.documentElement.style.setProperty('--background', '0 0% 0%');
     const { globePinColors } = await import('@/components/views/LifeGlobe');
-    expect(globePinColors()).toEqual({ fill: 'hsl(40, 90%, 58%)', outline: 'hsl(0, 0%, 0%)' });
+    expect(globePinColors()).toEqual({ fill: 'hsl(210, 60%, 50%)', outline: 'hsl(0, 0%, 0%)' });
+    document.documentElement.style.removeProperty('--primary');
+    document.documentElement.style.removeProperty('--globe-pin');
     const { doodlePinSvg } = await import('@/lib/doodlePin');
     const svg = doodlePinSvg({ color: 'hsl(40, 90%, 58%)', outline: 'hsl(0, 0%, 0%)' });
     expect(svg).toContain('data-pin-outline');

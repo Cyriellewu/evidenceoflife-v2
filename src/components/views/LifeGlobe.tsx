@@ -63,6 +63,9 @@ const PLANE_SOURCE = 'life-journey-plane';
 const PLANE_LAYER = 'life-journey-plane-icon';
 const PLANE_IMAGE = 'life-journey-plane';
 
+/** The visited-city pin follows the chosen accent (no orange of its own). */
+const GLOBE_PIN_TOKEN = '--primary';
+
 /** `--token` ("18 45% 55%") as a comma-separated hsl() colour MapLibre can parse. */
 function token(name: string, fallback: string): string {
   try {
@@ -73,9 +76,9 @@ function token(name: string, fallback: string): string {
   return fallback;
 }
 
-/** Pin fill / outline come from the --globe-pin and --background tokens. */
+/** Pin fill / outline come from the accent (--primary) and --background tokens. */
 export function globePinColors(): { fill: string; outline: string } {
-  return { fill: token('--globe-pin', 'hsl(40, 90%, 58%)'), outline: token('--background', 'hsl(0, 0%, 0%)') };
+  return { fill: token(GLOBE_PIN_TOKEN, 'hsl(40, 90%, 58%)'), outline: token('--background', 'hsl(0, 0%, 0%)') };
 }
 
 /**
@@ -231,11 +234,11 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         if (m.getSource(BOUNDARY_SOURCE)) return;
         m.addSource(BOUNDARY_SOURCE, { type: 'geojson', data: buildBoundaries() });
         m.addSource(CLUSTER_SOURCE, { type: 'geojson', data: buildClusters() });
-        m.addLayer({ id: BOUNDARY_LAYER, type: 'fill', source: BOUNDARY_SOURCE, paint: { 'fill-color': token('--globe-pin', LIFE_MAP_COLOR), 'fill-opacity': ['get', 'o'] } });
+        m.addLayer({ id: BOUNDARY_LAYER, type: 'fill', source: BOUNDARY_SOURCE, paint: { 'fill-color': token(GLOBE_PIN_TOKEN, LIFE_MAP_COLOR), 'fill-opacity': ['get', 'o'] } });
         void addPins();
       };
 
-      // Marks are hand-drawn doodle pins (symbol layer) in the --globe-pin gold.
+      // Marks are hand-drawn doodle pins (symbol layer) in the accent.
       const addPins = async () => {
         let img: HTMLImageElement;
         try { const c = globePinColors(); img = await doodlePinImage({ color: c.fill, outline: c.outline, width: 32 }); } catch { return; }
@@ -271,7 +274,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         const next = readAccentTriplet();
         if (next === lastAccent) return;
         lastAccent = next;
-        if (m.getLayer(BOUNDARY_LAYER)) m.setPaintProperty(BOUNDARY_LAYER, 'fill-color', token('--globe-pin', LIFE_MAP_COLOR));
+        if (m.getLayer(BOUNDARY_LAYER)) m.setPaintProperty(BOUNDARY_LAYER, 'fill-color', token(GLOBE_PIN_TOKEN, LIFE_MAP_COLOR));
         if (m.getSource(CLUSTER_SOURCE)) void addPins();
         applyAtmosphere();
       };
@@ -443,7 +446,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
           m.addLayer({
             id: ARC_LAYER, type: 'line', source: ARC_SOURCE,
             layout: { 'line-cap': 'round', 'line-join': 'round' },
-            paint: { 'line-color': token('--globe-pin', LIFE_MAP_COLOR), 'line-width': 2.4, 'line-dasharray': [2, 1.6], 'line-opacity': ['case', ['==', ['get', 'live'], 1], 0.95, 0.55] },
+            paint: { 'line-color': token(GLOBE_PIN_TOKEN, LIFE_MAP_COLOR), 'line-width': 2.4, 'line-dasharray': [2, 1.6], 'line-opacity': ['case', ['==', ['get', 'live'], 1], 0.95, 0.55] },
           });
         }
         if (planeReady && !m.getLayer(PLANE_LAYER)) {
