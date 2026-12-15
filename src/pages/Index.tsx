@@ -4,6 +4,7 @@ import { isRouteRecordingEnabled, startRouteRecorder } from '@/lib/routeRecorder
 import { useState, useCallback, useEffect, useMemo, useRef, Component, type ErrorInfo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { addMealToDay, type MealSlot } from '@/lib/foodWheel';
 import { useDues } from '@/hooks/useDues';
 import { DueNotifications } from '@/components/DueNotifications';
 import { usePlaces } from '@/hooks/usePlaces';
@@ -607,6 +608,27 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setActiveTab(tab);
   }, [landingDemoMode]);
 
+  // "What to eat" is about today: opening it brings the day back to the real date (like the Today tab).
+  const openFood = useCallback(() => {
+    if (!landingDemoMode) {
+      const now = new Date();
+      setSelectedDate(prev => (isSameDay(prev, now) ? prev : now));
+      setAutoFollowToday(true);
+    }
+    setActiveSheet('food');
+  }, [landingDemoMode]);
+
+  // The food wheel's "Eat this today": the meal goes in through the same addTodo
+  // every task uses (so demo mode, Today, Recap and Calendar all see it).
+  const eatThisToday = useCallback(
+    (title: string, slot: MealSlot) => addMealToDay({ addTodo, updateTodo }, title, selectedDate, slot),
+    [addTodo, updateTodo, selectedDate],
+  );
+  const viewToday = useCallback(() => {
+    setActiveSheet(null);
+    goToTab('today');
+  }, [goToTab]);
+
   // Jump from a map visit back to the day it happened (Today recap).
   const handleOpenDate = useCallback((dateStr: string) => {
     const parsed = parseISO(dateStr);
@@ -628,7 +650,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             onTabChange={(tab) => {
               if (tab === 'notes') { setActiveSheet('notes'); return; }
               if (tab === 'dues') { setActiveSheet('dues'); return; }
-              if (tab === 'food') { setActiveSheet('food'); return; }
+              if (tab === 'food') { openFood(); return; }
               if (tab === 'habits') { setActiveSheet('habits'); return; }
               setActiveSheet(null);
               goToTab(tab);
@@ -646,7 +668,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               onTabChange={(tab) => {
                 if (tab === 'notes') { setActiveSheet('notes'); return; }
                 if (tab === 'dues') { setActiveSheet('dues'); return; }
-                if (tab === 'food') { setActiveSheet('food'); return; }
+                if (tab === 'food') { openFood(); return; }
                 if (tab === 'habits') { setActiveSheet('habits'); return; }
                 setActiveSheet(null);
                 goToTab(tab);
@@ -782,7 +804,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           )}
           {activeSheet === 'food' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh]">
-              <FoodWheelView />
+              <FoodWheelView onEatToday={eatThisToday} onViewToday={viewToday} />
             </div>
           )}
           {(activeSheet === 'dues' || activeSheet === 'habits') && (

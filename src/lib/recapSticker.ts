@@ -27,6 +27,8 @@ const CATEGORY_STICKER: Record<string, RecapStickerKind> = {
   finance: 'errand',
   travel: 'commute',
   shopping: 'errand',
+  // The tag the food wheel puts on the meal it adds to Today.
+  meal: 'meal',
 };
 
 /**
@@ -37,7 +39,7 @@ const CATEGORY_STICKER: Record<string, RecapStickerKind> = {
 const KEYWORDS: Array<[RecapStickerKind, string[]]> = [
   ['rest', ['sleep', 'slept', 'nap', 'bedtime', 'rest', 'relax', 'wind down', '睡', '午休', '休息', '小憩']],
   ['coffee', ['coffee', 'tea', 'cafe', 'latte', 'espresso', '咖啡', '奶茶', '下午茶']],
-  ['meal', ['breakfast', 'brunch', 'lunch', 'dinner', 'supper', 'meal', 'snack', 'cook', 'bake', 'eat', 'ramen', 'pizza', '早饭', '早餐', '午饭', '午餐', '晚饭', '晚餐', '吃', '做饭']],
+  ['meal', ['breakfast', 'brunch', 'lunch', 'dinner', 'supper', 'meal', 'snack', 'cook', 'bake', 'eat', 'ramen', 'pizza', 'udon', 'pho|', 'pao fan', 'noodle', 'pasta', 'spaghetti', 'bolognese', 'congee', 'dumpling', 'celery', 'eggplant', 'soup', '早饭', '早餐', '午饭', '午餐', '晚饭', '晚餐', '吃', '做饭', '乌冬', '越南粉', '米粉', '意面', '意式肉酱', '泡饭', '炒肉', '肉末', '饺子', '馄饨', '拉面', '粥']],
   ['move', ['run', 'jog', 'gym', 'workout', 'exercise', 'yoga', 'swim', 'hike', 'walk', 'stretch', 'cycle', 'bike', 'pilates', '跑步', '健身', '运动', '散步', '游泳', '瑜伽']],
   ['commute', ['commute', 'bus', 'train', 'subway', 'metro', 'drive', 'flight', 'airport', 'taxi', 'uber', 'ride', '通勤', '地铁', '公交', '开车', '航班', '机场']],
   ['errand', ['grocery', 'groceries', 'errand', 'shop', 'pharmacy', 'laundry', 'post office', 'pick up', 'pickup', 'buy', '买', '超市', '快递', '洗衣']],
@@ -64,7 +66,10 @@ const EMOJI_STICKER: Array<[RecapStickerKind, string]> = [
 
 function matches(text: string, word: string): boolean {
   if (!/^[a-z0-9]/.test(word)) return text.includes(word);
-  const re = new RegExp(`(?<![a-z0-9])${word.replace(/\s+/g, '\\s+')}`);
+  // A trailing "|" asks for a whole word ("pho" must not fire on "photo").
+  const whole = word.endsWith('|');
+  const body = whole ? word.slice(0, -1) : word;
+  const re = new RegExp(`(?<![a-z0-9])${body.replace(/\s+/g, '\\s+')}${whole ? '(?![a-z0-9])' : ''}`);
   return re.test(text);
 }
 

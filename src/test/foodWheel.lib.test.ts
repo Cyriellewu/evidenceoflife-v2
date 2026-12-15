@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  FOOD_WHEEL_KEY, MAX_DISHES, SEED_DISHES, addDish, labelPlacement, loadDishes, pickIndex, removeDish, saveDishes, targetRotation,
+  FOOD_WHEEL_KEY, MAX_DISHES, SEED_DISHES, addDish, addMealToDay, labelPlacement, loadDishes, nextMealSlot, pickIndex, removeDish, renameDish, saveDishes, slotClock, targetRotation,
 } from '@/lib/foodWheel';
 
 beforeEach(() => localStorage.clear());
@@ -85,5 +85,73 @@ describe('foodWheel label placement', () => {
   it('flips exactly the wedges of the six-dish wheel on the left (Pao fan, Pho... by index 3-5)', () => {
     const flips = [0, 1, 2, 3, 4, 5].map((i) => labelPlacement((i + 0.5) * 60, 86).flip);
     expect(flips).toEqual([false, false, false, true, true, true]);
+  });
+});
+
+
+describe('renameDish', () => {
+  it('renames the shown name, drops the stale short label, and rejects blanks and clashes', () => {
+    const dishes = loadDishes();
+    const renamed = renameDish(dishes, 'pho', 'Beef pho');
+    expect(renamed.find((d) => d.id === 'pho')).toMatchObject({ name: 'Beef pho', zh: '越南粉' });
+    expect(renamed.find((d) => d.id === 'pho')?.short).toBeUndefined();
+    expect(renameDish(dishes, 'pho', '   ')).toEqual(dishes);
+    expect(renameDish(dishes, 'pho', 'udon')).toEqual(dishes);
+  });
+
+  it('renames the Chinese name when that is the one on screen', () => {
+    const renamed = renameDish(loadDishes(), 'udon', '炒乌冬', 'zh');
+    expect(renamed.find((d) => d.id === 'udon')).toMatchObject({ name: 'Udon', zh: '炒乌冬' });
+  });
+});
+
+describe('nextMealSlot', () => {
+  const at = (h: number, m = 0) => new Date(2026, 5, 10, h, m);
+  const clock = (d: Date) => { const s = nextMealSlot(d); return `${s.kind} ${slotClock(s.startMin)}-${slotClock(s.endMin)}`; };
+
+  it('picks lunch at 12:00 before noon and dinner at 18:30 in the afternoon', () => {
+    expect(clock(at(8, 5))).toBe('lunch 12:00-12:45');
+    expect(clock(at(11, 59))).toBe('lunch 12:00-12:45');
+    expect(clock(at(14, 0))).toBe('dinner 18:30-19:15');
+    expect(clock(at(17, 40))).toBe('dinner 18:30-19:15');
+  });
+
+  it('while it is still lunchtime or already dinner, starts at the next quarter hour', () => {
+    expect(clock(at(12, 10))).toBe('lunch 12:15-13:00');
+    expect(clock(at(13, 50))).toBe('lunch 14:00-14:45');
+    expect(clock(at(19, 7))).toBe('dinner 19:15-20:00');
+    expect(clock(at(23, 50))).toBe('dinner 22:30-23:15');
+  });
+});
+
+describe('addMealToDay', () => {
+  const day = new Date(2026, 5, 10, 9, 0);
+
+  it('creates one planned todo titled with the dish, then tags it meal', async () => {
+    const addTodo = vi.fn().mockResolvedValue({ id: 't1' });
+    const updateTodo = vi.fn().mockResolvedValue(true);
+    const ok = await addMealToDay({ addTodo, updateTodo }, 'Udon', day, nextMealSlot(day));
+    expect(ok).toBe(true);
+    expect(addTodo).toHaveBeenCalledTimes(1);
+    const [title, segment, due, options] = addTodo.mock.calls[0];
+    expect(title).toBe('Udon');
+    expect(segment).toBe('afternoon');
+    expect(due).toBeUndefined();
+    expect(new Date(options.plan_started_at).getHours()).toBe(12);
+    expect(new Date(options.plan_started_at).getDate()).toBe(10);
+    expect(new Date(options.plan_ended_at).getTime() - new Date(options.plan_started_at).getTime()).toBe(45 * 60_000);
+    expect(updateTodo).toHaveBeenCalledWith('t1', { tags: ['meal'] });
+  });
+
+  it('puts an evening meal in the evening segment', async () => {
+    const addTodo = vi.fn().mockResolvedValue({ id: 't2' });
+    await addMealToDay({ addTodo, updateTodo: vi.fn() }, '乌冬面', new Date(2026, 5, 10, 15, 0), nextMealSlot(new Date(2026, 5, 10, 15, 0)));
+    expect(addTodo.mock.calls[0][1]).toBe('evening');
+  });
+
+  it('reports failure and tags nothing when the todo was not created', async () => {
+    const updateTodo = vi.fn();
+    expect(await addMealToDay({ addTodo: vi.fn().mockResolvedValue(null), updateTodo }, 'Udon', day, nextMealSlot(day))).toBe(false);
+    expect(updateTodo).not.toHaveBeenCalled();
   });
 });
