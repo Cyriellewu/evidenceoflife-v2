@@ -57,6 +57,7 @@ describe('no AI sparkle on the Recap / Today / day page', () => {
     'src/components/Calendar/MonthDayPage.tsx',
     'src/components/composer/Composer.tsx',
     'src/components/views/LifeCalendar.tsx',
+    'src/pages/Landing.tsx',
     'src/hooks/useMoments.ts',
   ])('%s has no sparkle glyph or Sparkles icon', (file) => {
     const src = read(file);
@@ -182,5 +183,15 @@ describe('the daily summary is one language', () => {
     await waitFor(() => expect(invoke).toHaveBeenCalled());
     expect(invoke.mock.calls[0][1].body.lang).toBe('zh');
     expect(await screen.findByText(/今天一共串起了 3 个片段/)).toBeInTheDocument();
+  });
+});
+
+describe('Fill in between entries', () => {
+  it('is visible on touch screens and to keyboard focus, not only on hover', () => {
+    const src = read('src/components/views/TodayView.tsx');
+    const button = /data-testid="recap-fill-in"\s+className="([^"]+)"/.exec(src);
+    expect(button).not.toBeNull();
+    expect(button![1]).toContain('[@media(hover:none)]:opacity-100');
+    expect(button![1]).toContain('focus-visible:opacity-100');
   });
 });

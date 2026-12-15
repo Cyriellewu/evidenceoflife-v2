@@ -43,3 +43,21 @@ export function getDailyArtwork(date: Date): DailyArtwork {
   };
 }
 
+
+/** The bundled images the header falls back to when the day's artwork cannot load. */
+export interface HeaderFallbacks {
+  monet: string;
+  still: string;
+}
+
+/**
+ * Alt text for the Today header image. It names what is actually shown: after
+ * a load error the header falls back to a bundled painting, and the alt must
+ * follow it instead of still naming the day's artwork.
+ */
+export function headerImageAlt(src: string, artwork: Pick<DailyArtwork, 'title' | 'artist' | 'imageUrl'>, fallbacks: HeaderFallbacks, homepageImage = false): string {
+  if (homepageImage) return 'Home image';
+  if (src === fallbacks.monet) return 'Impression, Sunrise by Claude Monet';
+  if (src === fallbacks.still) return 'A painted cup of coffee on a sunny windowsill';
+  return `${artwork.title} by ${artwork.artist}`;
+}
