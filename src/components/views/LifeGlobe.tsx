@@ -568,18 +568,21 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
   const canJourney = (journey?.length ?? 0) >= 2;
 
   return (
-    <div className="relative h-full w-full">
-      <div ref={containerRef} className="h-full w-full bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
+    // The replay control sits in its own row under the globe so it never covers it.
+    <div className="flex h-full w-full flex-col">
+      <div ref={containerRef} className="min-h-0 w-full flex-1 bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
       {canJourney && (
-        <button
-          type="button"
-          onClick={onJourney}
-          aria-label={journeyPlaying ? (zh ? '停止旅程' : 'Stop journey') : (zh ? '回放旅程' : 'Replay journey')}
-          className="absolute left-3 top-3 z-10 flex h-11 items-center gap-1.5 rounded-full px-3.5 glass-thin text-footnote text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:opacity-60"
-        >
-          {journeyPlaying ? <X size={16} /> : <Plane size={16} />}
-          <span>{journeyPlaying ? (zh ? '停止' : 'Stop') : (zh ? '回放旅程' : 'Replay journey')}</span>
-        </button>
+        <div data-testid="globe-journey-row" className="flex shrink-0 justify-center pt-1">
+          <button
+            type="button"
+            onClick={onJourney}
+            aria-label={journeyPlaying ? (zh ? '停止旅程' : 'Stop journey') : (zh ? '回放旅程' : 'Replay journey')}
+            className="flex h-11 items-center gap-1.5 rounded-full px-3.5 text-footnote text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:opacity-60"
+          >
+            {journeyPlaying ? <X size={16} /> : <Plane size={16} />}
+            <span>{journeyPlaying ? (zh ? '停止' : 'Stop') : (zh ? '回放旅程' : 'Replay journey')}</span>
+          </button>
+        </div>
       )}
     </div>
   );
