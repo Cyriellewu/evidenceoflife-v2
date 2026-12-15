@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarView } from '@/components/views/CalendarView';
 
@@ -30,9 +30,17 @@ afterEach(() => vi.useRealTimers());
 
 describe('Calendar Year view in the public demo', () => {
   it('marks the demo month as "today", not the real current month', () => {
-    render(<CalendarView {...baseProps} />);
-    const april = screen.getByRole('button', { name: /^April/ });
-    const december = screen.getByRole('button', { name: /^December/ });
+    const { container } = render(<CalendarView {...baseProps} />);
+    // Query by the accessible name directly: getByRole walks the whole year grid
+    // (hundreds of day cells) and took 3s+, timing out on a busy CI runner.
+    const monthButton = (name: string) => {
+      const hit = Array.from(container.querySelectorAll('button')).find((b) =>
+        (b.getAttribute('aria-label') ?? b.textContent ?? '').trim().startsWith(name));
+      if (!hit) throw new Error(`no ${name} month button`);
+      return hit;
+    };
+    const april = monthButton('April');
+    const december = monthButton('December');
     expect(april.className).toContain('text-primary');
     expect(december.className).not.toContain('text-primary');
   });
