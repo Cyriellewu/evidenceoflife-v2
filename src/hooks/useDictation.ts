@@ -16,6 +16,7 @@ interface RecognitionLike {
   interimResults: boolean;
   onresult: ((e: EventLike) => void) | null;
   onend: (() => void) | null;
+  onspeechstart?: (() => void) | null;
   onerror: ((e: { error?: string }) => void) | null;
   start: () => void;
   stop: () => void;
@@ -88,6 +89,7 @@ export function useDictation(hintLang: string) {
     recRef.current = null;
     if (!rec) return;
     rec.onresult = null;
+    rec.onspeechstart = null;
     rec.onend = null;
     rec.onerror = null;
     try { rec.abort(); } catch { /* already stopped */ }
@@ -109,6 +111,7 @@ export function useDictation(hintLang: string) {
       setInterim(i);
       setPulse((n) => n + 1);
     };
+    rec.onspeechstart = () => { if (live()) setPulse((n) => n + 1); };
     rec.onerror = (e) => {
       if (!live()) return;
       if (e?.error === 'no-speech' || e?.error === 'aborted') return; // onend follows and restarts
