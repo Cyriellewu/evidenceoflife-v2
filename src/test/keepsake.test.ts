@@ -4,8 +4,9 @@ const segmentImage = vi.fn();
 vi.mock('@/lib/sticker/segment', () => ({ segmentImage: (...a: unknown[]) => segmentImage(...a) }));
 const pixelsToWebpBlob = vi.fn();
 const revoke = vi.fn();
+let photoSide = 4;
 vi.mock('@/lib/sticker/image', () => ({
-  loadPhoto: async () => ({ pixels: { width: 4, height: 4, data: new Uint8ClampedArray(64).fill(200) }, url: 'blob:photo' }),
+  loadPhoto: async () => ({ pixels: { width: photoSide, height: photoSide, data: new Uint8ClampedArray(photoSide * photoSide * 4).fill(200) }, url: 'blob:photo' }),
   cropToContent: (b: unknown) => b,
   pixelsToWebpBlob: (...a: unknown[]) => pixelsToWebpBlob(...a),
   resolveInkColor: () => [10, 10, 10],
@@ -63,6 +64,20 @@ describe('makeKeepsake', () => {
     const onScene = vi.fn();
     expect(await makeKeepsake(photo(), { onScene })).not.toBeNull();
     expect(onScene).not.toHaveBeenCalled();
+  });
+
+  it('a speck-sized cut-out (most landscapes come back like this) makes no sticker', async () => {
+    photoSide = 20;
+    try {
+      // A 2x2 piece on a 20x20 photo is 1% of the frame.
+      const alpha = new Uint8ClampedArray(400);
+      for (const i of [42, 43, 62, 63]) alpha[i] = 255;
+      segmentImage.mockResolvedValue({ width: 20, height: 20, alpha });
+      expect(await makeKeepsake(photo())).toBeNull();
+      expect(pixelsToWebpBlob).not.toHaveBeenCalled();
+    } finally {
+      photoSide = 4;
+    }
   });
 
   it('returns null when the model fails, so the caller can save the photo as it is', async () => {

@@ -128,6 +128,21 @@ export function significantComponents(c: Components, minShare = 0.05): number[] 
   return ids;
 }
 
+/** A main piece smaller than this share of the frame is a speck, not a subject. */
+export const MIN_SUBJECT_SHARE = 0.02;
+
+/**
+ * True when the largest cut-out piece is too small to be a subject. Measured on
+ * real photos: the cut-out model returns almost nothing (well under 2% of the
+ * frame) for most landscapes and wide city views, and 15%+ for real subjects.
+ */
+export function tooSmallForSubject(c: Components, width: number, height: number): boolean {
+  const total = width * height;
+  if (total <= 0) return true;
+  const largest = Math.max(0, ...c.areas.slice(1));
+  return largest / total < MIN_SUBJECT_SHARE;
+}
+
 /** A cut-out this much of the frame or more, touching all four edges, is the whole scene. */
 export const SCENE_COVER_SHARE = 0.85;
 

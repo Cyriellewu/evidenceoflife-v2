@@ -4,6 +4,7 @@ import {
   dilateMask,
   labelComponents,
   looksLikeScene,
+  tooSmallForSubject,
   maskBounds,
   maskFromAlpha,
   selectComponents,
@@ -250,5 +251,22 @@ describe('looksLikeScene (landscape cut-out rule)', () => {
 
   it('an empty mask is not a scene (that is the no-object case)', () => {
     expect(looksLikeScene(maskWith(() => false), W, H)).toBe(false);
+  });
+});
+
+describe('tooSmallForSubject (most landscapes come back as a speck)', () => {
+  const W = 100, H = 100;
+  const square = (side: number) => {
+    const m = createMask(W, H);
+    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) m.data[(10 + y) * W + 10 + x] = 1;
+    return labelComponents(m);
+  };
+
+  it('a piece under 2% of the frame is a speck', () => {
+    expect(tooSmallForSubject(square(14), W, H)).toBe(true); // 1.96%
+  });
+
+  it('2% and up is a subject', () => {
+    expect(tooSmallForSubject(square(15), W, H)).toBe(false); // 2.25%
   });
 });

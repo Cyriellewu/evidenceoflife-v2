@@ -112,7 +112,7 @@ All templates are drawn client-side on canvas from data the page already has: th
 | Doodle companions | Cut-out photo subject on cream; a few naive black-line stick figures interact with it (climb, carry, peek); one short handwritten caption | later. Draw the figures from our own small SVG pose library; the caption comes from the moment text, since a witty line needs a model |
 | Gouache print | Orientation rule above; the subject repainted as flat matte gouache planes (4–12 colours from the photo) at 50–55%, a tiny typewriter title plus the year | later. A posterised cut-out plus a dry-brush texture gets close |
 
-Cut-out rule (owner request, done: `looksLikeScene` in `src/lib/sticker/mask.ts`): if the cut-out covers almost the whole frame (85% or more) and runs off all four edges, or is only scattered fragments with no main piece (typical of landscapes), keep the original photo and say it looks like a scene. A close-up that leaves a margin (a plate, a cup) is still a subject.
+Cut-out rule (owner request, done: `looksLikeScene` in `src/lib/sticker/mask.ts`): if the cut-out covers almost the whole frame (85% or more) and runs off all four edges, or is only scattered fragments with no main piece (typical of landscapes), keep the original photo and say it looks like a scene. A close-up that leaves a margin (a plate, a cup) is still a subject. Measured with the real model (isnet-general-use) on 16 photos: landscapes and wide city views mostly come back as a speck under 2% of the frame, so a main piece under 2% also keeps the photo (`tooSmallForSubject`); real subjects measured 15%+.
 
 ## Sources and licences
 

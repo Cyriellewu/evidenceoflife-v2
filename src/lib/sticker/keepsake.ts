@@ -8,6 +8,7 @@ import {
   alphaIfAlreadyCutOut,
   labelComponents,
   looksLikeScene,
+  tooSmallForSubject,
   maskFromAlpha,
   significantComponents,
   type Components,
@@ -67,6 +68,8 @@ export async function analyzePhoto(
   const components = labelComponents(maskFromAlpha(rgbaFromAlpha(result.alpha), result.width, result.height));
   const choices = significantComponents(components);
   if (choices.length === 0) return { status: 'no-object', loaded };
+  // Only a speck came out (most landscapes): nothing to make a sticker of.
+  if (!own && tooSmallForSubject(components, result.width, result.height)) return { status: 'no-object', loaded };
   // A landscape or a whole-frame scene: keep the photo, no sticker. A photo
   // that is already cut out keeps its own edges.
   if (!own && looksLikeScene(components, result.width, result.height)) return { status: 'scene', loaded };
