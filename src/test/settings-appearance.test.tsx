@@ -12,7 +12,6 @@ vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', setLan
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({ user: null, isDemo: true, signOut: vi.fn() }),
 }));
-vi.mock('@/components/CircularTimeRing', () => ({ CircularTimeRing: () => null }));
 vi.mock('@/components/GoogleCalendarButton', () => ({ GoogleCalendarButton: () => null }));
 vi.mock('@/components/PasswordSetting', () => ({ PasswordSetting: () => null }));
 vi.mock('@/components/StorageImage', () => ({ StorageImage: () => null }));
@@ -124,10 +123,10 @@ describe('no Apply bar', () => {
 });
 
 describe('group order', () => {
-  it('lists Profile, Appearance, Sleep, Connections, Account & data', () => {
+  it('lists Profile, Your day, Look, Connections, Data & account', () => {
     renderSettings();
     const heads = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    expect(heads).toEqual(['Profile', 'Appearance', 'Sleep', 'Connections', 'Account & data']);
+    expect(heads).toEqual(['Profile', 'Your day', 'Look', 'Connections', 'Data & account']);
     expect(screen.queryByText('Day rhythm')).toBeNull();
     expect(screen.queryByText('General')).toBeNull();
   });
