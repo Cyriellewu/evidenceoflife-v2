@@ -398,8 +398,8 @@ export function buildLocalLifeReplay(
   }, 0);
   const timeHint = totalMinutes > 0 ? formatReplayDuration(totalMinutes, storyLang) : null;
 
-  // Only titles in the story's own language are named: the first and, if different, the last.
-  const usable = cleaned.map(event => event.title).filter(title => replayTitleFitsLang(title, storyLang));
+  // Only short titles in the story's own language are named (a long one would swamp the note): the first and, if different, the last.
+  const usable = cleaned.map(event => event.title).filter(title => title.length <= 30 && replayTitleFitsLang(title, storyLang));
   const first = usable[0];
   const last = usable.length > 1 && usable[usable.length - 1] !== first ? usable[usable.length - 1] : undefined;
   const named = first ? (last ? 2 : 1) : 0;
