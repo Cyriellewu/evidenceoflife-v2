@@ -1932,7 +1932,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 <button
                                   onClick={() => { setInlineInsertTime(midpointStr); setInlineInsertText(''); setInlineInsertPhotos([]); }}
                                   data-testid="recap-fill-in"
-                                  className="w-full py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
+                                  className="w-full py-2 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
                                 >
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
                                   {/* A gap with nothing logged — an invitation to fill it in, not a

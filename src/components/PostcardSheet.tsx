@@ -114,7 +114,7 @@ export default function PostcardSheet({ request, onClose }: { request: PostcardR
             <SlidingSegmented<PostcardTemplateId>
               ariaLabel={t('postcard.template')}
               value={activeTemplate}
-              buttonClassName="px-3.5 py-1 text-subhead"
+              buttonClassName="px-3.5 py-2 text-subhead"
               options={[
                 { value: 'paper-riso', label: t('postcard.templatePostcard'), testId: 'postcard-template-postcard', onSelect: () => setTemplate('paper-riso') },
                 { value: 'enamel-badge', label: t('postcard.templateBadge'), testId: 'postcard-template-badge', onSelect: () => setTemplate('enamel-badge') },

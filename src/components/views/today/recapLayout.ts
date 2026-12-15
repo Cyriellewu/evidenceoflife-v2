@@ -155,7 +155,8 @@ export function formatMinutes(min: number): string {
 export function rulerHours(startHour: number, endHour: number): string[] {
   const pad = (h: number) => String(h).padStart(2, '0');
   const out = [pad(startHour)];
-  for (let h = (Math.floor(startHour / 3) + 1) * 3; h <= endHour; h += 3) out.push(pad(h));
+  // Skip a 3-hour mark that sits within an hour of the first label, so labels never crowd.
+  for (let h = (Math.floor(startHour / 3) + 1) * 3; h <= endHour; h += 3) if (h - startHour >= 2) out.push(pad(h));
   return out;
 }
 
