@@ -3382,6 +3382,8 @@ export function PlanView({
                 <div className="flex justify-end px-3 pt-1">
                   <PlanListModeToggle />
                 </div>
+                {/* Auto plan proposals render here on md+ (portal from the timeline) so they never cover it. */}
+                <div id="auto-plan-slot" className="px-3 pt-2 empty:hidden" />
               </div>
 
           </div>
