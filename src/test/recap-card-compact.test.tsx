@@ -158,23 +158,56 @@ describe('recap task card stays compact', () => {
   });
 });
 
-describe('recap card doodle sits by the time', () => {
-  it('the category doodle is in the card header, not in the title row', () => {
+describe('recap card sticker sits by the time', () => {
+  it('the sticker is in the card header, not in the title row', () => {
     renderToday([neighbour, stepSession, partner]);
     const title = screen.getAllByText('Coffee')[0];
     const card = title.closest('[data-testid="recap-entry"]') as HTMLElement;
-    const icon = within(card).getByTestId('recap-header-icon');
-    expect(icon.contains(title)).toBe(false);
-    // The title's own row holds no doodle glyph any more.
-    expect(title.parentElement!.querySelector('[data-testid="recap-header-icon"]')).toBeNull();
+    const sticker = within(card).getByTestId('recap-sticker');
+    expect(sticker.contains(title)).toBe(false);
+    expect(sticker).toHaveAttribute('data-sticker', 'coffee');
+    expect(within(card).queryByTestId('doodle-node')).toBeNull();
+    // The title's own row holds no sticker.
+    expect(title.parentElement!.querySelector('[data-testid="recap-sticker"]')).toBeNull();
     expect(title.parentElement!.children[0]).toBe(title);
   });
 
-  it('tapping the doodle by the time still opens the full edit card', async () => {
+  it('tapping the sticker by the time still opens the full edit card', async () => {
     renderToday([neighbour, stepSession, partner]);
     const card = screen.getAllByText('Coffee')[0].closest('[data-testid="recap-entry"]') as HTMLElement;
-    within(card).getByTestId('recap-header-icon').querySelector('button')!.click();
+    within(card).getByTestId('recap-sticker').closest('button')!.click();
     expect(await screen.findByTestId('moment-edit-text')).toBeInTheDocument();
+  });
+
+  it('a task done from the task list gets a category sticker too, and no plain dot', () => {
+    const todo = {
+      id: 't-lunch', title: 'Lunch with Sam', is_completed: true, date: DATE, tags: [],
+      timer_started_at: new Date(`${DATE}T12:10:00`).toISOString(),
+      timer_ended_at: new Date(`${DATE}T12:40:00`).toISOString(),
+      timer_seconds: 30 * 60, note: null, created_at: new Date(`${DATE}T12:10:00`).toISOString(), user_id: 'u1',
+    };
+    render(
+      <LanguageProvider>
+        <TodayView
+          selectedDate={NOW}
+          onSelectedDateChange={vi.fn()}
+          getMomentsForDate={() => []}
+          todayMode="recap"
+          historyMoments={[]}
+          allMoments={[]}
+          completedTodos={[todo] as never}
+          allTodos={[todo] as never}
+          onAddMoment={vi.fn(async () => undefined)}
+          onEditMoment={vi.fn()}
+          onDeleteMoment={vi.fn()}
+        />
+      </LanguageProvider>,
+    );
+    const card = screen.getAllByText('Lunch with Sam')[0].closest('[data-testid="recap-entry"]') as HTMLElement;
+    expect(within(card).getAllByTestId('recap-sticker')).toHaveLength(1);
+    expect(within(card).getByTestId('recap-sticker')).toHaveAttribute('data-sticker', 'meal');
+    expect(within(card).queryByTestId('doodle-node')).toBeNull();
+    expect(within(card).queryByTestId('recap-stream-dot')).toBeNull();
   });
 });
 

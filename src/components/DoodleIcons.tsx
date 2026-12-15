@@ -107,6 +107,16 @@ export const DoodleLink = make(
   </>,
 );
 
+/** Steaming bowl (What to eat). */
+export const DoodleBowl = make(
+  'bowl',
+  <>
+    <path d="M3.8 11.6 C8.6 12.3 15.6 12.2 20.3 11.5 C20.2 16.2 16.8 19.8 12 19.9 C7.3 19.8 3.9 16.3 3.8 11.6" />
+    <path d="M8.6 20.6 C10.6 21.1 13.7 21.1 15.5 20.5" />
+    <path d="M9 8.4 C8 7 9.8 5.8 9 4.2 M14.2 8.6 C13.2 7.2 15 6 14.2 4.5" />
+  </>,
+);
+
 /** Pushpin on a note (Upcoming). */
 export const DoodlePin = make(
   'pin',

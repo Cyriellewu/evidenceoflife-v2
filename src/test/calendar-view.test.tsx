@@ -135,15 +135,16 @@ describe('CalendarView: one place to switch views', () => {
 });
 
 describe('CalendarView: month by swipe', () => {
-  it('swipe up on the month grid goes to the next month, down to the previous', () => {
+  it('a vertical drag on the month grid never changes the month (only sideways swipes and the arrows do)', () => {
     render(<CalendarView {...baseProps} />);
     expect(heading()).toBe('April 2026');
     const grid = screen.getByTestId('month-grid');
     swipe(grid, [200, 320], [202, 160]);
+    expect(heading()).toBe('April 2026');
+    swipe(grid, [200, 160], [198, 320]);
+    expect(heading()).toBe('April 2026');
+    swipe(grid, [300, 300], [80, 305]);
     expect(heading()).toBe('May 2026');
-    swipe(grid, [200, 160], [198, 320]);
-    swipe(grid, [200, 160], [198, 320]);
-    expect(heading()).toBe('March 2026');
   });
 
   it('hides the Week chevrons on phones and keeps them from md up', () => {
@@ -168,10 +169,10 @@ describe('CalendarView: month by swipe', () => {
   it('the slide direction follows the swipe (reduced motion drops the animation in CSS)', () => {
     render(<CalendarView {...baseProps} />);
     const grid = screen.getByTestId('month-grid');
-    swipe(grid, [200, 320], [202, 160]);
-    expect(grid.querySelector('[data-cal-slide="month-next"]')).not.toBeNull();
-    swipe(grid, [200, 160], [198, 320]);
-    expect(grid.querySelector('[data-cal-slide="month-prev"]')).not.toBeNull();
+    swipe(grid, [300, 300], [80, 305]);
+    expect(grid.querySelector('[data-cal-slide="month-left"]')).not.toBeNull();
+    swipe(grid, [80, 300], [300, 305]);
+    expect(grid.querySelector('[data-cal-slide="month-right"]')).not.toBeNull();
   });
 });
 

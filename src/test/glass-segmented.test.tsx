@@ -71,12 +71,12 @@ describe('shared glass segmented control', () => {
     expect(thumb.style.transition).toBe('none');
   });
 
-  it('SheetSwitcher (Notes / Links, Deadlines / Habits) now uses it', () => {
+  it('SheetSwitcher (Deadlines / Habits) now uses it', () => {
     const onChange = vi.fn();
-    render(<SheetSwitcher options={[{ key: 'notes', label: 'Notes' }, { key: 'links', label: 'Links' }]} value="notes" onChange={onChange} />);
+    render(<SheetSwitcher options={[{ key: 'dues', label: 'Deadlines' }, { key: 'habits', label: 'Habits' }]} value="dues" onChange={onChange} />);
     expect(screen.getByRole('tablist').className).toContain('glass-thin');
-    fireEvent.click(screen.getByRole('tab', { name: 'Links' }));
-    expect(onChange).toHaveBeenCalledWith('links');
+    fireEvent.click(screen.getByRole('tab', { name: 'Habits' }));
+    expect(onChange).toHaveBeenCalledWith('habits');
   });
 });
 

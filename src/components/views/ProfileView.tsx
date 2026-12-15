@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ChevronRight, RefreshCw, Settings, X } from 'lucide-react';
 import { DoodleUnderline } from '@/components/DoodleCircle';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
+import { pickRecapSticker } from '@/lib/recapSticker';
 import { StreamNode } from '@/components/views/today/RecapScrapbook';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { useProfile } from '@/hooks/useProfile';
@@ -335,10 +336,8 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                         textLength={momentTitle(day.headline.text).length}
                         timeStr={dayTitle(day.key, zh)}
                         color="hsl(var(--primary))"
-                        nodeVariant={di}
-                        nodeIndex={di}
                         tape={day.photos.length > 0}
-                        headerIcon={day.headline.emoji ? <DoodleEmoji emoji={day.headline.emoji} /> : undefined}
+                        sticker={pickRecapSticker({ title: momentTitle(day.headline.text), tags: day.headline.tags, emoji: day.headline.emoji || undefined })}
                       >
                         <div className="flex items-start gap-3">
                           <button

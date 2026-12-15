@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
-import { DoodleUnderline, useJustTurnedOn } from '@/components/DoodleCircle';
 import { cn } from '@/lib/utils';
 
 interface NavLabelProps {
   active: boolean;
-  /** Picks which marker stroke to draw, so neighbouring rows never look stamped. */
+  /** Kept for call sites; no longer changes anything. */
   variant?: number;
   /** Classes for the `nav-label` text itself (size, colour). Font is the app body font. */
   className?: string;
@@ -14,18 +13,15 @@ interface NavLabelProps {
 }
 
 /**
- * Nav label in the app body font. The active item is marked by a hand-inked
- * underline (the one bold gesture in the nav) that draws itself when the route
- * turns on while mounted, never on first render.
+ * Nav label in the app body font. The active item reads semibold; the row
+ * itself carries the soft tinted fill (no underline under the label).
  */
-export function NavLabel({ active, variant = 0, className, wrapperClassName, children }: NavLabelProps) {
-  const justOn = useJustTurnedOn(active);
+export function NavLabel({ active, className, wrapperClassName, children }: NavLabelProps) {
   return (
-    <span className={cn('relative inline-block max-w-full pb-0.5 align-middle', wrapperClassName)}>
-      <span data-testid="nav-label" className={cn('block truncate leading-tight', active && 'font-semibold', className)}>
+    <span className={cn('relative inline-block max-w-full align-middle', wrapperClassName)}>
+      <span data-testid="nav-label" className={cn('block truncate leading-tight', className, active && 'font-semibold')}>
         {children}
       </span>
-      {active && <DoodleUnderline variant={variant} animate={justOn} strokeWidth={3} className="-bottom-0.5" />}
     </span>
   );
 }

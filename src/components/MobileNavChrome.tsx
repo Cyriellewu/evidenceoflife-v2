@@ -1,7 +1,7 @@
 import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
 import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { DoodleClock, DoodleHabit, DoodleLink, DoodleNote, DoodleProfile, NavDoodleIcon, type DoodleIcon } from '@/components/DoodleIcons';
+import { DoodleClock, DoodleHabit, DoodleProfile, NavDoodleIcon, type DoodleIcon } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
@@ -20,13 +20,9 @@ const NAV_WIDTH_RATIO = 0.8;
 const NAV_SETTLE_MS = 380;
 
 // Icon tint per section (classes in index.css), and parent/child pages for the
-// two sheets that genuinely have sub-pages.
+// the one sheet that genuinely has sub-pages (Upcoming).
 const TAB_TINT = NAV_TINT;
 const SHEET_CHILDREN: Record<string, { tab: TabType; sheet: SheetKey; icon: DoodleIcon; en: string; zh: string }[]> = {
-  notes: [
-    { tab: 'notes', sheet: 'notes', icon: DoodleNote, en: 'Notes', zh: '笔记' },
-    { tab: 'linkup', sheet: 'links', icon: DoodleLink, en: 'Links', zh: '链接' },
-  ],
   dues: [
     { tab: 'dues', sheet: 'dues', icon: DoodleClock, en: 'Deadlines', zh: '截止' },
     { tab: 'habits', sheet: 'habits', icon: DoodleHabit, en: 'Habits', zh: '习惯' },
@@ -214,7 +210,7 @@ export function MobileNavChrome({
     hint?: string;
     active: boolean;
     child?: boolean;
-    /** Library / Upcoming: one step smaller than the main tabs. */
+    /** Notes / Upcoming: one step smaller than the main tabs. */
     secondary?: boolean;
     ariaLabel?: string;
     onClick: () => void;
@@ -230,7 +226,7 @@ export function MobileNavChrome({
         className={cn(
           'flex w-full items-center gap-3.5 rounded-full px-4 text-left transition-colors active:bg-foreground/[0.12]',
           opts.child ? 'min-h-11' : opts.secondary ? 'min-h-[52px]' : 'min-h-14',
-          'hover:bg-foreground/[0.04]',
+          opts.active ? 'bg-primary/10' : 'hover:bg-foreground/[0.04]',
           opts.tint,
         )}
       >

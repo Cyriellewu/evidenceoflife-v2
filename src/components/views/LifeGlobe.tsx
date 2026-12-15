@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plane, Shuffle, X } from 'lucide-react';
-import { hapticTap } from '@/lib/feedback';
+import { Plane, X } from 'lucide-react';
 import type { Map as MapLibreMap, GeoJSONSource, Popup, Marker, MapMouseEvent, ExpressionSpecification } from 'maplibre-gl';
 import { GLOBE_ATTRIBUTION, LIFE_MAP_COLOR, VECTOR_STYLE_URLS, webglAvailable } from '@/lib/mapBasemap';
 import { clusterCitiesForZoom, globeFraming, type GlobeCity } from '@/lib/lifeGlobe';
@@ -102,7 +101,6 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
   latest.current = { cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin, spinDegPerSec, idleMs, journey };
   const refreshRef = useRef<() => void>(() => {});
   const labelLanguageRef = useRef<() => void>(() => {});
-  const memoryRef = useRef<() => void>(() => {});
   const journeyToggleRef = useRef<() => void>(() => {});
   const journeyAutoRef = useRef<() => void>(() => {});
   const [journeyPlaying, setJourneyPlaying] = useState(false);
@@ -341,12 +339,11 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       let journeyActive = false;
       let stopJourney: () => void = () => {};
       let lastTouch = performance.now();
-      const memoryPopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, offset: 12, className: 'life-globe-popup' });
       const STEP_MS = 1000;
       const canSpin = () => {
         const { autoSpin: on } = latest.current;
         return !!on && !reduced?.matches && !document.hidden && onScreen && m.getZoom() < 3
-          && !popup?.isOpen() && !memoryPopup.isOpen() && !m.isMoving() && !journeyActive;
+          && !popup?.isOpen() && !m.isMoving() && !journeyActive;
       };
       const schedule = () => {
         clearTimeout(spinTimer);
@@ -387,7 +384,6 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         : null;
       io?.observe(container);
       cleanups.push(() => io?.disconnect());
-      cleanups.push(() => memoryPopup.remove());
       // Intro first, then idle countdown.
       lastTouch = performance.now() + (intro ? 3200 : 0);
       schedule();
@@ -462,7 +458,6 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         setJourneyPlaying(true);
         lastTouch = performance.now();
         popup?.remove();
-        memoryPopup.remove();
         const legs = stops.slice(1).map((b, i) => {
           const a = stops[i];
           return { a, b, path: handDrawnArc(a, b, i), km: haversineKm(a.lat, a.lng, b.lat, b.lng) };
@@ -531,36 +526,6 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         journeyTimer = setTimeout(() => { autoArmed = true; journeyAutoRef.current(); }, intro ? 3600 : 800);
       });
 
-      // ---- random memory: quick spin, then fly to a random place ----
-      memoryRef.current = () => {
-        const places = latest.current.cities.flatMap((c) => c.places.map((p) => ({ ...p, cityName: c.cityName })));
-        if (places.length === 0) return;
-        hapticTap();
-        lastTouch = performance.now();
-        popup?.remove();
-        memoryPopup.remove();
-        const pick = places[Math.floor(Math.random() * places.length)];
-        const quick = reduced?.matches;
-        const land = () => {
-          const el = document.createElement('div');
-          const title = document.createElement('p');
-          title.className = 'life-globe-popup-title';
-          title.textContent = pick.name;
-          const sub = document.createElement('p');
-          sub.className = 'life-globe-popup-sub';
-          sub.textContent = pick.cityName;
-          el.append(title, sub);
-          memoryPopup.setLngLat([pick.lng, pick.lat]).setDOMContent(el).addTo(m);
-        };
-        if (quick) { m.jumpTo({ center: [pick.lng, pick.lat], zoom: 5 }); land(); return; }
-        const c = m.getCenter();
-        m.easeTo({ center: [c.lng + 120, c.lat], zoom: Math.min(m.getZoom(), 1.2), duration: 700, easing: (t) => t, essential: true }, { memory: true });
-        m.once('moveend', () => {
-          m.flyTo({ center: [pick.lng, pick.lat], zoom: 5, duration: 2200, essential: true }, { memory: true });
-          m.once('moveend', land);
-        });
-      };
-
       resizeObserver = new ResizeObserver(() => m.resize());
       resizeObserver.observe(container);
       // Theme switch: swap to the matching basemap; style.load re-adds the marks.
@@ -585,7 +550,6 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       resizeObserver?.disconnect();
       popup?.remove();
       refreshRef.current = () => {};
-      memoryRef.current = () => {};
       journeyToggleRef.current = () => {};
       journeyAutoRef.current = () => {};
       mapRef.current = null;
@@ -599,36 +563,26 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
   // The journey can arrive after the map is ready; try the once-a-day auto-play again.
   useEffect(() => { journeyAutoRef.current(); }, [journey, autoSpin]);
 
-  const hasPlaces = cities.some((c) => c.places.length > 0);
   const zh = lang.startsWith('zh');
-  const onMemory = useCallback(() => memoryRef.current(), []);
   const onJourney = useCallback(() => journeyToggleRef.current(), []);
   const canJourney = (journey?.length ?? 0) >= 2;
 
   return (
-    <div className="relative h-full w-full">
-      <div ref={containerRef} className="h-full w-full bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
+    // The replay control sits in its own row under the globe so it never covers it.
+    <div className="flex h-full w-full flex-col">
+      <div ref={containerRef} className="min-h-0 w-full flex-1 bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
       {canJourney && (
-        <button
-          type="button"
-          onClick={onJourney}
-          aria-label={journeyPlaying ? (zh ? '停止旅程' : 'Stop journey') : (zh ? '回放旅程' : 'Replay journey')}
-          className="absolute left-3 top-3 z-10 flex h-11 items-center gap-1.5 rounded-full px-3.5 glass-thin text-footnote text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:opacity-60"
-        >
-          {journeyPlaying ? <X size={16} /> : <Plane size={16} />}
-          <span>{journeyPlaying ? (zh ? '停止' : 'Stop') : (zh ? '回放旅程' : 'Replay journey')}</span>
-        </button>
-      )}
-      {hasPlaces && (
-        <button
-          type="button"
-          onClick={onMemory}
-          aria-label={zh ? '随机回忆' : 'Random memory'}
-          title={zh ? '随机回忆' : 'Random memory'}
-          className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full glass-thin text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:opacity-60"
-        >
-          <Shuffle size={18} />
-        </button>
+        <div data-testid="globe-journey-row" className="flex shrink-0 justify-center pt-1">
+          <button
+            type="button"
+            onClick={onJourney}
+            aria-label={journeyPlaying ? (zh ? '停止旅程' : 'Stop journey') : (zh ? '回放旅程' : 'Replay journey')}
+            className="flex h-11 items-center gap-1.5 rounded-full px-3.5 text-footnote text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:opacity-60"
+          >
+            {journeyPlaying ? <X size={16} /> : <Plane size={16} />}
+            <span>{journeyPlaying ? (zh ? '停止' : 'Stop') : (zh ? '回放旅程' : 'Replay journey')}</span>
+          </button>
+        </div>
       )}
     </div>
   );

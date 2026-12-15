@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Download, ImagePlus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ClipboardPaste, Download, ImagePlus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { buildSticker, stickerMargin, DEFAULT_STICKER_OPTIONS, type PixelBuffer } from '@/lib/sticker/composite';
 import {
+  alphaIfAlreadyCutOut,
   labelComponents,
   maskFromAlpha,
   selectComponents,
@@ -36,7 +37,7 @@ function progressLabel(p: SegmentProgress | null): string {
   return 'Cutting out';
 }
 
-function composeSticker(cutout: Cutout, selected: ReadonlySet<number>, seed: number): PixelBuffer {
+function composeSticker(cutout: Cutout, selected: ReadonlySet<number>, seed: number, border: boolean): PixelBuffer {
   const { photo, alpha, components } = cutout;
   const data = new Uint8ClampedArray(photo.data);
   for (let i = 0; i < photo.width * photo.height; i++) {
@@ -44,7 +45,19 @@ function composeSticker(cutout: Cutout, selected: ReadonlySet<number>, seed: num
     // Selected objects keep the model's alpha; others are hidden here and shown as a ghost by the page.
     data[i * 4 + 3] = selected.has(label) ? alpha[i] : 0;
   }
-  return buildSticker({ width: photo.width, height: photo.height, data }, { seed, ink: resolveInkColor() });
+  const cut = { width: photo.width, height: photo.height, data };
+  return border ? buildSticker(cut, { seed, ink: resolveInkColor() }) : padPixels(cut, stickerMargin(DEFAULT_STICKER_OPTIONS));
+}
+
+/** Plain cut-out: the object on a transparent canvas, same layout as the sticker. */
+function padPixels(src: PixelBuffer, pad: number): PixelBuffer {
+  const width = src.width + pad * 2;
+  const height = src.height + pad * 2;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < src.height; y++) {
+    data.set(src.data.subarray(y * src.width * 4, (y + 1) * src.width * 4), ((y + pad) * width + pad) * 4);
+  }
+  return { width, height, data };
 }
 
 export default function StickerLab() {
@@ -54,6 +67,7 @@ export default function StickerLab() {
   const [cutout, setCutout] = useState<Cutout | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [seed, setSeed] = useState(1);
+  const [border, setBorder] = useState(true);
   const [backdrop, setBackdrop] = useState<Backdrop>('checker');
   const [fileName, setFileName] = useState('sticker');
   const [busy, setBusy] = useState(false);
@@ -72,8 +86,8 @@ export default function StickerLab() {
 
   const sticker = useMemo(() => {
     if (!cutout) return null;
-    return composeSticker(cutout, selected, seed);
-  }, [cutout, selected, seed]);
+    return composeSticker(cutout, selected, seed, border);
+  }, [cutout, selected, seed, border]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -94,23 +108,27 @@ export default function StickerLab() {
     drawPixels(canvas, { width: sticker.width, height: sticker.height, data: ghost });
   }, [sticker, cutout, selected, margin]);
 
-  const onPick = useCallback(async (file: File) => {
+  const onPick = useCallback(async (file: Blob, name = 'sticker') => {
     const id = ++runId.current;
     setStage('working');
     setError(null);
     setCutout(null);
     setProgress(null);
-    setFileName(file.name.replace(/\.[^.]+$/, '') || 'sticker');
+    setFileName((file instanceof File ? file.name : name).replace(/\.[^.]+$/, '') || 'sticker');
     try {
       const photo = await loadPhoto(file);
       if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
       photoRef.current = photo;
-      const result = await segmentImage({
-        imageUrl: photo.url,
-        onProgress: (p) => {
-          if (id === runId.current) setProgress(p);
-        },
-      });
+      // Already cut out (a subject copied from Photos, a transparent PNG): keep its own edges, skip the model.
+      const own = alphaIfAlreadyCutOut(photo.pixels.data);
+      const result = own
+        ? { width: photo.pixels.width, height: photo.pixels.height, alpha: own }
+        : await segmentImage({
+          imageUrl: photo.url,
+          onProgress: (p) => {
+            if (id === runId.current) setProgress(p);
+          },
+        });
       if (id !== runId.current) return;
       if (result.width !== photo.pixels.width || result.height !== photo.pixels.height) {
         throw new Error('The model returned a different image size');
@@ -132,6 +150,37 @@ export default function StickerLab() {
       setError(err instanceof Error ? err.message : 'Something went wrong while cutting out the photo.');
     }
   }, []);
+
+  // Paste an image anywhere on the page (Cmd/Ctrl+V), e.g. a subject copied from Photos.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith('image/'));
+      const file = item?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      void onPick(file, 'pasted');
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [onPick]);
+
+  const canReadClipboard = typeof navigator !== 'undefined' && typeof navigator.clipboard?.read === 'function';
+  const onPasteButton = async () => {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) {
+          void onPick(await item.getType(type), 'pasted');
+          return;
+        }
+      }
+      setStage('error');
+      setError('No image on the clipboard. Copy a photo or a lifted subject first.');
+    } catch {
+      setStage('error');
+      setError('Could not read the clipboard. Try Cmd/Ctrl+V on this page instead.');
+    }
+  };
 
   const onCanvasTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!cutout || cutout.choices.length < 2) return;
@@ -210,6 +259,15 @@ export default function StickerLab() {
             }}
           />
         </label>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {canReadClipboard && (
+            <Button variant="outline" onClick={() => void onPasteButton()} disabled={stage === 'working'}>
+              <ClipboardPaste className="mr-2 h-4 w-4" />
+              Paste image
+            </Button>
+          )}
+          <span>Or press Cmd/Ctrl+V. A subject copied from Photos keeps its own edges.</span>
+        </div>
 
         {stage === 'working' && (
           <div role="status" aria-live="polite" className="flex flex-col gap-2">
@@ -254,10 +312,15 @@ export default function StickerLab() {
                 <Download className="mr-2 h-4 w-4" />
                 Download PNG
               </Button>
+              <Button variant="outline" aria-pressed={border} onClick={() => setBorder((b) => !b)}>
+                {border ? 'No border' : 'Sticker border'}
+              </Button>
+              {border && (
               <Button variant="outline" onClick={() => setSeed((s) => s + 1)}>
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Redraw outline
               </Button>
+              )}
               <Button variant="ghost" onClick={() => setBackdrop((b) => (b === 'checker' ? 'paper' : 'checker'))}>
                 {backdrop === 'checker' ? 'Paper background' : 'Checkerboard'}
               </Button>

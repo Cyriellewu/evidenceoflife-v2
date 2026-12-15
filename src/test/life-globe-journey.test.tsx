@@ -103,6 +103,16 @@ describe('Life globe journey', () => {
     expect(screen.queryByRole('button', { name: 'Replay journey' })).toBeNull();
   });
 
+  it('puts the replay button in its own row under the globe (never over it) and has no shuffle button', () => {
+    renderGlobe();
+    const globe = screen.getByRole('img', { name: 'Life Map globe' });
+    const replay = screen.getByRole('button', { name: 'Replay journey' });
+    expect(globe.contains(replay)).toBe(false);
+    expect(replay.className).not.toContain('absolute');
+    expect(replay.closest('[data-testid="globe-journey-row"]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Random memory' })).toBeNull();
+  });
+
   it('flies the plane city to city, labels each arrival, and cleans up when done', async () => {
     renderGlobe();
     await waitFor(() => expect(layers.some((l) => l.id === 'life-clusters-dot')).toBe(true));

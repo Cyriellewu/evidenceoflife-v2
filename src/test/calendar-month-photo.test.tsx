@@ -207,6 +207,14 @@ describe('Month day page', () => {
     expect(heading()).toBe('May 2026');
   });
 
+  it('a sideways swipe anywhere in the day area (not only on the page itself) steps the day, never the month', () => {
+    render(<CalendarView {...props} />);
+    const scroller = screen.getByTestId('month-day-scroller');
+    swipe(scroller, [300, 500], [80, 505]);
+    expect(pageDate()).toBe('2026-04-09');
+    expect(heading()).toBe('April 2026');
+  });
+
   it('a vertical drag or a tiny move on the day page changes nothing', () => {
     render(<CalendarView {...props} />);
     const page = screen.getByTestId('month-day-page');

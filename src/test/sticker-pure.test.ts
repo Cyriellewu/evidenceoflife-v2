@@ -177,3 +177,21 @@ describe('buildSticker', () => {
     expect(Array.from(cut.data)).toEqual(copy);
   });
 });
+
+describe('alphaIfAlreadyCutOut', () => {
+  const img = (alphas: number[]) => {
+    const d = new Uint8ClampedArray(alphas.length * 4);
+    alphas.forEach((a, i) => { d[i * 4 + 3] = a; });
+    return d;
+  };
+  it('returns the image alpha when it has clear and solid areas', async () => {
+    const { alphaIfAlreadyCutOut } = await import('@/lib/sticker/mask');
+    const a = alphaIfAlreadyCutOut(img([0, 0, 255, 255, 128, 0, 255, 0]));
+    expect(a && Array.from(a)).toEqual([0, 0, 255, 255, 128, 0, 255, 0]);
+  });
+  it('is null for an opaque photo or a blank image', async () => {
+    const { alphaIfAlreadyCutOut } = await import('@/lib/sticker/mask');
+    expect(alphaIfAlreadyCutOut(img(Array(100).fill(255)))).toBeNull();
+    expect(alphaIfAlreadyCutOut(img(Array(100).fill(0)))).toBeNull();
+  });
+});

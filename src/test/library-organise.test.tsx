@@ -224,7 +224,8 @@ describe('StickyNotesView categories', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(screen.getByRole('button', { name: 'Books' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rename category' }));
+    // Tapping the selected chip's name renames it (no separate pencil, so chips stay narrow).
+    fireEvent.click(screen.getByRole('button', { name: 'Books' }));
     const again = screen.getByRole('textbox', { name: 'Rename category' });
     fireEvent.change(again, { target: { value: 'Reads' } });
     fireEvent.keyDown(again, { key: 'Enter' });

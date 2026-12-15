@@ -12,7 +12,7 @@ test('Choose on map saves the place under the pin onto the moment', async ({ pag
 
   await switchToRecap(page);
   const card = page.getByTestId('recap-entry').filter({ hasText: 'cathedral steps' }).first();
-  await card.getByTestId('recap-header-icon').getByText('📸', { exact: true }).click();
+  await card.getByTestId('recap-sticker').click();
   await expect(page.getByTestId('moment-edit-text')).toBeVisible();
 
   await page.getByTestId('edit-place-chip').click();

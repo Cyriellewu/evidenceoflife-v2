@@ -159,3 +159,24 @@ export function maskBounds(mask: Mask): Bounds | null {
   if (maxX < 0) return null;
   return { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
 }
+
+/**
+ * An image that is already cut out (e.g. a subject copied from Photos, or a
+ * transparent PNG) carries its own alpha: some clearly see-through pixels and
+ * some solid ones. Returns that alpha so the AI cut-out can be skipped, or null
+ * for an ordinary opaque photo.
+ */
+export function alphaIfAlreadyCutOut(rgba: ArrayLike<number>, minClearShare = 0.03, minSolidShare = 0.02): Uint8ClampedArray | null {
+  const n = Math.floor(rgba.length / 4);
+  if (n === 0) return null;
+  const alpha = new Uint8ClampedArray(n);
+  let clear = 0;
+  let solid = 0;
+  for (let i = 0; i < n; i++) {
+    const a = rgba[i * 4 + 3];
+    alpha[i] = a;
+    if (a < 16) clear++;
+    else if (a > 200) solid++;
+  }
+  return clear / n >= minClearShare && solid / n >= minSolidShare ? alpha : null;
+}

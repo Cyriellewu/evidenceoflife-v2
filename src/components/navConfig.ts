@@ -1,4 +1,4 @@
-import { DoodleCalendar, DoodleLibrary, DoodleMap, DoodlePin, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
+import { DoodleBowl, DoodleCalendar, DoodleLibrary, DoodleMap, DoodlePin, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
 import type { TabType } from '@/types';
 
 // Icon tint per section (nav-tint-* classes in index.css set --nav-tint).
@@ -8,15 +8,17 @@ export const NAV_TINT: Record<string, string> = {
   map: 'nav-tint-dusty',
   notes: 'nav-tint-lavender',
   dues: 'nav-tint-cream',
+  food: 'nav-tint-peach',
 };
 
-export type SheetKey = 'notes' | 'dues' | 'habits' | 'links';
+export type SheetKey = 'notes' | 'dues' | 'habits' | 'food';
 
-// Maps a sheet-opener tab id to the Index activeSheet keys it covers. Notes +
-// Links share the Library sheet; Deadlines + Habits share the Upcoming sheet.
+// Maps a sheet-opener tab id to the Index activeSheet keys it covers. Notes is a
+// single sheet; Deadlines + Habits share the Upcoming sheet.
 export const SHEET_KEYS_BY_TAB: Partial<Record<TabType, SheetKey[]>> = {
-  notes: ['notes', 'links'],
+  notes: ['notes'],
   dues: ['dues', 'habits'],
+  food: ['food'],
 };
 
 // Primary navigation tabs (full-page views)
@@ -26,15 +28,16 @@ export const tabConfig: { id: TabType; icon: DoodleIcon; labelKey: string }[] = 
   { id: 'map', icon: DoodleMap, labelKey: 'nav.places' },
 ];
 
-// Sheet-opener quick-access buttons: Library (notes + quick links) and
+// Sheet-opener quick-access buttons: Notes and
 // Upcoming (deadlines + habits), each opening one shared sheet.
 export type SheetItem = { id: TabType; icon: DoodleIcon; shortLabel: string; hint: string };
 export const sheetGroups: { labelKey: string; items: SheetItem[] }[] = [
   {
     labelKey: 'sidenav.more',
     items: [
-      { id: 'notes', icon: DoodleLibrary, shortLabel: 'Library', hint: 'Notes & quick links' },
+      { id: 'notes', icon: DoodleLibrary, shortLabel: 'Notes', hint: 'Lists & things to remember' },
       { id: 'dues', icon: DoodlePin, shortLabel: 'Upcoming', hint: 'Deadlines & habits' },
+      { id: 'food', icon: DoodleBowl, shortLabel: 'What to eat', hint: 'Spin for a meal' },
     ],
   },
 ];

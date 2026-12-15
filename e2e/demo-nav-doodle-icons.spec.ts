@@ -10,10 +10,10 @@ test('mobile drawer shows hand-drawn doodle nav icons', async ({ page }) => {
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  for (const name of ['sun', 'calendar', 'map', 'library', 'pin', 'note', 'link', 'clock', 'habit']) {
+  for (const name of ['sun', 'calendar', 'map', 'library', 'pin', 'clock', 'habit']) {
     await expect(dialog.getByTestId(`doodle-icon-${name}`).first()).toBeVisible();
   }
-  await expect(dialog.getByRole('button', { name: /^Library/ })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Notes/ })).toBeVisible();
   await page.waitForTimeout(800);
   await page.screenshot({ path: process.env.NAV_SHOT ?? 'test-results/nav-drawer.png' });
 });

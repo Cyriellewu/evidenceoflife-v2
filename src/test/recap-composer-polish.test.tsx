@@ -139,15 +139,15 @@ describe('Recap composer', () => {
     if (dist) expect(dist.querySelectorAll('[data-testid="day-distribution-seg"]').length).toBeGreaterThan(0);
   });
 
-  it('a moment added after load gets the doodle entrance; existing rows stay still', async () => {
+  it('a moment added after load gets the sticker entrance; existing rows stay still', async () => {
     const a = moment({ id: 'a', text: 'First', timer_seconds: 1800 });
     const { rerender } = render(todayTree([a]));
-    const dots = await screen.findAllByTestId('recap-stream-dot');
+    const dots = await screen.findAllByTestId('recap-sticker');
     expect(dots).toHaveLength(1);
     expect(dots[0].className).not.toContain('doodle-pop');
     const b = moment({ id: 'b', text: 'Second', createdAt: new Date(`${DATE}T10:00:00`).toISOString() });
     rerender(todayTree([a, b]));
-    const after = await screen.findAllByTestId('recap-stream-dot');
+    const after = await screen.findAllByTestId('recap-sticker');
     expect(after).toHaveLength(2);
     expect(after.filter(d => d.className.includes('doodle-pop'))).toHaveLength(1);
     expect(document.querySelectorAll('[data-fresh="true"]')).toHaveLength(1);

@@ -4,8 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 
 const segmentImage = vi.fn();
 vi.mock('@/lib/sticker/segment', () => ({ segmentImage: (...a: unknown[]) => segmentImage(...a) }));
+let photoData = new Uint8ClampedArray(64);
 vi.mock('@/lib/sticker/image', () => ({
-  loadPhoto: async () => ({ pixels: { width: 4, height: 4, data: new Uint8ClampedArray(64) }, url: 'blob:photo' }),
+  loadPhoto: async () => ({ pixels: { width: 4, height: 4, data: photoData }, url: 'blob:photo' }),
   drawPixels: vi.fn(),
   cropToContent: (b: unknown) => b,
   pixelsToPngBlob: async () => new Blob(),
@@ -21,6 +22,7 @@ function pick() {
 
 afterEach(() => {
   segmentImage.mockReset();
+  photoData = new Uint8ClampedArray(64);
 });
 
 describe('StickerLab', () => {
@@ -48,5 +50,22 @@ describe('StickerLab', () => {
     render(<MemoryRouter><StickerLab /></MemoryRouter>);
     pick();
     expect(await screen.findByRole('alert')).toHaveTextContent(/No clear object/);
+  });
+
+  it('a pasted image that is already cut out skips the model and can drop the border', async () => {
+    URL.revokeObjectURL = vi.fn();
+    photoData = new Uint8ClampedArray(64);
+    for (let p = 0; p < 16; p++) photoData[p * 4 + 3] = p % 4 < 2 ? 255 : 0; // left half solid, right half clear
+    render(<MemoryRouter><StickerLab /></MemoryRouter>);
+    const file = new File(['x'], 'lifted.png', { type: 'image/png' });
+    const ev = new Event('paste', { bubbles: true, cancelable: true }) as Event & { clipboardData: unknown };
+    ev.clipboardData = { items: [{ type: 'image/png', getAsFile: () => file }] };
+    window.dispatchEvent(ev);
+    const toggle = await screen.findByRole('button', { name: 'No border' });
+    expect(segmentImage).not.toHaveBeenCalled();
+    expect(ev.defaultPrevented).toBe(true);
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Sticker border' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Redraw outline/ })).toBeNull();
   });
 });

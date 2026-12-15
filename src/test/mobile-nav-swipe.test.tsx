@@ -74,15 +74,15 @@ describe('MobileNavChrome swipe-to-close', () => {
 });
 
 describe('MobileNavChrome drawer hierarchy', () => {
-  it('sets Library and Upcoming a step smaller than the main tabs, and their children smaller again (one step below the first WenKai pass, owner: too big)', async () => {
+  it('sets Notes and Upcoming a step smaller than the main tabs, and their children smaller again (one step below the first WenKai pass, owner: too big)', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const label = (name: RegExp) => screen.getAllByText(name)[0];
     expect(label(/^Day$/).className).toContain('text-title2');
-    expect(label(/^Library$/).className).toContain('text-title3');
+    expect(label(/^Notes$/).className).toContain('text-title3');
     expect(label(/^Upcoming$/).className).toContain('text-title3');
-    // A Library child such as Notes sits a size below its parent.
-    expect(label(/^Notes$/).className).toContain('text-headline');
+    // An Upcoming child such as Deadlines sits a size below its parent.
+    expect(label(/^Deadlines$/).className).toContain('text-headline');
   });
 });
 
@@ -114,7 +114,7 @@ describe('MobileNavChrome drawer branding and tree', () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const connectors = screen.getAllByTestId('drawer-connector');
-    expect(connectors.length).toBeGreaterThanOrEqual(4);
+    expect(connectors.length).toBeGreaterThanOrEqual(2);
     for (const c of connectors) {
       expect(c.tagName.toLowerCase()).toBe('svg');
       expect(c.getAttribute('stroke')).toBe('currentColor');
@@ -141,7 +141,7 @@ describe('MobileNavChrome menu button', () => {
 });
 
 describe('MobileNavChrome drawer redesign', () => {
-  it('has a hand-inked rule under the logo row and marks the selected row with a hand-drawn underline', async () => {
+  it('has a hand-inked rule under the logo row and marks the selected row with a soft fill, no underline', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const divider = screen.getByTestId('drawer-header-divider');
@@ -152,7 +152,9 @@ describe('MobileNavChrome drawer redesign', () => {
     expect(day).toHaveAttribute('aria-current', 'true');
     expect(day.className).toContain('rounded-full');
     expect(day.className).not.toContain('bg-foreground/[0.09]');
-    expect(day.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
+    expect(day.querySelector('[data-testid="doodle-underline"]')).toBeNull();
+    expect(day.className).toContain('bg-primary/10');
+    expect(day.querySelector('[data-testid="nav-label"]')!.className).toContain('font-semibold');
     expect(day.className).not.toContain('glass-thin');
   });
 

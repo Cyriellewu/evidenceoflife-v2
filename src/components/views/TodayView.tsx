@@ -54,6 +54,7 @@ import { getMomentDisplayTags } from '@/lib/momentTags';
 import { useCustomOptions } from '@/hooks/useCustomOptions';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { getActivityAccentColor, getActivityTagIcon } from '@/lib/activityColors';
+import { pickRecapSticker, type RecapStickerKind } from '@/lib/recapSticker';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { toast } from 'sonner';
@@ -1644,7 +1645,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
             {/* Life Stream: flowing vertical line with dots, threads, phase labels */}
             {(() => {
-              type TaggedItem = typeof timelineItems[0] & { tag: string; dotColor: string; tagIcon?: string; title: string };
+              type TaggedItem = typeof timelineItems[0] & { tag: string; dotColor: string; sticker: RecapStickerKind; title: string };
               const tagged: TaggedItem[] = timelineItems.map(item => {
                 const title = item.type === 'todo' ? item.data.title : item.type === 'imported' ? item.data.title : (parseSubtitleDetail(item.data.text).subtitle || '');
                 const tags = item.type === 'todo' ? item.data.tags : item.type === 'imported' ? undefined : item.data.tags;
@@ -1656,8 +1657,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                     : undefined;
                 const fallback = workTypeFallback || (item.type === 'todo' ? 'hsl(var(--primary))' : item.type === 'imported' ? 'hsl(var(--accent))' : '#D5AE4C');
                 const dotColor = getActivityAccentColor({ title, tags, isDarkMode }) || fallback;
-                const tagIcon = getActivityTagIcon(title, tags);
-                return { ...item, tag, dotColor, tagIcon, title };
+                const sticker = pickRecapSticker({
+                  title,
+                  tags,
+                  emoji: item.type === 'moment' ? item.data.emoji || undefined : item.type === 'imported' ? '📅' : undefined,
+                });
+                return { ...item, tag, dotColor, sticker, title };
               });
 
               // Extract keywords from title
@@ -1711,7 +1716,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                     continue;
                   }
                 }
-                threads.push({ tag: item.tag, color: item.dotColor, icon: item.tagIcon, items: [item], startTime: item.time, endTime: itemEnd });
+                threads.push({ tag: item.tag, color: item.dotColor, items: [item], startTime: item.time, endTime: itemEnd });
               }
 
               // Generate thread names
@@ -1945,10 +1950,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 color={item.dotColor}
                                 isPlanOutline={isPlanOutline}
                                 isLast={isLastItem}
-                                nodeVariant={gi + ii}
-                                nodeIndex={ii}
-                                // Status marks and the category doodle sit by the time, so the title gets the card's full width.
-                                headerIcon={item.tagIcon ? <DoodleEmoji emoji={item.tagIcon} /> : undefined}
+                                // The sticker and the status marks sit by the time, so the title gets the card's full width.
+                                sticker={item.sticker}
                                 headerExtra={isPlanOutline ? (
                                   <span data-testid="recap-todo-status" className="inline-flex items-center text-caption2 font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full">
                                     {t('recap.missed')}
@@ -2063,9 +2066,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 cardIndex={meta?.cardIndex}
                                 timeStr={timeStr}
                                 color={item.dotColor}
-                                isLast={isLastItem}
-                                nodeVariant={gi + ii}
-                                nodeIndex={ii}
+                                sticker={item.sticker}
                               >
                                 <div className="group/card relative">
                                   <div className="flex min-w-0 items-start gap-2">
@@ -2165,17 +2166,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 </button>
                               ) : undefined}
                               fresh={freshMomentIds.has(moment.id)}
-                              // The doodle by the time still opens the full edit card, as it did beside the title.
-                              headerIcon={item.tagIcon || moment.emoji ? (
-                                <button type="button" aria-label={`${t('recap.editMoment')} · ${parseSubtitleDetail(moment.text).subtitle || timeStr}`} className="-m-1 rounded p-1" onClick={() => startEdit(moment)}>
-                                  <DoodleEmoji emoji={(item.tagIcon || moment.emoji)!} />
-                                </button>
-                              ) : undefined}
+                              // The sticker by the time still opens the full edit card, as the doodle did.
+                              sticker={item.sticker}
+                              stickerLabel={`${t('recap.editMoment')} · ${parseSubtitleDetail(moment.text).subtitle || timeStr}`}
+                              onStickerClick={() => startEdit(moment)}
                               timeStr={timeStr}
                               color={item.dotColor}
-                              isLast={isLastItem}
-                                nodeVariant={gi + ii}
-                                nodeIndex={ii}
                             >
                               {editingMoment === moment.id ? (
                                 /* ── Inline edit mode ── */
@@ -2506,12 +2502,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   cardIndex={cardMeta.get(item)?.cardIndex}
                                   timeStr={format(summary.start, 'HH:mm')}
                                   color={item.dotColor}
-                                  nodeVariant={gi + ii}
-                                  nodeIndex={ii}
+                                  sticker={item.sticker}
                                 >
                                   <MergedRecapSummary
                                     title={item.title}
-                                    icon={item.tagIcon}
                                     start={summary.start}
                                     end={summary.end}
                                     count={summary.count}
@@ -2542,7 +2536,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     const clock = format(it.time, 'HH:mm');
                                     return {
                                       id: itemId(it),
-                                      emoji: it.tagIcon || (it.type === 'moment' ? it.data.emoji || undefined : undefined) || (it.type === 'imported' ? '📅' : undefined),
+                                      sticker: it.sticker,
+                                      color: it.dotColor,
                                       title: it.title || (lang === 'zh' ? '记录' : 'Moment'),
                                       time: clock,
                                       duration: min > 0 ? formatMinutes(min) : undefined,
