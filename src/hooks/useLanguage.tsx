@@ -375,8 +375,6 @@ const translations: Record<string, Record<Lang, string>> = {
   'horizon.keptLabel': { zh: '留住的话', en: 'In your words' },
   'horizon.empty': { zh: '这段时间还没有记录', en: 'Nothing here yet' },
   // SideNav phase groups
-  'sidenav.dailyLoop': { zh: '每日循环', en: 'Daily loop' },
-  'sidenav.more': { zh: '更多', en: 'More' },
   // Landing — header & hero
   'landing.tagline': { zh: '你真的活过的证据', en: 'Proof you actually lived' },
   'landing.eyebrow': { zh: '给 ADHD 和“时间盲”的你', en: 'For ADHD and time-blind days' },
