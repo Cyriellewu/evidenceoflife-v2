@@ -102,6 +102,9 @@ See `.github/copilot-instructions.md` for timeline block color rules. Summary:
 
 - Dark-mode timeline blocks are solid, restrained fills — not muddy washes
 - Use `activityColors` / work-type helpers; don't invent a new palette ad hoc
+- Journal look (Recap, notes, stickers, postmarks, postcard templates): read
+  `docs/design/journal-style.md` first — owner's taste, rejected designs, layout
+  rules. Append new owner references and rejections there.
 
 ## Where to look
 
