@@ -186,6 +186,8 @@ describe('SideNav More group', () => {
       'Notes: Lists & things to remember',
       'Upcoming: Deadlines & habits',
       'What to eat: Spin for a meal',
+      'Postmarks: Your keepsake stamps',
+      'Sticker maker: Cut a photo into a sticker',
     ]);
     fireEvent.click(items[2]);
     expect(onTabChange).toHaveBeenCalledWith('food');

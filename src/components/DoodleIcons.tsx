@@ -109,6 +109,26 @@ export const DoodleNotepad = make(
   </>,
 );
 
+/** A postage stamp with a wobbly postmark ring beside it (Postmarks). */
+export const DoodleStamp = make(
+  'stamp',
+  <>
+    <path d="M5.2 6.2 C5.2 4.9 7.4 4.7 8.6 5 C9.4 4 11.6 4 12.4 5 C13.6 4.6 15.4 4.9 15.4 6.2 C16.5 7.2 16.5 9 15.4 9.8 C15.9 11 15.9 12.6 15.4 13.6 C16.6 14.6 16.4 16.6 15.2 17.2 C14.4 18.2 12.6 18.3 11.8 17.4 C10.6 18.4 8.6 18.2 8 17.2 C6.4 17.5 5 16.6 5.4 15.2 C4.5 14.2 4.7 12.4 5.4 11.6 C4.6 10.4 4.6 8.2 5.4 7.4 Z" />
+    <path d="M17.2 14.6 C19.8 14 21.6 15.8 21 18.2 C20.4 20.4 17.8 21 16.2 19.6 C14.8 18.2 15.4 15.6 17.2 14.6" />
+    <path d="M8.4 9.6 C9.6 8.8 11.2 9 12.2 9.8" />
+  </>,
+);
+
+/** A sticker with one corner peeling up (Sticker maker). */
+export const DoodleSticker = make(
+  'sticker',
+  <>
+    <path d="M5 5.6 C9.2 5.2 14.4 5.3 18.8 5.6 C19.1 9.4 19.1 12.6 18.8 14 C16.6 14.2 15 15.8 14.6 18.8 C11 19 7.4 18.9 5.2 18.7 C4.8 14.6 4.8 9.8 5 5.6" />
+    <path d="M14.6 18.8 C14.8 16.8 16.4 14.4 18.8 14" />
+    <path d="M9.2 10 C9.8 8.8 11.6 9 11.8 10.2 C12 11.6 9.8 12 9.2 10" />
+  </>,
+);
+
 /** Two chain links (Links). */
 export const DoodleLink = make(
   'link',
