@@ -114,6 +114,16 @@ All templates are drawn client-side on canvas from data the page already has: th
 
 Cut-out rule (owner request): if the cut-out covers almost the whole frame, or only scattered fragments (typical of landscapes), keep the original photo and do not make it a sticker.
 
+## Next journal batch (agreed direction, plan first)
+
+From a review of the live site with the owner's main chat. Each item gets a plan reviewed by the critic agents and the owner before any code.
+
+1. Moment cards as paper: small radius, off-white paper base, a very faint paper grain, one soft shadow. No big radius, gradients or double outlines.
+2. Washi tape with colours taken from the photo, torn ends, a light texture, at most two strips a day (the existing limit).
+3. Time-of-day headings in the handwriting faces (LXGW WenKai / Caveat) with a hand-drawn underline.
+4. A very faint dot-grid paper texture on the **Recap** page. The owner was explicit: Recap, not Notes. Notes gets no dot grid. Keep at least a third of the page empty.
+5. Life Replay as a slightly tilted sticky note: tape on top, handwritten body, its last line as a small date stamp.
+
 ## Sources and licences
 
 We borrow ideas, never text. Write our own prompts, code and copy.
