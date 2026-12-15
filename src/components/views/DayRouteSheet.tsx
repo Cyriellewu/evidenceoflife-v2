@@ -7,6 +7,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
+import { anchoredToday, DEMO_DAY_STR } from '@/lib/demoAnchor';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { Calendar } from '@/components/ui/calendar';
 import { PageHeader } from '@/components/ui/page-header';
@@ -447,7 +448,9 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   const zh = lang === 'zh';
   const { formatDate } = useDateLocale();
   const owner = useRouteOwner();
-  const todayKey = localDayKey(Date.now());
+  const { isDemo } = useAuth();
+  // The public demo's data lives on its pinned day, which counts as "today" there.
+  const todayKey = isDemo ? DEMO_DAY_STR : localDayKey(Date.now());
   const [dayKey, setDayKey] = useState(initialDayKey ?? todayKey);
   const [mode, setMode] = useState<Mode>('day');
   // Any day inside the period shown in Month / Quarter / Year.
@@ -591,7 +594,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
                   setDayKey(format(d, 'yyyy-MM-dd'));
                   setPickerOpen(false);
                 }}
-                disabled={{ after: new Date() }}
+                disabled={{ after: anchoredToday(isDemo) }}
                 modifiers={{ hasRoute: routeDays }}
                 modifiersClassNames={{ hasRoute: 'font-bold text-primary' }}
               />

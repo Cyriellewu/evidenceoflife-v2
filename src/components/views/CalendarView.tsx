@@ -31,6 +31,7 @@ import { Todo } from '@/hooks/useTodos';
 import { cn } from '@/lib/utils';
 import { useImportedEvents } from '@/hooks/useImportedEvents';
 import { useAuth } from '@/hooks/useAuth';
+import { anchoredToday } from '@/lib/demoAnchor';
 import { ICSImportManager } from '@/components/views/ICSImportManager';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ViewSwitcher } from '@/components/Calendar/ViewSwitcher';
@@ -918,6 +919,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 recordedDates={recordedDates}
                 dayEvents={dayEvents}
                 lang={lang}
+                today={anchoredToday(isDemo)}
                 onMonthClick={() => handleMonthSelect(month)}
                 onDayClick={(day) => {
                   setCurrentDate(day);
@@ -974,18 +976,20 @@ interface YearMiniMonthProps {
   recordedDates: Set<string>;
   dayEvents: Map<string, DayEventChip[]>;
   lang: string;
+  /** Which day counts as today (the public demo is pinned to its data day). */
+  today: Date;
   onMonthClick: () => void;
   onDayClick: (date: Date) => void;
 }
 
-function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, onDayClick }: YearMiniMonthProps) {
+function YearMiniMonth({ month, recordedDates, dayEvents, lang, today, onMonthClick, onDayClick }: YearMiniMonthProps) {
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(month));
     const end = endOfWeek(endOfMonth(month));
     return eachDayOfInterval({ start, end });
   }, [month]);
 
-  const isCurrentMonthCard = isSameMonth(month, new Date());
+  const isCurrentMonthCard = isSameMonth(month, today);
 
   return (
     <div className="flex flex-col">
@@ -1017,7 +1021,7 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
           const dayEventItems = dayEvents.get(dateStr) || [];
           const hasEvents = dayEventItems.length > 0;
           const blob = dayBlobStyle(dayEventItems);
-          const isTodayDate = isToday(day);
+          const isTodayDate = isSameDay(day, today);
 
           return (
             <button
