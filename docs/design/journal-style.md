@@ -124,4 +124,4 @@ We borrow ideas, never text. Write our own prompts, code and copy.
 
 ## Reference images
 
-The repo is public. Owner-shared screenshots of other people's work (journals, prompt posts, creators' photos) are **not** committed here. We commit only our own redrawn diagrams and written descriptions. The originals stay in the owner's private storage.
+The repo is public. Owner-shared screenshots of other people's work (journals, prompt posts, creators' photos) are **not** committed here. We commit only our own redrawn diagrams and written descriptions. The originals stay in the owner's private storage. A working copy is kept in `docs/design/references-local/`, which is git-excluded through `.git/info/exclude` and must never be pushed. It exists only on the machine that has it.
