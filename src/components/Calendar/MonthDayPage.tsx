@@ -2,7 +2,7 @@ import { forwardRef, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
-import { RecapCompactRun, RecapHourRuler, RecapPhotoCollage, StreamNode, type CompactEntry } from '@/components/views/today/RecapScrapbook';
+import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from '@/components/views/today/RecapScrapbook';
 import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from '@/components/views/today/recapLayout';
 import { cn } from '@/lib/utils';
 
@@ -42,7 +42,7 @@ const hourOf = (time?: string) => (time ? Number(time.slice(0, 2)) : NaN);
 /**
  * The page for one picked day below / beside the month wall: the same journal
  * layout as Today's Recap (paper cards for the entries that matter, photo
- * collages, one folded line for the small rest, an hour ruler in the margin),
+ * collages, small hand-drawn mini cards for the rest, an hour ruler in the margin),
  * with arrows to step to the previous or next day. Swipe is wired by the parent
  * through the forwarded ref.
  */
@@ -52,8 +52,6 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
 ) {
   const zh = lang === 'zh';
   const [lightbox, setLightbox] = useState<{ photos: string[]; index: number } | null>(null);
-  const [liftedIds, setLiftedIds] = useState<ReadonlySet<string>>(new Set());
-  const [compactOpen, setCompactOpen] = useState(false);
   const dateKey = format(date, 'yyyy-MM-dd');
 
   const blocks = useMemo(() => {
@@ -65,8 +63,8 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
       pinned: it.pinned,
       textLength: it.label.length + (it.detail?.length ?? 0),
     }));
-    return planRecapBlocks(inputs, liftedIds);
-  }, [items, liftedIds]);
+    return planRecapBlocks(inputs);
+  }, [items]);
 
   const hours = items.map((it) => hourOf(it.timeLabel)).filter((h) => Number.isFinite(h));
   const ruler = hours.length > 0 ? rulerHours(Math.min(...hours), Math.max(...hours)) : [];
@@ -110,27 +108,23 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
             {ruler.length > 0 && <RecapHourRuler hours={ruler} />}
             <div data-testid="month-day-recap" className="grid min-w-0 flex-1 grid-cols-2 items-start gap-x-3 gap-y-4 pt-2">
               {blocks.map((block) => {
-                if (block.kind === 'compact') {
-                  const entries: CompactEntry[] = block.indices.map((i) => {
+                if (block.kind === 'mini') {
+                  const entries: MiniEntry[] = block.indices.map((i) => {
                     const it = items[i];
-                    const meta = it.durationMin && it.durationMin > 0 ? formatMinutes(it.durationMin) : (it.timeLabel ?? '');
                     return {
                       id: it.id,
                       emoji: it.emoji || (it.type === 'imported' ? '📅' : undefined),
                       title: it.label,
-                      meta,
+                      time: it.timeLabel,
+                      duration: it.durationMin && it.durationMin > 0 ? formatMinutes(it.durationMin) : undefined,
                       label: `${it.timeLabel ?? ''} ${it.label}`.trim(),
                     };
                   });
                   return (
-                    <RecapCompactRun
-                      key={`compact-${entries[0].id}`}
+                    <RecapMiniRun
+                      key={`mini-${entries[0].id}`}
                       entries={entries}
-                      expanded={compactOpen}
-                      onToggle={() => setCompactOpen((v) => !v)}
-                      onOpen={(id) => setLiftedIds((prev) => new Set(prev).add(id))}
-                      moreLabel={zh ? '+{n} 条' : '+{n} more'}
-                      lessLabel={zh ? '收起' : 'Less'}
+                      onOpen={(id) => { const it = items.find((x) => x.id === id); if (it) onOpenItem(it); }}
                     />
                   );
                 }

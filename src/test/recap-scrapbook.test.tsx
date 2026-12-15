@@ -8,8 +8,8 @@ vi.mock('@/components/StorageImage', () => ({
 }));
 
 import {
-  RecapCompactRun,
   RecapHourRuler,
+  RecapMiniRun,
   RecapPhotoCollage,
   RecapStamp,
   StreamNode,
@@ -105,16 +105,24 @@ describe('small journal pieces', () => {
     expect(screen.getByTestId('recap-stamp')).toHaveTextContent('73h');
   });
 
-  it('RecapCompactRun folds past three entries behind "+N" and opens one on tap', () => {
-    const entries = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, title: `T${id}`, meta: '5m', label: `T${id} 5m` }));
+  it('RecapMiniRun draws every entry as its own mini card (no fold, no "+N"), with a hand-drawn outline', () => {
+    const entries = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, title: `T${id}`, time: '10:00', duration: '5m', label: `10:00 T${id}` }));
     const onOpen = vi.fn();
-    const onToggle = vi.fn();
-    render(<RecapCompactRun entries={entries} expanded={false} onToggle={onToggle} onOpen={onOpen} moreLabel="+{n}" lessLabel="Less" />);
-    expect(screen.getAllByTestId('recap-compact-chip')).toHaveLength(3);
-    expect(screen.getByTestId('recap-compact-more')).toHaveTextContent('+2');
-    fireEvent.click(screen.getAllByTestId('recap-compact-chip')[1]);
+    render(<RecapMiniRun entries={entries} onOpen={onOpen} />);
+    const cards = screen.getAllByTestId('recap-mini-card');
+    expect(cards).toHaveLength(5);
+    expect(screen.getAllByTestId('recap-mini-outline')).toHaveLength(5);
+    expect(screen.queryByText(/\+\d/)).toBeNull();
+    expect(cards[1]).toHaveTextContent('Tb');
+    expect(cards[1]).toHaveTextContent('10:00');
+    expect(cards[1]).toHaveTextContent('5m');
+    expect(parseFloat(cards[1].style.getPropertyValue('--tilt'))).toBeLessThanOrEqual(2.5);
+    fireEvent.click(cards[1]);
     expect(onOpen).toHaveBeenCalledWith('b');
-    fireEvent.click(screen.getByTestId('recap-compact-more'));
-    expect(onToggle).toHaveBeenCalled();
+  });
+
+  it('a mini card title clamps to two lines', () => {
+    render(<RecapMiniRun entries={[{ id: 'a', title: 'A very long plain entry title that would run on', label: 'x' }]} onOpen={() => {}} />);
+    expect(screen.getByText(/A very long/).className).toContain('line-clamp-2');
   });
 });

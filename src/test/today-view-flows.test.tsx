@@ -441,7 +441,15 @@ describe('TodayView recap journal page', () => {
   });
   const SYNTHETIC_PHOTOS = ['data:image/png;base64,AAA', 'data:image/png;base64,BBB', 'data:image/png;base64,CCC', 'data:image/png;base64,DDD', 'data:image/png;base64,EEE'];
 
-  it('folds short, plain entries into one compact line between the cards', () => {
+  it('a 5-minute plain entry is a mini card on its own, with no tap needed', () => {
+    renderToday({}, [short('c1', 'Coffee', '10:10', 5)]);
+    const mini = screen.getByTestId('recap-mini-card');
+    expect(mini).toHaveTextContent('Coffee');
+    expect(mini).toHaveTextContent('5m');
+    expect(screen.queryByTestId('recap-entry')).toBeNull();
+  });
+
+  it('short, plain entries become mini cards between the full cards (no compact line, no "+N")', () => {
     renderToday({}, [
       moment({ id: 'big', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 }),
       short('c1', 'Coffee', '10:10', 5),
@@ -449,22 +457,22 @@ describe('TodayView recap journal page', () => {
       moment({ id: 'p', text: 'Pier', photos: ['user/p.jpg'], createdAt: at('10:40') }),
     ]);
     expect(screen.getAllByTestId('recap-entry')).toHaveLength(2);
-    const run = screen.getByTestId('recap-compact-run');
-    expect(run).toHaveTextContent('Coffee');
-    expect(run).toHaveTextContent('5m');
-    expect(run).toHaveTextContent('Walk');
-    expect(run).toHaveTextContent('8m');
+    const minis = screen.getAllByTestId('recap-mini-card');
+    expect(minis).toHaveLength(2);
+    expect(minis[0]).toHaveTextContent('Coffee');
+    expect(minis[1]).toHaveTextContent('Walk');
+    expect(minis[1]).toHaveTextContent('8m');
+    expect(screen.queryByTestId('recap-compact-run')).toBeNull();
   });
 
-  it('tapping a compact entry lifts it into a full card, and +N opens the rest of a long run', () => {
+  it('a long run of plain entries shows every one as a mini card; tapping one lifts it into a full card', () => {
     renderToday({}, [
       short('c1', 'One', '10:00', 2), short('c2', 'Two', '10:05', 2), short('c3', 'Three', '10:10', 2), short('c4', 'Four', '10:15', 2), short('c5', 'Five', '10:20', 2),
     ]);
-    expect(screen.getAllByTestId('recap-compact-chip')).toHaveLength(3);
-    fireEvent.click(screen.getByTestId('recap-compact-more'));
-    expect(screen.getAllByTestId('recap-compact-chip')).toHaveLength(5);
-    fireEvent.click(screen.getAllByTestId('recap-compact-chip')[1]);
+    expect(screen.getAllByTestId('recap-mini-card')).toHaveLength(5);
+    fireEvent.click(screen.getAllByTestId('recap-mini-card')[1]);
     expect(screen.getAllByTestId('recap-entry')).toHaveLength(1);
+    expect(screen.getAllByTestId('recap-mini-card')).toHaveLength(4);
     expect(screen.getByRole('button', { name: 'Edit title: Two' })).toBeInTheDocument();
   });
 

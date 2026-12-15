@@ -93,7 +93,7 @@ import { InlineMomentEdit } from "@/components/views/today/InlineMomentEdit";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
-import { RecapCompactRun, RecapHourRuler, RecapPhotoCollage, RecapStamp, StreamNode, type CompactEntry } from "@/components/views/today/RecapScrapbook";
+import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, RecapStamp, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
 import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
@@ -338,9 +338,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   // Merged same-name rows start collapsed; the key is the first segment's id.
   const [expandedMergeIds, setExpandedMergeIds] = useState<Set<string>>(new Set());
   // Small entries are folded into one line; opening one lifts it into a full card, "+N" opens a whole run.
-  const [expandedCompactIds, setExpandedCompactIds] = useState<Set<string>>(new Set());
-  const [expandedCompactRuns, setExpandedCompactRuns] = useState<Set<string>>(new Set());
-  const toggleCompactRun = (id: string) => setExpandedCompactRuns(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const [liftedMiniIds, setLiftedMiniIds] = useState<Set<string>>(new Set());
   const toggleMergeExpand = (id: string) => setExpandedMergeIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleStreamExpand = (id: string) => setExpandedStreamIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [editText, setEditText] = useState('');
@@ -1909,7 +1907,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               pinned: !!mo.isSpecial || freshMomentIds.has(mo.id) || editingMoment === mo.id || inlineEdit?.id === mo.id || mergeMembers.has(it),
                             };
                           };
-                          const blocks = planRecapBlocks(sectionItems.map(toLayoutInput), expandedCompactIds);
+                          const blocks = planRecapBlocks(sectionItems.map(toLayoutInput), liftedMiniIds);
                           const cardMeta = new Map<TaggedItem, { wide: boolean; tape: boolean; cardIndex: number; photoIndex: number }>();
                           for (const block of blocks) {
                             if (block.kind !== 'card') continue;
@@ -2539,31 +2537,23 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   const blockItems = block.kind === 'card' ? [sectionItems[block.index]] : block.indices.map(k => sectionItems[k]);
                                   const inserts = blockItems.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="col-span-2">{insertFor.get(it)}</div>] : []));
                                   if (block.kind === 'card') return <Fragment key={`card-${itemId(blockItems[0])}`}>{inserts}{renderEntry(blockItems[0], block.index)}</Fragment>;
-                                  const runItems = blockItems;
-                                  const runKey = itemId(runItems[0]);
-                                  const entries: CompactEntry[] = runItems.map(it => {
+                                  const entries: MiniEntry[] = blockItems.map(it => {
                                     const min = toLayoutInput(it).durationMin;
                                     const clock = format(it.time, 'HH:mm');
                                     return {
                                       id: itemId(it),
                                       emoji: it.tagIcon || (it.type === 'moment' ? it.data.emoji || undefined : undefined) || (it.type === 'imported' ? '📅' : undefined),
                                       title: it.title || (lang === 'zh' ? '记录' : 'Moment'),
-                                      meta: min > 0 ? formatMinutes(min) : clock,
+                                      time: clock,
+                                      duration: min > 0 ? formatMinutes(min) : undefined,
                                       label: `${clock} ${it.title || ''}${min > 0 ? ` · ${formatMinutes(min)}` : ''}`.trim(),
                                       faded: !!it.isPlanOutline,
                                     };
                                   });
                                   return (
-                                    <Fragment key={`compact-${runKey}`}>
+                                    <Fragment key={`mini-${itemId(blockItems[0])}`}>
                                     {inserts}
-                                    <RecapCompactRun
-                                      entries={entries}
-                                      expanded={expandedCompactRuns.has(runKey)}
-                                      onToggle={() => toggleCompactRun(runKey)}
-                                      onOpen={(id) => setExpandedCompactIds(prev => new Set(prev).add(id))}
-                                      moreLabel={lang === 'zh' ? '+{n} 条' : '+{n} more'}
-                                      lessLabel={lang === 'zh' ? '收起' : 'Less'}
-                                    />
+                                    <RecapMiniRun entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
                                     </Fragment>
                                   );
                                 })}

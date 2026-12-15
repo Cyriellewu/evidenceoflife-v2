@@ -58,14 +58,12 @@ describe('day blobs', () => {
 });
 
 describe('month day page rows', () => {
-  it('small entries fold into one line; lifting one into a card and tapping it opens the small card for that item only', () => {
+  it('small entries are mini cards; tapping one opens the small card for that item only', () => {
     render(<CalendarView {...props} />);
     expect(screen.queryByTestId('month-day-agenda')).toBeNull();
-    const chips = screen.getAllByTestId('recap-compact-chip');
-    expect(chips).toHaveLength(2);
-    fireEvent.click(chips[0]);
-    const entry = screen.getByTestId('recap-entry');
-    fireEvent.click(within(entry).getByRole('button', { name: /First note/ }));
+    const minis = screen.getAllByTestId('recap-mini-card');
+    expect(minis).toHaveLength(2);
+    fireEvent.click(minis[0]);
     const card = screen.getByRole('button', { name: 'Close' }).closest('div.space-y-3') as HTMLElement;
     expect(card).toHaveTextContent('First note');
     expect(card).not.toHaveTextContent('Second note');
