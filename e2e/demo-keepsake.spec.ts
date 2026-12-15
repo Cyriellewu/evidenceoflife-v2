@@ -63,3 +63,24 @@ test('Cut out on the attached photo turns it into a keepsake on today', async ({
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.locator('[data-kind="sticker"]')).toHaveCount(2, { timeout: 10_000 });
 });
+
+test.describe('on an iPhone', () => {
+  test.use({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  });
+
+  // The in-browser model crashed iPhone Safari (out of memory). On phones the
+  // button is not offered and the model library is never fetched.
+  test('Cut out is not offered and the model library never loads', async ({ page }) => {
+    const modelRequests: string[] = [];
+    page.on('request', (r) => { if (/huggingface|transformers|onnx/i.test(r.url())) modelRequests.push(r.url()); });
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await switchToRecap(page);
+    const png = await syntheticPng(page);
+    await page.getByTestId('composer-photo-input').setInputFiles({ name: 'cup.png', mimeType: 'image/png', buffer: png });
+    await expect(page.locator('img[src^="data:image/png"]').first()).toBeVisible();
+    await expect(page.getByTestId('keepsake-cut')).toHaveCount(0);
+    expect(modelRequests).toEqual([]);
+  });
+});

@@ -55,6 +55,7 @@ import { useKeepsakeCapture, type KeptPhoto } from '@/hooks/useKeepsakeCapture';
 import { dataUrlToBlob } from '@/lib/keepsakeCapture';
 import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
 import { KeepsakeCutButton, KeepsakeStatus } from '@/components/views/today/KeepsakeControls';
+import { cutOutAvailable } from '@/lib/sticker/segment';
 import { useCustomOptions } from '@/hooks/useCustomOptions';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { getActivityAccentColor, getActivityTagIcon } from '@/lib/activityColors';
@@ -1328,7 +1329,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               className="px-2.5 pt-2.5"
             />
           )}
-          {selectedPhotos.length === 1 && !draftKeepsake && !keep.busy && !keep.pending && (
+          {selectedPhotos.length === 1 && !draftKeepsake && !keep.busy && !keep.pending && cutOutAvailable() && (
             <div className="px-2.5 pt-1">
               <KeepsakeCutButton
                 label={t('recap.keep')}

@@ -26,7 +26,8 @@ vi.mock('@/lib/geoClient', () => ({
 // The cut-out model and canvas work: faked at the edge. The real keepsake pipeline
 // (analyse, compose the die-cut edge, pick the object) runs on top of them.
 const segmentImage = vi.fn();
-vi.mock('@/lib/sticker/segment', () => ({ segmentImage: (...a: unknown[]) => segmentImage(...a) }));
+const cutOutAvailable = vi.fn(() => true);
+vi.mock('@/lib/sticker/segment', () => ({ segmentImage: (...a: unknown[]) => segmentImage(...a), cutOutAvailable: () => cutOutAvailable() }));
 vi.mock('@/lib/sticker/image', () => ({
   loadPhoto: async () => ({ pixels: { width: 4, height: 4, data: new Uint8ClampedArray(64).fill(200) }, url: 'blob:photo' }),
   cropToContent: (b: unknown) => b,
@@ -550,6 +551,17 @@ describe('TodayView Cut out (keepsake) on the draft photo', () => {
     await attach();
     expect(screen.getByTestId('keepsake-cut')).toHaveTextContent('Cut out');
     expect(screen.getByTestId('composer-trailing')).not.toContainElement(screen.getByTestId('keepsake-cut'));
+  });
+
+  it('is not offered on a phone, where the in-browser model would crash the page', async () => {
+    cutOutAvailable.mockReturnValue(false);
+    try {
+      renderToday();
+      await attach();
+      expect(screen.queryByTestId('keepsake-cut')).toBeNull();
+    } finally {
+      cutOutAvailable.mockReturnValue(true);
+    }
   });
 
   it('is not offered with two photos', async () => {
