@@ -827,7 +827,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           )}
           {activeSheet === 'food' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh]">
-              <FoodWheelView onEatToday={eatThisToday} onViewToday={viewToday} />
+              <FoodWheelView onStickToday={handleAddMoment} onEatToday={eatThisToday} onViewToday={viewToday} />
             </div>
           )}
           {(activeSheet === 'dues' || activeSheet === 'habits') && (
