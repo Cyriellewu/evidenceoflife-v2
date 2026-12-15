@@ -1251,6 +1251,12 @@
    a quick press. Drawer connectors: wipe in top to bottom, 40ms apart per row
    (--connector-i); they are stretched, so a clip wipe (like .doodle-wipe-y)
    rather than a dash, which Chrome measures in screen pixels. */
+/* Notebook paper for the sidebar: a faint dot grid in the foreground token. */
+.nav-paper {
+  background-image: radial-gradient(hsl(var(--foreground) / 0.08) 0.8px, transparent 1px);
+  background-size: 14px 14px;
+  background-position: 7px 7px;
+}
 @keyframes doodle-stamp-press { 0% { transform: scale(0.94); } 55% { transform: scale(1.04); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: no-preference) {
   .doodle-icon-draw path { stroke-dasharray: 1; animation: doodle-draw 360ms cubic-bezier(0.45, 0, 0.2, 1) both; }

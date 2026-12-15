@@ -9,6 +9,9 @@ import { useProfile } from '@/hooks/useProfile';
 import { useDues } from '@/hooks/useDues';
 import { format } from 'date-fns';
 import { NavLabel } from '@/components/NavLabel';
+import { DoodleWavyLine } from '@/components/DoodleCircle';
+import { DoodleRule } from '@/components/DoodleDivider';
+import { WashiTape } from '@/components/views/today/RecapScrapbook';
 import { StorageImage } from '@/components/StorageImage';
 import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 
@@ -103,15 +106,25 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
     <aside
       ref={sideNavRef}
       className={cn(
-        'border-border transition-[width] duration-200 ease-out',
+        'relative border-border transition-[width] duration-200 ease-out',
         isPanel
           ? 'flex w-full flex-col border-0 bg-transparent'
           : // Phone layout uses a hamburger drawer (MobileNavChrome) — keep the
             // permanent rail out of the flex flow so content is full-bleed.
-            'hidden md:block flex-shrink-0 border-r bg-[hsl(var(--surface-contrast))]',
+            'nav-paper hidden md:block flex-shrink-0 border-r border-transparent bg-[hsl(var(--surface-contrast))]',
         !isPanel && (expanded ? 'w-[268px]' : 'w-[52px]'),
       )}
     >
+      {!isPanel && (
+        // The right edge is drawn by hand, not ruled: a wobbly pen line instead of a straight border.
+        <DoodleWavyLine
+          animate={false}
+          waveLength={120}
+          strokeWidth={1.4}
+          color="hsl(var(--foreground) / 0.2)"
+          className="inset-y-0 right-0 z-10 w-2 translate-x-1/2"
+        />
+      )}
       <div className={cn(
         'flex flex-col',
         isPanel ? 'py-0.5' : 'sticky top-0 h-screen py-2.5',
@@ -125,13 +138,14 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             className={cn(
               'flex w-full items-center rounded-[12px] transition-colors',
               expanded ? 'h-14' : 'h-10',
-              expanded ? 'justify-between gap-2 bg-[hsl(var(--surface-soft))] px-2' : 'justify-center',
+              expanded ? 'relative justify-between gap-2 px-2' : 'justify-center',
             )}
             title={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
           >
+            {expanded && <WashiTape corner="right" tilt={-4} />}
             <span className={cn(
               'flex items-center justify-center rounded-[10px]',
-              expanded ? 'h-12 w-12 bg-[hsl(var(--surface-contrast))] shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]' : 'h-11 w-11'
+              expanded ? 'h-12 w-12' : 'h-11 w-11'
             )}>
               {logoVisible ? (
                 <span onError={() => setLogoVisible(false) as never}>
@@ -235,10 +249,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
 
           {/* Utility library: sheet openers grouped by role (Evidence / Obligations) */}
           {expanded ? (
-            <div className={cn(
-              'border-t border-border/40',
-              isPanel ? 'mt-1.5 space-y-1.5 pt-1.5' : 'mt-4 space-y-3 border-border/45 pt-3',
-            )}>
+            <div className={cn(isPanel ? 'mt-1.5 space-y-1.5' : 'mt-4 space-y-3')}>
+              <DoodleRule variant={1} className="text-foreground/25" />
               {sheetGroups.map((group) => (
                 <div key={group.labelKey}>
                   <span className={cn(
@@ -279,7 +291,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               ))}
             </div>
           ) : (
-            <div className="mt-3 flex flex-col gap-0.5 border-t border-border/45 pt-3">
+            <div className="mt-3 flex flex-col gap-0.5">
+              <DoodleRule variant={2} className="mb-2 text-foreground/25" />
               {sheetGroups.flatMap((group) =>
                 group.items.map(({ id, icon: Icon, shortLabel, hint }) => {
                   const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);

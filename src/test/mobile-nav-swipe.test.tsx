@@ -141,11 +141,12 @@ describe('MobileNavChrome menu button', () => {
 });
 
 describe('MobileNavChrome drawer redesign', () => {
-  it('has a hairline divider under the logo row and marks the selected row with a hand-drawn underline', async () => {
+  it('has a hand-inked rule under the logo row and marks the selected row with a hand-drawn underline', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const divider = screen.getByTestId('drawer-header-divider');
-    expect(divider.className).toContain('border-t');
+    expect(divider.querySelector('[data-testid="doodle-rule"]')).not.toBeNull();
+    expect(divider.className).not.toContain('border-t');
     expect(divider.previousElementSibling).toBe(screen.getByTestId('drawer-wordmark').parentElement);
     const day = screen.getAllByText(/^Day$/)[0].closest('button')!;
     expect(day).toHaveAttribute('aria-current', 'true');

@@ -5,6 +5,7 @@ import { DoodleClock, DoodleHabit, DoodleLink, DoodleNote, DoodleProfile, NavDoo
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
+import { DoodleRule } from '@/components/DoodleDivider';
 import { BrandLogo } from '@/components/BrandLogo';
 import { StorageImage } from '@/components/StorageImage';
 import { NavLabel } from '@/components/NavLabel';
@@ -322,7 +323,7 @@ export function MobileNavChrome({
                 Evidence of life
               </span>
             </div>
-            <div data-testid="drawer-header-divider" className="mx-4 border-t border-border" />
+            <div data-testid="drawer-header-divider" className="mx-4"><DoodleRule variant={0} className="text-foreground/25" /></div>
             <nav
               aria-label={lang === 'zh' ? '导航' : 'Navigation'}
               className="min-h-0 flex-1 touch-pan-y overflow-y-auto px-3 pb-28 pt-4"
@@ -339,7 +340,8 @@ export function MobileNavChrome({
                   }),
                 )}
               </div>
-              <div className="mt-3 space-y-1 border-t border-border/50 pt-3">
+              <div className="mt-3 space-y-1">
+                <DoodleRule variant={2} className="mb-2 text-foreground/25" />
                 {sheetGroups.flatMap((group) => group.items).map(({ id, icon, shortLabel, hint }) => {
                   const children = SHEET_CHILDREN[id] ?? [];
                   const sheetOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
