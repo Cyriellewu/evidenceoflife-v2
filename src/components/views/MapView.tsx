@@ -81,6 +81,8 @@ function syncMapPalette(triplet: string) {
 }
 /** Accent as a CSS colour for React inline styles (follows the theme live). */
 const ACCENT_CSS = 'hsl(var(--primary))';
+/** Visited cities: compact cards in a responsive grid (1 / 2 / 3 columns), each sized to its content. */
+const CITY_GRID = 'grid grid-cols-1 items-start gap-2.5 md:grid-cols-2 xl:grid-cols-3';
 
 // When a place is saved as a generic 'other' (common for geocoded spots like
 // 海淀区 whose POIs never got a category), guess a category from its name so the
@@ -1500,7 +1502,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     lang,
   ), [cities, lang]);
   const renderCityGroups = (renderCard: (city: CityCluster, index: number, country?: string) => ReactNode) => {
-    if (cityGroups.length <= 1 && (cityGroups[0]?.countries.length ?? 0) <= 1) return cities.map((c, i) => renderCard(c, i));
+    if (cityGroups.length <= 1 && (cityGroups[0]?.countries.length ?? 0) <= 1) return <div data-testid="city-grid" className={CITY_GRID}>{cities.map((c, i) => renderCard(c, i))}</div>;
     const header = (key: string, label: string, count: number) => {
       const open = !collapsedGroups.has(key);
       return (
@@ -1529,7 +1531,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
         {/* Cities sit directly under the continent (never another collapse);
             the country is just a small label on each row. */}
         {!collapsedGroups.has(cg.continent) && (
-          <div className="space-y-2 pl-3">
+          <div data-testid="city-grid" className={cn(CITY_GRID, 'pl-3')}>
             {cg.countries
               .flatMap((country) => country.items.map((item) => ({ item, country: country.known ? country.label : undefined })))
               .sort((x, y) => y.item.visits - x.item.visits)
@@ -1842,7 +1844,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
             className={cn(
               "overflow-hidden transition-[height] duration-200",
               // The globe floats on the page on its own; the flat city map keeps its card.
-              viewMode === 'world' ? 'h-[320px] lg:h-[400px]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
+              viewMode === 'world' ? 'h-[min(90vw,52vh)] lg:h-[clamp(560px,64vh,680px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
             )}
             style={viewMode === 'world' ? undefined : { border: '1px solid hsl(var(--border) / 0.4)' }}
           >
@@ -1893,7 +1895,6 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                 }, {});
                 const breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1]);
                 const dominantCategory = breakdown[0]?.[0] ?? 'other';
-                const accent = ACCENT_CSS;
                 const landmark = landmarkFor(city.cityName);
                 return (
                   <div
@@ -1905,7 +1906,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); } }}
                     aria-label={`${city.cityName} — ${city.places.length} ${lang === 'zh' ? '个地点' : 'places'}`}
-                    className="group p-4 rounded-2xl bg-card shadow-sm border border-border/30 hover:shadow-md hover:border-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-all life-map-card-enter"
+                    className="group w-full p-3.5 rounded-2xl bg-card shadow-sm border border-border/30 hover:shadow-md hover:border-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-all life-map-card-enter"
                     style={{ animationDelay: `${i * 60}ms` }}
                   >
                     <div className="flex items-center gap-3">
@@ -1946,8 +1947,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                         </div>
                       </div>
                       <span
-                        className="text-caption font-bold tabular-nums px-2 py-1 rounded-lg flex-shrink-0"
-                        style={{ color: accent, backgroundColor: withAlpha(accent, 0.1) }}
+                        data-testid="city-visit-count"
+                        className="text-caption font-bold tabular-nums px-2 py-1 rounded-lg flex-shrink-0 bg-primary/10 text-primary"
                       >
                         {city.totalVisits}
                       </span>
