@@ -1114,12 +1114,14 @@
   isolation: isolate;
 }
 
-/* Day route line: thin, translucent accent ink so overlapping stretches read as
-   one path instead of a pile. Unlayered so it beats Leaflet's stroke attributes. */
+/* Day route line: a highlighter stroke (wide, round, see-through) so overlapping stretches read as
+   one marked path instead of a pile. Unlayered so it beats Leaflet's stroke attributes. */
 .leaflet-container path.day-route-line {
   stroke: hsl(var(--globe-pin));
-  stroke-width: 2.5px;
-  stroke-opacity: 0.55;
+  stroke-width: 9px;
+  stroke-opacity: 0.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   fill: none;
 }
 
@@ -1429,6 +1431,14 @@
     --note-line: hsl(var(--note-hue) / 0.2);
     --note-wash: hsl(var(--note-hue) / 0.18);
   }
+}
+
+/* Hand-journal paper: a faint dot grid in the note's own hairline colour, a
+   thin lift shadow. */
+.note-paper {
+  background-image: radial-gradient(circle at 1px 1px, var(--note-line) 1px, transparent 1.3px);
+  background-size: 14px 14px;
+  box-shadow: 0 1px 0 var(--note-line), 0 8px 12px -10px hsl(0 0% 0% / 0.45);
 }
 
 /* Icon tints for drawer rows: existing habit hues, with their dark steps. */

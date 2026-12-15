@@ -51,19 +51,30 @@ export { groupStops };
 /** Pin width for a label like "2" or "2·3", so grouped stops never clip. */
 export const stopPinWidth = (label: string) => Math.max(24, 12 + label.length * 7);
 
+/** A hand-drawn, slightly uneven ring: the stop number sits inside it like a numbered stop in a travel journal. */
+const BADGE_RING = 'M12 2.6C17.6 2.2 21.8 6.4 21.4 12.2C21 17.8 16.8 21.6 11.6 21.3C6 21 2.4 16.8 2.7 11.4C3 6.2 7 2.9 12 2.6Z';
+
+/** The numbered badge: gold paper, thin ink ring drawn by hand, the number in ink. */
+const stopBadgeHtml = (label: string, w: number, h: number, size: number) =>
+  `<div data-stop-badge style="position:relative;width:${w}px;height:${h}px"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><path d="${BADGE_RING}" fill="${MAP_PIN_COLOR}" stroke="hsl(var(--map-ink))" stroke-width="1.4" stroke-linejoin="round" vector-effect="non-scaling-stroke" /></svg><span style="position:absolute;inset:0;font-family:inherit;font-size:${size}px;font-weight:700;line-height:${h}px;text-align:center;white-space:nowrap;color:hsl(var(--map-ink))">${escapeHtml(label)}</span></div>`;
+
+/** A little flag on a pole, planted on the last stop of the day. */
+const STOP_FLAG_HTML =
+  '<svg data-stop-flag viewBox="0 0 14 18" aria-hidden="true" style="position:absolute;right:-9px;top:-17px;width:14px;height:18px;overflow:visible;pointer-events:none"><path d="M2 17V1.5" fill="none" stroke="hsl(var(--map-ink))" stroke-width="1.3" stroke-linecap="round" /><path d="M2.4 2C6 0.8 8.4 3.6 12.4 2.4C11.6 4.4 11.8 6 12.4 8C8.6 9 6 6.6 2.4 8Z" fill="hsl(var(--primary))" stroke="hsl(var(--map-ink))" stroke-width="1" stroke-linejoin="round" /></svg>';
+
 /**
- * Stop without a photo: a small hand-drawn blob with a pointed corner (like the
- * photo markers) and the stop number inside. Inherits the app font.
+ * Stop without a photo: the numbered ring (see stopBadgeHtml) with a small
+ * pointed corner like the photo markers. Inherits the app font.
  */
-const stopIconHtml = (label: string, selected: boolean) => {
+const stopIconHtml = (label: string, selected: boolean, last: boolean) => {
   const w = stopPinWidth(label) + (selected ? 6 : 0);
   const h = selected ? 30 : 24;
-  return `<div style="position:relative;width:${w}px;height:${h}px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.3))"><div style="width:100%;height:100%;padding:0 5px;box-sizing:border-box;border-radius:52% 48% 50% 50% / 55% 50% 50% 45%;background:${MAP_PIN_COLOR};color:hsl(var(--map-ink));font-family:inherit;font-size:12px;font-weight:700;line-height:${h - 4}px;text-align:center;white-space:nowrap;border:2px solid ${MAP_FRAME_COLOR}">${escapeHtml(label)}</div><div style="position:absolute;left:50%;bottom:-5px;width:9px;height:9px;background:${MAP_PIN_COLOR};border-right:2px solid ${MAP_FRAME_COLOR};border-bottom:2px solid ${MAP_FRAME_COLOR};transform:translateX(-50%) rotate(45deg);border-bottom-right-radius:2px"></div></div>`;
+  return `<div style="position:relative;width:${w}px;height:${h}px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.3))">${stopBadgeHtml(label, w, h, 12)}<div style="position:absolute;left:50%;bottom:-4px;width:8px;height:8px;background:${MAP_PIN_COLOR};border-right:1.5px solid hsl(var(--map-ink));border-bottom:1.5px solid hsl(var(--map-ink));transform:translateX(-50%) rotate(45deg);border-bottom-right-radius:2px;z-index:-1"></div>${last ? STOP_FLAG_HTML : ''}</div>`;
 };
 
-/** Photo marker (same look as the city map) with the stop number as a small badge. */
-const stopPhotoIconHtml = (photoUrl: string, label: string, place: string, selected: boolean) =>
-  `<div style="position:relative">${photoMarkerHtml(photoUrl, MAP_PIN_COLOR, selected, place)}<span style="position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:${MAP_PIN_COLOR};color:hsl(var(--map-ink));border:2px solid ${MAP_FRAME_COLOR};font-family:inherit;font-size:11px;font-weight:700;line-height:14px;text-align:center;white-space:nowrap">${escapeHtml(label)}</span></div>`;
+/** Photo marker (same look as the city map) with the stop number as a small ringed badge. */
+const stopPhotoIconHtml = (photoUrl: string, label: string, place: string, selected: boolean, last: boolean) =>
+  `<div style="position:relative">${photoMarkerHtml(photoUrl, MAP_PIN_COLOR, selected, place)}<div style="position:absolute;right:-8px;top:-8px">${stopBadgeHtml(label, Math.max(20, 10 + label.length * 7), 20, 11)}</div>${last ? STOP_FLAG_HTML.replace('right:-9px;top:-17px', 'left:-4px;top:-14px') : ''}</div>`;
 
 /** The demo must never read or start a real track on this device. */
 function useRouteOwner(): string | undefined {
@@ -250,7 +261,10 @@ function useRouteMap(
       }
       return;
     }
-    groupStops(stops).forEach(g => {
+    const groups = groupStops(stops);
+    groups.forEach((g, gi) => {
+      // The last place of a day with more than one gets a little flag.
+      const last = groups.length > 1 && gi === groups.length - 1;
       const rep = g.members.map(i => stops[i]).find(st => st.photos[0] && signed[st.photos[0]]) ?? stops[g.members[0]];
       const url = rep.photos[0] ? signed[rep.photos[0]] : undefined;
       const selected = g.members.some(i => stops[i].id === selectedId);
@@ -258,7 +272,7 @@ function useRouteMap(
         ? L.marker([g.lat, g.lng], {
             icon: L.divIcon({
               className: 'map-photo-icon',
-              html: stopPhotoIconHtml(url, g.label, rep.place, selected),
+              html: stopPhotoIconHtml(url, g.label, rep.place, selected, last),
               iconSize: selected ? [52, 62] : [42, 52],
               iconAnchor: selected ? [26, 62] : [21, 52],
             }),
@@ -268,7 +282,7 @@ function useRouteMap(
         : L.marker([g.lat, g.lng], {
             icon: L.divIcon({
               className: 'map-doodle-icon',
-              html: stopIconHtml(g.label, selected),
+              html: stopIconHtml(g.label, selected, last),
               iconSize: [stopPinWidth(g.label), selected ? 30 : 24],
               iconAnchor: [stopPinWidth(g.label) / 2, (selected ? 30 : 24) + 5],
             }),
@@ -470,6 +484,11 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   const selectedId = !range && pick && pick.dayKey === dayKey ? pick.id : null;
   const selectStop = (id: string) => setPick({ dayKey, id });
   useRouteMap(mapEl, range ? EMPTY_PATH : path, range ? EMPTY_STOPS : stops, fallbackCenter, true, selectedId, selectStop, mapData);
+  // The day's places, in order, once each: the signboard over the map names them.
+  const signboardPlaces = useMemo(() => {
+    const names = [...new Set(stops.map(st => st.place.trim()).filter(Boolean))];
+    return names.length > 3 ? [...names.slice(0, 3), `+${names.length - 3}`] : names;
+  }, [stops]);
   const selectedStop = stops.find(s => s.id === selectedId) ?? null;
   const selectedNo = selectedStop ? stops.indexOf(selectedStop) + 1 : 0;
 
@@ -622,6 +641,16 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
 
       <div className={cn('relative shrink-0', range ? 'h-[44vh] lg:h-[54vh]' : 'h-[52vh] lg:h-[60vh]')}>
         <div ref={mapEl} className="absolute inset-0" />
+        {!range && signboardPlaces.length > 0 && (
+          <div
+            data-testid="day-route-signboard"
+            className="pointer-events-none absolute left-1/2 top-2 z-[500] max-w-[78%] -translate-x-1/2 -rotate-1 rounded-md border-2 border-foreground/45 bg-card px-4 py-1 shadow-md"
+          >
+            <span aria-hidden className="absolute left-1.5 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-foreground/45" />
+            <span aria-hidden className="absolute right-1.5 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-foreground/45" />
+            <p className="truncate text-center font-serif text-subhead font-semibold text-foreground">{signboardPlaces.join(' · ')}</p>
+          </div>
+        )}
         {selectedStop && (
           <div
             role="region"

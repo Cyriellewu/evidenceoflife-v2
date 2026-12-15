@@ -30,6 +30,9 @@ import { MomentLinkPreview } from '@/types';
 import { validatePhotoFile } from '@/lib/photoValidation';
 import { useProfile } from '@/hooks/useProfile';
 import { showUndoToast } from '@/lib/undoToast';
+import { WashiTape } from '@/components/views/today/RecapScrapbook';
+import { tapeCornerFor, tapeTiltFor } from '@/components/views/today/recapLayout';
+import { noteTiltFor } from '@/lib/noteTilt';
 import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
 
 // Note tones: each entry is a `.note-<hue>` class (index.css) that derives
@@ -296,11 +299,15 @@ function NoteCard({
 
   return (
     <div
+      data-testid="note-card"
+      style={{ transform: `rotate(${noteTiltFor(note.id)}deg)` }}
       className={cn(
-        'group/card relative flex flex-col gap-2 rounded-lg p-3 focus-within:ring-2 focus-within:ring-current/15',
+        'note-paper group/card relative flex flex-col gap-2 rounded-lg p-3 pt-4 focus-within:ring-2 focus-within:ring-current/15',
         config.card, config.border, 'border',
       )}
     >
+      {/* A strip of washi tape holds the note to the board. */}
+      <WashiTape corner={tapeCornerFor(note.id)} tilt={tapeTiltFor(note.id)} />
       {/* Title */}
       <div className="flex items-start gap-1">
         {dragHandle}
