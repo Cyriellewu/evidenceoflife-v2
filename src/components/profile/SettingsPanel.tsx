@@ -68,7 +68,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   const { lang, setLang } = useLanguage();
   const { user, isDemo, signOut } = useAuth();
   const { mode, setMode } = useTheme();
-  const { saved: savedAccent, setAccent, options: accentOptions } = useAccentColor();
+  const { saved: savedAccent, setAccent, previewAccent, options: accentOptions } = useAccentColor();
   const navigate = useNavigate();
   const zh = lang === 'zh';
 
@@ -267,7 +267,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
             </Row>
             <div className="px-4 py-3">
               <p className="mb-3 text-subhead text-foreground">{zh ? '强调色' : 'Accent color'}</p>
-              <AccentPicker value={savedAccent} options={accentOptions} onChange={setAccent} zh={zh} />
+              <AccentPicker value={savedAccent} options={accentOptions} onChange={setAccent} onPreview={previewAccent} zh={zh} />
             </div>
             <Row label={zh ? '语言' : 'Language'}>
               <Segmented

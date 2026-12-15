@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pipette } from 'lucide-react';
 import { AccentChoice, AccentOption, CUSTOM_ID } from '@/hooks/useAccentColor';
 import { hexToHsl, hslToHex, normalizeHex } from '@/lib/accentColor';
@@ -7,10 +7,16 @@ interface EyeDropperLike { open: () => Promise<{ sRGBHex: string }> }
 type EyeDropperCtor = new () => EyeDropperLike;
 
 /** Preset swatches, a native-picker "Custom" swatch, and an eyedropper where supported. */
-export function AccentPicker({ value, options, onChange, zh }: {
+/** How long the custom colour must sit still before it is saved to the account. */
+const COMMIT_DELAY_MS = 400;
+
+export function AccentPicker({ value, options, onChange, onPreview, zh }: {
   value: AccentChoice;
   options: AccentOption[];
+  /** Persists a choice (presets, eyedropper, and the settled custom colour). */
   onChange: (c: AccentChoice) => void;
+  /** Live-previews the custom colour while it is dragged, without saving; null drops the preview. */
+  onPreview?: (c: AccentChoice | null) => void;
   zh: boolean;
 }) {
   const [lastCustom, setLastCustom] = useState<string>(value.hex ?? '#6b7bd6');
@@ -18,11 +24,38 @@ export function AccentPicker({ value, options, onChange, zh }: {
   const customSelected = value.id === CUSTOM_ID;
   const customHex = customSelected && value.hex ? value.hex : lastCustom;
 
+  // A colour drag fires an input event per pixel: preview each one, but save to
+  // the account once, when the drag settles (or the control loses focus).
+  const pending = useRef<{ hex: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const latest = useRef({ onChange, onPreview });
+  latest.current = { onChange, onPreview };
+
+  const commitPending = () => {
+    const p = pending.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pending.current = null;
+    latest.current.onChange({ id: CUSTOM_ID, hex: p.hex });
+    latest.current.onPreview?.(null);
+  };
+  // Leaving the page mid-drag still saves what was picked.
+  useEffect(() => commitPending, []);
+
   const pickCustom = (raw: string) => {
     const hex = normalizeHex(raw);
     if (!hex) return;
     setLastCustom(hex);
     onChange({ id: CUSTOM_ID, hex });
+  };
+
+  const dragCustom = (raw: string) => {
+    const hex = normalizeHex(raw);
+    if (!hex) return;
+    setLastCustom(hex);
+    if (!onPreview) { onChange({ id: CUSTOM_ID, hex }); return; }
+    onPreview({ id: CUSTOM_ID, hex });
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = { hex, timer: setTimeout(commitPending, COMMIT_DELAY_MS) };
   };
 
   const eyedrop = async () => {
@@ -69,7 +102,8 @@ export function AccentPicker({ value, options, onChange, zh }: {
           type="color"
           aria-label={zh ? '自定义强调色' : 'Custom accent color'}
           value={hslToHex(hexToHsl(customHex))}
-          onChange={e => pickCustom(e.target.value)}
+          onChange={e => dragCustom(e.target.value)}
+          onBlur={commitPending}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
       </label>
