@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: null }) }));
 vi.mock('@/hooks/useDues', () => ({ useDues: () => ({ dues: [] }) }));
 
-import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
+import { PostmarkAlbumView, postmarkTiltFor } from '@/components/views/PostmarkAlbumView';
 import { SideNav } from '@/components/SideNav';
 import { MobileNavChrome } from '@/components/MobileNavChrome';
 import { STICKER_LAB_PATH, SHEET_KEYS_BY_TAB, sheetGroups, tabForSheet } from '@/components/navConfig';
@@ -34,7 +34,36 @@ describe('Postmark album', () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveAttribute('aria-label', 'Joe Coffee, Apr 8');
     expect(items[1]).toHaveAttribute('aria-label', 'Low Library, Apr 6');
-    expect(within(items[0]).getByTestId('keepsake-postmark')).toHaveTextContent('Joe Coffee');
+    const stamp = within(items[0]).getByTestId('postmark-stamp');
+    expect(stamp).toHaveTextContent('Joe Coffee');
+    expect(stamp.querySelectorAll('circle')).toHaveLength(2); // double ring
+    expect(stamp.querySelector('textPath')).not.toBeNull(); // place follows the ring
+    expect(stamp.getAttribute('class')).toContain('max-w-[108px]');
+    expect(stamp.style.transform).toMatch(/rotate\(-?[\d.]+deg\)/);
+  });
+
+  it('sits on a dot-paper page, grouped by month, and pads the last row with faint empty slots', () => {
+    wrap(<PostmarkAlbumView moments={[...moments, m('may', '2026-05-02', ['keepsake'], 'Pier')]} onOpenDate={vi.fn()} />);
+    expect(screen.getByTestId('postmark-page').className).toContain('postmark-page');
+    expect(screen.getAllByTestId('postmark-month').map((h) => h.textContent)).toEqual(['May 2026', 'April 2026']);
+    expect(screen.getAllByTestId('postmark-item')).toHaveLength(3);
+    expect(screen.getAllByTestId('postmark-empty-slot')).toHaveLength(1); // April is the last group and holds 2 of 3
+  });
+
+  it('a young album still reads as a composed page: one row, empty slots to the end, a quiet invitation', () => {
+    wrap(<PostmarkAlbumView moments={[moments[2]]} onOpenDate={vi.fn()} />);
+    expect(screen.getAllByTestId('postmark-item')).toHaveLength(1);
+    expect(screen.getAllByTestId('postmark-empty-slot')).toHaveLength(2);
+    expect(screen.getByTestId('postmark-invite')).toHaveTextContent('Room here for your next keepsake.');
+  });
+
+  it('tilt is stable and never flat', () => {
+    expect(postmarkTiltFor('x')).toBe(postmarkTiltFor('x'));
+    for (const id of ['a', 'b', 'c', 'demo-keepsake-1', '']) {
+      const t = postmarkTiltFor(id);
+      expect(t).not.toBe(0);
+      expect(Math.abs(t)).toBeLessThanOrEqual(8);
+    }
   });
 
   it('tapping a postmark opens that day', () => {
@@ -48,6 +77,7 @@ describe('Postmark album', () => {
     wrap(<PostmarkAlbumView moments={[moments[1]]} onOpenDate={vi.fn()} />);
     expect(screen.queryAllByTestId('postmark-item')).toHaveLength(0);
     expect(screen.getByText('Cut out your first keepsake')).toBeInTheDocument();
+    expect(screen.getAllByTestId('postmark-empty-slot')).toHaveLength(3);
   });
 });
 

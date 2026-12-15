@@ -1441,6 +1441,14 @@
   box-shadow: 0 1px 0 var(--note-line), 0 8px 12px -10px hsl(0 0% 0% / 0.45);
 }
 
+/* Postmark album page: a quiet sheet of dot paper in the card tone. */
+.postmark-page {
+  background-color: hsl(var(--card));
+  background-image: radial-gradient(circle at 1px 1px, hsl(var(--foreground) / 0.14) 1px, transparent 1.3px);
+  background-size: 16px 16px;
+  box-shadow: 0 8px 14px -12px hsl(0 0% 0% / 0.5);
+}
+
 /* Icon tints for drawer rows: existing habit hues, with their dark steps. */
 .nav-tint-peach { --nav-tint: var(--habit-hue-peach); }
 .nav-tint-sage { --nav-tint: var(--habit-hue-sage); }

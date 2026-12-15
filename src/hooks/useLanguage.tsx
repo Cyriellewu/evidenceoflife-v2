@@ -291,6 +291,7 @@ const translations: Record<string, Record<Lang, string>> = {
   'recap.keepFailed': { zh: '抠图没有成功，已按普通照片保存。', en: 'Cut out did not work. Kept as a normal photo.' },
   'recap.keepServerDown': { zh: '抠图服务器没有及时响应，已按普通照片保存。', en: 'The cut-out server did not answer in time. Kept as a normal photo.' },
   'recap.keepPhoneNA': { zh: '手机上暂时用不了抠图，照片已按普通照片保存。', en: 'Cut out is not available on phones yet. Your photo stays a normal photo.' },
+  'postmarks.nextHint': { zh: '下一枚邮戳，留给下一件收藏。', en: 'Room here for your next keepsake.' },
   'recap.keepAlt': { zh: '收藏', en: 'Keepsake' },
   // Profile custom tags
   'profile.planTags': { zh: '计划标签', en: 'Plan Tags' },
