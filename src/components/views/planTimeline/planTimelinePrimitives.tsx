@@ -93,7 +93,7 @@ export function TimelineIntervalPill({
       data-testid="timeline-interval-pill"
       className={cn(
         'relative inline-flex max-w-[min(100%,280px)] items-center justify-center rounded-full tabular-nums font-medium tracking-tight',
-        subtle ? 'px-2 py-px text-caption' : 'px-2.5 py-[3px] text-footnote sm:text-footnote',
+        subtle ? 'px-2 py-px text-caption md:px-2.5 md:text-footnote' : 'px-2.5 py-[3px] text-footnote md:px-3 md:text-subhead',
         className,
       )}
       style={{

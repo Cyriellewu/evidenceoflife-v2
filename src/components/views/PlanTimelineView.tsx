@@ -10,7 +10,7 @@ import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
-import { type Suggestion, type ScheduleLane, type DurationHistoryRow } from '@/lib/autoSchedule';
+import { type Suggestion, type UnfitTask, type ScheduleLane, type DurationHistoryRow } from '@/lib/autoSchedule';
 import { useSchedulingHistory } from '@/hooks/useSchedulingHistory';
 import { getActivityAccentColor } from '@/lib/activityColors';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
@@ -166,6 +166,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   // Auto-plan preview: ghosted placements the user can accept / adjust / dismiss.
   // `null` = not previewing. laneOverrides lets the user flip a task focus↔background.
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [unfitTasks, setUnfitTasks] = useState<UnfitTask[]>([]);
   const [laneOverrides, setLaneOverrides] = useState<Record<string, ScheduleLane>>({});
   // Learned habit history (Phase 2): real durations + preferred time-of-day per
   // work type. Degrades to empty (rule-based) when signed out / no history.
@@ -453,8 +454,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         isViewingToday,
         nowMin,
         schedulingHistory,
+        today: viewingDateKey,
+        lang,
       }),
-    [sortedPlanBlocks, unscheduledTodos, isViewingToday, nowMin, schedulingHistory],
+    [sortedPlanBlocks, unscheduledTodos, isViewingToday, nowMin, schedulingHistory, viewingDateKey, lang],
   );
 
   const handleAutoPlan = useCallback(() => {
@@ -463,7 +466,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       setLaneOverrides({});
       return;
     }
-    setSuggestions(buildSuggestions({}));
+    const r = buildSuggestions({});
+    setSuggestions(r.suggestions);
+    setUnfitTasks(r.unfit);
   }, [suggestions, buildSuggestions]);
 
   const dismissSuggestions = useCallback(() => {
@@ -519,7 +524,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         [todoId]: currentLane === 'focus' ? 'background' : 'focus',
       };
       setLaneOverrides(nextOverrides);
-      setSuggestions(buildSuggestions(nextOverrides));
+      const r = buildSuggestions(nextOverrides);
+      setSuggestions(r.suggestions);
+      setUnfitTasks(r.unfit);
     },
     [laneOverrides, suggestions, buildSuggestions],
   );
@@ -3533,13 +3540,13 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               ? (lang === 'zh' ? '并行' : 'Parallel')
               : (lang === 'zh' ? '专注' : 'Focus');
             const laneChipBg = isBg
-              ? (isDarkMode ? 'hsl(150 22% 52% / 0.18)' : 'hsl(150 28% 40% / 0.12)')
-              : (isDarkMode ? 'hsl(24 46% 58% / 0.2)' : 'hsl(24 55% 48% / 0.14)');
+              ? 'hsl(var(--foreground) / 0.08)'
+              : 'hsl(var(--primary) / 0.16)';
             const laneChipFg = isBg
-              ? (isDarkMode ? 'hsl(150 30% 76%)' : 'hsl(150 34% 28%)')
-              : (isDarkMode ? 'hsl(24 60% 78%)' : 'hsl(24 52% 34%)');
+              ? 'hsl(var(--foreground) / 0.72)'
+              : 'hsl(var(--primary))';
             const actionShellBg = isDarkMode ? 'hsl(0 0% 0% / 0.18)' : 'hsl(0 0% 100% / 0.58)';
-            const actionShellBorder = isDarkMode ? 'hsl(0 0% 100% / 0.08)' : 'hsl(24 12% 40% / 0.12)';
+            const actionShellBorder = 'hsl(var(--border) / 0.7)';
             return (
               <div
                 key={`ghost-${s.todoId}`}
@@ -3631,8 +3638,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       onMouseDown={e => e.stopPropagation()}
                       onClick={() => acceptSuggestion(s)}
                       title={lang === 'zh' ? '接受' : 'Accept'}
-                      className="rounded-full p-[3px] hover:bg-[hsl(150_40%_45%/0.18)] transition-colors"
-                      style={{ color: isDarkMode ? 'hsl(150 45% 62%)' : 'hsl(150 45% 38%)' }}
+                      className="rounded-full p-[3px] hover:bg-primary/15 transition-colors"
+                      style={{ color: 'hsl(var(--primary))' }}
                     >
                       <Check size={13} />
                     </button>
@@ -3890,7 +3897,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     style={{ background: suggestionToolbarLabelBg, color: suggestionToolbarLabelFg }}
                   >
                     <CalendarDays size={11} />
-                    {lang === 'zh' ? `${suggestions.length} 条` : `${suggestions.length}`}
+                    <span data-testid="auto-plan-count">{lang === 'zh' ? `${suggestions.length} 条` : `${suggestions.length}`}</span>
                   </span>
                   <div
                     className="flex items-center gap-0.5 rounded-full border p-[2px]"
@@ -3903,13 +3910,14 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       onClick={acceptAllSuggestions}
                       className="flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[4px] text-caption font-medium transition-colors"
                       style={{
-                        background: isDarkMode ? 'hsl(150 30% 40% / 0.22)' : 'hsl(150 40% 42% / 0.16)',
-                        border: `1px solid ${isDarkMode ? 'hsl(150 32% 55% / 0.40)' : 'hsl(150 38% 40% / 0.38)'}`,
-                        color: isDarkMode ? 'hsl(150 45% 68%)' : 'hsl(150 45% 34%)',
+                        background: 'hsl(var(--primary) / 0.16)',
+                        border: '1px solid hsl(var(--primary) / 0.40)',
+                        color: 'hsl(var(--primary))',
                       }}
+                      data-testid="auto-plan-accept-all"
                     >
                       <Check size={12} />
-                      <span>{lang === 'zh' ? '接受' : 'Accept'}</span>
+                      <span>{lang === 'zh' ? '全部接受' : 'Accept all'}</span>
                     </button>
                     <button
                       type="button"
@@ -3919,8 +3927,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       className="flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[4px] text-caption font-medium text-muted-foreground/85 transition-colors hover:text-foreground"
                       style={{
                         background: isDarkMode ? 'hsl(0 0% 100% / 0.04)' : 'hsl(0 0% 100% / 0.46)',
-                        border: `1px solid ${isDarkMode ? 'hsl(0 0% 100% / 0.08)' : 'hsl(24 12% 40% / 0.12)'}`,
+                        border: '1px solid hsl(var(--border) / 0.7)',
                       }}
+                      title={lang === 'zh' ? '关闭' : 'Close'}
+                      aria-label={lang === 'zh' ? '关闭' : 'Close'}
+                      data-testid="auto-plan-dismiss"
                     >
                       <X size={12} />
                     </button>
@@ -3930,22 +3941,84 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 <button
                   type="button"
                   onClick={handleAutoPlan}
-                  title={lang === 'zh' ? '按偏好把未排任务填进空隙' : 'Fill gaps with unscheduled tasks'}
+                  title={lang === 'zh' ? '按截止日期和习惯，把未排任务排进空档' : 'Fit unscheduled tasks into free time by deadline and habit'}
                   className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-[5px] text-caption font-medium transition-colors backdrop-blur-md shadow-[0_4px_12px_hsl(var(--foreground)/0.05)] sm:px-2.5 sm:py-[3px] sm:text-footnote"
+                  data-testid="auto-plan-button"
                   style={{
-                    background: isDarkMode ? 'hsl(24 40% 50% / 0.16)' : 'hsl(24 55% 48% / 0.10)',
-                    border: `1px solid ${isDarkMode ? 'hsl(24 45% 60% / 0.38)' : 'hsl(24 50% 46% / 0.34)'}`,
-                    color: isDarkMode ? 'hsl(24 55% 70%)' : 'hsl(24 60% 42%)',
+                    background: 'hsl(var(--primary) / 0.12)',
+                    border: '1px solid hsl(var(--primary) / 0.38)',
+                    color: 'hsl(var(--primary))',
                   }}
                 >
                   <CalendarDays size={12} />
-                  <span>{lang === 'zh' ? '填充' : 'Auto'}</span>
+                  <span>{lang === 'zh' ? '自动排程' : 'Auto plan'}</span>
                 </button>
               )}
             </div>
           )}
         </div>
       </div>
+
+      {isViewingToday && suggestions && (
+        <div
+          className="pointer-events-auto absolute left-1.5 top-[46px] z-30 w-[min(calc(100%-0.75rem),22rem)] rounded-2xl border p-2 backdrop-blur-md shadow-[0_8px_20px_hsl(var(--foreground)/0.08)] sm:left-auto sm:right-12 sm:top-12"
+          style={{ background: suggestionToolbarBg, borderColor: suggestionToolbarBorder }}
+          data-testid="auto-plan-panel"
+          onPointerDown={e => e.stopPropagation()}
+          onMouseDown={e => e.stopPropagation()}
+          onClick={e => e.stopPropagation()}
+        >
+          {suggestions.length === 0 ? (
+            <p className="px-1 py-0.5 text-caption text-muted-foreground">
+              {lang === 'zh' ? '今天没有合适的空档' : 'No free slot fits today'}
+            </p>
+          ) : (
+            <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto">
+              {suggestions.map(s => (
+                <li key={s.todoId} className="flex items-center gap-1.5 rounded-lg px-1 py-1" data-testid="auto-plan-item">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-footnote font-medium text-foreground">
+                      <span className="tabular-nums text-muted-foreground">{fmtTime(s.startMin)}</span>
+                      {' '}
+                      {todos.find(t => t.id === s.todoId)?.title ?? s.title}
+                    </div>
+                    <div className="truncate text-caption2 text-muted-foreground">{s.reason}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => acceptSuggestion(s)}
+                    title={lang === 'zh' ? '接受' : 'Accept'}
+                    aria-label={lang === 'zh' ? '接受' : 'Accept'}
+                    className="shrink-0 rounded-full p-1 text-primary transition-colors hover:bg-primary/15"
+                  >
+                    <Check size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeSuggestion(s.todoId)}
+                    title={lang === 'zh' ? '移除' : 'Remove'}
+                    aria-label={lang === 'zh' ? '移除' : 'Remove'}
+                    className="shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-foreground/10"
+                  >
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {unfitTasks.length > 0 && (
+            <p
+              className="mt-1 border-t border-border/60 px-1 pt-1 text-caption2 text-muted-foreground"
+              data-testid="auto-plan-unfit"
+              title={unfitTasks.map(u => u.title).join(', ')}
+            >
+              {lang === 'zh'
+                ? `${unfitTasks.length} 个任务今天排不下`
+                : `${unfitTasks.length} ${unfitTasks.length === 1 ? 'task' : 'tasks'} didn't fit today`}
+            </p>
+          )}
+        </div>
+      )}
 
       {openMomentBlock && (() => {
         const momentId = parseMomentBlockId(openMomentBlock.id);
