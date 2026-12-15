@@ -84,3 +84,20 @@ test('timeline blocks carry a hand-drawn outline over their solid fill', async (
   await expect(block.getByTestId('doodle-block-outline').first()).toBeAttached();
   await expect(page.getByTestId('doodle-wobble-defs')).toBeAttached();
 });
+
+test('a timer-recorded step session is drawn like any finished block', async ({ page }) => {
+  // The stress fixture has a step whose timer is running. Let it run for 20 minutes, then
+  // finish it: its session is saved and drawn as a segment inside the task's timeline block.
+  await page.clock.install({ time: new Date(2026, 3, 8, 10, 0, 0) });
+  await page.goto('/demo-app?fixture=stress');
+  await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  const row = page.locator('div[draggable="true"]').filter({ has: page.locator('p[title="Integration round interview with the platform team"]') });
+  await row.getByRole('button', { name: 'Expand steps' }).click();
+  await page.clock.fastForward('00:20:00');
+  await page.getByRole('button', { name: 'Mark step complete' }).nth(1).click();
+  const segment = page.getByTestId('step-segment').first();
+  await expect(segment).toBeAttached();
+  await expect(segment.getByTestId('doodle-block-outline')).toBeAttached();
+  await expect(segment.getByTestId('timeline-done-hatch')).toBeAttached();
+  expect(await segment.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
+});

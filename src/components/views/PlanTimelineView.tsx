@@ -2001,7 +2001,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               session sits at its real wall-clock position; simultaneous sessions
               share the block width side-by-side (col / totalCols). They carry the
               parent's colour so the block reads as one task detailed into its
-              real work moments. Sits above the fill, below the title/labels. */}
+              real work moments. Sits above the fill, below the title/labels.
+              A finished timer session is drawn exactly like any other finished
+              block: the solid `done` fill, pencil hatching, the wobbly outline
+              and the category doodle (never a flat translucent rectangle). */}
           {block.stepSegments && block.stepSegments.length > 0 && (
             <div className="absolute inset-0 z-[2] pointer-events-none">
               {block.stepSegments.map(seg => {
@@ -2011,20 +2014,33 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 const segWidthPct = 100 / seg.totalCols;
                 const segLeftPct = seg.col * segWidthPct;
                 const durMin = seg.endMin - seg.startMin;
+                const segShell = shellFor('done');
+                const segIcon = seg.emoji || block.emoji || tagIcon;
+                // Icon rides the right edge so it never sits under the parent's title.
+                const showSegIcon = !!segIcon && segH >= 22 && (blockWidthPx === 0 || (blockWidthPx * segWidthPct) / 100 >= 72);
                 return (
                   <div
                     key={seg.id}
-                    className="absolute rounded-[6px] overflow-hidden"
+                    data-testid="step-segment"
+                    className="absolute overflow-hidden"
                     style={{
                       top: segTop,
                       height: segH,
                       left: `calc(${segLeftPct}% + ${segGap / 2}px)`,
                       width: `calc(${segWidthPct}% - ${segGap}px)`,
-                      background: colorWithAlpha(isDarkMode ? 0.42 : 0.28),
-                      boxShadow: `inset 0 0 0 1px ${colorWithAlpha(isDarkMode ? 0.62 : 0.46)}`,
+                      borderRadius: `${Math.min(blockRadius, 6)}px`,
+                      background: segShell.background,
                     }}
                     title={`${seg.title} · ${fmtDelta(durMin)}`}
-                  />
+                  >
+                    <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={Math.min(blockRadius, 6)} />
+                    {showSegIcon && (
+                      <span className="absolute right-1.5 top-1/2 z-[1] -translate-y-1/2 leading-none" style={{ fontSize: '12px', opacity: 0.7 }}>
+                        <DoodleEmoji emoji={segIcon!} />
+                      </span>
+                    )}
+                    <DoodleBlockOutline color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.5 : 0.42))} radius={Math.min(blockRadius, 6)} />
+                  </div>
                 );
               })}
             </div>
