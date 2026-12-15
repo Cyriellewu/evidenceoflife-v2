@@ -100,3 +100,18 @@ export function targetRotation(fromDeg: number, index: number, count: number, tu
   const base = Math.ceil(fromDeg / 360) * 360;
   return base + turns * 360 + (360 - centre);
 }
+
+/**
+ * Placement for a wedge label in the wheel's rest frame, where +x points from
+ * the hub out through the wedge centre. Labels in the left half (centre angle
+ * 180-360 degrees, clockwise from the top) would read upside-down, so they are
+ * turned 180 degrees and run from the rim inward instead.
+ * `x` is the label's anchor on the radial axis at distance `radius`.
+ */
+export function labelPlacement(centreDeg: number, radius: number): { flip: boolean; extraRotate: number; x: number; anchor: 'start' | 'end' } {
+  const a = ((centreDeg % 360) + 360) % 360;
+  const flip = a > 180;
+  return flip
+    ? { flip, extraRotate: 180, x: -radius, anchor: 'start' }
+    : { flip, extraRotate: 0, x: radius, anchor: 'end' };
+}

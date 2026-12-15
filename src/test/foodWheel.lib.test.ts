@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  FOOD_WHEEL_KEY, MAX_DISHES, SEED_DISHES, addDish, loadDishes, pickIndex, removeDish, saveDishes, targetRotation,
+  FOOD_WHEEL_KEY, MAX_DISHES, SEED_DISHES, addDish, labelPlacement, loadDishes, pickIndex, removeDish, saveDishes, targetRotation,
 } from '@/lib/foodWheel';
 
 beforeEach(() => localStorage.clear());
@@ -71,3 +71,19 @@ describe('foodWheel pick', () => {
 function vi_spy(method: 'getItem' | 'setItem') {
   return vi.spyOn(Storage.prototype, method).mockImplementation(() => { throw new Error('blocked'); });
 }
+
+describe('foodWheel label placement', () => {
+  it('keeps right-half labels as is and turns left-half labels so they read upright', () => {
+    for (const centre of [30, 90, 150]) {
+      expect(labelPlacement(centre, 86)).toEqual({ flip: false, extraRotate: 0, x: 86, anchor: 'end' });
+    }
+    for (const centre of [210, 270, 330]) {
+      expect(labelPlacement(centre, 86)).toEqual({ flip: true, extraRotate: 180, x: -86, anchor: 'start' });
+    }
+  });
+
+  it('flips exactly the wedges of the six-dish wheel on the left (Pao fan, Pho... by index 3-5)', () => {
+    const flips = [0, 1, 2, 3, 4, 5].map((i) => labelPlacement((i + 0.5) * 60, 86).flip);
+    expect(flips).toEqual([false, false, false, true, true, true]);
+  });
+});

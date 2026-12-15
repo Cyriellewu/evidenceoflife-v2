@@ -5,7 +5,7 @@ import { hashSeed } from '@/components/doodles/SketchOutline';
 import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
 import {
-  MAX_DISHES, addDish, loadDishes, pickIndex, removeDish, saveDishes, targetRotation, type Dish,
+  MAX_DISHES, addDish, labelPlacement, loadDishes, pickIndex, removeDish, saveDishes, targetRotation, type Dish,
 } from '@/lib/foodWheel';
 
 const SIZE = 320;
@@ -164,20 +164,27 @@ export function FoodWheelView({ random = Math.random }: FoodWheelViewProps = {})
               <g key={d.id} data-testid="food-wedge">
                 <path d={path} fill={`hsl(var(--habit-hue-${hue}) / 0.38)`} stroke={INK} strokeWidth={2.2} />
                 <g transform={`translate(${C} ${C}) rotate(${centre - 90})`}>
+                  {(() => {
+                    const lp = labelPlacement(centre, 86);
+                    return (
+                      <g transform={`rotate(${lp.extraRotate})`}>
+                        <text
+                          x={lp.x}
+                          y={4}
+                          textAnchor={lp.anchor}
+                          className="text-caption2"
+                          fill={INK}
+                          stroke="none"
+                          style={{ fontWeight: 600 }}
+                        >
+                          {clip(label(d, zh, true))}
+                        </text>
+                      </g>
+                    );
+                  })()}
                   <g transform="translate(117 0) rotate(90) translate(-31 -31)">
                     <DishDoodle art={d.art} size={62} />
                   </g>
-                  <text
-                    x={86}
-                    y={4}
-                    textAnchor="end"
-                    className="text-caption2"
-                    fill={INK}
-                    stroke="none"
-                    style={{ fontWeight: 600 }}
-                  >
-                    {clip(label(d, zh, true))}
-                  </text>
                 </g>
               </g>
             ))}
