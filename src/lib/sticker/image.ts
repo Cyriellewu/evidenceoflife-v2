@@ -73,6 +73,35 @@ export async function pixelsToPngBlob(buf: PixelBuffer): Promise<Blob> {
   return canvasToBlob(canvas);
 }
 
+/**
+ * Encode a pixel buffer as WebP (alpha kept), scaled down so its longest edge
+ * is at most `maxEdge`, lowering quality until it is under `maxBytes`. A browser
+ * that cannot encode WebP (older Safari) returns a PNG from toBlob: that is
+ * returned as is, so check `blob.type`.
+ */
+export async function pixelsToWebpBlob(buf: PixelBuffer, maxEdge: number, maxBytes: number): Promise<Blob> {
+  const full = document.createElement('canvas');
+  drawPixels(full, buf);
+  let canvas = full;
+  const { width, height } = fitWithin(buf.width, buf.height, maxEdge);
+  if (width !== buf.width || height !== buf.height) {
+    canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas is not available');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(full, 0, 0, width, height);
+  }
+  let out: Blob | null = null;
+  for (const quality of [0.85, 0.75, 0.62]) {
+    out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+    if (!out) throw new Error('Could not encode image');
+    if (out.type !== 'image/webp' || out.size <= maxBytes) break;
+  }
+  return out as Blob;
+}
+
 function luminance([r, g, b]: RGB) {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 }

@@ -10,6 +10,8 @@ import { hasTrackedFirstAction, markFirstActionTracked, trackEvent } from '@/lib
 import { markCoreLoopSignal } from '@/lib/coreLoop';
 import { isUniqueViolation } from '@/lib/writeSafety';
 import { STRESS_FIXTURE, buildStressMoments } from '@/lib/demoFixture';
+import { DEMO_KEEPSAKE_IMAGE } from '@/lib/demoKeepsake';
+import { KEEPSAKE_TAG } from '@/lib/momentTags';
 import dailyPaintingImage from '@/assets/daily-painting.jpg';
 import monetPaintingImage from '@/assets/monet-impression-sunrise.jpg';
 import footprintLogoImage from '@/assets/footprint-logo.png';
@@ -185,6 +187,21 @@ function buildDemoMoments(): Moment[] {
       timer_seconds: 0,
       location: { name: 'Low Library', lat: 40.8082, lng: -73.9627, category: 'other' },
     },
+    // One keepsake (a cut-out sticker with a postmark) so the plain demo shows the feature.
+    // Not in the dense stress fixture, and later in its day than the day's first photo.
+    ...(STRESS_FIXTURE ? [] : [{
+      id: 'demo-keepsake-1',
+      date: demoDayStr,
+      text: 'Kept the cup from the corner cafe.',
+      emoji: '☕',
+      photos: [DEMO_KEEPSAKE_IMAGE],
+      tags: [KEEPSAKE_TAG],
+      createdAt: new Date(`${demoDayStr}T15:20:00`).toISOString(),
+      timer_started_at: new Date(`${demoDayStr}T15:20:00`).toISOString(),
+      timer_ended_at: null,
+      timer_seconds: 0,
+      location: { name: 'Joe Coffee', lat: 40.8057, lng: -73.9655, category: 'coffee' as const },
+    }]),
   ];
 }
 
