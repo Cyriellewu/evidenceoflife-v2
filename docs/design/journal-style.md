@@ -37,6 +37,34 @@ Ready-to-use image prompts (rewritten in our own words) are in [journal-prompts.
 - Phone (narrow): stack top to bottom, with one visual centre on top, content zones below, and stamps or small stickers as the final accents.
 - The point of a journal is to record life. Decoration always yields to content.
 
+## Collage page structures (owner reference: TatianaWoo, "9 journal collage layouts")
+
+The source is a maximalist, densely filled journal. We take the **structures** only and keep our restraint: white space of at least 1/3 and few colours.
+
+| # | Structure | How it works | Fits |
+|---|---|---|---|
+| 1 | Left–right (pattern band + text) | A wide sticker or pattern band covers 1/4–1/3 of the page as a base. Photos and stickers overlap on top of it. The other side holds the title and text, with long text split by tape or rules. | Desktop day page; Recap on wide screens |
+| 2 | Left–right (staggered) | The page is split at the centre line. Images and text alternate side to side, so the eye moves diagonally. A light geometric base sits underneath. | Desktop; a two-photo Recap |
+| 3 | Three bands (horizontal) | Top band: a picture with a title label. Middle: plain, regular text. Bottom band: a picture with weight equal to the top. Same-colour tape on the edges. | Phone Recap (stacks naturally) |
+| 4 | Surround (frame) | Solid or multi-colour blocks around the edges set the page's colour tone. The centre holds images and text densely, with subtitles and stickers layered over the frame. | Postcard and poster templates; month cover |
+| 5 | Three bands (title on top) | A centred title at the very top, then a grid of several photos with tape and stickers at the seams. | Many-photo days; postmark album month header |
+| 6 | Diagonal symmetry (title in middle) | Images and text sit on a diagonal with equal visual weight and a consistent tone. The title is centred in the page. | Desktop week or month spread |
+| 7 | Surround (side strips) | Colour blocks or lines run down both sides; the centre is a column of portraits or items, each with a short note. | People, food or places lists (e.g. a food log) |
+| 8 | Top–bottom | A title band on top, a row of small pictures, a colour band, then two large blocks. It combines elements from the other structures. | Phone; daily summary |
+
+Tips from the same source:
+- Keep a page to few colours, using contrasting or neighbouring hues. Take colours from the theme itself (a trip's tickets, buildings, the photo).
+- If the page is already busy or has a large pattern, use grey or black text to calm it.
+- A neat title also works as a divider and fills awkward gaps.
+- Keep long text on even line spacing; ruled guides help.
+- Maps suit travel pages, either cut neatly or torn to show a rough edge.
+
+How to use this in the product:
+- Phone = top-to-bottom: structures 3, 5 and 8.
+- Desktop = left–right or diagonal: structures 1, 2 and 6.
+- The surround structures (4 and 7) suit exported posters and list pages.
+- Pick one structure per surface; do not mix several on one screen.
+
 ## Photo-to-poster templates (planned)
 
 All templates are drawn client-side on canvas from data the page already has: the photo, the keepsake cut-out, the title, the place and the date. They use no model and no new Supabase query. Text comes only from real moment data, in the UI language, and is never invented.
