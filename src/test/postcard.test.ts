@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { computeLayout, coverCrop, POSTCARD_H, POSTCARD_W } from '@/lib/postcard/layout';
+import { computeLayout, coverCrop, POSTCARD_H, POSTCARD_W, WRITING_LINES } from '@/lib/postcard/layout';
+import { wrapToLines } from '@/lib/postcard/shared';
+import { RULE_DROP } from '@/lib/postcard/templates/paperRiso';
 import { tornEdgePoints, tornFibres } from '@/lib/postcard/tornEdge';
 import { hashSeed } from '@/lib/postcard/prng';
 import { extractPalette, rgbToHsl, luma } from '@/lib/postcard/palette';
-import { findAccent, pickSwatches, labDistance, MIN_SWATCH_DISTANCE } from '@/lib/postcard/swatches';
 import { footerLine } from '@/lib/postcard/labels';
 import { renderPostcard } from '@/lib/postcard/render';
 import { postcardTextFor } from '@/lib/postcard/input';
@@ -36,13 +37,20 @@ describe('postcard layout', () => {
     expect(l.postmark.cx).toBeGreaterThan(l.width / 2);
     expect(l.postmark.cy - l.postmark.r).toBeLessThan(l.tearY);
     expect(l.postmark.cy + l.postmark.r).toBeGreaterThan(l.tearY);
-    const lower = l.height - l.tearY;
-    expect(l.illustration.h / lower).toBeGreaterThan(0.4);
-    expect(l.illustration.h / lower).toBeLessThan(0.6);
-    expect(l.illustration.w).toBeLessThan(l.width * 0.5);
-    expect(l.illustration.y).toBeGreaterThan(l.tearY);
-    expect(l.illustration.y + l.illustration.h).toBeLessThan(l.footer.baselineY);
     expect(l.title.x + l.title.maxWidth).toBeLessThan(l.postmark.cx - l.postmark.r);
+  });
+
+  it('rules the paper under a plain photo like a postcard back: lines clear of the postmark and the footer', () => {
+    const l = computeLayout();
+    const { x, baselines, widths } = l.writing;
+    expect(baselines).toHaveLength(WRITING_LINES);
+    expect(baselines[0]).toBeGreaterThan(l.tearY);
+    expect(baselines[baselines.length - 1] + l.title.size).toBeLessThan(l.footer.baselineY - l.footer.size);
+    // The first line stops short of the postmark; the rest run below it, full width.
+    expect(x + widths[0]).toBeLessThan(l.postmark.cx - l.postmark.r);
+    expect(baselines[1] - l.title.size).toBeGreaterThan(l.postmark.cy + l.postmark.r);
+    for (const w of widths.slice(1)) expect(x + w).toBe(l.width - x);
+    expect(computeLayout(undefined, undefined, { calm: true }).writing.baselines).toEqual([]);
   });
 
   it('cover-crops without distortion', () => {
@@ -163,19 +171,22 @@ describe('renderPostcard', () => {
     expect(texts).toEqual(['日期 · 4月8日']);
   });
 
-  it('a plain photo draws three paint chips, a keepsake none, and neither draws bands', () => {
-    const chipRects = (c: ReturnType<typeof recordingCtx>) => c.calls.filter(([n, a]) => n === 'fillRect' && (a[2] as number) > 150 && (a[2] as number) < 300 && (a[3] as number) > 200 && (a[3] as number) < 320);
-    const clips = (c: ReturnType<typeof recordingCtx>) => c.calls.filter(([n]) => n === 'clip').length;
-    const plain = renderWith();
-    const keep = renderWith({ isCutout: true });
-    expect(chipRects(plain.main)).toHaveLength(6); // paper border + colour, three times
+  it('a plain photo writes its note on ruled lines (no colour chips); a keepsake gets no lines', () => {
+    const l = computeLayout();
+    const ruled = (c: ReturnType<typeof recordingCtx>) => c.calls.filter(([n, a]) => n === 'moveTo' && a[0] === l.writing.x && l.writing.baselines.includes((a[1] as number) - RULE_DROP));
+    const long = 'Stopped by the cathedral steps and took a photo before class, then sat in the garden until the bells rang';
+    const plain = renderWith({ title: long });
+    expect(ruled(plain.main)).toHaveLength(WRITING_LINES);
+    const written = plain.main.calls.filter(([n]) => n === 'fillText').map(([, a]) => a);
+    // The note wraps over several lines at the line positions, then the footer.
+    expect(written.length).toBeGreaterThan(2);
+    expect(written.slice(0, -1).map((a) => a[2])).toEqual(l.writing.baselines.slice(0, written.length - 1));
+    expect(written.slice(0, -1).map((a) => a[0]).join(' ')).toBe(long);
+    // No paint chips: nothing is tilted except the postmark.
     const rotates = (c: ReturnType<typeof recordingCtx>) => c.calls.filter(([n]) => n === 'rotate').length;
-    expect(rotates(plain.main)).toBe(rotates(keep.main) + 3); // one seeded tilt per chip (the postmark has its own)
-    expect(chipRects(keep.main)).toHaveLength(0);
-    expect(keep.main.calls.some(([n]) => n === 'drawImage')).toBe(true);
-    expect(clips(plain.main)).toBe(clips(keep.main)); // only the tear clips: no band shapes
-    const texts = plain.main.calls.filter(([n]) => n === 'fillText').map(([, a]) => String(a[0]));
-    expect(texts).toEqual(['Cup of coffee', 'Place · Joe Coffee   Date · Apr 8']); // no text on the chips
+    const keep = renderWith({ isCutout: true });
+    expect(rotates(plain.main)).toBe(rotates(keep.main));
+    expect(ruled(keep.main)).toHaveLength(0);
   });
 
   it('the postmark carries the year only: no place and no date text', () => {
@@ -200,82 +211,21 @@ describe('renderPostcard', () => {
   });
 });
 
-describe('accent chip', () => {
-  /** A muted grey-green field with one small saturated orange patch. */
-  function field(withPatch: boolean, w = 64, h = 48) {
-    const data = new Uint8ClampedArray(w * h * 4);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const patch = withPatch && x >= 44 && x < 52 && y >= 10 && y < 18;
-        const base = y < h / 2 ? [128, 142, 134] : [92, 108, 100];
-        data.set(patch ? [235, 100, 30, 255] : [...base, 255], (y * w + x) * 4);
-      }
-    return { data, width: w, height: h };
-  }
-
-  it('puts an orange accent last, more saturated than the two muted chips', () => {
-    const a = pickSwatches(field(true));
-    expect(a).toHaveLength(3);
-    const hue = rgbToHsl(a[2]).h * 360;
-    expect(hue).toBeGreaterThan(10);
-    expect(hue).toBeLessThan(40);
-    expect(rgbToHsl(a[2]).s).toBeGreaterThan(rgbToHsl(a[0]).s);
-    expect(rgbToHsl(a[2]).s).toBeGreaterThan(rgbToHsl(a[1]).s);
-    expect(luma(a[0])).toBeLessThanOrEqual(luma(a[1])); // the muted pair stays dark to light
-    expect(pickSwatches(field(true))).toEqual(a);
+describe('wrapToLines', () => {
+  const m = (s: string) => s.length * 10;
+  it('breaks English at spaces, honouring a shorter first line', () => {
+    expect(wrapToLines(m, 'one two three four', [80, 200])).toEqual(['one two', 'three four']);
   });
-
-  it('is softened: less saturated than the raw patch', () => {
-    expect(rgbToHsl(findAccent(field(true))!).s).toBeLessThan(rgbToHsl({ r: 235, g: 100, b: 30 }).s * 0.9);
+  it('breaks Chinese between characters', () => {
+    expect(wrapToLines(m, '今天在教堂台阶上拍了一张照片', [50, 50, 50])).toEqual(['今天在教堂', '台阶上拍了', '一张照片']);
+    // A stray space does not switch Chinese to word wrapping.
+    expect(wrapToLines(m, '在 Joe 喝了一杯咖啡', [50, 50, 50])).toEqual(['在 Joe', '喝了一杯', '咖啡']);
   });
-
-  it('is absent without a stand-out patch: three muted chips, no accent', () => {
-    expect(findAccent(field(false))).toBeNull();
-    const a = pickSwatches(field(false));
-    expect(a).toHaveLength(3);
-    for (const c of a) expect(rgbToHsl(c).s).toBeLessThanOrEqual(0.46);
+  it('cuts text that runs past the last line with an ellipsis', () => {
+    expect(wrapToLines(m, 'aa bb cc dd ee ff', [50, 50])).toEqual(['aa bb', 'cc…']);
+  });
+  it('breaks a word wider than a line by character, and returns nothing for empty text', () => {
+    expect(wrapToLines(m, 'abcdefgh', [30, 30, 30])).toEqual(['abc', 'def', 'gh']);
+    expect(wrapToLines(m, '   ', [30])).toEqual([]);
   });
 });
-
-describe('paint chip swatches', () => {
-  const grey = (v: number) => ({ data: new Uint8ClampedArray(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 255 : v)), width: 16, height: 16 });
-
-  it('picks exactly three distinct palette colours, dark to light, deterministically', () => {
-    const img = synthetic();
-    const a = pickSwatches(img);
-    expect(a).toHaveLength(3);
-    expect(pickSwatches(img)).toEqual(a);
-    const palette = extractPalette(img, 4);
-    for (const c of a) expect(palette).toContainEqual(c);
-    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(labDistance(a[i], a[j])).toBeGreaterThanOrEqual(MIN_SWATCH_DISTANCE);
-    expect(luma(a[0])).toBeLessThanOrEqual(luma(a[1]));
-    expect(luma(a[1])).toBeLessThanOrEqual(luma(a[2]));
-  });
-
-  it('keeps the most different three when the palette has four', () => {
-    const four = striped4();
-    const a = pickSwatches(four);
-    const pal = extractPalette(four, 4);
-    expect(pal.length).toBe(4);
-    const score = (t: typeof a) => Math.min(labDistance(t[0], t[1]), labDistance(t[0], t[2]), labDistance(t[1], t[2]));
-    const triples = [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]].map((ix) => ix.map((i) => pal[i]) as typeof a);
-    expect(score(a)).toBeCloseTo(Math.max(...triples.map(score)), 6);
-  });
-
-  it('still gives three different chips for a flat or near-mono photo by stepping lightness', () => {
-    for (const v of [120, 20, 235]) {
-      const a = pickSwatches(grey(v));
-      expect(a).toHaveLength(3);
-      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(labDistance(a[i], a[j])).toBeGreaterThanOrEqual(MIN_SWATCH_DISTANCE);
-    }
-  });
-});
-
-/** Four clearly different colour blocks. */
-function striped4(w = 32, h = 32) {
-  const cols = [[40, 50, 120], [200, 60, 50], [60, 160, 80], [230, 210, 90]];
-  const data = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) data.set([...cols[Math.floor((x / w) * 4)], 255], (y * w + x) * 4);
-  return { data, width: w, height: h };
-}

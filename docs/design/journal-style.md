@@ -22,6 +22,7 @@ Ready-to-use image prompts (rewritten in our own words) are in [journal-prompts.
 - Mixed-language daily summaries.
 - A Notes icon that looked like a map or a book. Notes is now a spiral notepad.
 - Globe replay that turned into a square map or clipped the sphere.
+- Decoration that means nothing. Three paint-chip swatches under a plain-photo postcard ("这三个色块是在干啥") were replaced with ruled postcard lines that carry the note. Every element must say what it is for at a glance.
 
 ## Journal layout principles (from the owner's tutorials)
 
@@ -104,8 +105,8 @@ All templates are drawn client-side on canvas from data the page already has: th
 
 | Template | Gist | Status |
 |---|---|---|
-| Postcard | Top ~55% photo, torn fibrous edge, ivory margin with a typewriter label, small riso/silkscreen subject below (posterised cut-out, 2–4 colours), worn blue-black postmark on the seam, place and date footer | in progress |
-| Enamel badge | Cut-out simplified into flat enamel colours with a gold outline and fake bevel, on a dark linen panel taken from the photo, under the original photo | next |
+| Postcard | Top ~55% photo, torn fibrous edge, worn blue-black postmark on the seam, place and date footer. Plain photo: the ivory back is ruled like a real postcard and the note is typed on the lines (blank lines stay blank). Keepsake: one centred title under the sticker | shipped |
+| Enamel badge | Cut-out simplified into flat enamel colours with a gold rim and thin bevel, on full-card linen | shipped |
 | Abstract memory panel | Photo above a flat ivory panel; 3–6 soft colour masses, a horizon line and figure dots taken from the photo's layout; one serif title | later (the abstraction will be rough without a model) |
 | Geometric window poster | Strict 50/50; the subject crosses one pale geometric band | later |
 | Small-subject cover | Strict 50/50; a tiny hand-painted subject (10–20% of the lower half) on rough paper | later |

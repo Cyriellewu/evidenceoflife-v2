@@ -1,9 +1,8 @@
 import { footerLine } from '../labels';
 import type { PostcardLayout, Rect } from '../layout';
 import { extractPalette, paperTint, type Rgb } from '../palette';
-import { pickSwatches } from '../swatches';
 import { hashSeed, makeRng } from '../prng';
-import { drawContain, drawCover, fitText, readPixels, rgba } from '../shared';
+import { drawContain, drawCover, fitText, FONT_TYPEWRITER, readPixels, rgba, wrapToLines } from '../shared';
 import { tornEdgePoints, tornFibres, type Pt } from '../tornEdge';
 import type { PostcardDeps, PostcardInput, PostcardTemplate } from '../types';
 import { drawPostmark } from './postmark';
@@ -12,6 +11,8 @@ import { drawPostmark } from './postmark';
 const PAPER = { r: 244, g: 237, b: 223 };
 const PAPER_RIM = { r: 250, g: 246, b: 236 };
 const INK = { r: 52, g: 46, b: 40 };
+/** How far the rule sits under the text baseline: clear of descenders. */
+export const RULE_DROP = 14;
 
 function polyPath(ctx: CanvasRenderingContext2D, edge: Pt[], topY: number) {
   ctx.beginPath();
@@ -91,15 +92,8 @@ function drawPhotoWithTear(ctx: CanvasRenderingContext2D, l: PostcardLayout, inp
   }
 }
 
-function drawLabels(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput) {
+function drawFooter(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput) {
   ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = l.title.align;
-  const title = input.title?.trim();
-  if (title) {
-    ctx.fillStyle = rgba(INK, 0.92);
-    fitText(ctx, title, l.title.size, l.title.maxWidth);
-    ctx.fillText(title, l.title.x, l.title.baselineY, l.title.maxWidth);
-  }
   ctx.textAlign = 'left';
   const foot = footerLine(input.lang, input.dateText, input.place);
   ctx.fillStyle = rgba(INK, 0.6);
@@ -107,42 +101,41 @@ function drawLabels(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: Pos
   ctx.fillText(foot, l.footer.x, l.footer.baselineY, l.footer.maxWidth);
 }
 
-/**
- * Three paper paint chips in a row: a flat colour with a thin off-white border,
- * like a sample card. Each has a seeded tilt of up to 2 degrees and a very soft
- * shadow. No text on them.
- */
-function drawSwatches(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput, deps: PostcardDeps, seed: number) {
-  // 192 px wide: a small sun must survive the downsample to be found as the accent.
-  const px = readPixels(deps, input.photo, 192, Math.max(8, Math.round((192 * input.photo.height) / Math.max(1, input.photo.width))), 'contain');
-  if (!px) return;
-  const colours = pickSwatches(px);
-  const rng = makeRng(seed ^ 0x7f4a7c15);
-  const gap = Math.round(l.width * 0.03);
-  const rowW = Math.round(l.width * 0.58);
-  const w = Math.round((rowW - gap * 2) / 3);
-  const h = Math.round((w * 5) / 4);
-  const border = Math.round(w * 0.055);
-  const cy = l.illustration.y + l.illustration.h / 2;
-  const x0 = (l.width - rowW) / 2;
-  colours.forEach((c, i) => {
-    const tilt = ((rng() * 2 - 1) * 2 * Math.PI) / 180;
-    ctx.save();
-    ctx.translate(x0 + i * (w + gap) + w / 2, cy + (rng() - 0.5) * 8);
-    ctx.rotate(tilt);
-    ctx.shadowColor = 'rgba(70,52,30,0.22)';
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetY = 4;
-    ctx.fillStyle = rgba(PAPER_RIM);
-    ctx.fillRect(-w / 2, -h / 2, w, h);
-    ctx.shadowColor = 'transparent';
-    ctx.fillStyle = rgba(c);
-    ctx.fillRect(-w / 2 + border, -h / 2 + border, w - border * 2, h - border * 2);
-    ctx.restore();
-  });
+/** A keepsake: one centred title line in the open paper under the sticker. */
+function drawCalmTitle(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput) {
+  const title = input.title?.trim();
+  if (!title) return;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = l.title.align;
+  ctx.fillStyle = rgba(INK, 0.92);
+  fitText(ctx, title, l.title.size, l.title.maxWidth);
+  ctx.fillText(title, l.title.x, l.title.baselineY, l.title.maxWidth);
 }
 
-/** The hand-journal look: torn photo edge, typewriter label, three paint chips, worn postmark. */
+/**
+ * A plain photo: the back of a postcard. Faint ruled lines, the note written on
+ * them at one size (no shrinking), and the lines it does not reach left blank.
+ */
+function drawWriting(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput) {
+  const { x, baselines, widths } = l.writing;
+  ctx.strokeStyle = rgba(INK, 0.16);
+  ctx.lineWidth = 1.5;
+  baselines.forEach((y, i) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y + RULE_DROP);
+    ctx.lineTo(x + widths[i], y + RULE_DROP);
+    ctx.stroke();
+  });
+  const note = input.title?.trim();
+  if (!note) return;
+  ctx.font = `${l.title.size}px ${FONT_TYPEWRITER}`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = rgba(INK, 0.92);
+  wrapToLines((s) => ctx.measureText(s).width, note, widths).forEach((text, i) => ctx.fillText(text, x, baselines[i]));
+}
+
+/** The hand-journal look: torn photo edge, the note on ruled postcard lines, worn postmark. */
 export const paperRisoTemplate: PostcardTemplate = {
   id: 'paper-riso',
   draw(ctx, layout, input, deps) {
@@ -150,8 +143,9 @@ export const paperRisoTemplate: PostcardTemplate = {
     drawPaper(ctx, layout, seed);
     const pal = input.isCutout ? extractPalette(readPixels(deps, input.photo, 64, 64, 'contain') ?? { data: [], width: 0, height: 0 }) : [];
     drawPhotoWithTear(ctx, layout, input, deps, seed, pal.length ? pal : [PAPER, INK]);
-    drawLabels(ctx, layout, input);
-    if (!input.isCutout) drawSwatches(ctx, layout, input, deps, seed);
+    if (input.isCutout) drawCalmTitle(ctx, layout, input);
+    else drawWriting(ctx, layout, input);
+    drawFooter(ctx, layout, input);
     drawPostmark(ctx, deps, layout.postmark, { year: input.year }, seed);
   },
 };

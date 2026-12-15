@@ -5,6 +5,8 @@
 export const POSTCARD_W = 1200;
 export const POSTCARD_H = 1600;
 export const PHOTO_FRACTION = 0.55;
+/** Ruled lines under a plain photo, like the back of a postcard. */
+export const WRITING_LINES = 6;
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -17,9 +19,13 @@ export interface PostcardLayout {
   photo: Rect;
   /** Left edge and widest extent of the typewriter title. */
   title: { x: number; baselineY: number; maxWidth: number; size: number; align: 'left' | 'center' };
-  /** The riso illustration box (about half of the lower area, centred, lots of white around). */
-  illustration: Rect;
   footer: { x: number; baselineY: number; maxWidth: number; size: number };
+  /**
+   * Plain photo only: the ruled lines of a postcard back. The note is written on
+   * them; the ones it does not reach stay blank. The first line stops short of the
+   * postmark. Empty for a keepsake (calm layout).
+   */
+  writing: { x: number; baselines: number[]; widths: number[] };
   postmark: { cx: number; cy: number; r: number };
 }
 
@@ -33,8 +39,6 @@ export function computeLayout(width = POSTCARD_W, height = POSTCARD_H, opts: { c
   const margin = Math.round(width * 0.08);
   const r = Math.round(width * 0.1);
   const pm = { cx: Math.round(width * 0.8), cy: tearY + Math.round(r * 0.12), r };
-  const illH = Math.round(lower * 0.5);
-  const illW = Math.round(width * 0.4);
   return {
     width,
     height,
@@ -49,8 +53,14 @@ export function computeLayout(width = POSTCARD_W, height = POSTCARD_H, opts: { c
           size: Math.round(width * 0.03),
           align: 'left',
         },
-    illustration: { x: Math.round((width - illW) / 2), y: tearY + Math.round(lower * 0.3), w: illW, h: illH },
     footer: { x: margin, baselineY: height - Math.round(lower * 0.07), maxWidth: width - margin * 2, size: Math.round(width * 0.0225) },
+    writing: opts.calm
+      ? { x: margin, baselines: [], widths: [] }
+      : {
+          x: margin,
+          baselines: Array.from({ length: WRITING_LINES }, (_, i) => tearY + Math.round(lower * (0.16 + i * 0.115))),
+          widths: Array.from({ length: WRITING_LINES }, (_, i) => (i === 0 ? pm.cx - r - margin - Math.round(width * 0.035) : width - margin * 2)),
+        },
     postmark: pm,
   };
 }
