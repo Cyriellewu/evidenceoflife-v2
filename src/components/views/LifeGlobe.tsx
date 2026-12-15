@@ -101,6 +101,10 @@ function toFeatures(geojson: GeoJSON.GeoJsonObject, props: GeoJSON.GeoJsonProper
  * OpenFreeMap vector style). Zooming in flattens it into the regular map.
  * Marks are GeoJSON circle layers so they sit correctly on the sphere.
  */
+const GLOBE_CREDITS_CSS = `.life-globe-wrap .maplibregl-ctrl-attrib-button{position:relative;background-image:none !important;filter:none !important}
+.life-globe-wrap .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show){background:transparent !important}
+.life-globe-wrap .maplibregl-ctrl-attrib-button::after{content:"i";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 600 0.875rem/1 serif;color:hsl(var(--primary))}`;
+
 export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin = true, spinDegPerSec = 3, idleMs = 5000, journey }: LifeGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -606,7 +610,9 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
     // The globe fills the whole frame, so the sphere fits min(width, height) and
     // is never shortened by the control. Replay is a small icon button pinned in
     // the bottom-left corner, which lies outside the inscribed sphere.
-    <div className="relative h-full w-full">
+    <div className="life-globe-wrap relative h-full w-full">
+      {/* The credits (i) follows the accent instead of maplibre's black icon. */}
+      <style>{GLOBE_CREDITS_CSS}</style>
       <div ref={containerRef} data-testid="globe-canvas" className="h-full w-full bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />
       {canJourney && (
         <button

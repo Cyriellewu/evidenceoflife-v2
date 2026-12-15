@@ -115,3 +115,16 @@ describe('globe map options', () => {
     expect(src).toContain('maplibreLogo: false');
   });
 });
+
+describe('globe credits icon', () => {
+  it('is tinted with the accent, not the default black', () => {
+    const { getByTestId } = render(
+      <LifeGlobe cities={[]} boundaries={new Map()} maxVisits={1} focus={null as never} lang="en" onEnterCity={() => {}} onFail={() => {}} />,
+    );
+    const wrap = getByTestId('globe-canvas').parentElement!;
+    expect(wrap.className).toContain('life-globe-wrap');
+    const css = wrap.querySelector('style')!.textContent ?? '';
+    expect(css).toContain('.life-globe-wrap .maplibregl-ctrl-attrib-button');
+    expect(css).toContain('color:hsl(var(--primary))');
+  });
+});

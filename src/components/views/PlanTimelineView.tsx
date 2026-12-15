@@ -3534,10 +3534,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               : (lang === 'zh' ? '专注' : 'Focus');
             const laneChipBg = isBg
               ? (isDarkMode ? 'hsl(150 22% 52% / 0.18)' : 'hsl(150 28% 40% / 0.12)')
-              : (isDarkMode ? 'hsl(24 46% 58% / 0.2)' : 'hsl(24 55% 48% / 0.14)');
+              : 'hsl(var(--primary) / 0.16)';
             const laneChipFg = isBg
               ? (isDarkMode ? 'hsl(150 30% 76%)' : 'hsl(150 34% 28%)')
-              : (isDarkMode ? 'hsl(24 60% 78%)' : 'hsl(24 52% 34%)');
+              : 'hsl(var(--primary))';
             const actionShellBg = isDarkMode ? 'hsl(0 0% 0% / 0.18)' : 'hsl(0 0% 100% / 0.58)';
             const actionShellBorder = isDarkMode ? 'hsl(0 0% 100% / 0.08)' : 'hsl(24 12% 40% / 0.12)';
             return (
@@ -3933,9 +3933,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   title={lang === 'zh' ? '按偏好把未排任务填进空隙' : 'Fill gaps with unscheduled tasks'}
                   className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-[5px] text-caption font-medium transition-colors backdrop-blur-md shadow-[0_4px_12px_hsl(var(--foreground)/0.05)] sm:px-2.5 sm:py-[3px] sm:text-footnote"
                   style={{
-                    background: isDarkMode ? 'hsl(24 40% 50% / 0.16)' : 'hsl(24 55% 48% / 0.10)',
-                    border: `1px solid ${isDarkMode ? 'hsl(24 45% 60% / 0.38)' : 'hsl(24 50% 46% / 0.34)'}`,
-                    color: isDarkMode ? 'hsl(24 55% 70%)' : 'hsl(24 60% 42%)',
+                    background: 'hsl(var(--primary) / 0.12)',
+                    border: '1px solid hsl(var(--primary) / 0.36)',
+                    color: 'hsl(var(--primary))',
                   }}
                 >
                   <CalendarDays size={12} />

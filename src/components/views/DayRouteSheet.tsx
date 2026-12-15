@@ -9,6 +9,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { Calendar } from '@/components/ui/calendar';
+import { PageHeader } from '@/components/ui/page-header';
 import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
@@ -335,7 +336,7 @@ export function DayRouteCard({ moments, allMoments, dayKey }: { moments: Moment[
         className="block w-full rounded-2xl border border-border/40 bg-card p-4 text-left transition-colors hover:border-border/70"
       >
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[17px] font-semibold tracking-tight text-foreground">{zh ? (isToday ? '今天的路线' : '这天的路线') : (isToday ? "Today's route" : 'Route')}</span>
+          <span className="text-headline text-foreground">{zh ? (isToday ? '今天的路线' : '这天的路线') : (isToday ? "Today's route" : 'Route')}</span>
           <span className="text-footnote text-muted-foreground">{summary}</span>
         </div>
         <div className="mt-3 overflow-hidden rounded-xl">
@@ -359,6 +360,9 @@ function RouteMiniMap({ path, stops }: { path: { lat: number; lng: number }[]; s
     />
   );
 }
+
+/** Route pins, line and ramp follow the account accent instead of the globe amber. */
+const ACCENT_PINS = { '--globe-pin': 'var(--primary)' } as React.CSSProperties;
 
 const EMPTY_PATH: { lat: number; lng: number }[] = [];
 const EMPTY_STOPS: Stop[] = [];
@@ -390,7 +394,7 @@ function RangeSummaryCard({ summary, zh }: { summary: RangeSummary; zh: boolean 
   if (summary.cities >= 2) rows.push({ key: 'cities', text: zh ? `${summary.cities} 个城市` : `${summary.cities} cities` });
   const chips = summary.ranked.slice(0, 5);
   return (
-    <div data-testid="day-route-range-summary" className="relative mt-4 -rotate-1 rounded-xl border border-border/50 bg-card px-3.5 pb-3.5 pt-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_8px_16px_-10px_hsl(var(--foreground)/0.22)] motion-reduce:rotate-0">
+    <div data-testid="day-route-range-summary" className="relative mt-4 rounded-2xl border border-border/40 bg-card px-4 pb-4 pt-3.5 shadow-sm">
       <WashiTape corner="right" tilt={-4} />
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
         <p className="relative text-title3 text-foreground">
@@ -416,8 +420,7 @@ function RangeSummaryCard({ summary, zh }: { summary: RangeSummary; zh: boolean 
           {chips.map((p, i) => (
             <li
               key={`${p.lat},${p.lng}`}
-              className="max-w-full rotate-[var(--tilt)] truncate rounded-lg border border-border/50 bg-background px-2 py-1 text-footnote text-foreground motion-reduce:rotate-0"
-              style={{ '--tilt': `${tiltFor(`${p.name}:${i}`)}deg` } as React.CSSProperties}
+              className="max-w-full truncate rounded-full border border-border/50 bg-background px-2.5 py-1 text-footnote text-foreground"
             >
               {p.name}
               {p.days > 1 && <span className="ml-1 tabular-nums text-muted-foreground">{p.days}</span>}
@@ -430,7 +433,7 @@ function RangeSummaryCard({ summary, zh }: { summary: RangeSummary; zh: boolean 
         <span>{zh ? '较早' : 'Earlier'}</span>
         <svg viewBox="0 0 60 6" className="h-1.5 w-16 overflow-visible" fill="none">
           {[0.3, 0.45, 0.6, 0.75, 0.9].map((o, i) => (
-            <path key={o} d={`M${i * 12 + 1} ${i % 2 ? 4 : 2.5} C${i * 12 + 4} ${i % 2 ? 1.5 : 4.5} ${i * 12 + 8} ${i % 2 ? 4.5 : 1.5} ${i * 12 + 11} ${i % 2 ? 2.5 : 4}`} stroke="hsl(var(--globe-pin))" strokeOpacity={o} strokeWidth={2.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path key={o} d={`M${i * 12 + 1} ${i % 2 ? 4 : 2.5} C${i * 12 + 4} ${i % 2 ? 1.5 : 4.5} ${i * 12 + 8} ${i % 2 ? 4.5 : 1.5} ${i * 12 + 11} ${i % 2 ? 2.5 : 4}`} stroke="hsl(var(--primary))" strokeOpacity={o} strokeWidth={2.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
         <span>{zh ? '较近' : 'Later'}</span>
@@ -524,18 +527,22 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
 
   return createPortal(
     <div className="fixed inset-0 z-[240] flex flex-col bg-background" role="dialog" aria-label={zh ? '一天的路线' : 'Day route'}>
-      <div className="relative flex items-center justify-center border-b border-border/40 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        {/* Same back control as the place sheet. */}
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute left-1.5 flex h-9 items-center text-[17px] text-primary active:opacity-50"
-        >
-          <ChevronLeft size={26} strokeWidth={2.4} className="-mr-0.5" />
-          {zh ? '足迹' : 'Map'}
-        </button>
-        {range ? (
-          <h2 className="flex items-center gap-0.5">
+      <PageHeader
+        variant="sheet"
+        className="border-b border-border/40 !pr-5 !pt-[max(0.75rem,env(safe-area-inset-top))]"
+        leading={
+          // Same back control as the place sheet.
+          <button
+            type="button"
+            onClick={onClose}
+            className="-ml-1.5 flex h-8 items-center text-callout text-primary active:opacity-50"
+          >
+            <ChevronLeft size={22} strokeWidth={2.4} className="-mr-0.5" />
+            {zh ? '足迹' : 'Map'}
+          </button>
+        }
+        title={range ? (
+          <span className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => moveRange(-1)}
@@ -544,7 +551,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
             >
               <ChevronLeft size={20} />
             </button>
-            <span className="relative min-w-[6.5rem] px-1 text-center text-headline text-foreground" aria-live="polite">
+            <span className="relative min-w-[6.5rem] px-1 text-center text-callout font-semibold text-foreground" aria-live="polite">
               {periodLabel}
               <DoodleUnderline key={`${range}:${anchor}`} variant={anchor.length + (bounds?.start.charCodeAt(6) ?? 0)} />
             </span>
@@ -557,15 +564,15 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
             >
               <ChevronRight size={20} />
             </button>
-          </h2>
+          </span>
         ) : (
-        <h2>
+        <span>
           <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
             <PopoverTrigger asChild>
               <button
                 type="button"
                 aria-label={zh ? `选择日期，当前 ${dayLabel}` : `Choose a day, showing ${dayLabel}`}
-                className="relative inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-1 text-headline text-foreground active:opacity-60"
+                className="relative inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-1 text-callout font-semibold text-foreground active:opacity-60"
               >
                 <span className="relative">
                   {dayLabel}
@@ -599,9 +606,9 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
               )}
             </PopoverContent>
           </Popover>
-        </h2>
+        </span>
         )}
-      </div>
+      />
 
       {/* Day | Month | Quarter | Year. Ranges come from the moments already loaded. */}
       <div className="flex justify-center border-b border-border/40 py-1.5">
@@ -640,15 +647,13 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
       )}
 
       <div className={cn('relative shrink-0', range ? 'h-[44vh] lg:h-[54vh]' : 'h-[52vh] lg:h-[60vh]')}>
-        <div ref={mapEl} className="absolute inset-0" />
+        <div ref={mapEl} className="absolute inset-0" style={ACCENT_PINS} />
         {!range && signboardPlaces.length > 0 && (
           <div
             data-testid="day-route-signboard"
-            className="pointer-events-none absolute left-1/2 top-2 z-[500] max-w-[78%] -translate-x-1/2 -rotate-1 rounded-md border-2 border-foreground/45 bg-card px-4 py-1 shadow-md"
+            className="pointer-events-none absolute left-1/2 top-2 z-[500] max-w-[78%] -translate-x-1/2 rounded-full border border-border/50 bg-card/95 px-4 py-1 shadow-sm"
           >
-            <span aria-hidden className="absolute left-1.5 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-foreground/45" />
-            <span aria-hidden className="absolute right-1.5 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-foreground/45" />
-            <p className="truncate text-center font-serif text-subhead font-semibold text-foreground">{signboardPlaces.join(' · ')}</p>
+            <p className="truncate text-center text-footnote font-medium text-foreground">{signboardPlaces.join(' · ')}</p>
           </div>
         )}
         {selectedStop && (
@@ -729,15 +734,14 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
                 data-testid="day-route-stop"
                 data-selected={s.id === selectedId ? 'true' : undefined}
                 className="py-1.5"
-                style={{ '--tilt': `${tiltFor(s.id)}deg` } as React.CSSProperties}
               >
                 <button
                   type="button"
                   onClick={() => selectStop(s.id)}
                   aria-pressed={s.id === selectedId}
                   className={cn(
-                    'relative flex w-full rotate-[var(--tilt)] items-start gap-2 rounded-xl border bg-card px-3 py-2.5 text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_8px_16px_-10px_hsl(var(--foreground)/0.22)] transition-colors active:opacity-60 motion-reduce:rotate-0',
-                    s.id === selectedId ? 'border-primary/60 bg-primary/10' : 'border-border/50',
+                    'relative flex w-full items-start gap-2 rounded-2xl border bg-card px-3 py-2.5 text-left shadow-sm transition-colors active:opacity-60',
+                    s.id === selectedId ? 'border-primary/60 bg-primary/10' : 'border-border/40',
                   )}
                 >
                   {i === 0 && <WashiTape corner={tapeCornerFor(s.id)} tilt={tapeTiltFor(s.id)} />}
