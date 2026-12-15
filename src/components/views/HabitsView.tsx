@@ -207,7 +207,7 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         )}
       </div>
 
-      <div className="flex-shrink-0 bg-gradient-to-t from-background via-background/95 to-background/0 px-4 pb-4 pt-3">
+      <div className="flex-shrink-0 px-4 pb-4 pt-3">
         <Composer
           value={draft}
           onChange={setDraft}

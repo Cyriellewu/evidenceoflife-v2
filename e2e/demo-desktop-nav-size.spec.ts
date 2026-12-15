@@ -45,3 +45,21 @@ test.describe('phone', () => {
     await page.screenshot({ path: '/tmp/claude-0/s/842031461968/scratchpad/claude-desktop-sidebar-weekstrip-bigger-after.png' });
   });
 });
+
+test.describe('desktop sheet pages keep the sidebar', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const name of ['Notes', 'Upcoming', 'What to eat', 'Postmarks']) {
+    test(`${name} opens as a page beside the sidebar, with its row selected`, async ({ page }) => {
+      await page.goto('/demo-app');
+      await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+      const expand = page.getByTitle('Expand sidebar');
+      if (await expand.count()) await expand.first().click();
+      await page.getByRole('complementary').getByRole('button', { name, exact: true }).click();
+      const aside = page.getByRole('complementary');
+      await expect(aside).toBeVisible();
+      await expect(aside.getByRole('button', { name, exact: true })).toHaveAttribute('aria-current', 'true');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
+  }
+});

@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { SideNav } from '@/components/SideNav';
 import { DoodleSun } from '@/components/DoodleIcons';
+import { MobileNavChrome } from '@/components/MobileNavChrome';
 
+vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: null }) }));
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 
 function renderNav(expand: boolean) {
@@ -46,5 +48,10 @@ describe('journal-style sidebar', () => {
     renderNav(false);
     expect(document.querySelector('nav button[aria-current="page"]')).toBeTruthy();
     expect(screen.queryByTestId('sidenav-wordmark')).toBeNull();
+  });
+
+  it('the phone drawer is on the same dot paper (owner: it was missing on phone)', () => {
+    render(<MemoryRouter><MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole('dialog').className).toContain('nav-paper');
   });
 });
