@@ -110,6 +110,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const switcherHidden = useHeaderHideOnScroll(viewMode);
   const monthGridRef = useRef<HTMLDivElement>(null);
   const dayPageRef = useRef<HTMLElement>(null);
+  const dayScrollerRef = useRef<HTMLDivElement>(null);
   /** Which way the last day step went, for the day page's page-turn. */
   const [daySlide, setDaySlide] = useState<'left' | 'right' | undefined>();
   // Phones: the month/week title goes in the top bar's empty centre (like Map).
@@ -443,14 +444,6 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
       else goYear(dir === 'left' ? 1 : -1);
     },
   });
-  // Vertical swipe on the month grid changes the month, like Apple Calendar.
-  useSwipeGesture(monthGridRef, {
-    axis: 'y',
-    follow: true,
-    enabled: viewMode === 'month',
-    onSwipe: (dir) => goMonth(dir === 'up' ? 'up' : 'down'),
-  });
-
   // Day page: one day back or forward; crossing a month edge moves the grid too.
   const stepDay = useCallback((delta: 1 | -1) => {
     const { date, crossesMonth } = stepFocusDay(monthFocusDate, delta);
@@ -463,7 +456,9 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     onSelectDate?.(date);
   }, [monthFocusDate, onSelectDate]);
 
-  useSwipeGesture(dayPageRef, {
+  // The whole day area (not just the page, which can be short) claims sideways
+  // swipes, so a finger there steps the day and never reaches the month swipe.
+  useSwipeGesture(dayScrollerRef, {
     axis: 'x',
     enabled: viewMode === 'month',
     onSwipe: (dir) => {
@@ -865,7 +860,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           </div>
 
           {/* The picked day as a journal page: Recap layout, arrows and swipe step days */}
-          <div data-testid="month-day-scroller" className="mt-2 min-h-0 flex-1 overflow-y-auto overflow-x-clip border-t border-border/35 px-3 pt-2 lg:mt-0 lg:w-[420px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-8 lg:pr-0 lg:pt-1">
+          <div ref={dayScrollerRef} data-day-swipe data-testid="month-day-scroller" className="mt-2 min-h-0 flex-1 overflow-y-auto overflow-x-clip border-t border-border/35 px-3 pt-2 lg:mt-0 lg:w-[420px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-8 lg:pr-0 lg:pt-1">
             <MonthDayPage
               ref={dayPageRef}
               date={monthFocusDate}
