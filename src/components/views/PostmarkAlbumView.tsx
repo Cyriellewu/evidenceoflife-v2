@@ -39,7 +39,7 @@ function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: num
       aria-hidden
       data-testid="postmark-stamp"
       viewBox="0 0 100 100"
-      className="aspect-square w-full max-w-[108px] overflow-visible text-primary motion-reduce:!rotate-0"
+      className="aspect-square w-full max-w-[120px] overflow-visible text-primary motion-reduce:!rotate-0"
       style={{ transform: `rotate(${tilt}deg)` }}
       fill="none"
     >
@@ -48,12 +48,12 @@ function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: num
       {place && (
         <>
           <path id={arc} d="M 17 50 A 33 33 0 0 1 83 50" />
-          <text fill="hsl(var(--foreground))" fillOpacity="0.9" fontSize="10" fontWeight="600" textAnchor="middle" className="font-serif">
-            <textPath href={`#${arc}`} startOffset="50%">{clip(place, 16)}</textPath>
+          <text fill="hsl(var(--foreground))" fillOpacity="0.9" fontSize="11.5" fontWeight="600" textAnchor="middle" className="font-serif">
+            <textPath href={`#${arc}`} startOffset="50%">{clip(place, 14)}</textPath>
           </text>
         </>
       )}
-      <text x="50" y={place ? 71 : 56} fill="hsl(var(--foreground))" fillOpacity="0.85" fontSize="11" textAnchor="middle" className="font-serif">{date}</text>
+      <text x="50" y={place ? 71 : 56} fill="hsl(var(--foreground))" fillOpacity="0.85" fontSize="11.5" textAnchor="middle" className="font-serif">{date}</text>
     </svg>
   );
 }

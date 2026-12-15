@@ -1663,8 +1663,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     // 11/13/15/16/17/18 ladder made neighbouring blocks look mismatched).
     const titleFontSizePx = microLayout ? 14 : 15;
     const titleFontSize = `${Math.min(titleFontSizePx, MAX_TIMELINE_TITLE_FONT_PX)}px`;
-    const timeFontSize = microLayout ? '12px' : '13px';
-    const pillFontSize = '12px';
+    const timeFontSize = microLayout ? '13px' : '13px';
+    const pillFontSize = '13px';
     /** When plan dashed sits on actual fill, keep interior transparent */
     const planOpaqueBackdrop =
       !(displayMode === 'both' && showPlan && showActual && hasPlan && hasActual);
@@ -1880,7 +1880,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               style={{
                 minWidth: 20,
                 padding: '2px 6px',
-                fontSize: 12,
+                fontSize: 13,
                 background: hiddenBadgeBg,
                 color: hiddenBadgeFg,
               }}
@@ -2070,7 +2070,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   >
                     <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={sketchRadiusCss(`${block.id}:${seg.id}`, Math.min(blockRadius, 6))} />
                     {showSegIcon && (
-                      <span className="absolute right-1.5 top-1/2 z-[1] -translate-y-1/2 leading-none" style={{ fontSize: '12px', opacity: 0.7 }}>
+                      <span className="absolute right-1.5 top-1/2 z-[1] -translate-y-1/2 leading-none" style={{ fontSize: '13px', opacity: 0.7 }}>
                         <DoodleEmoji emoji={segIcon!} />
                       </span>
                     )}
@@ -2257,7 +2257,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   data-testid="timeline-delta-chip"
                   className="absolute right-1 top-1 z-20 flex items-center gap-1 px-1.5 py-[1px] font-medium leading-none pointer-events-none whitespace-nowrap"
                   style={{
-                    fontSize: extraLargeBlockLayout ? '13px' : '12px',
+                    fontSize: extraLargeBlockLayout ? '13px' : '13px',
                     // Muted on purpose: drift is information, not a warning.
                     color: 'hsl(var(--muted-foreground))',
                     background: isDarkMode ? 'hsl(240 6% 9% / 0.72)' : 'hsl(0 0% 100% / 0.86)',
@@ -2311,7 +2311,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               {showCompactActualMiniLabel && (
                 <div
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-caption font-medium leading-none"
-                  style={{ color: blockColor, fontSize: microLayout ? '12px' : slimBarLayout ? '12px' : '13px' }}
+                  style={{ color: blockColor, fontSize: microLayout ? '13px' : slimBarLayout ? '13px' : '13px' }}
                 >
                   Done
                 </div>
@@ -2684,7 +2684,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                           placeholder="HH:MM"
                           onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveBlockTime(block.id); if (e.key === 'Escape') setEditingBlockId(null); }}
                         />
-                        <span className="text-muted-foreground/50" style={{ fontSize: '12px' }}>→</span>
+                        <span className="text-muted-foreground/50" style={{ fontSize: '13px' }}>→</span>
                         <input
                           value={editingTimeEnd}
                           onChange={e => setEditingTimeEnd(e.target.value)}
@@ -2757,7 +2757,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     {!hideElapsedWhileTiming && !narrowLayout && blockWidthPx >= 280 && compactDurationLabel.length <= 10 && (
                       <span
                         className="flex-shrink-0 tabular-nums text-muted-foreground/60 leading-none"
-                        style={{ fontSize: '12px', fontWeight: 500, lineHeight: 1, margin: 0 }}
+                        style={{ fontSize: '13px', fontWeight: 500, lineHeight: 1, margin: 0 }}
                       >
                         {compactDurationLabel}
                       </span>
@@ -2829,7 +2829,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                             if (e.key === 'Escape') setEditingTimeBlockId(null);
                           }}
                         />
-                        <span className="text-muted-foreground/50" style={{ fontSize: '12px' }}>{narrowLayout ? '↓' : '→'}</span>
+                        <span className="text-muted-foreground/50" style={{ fontSize: '13px' }}>{narrowLayout ? '↓' : '→'}</span>
                         <input
                           value={editingTimeEnd}
                           onChange={e => setEditingTimeEnd(e.target.value)}
@@ -2889,7 +2889,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                                 if (e.key === 'Escape') setEditingActualBlockId(null);
                               }}
                             />
-                            <span className="text-muted-foreground/50" style={{ fontSize: '12px' }}>→</span>
+                            <span className="text-muted-foreground/50" style={{ fontSize: '13px' }}>→</span>
                             <input
                               value={editingActualEnd}
                               onChange={e => setEditingActualEnd(e.target.value)}
@@ -2909,18 +2909,18 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         {showCombinedBothMeta && block.isCompleted && (showPlanActualBars ? (
                           <div className="mt-1.5 space-y-[4px]" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-muted-foreground/50 flex-shrink-0 tabular-nums" style={{ fontSize: '12px', minWidth: '22px' }}>plan</span>
+                              <span className="text-muted-foreground/50 flex-shrink-0 tabular-nums" style={{ fontSize: '13px', minWidth: '22px' }}>plan</span>
                               <div className="relative flex-1 h-[4px]">
                                 <DoodleBar pct={planBarPct} thickness={4} color={colorWithAlpha(0.35)} trackColor="hsl(var(--muted) / 0.3)" seed={1} />
                               </div>
-                              <span className="text-muted-foreground/55 tabular-nums flex-shrink-0" style={{ fontSize: '12px', minWidth: '28px', textAlign: 'right' }}>{durationStr}</span>
+                              <span className="text-muted-foreground/55 tabular-nums flex-shrink-0" style={{ fontSize: '13px', minWidth: '28px', textAlign: 'right' }}>{durationStr}</span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              <span className="flex-shrink-0 tabular-nums" style={{ fontSize: '12px', color: blockColor, minWidth: '22px' }}>done</span>
+                              <span className="flex-shrink-0 tabular-nums" style={{ fontSize: '13px', color: blockColor, minWidth: '22px' }}>done</span>
                               <div className="relative flex-1 h-[4px]">
                                 <DoodleBar pct={actualBarPct} thickness={4} color={blockColor} trackColor="hsl(var(--muted) / 0.3)" seed={2} />
                               </div>
-                              <span className="tabular-nums flex-shrink-0" style={{ fontSize: '12px', color: blockColor, minWidth: '28px', textAlign: 'right' }}>
+                              <span className="tabular-nums flex-shrink-0" style={{ fontSize: '13px', color: blockColor, minWidth: '28px', textAlign: 'right' }}>
                                 {actualDurationStr}{Math.abs(overrunMin) >= 3 ? ` ${overrunMin > 0 ? '+' : ''}${overrunMin}m` : ''}
                               </span>
                             </div>
@@ -2928,7 +2928,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         ) : (
                           <span
                             className="inline-flex items-center gap-1 whitespace-nowrap leading-none rounded-full px-1.5 py-[3px] font-medium"
-                            style={{ fontSize: '12px', backgroundColor: colorWithAlpha(0.12), color: blockColor }}
+                            style={{ fontSize: '13px', backgroundColor: colorWithAlpha(0.12), color: blockColor }}
                           >
                             <DoodleTick done={!!block.isCompleted} variant={block.id.charCodeAt(0) || 0} color="currentColor" className="h-3 w-3" />
                             {actualDurationStr}
@@ -2942,19 +2942,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                                 value={editingActualStart}
                                 onChange={e => setEditingActualStart(e.target.value)}
                                 className="w-[52px] tabular-nums bg-secondary rounded px-1 py-0 text-center focus:outline-none focus:ring-1 focus:ring-primary/40"
-                                style={{ fontSize: compactLayout ? '12px' : '14px' }}
+                                style={{ fontSize: compactLayout ? '13px' : '14px' }}
                                 placeholder="HH:MM"
                                 onKeyDown={e => {
                                   if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveActualTime(block.id);
                                   if (e.key === 'Escape') setEditingActualBlockId(null);
                                 }}
                               />
-                              <span className="text-muted-foreground/50" style={{ fontSize: '12px' }}>→</span>
+                              <span className="text-muted-foreground/50" style={{ fontSize: '13px' }}>→</span>
                               <input
                                 value={editingActualEnd}
                                 onChange={e => setEditingActualEnd(e.target.value)}
                                 className="w-[52px] tabular-nums bg-secondary rounded px-1 py-0 text-center focus:outline-none focus:ring-1 focus:ring-primary/40"
-                                style={{ fontSize: compactLayout ? '12px' : '14px' }}
+                                style={{ fontSize: compactLayout ? '13px' : '14px' }}
                                 placeholder="HH:MM"
                                 onKeyDown={e => {
                                   if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveActualTime(block.id);
@@ -2966,7 +2966,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                           ) : (
                             <button
                               className="text-muted-foreground/40 hover:text-primary transition-colors bg-transparent border-none p-0 cursor-pointer"
-                              style={{ fontSize: compactLayout ? '12px' : largeBlockLayout ? '14px' : '13px' }}
+                              style={{ fontSize: compactLayout ? '13px' : largeBlockLayout ? '14px' : '13px' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setEditingActualBlockId(block.id);
@@ -3007,7 +3007,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     </div>
                     <span
                       className="text-muted-foreground/50 tabular-nums"
-                      style={{ fontSize: blockWidthPx >= 215 && height >= 150 ? '14px' : blockWidthPx >= 185 && height >= 110 ? '13px' : '12px' }}
+                      style={{ fontSize: blockWidthPx >= 215 && height >= 150 ? '14px' : blockWidthPx >= 185 && height >= 110 ? '13px' : '13px' }}
                     >
                       {blockProgressPct}%
                     </span>
@@ -3034,7 +3034,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             style={{
               minWidth: 20,
               padding: '2px 6px',
-              fontSize: 12,
+              fontSize: 13,
               background: hiddenBadgeBg,
               color: hiddenBadgeFg,
             }}
@@ -3130,7 +3130,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 <span
                   className="font-sans tabular-nums leading-none tracking-tight"
                   style={{
-                    fontSize: isMidnight ? '12px' : '13px',
+                    fontSize: isMidnight ? '13px' : '13px',
                     fontWeight: isMidnight ? 600 : 500,
                     color: isMidnight
                       ? isDarkMode ? 'hsl(214 60% 68% / 0.55)' : 'hsl(214 50% 48% / 0.55)'
@@ -3449,7 +3449,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                           autoFocus
                           enterKeyHint="done"
                         />
-                      <div className="flex flex-shrink-0 items-center gap-1 tabular-nums text-muted-foreground/68" style={{ fontSize: '12px' }}>
+                      <div className="flex flex-shrink-0 items-center gap-1 tabular-nums text-muted-foreground/68" style={{ fontSize: '13px' }}>
                         <div className="hidden items-center gap-0.5 rounded-full bg-background/48 px-1.5 py-1 shadow-[inset_0_0_0_1px_hsl(var(--border)/0.24)] xl:inline-flex">
                           <input
                             className="w-[36px] bg-transparent text-center focus:outline-none"
@@ -3558,7 +3558,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 />
                 {/* Label — always shown, duration text only when tall enough */}
                 <div className="absolute left-3 top-0 bottom-0 flex items-center gap-1 pointer-events-none select-none overflow-hidden">
-                  <span style={{ fontSize: '12px', color: REST_COLOR, opacity: 0.75, lineHeight: 1 }}>
+                  <span style={{ fontSize: '13px', color: REST_COLOR, opacity: 0.75, lineHeight: 1 }}>
                     😴{!isActive && rbHeight >= 20 ? ` ${durStr}` : ''}
                   </span>
                 </div>

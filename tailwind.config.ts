@@ -18,7 +18,7 @@ export default {
       // stay rem-based and untouched). Weight is set only where the role implies
       // one, so `font-*` classes can still override it.
       fontSize: {
-        caption2: ['12px', { lineHeight: '16px', letterSpacing: '0.01em' }],
+        caption2: ['13px', { lineHeight: '18px', letterSpacing: '0.01em' }],
         caption: ['13px', { lineHeight: '18px' }],
         footnote: ['14px', { lineHeight: '20px', letterSpacing: '-0.005em' }],
         subhead: ['15px', { lineHeight: '22px', letterSpacing: '-0.01em' }],

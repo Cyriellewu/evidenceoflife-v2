@@ -38,8 +38,18 @@ describe('Postmark album', () => {
     expect(stamp).toHaveTextContent('Joe Coffee');
     expect(stamp.querySelectorAll('circle')).toHaveLength(2); // double ring
     expect(stamp.querySelector('textPath')).not.toBeNull(); // place follows the ring
-    expect(stamp.getAttribute('class')).toContain('max-w-[108px]');
+    expect(stamp.getAttribute('class')).toContain('max-w-[120px]');
     expect(stamp.style.transform).toMatch(/rotate\(-?[\d.]+deg\)/);
+  });
+
+  it('keeps the stamp text at or above 13px once the SVG is scaled to its max width', () => {
+    wrap(<PostmarkAlbumView moments={moments} onOpenDate={vi.fn()} />);
+    const stamp = screen.getAllByTestId('postmark-stamp')[0];
+    const maxW = Number(/max-w-\[(\d+)px\]/.exec(stamp.getAttribute('class') ?? '')?.[1]);
+    const scale = maxW / 100;
+    const sizes = Array.from(stamp.querySelectorAll('text')).map((t) => Number(t.getAttribute('font-size')));
+    expect(sizes.length).toBeGreaterThanOrEqual(2);
+    for (const size of sizes) expect(size * scale).toBeGreaterThanOrEqual(13);
   });
 
   it('sits on a dot-paper page, grouped by month, and pads the last row with faint empty slots', () => {

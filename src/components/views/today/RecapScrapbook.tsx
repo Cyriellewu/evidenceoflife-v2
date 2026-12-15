@@ -47,7 +47,7 @@ export function KeepsakePostmark({ place, date }: KeepsakePostmarkInfo) {
     <span
       aria-hidden
       data-testid="keepsake-postmark"
-      className="pointer-events-none absolute bottom-0 right-1.5 z-10 flex h-[72px] w-[72px] -rotate-[8deg] flex-col items-center justify-center px-3 text-center motion-reduce:rotate-0"
+      className="pointer-events-none absolute bottom-0 right-1.5 z-10 flex h-[88px] w-[88px] -rotate-[8deg] flex-col items-center justify-center px-3.5 text-center motion-reduce:rotate-0"
     >
       <DoodleCircle animate={false} strokeWidth={1.6} variant={2} className="text-primary/70" color="hsl(var(--primary) / 0.7)" />
       {place && <span className="line-clamp-2 w-full break-words text-caption2 font-medium leading-[1.1] text-foreground/85">{place}</span>}
