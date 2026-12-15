@@ -2158,7 +2158,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               fresh={freshMomentIds.has(moment.id)}
                               // The doodle by the time still opens the full edit card, as it did beside the title.
                               headerIcon={item.tagIcon || moment.emoji ? (
-                                <button type="button" aria-label={t('recap.editMoment')} className="-m-1 rounded p-1" onClick={() => startEdit(moment)}>
+                                <button type="button" aria-label={`${t('recap.editMoment')} · ${parseSubtitleDetail(moment.text).subtitle || timeStr}`} className="-m-1 rounded p-1" onClick={() => startEdit(moment)}>
                                   <DoodleEmoji emoji={(item.tagIcon || moment.emoji)!} />
                                 </button>
                               ) : undefined}
