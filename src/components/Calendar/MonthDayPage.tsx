@@ -1,6 +1,6 @@
 import { forwardRef, useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type KeepsakePostmarkInfo, type MiniEntry } from '@/components/views/today/RecapScrapbook';
 import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from '@/components/views/today/recapLayout';
@@ -28,6 +28,8 @@ export interface DayPageItem {
   /** A moment's notes (the text after the detail separator). */
   detail?: string;
   emoji?: string;
+  /** Category word (study, work, ...) for the small doodle on the month wall. */
+  category?: string;
   /** Minutes logged on a timer, when any. */
   durationMin?: number;
   /** A kept (special) moment always earns a card. */
@@ -87,9 +89,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
 
   const title = zh ? format(date, 'M月d日') : format(date, 'EEEE, MMM d');
   const count = items.length;
-  const countLabel = count === 0
-    ? (zh ? '这一天还没有记录' : 'No events')
-    : zh ? `${count} 条` : `${count} event${count === 1 ? '' : 's'}`;
+  const countLabel = zh ? `${count} 条` : `${count} event${count === 1 ? '' : 's'}`;
   const arrow = 'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:opacity-60';
 
   return (
@@ -99,8 +99,8 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
           <ChevronLeft size={20} />
         </button>
         <div className="min-w-0 flex-1 text-center" aria-live="polite">
-          <h2 data-testid="month-day-title" className="truncate text-headline text-foreground">{title}</h2>
-          <p className="text-footnote text-muted-foreground/70">{countLabel}</p>
+          <h2 data-testid="month-day-title" className="truncate font-handwriting text-title3 text-foreground">{title}</h2>
+          {count > 0 && <p className="text-caption text-muted-foreground">{countLabel}</p>}
         </div>
         <button type="button" onClick={onNext} aria-label={zh ? '后一天' : 'Next day'} className={arrow}>
           <ChevronRight size={20} />
@@ -109,14 +109,17 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
 
       <div key={dateKey} data-slide={slide} className="min-w-0">
         {count === 0 ? (
-          <button
-            type="button"
-            onClick={onAddToDay}
-            className="flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed border-border/45 bg-secondary/20 px-4 py-8 text-center text-muted-foreground/70 transition-colors hover:bg-secondary/35"
-          >
-            <CalendarDays size={18} className="opacity-60" />
-            <span className="text-footnote">{zh ? '点这里添加一条记录' : 'Tap to add something'}</span>
-          </button>
+          <div data-testid="month-day-empty" className="flex items-center justify-between gap-3 border-t border-border/35 py-2">
+            <p className="text-footnote text-muted-foreground">{zh ? '这一天还没有记录' : 'Nothing here yet'}</p>
+            <button
+              type="button"
+              onClick={onAddToDay}
+              className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-footnote font-medium text-primary transition-colors hover:bg-primary/10"
+            >
+              <Plus size={14} aria-hidden />
+              {zh ? '添加' : 'Add'}
+            </button>
+          </div>
         ) : (
           <div className="flex items-stretch gap-1">
             {ruler.length > 0 && <RecapHourRuler hours={ruler} />}

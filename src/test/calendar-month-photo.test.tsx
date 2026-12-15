@@ -52,7 +52,7 @@ const dayRecords = new Map([
   record('2026-03-31', [mo('outside', '2026-03-31', '09:00', { photos: ['/p/outside.jpg'] })]),
 ]) as never;
 const props = { dayRecords, getMomentsForDate: () => [], todos: [], initialDate: new Date(2026, 3, 8) };
-const cell = (n: number) => screen.getAllByTestId('month-day-cell').find(c => c.getAttribute('data-kind') !== 'blank' && c.textContent === String(n))!;
+const cell = (n: number) => screen.getAllByTestId('month-day-cell').find(c => c.getAttribute('data-kind') !== 'blank' && c.querySelector('span')?.textContent === String(n))!;
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const pageDate = () => screen.getByTestId('month-day-page').getAttribute('data-date');
 
@@ -86,7 +86,7 @@ describe('dayCoverPhoto / stepFocusDay', () => {
 });
 
 describe('Month photo wall', () => {
-  it('a day with a photo shows it as a lazy cropped tile with the date on top; the kept moment wins', () => {
+  it('a day with a photo shows it as a small tilted print inset in the cell, not edge to edge; the kept moment wins', () => {
     render(<CalendarView {...props} />);
     const c = cell(8);
     expect(c).toHaveAttribute('data-kind', 'photo');
@@ -95,15 +95,33 @@ describe('Month photo wall', () => {
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img.className).toContain('object-cover');
     expect(c).toHaveTextContent('8');
+    // Inset print: never fills the cell, tilted by at most 2 degrees, and "+n" counts the other photos.
+    const print = within(c).getByTestId('month-day-photo');
+    expect(print.className).not.toContain('inset-0');
+    const tilt = Number(/rotate\((-?[\d.]+)deg\)/.exec(print.getAttribute('style') ?? '')![1]);
+    expect(Math.abs(tilt)).toBeGreaterThan(0);
+    expect(Math.abs(tilt)).toBeLessThanOrEqual(2);
+    expect(within(c).getByTestId('month-day-more')).toHaveTextContent('+2');
+    expect(within(cell(30)).queryByTestId('month-day-more')).toBeNull();
   });
 
-  it('a day with entries but no photo gets a colour patch and a doodle mark, with no image', () => {
+  it('the numeral is plain text in one type size, never in a filled circle on a photo day', () => {
+    render(<CalendarView {...props} />);
+    for (const n of [8, 10, 12]) {
+      const num = Array.from(cell(n).querySelectorAll('span')).find(el => el.textContent === String(n) && el.children.length <= 1)!;
+      expect(num.className).toContain('text-subhead');
+      expect(num.className).not.toMatch(/rounded-full|bg-/);
+    }
+    expect(cell(8).querySelector('.bg-gradient-to-b')).toBeNull();
+  });
+
+  it('a day with entries but no photo gets 1 to 3 small category doodles: no colour blob, no image', () => {
     render(<CalendarView {...props} />);
     const c = cell(10);
-    expect(c).toHaveAttribute('data-kind', 'patch');
-    expect(within(c).getByTestId('doodle-blob')).toBeInTheDocument();
-    expect(within(c).getByTestId('doodle-node')).toBeInTheDocument();
-    expect(within(c).getByTestId('doodle-blob')).toHaveAttribute('preserveAspectRatio', 'none');
+    expect(c).toHaveAttribute('data-kind', 'marks');
+    expect(within(c).queryByTestId('doodle-blob')).toBeNull();
+    expect(within(c).queryByTestId('doodle-node')).toBeNull();
+    expect(within(c).getAllByTestId('month-day-doodle').length).toBeLessThanOrEqual(3);
     expect(c.querySelector('img')).toBeNull();
   });
 
@@ -123,12 +141,14 @@ describe('Month photo wall', () => {
     expect(grid.querySelector('img[src="/p/apr30.jpg"]')).not.toBeNull();
   });
 
-  it('circles today in the primary ink and the picked day in foreground ink', () => {
+  it('rings today in the primary accent and tints the picked day softly, with no second ring', () => {
     render(<CalendarView {...props} />);
     fireEvent.click(cell(10));
     const stroke = (c: HTMLElement) => within(c).getByTestId('doodle-circle').querySelector('path')!.getAttribute('stroke');
     expect(stroke(cell(8))).toContain('--primary');
-    expect(stroke(cell(10))).toContain('--foreground');
+    expect(within(cell(10)).queryByTestId('doodle-circle')).toBeNull();
+    expect(cell(10).className).toContain('bg-primary/10');
+    expect(cell(8).className).not.toContain('bg-primary/10');
     expect(cell(10)).toHaveAttribute('aria-pressed', 'true');
     expect(cell(12).querySelector('[data-testid="doodle-circle"]')).toBeNull();
   });
@@ -161,10 +181,23 @@ describe('Month day page', () => {
     expect(within(screen.getByTestId('month-day-page')).queryByTestId('recap-entry')).toBeNull();
   });
 
-  it('an empty day offers to add something', () => {
+  it('an empty day is one quiet line and an Add action, not a big empty card', () => {
     render(<CalendarView {...props} />);
     fireEvent.click(cell(12));
-    expect(screen.getByTestId('month-day-page')).toHaveTextContent('Tap to add something');
+    const page = screen.getByTestId('month-day-page');
+    expect(page).not.toHaveTextContent('Tap to add something');
+    const empty = within(page).getByTestId('month-day-empty');
+    expect(empty.querySelectorAll('p')).toHaveLength(1);
+    expect(empty.className).not.toMatch(/border-dashed|py-8/);
+    expect(page.querySelector('.border-dashed')).toBeNull();
+    expect(within(page).queryByText('No events')).toBeNull();
+    expect(within(empty).getAllByRole('button')).toHaveLength(1);
+    expect(within(empty).getByRole('button', { name: 'Add' })).toBeInTheDocument();
+  });
+
+  it('the page heading is in the handwriting face', () => {
+    render(<CalendarView {...props} />);
+    expect(screen.getByTestId('month-day-title').className).toContain('font-handwriting');
   });
 
   it('next / previous day buttons step one day', () => {

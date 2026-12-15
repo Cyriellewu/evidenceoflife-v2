@@ -1,7 +1,9 @@
 import { format } from 'date-fns';
-import { DoodleBlob, DoodleCircle, DoodleNode, blobLevel } from '@/components/DoodleCircle';
+import { DoodleCircle } from '@/components/DoodleCircle';
+import { CategoryDoodle } from '@/components/doodles/CategoryDoodle';
 import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
+import { printTilt } from '@/components/Calendar/dayBlob';
 
 interface MonthDayCellProps {
   day: Date;
@@ -11,24 +13,26 @@ interface MonthDayCellProps {
   isSelected: boolean;
   /** The day's cover photo (a storage path or URL already on the moments), if any. */
   photo: string | null;
-  /** How many things the day holds, and the colour of the biggest category. */
+  /** Further photos on the day beyond the cover; shown as "+n". */
+  morePhotos?: number;
+  /** How many things the day holds. */
   count: number;
-  color: string;
+  /** The day's top category words (up to 3), drawn as small doodles when there is no photo. */
+  categories?: string[];
   onSelect: () => void;
   onOpenDay: () => void;
 }
 
 /**
- * One day of the month wall. A day with a photo shows it as a small cropped
- * print; a day with entries but no photo gets a felt-pen colour patch in its
- * main category colour and a small doodle; an empty day is just its number.
- * Today and the picked day are circled by hand. The number sits on top.
+ * One day of the month wall, always the same shape: the date numeral top-left,
+ * then at most one thing in the lower right. A day with a photo pins it as a
+ * small tilted print; a day with entries but no photo shows its top categories
+ * as tiny ink doodles; an empty day is just its number. Today wears a hand-drawn
+ * ring in the accent; the picked day gets a soft accent tint.
  */
-export function MonthDayCell({ day, inMonth, isToday, isSelected, photo, count, color, onSelect, onOpenDay }: MonthDayCellProps) {
+export function MonthDayCell({ day, inMonth, isToday, isSelected, photo, morePhotos = 0, count, categories = [], onSelect, onOpenDay }: MonthDayCellProps) {
   const dateNum = day.getDate();
-  const hasEntries = count > 0;
-  const kind = photo ? 'photo' : hasEntries ? 'patch' : 'empty';
-  const circled = isToday || isSelected;
+  const kind = photo ? 'photo' : count > 0 ? 'marks' : 'empty';
   return (
     <button
       type="button"
@@ -40,45 +44,45 @@ export function MonthDayCell({ day, inMonth, isToday, isSelected, photo, count, 
       data-testid="month-day-cell"
       data-date={format(day, 'yyyy-MM-dd')}
       data-kind={inMonth ? kind : 'blank'}
+      data-selected={isSelected ? 'true' : undefined}
       className={cn(
-        'group relative block min-h-[3.75rem] w-full p-[1.5px] text-left transition-transform active:scale-[0.97] motion-reduce:transition-none lg:min-h-0 lg:p-1',
+        'group relative flex min-h-[3.75rem] w-full flex-col items-start justify-start rounded-lg p-1 text-left transition-colors active:scale-[0.97] motion-reduce:transition-none lg:min-h-0 lg:p-1.5',
+        isSelected ? 'bg-primary/10' : 'hover:bg-secondary/40',
         !inMonth && 'pointer-events-none opacity-0',
       )}
     >
-      <span className="relative block h-full w-full">
-        {inMonth && kind === 'photo' && photo && (
-          <span data-testid="month-day-photo" className="absolute inset-0 overflow-hidden rounded-lg border border-border/40 bg-muted/20">
-            <StorageImage src={photo} alt="" draggable={false} loading="lazy" className="block h-full w-full object-cover" />
-            <span aria-hidden className="absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-background/60 to-transparent" />
-          </span>
+      <span
+        className={cn(
+          'relative inline-flex h-6 min-w-6 items-center justify-center px-0.5 text-subhead leading-none tabular-nums',
+          isToday || isSelected ? 'font-semibold text-foreground' : 'text-foreground/70',
         )}
-        {inMonth && kind === 'patch' && (
-          <span data-testid="month-day-patch" className="absolute inset-0">
-            <DoodleBlob variant={dateNum} level={Math.max(2, blobLevel(count)) as 2 | 3 | 4} color={color} stretch className="inset-[1px]" />
-            <span className="absolute bottom-1 right-1.5 h-3 w-3 opacity-90">
-              <DoodleNode color={color} variant={dateNum} className="h-3 w-3" />
-            </span>
-          </span>
-        )}
-        <span
-          className={cn(
-            'relative z-10 ml-1 mt-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-0.5 text-footnote leading-none tabular-nums',
-            circled || kind !== 'empty' ? 'font-semibold text-foreground' : 'text-foreground/65',
-            kind === 'photo' && 'bg-background/55',
-            kind === 'empty' && day.getDay() === 0 && !circled && 'text-destructive/70',
-          )}
-        >
-          {dateNum}
-          {inMonth && circled && (
-            <DoodleCircle
-              variant={dateNum}
-              animate={false}
-              strokeWidth={isToday ? 2 : 1.6}
-              color={isToday ? undefined : 'hsl(var(--foreground) / 0.8)'}
-            />
-          )}
-        </span>
+      >
+        {dateNum}
+        {inMonth && isToday && <DoodleCircle variant={dateNum} animate={false} strokeWidth={1.6} />}
       </span>
+      {inMonth && kind === 'photo' && photo && (
+        <>
+          <span
+            data-testid="month-day-photo"
+            style={{ transform: `rotate(${printTilt(dateNum)}deg)` }}
+            className="absolute bottom-1 right-1 block h-[50%] max-h-[5.5rem] lg:h-[62%] aspect-[5/6] overflow-hidden rounded-[2px] border-[3px] border-b-[7px] border-white bg-white shadow-sm ring-1 ring-black/5 lg:bottom-1.5 lg:right-1.5"
+          >
+            <StorageImage src={photo} alt="" draggable={false} loading="lazy" className="block h-full w-full object-cover" />
+          </span>
+          {morePhotos > 0 && (
+            <span data-testid="month-day-more" className="absolute bottom-1 left-1.5 text-caption2 leading-none tabular-nums text-muted-foreground lg:bottom-2">
+              +{morePhotos}
+            </span>
+          )}
+        </>
+      )}
+      {inMonth && kind === 'marks' && (
+        <span data-testid="month-day-marks" className="absolute bottom-1.5 right-1.5 flex items-center gap-0.5 text-muted-foreground lg:bottom-2 lg:right-2 lg:gap-1">
+          {(categories.length > 0 ? categories : ['']).map((c, i) => (
+            <CategoryDoodle key={`${c}-${i}`} category={c} size={16} decorative strokeWidth={1.5} testId="month-day-doodle" />
+          ))}
+        </span>
+      )}
     </button>
   );
 }
