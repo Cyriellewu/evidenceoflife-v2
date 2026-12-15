@@ -417,7 +417,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         if (!planeReady) {
           try {
             const c = globePinColors();
-            const img = await doodlePlaneImage({ color: c.fill, outline: c.outline, width: 28 });
+            const img = await doodlePlaneImage({ color: c.fill, outline: c.outline, width: 40 });
             if (cancelled) return;
             if (m.hasImage(PLANE_IMAGE)) m.removeImage(PLANE_IMAGE);
             m.addImage(PLANE_IMAGE, img, { pixelRatio: 2 });

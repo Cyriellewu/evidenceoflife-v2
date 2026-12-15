@@ -6,7 +6,7 @@ const FOLD = 'M12 3.5 L12 17';
 
 export function doodlePlaneSvg({ color, outline, width = 28 }: { color: string; outline: string; width?: number }): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" data-doodle-plane="true" width="${width}" height="${width}" viewBox="0 0 24 24" fill="none">`
-    + `<path d="${BODY}" fill="${color}" stroke="${outline}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<path d="${BODY}" fill="${color}" stroke="${outline}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
     + `<path d="${BODY}" fill="${color}" stroke="${color}" stroke-width="1" stroke-linejoin="round"/>`
     + `<path d="${FOLD}" stroke="${outline}" stroke-width="1.3" stroke-linecap="round"/>`
     + `</svg>`;
