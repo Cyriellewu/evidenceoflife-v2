@@ -81,7 +81,7 @@ describe('remoteSegment (Gradio HTTP API)', () => {
     expect(sent.type).toBe('image/jpeg');
     expect(JSON.parse(String(calls[2].init?.body))).toEqual({ data: [{ path: '/tmp/gradio/photo.jpg'.replace('/photo.jpg', '/abc/photo.jpg'), meta: { _type: 'gradio.FileData' } }] });
     // The output is fetched from the configured origin, never from the URL in the reply.
-    expect(calls.every((c) => c.url.startsWith(API))).toBe(true);
+    expect(calls.map((c) => new URL(c.url).origin)).toEqual(calls.map(() => new URL(API).origin));
     expect(phases[0]).toBe('uploading');
     expect(phases.at(-1)).toBe('running');
   });
