@@ -93,7 +93,8 @@ test.describe('synthetic demo', () => {
 
     // The page margin is a sparse hour ruler (no spine); every card writes its own time and carries a doodle node.
     await expect(page.getByTestId('recap-ruler').first()).toBeVisible();
-    await expect(page.getByTestId('doodle-wavy-line')).toHaveCount(0);
+    // (The sidebar's pen-line edge is a wavy line too; only the recap page itself must have none.)
+    await expect(page.locator('[data-testid="doodle-wavy-line"]:not(aside *)')).toHaveCount(0);
     const dotCount = await page.getByTestId('recap-stream-dot').count();
     expect(dotCount).toBeGreaterThan(0);
     const axisX = 65;
