@@ -36,7 +36,10 @@ function readBytes(blob: Blob): Promise<ArrayBuffer> {
  * one). The user id is part of the key, so two people never collide.
  */
 export async function keepsakeMomentId(userId: string, source: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await readBytes(source));
+  // Copy into a fresh Uint8Array: some runtimes (Node 20 under jsdom) reject an
+  // ArrayBuffer that came from another realm.
+  const bytes = new Uint8Array(await readBytes(source)).slice();
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
   const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
   return stableWriteUuid('keepsake', userId, hex);
 }
