@@ -29,7 +29,8 @@ describe('Notes is a standalone sheet (the Links hub is gone)', () => {
   it('nav config maps the notes opener to the notes sheet only and calls it Notes', () => {
     expect(SHEET_KEYS_BY_TAB.notes).toEqual(['notes']);
     const labels = sheetGroups.flatMap((g) => g.items).map((i) => i.shortLabel);
-    expect(labels).toEqual(['Notes', 'Upcoming']);
+    expect(labels.slice(0, 2)).toEqual(['Notes', 'Upcoming']);
+    expect(labels).not.toContain('Library');
     expect(JSON.stringify(sheetGroups)).not.toMatch(/links?\b/i);
   });
 

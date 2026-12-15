@@ -68,12 +68,12 @@ describe('FoodWheelView', () => {
 });
 
 describe('SideNav More group', () => {
-  it('lists What to eat after Library and Upcoming and opens the food sheet', () => {
+  it('lists What to eat after Notes and Upcoming and opens the food sheet', () => {
     const onTabChange = vi.fn();
     render(<SideNav activeTab="today" onTabChange={onTabChange} variant="panel" />);
     const items = screen.getAllByRole('button').filter((b) => /: /.test(b.getAttribute('aria-label') ?? ''));
     expect(items.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Library: Notes & quick links',
+      'Notes: Lists & things to remember',
       'Upcoming: Deadlines & habits',
       'What to eat: Spin for a meal',
     ]);
