@@ -32,12 +32,9 @@ describe('journal-style sidebar', () => {
     expect(aside.innerHTML).not.toMatch(/border-t border-border/);
   });
 
-  it('keeps a washi-tape accent by the logo when expanded only', () => {
-    const { unmount } = renderNav(false);
-    expect(screen.queryByTestId('recap-washi')).toBeNull();
-    unmount();
+  it('has no washi tape on the logo row (it read as a stray block, clipped by the top edge)', () => {
     renderNav(true);
-    expect(screen.getByTestId('recap-washi')).toBeInTheDocument();
+    expect(screen.queryByTestId('recap-washi')).toBeNull();
   });
 
   it('nav icons are inked twice (a faint second pass)', () => {

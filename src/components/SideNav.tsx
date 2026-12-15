@@ -11,7 +11,6 @@ import { format } from 'date-fns';
 import { NavLabel } from '@/components/NavLabel';
 import { DoodleWavyLine } from '@/components/DoodleCircle';
 import { DoodleRule } from '@/components/DoodleDivider';
-import { WashiTape } from '@/components/views/today/RecapScrapbook';
 import { StorageImage } from '@/components/StorageImage';
 import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 
@@ -142,7 +141,6 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             )}
             title={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
           >
-            {expanded && <WashiTape corner="right" tilt={-4} />}
             <span className={cn(
               'flex items-center justify-center rounded-[10px]',
               expanded ? 'h-12 w-12' : 'h-11 w-11'
