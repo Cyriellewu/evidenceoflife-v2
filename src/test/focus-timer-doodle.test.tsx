@@ -195,7 +195,7 @@ describe('collectRunningTodos (what the shell chip is built from)', () => {
 describe('collectRunningSteps (shell capsule for sub-step timers)', () => {
   const now = Date.now();
   const step = (over: Record<string, unknown> = {}) =>
-    ({ id: 's1', title: 'Wire up API', is_completed: false, sort_order: 0, parent_due_id: 'p1', timer_started_at: minutesAgo(2), timer_seconds: 60, ...over }) as never;
+    ({ id: 's1', title: 'Wire up API', is_completed: false, sort_order: 0, parent_due_id: 'p1', timer_started_at: new Date(now - 2 * 60_000).toISOString(), timer_seconds: 60, ...over }) as never;
 
   it('lists a running step once, labelled by its parent, with banked seconds folded into the clock', () => {
     const out = collectRunningSteps({ p1: [step(), step({ id: 's2', timer_started_at: null })] }, [todo({ id: 'p1', title: 'integration' })], now);
