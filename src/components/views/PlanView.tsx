@@ -229,7 +229,7 @@ function FocusingOverlay({ taskTitle, elapsed, isPaused, onTogglePause, onStop, 
       <p className="text-base font-medium text-foreground/80">{taskTitle}</p>
       <div className="relative w-56 h-56 flex items-center justify-center">
         <SecondTick elapsed={isPaused ? 0 : elapsed} size={224} />
-        <span className="text-4xl font-mono font-extralight text-foreground/35 tabular-nums">{pad(hrs)}:{pad(mins)}</span>
+        <span className="text-4xl font-extralight text-foreground/35 tabular-nums">{pad(hrs)}:{pad(mins)}</span>
       </div>
       <div className="flex items-center gap-8" onClick={e => e.stopPropagation()}>
         <button onClick={onTogglePause} aria-label={isPaused ? 'Resume timer' : 'Pause timer'} className="w-12 h-12 rounded-full border border-border/50 flex items-center justify-center text-foreground/60 hover:text-foreground transition-colors">
@@ -289,15 +289,15 @@ function TimerCompletionOverlay({ taskTitle, elapsed, startedAt, onConfirm, onCa
           <p className="text-base font-medium text-foreground">{taskTitle}</p>
         </div>
         <div className="text-center">
-          <span className="text-3xl font-mono font-light text-foreground/40 tabular-nums">{hrs > 0 ? `${pad(hrs)}:` : ''}{pad(mins)}:{pad(secs)}</span>
+          <span className="text-3xl font-light text-foreground/40 tabular-nums">{hrs > 0 ? `${pad(hrs)}:` : ''}{pad(mins)}:{pad(secs)}</span>
         </div>
         <div className="flex items-center justify-center gap-3">
-          <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} className="bg-secondary rounded-lg px-2 py-1 text-sm font-mono text-center w-24 focus:outline-none focus:ring-1 focus:ring-primary" />
+          <input type="time"value={startTime} onChange={e => setStartTime(e.target.value)} className="bg-secondary rounded-lg px-2 py-1 text-sm tabular-nums text-center w-24 focus:outline-none focus:ring-1 focus:ring-primary" />
           <span className="text-muted-foreground text-sm">→</span>
-          <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} className="bg-secondary rounded-lg px-2 py-1 text-sm font-mono text-center w-24 focus:outline-none focus:ring-1 focus:ring-primary" />
+          <input type="time"value={endTime} onChange={e => setEndTime(e.target.value)} className="bg-secondary rounded-lg px-2 py-1 text-sm tabular-nums text-center w-24 focus:outline-none focus:ring-1 focus:ring-primary" />
         </div>
         <div className="space-y-2">
-          <div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">Progress</span><span className="text-xs font-mono text-muted-foreground">{progress}%</span></div>
+          <div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">Progress</span><span className="text-xs tabular-nums text-muted-foreground">{progress}%</span></div>
           <Slider value={[progress]} onValueChange={([v]) => setProgress(v)} max={100} step={5} className="w-full" />
         </div>
         <div className="flex items-center gap-3 justify-center pt-1">
@@ -327,7 +327,7 @@ function FloatingTimerWidgets({ timers, onClickTimer }: { timers: { id: string; 
           <Timer size={16} />
           <div className="flex flex-col">
             <span className="text-xs truncate max-w-[120px] leading-tight font-medium">{t.title}</span>
-            <span className="text-base font-mono font-semibold tabular-nums">{pad(Math.floor(t.elapsed / 60))}:{pad(t.elapsed % 60)}</span>
+            <span className="text-base font-semibold tabular-nums">{pad(Math.floor(t.elapsed / 60))}:{pad(t.elapsed % 60)}</span>
           </div>
         </div>
       ))}
@@ -346,7 +346,7 @@ function ProgressDialog({ taskTitle, initialProgress, onConfirm, onCancel }: {
       <div className="w-[300px] bg-card border border-border rounded-2xl p-6 space-y-4 shadow-xl">
         <p className="text-sm font-medium text-foreground text-center">{taskTitle}</p>
         <div className="space-y-2">
-          <div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">How much done?</span><span className="text-xs font-mono text-muted-foreground">{progress}%</span></div>
+          <div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">How much done?</span><span className="text-xs tabular-nums text-muted-foreground">{progress}%</span></div>
           <Slider value={[progress]} onValueChange={([v]) => setProgress(v)} max={100} step={5} className="w-full" />
         </div>
         <div className="flex items-center gap-3 justify-center">
@@ -776,7 +776,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </span>
                 <span
                   className={cn(
-                    "font-mono text-caption tabular-nums transition-colors",
+                    "text-caption tabular-nums transition-colors",
                     stepsDone === stepCount ? "text-primary/80" : "text-muted-foreground/75"
                   )}
                 >
@@ -878,9 +878,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         )}
         {isEditingTime ? (
           <div className="flex items-center gap-1 mt-1" onClick={e => e.stopPropagation()}>
-            <input type="time" value={editStart} onChange={e => setEditStart(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs font-mono w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
+            <input type="time"value={editStart} onChange={e => setEditStart(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs tabular-nums w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
             <span className="text-muted-foreground text-xs">→</span>
-            <input type="time" value={editEnd} onChange={e => setEditEnd(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs font-mono w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
+            <input type="time"value={editEnd} onChange={e => setEditEnd(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs tabular-nums w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
             <button onClick={handleSaveTime} aria-label="Save time" className="text-primary hover:text-primary/80"><Check size={12} /></button>
             <button onClick={() => setIsEditingTime(false)} aria-label="Cancel editing time" className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
           </div>

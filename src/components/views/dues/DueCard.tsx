@@ -306,7 +306,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 <Calendar size={11} className="text-muted-foreground/45" />
                 <span className="leading-none">{parsedDueDate ? formatDate(parsedDueDate, 'MMM d') : ''}</span>
                 <span className="text-muted-foreground/35">·</span>
-                <span className="font-mono leading-none">{parsedDueDate ? formatDate(parsedDueDate, 'HH:mm') : ''}</span>
+                <span className="tabular-nums leading-none">{parsedDueDate ? formatDate(parsedDueDate, 'HH:mm') : ''}</span>
               </button>
 
               <div className="inline-flex items-center gap-1.5 px-1 py-1 text-left">
@@ -385,7 +385,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
             <Calendar size={14} />
           </button>
           <input ref={editDateInputRef} type="datetime-local" value={editDate} onChange={e => setEditDate(e.target.value)}
-            className="datetime-input-iconless bg-secondary rounded-lg px-2 py-1 text-footnote font-mono focus:outline-none focus:ring-1 focus:ring-primary flex-1" autoFocus />
+            className="datetime-input-iconless bg-secondary rounded-lg px-2 py-1 text-footnote tabular-nums focus:outline-none focus:ring-1 focus:ring-primary flex-1"autoFocus />
           <button onClick={handleSaveDate} aria-label="Save deadline" className="text-primary"><Check size={14} /></button>
           {hasDeadline && <button onClick={() => { onUpdate(due.id, { due_date: null }); setIsEditingDate(false); }} className="text-footnote text-muted-foreground hover:text-destructive">{t('dues.remove')}</button>}
           <button onClick={() => setIsEditingDate(false)} aria-label="Cancel editing deadline" className="text-muted-foreground"><X size={14} /></button>
@@ -436,7 +436,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                       get a "when did this happen" anchor on the card. */}
                   {isCompleted && step.completed_at && (
                     <span
-                      className="flex-shrink-0 font-mono text-caption2 tabular-nums text-muted-foreground/50"
+                      className="flex-shrink-0 text-caption2 tabular-nums text-muted-foreground/50"
                       title={formatDate(parseISO(step.completed_at), 'PPpp')}
                     >
                       {formatDate(parseISO(step.completed_at), 'MMM d')}

@@ -420,7 +420,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                   <CalendarDays size={14} className="text-primary flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium">{ev.title}</p>
-                    <p className="text-xs text-muted-foreground font-mono">
+                    <p className="text-xs text-muted-foreground tabular-nums">
                       {format(parseISO(ev.start_time), 'HH:mm')}
                       {ev.end_time && ` – ${format(parseISO(ev.end_time), 'HH:mm')}`}
                     </p>

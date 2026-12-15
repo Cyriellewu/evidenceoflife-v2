@@ -662,7 +662,7 @@ export function FocusTimerOverlay({
           {showStopConfirm ? (
             <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-border/45 bg-[hsl(var(--surface-soft))] px-3 py-2">
               <DoodleTree stage={currentStage} color={treeColor} size={26} />
-              <span className="font-mono text-body font-light tabular-nums tracking-[0.02em] text-foreground/80">
+              <span className="text-body font-light tabular-nums tracking-[0.02em] text-foreground/80">
                 {typedElapsedSec !== null
                   ? `${pad(Math.floor(typedElapsedSec / 3600))}:${pad(Math.floor((typedElapsedSec % 3600) / 60))}:${pad(typedElapsedSec % 60)}`
                   : `${pad(hrs)}:${pad(mins)}:${pad(secs)}`}
@@ -700,7 +700,7 @@ export function FocusTimerOverlay({
                 >
                   <DoodleTree stage={currentStage} color={treeColor} size={52} muted={isPaused} />
                 </span>
-                <span className="mt-1.5 font-mono text-[28px] font-light leading-none tabular-nums tracking-[0.02em] text-foreground/80">
+                <span className="mt-1.5 text-[28px] font-light leading-none tabular-nums tracking-[0.02em] text-foreground/80">
                   {pad(hrs)}:{pad(mins)}:{pad(secs)}
                 </span>
                 <div data-testid="focus-ring-caption" className="mt-2 flex items-center justify-center gap-1.5 whitespace-nowrap text-caption2 text-[hsl(var(--text-soft))]">
@@ -764,7 +764,7 @@ export function FocusTimerOverlay({
                         // Enter keeps the typed time as the pending end and closes the editor.
                         if (e.key === 'Enter') { e.preventDefault(); setEditingStart(false); }
                       }}
-                      className="font-mono text-footnote bg-[hsl(var(--surface-soft))] border border-border rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary/40"
+                      className="tabular-nums text-footnote bg-[hsl(var(--surface-soft))] border border-border rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary/40"
                     />
                     <button
                       className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/12 text-primary hover:bg-primary/20"
@@ -825,7 +825,7 @@ export function FocusTimerOverlay({
                     type="time"
                     value={forgottenEndInput}
                     onChange={e => { setForgottenEndInput(e.target.value); setEndEditedByUser(!!e.target.value); }}
-                    className="h-8 min-w-0 flex-[0.9] rounded-lg border border-border/55 bg-[hsl(var(--surface-contrast))] px-2 py-0.5 font-mono text-footnote tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 sm:h-auto sm:flex-none sm:text-footnote"
+                    className="h-8 min-w-0 flex-[0.9] rounded-lg border border-border/55 bg-[hsl(var(--surface-contrast))] px-2 py-0.5 text-footnote tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 sm:h-auto sm:flex-none sm:text-footnote"
                   />
                 </div>
               </div>
@@ -905,7 +905,7 @@ export function FocusTimerOverlay({
                             aria-label={lang === 'zh' ? '结束时间' : 'End time'}
                             value={forgottenEndInput}
                             onChange={e => { setForgottenEndInput(e.target.value); setEndEditedByUser(!!e.target.value); }}
-                            className="h-8 min-w-0 rounded-lg border border-border/55 bg-[hsl(var(--surface-contrast))] px-2 py-0.5 font-mono text-footnote tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+                            className="h-8 min-w-0 rounded-lg border border-border/55 bg-[hsl(var(--surface-contrast))] px-2 py-0.5 text-footnote tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
                           />
                           <button
                             type="button"
@@ -940,7 +940,7 @@ export function FocusTimerOverlay({
                       {lang === 'zh' ? '完成进度' : 'Progress'}
                     </span>
                     <span className={cn(
-                      'font-mono text-caption tabular-nums transition-colors',
+                      'text-caption tabular-nums transition-colors',
                       progressTouched ? 'text-foreground/80' : 'text-muted-foreground/40',
                     )}>
                       {completionProgress}%
@@ -984,7 +984,7 @@ export function FocusTimerOverlay({
                     }}
                   >
                     {isRecordingPartial ? (
-                      <span className="font-mono text-caption tabular-nums opacity-90">{completionProgress}%</span>
+                      <span className="text-caption tabular-nums opacity-90">{completionProgress}%</span>
                     ) : (
                       <Check size={14} strokeWidth={2.2} className="opacity-90" />
                     )}
@@ -1153,7 +1153,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       )}
       <span
         className={cn(
-          "flex-shrink-0 rounded-md font-mono tabular-nums leading-none",
+          "flex-shrink-0 rounded-md tabular-nums leading-none",
           isPaused
             ? "flex items-center gap-1 px-1.5 py-1 text-caption font-semibold"
             : "px-1.5 py-1 text-footnote font-semibold"

@@ -341,6 +341,14 @@ describe('TodayView empty recap', () => {
     expect(document.querySelector('.animate-bounce')).toBeNull();
   });
 
+  it('a past day with no entries shows one quiet line, no Recap prompt and no arrow', () => {
+    renderToday({ selectedDate: new Date('2026-06-01T12:00:00') });
+    expect(screen.getByTestId('recap-empty-past')).toHaveTextContent('No entries this day');
+    expect(screen.queryByTestId('recap-empty-card')).toBeNull();
+    expect(screen.queryByText('Recap my day')).toBeNull();
+    expect(screen.queryByTestId('doodle-arrow')).toBeNull();
+  });
+
   it('circles the demo date in the week strip when the demo is pinned', () => {
     authValue.isDemo = true;
     renderToday({ selectedDate: DEMO_DAY });

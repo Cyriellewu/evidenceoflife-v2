@@ -167,7 +167,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
         )}
 
         {/* Time */}
-        <p className="text-sm text-muted-foreground font-mono">
+        <p className="text-sm text-muted-foreground tabular-nums">
           {startTime}{endTime && ` – ${endTime}`}
           {event.durationMinutes > 0 && <span data-testid="event-duration">{` · ${formatDuration(event.durationMinutes)}`}</span>}
         </p>

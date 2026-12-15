@@ -1464,6 +1464,17 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
           const totalRhythmMin = rhythmSegments.reduce((s, r) => s + r.durationMin, 0);
 
+          if (timelineItems.length === 0 && !isSelectedToday) {
+            // Nothing to recap on another day: one quiet line, no prompt card and no arrow at the composer.
+            return (
+              <div className="flex min-h-[42vh] items-center justify-center">
+                <p data-testid="recap-empty-past" className="text-footnote text-muted-foreground">
+                  {lang === 'zh' ? '这天没有记录' : 'No entries this day'}
+                </p>
+              </div>
+            );
+          }
+
           if (timelineItems.length === 0) {
             return (
               <div className="flex min-h-[42vh] flex-col items-center justify-center gap-3">

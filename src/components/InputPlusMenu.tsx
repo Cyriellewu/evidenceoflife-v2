@@ -172,7 +172,7 @@ export function InputPlusMenu({
               <button onClick={() => handleOpenPanel('time')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-secondary transition-colors text-left">
                 <Clock size={16} className="text-muted-foreground flex-shrink-0" />
                 <span className="text-sm flex-1">{lang === 'zh' ? '时间' : 'Time'}</span>
-                {startTime && <span className="text-xs text-muted-foreground font-mono">{startTime}</span>}
+                {startTime && <span className="text-xs text-muted-foreground tabular-nums">{startTime}</span>}
               </button>
             )}
             {/* Reminder */}
@@ -269,9 +269,9 @@ export function InputPlusMenu({
               <span className="text-sm font-medium">{lang === 'zh' ? '设置时间' : 'Set Time'}</span>
             </div>
             <div className="flex items-center gap-2">
-              <input type="time" value={startTime || ''} onChange={e => onStartTimeChange?.(e.target.value)} className="bg-secondary rounded-lg px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-primary flex-1" />
+              <input type="time"value={startTime || ''} onChange={e => onStartTimeChange?.(e.target.value)} className="bg-secondary rounded-lg px-2 py-1.5 text-sm tabular-nums focus:outline-none focus:ring-1 focus:ring-primary flex-1" />
               <span className="text-muted-foreground">→</span>
-              <input type="time" value={endTime || ''} onChange={e => onEndTimeChange?.(e.target.value)} className="bg-secondary rounded-lg px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-primary flex-1" />
+              <input type="time"value={endTime || ''} onChange={e => onEndTimeChange?.(e.target.value)} className="bg-secondary rounded-lg px-2 py-1.5 text-sm tabular-nums focus:outline-none focus:ring-1 focus:ring-primary flex-1" />
             </div>
           </div>
         )}
@@ -301,7 +301,7 @@ export function InputPlusMenu({
               <span className="text-xs text-muted-foreground">{lang === 'zh' ? '自定义' : 'Custom'}:</span>
               <input type="number" min={1} max={365} value={reminderConfig.intervalDays}
                 onChange={e => onReminderChange({ enabled: true, intervalDays: Math.max(1, parseInt(e.target.value) || 30) })}
-                className="w-16 bg-secondary rounded px-2 py-1 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-primary" />
+                className="w-16 bg-secondary rounded px-2 py-1 text-sm tabular-nums focus:outline-none focus:ring-1 focus:ring-primary" />
               <span className="text-xs text-muted-foreground">{lang === 'zh' ? '天' : 'days'}</span>
             </div>
           </div>

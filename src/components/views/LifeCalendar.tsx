@@ -345,7 +345,7 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
                 }
                 return (
                   <div key={m.id} className="flex items-start gap-2.5">
-                    <span className="text-caption font-mono text-muted-foreground/50 mt-0.5 w-10 flex-shrink-0">{time}</span>
+                    <span className="text-caption tabular-nums text-muted-foreground/50 mt-0.5 w-10 flex-shrink-0">{time}</span>
                     <div className="w-[7px] h-[7px] rounded-full mt-1.5 flex-shrink-0" style={{ backgroundColor: color }} />
                     <div className="flex-1 min-w-0">
                       <span className="text-sm"><DoodleEmoji emoji={icon} /> {title}</span>
