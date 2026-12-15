@@ -3,7 +3,7 @@ import { computeLayout, coverCrop, POSTCARD_H, POSTCARD_W } from '@/lib/postcard
 import { tornEdgePoints, tornFibres } from '@/lib/postcard/tornEdge';
 import { hashSeed } from '@/lib/postcard/prng';
 import { extractPalette, rgbToHsl, luma } from '@/lib/postcard/palette';
-import { pickSwatches, labDistance, MIN_SWATCH_DISTANCE } from '@/lib/postcard/swatches';
+import { findAccent, pickSwatches, labDistance, MIN_SWATCH_DISTANCE } from '@/lib/postcard/swatches';
 import { footerLine } from '@/lib/postcard/labels';
 import { renderPostcard } from '@/lib/postcard/render';
 import { postcardTextFor } from '@/lib/postcard/input';
@@ -197,6 +197,43 @@ describe('renderPostcard', () => {
     const strip = (c: ReturnType<typeof recordingCtx>) => JSON.stringify(c.calls.filter(([n]) => n !== 'drawImage'));
     expect(strip(renderWith().main)).toBe(strip(renderWith().main));
     expect(strip(renderWith({ id: 'other' }).main)).not.toBe(strip(renderWith().main));
+  });
+});
+
+describe('accent chip', () => {
+  /** A muted grey-green field with one small saturated orange patch. */
+  function field(withPatch: boolean, w = 64, h = 48) {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const patch = withPatch && x >= 44 && x < 52 && y >= 10 && y < 18;
+        const base = y < h / 2 ? [128, 142, 134] : [92, 108, 100];
+        data.set(patch ? [235, 100, 30, 255] : [...base, 255], (y * w + x) * 4);
+      }
+    return { data, width: w, height: h };
+  }
+
+  it('puts an orange accent last, more saturated than the two muted chips', () => {
+    const a = pickSwatches(field(true));
+    expect(a).toHaveLength(3);
+    const hue = rgbToHsl(a[2]).h * 360;
+    expect(hue).toBeGreaterThan(10);
+    expect(hue).toBeLessThan(40);
+    expect(rgbToHsl(a[2]).s).toBeGreaterThan(rgbToHsl(a[0]).s);
+    expect(rgbToHsl(a[2]).s).toBeGreaterThan(rgbToHsl(a[1]).s);
+    expect(luma(a[0])).toBeLessThanOrEqual(luma(a[1])); // the muted pair stays dark to light
+    expect(pickSwatches(field(true))).toEqual(a);
+  });
+
+  it('is softened: less saturated than the raw patch', () => {
+    expect(rgbToHsl(findAccent(field(true))!).s).toBeLessThan(rgbToHsl({ r: 235, g: 100, b: 30 }).s * 0.9);
+  });
+
+  it('is absent without a stand-out patch: three muted chips, no accent', () => {
+    expect(findAccent(field(false))).toBeNull();
+    const a = pickSwatches(field(false));
+    expect(a).toHaveLength(3);
+    for (const c of a) expect(rgbToHsl(c).s).toBeLessThanOrEqual(0.46);
   });
 });
 

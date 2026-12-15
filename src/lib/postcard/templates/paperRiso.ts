@@ -113,7 +113,8 @@ function drawLabels(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: Pos
  * shadow. No text on them.
  */
 function drawSwatches(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput, deps: PostcardDeps, seed: number) {
-  const px = readPixels(deps, input.photo, 64, Math.max(8, Math.round((64 * input.photo.height) / Math.max(1, input.photo.width))), 'contain');
+  // 192 px wide: a small sun must survive the downsample to be found as the accent.
+  const px = readPixels(deps, input.photo, 192, Math.max(8, Math.round((192 * input.photo.height) / Math.max(1, input.photo.width))), 'contain');
   if (!px) return;
   const colours = pickSwatches(px);
   const rng = makeRng(seed ^ 0x7f4a7c15);
