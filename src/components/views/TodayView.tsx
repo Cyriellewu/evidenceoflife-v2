@@ -52,8 +52,9 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
 import { KEEPSAKE_TAG, getMomentDisplayTags, withoutKeepsakeTag } from '@/lib/momentTags';
 import { useKeepsakeCapture, type KeptPhoto } from '@/hooks/useKeepsakeCapture';
+import { dataUrlToBlob } from '@/lib/keepsakeCapture';
 import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
-import { KeepsakeStatus, KeepsakeToggle } from '@/components/views/today/KeepsakeControls';
+import { KeepsakeCutButton, KeepsakeStatus } from '@/components/views/today/KeepsakeControls';
 import { useCustomOptions } from '@/hooks/useCustomOptions';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { getActivityAccentColor, getActivityTagIcon } from '@/lib/activityColors';
@@ -395,14 +396,11 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const editRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // "Cut out" mode: the next photo becomes a keepsake sticker (see useKeepsakeCapture).
+  // "Cut out" on the draft's one photo turns it into a keepsake sticker (see useKeepsakeCapture).
   const [keptPhoto, setKeptPhoto] = useState<KeptPhoto | null>(null);
   const keep = useKeepsakeCapture({
     userId: user?.id ?? 'demo',
-    onReady: (dataUrl, kept) => {
-      if (kept) { setKeptPhoto(kept); setSelectedPhotos([dataUrl]); }
-      else setSelectedPhotos(prev => [...prev, dataUrl]);
-    },
+    onReady: (kept) => { setKeptPhoto(kept); setSelectedPhotos([kept.dataUrl]); },
   });
   /** The keepsake this draft sends: only while it is the one photo in the composer. */
   const draftKeepsake = keptPhoto && selectedPhotos.length === 1 && selectedPhotos[0] === keptPhoto.dataUrl ? keptPhoto : null;
@@ -844,8 +842,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         handledImage = true;
         const file = item.getAsFile();
         if (!file) continue;
-        // In "Cut out" mode a pasted image is cut out instead of added as a print.
-        if (keep.mode) { keep.start(file); break; }
         const reader = new FileReader();
         reader.onload = (ev) => {
           const dataUrl = ev.target?.result as string;
@@ -931,8 +927,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     e.currentTarget.value = '';
     if (!files.length) return;
     const validFiles = files.filter(f => validatePhotoFile(f));
-    // "Cut out" mode keeps one object: the first valid photo.
-    if (keep.mode && validFiles.length > 0) { keep.start(validFiles[0]); return; }
     if (!canAddMorePhotos(selectedPhotos.length, validFiles.length)) return;
     
     validFiles.forEach(file => {
@@ -1334,6 +1328,15 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               className="px-2.5 pt-2.5"
             />
           )}
+          {selectedPhotos.length === 1 && !draftKeepsake && !keep.busy && !keep.pending && (
+            <div className="px-2.5 pt-1">
+              <KeepsakeCutButton
+                label={t('recap.keep')}
+                hint={t('recap.keepHint')}
+                onCut={() => { const blob = dataUrlToBlob(selectedPhotos[0]); if (blob) keep.start(blob); }}
+              />
+            </div>
+          )}
 
           {(selectedLinks.length > 0 || isResolvingLink) && (
             <div className="space-y-2 px-2.5 pt-2.5">
@@ -1410,13 +1413,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           }
           trailing={
             <>
-              <KeepsakeToggle
-                on={keep.mode}
-                disabled={!keep.mode && (selectedPhotos.length > 0 || !!keep.busy)}
-                label={t('recap.keep')}
-                hint={t('recap.keepHint')}
-                onToggle={keep.toggle}
-              />
               {!isMobile && (
                 <ComposerIconButton
                   onClick={() => { if (canSend && !isSubmitting) void handleSendAndStartTimer(); }}

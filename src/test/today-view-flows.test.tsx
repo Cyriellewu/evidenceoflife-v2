@@ -526,11 +526,15 @@ describe('TodayView recap journal page', () => {
   });
 });
 
-describe('TodayView Cut out (keepsake) mode', () => {
+describe('TodayView Cut out (keepsake) on the draft photo', () => {
   const at = (hhmm: string) => new Date(`${DATE}T${hhmm}:00`).toISOString();
   const pngFile = () => new File(['png-bytes'], 'cup.png', { type: 'image/png' });
   const objectFound = () => segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
   const pick = (file: File) => fireEvent.change(screen.getByTestId('composer-photo-input'), { target: { files: [file] } });
+  const attach = async () => {
+    pick(pngFile());
+    await waitFor(() => expect(document.querySelector('img[src^="data:image/png"]')).not.toBeNull());
+  };
 
   beforeEach(() => {
     segmentImage.mockReset();
@@ -538,24 +542,37 @@ describe('TodayView Cut out (keepsake) mode', () => {
     localStorage.removeItem('eol-keepsake-model-ok');
   });
 
-  it('asks before the one-time model download, then saves a keepsake moment with a stable id', async () => {
+  it('the resting composer row has no cut-out button; it appears once one photo is attached', async () => {
+    renderToday();
+    expect(screen.queryByRole('button', { name: /Cut out/ })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'x' } });
+    expect(screen.queryByRole('button', { name: /Cut out/ })).toBeNull();
+    await attach();
+    expect(screen.getByTestId('keepsake-cut')).toHaveTextContent('Cut out');
+    expect(screen.getByTestId('composer-trailing')).not.toContainElement(screen.getByTestId('keepsake-cut'));
+  });
+
+  it('is not offered with two photos', async () => {
+    renderToday();
+    await attach();
+    pick(pngFile());
+    await waitFor(() => expect(document.querySelectorAll('img[src^="data:image/png"]').length).toBeGreaterThan(1));
+    expect(screen.queryByTestId('keepsake-cut')).toBeNull();
+  });
+
+  it('asks before the one-time model download, then replaces the photo and saves a keepsake moment with a stable id', async () => {
     objectFound();
     const { onAddMoment } = renderToday();
-    const toggle = screen.getByRole('button', { name: /Cut out/ });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-
-    pick(pngFile());
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
     const confirm = await screen.findByTestId('keepsake-confirm');
     expect(confirm).toHaveTextContent(/large model, one time/);
     expect(segmentImage).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Continue' }));
-
     await waitFor(() => expect(document.querySelector('img[src^="data:image/webp"]')).not.toBeNull());
+    expect(document.querySelector('img[src^="data:image/png"]')).toBeNull();
     expect(localStorage.getItem('eol-keepsake-model-ok')).toBe('1');
-    // The mode is one-shot: the next photo is a normal print again.
-    expect(screen.getByRole('button', { name: /Cut out/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('keepsake-cut')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
@@ -573,8 +590,8 @@ describe('TodayView Cut out (keepsake) mode', () => {
     const ids: string[] = [];
     for (let i = 0; i < 2; i++) {
       const { onAddMoment, unmount } = renderToday();
-      fireEvent.click(screen.getByRole('button', { name: /Cut out/ }));
-      pick(pngFile());
+      await attach();
+      fireEvent.click(screen.getByTestId('keepsake-cut'));
       expect(screen.queryByTestId('keepsake-confirm')).toBeNull();
       await waitFor(() => expect(document.querySelector('img[src^="data:image/webp"]')).not.toBeNull());
       fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -585,13 +602,14 @@ describe('TodayView Cut out (keepsake) mode', () => {
     expect(ids[0]).toBe(ids[1]);
   });
 
-  it('falls back to a normal photo moment (original only, no keepsake tag) when nothing can be cut out', async () => {
+  it('keeps the original photo (no keepsake tag) and says so when nothing can be cut out', async () => {
     localStorage.setItem('eol-keepsake-model-ok', '1');
     segmentImage.mockRejectedValue(new Error('model failed'));
     const { onAddMoment } = renderToday();
-    fireEvent.click(screen.getByRole('button', { name: /Cut out/ }));
-    pick(pngFile());
+    await attach();
+    fireEvent.click(screen.getByTestId('keepsake-cut'));
     expect(await screen.findByTestId('keepsake-fallback')).toHaveTextContent(/normal photo/);
+    expect(document.querySelector('img[src^="data:image/png"]')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
     const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { id?: string; tags?: string[]; photos: string[] };
@@ -601,10 +619,9 @@ describe('TodayView Cut out (keepsake) mode', () => {
     expect(payload.photos[0]).toMatch(/^data:image\/png/);
   });
 
-  it('a photo picked without the mode stays a normal print and never runs the model', async () => {
+  it('a photo sent without tapping Cut out stays a normal print and never runs the model', async () => {
     const { onAddMoment } = renderToday();
-    pick(pngFile());
-    await waitFor(() => expect(document.querySelector('img[src^="data:image/png"]')).not.toBeNull());
+    await attach();
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
     const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { id?: string; tags?: string[] };

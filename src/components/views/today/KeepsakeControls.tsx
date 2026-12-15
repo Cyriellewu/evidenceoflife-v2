@@ -1,35 +1,20 @@
 import { Scissors } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { keepsakeProgressKey } from '@/lib/keepsakeCapture';
 import type { SegmentProgress } from '@/lib/sticker/segment';
 
-/** The composer's "Cut out" mode switch: the next photo becomes a keepsake sticker. */
-export function KeepsakeToggle({ on, disabled, label, hint, onToggle }: {
-  on: boolean;
-  disabled?: boolean;
-  label: string;
-  hint: string;
-  onToggle: () => void;
-}) {
+/** Sits by the draft's one photo: cut the object out and keep it as a sticker. */
+export function KeepsakeCutButton({ label, hint, onCut }: { label: string; hint: string; onCut: () => void }) {
   return (
     <button
       type="button"
-      data-testid="keepsake-toggle"
-      aria-pressed={on}
-      disabled={disabled}
+      data-testid="keepsake-cut"
       aria-label={label}
       title={hint}
-      onClick={onToggle}
-      className={cn(
-        'flex h-11 min-w-11 flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-footnote transition-colors disabled:opacity-40',
-        on
-          ? 'bg-primary/15 px-3 text-primary'
-          : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground',
-      )}
+      onClick={onCut}
+      className="flex h-11 min-w-11 flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[hsl(var(--surface-inset))] px-3 text-footnote text-foreground/85 transition-colors hover:text-foreground"
     >
-      <Scissors size={18} aria-hidden />
-      {/* The label shows while the mode is on; at rest it is an icon so the composer keeps its width. */}
-      {on && <span>{label}</span>}
+      <Scissors size={16} aria-hidden />
+      <span>{label}</span>
     </button>
   );
 }

@@ -49,16 +49,15 @@ test('the demo shows one keepsake sticker with a postmark in the Recap', async (
   await expect(sticker.getByTestId('keepsake-postmark')).toContainText('Joe Coffee');
 });
 
-test('Cut out mode turns a picked photo into a keepsake on today', async ({ page }) => {
+test('Cut out on the attached photo turns it into a keepsake on today', async ({ page }) => {
   await installMock(page);
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
   await switchToRecap(page);
-  const toggle = page.getByTestId('keepsake-toggle');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('keepsake-cut')).toHaveCount(0);
   const png = await syntheticPng(page);
   await page.getByTestId('composer-photo-input').setInputFiles({ name: 'cup.png', mimeType: 'image/png', buffer: png });
+  await page.getByTestId('keepsake-cut').click();
   await expect(page.locator('img[src^="data:image/webp"]').first()).toBeVisible({ timeout: 20_000 });
   await page.getByPlaceholder('What happened?').fill('Cup from the corner cafe');
   await page.getByRole('button', { name: 'Send' }).click();

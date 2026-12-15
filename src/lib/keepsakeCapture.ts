@@ -57,3 +57,16 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
     reader.readAsDataURL(blob);
   });
 }
+
+/** The bytes of a `data:` URL as a Blob (the draft photo is held as a data URL). No network involved. */
+export function dataUrlToBlob(dataUrl: string): Blob | null {
+  const m = dataUrl.match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
+  if (!m) return null;
+  try {
+    const raw = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+    const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+    return new Blob([bytes], { type: m[1] || 'application/octet-stream' });
+  } catch {
+    return null;
+  }
+}

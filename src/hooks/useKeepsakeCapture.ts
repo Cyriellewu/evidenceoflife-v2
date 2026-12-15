@@ -11,18 +11,16 @@ export interface KeptPhoto {
 }
 
 /**
- * The "Cut out" mode of the Recap composer. While it is on, the next picked or
- * pasted photo is cut out in this browser (first use asks before the one-time
- * model download) and handed back as a keepsake. When nothing can be cut out
- * (model failed, no clear object) the photo itself is handed back, so it is
- * saved as a normal photo; the original is never uploaded as well.
+ * "Cut out" for the one photo attached to the Recap draft: the photo is cut out
+ * in this browser (first use asks before the one-time model download) and
+ * handed back as a keepsake that replaces the draft photo. When nothing can be
+ * cut out (model failed, no clear object) the draft photo stays as it is and
+ * a note is shown; the original is never uploaded as well.
  */
 export function useKeepsakeCapture({ userId, onReady }: {
   userId: string;
-  /** `kept` is null when the photo is handed back as it is. */
-  onReady: (dataUrl: string, kept: KeptPhoto | null) => void;
+  onReady: (kept: KeptPhoto) => void;
 }) {
-  const [mode, setMode] = useState(false);
   const [pending, setPending] = useState<Blob | null>(null);
   const [busy, setBusy] = useState<SegmentProgress | 'reading' | null>(null);
   const [fellBack, setFellBack] = useState(false);
@@ -50,14 +48,10 @@ export function useKeepsakeCapture({ userId, onReady }: {
       if (out) {
         const [dataUrl, id] = await Promise.all([blobToDataUrl(out), keepsakeMomentId(userId, file)]);
         if (ctrl.signal.aborted || unmounted.current) return;
-        onReadyRef.current(dataUrl, { dataUrl, id });
+        onReadyRef.current({ dataUrl, id });
       } else {
-        const dataUrl = await blobToDataUrl(file);
-        if (ctrl.signal.aborted || unmounted.current) return;
-        onReadyRef.current(dataUrl, null);
         setFellBack(true);
       }
-      setMode(false);
     } catch {
       if (!ctrl.signal.aborted && !unmounted.current) setFellBack(true);
     } finally {
@@ -66,7 +60,7 @@ export function useKeepsakeCapture({ userId, onReady }: {
     }
   }, [userId]);
 
-  /** A photo arrived while the mode is on. */
+  /** Cut out this photo (the draft's one attached photo). */
   const start = useCallback((file: Blob) => {
     if (hasKeepsakeConsent()) void run(file);
     else setPending(file);
@@ -85,10 +79,5 @@ export function useKeepsakeCapture({ userId, onReady }: {
     setBusy(null);
   }, []);
 
-  const toggle = useCallback(() => {
-    setMode((m) => !m);
-    setFellBack(false);
-  }, []);
-
-  return { mode, toggle, pending, busy, fellBack, start, confirm, cancel };
+  return { pending, busy, fellBack, start, confirm, cancel };
 }
