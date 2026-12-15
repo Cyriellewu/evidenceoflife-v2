@@ -146,14 +146,25 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
     return s && typeof s === 'object' && !Array.isArray(s) && typeof s.accent === 'string' ? s.accent : null;
   })();
   const appliedAccount = useRef<string | null>(null);
+  // A pick made this session beats an account value that was still loading.
+  const pickedThisSession = useRef(false);
+  // A different account starts with clean bookkeeping: its accent is applied
+  // afresh, and the previous account's choices do not shadow it. Declared
+  // before the apply effect so it runs first on the same commit.
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    appliedAccount.current = null;
+    pickedThisSession.current = false;
+  }, [userId]);
   useEffect(() => {
     if (!accountAccent || appliedAccount.current === accountAccent) return;
+    if (pickedThisSession.current) return;
     appliedAccount.current = accountAccent;
     const choice = parseAccent(accountAccent);
     if (!choice) return;
     setSaved(prev => (sameAccent(prev, choice) ? prev : choice));
     try { localStorage.setItem(STORAGE_KEY, serializeAccent(choice)); } catch { /* ignore */ }
-  }, [accountAccent]);
+  }, [accountAccent, userId]);
 
   // Apply before paint to avoid a flash of the default color.
   useLayoutEffect(() => { applyAccent(active); }, [active]);
@@ -166,6 +177,7 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
     if (next.id === CUSTOM_ID ? !next.hex : !ACCENT_OPTIONS.some(o => o.id === next.id)) return;
     setSaved(next);
     const value = serializeAccent(next);
+    pickedThisSession.current = true;
     appliedAccount.current = value;
     try { localStorage.setItem(STORAGE_KEY, value); } catch { /* ignore */ }
     // Persist on the account too (never in demo mode, which has no backend).

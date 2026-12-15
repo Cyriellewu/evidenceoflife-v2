@@ -47,3 +47,36 @@ describe('accent follows the account', () => {
     expect(localStorage.getItem('app-accent')).toBe('plum');
   });
 });
+
+describe('accent race and account switch', () => {
+  beforeEach(() => {
+    patch.mockClear();
+    localStorage.clear();
+    document.documentElement.removeAttribute('style');
+    auth = { user: { id: 'u1' }, isDemo: false };
+    profile = null;
+  });
+
+  it('a pick made before the profile loads is not overwritten by the stale account value', async () => {
+    const view = mount();
+    act(() => api.setAccent({ id: 'rose' }));
+    profile = { settings: { accent: 'indigo' } };
+    view.rerender(<AccentColorProvider><Probe /></AccentColorProvider>);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(api.saved.id).toBe('rose');
+    expect(document.documentElement.style.getPropertyValue('--primary')).toBe('345 55% 62%');
+    expect(localStorage.getItem('app-accent')).toBe('rose');
+  });
+
+  it('a different account gets its own accent, even after a local pick on the previous one', async () => {
+    profile = { settings: { accent: 'plum' } };
+    const view = mount();
+    await waitFor(() => expect(api.saved.id).toBe('plum'));
+    act(() => api.setAccent({ id: 'rose' }));
+    expect(api.saved.id).toBe('rose');
+    auth = { user: { id: 'u2' }, isDemo: false };
+    profile = { settings: { accent: 'teal' } };
+    view.rerender(<AccentColorProvider><Probe /></AccentColorProvider>);
+    await waitFor(() => expect(api.saved.id).toBe('teal'));
+  });
+});
