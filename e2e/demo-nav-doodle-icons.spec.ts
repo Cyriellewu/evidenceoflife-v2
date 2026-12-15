@@ -18,7 +18,7 @@ test('mobile drawer shows hand-drawn doodle nav icons', async ({ page }) => {
   await page.screenshot({ path: process.env.NAV_SHOT ?? 'test-results/nav-drawer.png' });
 });
 
-test('drawer labels use the handwritten brand font', async ({ page }) => {
+test('drawer labels use the app body font', async ({ page }) => {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
   const btn = page.getByRole('button', { name: 'Open menu' });
@@ -29,7 +29,7 @@ test('drawer labels use the handwritten brand font', async ({ page }) => {
   await expect(labels.first()).toBeVisible();
   const families = await labels.evaluateAll(els => els.map(el => getComputedStyle(el).fontFamily));
   expect(families.length).toBeGreaterThanOrEqual(7);
-  for (const f of families) expect(f).toContain('LXGW WenKai TC');
+  for (const f of families) expect(f).toContain('Source Serif 4');
   const brand = await dialog.getByTestId('drawer-wordmark').evaluate(el => getComputedStyle(el).fontFamily);
   expect(brand).toContain('Nanum Pen Script');
 });

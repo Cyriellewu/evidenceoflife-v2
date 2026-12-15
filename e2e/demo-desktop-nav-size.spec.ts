@@ -11,7 +11,7 @@ test.describe('desktop', () => {
     const label = page.getByTestId('nav-label').filter({ visible: true }).first();
     await expect(label).toBeVisible();
     expect(await label.evaluate(el => getComputedStyle(el).fontSize)).toBe('20px');
-    expect(await label.evaluate(el => getComputedStyle(el).fontFamily)).toContain('LXGW WenKai TC');
+    expect(await label.evaluate(el => getComputedStyle(el).fontFamily)).toContain('Source Serif 4');
     const strip = page.getByTestId('week-date-strip').filter({ visible: true }).first();
     const weekday = strip.getByText('Mon').first();
     expect(await weekday.evaluate(el => getComputedStyle(el).fontSize)).toBe('14px');

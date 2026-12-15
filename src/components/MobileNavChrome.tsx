@@ -7,6 +7,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
 import { BrandLogo } from '@/components/BrandLogo';
 import { StorageImage } from '@/components/StorageImage';
+import { NavLabel } from '@/components/NavLabel';
 import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 import { AXIS_LOCK_PX, lockAxis, openProgress, shouldClose } from '@/lib/navSwipe';
 import { swipeHaptic } from '@/lib/haptics';
@@ -228,7 +229,7 @@ export function MobileNavChrome({
         className={cn(
           'flex w-full items-center gap-3.5 rounded-full px-4 text-left transition-colors active:bg-foreground/[0.12]',
           opts.child ? 'min-h-11' : opts.secondary ? 'min-h-[52px]' : 'min-h-14',
-          opts.active ? 'bg-foreground/[0.09]' : 'hover:bg-foreground/[0.04]',
+          'hover:bg-foreground/[0.04]',
           opts.tint,
         )}
       >
@@ -242,9 +243,14 @@ export function MobileNavChrome({
           aria-hidden
         />
         <span className="min-w-0 flex-1">
-          <span data-testid="nav-label" className={cn('font-handwriting block truncate font-normal leading-tight text-foreground', opts.child ? 'text-headline' : opts.secondary ? 'text-title3' : 'text-title2')}>
+          <NavLabel
+            active={opts.active}
+            variant={opts.key.length}
+            wrapperClassName="max-w-full"
+            className={cn('font-normal text-foreground', opts.child ? 'text-headline' : opts.secondary ? 'text-title3' : 'text-title2')}
+          >
             {opts.label}
-          </span>
+          </NavLabel>
           {opts.hint && (
             <span className={cn('block truncate text-muted-foreground', opts.secondary ? 'text-caption' : 'text-footnote')}>{opts.hint}</span>
           )}

@@ -8,6 +8,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
 import { useDues } from '@/hooks/useDues';
 import { format } from 'date-fns';
+import { NavLabel } from '@/components/NavLabel';
 import { StorageImage } from '@/components/StorageImage';
 import { SHEET_KEYS_BY_TAB, sheetGroups, tabConfig, type SheetKey, NAV_TINT } from '@/components/navConfig';
 
@@ -174,7 +175,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             </span>
           )}
           {/* Primary nav tabs */}
-          {orderedTabs.map(({ id, icon: Icon, labelKey }) => (
+          {orderedTabs.map(({ id, icon: Icon, labelKey }, index) => (
             <button
               key={id}
               draggable={expanded && !isPanel}
@@ -201,6 +202,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               }}
               onDragEnd={() => setDraggedTab(null)}
               title={t(labelKey)}
+              aria-current={activeTab === id ? 'page' : undefined}
               className={cn(
                 'relative flex items-center rounded-[10px] transition-colors',
                 isPanel ? 'h-10 w-full justify-start gap-2.5 px-2.5' : (big ? 'h-12' : 'h-10'),
@@ -208,26 +210,25 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                 expanded && !isPanel && 'cursor-grab active:cursor-grabbing',
                 NAV_TINT[id],
                 draggedTab === id && 'opacity-60',
-                activeTab === id
-                  ? (isPanel ? 'bg-primary/10 font-semibold text-primary' : 'bg-primary/12 text-primary')
-                  : (isPanel ? 'text-foreground/80 hover:bg-foreground/[0.04]' : cn(big ? 'text-foreground' : 'text-muted-foreground hover:text-foreground', 'hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]'))
+                // Expanded: no filled pill. The hand-drawn underline under the label is the active marker.
+                expanded
+                  ? 'text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]'
+                  : activeTab === id
+                    ? 'bg-primary/12 text-primary'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]',
               )}
             >
-              {activeTab === id && !isPanel && (
+              {activeTab === id && !expanded && (
                 <span
                   aria-hidden
-                  className={cn(
-                    'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary',
-                    !expanded && !isPanel && '-translate-x-1.5',
-                    isPanel && 'left-0.5 h-4',
-                  )}
+                  className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 -translate-x-1.5 rounded-full bg-primary"
                 />
               )}
               <NavDoodleIcon icon={Icon} active={activeTab === id} size={big ? 24 : 20} strokeWidth={activeTab === id ? 2.2 : 1.85} style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
               {expanded && (
-                <span data-testid="nav-label" className={cn('font-handwriting font-normal text-inherit', big ? 'text-title3' : 'text-headline')}>
+                <NavLabel active={activeTab === id} variant={index} className={cn('font-normal text-inherit', big ? 'text-title3' : 'text-headline')}>
                   {t(labelKey)}
-                </span>
+                </NavLabel>
               )}
             </button>
           ))}
@@ -248,7 +249,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                     {t(group.labelKey)}
                   </span>
                   <div className="space-y-0.5">
-                    {group.items.map(({ id, icon: Icon, shortLabel, hint }) => {
+                    {group.items.map(({ id, icon: Icon, shortLabel, hint }, index) => {
                       const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[id]?.includes(activeSheet);
                       return (
                       <button
@@ -261,17 +262,15 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
                           "group/lib flex w-full items-center rounded-[10px] text-left transition-colors",
                           NAV_TINT[id],
                           isPanel ? 'h-10 gap-2.5 px-2.5' : (big ? 'h-12 gap-2.5 px-3' : 'h-10 gap-2.5 px-3'),
-                          isOpen
-                            ? "bg-primary/10 text-primary"
-                            : isPanel
-                              ? "text-foreground/80 hover:bg-foreground/[0.04]"
-                              : "text-foreground hover:bg-black/[0.04] dark:hover:bg-[hsl(var(--surface-soft-hover))]"
+                          isPanel
+                            ? "text-foreground/80 hover:bg-foreground/[0.04]"
+                            : "text-foreground hover:bg-black/[0.03] dark:hover:bg-[hsl(var(--surface-soft-hover))]"
                         )}
                       >
                         <Icon size={big ? 24 : 20} strokeWidth={isOpen ? 2.2 : 1.85} className="flex-shrink-0" style={{ color: 'hsl(var(--nav-tint, currentColor))' }} />
-                        <span data-testid="nav-label" className={cn('font-handwriting truncate font-normal leading-tight text-inherit', big ? 'text-title3' : 'text-headline')}>
+                        <NavLabel active={isOpen} variant={index + 1} wrapperClassName="min-w-0" className={cn('font-normal text-inherit', big ? 'text-title3' : 'text-headline')}>
                           {shortLabel}
-                        </span>
+                        </NavLabel>
                       </button>
                       );
                     })}

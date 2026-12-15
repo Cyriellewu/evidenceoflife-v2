@@ -22,9 +22,9 @@ describe('expanded desktop sidebar', () => {
     expect(labels.length).toBeGreaterThanOrEqual(5);
     for (const l of labels) {
       expect(l.className).toContain('text-title3');
-      expect(l.className).toContain('font-handwriting');
     }
-    const inactive = labels.map((l) => l.closest('button')!).filter((b) => !b.className.includes('text-primary'));
+    const inactive = labels.map((l) => l.closest('button')!).filter((b) => b.getAttribute('aria-current') == null);
+    expect(inactive.length).toBeGreaterThanOrEqual(4);
     for (const b of inactive) {
       expect(b.className).toContain('text-foreground');
       expect(b.className).not.toContain('text-muted-foreground');
@@ -32,6 +32,30 @@ describe('expanded desktop sidebar', () => {
     }
     const icons = document.querySelectorAll('nav svg');
     expect(Array.from(icons).some((s) => s.getAttribute('width') === '24')).toBe(true);
+  });
+
+  it('labels use the app body font (Source Serif 4, like the Plan section headers), not the handwriting font', () => {
+    renderExpanded();
+    for (const l of screen.getAllByTestId('nav-label')) {
+      expect(l.className).not.toContain('font-handwriting');
+      expect(l.className).not.toContain('font-brand');
+    }
+    // The wordmark keeps the brand font.
+    expect(screen.getByTestId('sidenav-wordmark').className).toContain('font-brand');
+  });
+
+  it('marks only the active tab with a hand-drawn underline, no filled pill', () => {
+    renderExpanded();
+    const today = screen.getAllByTestId('nav-label')[0].closest('button')!;
+    expect(today.getAttribute('aria-current')).toBe('page');
+    expect(today.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
+    expect(today.className).not.toContain('bg-primary');
+    const marked = document.querySelectorAll('nav [data-testid="doodle-underline"]');
+    expect(marked).toHaveLength(1);
+    for (const l of screen.getAllByTestId('nav-label')) {
+      const b = l.closest('button')!;
+      if (b !== today) expect(b.getAttribute('aria-current')).not.toBe('page');
+    }
   });
 
   it('group headings are footnote size at full muted-foreground (no /70 fade)', () => {
