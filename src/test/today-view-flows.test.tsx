@@ -334,11 +334,17 @@ describe('TodayView delete then undo (real useMoments + undo toast)', () => {
     const card = (await screen.findByText(text)).closest('[class~="group/card"]') as HTMLElement;
     fireEvent.click(within(card).getByRole('button', { name: 'Edit moment' }));
     await screen.findByTestId('moment-edit-text');
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    // Text lookups, not getByRole: a role query walks the whole Recap spread
+    // (accessible-name computation on every node) and pushed this past 5s on CI.
+    const buttonNamed = (name: string) => Array.from(document.querySelectorAll('button')).find((b) =>
+      (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === name) as HTMLButtonElement | undefined;
+    const del = buttonNamed('Delete');
+    expect(del).toBeTruthy();
+    fireEvent.click(del!);
 
     await waitFor(() => expect(screen.queryByText(text)).not.toBeInTheDocument());
-    const undo = await screen.findByRole('button', { name: 'Undo' });
-    fireEvent.click(undo);
+    await waitFor(() => expect(buttonNamed('Undo')).toBeTruthy());
+    fireEvent.click(buttonNamed('Undo')!);
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 });
