@@ -1,7 +1,7 @@
 import { footerLine } from '../labels';
 import type { PostcardLayout, Rect } from '../layout';
-import { extractBands, findAccent } from '../bands';
 import { extractPalette, paperTint, type Rgb } from '../palette';
+import { pickSwatches } from '../swatches';
 import { hashSeed, makeRng } from '../prng';
 import { drawContain, drawCover, fitText, readPixels, rgba } from '../shared';
 import { tornEdgePoints, tornFibres, type Pt } from '../tornEdge';
@@ -107,93 +107,41 @@ function drawLabels(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: Pos
   ctx.fillText(foot, l.footer.x, l.footer.baselineY, l.footer.maxWidth);
 }
 
-/** A small soft-edged shape: a superellipse with a slow, seeded wobble. Smooth, no speckle. */
-function softShapePath(ctx: CanvasRenderingContext2D, box: Rect, seed: number, dx = 0, dy = 0) {
-  const rng = makeRng(seed ^ 0x3c6ef372);
-  const waves = Array.from({ length: 4 }, (_, i) => ({ a: (rng() - 0.5) * 0.05, p: rng() * Math.PI * 2, f: i + 2 }));
-  ctx.beginPath();
-  const n = 96;
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n) * Math.PI * 2;
-    const wob = 1 + waves.reduce((s, w) => s + w.a * Math.sin(w.f * t + w.p), 0);
-    const ex = 2.6;
-    const c = Math.cos(t), s2 = Math.sin(t);
-    const x = box.x + box.w / 2 + dx + Math.sign(c) * Math.abs(c) ** (2 / ex) * (box.w / 2) * wob;
-    const y = box.y + box.h / 2 + dy + Math.sign(s2) * Math.abs(s2) ** (2 / ex) * (box.h / 2) * wob;
-    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-  }
-  ctx.closePath();
-}
-
 /**
- * A calm abstract riso print of the photo's structure: a few flat horizontal
- * bands in the photo's muted colours inside a soft-edged shape, one small dot of
- * the photo's most colourful spot, fine grain and a slightly misregistered dark layer.
+ * Three paper paint chips in a row: a flat colour with a thin off-white border,
+ * like a sample card. Each has a seeded tilt of up to 2 degrees and a very soft
+ * shadow. No text on them.
  */
-function drawIllustration(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput, deps: PostcardDeps, seed: number) {
-  const box = l.illustration;
-  const px = readPixels(deps, input.photo, 64, Math.max(8, Math.round((64 * box.h) / box.w)), 'cover');
+function drawSwatches(ctx: CanvasRenderingContext2D, l: PostcardLayout, input: PostcardInput, deps: PostcardDeps, seed: number) {
+  const px = readPixels(deps, input.photo, 64, Math.max(8, Math.round((64 * input.photo.height) / Math.max(1, input.photo.width))), 'contain');
   if (!px) return;
-  const palette = extractPalette(px, 4);
-  const bands = extractBands(px, palette);
-  const accent = findAccent(px);
+  const colours = pickSwatches(px);
   const rng = makeRng(seed ^ 0x7f4a7c15);
-  const wob = bands.map(() => ({ a: 2 + rng() * 3, p: rng() * 6.28 }));
-
-  const paintBands = (dx: number, dy: number, only: number | null) => {
-    softShapePath(ctx, box, seed, dx, dy);
+  const gap = Math.round(l.width * 0.03);
+  const rowW = Math.round(l.width * 0.58);
+  const w = Math.round((rowW - gap * 2) / 3);
+  const h = Math.round((w * 5) / 4);
+  const border = Math.round(w * 0.055);
+  const cy = l.illustration.y + l.illustration.h / 2;
+  const x0 = (l.width - rowW) / 2;
+  colours.forEach((c, i) => {
+    const tilt = ((rng() * 2 - 1) * 2 * Math.PI) / 180;
     ctx.save();
-    ctx.clip();
-    bands.forEach((b, i) => {
-      if (only !== null && b.colour !== only) return;
-      const y0 = box.y + dy + b.from * box.h - (i ? 0 : 40);
-      const y1 = box.y + dy + b.to * box.h + (i === bands.length - 1 ? 40 : 14);
-      ctx.fillStyle = rgba(palette[b.colour]);
-      ctx.beginPath();
-      for (let x = box.x - 4; x <= box.x + box.w + 4; x += 8) {
-        const y = y0 + Math.sin((x / box.w) * 7 + wob[i].p) * wob[i].a;
-        if (x === box.x - 4) ctx.moveTo(x + dx, y); else ctx.lineTo(x + dx, y);
-      }
-      ctx.lineTo(box.x + box.w + 4 + dx, y1);
-      ctx.lineTo(box.x - 4 + dx, y1);
-      ctx.closePath();
-      ctx.fill();
-    });
+    ctx.translate(x0 + i * (w + gap) + w / 2, cy + (rng() - 0.5) * 8);
+    ctx.rotate(tilt);
+    ctx.shadowColor = 'rgba(70,52,30,0.22)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = rgba(PAPER_RIM);
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = rgba(c);
+    ctx.fillRect(-w / 2 + border, -h / 2 + border, w - border * 2, h - border * 2);
     ctx.restore();
-  };
-
-  ctx.save();
-  ctx.globalAlpha = 0.94;
-  paintBands(0, 0, null);
-  // The dark ink plate lands a hair off: a second, multiplied pass of the darkest colour.
-  ctx.globalAlpha = 0.55;
-  ctx.globalCompositeOperation = 'multiply';
-  paintBands(2, 1.5, 0);
-  ctx.restore();
-
-  // Fine grain inside the shape.
-  softShapePath(ctx, box, seed);
-  ctx.save();
-  ctx.clip();
-  for (let i = 0; i < 2600; i++) {
-    ctx.fillStyle = rng() < 0.5 ? 'rgba(255,250,238,0.22)' : 'rgba(50,40,30,0.12)';
-    ctx.fillRect(box.x + rng() * box.w, box.y + rng() * box.h, 1.4, 1.4);
-  }
-  ctx.restore();
-
-  if (accent) {
-    const r = box.w * 0.045;
-    const ax = box.x + Math.min(0.85, Math.max(0.15, accent.x)) * box.w;
-    const ay = box.y + Math.min(0.8, Math.max(0.2, accent.y)) * box.h;
-    ctx.save();
-    ctx.globalAlpha = 0.95;
-    ctx.fillStyle = rgba(accent.colour);
-    ctx.beginPath(); ctx.arc(ax + 1.5, ay + 1, r, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
+  });
 }
 
-/** The hand-journal look: torn photo edge, typewriter label, riso print, worn postmark. */
+/** The hand-journal look: torn photo edge, typewriter label, three paint chips, worn postmark. */
 export const paperRisoTemplate: PostcardTemplate = {
   id: 'paper-riso',
   draw(ctx, layout, input, deps) {
@@ -202,7 +150,7 @@ export const paperRisoTemplate: PostcardTemplate = {
     const pal = input.isCutout ? extractPalette(readPixels(deps, input.photo, 64, 64, 'contain') ?? { data: [], width: 0, height: 0 }) : [];
     drawPhotoWithTear(ctx, layout, input, deps, seed, pal.length ? pal : [PAPER, INK]);
     drawLabels(ctx, layout, input);
-    if (!input.isCutout) drawIllustration(ctx, layout, input, deps, seed);
+    if (!input.isCutout) drawSwatches(ctx, layout, input, deps, seed);
     drawPostmark(ctx, deps, layout.postmark, { year: input.year }, seed);
   },
 };
