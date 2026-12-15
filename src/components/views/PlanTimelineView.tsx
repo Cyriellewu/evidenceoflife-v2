@@ -50,6 +50,8 @@ import {
   TimelineSpine,
   TimelineSpineBranch,
   TimelineHourLine,
+  TimelineHalfHourLine,
+  TimelineSketchVLine,
   TimelineNowLine,
   SPINE_X_PX,
   hourLabel,
@@ -91,6 +93,7 @@ import {
 } from './planTimeline/planTimelineLayout';
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME } from './planTimeline/planTimelineConstants';
+import { SketchOutline, sketchRadiusCss } from '@/components/doodles/SketchOutline';
 import { DoodleBlockOutline, DoodleHatchOverlay, DoodleNode, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { DoodleBar } from '@/components/DoodleProgress';
 
@@ -1446,6 +1449,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     /** Light mode: smaller radius and no left stripe (a 3px bar bent round a 10px
      *  corner read as a crescent). Dark keeps its own hard-won treatment. */
     const blockRadius = isDarkMode ? BLOCK_CORNER_PX : 6;
+    /** Each block has its own slightly irregular corners (stable per id): the fill uses these so it matches the pencilled outline. */
+    const cornerCss = sketchRadiusCss(block.id, blockRadius);
+    const topCornerCss = `${cornerCss.split(' ').slice(0, 2).join(' ')} 0 0`;
     const shellFor = (intensity: 'plan' | 'actual' | 'active' | 'done' | 'ghost') =>
       timelineBlockShell(isDarkMode, blockFillBase, accentPaint, intensity);
     const colorWithAlpha = (alpha: number) => {
@@ -1760,7 +1766,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               style={{ height: sessionContinuation.downHeight, width: 48 }}
               title={continuationLabel}
             >
-              <div className="absolute left-1/2 top-0 h-full -translate-x-1/2 border-l border-dashed" style={{ borderColor: colorWithAlpha(0.45) }} />
+              <TimelineSketchVLine seed={`${block.id}:down`} color={colorWithAlpha(0.45)} />
               <span
                 aria-hidden
                 className="absolute left-1/2 top-1/2 z-[1] -translate-x-1/2 -translate-y-1/2 h-0 w-0 border-x-[5px] border-x-transparent border-t-[7px]"
@@ -1778,14 +1784,14 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           <div
             className="relative h-full overflow-hidden pointer-events-auto"
             style={{
-              borderRadius: `${blockRadius}px`,
+              borderRadius: cornerCss,
               background: eventShell.background,
               borderLeft: isDarkMode ? `2px solid ${(block.isCompleted || (isFocusSession && !parentStillOpen)) ? colorWithAlpha(edgeAlpha(0.34)) : isFuture ? colorWithAlpha(edgeAlpha(0.18)) : colorWithAlpha(edgeAlpha(0.38))}` : 'none',
               boxShadow: eventShell.shadow,
             }}
           >
-          {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={blockRadius} />}
-          {isInProgress && <div className="absolute top-0 left-0 right-0 pointer-events-none transition-all duration-1000" style={{ height: `${fillPct}%`, backgroundColor: tintedCard(isDarkMode ? 0.1 : 0.075), borderRadius: `${blockRadius}px ${blockRadius}px 0 0` }} />}
+          {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />}
+          {isInProgress && <div className="absolute top-0 left-0 right-0 pointer-events-none transition-all duration-1000" style={{ height: `${fillPct}%`, backgroundColor: tintedCard(isDarkMode ? 0.1 : 0.075), borderRadius: topCornerCss }} />}
           {compactSessionLayout ? (
             <div className="absolute inset-0 z-10 flex items-center px-3">
               <div className="flex min-w-0 w-full items-center gap-2">
@@ -1855,7 +1861,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             </div>
           )}
           </div>
-          <DoodleBlockOutline color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.5 : 0.42))} radius={blockRadius} />
+          <SketchOutline seed={block.id} color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.62 : 0.5))} radius={blockRadius} width={1.6} />
           {isGcalEditable && !gcalEditing && (
             <>
               {(['top', 'bottom'] as const).map(edge => (
@@ -1974,7 +1980,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             style={{ height: sessionContinuation.downHeight, width: 48 }}
             title={continuationLabel}
           >
-            <div className="absolute left-1/2 top-0 h-full -translate-x-1/2 border-l border-dashed" style={{ borderColor: colorWithAlpha(0.45) }} />
+            <TimelineSketchVLine seed={`${block.id}:up`} color={colorWithAlpha(0.45)} />
             <span
               aria-hidden
               className="absolute left-1/2 top-1/2 z-[1] -translate-x-1/2 -translate-y-1/2 h-0 w-0 border-x-[5px] border-x-transparent border-t-[7px]"
@@ -1992,7 +1998,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         <div
           className="relative h-full overflow-hidden pointer-events-auto"
           style={{
-            borderRadius: `${blockRadius}px`,
+            borderRadius: cornerCss,
             backgroundColor: 'transparent',
             boxShadow: 'none',
           }}
@@ -2028,18 +2034,18 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       height: segH,
                       left: `calc(${segLeftPct}% + ${segGap / 2}px)`,
                       width: `calc(${segWidthPct}% - ${segGap}px)`,
-                      borderRadius: `${Math.min(blockRadius, 6)}px`,
+                      borderRadius: sketchRadiusCss(`${block.id}:${seg.id}`, Math.min(blockRadius, 6)),
                       background: segShell.background,
                     }}
                     title={`${seg.title} · ${fmtDelta(durMin)}`}
                   >
-                    <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={Math.min(blockRadius, 6)} />
+                    <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={sketchRadiusCss(`${block.id}:${seg.id}`, Math.min(blockRadius, 6))} />
                     {showSegIcon && (
                       <span className="absolute right-1.5 top-1/2 z-[1] -translate-y-1/2 leading-none" style={{ fontSize: '12px', opacity: 0.7 }}>
                         <DoodleEmoji emoji={segIcon!} />
                       </span>
                     )}
-                    <DoodleBlockOutline color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.5 : 0.42))} radius={Math.min(blockRadius, 6)} />
+                    <SketchOutline seed={`${block.id}:${seg.id}`} color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.62 : 0.5))} radius={Math.min(blockRadius, 6)} width={1.2} />
                   </div>
                 );
               })}
@@ -2130,7 +2136,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               style={{
                 top: planTop,
                 height: planHeight,
-                borderRadius: `${blockRadius}px`,
+                borderRadius: cornerCss,
                 background: planBackdrop,
                 boxShadow: 'none',
                 // Plan dashed frame must render ABOVE the actual solid fill.
@@ -2144,19 +2150,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               <div
                 className="absolute inset-0 pointer-events-none"
                 style={{
-                  borderRadius: `${blockRadius}px`,
+                  borderRadius: cornerCss,
                 }}
               >
                 {isCompletedPlanOnly && (
                   <>
-                    <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={blockRadius} />
-                    <DoodleBlockOutline color={colorWithAlpha(isDarkMode ? 0.55 : 0.45)} radius={blockRadius} width={1} />
+                    <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />
+                    <SketchOutline seed={`${block.id}:plan`} color={colorWithAlpha(isDarkMode ? 0.62 : 0.5)} radius={blockRadius} width={1.3} />
                   </>
                 )}
                 {!isCompletedPlanOnly && (
                   // Hand-drawn dashed frame: long dash, open gaps (a 1px CSS dash read
                   // as a dense dotted line), wobbled by the shared filter.
-                  <DoodleBlockOutline color={planDashColor} radius={blockRadius} width={planDashWidth} dash="7 5" />
+                  <SketchOutline seed={`${block.id}:plan`} color={planDashColor} radius={blockRadius} width={planDashWidth} dash="7 5" />
                 )}
               </div>
               {showPlanMiniLabel && (
@@ -2193,7 +2199,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               style={{
                 top: actTop,
                 height: actHeight,
-                borderRadius: `${blockRadius}px`,
+                borderRadius: cornerCss,
                 background: actualShell.background,
                 // Light: only a running timer keeps its stripe (it marks "live").
                 borderLeft: !isDarkMode && !isTimerActive ? 'none' : `${actualBorderWidth}px solid ${actualBorderColor}`,
@@ -2202,8 +2208,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   : editingGlow || liveGlow || actualShell.shadow,
               }}
             >
-              <DoodleBlockOutline color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.5 : 0.42))} radius={blockRadius} />
-              {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={blockRadius} />}
+              <SketchOutline seed={block.id} color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.62 : 0.5))} radius={blockRadius} width={1.6} />
+              {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />}
               {/* Actual fill overlay */}
               {actualFillPct > 0 && !block.isCompleted && (
                 <div
@@ -2211,7 +2217,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   style={{
                     height: `${actualFillPct}%`,
                     background: timelineFillGradient(isDarkMode, blockFillBase, accentPaint, 0.11, 0.07, 0.045, fillGradVariant),
-                    borderRadius: `${blockRadius}px ${blockRadius}px 0 0`,
+                    borderRadius: topCornerCss,
                   }}
                 />
               )}
@@ -2219,22 +2225,29 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   The clearest "did I stick to my plan?" signal in Both mode. */}
               {showDeviationChip && actHeight >= 18 && blockWidthPx >= 170 && (
                 <div
-                  className="absolute right-1 top-1 z-20 flex items-center rounded-full px-1.5 py-[1px] font-medium leading-none pointer-events-none whitespace-nowrap"
+                  data-testid="timeline-delta-chip"
+                  className="absolute right-1 top-1 z-20 flex items-center gap-1 px-1.5 py-[1px] font-medium leading-none pointer-events-none whitespace-nowrap"
                   style={{
                     fontSize: extraLargeBlockLayout ? '13px' : '12px',
                     // Muted on purpose: drift is information, not a warning.
                     color: 'hsl(var(--muted-foreground))',
                     background: isDarkMode ? 'hsl(240 6% 9% / 0.72)' : 'hsl(0 0% 100% / 0.86)',
-                    boxShadow: 'inset 0 0 0 1px hsl(var(--border) / 0.6)',
+                    // Hand-cut corners + pencilled outline instead of a CSS ring.
+                    borderRadius: sketchRadiusCss(`${block.id}:delta`, 9),
                     backdropFilter: 'blur(2px)',
                   }}
                   title={lang === 'zh'
                     ? `实际比计划${startDeltaMin > 0 ? '晚' : '早'}开始 ${fmtDelta(startDeltaMin)}`
                     : `Started ${fmtDelta(startDeltaMin)} ${startDeltaMin > 0 ? 'later' : 'earlier'} than planned`}
                 >
-                  {lang === 'zh'
+                  <SketchOutline seed={`${block.id}:delta`} color="hsl(var(--border) / 0.85)" radius={9} width={1} />
+                  {/* A hand-inked tick: arrow right = started later, left = earlier. */}
+                  <svg data-testid="timeline-delta-tick" aria-hidden viewBox="0 0 10 8" fill="none" className="relative h-2 w-2.5 flex-shrink-0">
+                    <path d={startDeltaMin > 0 ? 'M0.8 4.2 C3 3.6 5.5 4.3 8.6 4 M6 1.2 C7 2.2 8 3.2 8.8 4 C7.9 4.8 7 5.9 6.1 6.9' : 'M9.2 4.2 C7 3.6 4.5 4.3 1.4 4 M4 1.2 C3 2.2 2 3.2 1.2 4 C2.1 4.8 3 5.9 3.9 6.9'} stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span className="relative">{lang === 'zh'
                     ? `${startDeltaMin > 0 ? '晚了' : '早了'} ${fmtDelta(startDeltaMin)}`
-                    : `${fmtDelta(startDeltaMin)} ${startDeltaMin > 0 ? 'later' : 'earlier'}`}
+                    : `${fmtDelta(startDeltaMin)} ${startDeltaMin > 0 ? 'later' : 'earlier'}`}</span>
                 </div>
               )}
               {isTimerActive && (
@@ -2242,7 +2255,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   <div
                     className="absolute inset-0 pointer-events-none"
                     style={{
-                      borderRadius: `${blockRadius}px`,
+                      borderRadius: cornerCss,
                     }}
                   />
                 </>
@@ -3176,17 +3189,18 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 style={{
                   top,
                   height: minToY(slot.endMin) - minToY(slot.startMin),
-                  // Hour lines are hand-drawn wobbly strokes (TimelineHourLine); only the
-                  // midnight divider and the dashed half-hour lines stay CSS borders.
-                  borderTopWidth: isMidnightHour ? 2 : isTopHalf ? 0 : 1,
-                  borderTopStyle: isMidnightHour ? 'solid' : 'dashed',
-                  borderTopColor: isMidnightHour
-                    ? isDarkMode ? 'hsl(214 60% 68% / 0.28)' : 'hsl(214 50% 48% / 0.22)'
-                    : timelineHalfHourLineColor,
+                  // Hour, half-hour and midnight lines are all pencilled SVG strokes
+                  // (TimelineHourLine / TimelineHalfHourLine): no CSS borders left.
                 }}
               >
                 {isTopHalf && !isMidnightHour && (
                   <TimelineHourLine variant={Math.floor(slot.startMin / 60)} color={timelineHourLineColor} />
+                )}
+                {isTopHalf && isMidnightHour && (
+                  <TimelineHourLine variant={1} strokeWidth={2} color={isDarkMode ? 'hsl(214 60% 68% / 0.32)' : 'hsl(214 50% 48% / 0.26)'} />
+                )}
+                {!isTopHalf && (
+                  <TimelineHalfHourLine variant={Math.floor(slot.startMin / 30)} color={timelineHalfHourLineColor} />
                 )}
               </div>
             );
@@ -3233,7 +3247,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   '--sparkle-color': previewColorWithAlpha(0.9),
                 } as CssVarStyle}
               >
-                <DoodleBlockOutline color={previewDashColor} radius={BLOCK_CORNER_PX} width={1} dash="5 4" />
+                <SketchOutline seed="drop-preview" color={previewDashColor} radius={BLOCK_CORNER_PX} width={1} dash="5 4" />
                 <SparkleBurst seed={`preview-${dragTaskId || dragTaskTitle || 'x'}`} count={16} />
                 {isPastDrop && (
                   <div

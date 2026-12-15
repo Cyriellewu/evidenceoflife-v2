@@ -66,7 +66,7 @@ function renderDay() {
 function marks(el: HTMLElement) {
   return {
     outline: within(el).queryAllByTestId('doodle-block-outline').length > 0,
-    wobble: (within(el).queryAllByTestId('doodle-block-outline')[0]?.getAttribute('style') ?? '').includes('url(#doodle-block-wobble)'),
+    sketch: within(el).queryAllByTestId('doodle-block-outline')[0]?.getAttribute('data-handdrawn') === 'sketch',
     hatch: within(el).queryAllByTestId('timeline-done-hatch').length > 0,
     doodle: el.querySelector('svg[data-testid="doodle-emoji"]') !== null,
   };
@@ -77,7 +77,7 @@ describe('timer-recorded timeline blocks are hand-drawn', () => {
     renderDay();
     const normal = screen.getByText('File taxes').closest('[data-plan-block="true"]') as HTMLElement;
     const segment = screen.getByTitle(/^Outline the chapters · /);
-    expect(marks(normal)).toEqual({ outline: true, wobble: true, hatch: true, doodle: true });
+    expect(marks(normal)).toEqual({ outline: true, sketch: true, hatch: true, doodle: true });
     expect(marks(segment)).toEqual(marks(normal));
   });
 
@@ -96,6 +96,6 @@ describe('timer-recorded timeline blocks are hand-drawn', () => {
       </LanguageProvider>,
     );
     const block = screen.getByText('Outline the chapters').closest('[data-plan-block="true"]') as HTMLElement;
-    expect(marks(block)).toEqual({ outline: true, wobble: true, hatch: true, doodle: true });
+    expect(marks(block)).toEqual({ outline: true, sketch: true, hatch: true, doodle: true });
   });
 });

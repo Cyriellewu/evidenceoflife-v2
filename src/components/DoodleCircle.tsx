@@ -626,7 +626,7 @@ export function DoodleBlockOutline({
 export const doodleHatchBackground = (color: string) =>
   `repeating-linear-gradient(135deg, ${color} 0, ${color} 1px, transparent 1px, transparent 6px)`;
 
-export function DoodleHatchOverlay({ color, radius = 8, className }: { color: string; radius?: number; className?: string }) {
+export function DoodleHatchOverlay({ color, radius = 8, className }: { color: string; radius?: number | string; className?: string }) {
   return (
     <div
       data-testid="timeline-done-hatch"
@@ -634,7 +634,7 @@ export function DoodleHatchOverlay({ color, radius = 8, className }: { color: st
       className={cn('pointer-events-none absolute inset-0 z-0', className)}
       style={{
         backgroundImage: doodleHatchBackground(color),
-        borderRadius: `${radius}px`,
+        borderRadius: typeof radius === 'number' ? `${radius}px` : radius,
       }}
     />
   );
