@@ -538,7 +538,7 @@ describe('TodayView Cut out runs in the background', () => {
   let finish: (r: { width: number; height: number; alpha: Uint8ClampedArray }) => void;
   let fail: (e: Error) => void;
   const slowCutout = () => segmentImage.mockImplementation(() => new Promise((res, rej) => { finish = res; fail = rej; }));
-  const objectFound = () => finish({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+  const objectFound = () => finish({ width: 4, height: 4, alpha: Uint8ClampedArray.from({ length: 16 }, (_, i) => ([5, 6, 9, 10].includes(i) ? 255 : 0)) /* a centred subject */ });
   /** A host that saves into a list the view can read back, like the real Recap does. */
   const hostWithList = () => {
     const list: Moment[] = [];
@@ -699,7 +699,7 @@ describe('TodayView Cut out runs in the background', () => {
 describe('TodayView Cut out (keepsake) on the draft photo', () => {
   const at = (hhmm: string) => new Date(`${DATE}T${hhmm}:00`).toISOString();
   const pngFile = () => new File(['png-bytes'], 'cup.png', { type: 'image/png' });
-  const objectFound = () => segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+  const objectFound = () => segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: Uint8ClampedArray.from({ length: 16 }, (_, i) => ([5, 6, 9, 10].includes(i) ? 255 : 0)) /* a centred subject */ });
   const pick = (file: File) => fireEvent.change(screen.getByTestId('composer-photo-input'), { target: { files: [file] } });
   const attach = async () => {
     pick(pngFile());

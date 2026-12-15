@@ -7,6 +7,7 @@ import { buildSticker, stickerMargin, DEFAULT_STICKER_OPTIONS, type PixelBuffer 
 import {
   alphaIfAlreadyCutOut,
   labelComponents,
+  looksLikeScene,
   maskFromAlpha,
   significantComponents,
   type Components,
@@ -64,6 +65,9 @@ export async function analyzePhoto(
   const components = labelComponents(maskFromAlpha(rgbaFromAlpha(result.alpha), result.width, result.height));
   const choices = significantComponents(components);
   if (choices.length === 0) return { status: 'no-object', loaded };
+  // A landscape or a whole-frame scene: keep the photo, no sticker. A photo
+  // that is already cut out keeps its own edges.
+  if (!own && looksLikeScene(components, result.width, result.height)) return { status: 'no-object', loaded };
   return { status: 'ok', cutout: { photo: pixels, alpha: result.alpha, components, choices }, loaded };
 }
 

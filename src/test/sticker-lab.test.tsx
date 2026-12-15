@@ -37,7 +37,7 @@ describe('StickerLab', () => {
 
   it('shows the preview and Download button after a cut-out', async () => {
     URL.revokeObjectURL = vi.fn();
-    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: Uint8ClampedArray.from({ length: 16 }, (_, i) => ([5, 6, 9, 10].includes(i) ? 255 : 0)) /* a centred subject */ });
     render(<MemoryRouter><StickerLab /></MemoryRouter>);
     pick();
     await waitFor(() => expect(screen.getByRole('button', { name: /Download PNG/ })).toBeInTheDocument());

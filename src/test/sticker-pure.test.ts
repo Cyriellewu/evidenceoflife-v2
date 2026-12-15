@@ -3,6 +3,7 @@ import {
   createMask,
   dilateMask,
   labelComponents,
+  looksLikeScene,
   maskBounds,
   maskFromAlpha,
   selectComponents,
@@ -193,5 +194,37 @@ describe('alphaIfAlreadyCutOut', () => {
     const { alphaIfAlreadyCutOut } = await import('@/lib/sticker/mask');
     expect(alphaIfAlreadyCutOut(img(Array(100).fill(255)))).toBeNull();
     expect(alphaIfAlreadyCutOut(img(Array(100).fill(0)))).toBeNull();
+  });
+});
+
+describe('looksLikeScene (landscape cut-out rule)', () => {
+  const W = 40, H = 30;
+  const maskWith = (fill: (x: number, y: number) => boolean) => {
+    const m = createMask(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (fill(x, y)) m.data[y * W + x] = 1;
+    return labelComponents(m);
+  };
+
+  it('a subject in the middle is not a scene', () => {
+    expect(looksLikeScene(maskWith((x, y) => x >= 10 && x < 30 && y >= 5 && y < 25), W, H)).toBe(false);
+  });
+
+  it('a cut-out covering almost the whole frame is a scene', () => {
+    expect(looksLikeScene(maskWith((x, y) => !(x < 3 && y < 3)), W, H)).toBe(true);
+  });
+
+  it('scattered fragments with no main piece are a scene', () => {
+    // Six separate 6x6 blocks of the same size.
+    const blocks = [[2, 2], [16, 2], [30, 2], [2, 18], [16, 18], [30, 18]];
+    expect(looksLikeScene(maskWith((x, y) => blocks.some(([bx, by]) => x >= bx && x < bx + 6 && y >= by && y < by + 6)), W, H)).toBe(true);
+  });
+
+  it('one main subject with a few crumbs is not a scene', () => {
+    const crumbs = [[1, 1], [37, 1], [1, 27]];
+    expect(looksLikeScene(maskWith((x, y) => (x >= 12 && x < 28 && y >= 6 && y < 24) || crumbs.some(([cx, cy]) => x >= cx && x < cx + 2 && y >= cy && y < cy + 2)), W, H)).toBe(false);
+  });
+
+  it('an empty mask is not a scene (that is the no-object case)', () => {
+    expect(looksLikeScene(maskWith(() => false), W, H)).toBe(false);
   });
 });

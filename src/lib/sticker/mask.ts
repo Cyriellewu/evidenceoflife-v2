@@ -128,6 +128,27 @@ export function significantComponents(c: Components, minShare = 0.05): number[] 
   return ids;
 }
 
+/** A cut-out this much of the frame or more is the whole scene, not a subject. */
+export const SCENE_COVER_SHARE = 0.85;
+
+/**
+ * True when the cut-out is a scene rather than one subject (typical of
+ * landscapes): it covers almost the whole frame, or it is only scattered
+ * fragments (several pieces, none of them most of the cut-out). Such a photo
+ * is kept as it is instead of becoming a sticker.
+ */
+export function looksLikeScene(c: Components, width: number, height: number): boolean {
+  const total = width * height;
+  if (total <= 0) return false;
+  let fg = 0;
+  for (let id = 1; id <= c.count; id++) fg += c.areas[id];
+  if (fg === 0) return false;
+  if (fg / total >= SCENE_COVER_SHARE) return true;
+  const pieces = significantComponents(c);
+  const largest = Math.max(0, ...c.areas.slice(1));
+  return pieces.length >= 4 && largest / fg < 0.5;
+}
+
 /** Keep only pixels belonging to the selected component ids. */
 export function selectComponents(c: Components, width: number, height: number, selected: ReadonlySet<number>): Mask {
   const out = createMask(width, height);

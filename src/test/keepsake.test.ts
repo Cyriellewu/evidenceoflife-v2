@@ -15,6 +15,12 @@ import { KEEPSAKE_MAX_BYTES, KEEPSAKE_MAX_EDGE, makeKeepsake } from '@/lib/stick
 import { keepsakeMomentId } from '@/lib/keepsakeCapture';
 
 const photo = () => new Blob(['original-photo'], { type: 'image/png' });
+/** A 2x2 subject in the middle of the 4x4 photo (a quarter of the frame). */
+const centredSubject = () => {
+  const a = new Uint8ClampedArray(16);
+  for (const i of [5, 6, 9, 10]) a[i] = 255;
+  return a;
+};
 
 beforeEach(() => {
   segmentImage.mockReset();
@@ -27,7 +33,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe('makeKeepsake', () => {
   it('cuts the main object out and returns a small WebP', async () => {
-    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: centredSubject() });
     const onProgress = vi.fn();
     const out = await makeKeepsake(photo(), { onProgress });
     expect(out).not.toBeNull();
@@ -40,6 +46,13 @@ describe('makeKeepsake', () => {
     // The die-cut edge adds a margin around the 4x4 photo.
     expect(buf.width).toBeGreaterThan(4);
     expect(segmentImage.mock.calls[0][0]).toMatchObject({ imageUrl: 'blob:photo' });
+    expect(revoke).toHaveBeenCalledWith('blob:photo');
+  });
+
+  it('keeps a landscape as a photo: a cut-out covering the whole frame makes no sticker', async () => {
+    segmentImage.mockResolvedValue({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+    expect(await makeKeepsake(photo())).toBeNull();
+    expect(pixelsToWebpBlob).not.toHaveBeenCalled();
     expect(revoke).toHaveBeenCalledWith('blob:photo');
   });
 

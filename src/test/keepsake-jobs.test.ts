@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 afterEach(() => resetKeepsakeJobs());
 
-const found = () => finish({ width: 4, height: 4, alpha: new Uint8ClampedArray(16).fill(255) });
+const found = () => finish({ width: 4, height: 4, alpha: Uint8ClampedArray.from({ length: 16 }, (_, i) => ([5, 6, 9, 10].includes(i) ? 255 : 0)) /* a centred subject */ });
 
 describe('keepsake jobs', () => {
   it('asking again for the same photo joins the running job (no duplicate cut-out)', async () => {
