@@ -37,6 +37,7 @@ import { reportClientError } from '@/lib/errorReporting';
 import { formatCityCountryLine, formatLastVisited, formatPlaceCount } from '@/lib/placesStats';
 import { cityFromPlaceNames, countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
 import { LifeGlobe } from '@/components/views/LifeGlobe';
+import { TravelStampStrip } from '@/components/TravelStampStrip';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
 import { groupPlacesByVenue } from '@/lib/placeVenues';
@@ -52,6 +53,12 @@ interface MapViewProps {
   focusPlace?: { name: string; lat: number; lng: number; token: number } | null;
   // Open the day a visit happened on (jumps back to the Today recap for that date).
   onOpenDate?: (dateStr: string) => void;
+  /** Public demo: the travel stamp strip falls back to moments when no cities are saved. */
+  isDemo?: boolean;
+  /** "See all" on the travel stamp strip: opens the Postmarks sheet on its Travel tab. */
+  onOpenPostmarks?: () => void;
+  /** Focus a place on the map (same path the Postmarks album uses). */
+  onFocusLocation?: (location: { name: string; lat: number; lng: number }) => void;
 }
 
 type Category = 'all' | 'restaurant' | 'coffee' | 'park' | 'museum' | 'other';
@@ -429,7 +436,7 @@ function fillFrameMinZoom(map: L.Map) {
   if (map.getMinZoom() !== minZoom) map.setMinZoom(minZoom);
 }
 
-export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapViewProps) {
+export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, onOpenPostmarks, onFocusLocation }: MapViewProps) {
   // The hook's wrapper object changes on every parent render (including timer
   // ticks). Only actual city data should restart expensive geo requests.
   const structuredCities = placesData?.cities;
@@ -1865,6 +1872,22 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           </div>
         )}
       </div>
+
+      {/* World view: latest travel stamps, between the globe and the city list */}
+      {viewMode === 'world' && onOpenPostmarks && (
+        <TravelStampStrip
+          className="mt-2 px-5"
+          cities={placesData?.cities}
+          moments={moments}
+          momentFallback={isDemo}
+          onSeeAll={onOpenPostmarks}
+          onOpenCity={(cityId, center) => {
+            const saved = placesData?.cities.find((c) => c.id === cityId);
+            const target = center ?? (saved ? { name: saved.name, lat: saved.lat, lng: saved.lng } : null);
+            if (target) onFocusLocation?.(target);
+          }}
+        />
+      )}
 
       {/* World view: city cards */}
       {viewMode === 'world' && (

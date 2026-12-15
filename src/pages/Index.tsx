@@ -593,6 +593,13 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     });
   }, [moments, deleteMoment, restoreMoment, lang]);
 
+  // Postmarks sheet: the nav opens Keepsakes, the Map's stamp strip "See all" opens Travel.
+  const [postmarksTab, setPostmarksTab] = useState<'keepsakes' | 'travel'>('keepsakes');
+  const openPostmarks = useCallback((tab: 'keepsakes' | 'travel') => {
+    setPostmarksTab(tab);
+    setActiveSheet('postmarks');
+  }, []);
+
   // Jump to the Map and focus the place behind a moment's location.
   const handleFocusLocationOnMap = useCallback((location: { name: string; lat: number; lng: number }) => {
     setMapFocus({ ...location, token: Date.now() });
@@ -654,7 +661,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               if (tab === 'notes') { setActiveSheet('notes'); return; }
               if (tab === 'dues') { setActiveSheet('dues'); return; }
               if (tab === 'food') { openFood(); return; }
-              if (tab === 'postmarks') { setActiveSheet('postmarks'); return; }
+              if (tab === 'postmarks') { openPostmarks('keepsakes'); return; }
               if (tab === 'habits') { setActiveSheet('habits'); return; }
               setActiveSheet(null);
               goToTab(tab);
@@ -673,7 +680,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 if (tab === 'notes') { setActiveSheet('notes'); return; }
                 if (tab === 'dues') { setActiveSheet('dues'); return; }
                 if (tab === 'food') { openFood(); return; }
-              if (tab === 'postmarks') { setActiveSheet('postmarks'); return; }
+              if (tab === 'postmarks') { openPostmarks('keepsakes'); return; }
                 if (tab === 'habits') { setActiveSheet('habits'); return; }
                 setActiveSheet(null);
                 goToTab(tab);
@@ -794,7 +801,15 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
           {!activeSheet && activeTab === 'map' && (
           <AppSectionErrorBoundary label="MapView">
-            <MapView moments={allLocations} placesData={placesData} focusPlace={mapFocus} onOpenDate={handleOpenDate} />
+            <MapView
+              moments={allLocations}
+              placesData={placesData}
+              focusPlace={mapFocus}
+              onOpenDate={handleOpenDate}
+              isDemo={isDemo}
+              onOpenPostmarks={() => openPostmarks('travel')}
+              onFocusLocation={handleFocusLocationOnMap}
+            />
           </AppSectionErrorBoundary>
           )}
 
@@ -810,6 +825,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           {activeSheet === 'postmarks' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
               <PostmarkAlbumView
+                key={postmarksTab}
+                initialTab={postmarksTab}
                 moments={moments}
                 onOpenDate={(day) => { setActiveSheet(null); handleOpenDate(day); }}
                 onMakeSticker={() => navigate(STICKER_LAB_PATH)}
