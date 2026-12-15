@@ -39,6 +39,8 @@ Ready-to-use image prompts (rewritten in our own words) are in [journal-prompts.
 
 ## Collage page structures (owner reference: TatianaWoo, "9 journal collage layouts")
 
+Wireframes, redrawn in our own simple blocks: [collage-layouts.svg](collage-layouts.svg) (grey = text, blue = photo, pink = title/label, yellow = tape/sticker).
+
 The source is a maximalist, densely filled journal. We take the **structures** only and keep our restraint: white space of at least 1/3 and few colours.
 
 | # | Structure | How it works | Fits |
@@ -86,3 +88,7 @@ We borrow ideas, never text. Write our own prompts, code and copy.
 - `iiArius/liminal-editorial-posters`: no licence file, so all rights are reserved by default. Ideas only.
 - `Zeejay0/gathered-scenes-zine-skill`: Personal Non-Commercial License. It forbids bundling it into any app or monetised product. Never copy its files or text into this repo.
 - Xiaohongshu prompt posts (@Vaeen Ai Design postcard, @顾翠西 enamel badge, AM.老师 photo-abstract-editorial, the small-subject cover prompt): no stated licence. Ideas only.
+
+## Reference images
+
+The repo is public. Owner-shared screenshots of other people's work (journals, prompt posts, creators' photos) are **not** committed here. We commit only our own redrawn diagrams and written descriptions. The originals stay in the owner's private storage.
