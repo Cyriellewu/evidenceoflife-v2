@@ -3,7 +3,9 @@ import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DayRouteCard } from '@/components/views/DayRouteSheet';
 import { useAuth } from '@/hooks/useAuth';
 import { trackEvent } from '@/lib/analytics';
-import { Fragment, useMemo, useState, useRef, useCallback, useEffect, ChangeEvent } from 'react';
+import { Fragment, Suspense, lazy, useMemo, useState, useRef, useCallback, useEffect, ChangeEvent } from 'react';
+import type { PostcardRequest } from '@/components/PostcardSheet';
+import { postcardTextFor } from '@/lib/postcard/input';
 import { autoClassifyTag } from '@/lib/autoTag';
 import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -112,6 +114,8 @@ const STREAM_TIME_RAIL_PAD = 'pt-1 text-right pr-0.5 sm:pt-[3px] sm:pr-3';
 // One way to reach notes on every item: an existing note is always shown
 // under it (tap to edit); an item without one gets this quiet "Add note",
 // shown on hover with a mouse and always on touch screens.
+const PostcardSheet = lazy(() => import('@/components/PostcardSheet'));
+
 const RECAP_ADD_NOTE_CLASS = 'ml-auto flex items-center gap-1 text-footnote font-normal leading-5 text-muted-foreground/60 transition-[color,opacity] hover:text-foreground opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 
 type MomentEditUpdates = Partial<Omit<Moment, 'location'>> & {
@@ -229,6 +233,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   // Photo lightbox state
   // Recap summary line: the categories beyond the biggest one are behind a tap.
   const [statsOpen, setStatsOpen] = useState(false);
+  const [postcardReq, setPostcardReq] = useState<PostcardRequest | null>(null);
   const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker' } | null>(null);
 
   // Moment timer state
@@ -1195,6 +1200,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         />
       )}
 
+      {postcardReq && (
+        <Suspense fallback={null}>
+          <PostcardSheet request={postcardReq} onClose={() => setPostcardReq(null)} />
+        </Suspense>
+      )}
+
       {/* Moment timer summary */}
       {showMomentTimerSummary && momentTimerStartedAt && (
         <MomentTimerSummary
@@ -1962,7 +1973,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             </span>
                             <DoodleDivider className="flex-1 text-border/50" seed={5} />
                             {gi === 0 && realItemCount > 0 && (
-                              <RecapStamp date={formatDate(selectedDate, lang === 'zh' ? 'M月d日' : 'MMM d')} count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
+                              <RecapStamp count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
                             )}
                           </div>
                         )}
@@ -2572,6 +2583,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       kind={keepsakeInfo ? 'sticker' : 'photo'}
                                       postmark={keepsakeInfo ?? undefined}
                                       caption={keepsakeInfo ? undefined : placeCaptionFor(moment.location, lang)}
+                                      postcardLabel={t('postcard.action')}
+                                      onPostcard={() => setPostcardReq({ id: moment.id, photoSrc: moment.photos[0], isCutout: !!keepsakeInfo, ...postcardTextFor(moment, subtitle, lang, formatDate) })}
                                     />
                                   )}
                                 </div>

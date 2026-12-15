@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+// Special Elite (OFL typewriter) is loaded only for the exported postcard canvas.
 // The app text font is Source Serif 4 (plus Caveat for photo captions only). Displayed times, durations and percentages use it with
 // tabular-nums instead of the system monospace, so they do not look like a different app.
 
@@ -35,6 +36,6 @@ describe('font consistency', () => {
     const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
     const url = html.match(/https:\/\/fonts\.googleapis\.com\/css2\?[^"']+/)?.[0] ?? '';
     const families = [...url.matchAll(/family=([^:&]+)/g)].map(m => decodeURIComponent(m[1].replace(/\+/g, ' ')));
-    expect(families.sort()).toEqual(['Caveat', 'LXGW WenKai TC', 'Nanum Pen Script', 'Source Serif 4']);
+    expect(families.sort()).toEqual(['Caveat', 'LXGW WenKai TC', 'Nanum Pen Script', 'Source Serif 4', 'Special Elite']);
   });
 });
