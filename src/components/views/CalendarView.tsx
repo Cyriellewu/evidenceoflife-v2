@@ -46,7 +46,8 @@ import { momentTitle } from '@/components/views/today/todayHelpers';
 import { DoodleBlob, DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
 import { EventDetailPopup, type CalendarEvent } from '@/components/Calendar/EventDetailPopup';
 import { useHeaderHideOnScroll } from '@/components/Calendar/useHeaderHideOnScroll';
-import { dayBlobStyle } from '@/components/Calendar/dayBlob';
+import { dayBlobStyle, dayCategories } from '@/components/Calendar/dayBlob';
+import { autoClassifyTag } from '@/lib/autoTag';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSwipeGesture } from '@/hooks/useSwipeGesture';
 import { stepMonth, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
@@ -74,6 +75,26 @@ interface CalendarViewProps {
   initialDate?: Date;
   forcedViewMode?: ViewMode;
   onSelectDate?: (date: Date) => void;
+}
+
+/** Faint pencil rules between the week rows and day columns of the desktop month wall (decoration only). */
+function MonthRules({ weeks }: { weeks: number }) {
+  const line = 'pointer-events-none absolute text-foreground/15 overflow-visible';
+  const jitter = ['M0 1 C14 0.2 30 1.8 50 1 S86 0.3 100 1.2', 'M0 1.2 C18 1.9 34 0.2 52 1 S84 1.7 100 0.8', 'M0 0.8 C12 1.6 32 0.3 48 1.1 S88 1.4 100 1'];
+  return (
+    <div data-testid="month-rules" aria-hidden className="pointer-events-none absolute inset-0 hidden lg:block">
+      {Array.from({ length: weeks - 1 }, (_, i) => (
+        <svg key={`h${i}`} viewBox="0 0 100 2" preserveAspectRatio="none" className={`${line} left-0 h-[3px] w-full`} style={{ top: `${((i + 1) / weeks) * 100}%` }}>
+          <path d={jitter[i % 3]} fill="none" stroke="currentColor" strokeWidth={1} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      ))}
+      {Array.from({ length: 6 }, (_, i) => (
+        <svg key={`v${i}`} viewBox="0 0 2 100" preserveAspectRatio="none" className={`${line} top-0 h-full w-[3px]`} style={{ left: `${((i + 1) / 7) * 100}%` }}>
+          <path d={`M1 0 C${i % 2 ? 1.8 : 0.2} 30 ${i % 2 ? 0.2 : 1.8} 62 1 100`} fill="none" stroke="currentColor" strokeWidth={1} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={0.6} />
+        </svg>
+      ))}
+    </div>
+  );
 }
 
 const weekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -275,6 +296,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         label: t.title,
         color,
         type: 'todo',
+        category: t.tags?.[0] || autoClassifyTag(t.title),
         timeLabel: timeOf(t.plan_started_at) || timeOf(t.timer_started_at),
       });
       map.set(t.date, existing);
@@ -298,6 +320,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           detail: detail?.trim() || undefined,
           color,
           type: 'moment',
+          category: m.tags?.[0] || autoClassifyTag(title),
           timeLabel: timeOf(m.timer_started_at) || timeOf(m.createdAt),
           photos: hasPhotos ? m.photos : undefined,
           emoji: m.emoji || undefined,
@@ -819,21 +842,22 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             >
             <div className="grid grid-cols-7 mb-0.5">
               {(lang === 'zh' ? WEEKDAYS_CN : weekDays).map((day, i) => (
-                <div key={i} className="py-1.5 text-center text-footnote font-medium text-muted-foreground/60">
+                <div key={i} className="px-1.5 py-1.5 text-left text-caption text-muted-foreground lg:px-2">
                   {day}
                 </div>
               ))}
             </div>
 
             <div
-              className="grid grid-cols-7 lg:auto-rows-[minmax(4.5rem,calc((100dvh-9.5rem)/var(--cal-weeks)))]"
+              className="relative grid grid-cols-7 lg:auto-rows-[minmax(4.5rem,calc((100dvh-9.5rem)/var(--cal-weeks)))]"
               style={{ '--cal-weeks': Math.max(1, Math.ceil(days.length / 7)) } as CSSProperties}
             >
+              <MonthRules weeks={Math.max(1, Math.ceil(days.length / 7))} />
               {days.map(day => {
                 const dateStr = format(day, 'yyyy-MM-dd');
                 const inMonth = isSameMonth(day, currentDate);
                 const events = dayEvents.get(dateStr) || [];
-                const blob = dayBlobStyle(events);
+                const morePhotos = Math.max(0, (dayRecords.get(dateStr)?.moments ?? []).reduce((n, m) => n + (m.photos?.length ?? 0), 0) - 1);
                 return (
                   <MonthDayCell
                     key={dateStr}
@@ -842,8 +866,9 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                     isToday={isToday(day)}
                     isSelected={isSameDay(day, monthFocusDate)}
                     photo={coverPhotos.get(dateStr) ?? null}
+                    morePhotos={inMonth ? morePhotos : 0}
                     count={events.length}
-                    color={blob.color}
+                    categories={dayCategories(events)}
                     onSelect={() => {
                       if (!inMonth) return;
                       setDaySlide(undefined);
@@ -863,7 +888,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           </div>
 
           {/* The picked day as a journal page: Recap layout, arrows and swipe step days */}
-          <div ref={dayScrollerRef} data-day-swipe data-testid="month-day-scroller" className="mt-2 min-h-0 flex-1 overflow-y-auto overflow-x-clip border-t border-border/35 px-3 pt-2 lg:mt-0 lg:w-[420px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-8 lg:pr-0 lg:pt-1">
+          <div ref={dayScrollerRef} data-day-swipe data-testid="month-day-scroller" className="mt-2 min-h-0 flex-1 overflow-y-auto overflow-x-clip border-t border-border/35 px-3 pt-2 lg:mt-0 lg:w-[380px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-8 lg:pr-0 lg:pt-1">
             <MonthDayPage
               ref={dayPageRef}
               date={monthFocusDate}

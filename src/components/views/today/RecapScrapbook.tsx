@@ -249,9 +249,9 @@ export function RecapMiniCard({ entry, onOpen }: { entry: MiniEntry; index?: num
 }
 
 /** A run of mini notes: two to a row on a phone, three on wider pages (`className` can narrow that). */
-export function RecapMiniRun({ entries, onOpen, className }: { entries: MiniEntry[]; onOpen: (id: string) => void; className?: string }) {
+export function RecapMiniRun({ entries, onOpen, className, twoColumns = false }: { entries: MiniEntry[]; onOpen: (id: string) => void; className?: string; /** Narrow side panels keep two to a row so titles wrap instead of cutting off. */ twoColumns?: boolean }) {
   return (
-    <div data-testid="recap-mini-run" className={cn('col-span-2 grid grid-cols-2 items-start gap-x-3 gap-y-3 px-0.5 sm:grid-cols-3', className)}>
+    <div data-testid="recap-mini-run" className={cn('col-span-2 grid grid-cols-2 items-start gap-x-3 gap-y-3 px-0.5', !twoColumns && 'sm:grid-cols-3', className)}>
       {entries.map((entry, i) => <RecapMiniCard key={entry.id} entry={entry} index={i} onOpen={onOpen} />)}
     </div>
   );

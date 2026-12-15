@@ -37,17 +37,18 @@ describe('day blobs', () => {
     expect(dayBlobStyle([{ color: 'red' }, { color: 'blue' }, { color: 'blue' }])).toEqual({ level: 3, color: 'blue' });
     expect(dayBlobStyle([]).color).toBe('hsl(var(--primary))');
   });
-  it('Month: a day with records and no photo gets a colour patch in its activity colour; an empty day is only its number', () => {
+  it('Month: a day with records and no photo shows small category doodles, never a colour blob; an empty day is only its number', () => {
     render(<CalendarView {...props} />);
     const cell8 = screen.getByRole('button', { name: /^8/ });
-    expect(cell8).toHaveAttribute('data-kind', 'patch');
-    const blob = within(cell8).getByTestId('doodle-blob');
-    expect(Number(blob.getAttribute('data-level'))).toBeGreaterThanOrEqual(2);
-    expect(blob.querySelector('path')!.getAttribute('fill')).toBe(blob.querySelector('path')!.getAttribute('stroke'));
+    expect(cell8).toHaveAttribute('data-kind', 'marks');
+    expect(within(cell8).queryByTestId('doodle-blob')).toBeNull();
+    expect(within(cell8).queryByTestId('doodle-node')).toBeNull();
+    const marks = within(cell8).getAllByTestId('month-day-doodle');
+    expect(marks.length).toBeGreaterThanOrEqual(1);
+    expect(marks.length).toBeLessThanOrEqual(3);
     const cell9 = screen.getByRole('button', { name: /^9/ });
     expect(cell9).toHaveAttribute('data-kind', 'empty');
-    expect(within(cell9).queryByTestId('doodle-blob')).toBeNull();
-    expect(within(cell9).queryByTestId('doodle-hatch')).toBeNull();
+    expect(cell9.querySelector('svg')).toBeNull();
   });
   it('Year: record days are hand-drawn blobs, and month titles are underlined', () => {
     render(<CalendarView {...props} />);
