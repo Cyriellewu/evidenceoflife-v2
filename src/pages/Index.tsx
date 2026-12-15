@@ -190,6 +190,14 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     root.setAttribute('data-today-switcher', switcherState);
     return () => root.removeAttribute('data-today-switcher');
   }, [showTodaySwitcher, typing, switcherState]);
+  // The composer's slide (index.css) only runs once the dock has rested: on first mount it
+  // would otherwise slide out from under the pill and overlap it for ~250ms.
+  useEffect(() => {
+    if (!showTodaySwitcher || typing) return;
+    const root = document.documentElement;
+    const id = window.setTimeout(() => root.setAttribute('data-today-switcher-live', ''), 400);
+    return () => { window.clearTimeout(id); root.removeAttribute('data-today-switcher-live'); };
+  }, [showTodaySwitcher, typing]);
   useTodayPaneSwipe(
     isMobile && activeTab === 'today' && !activeSheet && !mobileNavOpen && !voiceSheetOpen,
     currentTodayPane,
