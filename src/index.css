@@ -1433,12 +1433,18 @@
   }
 }
 
-/* Hand-journal paper: a faint dot grid in the note's own hairline colour, a
-   thin lift shadow. */
+/* Hand-journal paper for a sticky note: its tint, a thin lift shadow. The dot
+   grid belongs to the Recap page (.recap-paper), not to Notes. */
 .note-paper {
-  background-image: radial-gradient(circle at 1px 1px, var(--note-line) 1px, transparent 1.3px);
-  background-size: 14px 14px;
   box-shadow: 0 1px 0 var(--note-line), 0 8px 12px -10px hsl(0 0% 0% / 0.45);
+}
+
+/* The Recap page is dot-grid paper, like a bullet journal: a faint foreground
+   dot every 16px, light and dark alike (the token flips with the theme). */
+.recap-paper {
+  background-image: radial-gradient(hsl(var(--foreground) / 0.06) 0.9px, transparent 1.2px);
+  background-size: 16px 16px;
+  background-position: 8px 8px;
 }
 
 /* Postmark album page: a quiet sheet of dot paper in the card tone. */

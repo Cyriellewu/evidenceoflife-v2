@@ -494,8 +494,9 @@ describe('TodayView recap journal page', () => {
     renderToday({}, [moment({ id: 'ph', text: 'Pier', photos: ['user/p.jpg'], createdAt: at('10:00') })]);
     expect(screen.getByTestId('recap-washi')).toBeInTheDocument();
     const entry = screen.getByTestId('recap-entry');
-    const tilt = parseFloat(entry.style.getPropertyValue('--tilt'));
-    expect(Math.abs(tilt)).toBeLessThanOrEqual(2.5);
+    expect(entry).toHaveAttribute('data-look', 'print'); // no box around the photo
+    const tilt = parseFloat(screen.getByTestId('recap-print').style.getPropertyValue('--tilt'));
+    expect(Math.abs(tilt)).toBeLessThanOrEqual(1.5);
     const thumb = screen.getByTestId('photo-thumb');
     expect(thumb.querySelector('img')!.className).toContain('object-cover');
     expect(thumb.querySelector('img')!.getAttribute('alt')).toBe('Pier 10:00');
@@ -522,9 +523,27 @@ describe('TodayView recap journal page', () => {
     expect(order.map(t => /Shot (\d)/.exec(t ?? '')?.[1])).toEqual(['0', '1', '2', '3']);
   });
 
-  it('shows one round stamp with the moment count', () => {
+  it('shows one round stamp with the date, not the counts the stats line already says', () => {
     renderToday({}, [moment({ id: 'a', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 })]);
     expect(screen.getAllByTestId('recap-stamp')).toHaveLength(1);
+    const text = screen.getByTestId('recap-stamp').textContent ?? '';
+    expect(text).toMatch(/^\d{1,2}[A-Z][a-z]{2}$/);
+    expect(text).not.toMatch(/1h|moment/);
+    expect(screen.getByTestId('recap-stats-line')).toHaveTextContent(/1\s*moment/);
+  });
+
+  it('a day of photo moments is a spread: print and text sit side by side in a row, notes share rows, nothing is boxed', () => {
+    renderToday({}, [
+      moment({ id: 'p1', text: 'Juicy.', photos: ['user/p.jpg'], createdAt: at('09:00') }),
+      moment({ id: 'n1', text: 'Bike map', createdAt: at('09:30'), timer_seconds: 25 * 60 }),
+      moment({ id: 'n2', text: 'Call Mom', createdAt: at('10:00'), timer_seconds: 25 * 60 }),
+    ]);
+    const rows = screen.getAllByTestId('recap-row');
+    expect(rows.map(r => r.getAttribute('data-kind'))).toEqual(['mixed', 'small']);
+    const prints = screen.getAllByTestId('recap-entry').filter(e => e.getAttribute('data-look') === 'print');
+    expect(prints).toHaveLength(1);
+    expect(within(prints[0]).getByText('Juicy.')).toBeInTheDocument();
+    expect(screen.queryByTestId('recap-card-outline')).toBeNull();
   });
 
   it('puts the day stamp with the day summary ("Your day"), not beside the first time-of-day heading', () => {

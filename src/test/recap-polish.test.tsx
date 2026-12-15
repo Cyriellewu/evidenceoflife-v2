@@ -66,10 +66,10 @@ describe('no AI sparkle on the Recap / Today / day page', () => {
 });
 
 describe('the day stamp', () => {
-  it('is the hand-drawn circle with moments and time, tilted, no inked date frame', () => {
-    render(<RecapStamp count={7} active="3h" unit="moments" />);
+  it('is the hand-drawn circle with the date, tilted, no inked date frame', () => {
+    render(<RecapStamp day="15" month="Dec" />);
     const stamp = screen.getByTestId('recap-stamp');
-    expect(stamp).toHaveTextContent('73h');
+    expect(stamp).toHaveTextContent('15Dec');
     expect(stamp.className).toMatch(/-rotate-\[/);
     expect(stamp.className).toContain('motion-reduce:rotate-0');
     expect(stamp.getAttribute('aria-hidden')).toBe('true');
@@ -78,10 +78,10 @@ describe('the day stamp', () => {
     expect(screen.queryByTestId('recap-stamp-date')).toBeNull();
   });
 
-  it('TodayView passes no date to the stamp (the header already shows the day)', () => {
+  it('TodayView stamps the selected date and no longer repeats the stats line counts', () => {
     const src = read('src/components/views/TodayView.tsx');
-    expect(src).toMatch(/<RecapStamp count=/);
-    expect(src).not.toMatch(/<RecapStamp date=/);
+    expect(src).toMatch(/<RecapStamp day=\{format\(selectedDate, 'd'\)\}/);
+    expect(src).not.toMatch(/<RecapStamp count=/);
   });
 });
 

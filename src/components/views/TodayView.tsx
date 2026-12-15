@@ -104,7 +104,7 @@ import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
 import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, RecapStamp, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
-import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from "@/components/views/today/recapLayout";
+import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planRecapBlocks, planRecapRows, rulerHours, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
 /** Mobile Recap type grid: 34px time + 12px axis, then the content column. */
@@ -1505,7 +1505,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
       {/* Moments list */}
       {/* Unified iOS-style timeline: merge completed todos + moments */}
-      <div ref={recapContentRef} data-today-pane className="mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
+      <div ref={recapContentRef} data-today-pane className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
         <div className="min-w-0 w-full lg:grid lg:grid-cols-[minmax(260px,3fr)_minmax(0,7fr)] lg:gap-6 lg:items-start">
           {!isMobile && (
             <div className="mb-5 lg:mb-0 flex flex-col gap-3">
@@ -1741,7 +1741,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-subhead font-semibold text-foreground/75">{lang === 'zh' ? '今天怎么过的' : 'Your day'}</p>
                       {realItemCount > 0 && (
-                        <RecapStamp count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
+                        <RecapStamp day={format(selectedDate, 'd')} month={lang === 'zh' ? `${selectedDate.getMonth() + 1}月` : format(selectedDate, 'MMM')} />
                       )}
                     </div>
                     <DayDistributionChart distribution={dayChart} />
@@ -1858,8 +1858,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               let lastPhase = '';
               // Journal-page accents are budgeted per day: tape on the first photo cards only.
               let tapeUsed = 0;
-              let cardCounter = 0;
-              let photoCounter = 0;
 
               const gapFor = (idx: number) => {
                 const th = threads[idx];
@@ -1954,7 +1952,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               );
 
               return (
-                <div data-testid="recap-stream" className="relative mx-auto min-w-0 w-full max-w-2xl overflow-x-clip px-0 sm:px-2">
+                <div data-testid="recap-stream" className="relative mx-auto min-w-0 w-full max-w-2xl overflow-x-clip px-0 sm:px-2 lg:max-w-4xl">
                   {threads.map((thread, gi) => {
                     const firstHour = thread.startTime.getHours();
                     const phase = getPhaseLabel(firstHour);
@@ -1970,8 +1968,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                         {/* Phase label — TimelineView section header style */}
                         {showPhase && (
                           <div className={cn('relative z-10 flex items-center pb-2 pl-0.5 pr-2 sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
-                            {/* Flush left under the time column; the backing patch interrupts the timeline line behind the label. */}
-                            <span className="flex items-center gap-2 bg-background pr-2">
+                            {/* Flush left under the time column, straight on the dot paper (no backing patch). */}
+                            <span className="flex items-center gap-2 pr-2">
                               <span aria-hidden="true" className="flex w-[18px] flex-shrink-0 items-center justify-center text-muted-foreground/70">
                                 <DoodlePhaseIcon phase={phaseForHour(firstHour)} />
                               </span>
@@ -1981,7 +1979,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             </span>
                             <DoodleDivider className="flex-1 text-border/50" seed={5} />
                             {gi === 0 && realItemCount > 0 && !dayChartShown && (
-                              <RecapStamp count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
+                              <RecapStamp day={format(selectedDate, 'd')} month={lang === 'zh' ? `${selectedDate.getMonth() + 1}月` : format(selectedDate, 'MMM')} />
                             )}
                           </div>
                         )}
@@ -2022,14 +2020,34 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             };
                           };
                           const blocks = planRecapBlocks(sectionItems.map(toLayoutInput), liftedMiniIds);
-                          const cardMeta = new Map<TaggedItem, { wide: boolean; tape: boolean; cardIndex: number; photoIndex: number }>();
+                          const hasMedia = (it: TaggedItem) => it.type === 'moment' && it.data.photos.length > 0 && editingMoment !== it.data.id;
+                          const blockInput = blocks.map(block => {
+                            if (block.kind === 'mini') return { photo: false, short: true };
+                            const it = sectionItems[block.index];
+                            const li = toLayoutInput(it);
+                            const merged = mergeMembers.has(it);
+                            const editingNow = (it.type === 'todo' && (editingTodoId === it.data.id || expandedStreamIds.has(it.data.id)))
+                              || (it.type === 'imported' && editingImportedEventId === it.data.id)
+                              || (it.type === 'moment' && (editingMoment === it.data.id || inlineEdit?.id === it.data.id));
+                            return {
+                              photo: hasMedia(it) && !merged,
+                              short: !hasMedia(it) && (li.textLength ?? 0) < SHORT_NOTE_CHARS && !li.hasNote && !li.hasLinks,
+                              solo: merged || editingNow,
+                            };
+                          });
+                          const rows = planRecapRows(blockInput);
+                          const rowSideOf = new Map<number, 'left' | 'right'>();
+                          for (const row of rows) for (const bi of row.cells) rowSideOf.set(bi, row.side);
+                          const rowKindOf = new Map<number, string>();
+                          for (const row of rows) for (const bi of row.cells) rowKindOf.set(bi, row.kind);
+                          const cardMeta = new Map<TaggedItem, { tape: boolean; side: 'left' | 'right'; media: boolean; below: boolean }>();
                           for (const block of blocks) {
                             if (block.kind !== 'card') continue;
                             const it = sectionItems[block.index];
-                            const hasPhotos = it.type === 'moment' && it.data.photos.length > 0;
-                            const tape = hasPhotos && tapeUsed < MAX_TAPE_STRIPS;
+                            const media = hasMedia(it) && !mergeMembers.has(it);
+                            const tape = media && tapeUsed < MAX_TAPE_STRIPS;
                             if (tape) tapeUsed += 1;
-                            cardMeta.set(it, { wide: block.wide, tape, cardIndex: cardCounter++, photoIndex: hasPhotos ? photoCounter++ : 0 });
+                            cardMeta.set(it, { tape, side: rowSideOf.get(blocks.indexOf(block)) ?? 'left', media, below: rowKindOf.get(blocks.indexOf(block)) === 'duo' });
                           }
                           const renderSegment = (item: TaggedItem, ii: number) => {
                           const meta = cardMeta.get(item);
@@ -2052,9 +2070,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 entryId={todo.id}
                                 textLength={todo.title.length + (todo.note?.length ?? 0)}
                                 editing={editingTodoId === todo.id}
-                                wide={meta?.wide}
-                                tape={meta?.tape}
-                                cardIndex={meta?.cardIndex}
+                                fullWidth={editingTodoId === todo.id || expandedStreamIds.has(todo.id)}
                                 timeStr={timeStr}
                                 color={item.dotColor}
                                 isPlanOutline={isPlanOutline}
@@ -2136,8 +2152,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                         onClick={() => toggleStreamExpand(todo.id)}
                                       >
                                         <Plus size={13} />
-                                        {/* Half-width cards keep just the "+" so the row stays one line. */}
-                                        <span className={cn(!meta?.wide && 'sr-only')}>{t('recap.addNote')}</span>
+                                                                                <span>{t('recap.addNote')}</span>
                                       </button>
                                     )}
                                   </div>
@@ -2171,8 +2186,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 entryId={event.id}
                                 textLength={event.title.length}
                                 editing={editingImportedEventId === event.id}
-                                wide={meta?.wide}
-                                cardIndex={meta?.cardIndex}
                                 timeStr={timeStr}
                                 color={item.dotColor}
                                 sticker={item.sticker}
@@ -2261,9 +2274,24 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               entryId={moment.id}
                               textLength={subtitle.length + (detail?.length ?? 0)}
                               editing={editingMoment === moment.id}
-                              wide={meta?.wide}
+                              fullWidth={editingMoment === moment.id || inlineEdit?.id === moment.id}
                               tape={meta?.tape}
-                              cardIndex={meta?.cardIndex}
+                              media={meta?.media ? (
+                                <RecapPhotoCollage
+                                  className="w-full"
+                                  photos={moment.photos}
+                                  alt={keepsakeInfo ? `${t('recap.keepAlt')}: ${[subtitle, keepsakeInfo.place, keepsakeInfo.date].filter(Boolean).join(', ')}` : `${subtitle || moment.emoji || 'Photo'} ${timeStr}`}
+                                  onOpen={(i) => setLightboxPhotos({ photos: moment.photos, index: i, kind: keepsakeInfo ? 'sticker' : 'photo' })}
+                                  kind={keepsakeInfo ? 'sticker' : 'photo'}
+                                  postmark={keepsakeInfo ?? undefined}
+                                  caption={keepsakeInfo ? undefined : placeCaptionFor(moment.location, lang)}
+                                  postcardLabel={t('postcard.action')}
+                                  onPostcard={() => setPostcardReq({ id: moment.id, photoSrc: moment.photos[0], isCutout: !!keepsakeInfo, ...postcardTextFor(moment, subtitle, lang, formatDate) })}
+                                />
+                              ) : undefined}
+                              mediaSide={meta?.side}
+                              mediaBelow={meta?.below}
+                              mediaStack={moment.photos.length > 1}
                               headerExtra={moment.photos.length > 0 && onEditMoment && editingMoment !== moment.id ? (
                                 <button
                                   type="button"
@@ -2420,7 +2448,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 </div>
                               ) : (
                                 <div
-                                  className={cn("group/card relative flex cursor-pointer gap-2.5", moment.photos.length === 1 ? "flex-row items-start gap-3" : "flex-col")}
+                                  className="group/card relative flex cursor-pointer flex-col gap-2.5"
                                   // Tap anywhere on the moment to edit it — the same editor
                                   // whichever part you tapped. Photos, links, place and the
                                   // small action buttons keep their own taps.
@@ -2544,8 +2572,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           onClick={() => setInlineEdit({ id: moment.id, field: 'note' })}
                                         >
                                           <Plus size={13} />
-                                          {/* Half-width cards keep just the "+" so the row stays one line. */}
-                                          <span className={cn(!meta?.wide && 'sr-only')}>{t('recap.addNote')}</span>
+                                                                                    <span>{t('recap.addNote')}</span>
                                         </button>
                                       )}
                                     </div>
@@ -2581,21 +2608,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     )}
                                   </div>
 
-                                  {/* Photos lead the card like a pasted print; the caption (title) sits under them. */}
-                                  {moment.photos.length > 0 && (
-                                    <RecapPhotoCollage
-                                      className={moment.photos.length === 1 ? cn('w-[38%] max-w-[200px] flex-shrink-0', (meta?.photoIndex ?? 0) % 2 === 1 ? 'order-last' : 'order-first') : 'order-first'}
-                                      photos={moment.photos}
-                                      alt={keepsakeInfo ? `${t('recap.keepAlt')}: ${[subtitle, keepsakeInfo.place, keepsakeInfo.date].filter(Boolean).join(', ')}` : `${subtitle || moment.emoji || 'Photo'} ${timeStr}`}
-                                      onOpen={(i) => setLightboxPhotos({ photos: moment.photos, index: i, kind: keepsakeInfo ? 'sticker' : 'photo' })}
-                                      kind={keepsakeInfo ? 'sticker' : 'photo'}
-                                      postmark={keepsakeInfo ?? undefined}
-                                      caption={keepsakeInfo ? undefined : placeCaptionFor(moment.location, lang)}
-                                      postcardLabel={t('postcard.action')}
-                                      onPostcard={() => setPostcardReq({ id: moment.id, photoSrc: moment.photos[0], isCutout: !!keepsakeInfo, ...postcardTextFor(moment, subtitle, lang, formatDate) })}
-                                    />
-                                  )}
-                                </div>
+                                  </div>
                               )}
                             </StreamNode>
                           );
@@ -2613,8 +2626,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 <StreamNode
                                   entryId={mergeKey}
                                   textLength={item.title.length}
-                                  wide={cardMeta.get(item)?.wide}
-                                  cardIndex={cardMeta.get(item)?.cardIndex}
+                                  fullWidth
                                   timeStr={format(summary.start, 'HH:mm')}
                                   color={item.dotColor}
                                   sticker={item.sticker}
@@ -2641,29 +2653,71 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           return (
                             <div className="flex items-stretch gap-1">
                               <RecapHourRuler hours={rulerLabels} />
-                              <div data-testid="recap-page" className="grid min-w-0 flex-1 grid-cols-2 items-start gap-x-3 gap-y-4">
-                                {blocks.map(block => {
-                                  const blockItems = block.kind === 'card' ? [sectionItems[block.index]] : block.indices.map(k => sectionItems[k]);
-                                  const inserts = blockItems.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="col-span-2">{insertFor.get(it)}</div>] : []));
-                                  if (block.kind === 'card') return <Fragment key={`card-${itemId(blockItems[0])}`}>{inserts}{renderEntry(blockItems[0], block.index)}</Fragment>;
-                                  const entries: MiniEntry[] = blockItems.map(it => {
-                                    const min = toLayoutInput(it).durationMin;
-                                    const clock = format(it.time, 'HH:mm');
-                                    return {
-                                      id: itemId(it),
-                                      sticker: it.sticker,
-                                      color: it.dotColor,
-                                      title: it.title || (lang === 'zh' ? '记录' : 'Moment'),
-                                      time: clock,
-                                      duration: min > 0 ? formatMinutes(min) : undefined,
-                                      label: `${clock} ${it.title || ''}${min > 0 ? ` · ${formatMinutes(min)}` : ''}`.trim(),
-                                      faded: !!it.isPlanOutline,
-                                    };
+                              <div data-testid="recap-page" className="flex min-w-0 flex-1 flex-col gap-y-5 lg:gap-y-8">
+                                {rows.map(row => {
+                                  const rowInserts = row.cells.flatMap(bi => {
+                                    const blk = blocks[bi];
+                                    const its = blk.kind === 'card' ? [sectionItems[blk.index]] : blk.indices.map(k => sectionItems[k]);
+                                    return its.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`}>{insertFor.get(it)}</div>] : []));
                                   });
+                                  const pairShort = row.kind === 'pair' && row.cells.every(bi => blockInput[bi].short);
+                                  const left = row.side === 'left';
+                                  const cellClass = (ci: number, isPhoto: boolean) => {
+                                    const base = 'min-w-0 lg:row-start-1';
+                                    switch (row.kind) {
+                                      case 'solo': return cn(base, 'lg:col-span-12');
+                                      case 'duo':
+                                        return ci === 0
+                                          ? cn(base, 'lg:col-span-6 lg:col-start-1')
+                                          : cn(base, 'lg:col-span-6 lg:col-start-7 lg:mt-12');
+                                      case 'photo': return cn(base, 'lg:col-span-8', left ? 'lg:col-start-1' : 'lg:col-start-5');
+                                      case 'mixed':
+                                        return isPhoto
+                                          ? cn(base, 'lg:col-span-8', left ? 'lg:col-start-1' : 'lg:col-start-5')
+                                          : cn(base, 'lg:col-span-4', left ? 'lg:col-start-9 lg:self-start max-lg:self-end' : 'lg:col-start-1 lg:self-start');
+                                      case 'pair':
+                                        return ci === 0
+                                          ? cn(base, 'lg:col-span-5', left ? 'lg:col-start-1' : 'lg:col-start-2')
+                                          : cn(base, 'lg:col-span-5 lg:mt-6', left ? 'lg:col-start-7' : 'lg:col-start-8', !pairShort && 'max-lg:self-end');
+                                      default: return cn(base, 'lg:col-span-5', left ? 'lg:col-start-1' : 'lg:col-start-8 max-lg:self-end');
+                                    }
+                                  };
                                   return (
-                                    <Fragment key={`mini-${itemId(blockItems[0])}`}>
-                                    {inserts}
-                                    <RecapMiniRun entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
+                                    <Fragment key={`row-${row.cells.map(bi => { const blk = blocks[bi]; return itemId(sectionItems[blk.kind === 'card' ? blk.index : blk.indices[0]]); }).join('+')}`}>
+                                      {rowInserts}
+                                      <div
+                                        data-testid="recap-row"
+                                        data-kind={row.kind}
+                                        className={cn(pairShort ? 'grid grid-cols-2 items-start gap-x-3' : 'flex flex-col gap-y-4', 'lg:grid lg:grid-cols-12 lg:gap-x-6 lg:gap-y-0', (pairShort || row.kind === 'duo') ? 'lg:items-start' : 'lg:items-center')}
+                                      >
+                                        {row.cells.map((bi, ci) => {
+                                          const block = blocks[bi];
+                                          const cls = cellClass(ci, blockInput[bi].photo);
+                                          if (block.kind === 'card') {
+                                            const cardItem = sectionItems[block.index];
+                                            return <div key={itemId(cardItem)} className={cls}>{renderEntry(cardItem, block.index)}</div>;
+                                          }
+                                          const entries: MiniEntry[] = block.indices.map(k => sectionItems[k]).map(it => {
+                                            const min = toLayoutInput(it).durationMin;
+                                            const clock = format(it.time, 'HH:mm');
+                                            return {
+                                              id: itemId(it),
+                                              sticker: it.sticker,
+                                              color: it.dotColor,
+                                              title: it.title || (lang === 'zh' ? '记录' : 'Moment'),
+                                              time: clock,
+                                              duration: min > 0 ? formatMinutes(min) : undefined,
+                                              label: `${clock} ${it.title || ''}${min > 0 ? ` · ${formatMinutes(min)}` : ''}`.trim(),
+                                              faded: !!it.isPlanOutline,
+                                            };
+                                          });
+                                          return (
+                                            <div key={`mini-${entries[0].id}`} className={cls}>
+                                              <RecapMiniRun className="col-span-1 px-0 sm:grid-cols-2" entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
                                     </Fragment>
                                   );
                                 })}

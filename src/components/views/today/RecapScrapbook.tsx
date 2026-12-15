@@ -4,7 +4,7 @@ import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
 import type { RecapStickerKind } from '@/lib/recapSticker';
 import { PAPER_INK, RecapSticker, STICKER_SIZE_MINI } from './RecapSticker';
-import { collageShown, collageVariant, miniHasTape, miniShapeFor, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
+import { collageShown, collageVariant, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
 
 /* The Recap "journal page" pieces: photo collage, washi tape, hour ruler,
    the mini cards for small entries, and the one round stamp. Presentational only. */
@@ -124,15 +124,15 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
   );
   return (
     <div data-testid="recap-collage" data-variant={variant} className={cn('w-full', className)}>
-      {variant === 'single' && <div className="mx-auto w-full max-w-[220px]">{tile(0, 'aspect-[4/5] w-full')}{postcardButton}</div>}
+      {variant === 'single' && <div className="w-full">{tile(0, 'aspect-[4/5] w-full')}{postcardButton}</div>}
       {variant === 'pair' && (
-        <div className="mx-auto flex max-w-[300px] items-start gap-2">
+        <div className="flex w-full max-w-[300px] items-start gap-2 lg:max-w-[340px]">
           {tile(0, 'aspect-[4/5] w-[48%]')}
           {tile(1, 'mt-3.5 aspect-[4/5] w-[48%]')}
         </div>
       )}
       {variant === 'trio' && (
-        <div className="mx-auto flex max-w-[300px] items-start gap-2">
+        <div className="flex w-full max-w-[300px] items-start gap-2 lg:max-w-[340px]">
           {tile(0, 'aspect-[4/5] w-[56%]')}
           <div className="flex w-[40%] min-w-0 flex-col gap-2">
             {tile(1, 'aspect-square w-full')}
@@ -148,17 +148,21 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
   );
 }
 
-/** A strip of washi tape on a card corner. Decorative. */
-export function WashiTape({ corner, tilt }: { corner: 'left' | 'right'; tilt: number }) {
+/**
+ * A strip of washi tape on a corner. Decorative. `color` (the moment's activity
+ * colour) tints it; without one it keeps the theme tint other pages use.
+ */
+export function WashiTape({ corner, tilt, color }: { corner: 'left' | 'right'; tilt: number; color?: string }) {
   return (
     <span
       aria-hidden
       data-testid="recap-washi"
       className={cn(
-        'pointer-events-none absolute -top-2 z-10 h-4 w-11 rounded-[2px] bg-primary/30 dark:bg-primary/40',
+        'pointer-events-none absolute -top-2 z-10 h-4 w-11 rounded-[2px]',
+        color ? 'bg-[color-mix(in_srgb,var(--tape)_45%,transparent)]' : 'bg-primary/30 dark:bg-primary/40',
         corner === 'left' ? 'left-3' : 'right-3',
       )}
-      style={{ transform: `rotate(${tilt}deg)` }}
+      style={{ transform: `rotate(${tilt}deg)`, ...(color ? ({ '--tape': color } as CSSProperties) : null) }}
     />
   );
 }
@@ -206,24 +210,12 @@ export interface MiniEntry {
   faded?: boolean;
 }
 
-/* Three pencilled outlines (viewBox 0 0 100 100, stretched to the card): corners
-   rounded unevenly and the lines bowed a little, as if drawn by hand. */
-const MINI_OUTLINES = [
-  'M3 2.5 Q50 0.5 97 2 Q99.5 8 98 50 Q99 92 96.5 97.5 Q50 99.5 3.5 97 Q0.5 90 2 50 Q0.5 10 3 2.5Z',
-  'M4 1.5 Q50 3 96 1 Q99 6 99 52 Q97.5 94 95 98.5 Q50 96.5 2.5 98 Q1 92 1.5 48 Q1 8 4 1.5Z',
-  'M2 3 Q48 1 98 3.5 Q99 10 97.5 48 Q99.5 90 97 96 Q52 99 4 98.5 Q1 92 2.5 52 Q0 12 2 3Z',
-] as const;
-
 /**
- * A small hand-drawn paper card for a short, plain entry: icon, title (two
- * lines at most), the time with a hand-ticked underline and the length. The
- * outline is an SVG stroke, the tilt comes from the id (never random per render).
- * Tapping it opens the entry.
+ * A small paper note for a short, plain entry: sticker, the time, the length
+ * and the title (two lines at most). Sized by its text, one soft shadow, no
+ * tilt and no tape. Tapping it opens the entry.
  */
-export function RecapMiniCard({ entry, index, onOpen }: { entry: MiniEntry; index: number; onOpen: (id: string) => void }) {
-  const tilt = tiltFor(entry.id);
-  const shape = miniShapeFor(entry.id);
-  const tape = miniHasTape(entry.id);
+export function RecapMiniCard({ entry, onOpen }: { entry: MiniEntry; index?: number; onOpen: (id: string) => void }) {
   return (
     <button
       type="button"
@@ -231,38 +223,11 @@ export function RecapMiniCard({ entry, index, onOpen }: { entry: MiniEntry; inde
       title={entry.label}
       aria-label={entry.label}
       onClick={() => onOpen(entry.id)}
-      style={{ '--tilt': `${tilt}deg` } as CSSProperties}
       className={cn(
-        'group relative block min-h-14 min-w-0 max-w-full rotate-[var(--tilt)] px-3 pb-2 pt-2.5 text-left transition-transform active:scale-[0.98] motion-reduce:rotate-0',
-        index % 2 === 1 && 'mt-1.5',
-        entry.faded && 'opacity-60',
+        'group relative block min-h-14 min-w-0 max-w-[34ch] rounded-[4px] bg-card px-3 pb-2 pt-2.5 text-left shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)] transition-transform active:scale-[0.98]',
+        entry.faded && 'border border-dashed border-foreground/30 opacity-70 shadow-none',
       )}
     >
-      <svg
-        aria-hidden
-        data-testid="recap-mini-outline"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-0 h-full w-full overflow-visible drop-shadow-[0_6px_8px_hsl(var(--foreground)/0.14)]"
-      >
-        <path
-          d={MINI_OUTLINES[shape]}
-          fill="hsl(var(--card))"
-          stroke="hsl(var(--foreground) / 0.32)"
-          strokeWidth={1.4}
-          strokeLinejoin="round"
-          strokeDasharray={entry.faded ? '4 3' : undefined}
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      {tape && (
-        <span
-          aria-hidden
-          data-testid="recap-mini-tape"
-          className={cn('pointer-events-none absolute -top-1.5 z-10 h-3 w-8 rounded-[2px] bg-primary/30 dark:bg-primary/40', tapeCornerFor(entry.id) === 'left' ? 'left-2' : 'right-2')}
-          style={{ transform: `rotate(${tapeTiltFor(entry.id)}deg)` }}
-        />
-      )}
       <span className="relative flex min-w-0 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-1.5 text-caption tabular-nums text-muted-foreground/80">
           <RecapSticker kind={entry.sticker} color={entry.color} seed={entry.id} faded={entry.faded} size={STICKER_SIZE_MINI} className="-my-1" />
@@ -283,21 +248,20 @@ export function RecapMiniCard({ entry, index, onOpen }: { entry: MiniEntry; inde
   );
 }
 
-/** A run of mini cards: two to a row on a phone, three on wider pages. */
-export function RecapMiniRun({ entries, onOpen }: { entries: MiniEntry[]; onOpen: (id: string) => void }) {
+/** A run of mini notes: two to a row on a phone, three on wider pages (`className` can narrow that). */
+export function RecapMiniRun({ entries, onOpen, className }: { entries: MiniEntry[]; onOpen: (id: string) => void; className?: string }) {
   return (
-    <div data-testid="recap-mini-run" className="col-span-2 grid grid-cols-2 items-start gap-x-3 gap-y-3 px-0.5 sm:grid-cols-3">
+    <div data-testid="recap-mini-run" className={cn('col-span-2 grid grid-cols-2 items-start gap-x-3 gap-y-3 px-0.5 sm:grid-cols-3', className)}>
       {entries.map((entry, i) => <RecapMiniCard key={entry.id} entry={entry} index={i} onOpen={onOpen} />)}
     </div>
   );
 }
 
 /**
- * The single stamp accent: the moments count and active time inside one
- * hand-drawn circle, tilted. Decorative summary (the stats line says the same
- * in words). The owner prefers this drawn ring to an inked date frame.
+ * The single stamp accent: the day's date (number over short month) inside one
+ * hand-drawn circle, tilted. The counts live only in the stats line.
  */
-export function RecapStamp({ count, active, unit }: { count: number; active?: string; unit: string }) {
+export function RecapStamp({ day, month }: { day: string | number; month: string }) {
   return (
     <span
       aria-hidden
@@ -305,18 +269,22 @@ export function RecapStamp({ count, active, unit }: { count: number; active?: st
       className="relative ml-2 mr-1 inline-flex h-14 w-14 flex-shrink-0 -rotate-[8deg] flex-col items-center justify-center text-center motion-reduce:rotate-0"
     >
       <DoodleCircle animate={false} strokeWidth={1.6} variant={2} className="text-primary/70" color="hsl(var(--primary) / 0.7)" />
-      <span className="text-subhead font-semibold leading-none text-foreground/85">{count}</span>
-      <span className="mt-0.5 text-caption2 leading-none text-muted-foreground">{active ?? unit}</span>
+      <span className="text-subhead font-semibold leading-none text-foreground/85">{day}</span>
+      <span className="mt-0.5 text-caption2 leading-none text-muted-foreground">{month}</span>
     </span>
   );
 }
 
 /**
- * One paper card of the journal page: a hand-ticked time, the node, a tilt and
- * tape corner derived from the entry id (never random per render). Shared by
- * Today's Recap and the Calendar month day page.
+ * One entry of the journal page. Two looks:
+ * - with `media` (a photo moment): no box. The print sets the block's size and
+ *   the time, title, place and note are written beside it (below it on a narrow
+ *   phone with several prints), with washi tape on the print's corner.
+ * - without: a small paper note, sized by its text (34ch at most).
+ * The tilt (print only) and tape corner derive from the entry id, never random per
+ * render. Shared by Today's Recap, the Calendar month day page and the Profile.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, children }: {
+export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, fullWidth = false, children }: {
   fresh?: boolean; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
@@ -326,51 +294,82 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
   onStickerClick?: () => void;
   /** Accessible name of that button. */
   stickerLabel?: string;
+  /** The photo collage: switches the entry to the box-less photo look. */
+  media?: ReactNode;
+  /** Desktop: which side of the text the print sits on. */
+  mediaSide?: 'left' | 'right';
+  /** Several prints: the collage goes above the text on a phone. */
+  mediaStack?: boolean;
+  /** Desktop, two prints sharing a row: the text goes under the print, not beside it. */
+  mediaBelow?: boolean;
+  /** Lifts the 34ch limit (an entry being edited, a merged run). */
+  fullWidth?: boolean;
   /** Kept for callers that still pass them; the sticker replaced the dot. */
   nodeVariant?: number; nodeIndex?: number;
 }) {
-  // A card level with the page while it is being edited, and when it carries a lot of text.
-  const tilt = editing ? 0 : tiltFor(entryId, textLength);
+  const header = (
+    /* Each entry writes its own time; the page margin only orients. */
+    <div className="mb-1.5 flex items-center gap-1.5">
+      {onStickerClick ? (
+        <button type="button" aria-label={stickerLabel} onClick={onStickerClick} className="-m-1 flex flex-shrink-0 rounded p-1">
+          <RecapSticker kind={sticker} color={color} seed={entryId} faded={isPlanOutline} className={cn(fresh && 'doodle-pop')} />
+        </button>
+      ) : (
+        <RecapSticker kind={sticker} color={color} seed={entryId} faded={isPlanOutline} className={cn(fresh && 'doodle-pop')} />
+      )}
+      {timeStr && <span className="tabular-nums text-footnote font-medium text-muted-foreground/80">{timeStr}</span>}
+      {headerExtra && <span className="ml-auto">{headerExtra}</span>}
+    </div>
+  );
   const outlineStyle: CSSProperties | undefined = isPlanOutline
-    ? { borderStyle: 'dashed', borderWidth: '1.8px', borderColor: color }
+    ? { borderStyle: 'dashed', borderWidth: '1.5px', borderColor: color }
     : undefined;
-  const shape = miniShapeFor(entryId);
+  const lean = (tilt: number) => ({ '--tilt': `${tilt}deg` } as CSSProperties);
+  if (media) {
+    // A print with a hand-placed tilt (a degree or two), level while it is edited.
+    const tilt = editing ? 0 : Math.sign(tiltFor(entryId)) * Math.min(Math.abs(tiltFor(entryId)), 1.5);
+    return (
+      <div
+        data-fresh={fresh ? 'true' : undefined}
+        data-testid="recap-entry"
+        data-look="print"
+        className={cn('group min-w-0 max-w-full')}
+      >
+        <div className={cn('flex min-w-0 gap-3 lg:gap-6', mediaStack ? 'flex-col lg:flex-row lg:items-center' : 'items-start lg:items-center', mediaBelow ? 'lg:flex-col lg:items-start' : mediaSide === 'right' && 'lg:flex-row-reverse')}>
+          <div
+            data-testid="recap-print"
+            style={lean(tilt)}
+            className={cn('relative min-w-0 flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0', mediaStack ? 'w-full max-w-[300px] lg:w-[300px]' : 'w-[54%] max-w-[230px] lg:w-[300px] lg:max-w-[300px]')}
+          >
+            {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} color={color} />}
+            {media}
+          </div>
+          <div className={cn('min-w-0 flex-1 overflow-hidden', !fullWidth && 'max-w-[34ch]')}>
+            {header}
+            <div className="min-w-0 max-w-full">{children}</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  void textLength;
   return (
     <div
       data-fresh={fresh ? 'true' : undefined}
       data-testid="recap-entry"
+      data-look="note"
       className={cn('group min-w-0 max-w-full', wide ? 'col-span-2' : cardIndex % 2 === 1 && 'mt-3')}
-      style={{ '--tilt': `${tilt}deg` } as CSSProperties}
     >
       <div
         className={cn(
-          'relative min-w-0 max-w-full rotate-[var(--tilt)] rounded-xl border bg-gradient-to-br from-card via-card to-secondary/40 px-2.5 pb-2.5 pt-2 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_8px_16px_-10px_hsl(var(--foreground)/0.22)] motion-reduce:rotate-0',
-          isPlanOutline ? '' : 'border-border/50',
+          'relative w-fit min-w-[9rem] max-w-full rounded-[4px] bg-card px-3 pb-3 pt-2 shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)]',
+          !fullWidth && !editing && 'max-w-[34ch]',
+          isPlanOutline && 'border shadow-none',
         )}
         style={outlineStyle}
       >
-        {/* A second, faint pencil line a hair off the first: the card edge reads as drawn twice. */}
-        {!isPlanOutline && (
-          <span
-            aria-hidden
-            data-testid="recap-card-outline"
-            className="pointer-events-none absolute -inset-[2px] rounded-[0.8rem] border border-foreground/15"
-            style={{ transform: `rotate(${shape === 1 ? -0.5 : 0.5}deg)` }}
-          />
-        )}
-        {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} />}
-        {/* Each card writes its own time; the page margin only orients. */}
-        <div className="mb-1.5 flex items-center gap-1.5">
-          {onStickerClick ? (
-            <button type="button" aria-label={stickerLabel} onClick={onStickerClick} className="-m-1 flex flex-shrink-0 rounded p-1">
-              <RecapSticker kind={sticker} color={color} seed={entryId} faded={isPlanOutline} className={cn(fresh && 'doodle-pop')} />
-            </button>
-          ) : (
-            <RecapSticker kind={sticker} color={color} seed={entryId} faded={isPlanOutline} className={cn(fresh && 'doodle-pop')} />
-          )}
-          {timeStr && <span className="tabular-nums text-footnote font-medium text-muted-foreground/80">{timeStr}</span>}
-          {headerExtra && <span className="ml-auto">{headerExtra}</span>}
-        </div>
+        {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} color={color} />}
+        {header}
         <div className="min-w-0 max-w-full overflow-hidden">{children}</div>
       </div>
     </div>
