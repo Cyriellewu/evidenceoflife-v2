@@ -51,7 +51,7 @@ describe('ProfileView photos', () => {
 });
 
 describe('ProfileView recent digest', () => {
-  it('shows one doodle node per active day with a headline, no per-entry rows and no Show more', () => {
+  it('shows one sticker per active day with a headline, no per-entry rows and no Show more', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 2, 6, 12));
     renderProfile();
@@ -59,7 +59,10 @@ describe('ProfileView recent digest', () => {
     const tl = screen.getByTestId('recent-timeline');
     const days = screen.getAllByTestId('recent-day');
     expect(days).toHaveLength(2);
-    days.forEach(d => expect(d.querySelectorAll('[data-testid="doodle-node"]')).toHaveLength(1));
+    days.forEach(d => {
+      expect(d.querySelectorAll('[data-testid="recap-sticker"]')).toHaveLength(1);
+      expect(d.querySelectorAll('[data-testid="doodle-node"]')).toHaveLength(0);
+    });
     expect(screen.queryAllByTestId('recent-item')).toHaveLength(0);
     expect(screen.queryByText(/Show \d+ more/)).toBeNull();
     expect(within(days[0]).getByText('Thu, Mar 5')).toBeTruthy();

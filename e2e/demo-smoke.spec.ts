@@ -95,8 +95,8 @@ test.describe('synthetic demo', () => {
     await expect(page.getByTestId('recap-ruler').first()).toBeVisible();
     // (The sidebar's pen-line edge is a wavy line too; only the recap page itself must have none.)
     await expect(page.locator('[data-testid="doodle-wavy-line"]:not(aside *)')).toHaveCount(0);
-    const dotCount = await page.getByTestId('recap-stream-dot').count();
-    expect(dotCount).toBeGreaterThan(0);
+    const stickerCount = await page.getByTestId('recap-sticker').count();
+    expect(stickerCount).toBeGreaterThan(0);
     const axisX = 65;
 
     await expect(page.getByTestId('recap-phase').first()).toHaveText('Morning');

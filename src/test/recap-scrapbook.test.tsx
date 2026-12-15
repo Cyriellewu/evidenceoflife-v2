@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('@/components/StorageImage', () => ({
   StorageImage: ({ src, alt, onClick }: { src: string; alt: string; onClick?: () => void }) => (
@@ -59,16 +59,40 @@ describe('StreamNode (journal card)', () => {
     expect(screen.getByTestId('recap-entry').style.getPropertyValue('--tilt')).toBe('0deg');
   });
 
-  it('writes its own time, the doodle node, the header doodle and washi tape', () => {
+  it('writes its own time, one sticker (no dot) and washi tape', () => {
     render(
-      <StreamNode color="hsl(var(--primary))" entryId="moment-b" timeStr="10:30" tape headerIcon={<span>☕</span>}>
+      <StreamNode color="hsl(var(--primary))" entryId="moment-b" timeStr="10:30" tape sticker="coffee">
         <p>Coffee</p>
       </StreamNode>,
     );
     expect(screen.getByText('10:30')).toBeInTheDocument();
-    expect(screen.getByTestId('recap-stream-dot')).toBeInTheDocument();
-    expect(screen.getByTestId('recap-header-icon')).toHaveTextContent('☕');
+    expect(screen.getAllByTestId('recap-sticker')).toHaveLength(1);
+    expect(screen.getByTestId('recap-sticker')).toHaveAttribute('data-sticker', 'coffee');
+    expect(screen.getByTestId('recap-sticker')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByTestId('doodle-node')).toBeNull();
+    expect(screen.queryByTestId('recap-stream-dot')).toBeNull();
     expect(screen.getByTestId('recap-washi')).toBeInTheDocument();
+  });
+
+  it('an entry with no known category still wears a sticker (the star), never a dot', () => {
+    render(<StreamNode color="red" entryId="x" timeStr="10:00"><p>Plain</p></StreamNode>);
+    expect(screen.getByTestId('recap-sticker')).toHaveAttribute('data-sticker', 'star');
+    expect(screen.queryByTestId('doodle-node')).toBeNull();
+  });
+
+  it('the sticker tilt comes from the entry id and does not change between renders', () => {
+    const { rerender } = render(<StreamNode color="red" entryId="same" sticker="move"><p>a</p></StreamNode>);
+    const first = screen.getByTestId('recap-sticker').style.transform;
+    expect(first).toMatch(/^rotate\(-?\d/);
+    rerender(<StreamNode color="red" entryId="same" sticker="move"><p>a</p></StreamNode>);
+    expect(screen.getByTestId('recap-sticker').style.transform).toBe(first);
+  });
+
+  it('a sticker with a click handler is a labelled button', () => {
+    const onClick = vi.fn();
+    render(<StreamNode color="red" entryId="m" sticker="study" onStickerClick={onClick} stickerLabel="Edit moment"><p>a</p></StreamNode>);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit moment' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it('wide cards span both columns; half cards in the right column drop a little', () => {
@@ -106,12 +130,17 @@ describe('small journal pieces', () => {
   });
 
   it('RecapMiniRun draws every entry as its own mini card (no fold, no "+N"), with a hand-drawn outline', () => {
-    const entries = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, title: `T${id}`, time: '10:00', duration: '5m', label: `10:00 T${id}` }));
+    const entries = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, sticker: 'meal' as const, color: 'red', title: `T${id}`, time: '10:00', duration: '5m', label: `10:00 T${id}` }));
     const onOpen = vi.fn();
     render(<RecapMiniRun entries={entries} onOpen={onOpen} />);
     const cards = screen.getAllByTestId('recap-mini-card');
     expect(cards).toHaveLength(5);
     expect(screen.getAllByTestId('recap-mini-outline')).toHaveLength(5);
+    // One sticker per mini card, and it is the entry's own.
+    for (const card of cards) {
+      expect(within(card).getAllByTestId('recap-sticker')).toHaveLength(1);
+      expect(within(card).getByTestId('recap-sticker')).toHaveAttribute('data-sticker', 'meal');
+    }
     expect(screen.queryByText(/\+\d/)).toBeNull();
     expect(cards[1]).toHaveTextContent('Tb');
     expect(cards[1]).toHaveTextContent('10:00');
@@ -122,7 +151,7 @@ describe('small journal pieces', () => {
   });
 
   it('a mini card title clamps to two lines', () => {
-    render(<RecapMiniRun entries={[{ id: 'a', title: 'A very long plain entry title that would run on', label: 'x' }]} onOpen={() => {}} />);
+    render(<RecapMiniRun entries={[{ id: 'a', sticker: 'star' as const, color: 'red', title: 'A very long plain entry title that would run on', label: 'x' }]} onOpen={() => {}} />);
     expect(screen.getByText(/A very long/).className).toContain('line-clamp-2');
   });
 });

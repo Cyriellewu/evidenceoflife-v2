@@ -19,9 +19,11 @@ test.describe('demo doodles', () => {
     await expect(stream).toBeVisible({ timeout: 20_000 });
     await expect(stream.getByTestId('doodle-wavy-line')).toHaveCount(0);
     await expect(stream.getByTestId('recap-ruler').first()).toBeVisible();
-    const dots = stream.getByTestId('recap-stream-dot');
-    expect(await dots.count()).toBeGreaterThan(0);
-    await expect(stream.getByTestId('doodle-node').first()).toBeVisible();
+    const stickers = stream.getByTestId('recap-sticker');
+    expect(await stickers.count()).toBeGreaterThan(0);
+    await expect(stickers.first()).toBeVisible();
+    // Every entry wears a sticker, never a plain dot.
+    await expect(stream.getByTestId('doodle-node')).toHaveCount(0);
     // Photo cards carry washi tape (at most two) and never overflow the page.
     expect(await stream.getByTestId('recap-washi').count()).toBeLessThanOrEqual(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

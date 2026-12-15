@@ -1,8 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { DoodleCircle, DoodleNode } from '@/components/DoodleCircle';
-import { DoodleEmoji } from '@/components/DoodleEmoji';
+import { DoodleCircle } from '@/components/DoodleCircle';
 import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
+import type { RecapStickerKind } from '@/lib/recapSticker';
+import { RecapSticker } from './RecapSticker';
 import { collageShown, collageVariant, miniHasTape, miniShapeFor, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
 
 /* The Recap "journal page" pieces: photo collage, washi tape, hour ruler,
@@ -109,7 +110,9 @@ export function RecapHourRuler({ hours }: { hours: string[] }) {
 
 export interface MiniEntry {
   id: string;
-  emoji?: string;
+  /** The sticker this entry wears, and the colour it is drawn in. */
+  sticker: RecapStickerKind;
+  color: string;
   title: string;
   /** Clock time, "09:30". */
   time?: string;
@@ -179,7 +182,7 @@ export function RecapMiniCard({ entry, index, onOpen }: { entry: MiniEntry; inde
       )}
       <span className="relative flex min-w-0 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-1.5 text-caption tabular-nums text-muted-foreground/80">
-          {entry.emoji && <span className="flex-shrink-0 text-subhead leading-none"><DoodleEmoji emoji={entry.emoji} /></span>}
+          <RecapSticker kind={entry.sticker} color={entry.color} seed={entry.id} faded={entry.faded} size={24} className="-my-0.5" />
           {entry.time && (
             <span className="relative">
               {entry.time}
@@ -229,12 +232,18 @@ export function RecapStamp({ count, active, unit }: { count: number; active?: st
  * tape corner derived from the entry id (never random per render). Shared by
  * Today's Recap and the Calendar month day page.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nodeIndex, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, headerIcon, children }: {
-  fresh?: boolean; nodeVariant?: number; nodeIndex?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
+export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, children }: {
+  fresh?: boolean; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
-  /** The category doodle, drawn by the time so the title keeps the card's full width. */
-  headerIcon?: ReactNode;
+  /** The entry's sticker (one per entry, in place of a dot), drawn by the time so the title keeps the card's full width. */
+  sticker?: RecapStickerKind;
+  /** Makes the sticker a button (moments open their edit card with it). */
+  onStickerClick?: () => void;
+  /** Accessible name of that button. */
+  stickerLabel?: string;
+  /** Kept for callers that still pass them; the sticker replaced the dot. */
+  nodeVariant?: number; nodeIndex?: number;
 }) {
   // A card level with the page while it is being edited, and when it carries a lot of text.
   const tilt = editing ? 0 : tiltFor(entryId, textLength);
@@ -268,11 +277,14 @@ export function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nod
         {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} />}
         {/* Each card writes its own time; the page margin only orients. */}
         <div className="mb-1.5 flex items-center gap-1.5">
-          <span data-testid="recap-stream-dot" className={cn('flex flex-shrink-0', fresh && 'doodle-pop')}>
-            <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} animate staggerIndex={nodeIndex} />
-          </span>
+          {onStickerClick ? (
+            <button type="button" aria-label={stickerLabel} onClick={onStickerClick} className="-m-1 flex flex-shrink-0 rounded p-1">
+              <RecapSticker kind={sticker} color={color} seed={entryId} faded={isPlanOutline} className={cn(fresh && 'doodle-pop')} />
+            </button>
+          ) : (
+            <RecapSticker kind={sticker} color={color} seed={entryId} faded={isPlanOutline} className={cn(fresh && 'doodle-pop')} />
+          )}
           {timeStr && <span className="tabular-nums text-footnote font-medium text-muted-foreground/80">{timeStr}</span>}
-          {headerIcon && <span data-testid="recap-header-icon" className="flex flex-shrink-0 text-footnote leading-none">{headerIcon}</span>}
           {headerExtra && <span className="ml-auto">{headerExtra}</span>}
         </div>
         <div className="min-w-0 max-w-full overflow-hidden">{children}</div>

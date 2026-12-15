@@ -365,15 +365,16 @@ describe('TodayView recap timeline doodles', () => {
     moment({ id: 'c', timer_seconds: 1500, text: 'Tea', createdAt: new Date(`${DATE}T13:00:00`).toISOString() }),
   ];
 
-  it('lays entries out as paper cards with a doodle node and their own time, with an hour ruler and no spine', () => {
+  it('lays entries out as paper cards with a sticker and their own time, with an hour ruler and no spine', () => {
     renderToday({}, entries);
     const stream = screen.getByTestId('recap-stream');
     expect(within(stream).queryAllByTestId('doodle-wavy-line')).toHaveLength(0);
     expect(within(stream).getAllByTestId('recap-ruler').length).toBeGreaterThan(0);
     expect(within(stream).getAllByTestId('recap-entry')).toHaveLength(3);
-    const dots = within(stream).getAllByTestId('recap-stream-dot');
-    expect(dots).toHaveLength(3);
-    for (const dot of dots) expect(within(dot).getAllByTestId('doodle-node')).toHaveLength(1);
+    const stickers = within(stream).getAllByTestId('recap-sticker');
+    expect(stickers).toHaveLength(3);
+    expect(stickers.map(el => el.getAttribute('data-sticker'))).toEqual(['meal', 'move', 'coffee']);
+    expect(within(stream).queryAllByTestId('doodle-node')).toHaveLength(0);
     for (const time of ['09:30', '12:00', '13:00']) expect(within(stream).getByText(time)).toBeInTheDocument();
   });
 

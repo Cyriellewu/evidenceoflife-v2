@@ -5,6 +5,7 @@ import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from '@/components/views/today/RecapScrapbook';
 import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from '@/components/views/today/recapLayout';
 import { cn } from '@/lib/utils';
+import { pickRecapSticker } from '@/lib/recapSticker';
 
 /** One entry of the day: a moment, a scheduled task or an imported event, in the shape the page needs. */
 export interface DayPageItem {
@@ -113,7 +114,8 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
                     const it = items[i];
                     return {
                       id: it.id,
-                      emoji: it.emoji || (it.type === 'imported' ? '📅' : undefined),
+                      sticker: pickRecapSticker({ title: it.label, emoji: it.emoji || (it.type === 'imported' ? '📅' : undefined) }),
+                      color: it.color,
                       title: it.label,
                       time: it.timeLabel,
                       duration: it.durationMin && it.durationMin > 0 ? formatMinutes(it.durationMin) : undefined,
@@ -151,8 +153,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
                     cardIndex={cardIndex}
                     timeStr={item.timeLabel}
                     color={item.color}
-                    nodeVariant={cardIndex}
-                    nodeIndex={cardIndex}
+                    sticker={pickRecapSticker({ title: item.label, emoji: item.emoji || (item.type === 'imported' ? '📅' : undefined) })}
                   >
                     <div className={cn('flex min-w-0 gap-2.5', photos.length > 1 ? 'flex-col' : 'items-start')}>
                       {caption}
