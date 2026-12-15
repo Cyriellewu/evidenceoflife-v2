@@ -58,13 +58,14 @@ describe('planRecapBlocks', () => {
     expect(blocks).toEqual([
       { kind: 'card', index: 0, wide: true },
       { kind: 'compact', indices: [1, 2, 3] },
-      { kind: 'card', index: 4, wide: false },
+      // Alone in its row, so it takes the full width.
+      { kind: 'card', index: 4, wide: true },
     ]);
   });
 
   it('photo cards span the page; text cards share two columns', () => {
-    const blocks = planRecapBlocks([entry('a', { photoCount: 2 }), entry('b', { hasNote: true }), entry('c', { photoCount: 5 })]);
-    expect(blocks.map(b => b.kind === 'card' && b.wide)).toEqual([true, false, true]);
+    const blocks = planRecapBlocks([entry('a', { photoCount: 2 }), entry('b', { hasNote: true }), entry('b2', { hasNote: true }), entry('c', { photoCount: 5 })]);
+    expect(blocks.map(b => b.kind === 'card' && b.wide)).toEqual([true, false, false, true]);
   });
 
   it('the longest few timed entries are cards even without a photo or note', () => {
@@ -93,7 +94,7 @@ describe('planRecapBlocks', () => {
     const blocks = planRecapBlocks(many);
     expect(blocks.some(b => b.kind === 'card' && b.index === many.length - 1)).toBe(true);
     const opened = planRecapBlocks([entry('quick'), entry('other')], new Set(['quick']));
-    expect(opened[0]).toEqual({ kind: 'card', index: 0, wide: false });
+    expect(opened[0]).toEqual({ kind: 'card', index: 0, wide: true });
     expect(opened[1]).toEqual({ kind: 'compact', indices: [1] });
   });
 
@@ -149,7 +150,26 @@ describe('text-heavy cards', () => {
     const blocks = planRecapBlocks([entry('long', { hasNote: true, textLength: TEXT_HEAVY_CHARS + 1 }), entry('short', { hasNote: true, textLength: 10 })]);
     expect(blocks).toEqual([
       { kind: 'card', index: 0, wide: true },
-      { kind: 'card', index: 1, wide: false },
+      { kind: 'card', index: 1, wide: true },
     ]);
+  });
+});
+
+describe('half cards pair up', () => {
+  it('a half card with no partner in its row spans the page (owner: "payment reconcile" wrapped next to empty space)', () => {
+    const lone = planRecapBlocks([entry('payment', { durationMin: 104 })]);
+    expect(lone).toEqual([{ kind: 'card', index: 0, wide: true }]);
+  });
+
+  it('two half cards share a row; a third one alone takes the next row', () => {
+    const blocks = planRecapBlocks([
+      entry('a', { hasNote: true }),
+      entry('b', { hasNote: true }),
+      entry('c', { hasNote: true }),
+      entry('p', { photoCount: 1 }),
+      entry('d', { hasNote: true }),
+      entry('e', { hasNote: true }),
+    ]);
+    expect(blocks.map(b => b.kind === 'card' && b.wide)).toEqual([false, false, true, true, false, false]);
   });
 });

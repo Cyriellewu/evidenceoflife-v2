@@ -105,6 +105,19 @@ export function planRecapBlocks(
     if (last && last.kind === 'compact') last.indices.push(index);
     else blocks.push({ kind: 'compact', indices: [index] });
   });
+  // Half cards pair up two to a row. One left without a partner (before a wide
+  // card, a compact line or the end) takes the whole row instead of squeezing
+  // its title into half the page next to empty space.
+  let run: Extract<RecapBlock, { kind: 'card' }>[] = [];
+  const closeRun = () => {
+    if (run.length % 2 === 1) run[run.length - 1].wide = true;
+    run = [];
+  };
+  for (const block of blocks) {
+    if (block.kind === 'card' && !block.wide) run.push(block);
+    else closeRun();
+  }
+  closeRun();
   return blocks;
 }
 

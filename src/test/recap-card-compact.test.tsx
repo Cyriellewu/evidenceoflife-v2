@@ -59,6 +59,15 @@ const neighbour = moment({
   createdAt: new Date(`${DATE}T11:45:00`).toISOString(),
 });
 
+// A second timed card right after, so the two share a row as half cards.
+const partner = moment({
+  id: 'm-partner', text: 'Coffee', emoji: '☕',
+  createdAt: new Date(`${DATE}T11:50:00`).toISOString(),
+  timer_started_at: new Date(`${DATE}T11:50:00`).toISOString(),
+  timer_ended_at: new Date(`${DATE}T12:50:00`).toISOString(),
+  timer_seconds: 60 * 60,
+} as Partial<Moment> & { id: string });
+
 function renderToday(moments: Moment[]) {
   return render(
     <LanguageProvider>
@@ -92,7 +101,7 @@ describe('recap card stays compact', () => {
   });
 
   it('puts duration, tag chips and Add note on one meta row, with no step-session chip', () => {
-    renderToday([neighbour, stepSession]);
+    renderToday([neighbour, stepSession, partner]);
     const title = screen.getAllByText('payment reconcile')[0];
     const card = title.closest('[data-testid="recap-entry"]') as HTMLElement;
     expect(card).toBeTruthy();
@@ -105,7 +114,7 @@ describe('recap card stays compact', () => {
   });
 
   it('a half-width card shows Add note as just "+" (label stays for screen readers)', () => {
-    renderToday([neighbour, stepSession]);
+    renderToday([neighbour, stepSession, partner]);
     const card = screen.getAllByText('payment reconcile')[0].closest('[data-testid="recap-entry"]') as HTMLElement;
     expect(card.className).not.toMatch(/col-span-2/);
     const toggle = within(card).getByTestId('recap-notes-toggle');
@@ -131,7 +140,7 @@ describe('recap task card stays compact', () => {
           todayMode="recap"
           historyMoments={[neighbour]}
           allMoments={[neighbour]}
-          completedTodos={[todo] as never}
+          completedTodos={[todo, { ...todo, id: 't-two', title: 'Call home', timer_started_at: new Date(`${DATE}T07:40:00`).toISOString(), timer_ended_at: new Date(`${DATE}T08:06:00`).toISOString(), timer_seconds: 26 * 60 }] as never}
           allTodos={[todo] as never}
           onAddMoment={vi.fn(async () => undefined)}
           onEditMoment={vi.fn()}
@@ -146,5 +155,35 @@ describe('recap task card stays compact', () => {
     const toggle = within(row).getByTestId('recap-notes-toggle');
     expect(toggle).toHaveAccessibleName(/Add note/);
     expect(within(toggle).getByText(/Add note/)).toHaveClass('sr-only');
+  });
+});
+
+describe('recap card doodle sits by the time', () => {
+  it('the category doodle is in the card header, not in the title row', () => {
+    renderToday([neighbour, stepSession, partner]);
+    const title = screen.getAllByText('Coffee')[0];
+    const card = title.closest('[data-testid="recap-entry"]') as HTMLElement;
+    const icon = within(card).getByTestId('recap-header-icon');
+    expect(icon.contains(title)).toBe(false);
+    // The title's own row holds no doodle glyph any more.
+    expect(title.parentElement!.querySelector('[data-testid="recap-header-icon"]')).toBeNull();
+    expect(title.parentElement!.children[0]).toBe(title);
+  });
+
+  it('tapping the doodle by the time still opens the full edit card', async () => {
+    renderToday([neighbour, stepSession, partner]);
+    const card = screen.getAllByText('Coffee')[0].closest('[data-testid="recap-entry"]') as HTMLElement;
+    within(card).getByTestId('recap-header-icon').querySelector('button')!.click();
+    expect(await screen.findByTestId('moment-edit-text')).toBeInTheDocument();
+  });
+});
+
+describe('small hours are night, not morning', () => {
+  it('a 00:40 entry opens under the Night phase', () => {
+    const late = moment({ id: 'm-late', text: 'Still up writing', createdAt: new Date(`${DATE}T00:40:00`).toISOString() });
+    renderToday([late, { ...neighbour, createdAt: new Date(`${DATE}T09:00:00`).toISOString() }]);
+    const phases = screen.getAllByTestId('recap-phase').map(el => el.textContent);
+    expect(phases[0]).toBe('Night');
+    expect(phases).toContain('Morning');
   });
 });

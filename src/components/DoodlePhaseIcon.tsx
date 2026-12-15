@@ -48,6 +48,8 @@ const PHASES: Record<DoodlePhase, PhaseDoodle> = {
 
 /** Phase for an hour of the day, matching the Recap headings. */
 export function phaseForHour(hour: number): Exclude<DoodlePhase, 'anytime'> {
+  // Small hours (00:00–04:59) are still the night before, not the morning.
+  if (hour < 5) return 'night';
   if (hour < 12) return 'morning';
   if (hour < 14) return 'midday';
   if (hour < 17) return 'afternoon';

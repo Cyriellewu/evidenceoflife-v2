@@ -196,10 +196,12 @@ export function RecapStamp({ count, active, unit }: { count: number; active?: st
  * tape corner derived from the entry id (never random per render). Shared by
  * Today's Recap and the Calendar month day page.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nodeIndex, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, children }: {
+export function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nodeIndex, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, headerIcon, children }: {
   fresh?: boolean; nodeVariant?: number; nodeIndex?: number; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
+  /** The category doodle, drawn by the time so the title keeps the card's full width. */
+  headerIcon?: ReactNode;
 }) {
   // A card level with the page while it is being edited, and when it carries a lot of text.
   const tilt = editing ? 0 : tiltFor(entryId, textLength);
@@ -227,6 +229,7 @@ export function StreamNode({ timeStr, color, isPlanOutline, nodeVariant = 0, nod
             <DoodleNode color={color} hollow={isPlanOutline} variant={nodeVariant} animate staggerIndex={nodeIndex} />
           </span>
           {timeStr && <span className="tabular-nums text-footnote font-medium text-muted-foreground/80">{timeStr}</span>}
+          {headerIcon && <span data-testid="recap-header-icon" className="flex flex-shrink-0 text-footnote leading-none">{headerIcon}</span>}
           {headerExtra && <span className="ml-auto">{headerExtra}</span>}
         </div>
         <div className="min-w-0 max-w-full overflow-hidden">{children}</div>

@@ -93,8 +93,9 @@ test.describe('demo mobile flows (390x844)', () => {
 
     // "cathedral steps" is a demo moment that has a photo. Tapping its title now edits
     // the title in place, so open the full edit card from the card itself (its emoji).
-    const card = page.locator('[class~="group/card"]').filter({ hasText: 'cathedral steps' }).first();
-    await card.getByText('📸', { exact: true }).click();
+    const card = page.getByTestId('recap-entry').filter({ hasText: 'cathedral steps' }).first();
+    // The doodle sits by the time in the card header and opens the edit card.
+    await card.getByTestId('recap-header-icon').getByText('📸', { exact: true }).click();
 
     const textarea = page.getByTestId('moment-edit-text');
     await expect(textarea).toBeVisible();

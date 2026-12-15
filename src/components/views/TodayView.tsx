@@ -1938,7 +1938,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 isLast={isLastItem}
                                 nodeVariant={gi + ii}
                                 nodeIndex={ii}
-                                // Status marks sit by the time, so the title gets the card's full width.
+                                // Status marks and the category doodle sit by the time, so the title gets the card's full width.
+                                headerIcon={item.tagIcon ? <DoodleEmoji emoji={item.tagIcon} /> : undefined}
                                 headerExtra={isPlanOutline ? (
                                   <span data-testid="recap-todo-status" className="inline-flex items-center text-caption2 font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full">
                                     {t('recap.missed')}
@@ -1955,7 +1956,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               >
                                 <div className="group/card relative">
                                   <div className={cn("flex min-w-0 items-start gap-2", isPlanOutline && "opacity-50")}>
-                                    {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={item.tagIcon} /></span>}
                                     {editingTodoId === todo.id && !isPlanOutline ? (
                                       <input
                                         autoFocus
@@ -2156,6 +2156,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 </button>
                               ) : undefined}
                               fresh={freshMomentIds.has(moment.id)}
+                              // The doodle by the time still opens the full edit card, as it did beside the title.
+                              headerIcon={item.tagIcon || moment.emoji ? (
+                                <button type="button" aria-label={t('recap.editMoment')} className="-m-1 rounded p-1" onClick={() => startEdit(moment)}>
+                                  <DoodleEmoji emoji={(item.tagIcon || moment.emoji)!} />
+                                </button>
+                              ) : undefined}
                               timeStr={timeStr}
                               color={item.dotColor}
                               isLast={isLastItem}
@@ -2313,8 +2319,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   <div className="min-w-0">
                                     {/* Title — full content width; ~16px is normal mobile “medium-large” */}
                                     <div className="relative flex items-start gap-2 min-w-0 pr-0 sm:pr-16">
-                                      {!item.tagIcon && moment.emoji && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={moment.emoji} /></span>}
-                                      {item.tagIcon && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={item.tagIcon} /></span>}
                                       {inlineEdit?.id === moment.id && inlineEdit.field === 'title' ? (
                                         <InlineMomentEdit
                                           variant="title"

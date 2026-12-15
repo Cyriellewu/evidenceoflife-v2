@@ -58,6 +58,9 @@ describe('DoodlePhaseIcon', () => {
   it('maps hours to the Recap phases', () => {
     expect([6, 12, 14, 17, 20, 23].map(phaseForHour)).toEqual(['morning', 'midday', 'afternoon', 'evening', 'night', 'night']);
     expect(phaseForHour(11)).toBe('morning');
+    // 凌晨 entries belong to the night, not the morning.
+    expect([0, 1, 3, 4].map(phaseForHour)).toEqual(['night', 'night', 'night', 'night']);
+    expect(phaseForHour(5)).toBe('morning');
     expect(phaseForHour(13)).toBe('midday');
     expect(phaseForHour(16)).toBe('afternoon');
     expect(phaseForHour(19)).toBe('evening');
