@@ -7,6 +7,7 @@ import { DoodleCheck } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { Moment } from '@/types';
 import { StorageImage } from '@/components/StorageImage';
+import { ReplayDoodle } from './RecapSticker';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { supabase } from '@/integrations/supabase/client';
 import {
@@ -15,7 +16,9 @@ import {
   getImportedEventEffectiveEnd,
   parseSubtitleDetail,
   buildLocalLifeReplay,
+  buildReplayEvents,
   pickReplayLang,
+  replayStoryMatchesLang,
   sortReplayEvents,
 } from './todayHelpers';
 
@@ -217,24 +220,9 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     }
   }, [dateKey]);
 
-  const events = useMemo(() => {
-    return sortReplayEvents(items.filter(i => !i.isPlanOutline).map(item => {
-      const title = item.type === 'todo'
-        ? item.data.title
-        : item.type === 'imported'
-          ? item.data.title
-        : (parseSubtitleDetail(item.data.text ?? '').subtitle || item.data.emoji || (lang === 'zh' ? '记录' : 'Moment'));
-      const timeStr = format(item.time, 'HH:mm');
-      let duration: string | undefined;
-      if (item.endTime) {
-        const durMin = Math.round((item.endTime.getTime() - item.time.getTime()) / 60000);
-        if (durMin > 0) duration = `${durMin}m`;
-      }
-      return { time: timeStr, title, duration };
-    }));
-  }, [items, lang]);
-
-  const replayLang = storyLang ?? pickReplayLang(events.map(e => e.title), lang);
+  // The story's language: the UI language, unless the person flipped the toggle. Moment titles stay as written.
+  const replayLang = storyLang ?? pickReplayLang([], lang);
+  const events = useMemo(() => buildReplayEvents(items, replayLang), [items, replayLang]);
   const localStory = useMemo(
     () => (localOnly ? buildLocalLifeReplay(events, lang, replayLang) : null),
     [localOnly, events, lang, replayLang],
@@ -242,18 +230,20 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
 
   const generate = useCallback(async (target: 'zh' | 'en' = replayLang) => {
     if (localOnly || events.length < 3 || loading) return;
+    const targetEvents = target === replayLang ? events : buildReplayEvents(items, target);
     setLoading(true);
     setError(false);
     try {
       const { data, error: fnError } = await supabase.functions.invoke('life-replay', {
         // Story language follows the UI language, unless the person switched
         // it with the translate toggle. Moment titles stay as written.
-        body: { events, lang: target },
+        body: { events: targetEvents, lang: target },
       });
       if (fnError) throw fnError;
-      setStory(data?.story || buildLocalLifeReplay(events, lang, target));
+      // A story in the other language (the model sometimes drifts) gives way to the one-language template.
+      setStory(data?.story && replayStoryMatchesLang(data.story, target) ? data.story : buildLocalLifeReplay(targetEvents, lang, target));
     } catch {
-      const fallbackStory = buildLocalLifeReplay(events, lang, target);
+      const fallbackStory = buildLocalLifeReplay(targetEvents, lang, target);
       if (fallbackStory) {
         setStory(fallbackStory);
         setError(false);
@@ -263,7 +253,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     } finally {
       setLoading(false);
     }
-  }, [events, lang, loading, localOnly, replayLang]);
+  }, [events, items, lang, loading, localOnly, replayLang]);
 
   // Auto-generate when there are enough events
   useEffect(() => {
@@ -281,7 +271,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     <div className={cn(className, 'rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.04] to-primary/[0.08] px-3.5 py-3')}>
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <span className="text-footnote"><DoodleEmoji emoji="✨" /></span>
+          <ReplayDoodle size={18} />
           <p className="text-caption font-medium tracking-wide text-primary/70">{t('recap.lifeReplay')}</p>
         </div>
         <div className="flex items-center gap-1">

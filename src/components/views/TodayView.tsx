@@ -8,7 +8,7 @@ import { autoClassifyTag } from '@/lib/autoTag';
 import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { classifyMood } from '@/lib/moodClassifier';
-import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Sparkles, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
+import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
 import { InputPlusMenu, detectAutoTags } from '@/components/InputPlusMenu';
 import { useReminders } from '@/hooks/useReminders';
 import { Button } from '@/components/ui/button';
@@ -53,7 +53,7 @@ import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
 import { KEEPSAKE_TAG, getMomentDisplayTags, withoutKeepsakeTag } from '@/lib/momentTags';
 import { useKeepsakeCapture, type KeptPhoto } from '@/hooks/useKeepsakeCapture';
 import { dataUrlToBlob } from '@/lib/keepsakeCapture';
-import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
+import { keepsakePostmarkFor, placeCaptionFor } from '@/components/views/today/keepsakePostmark';
 import { KeepsakeCutButton, KeepsakeStatus } from '@/components/views/today/KeepsakeControls';
 import { cutOutAvailable } from '@/lib/sticker/segment';
 import { useCustomOptions } from '@/hooks/useCustomOptions';
@@ -1906,7 +1906,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             </span>
                             <DoodleDivider className="flex-1 text-border/50" seed={5} />
                             {gi === 0 && realItemCount > 0 && (
-                              <RecapStamp count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
+                              <RecapStamp date={formatDate(selectedDate, lang === 'zh' ? 'M月d日' : 'MMM d')} count={realItemCount} unit={t('recap.moments')} active={totalActiveMin > 0 ? formatMinutes(totalActiveMin).replace(' ', '') : undefined} />
                             )}
                           </div>
                         )}
@@ -2515,6 +2515,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       onOpen={(i) => setLightboxPhotos({ photos: moment.photos, index: i, kind: keepsakeInfo ? 'sticker' : 'photo' })}
                                       kind={keepsakeInfo ? 'sticker' : 'photo'}
                                       postmark={keepsakeInfo ?? undefined}
+                                      caption={keepsakeInfo ? undefined : placeCaptionFor(moment.location, lang)}
                                     />
                                   )}
                                 </div>

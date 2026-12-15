@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ArrowUp, Check, Loader2, Mic, Sparkles, X } from 'lucide-react';
+import { ArrowUp, Check, Loader2, ListChecks, Mic, X } from 'lucide-react';
 import { useDictation } from '@/hooks/useDictation';
 import { joinSpoken } from '@/lib/dictationLang';
 import { cn, isEnterSubmit } from '@/lib/utils';
@@ -303,7 +303,7 @@ export function Composer({
                   data-testid="dictation-sort"
                   className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-footnote font-medium text-foreground/80 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
                 >
-                  <Sparkles size={14} />
+                  <ListChecks size={14} />
                   {dict.lang === 'zh-CN' ? '帮我分类' : 'Sort it'}
                 </button>
               )}

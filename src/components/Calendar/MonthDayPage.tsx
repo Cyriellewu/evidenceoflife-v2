@@ -32,6 +32,8 @@ export interface DayPageItem {
   durationMin?: number;
   /** A kept (special) moment always earns a card. */
   pinned?: boolean;
+  /** The place a photo moment was taken at, written under its print; left out when unnamed. */
+  place?: string;
   /** A cut-out keepsake: its photo is drawn as a sticker with this postmark. */
   keepsake?: KeepsakePostmarkInfo;
 }
@@ -178,6 +180,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
                           onOpen={(i) => setLightbox({ photos, index: i, kind: item.keepsake ? 'sticker' : 'photo' })}
                           kind={item.keepsake ? 'sticker' : 'photo'}
                           postmark={item.keepsake}
+                          caption={item.keepsake ? undefined : item.place}
                         />
                       )}
                     </div>

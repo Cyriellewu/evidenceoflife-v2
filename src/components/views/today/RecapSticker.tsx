@@ -24,6 +24,14 @@ const NAVY = 'hsl(214 36% 31%)';
 const PINK = 'hsl(8 58% 82%)';
 const INK = 'hsl(24 36% 22%)';
 
+/** Ink for the journal's handwriting on white paper (polaroid captions) and the date stamp: from the same palette. */
+export const PAPER_INK = INK;
+export const STAMP_INK = TOMATO;
+
+/** Edge length of a sticker on a paper card, and on a small mini card (px). Big enough to read as a sticker. */
+export const STICKER_SIZE_CARD = 38;
+export const STICKER_SIZE_MINI = 32;
+
 interface Scene {
   /** Silhouette paths: they get the white die-cut rim. */
   sil: string[];
@@ -282,7 +290,7 @@ export interface RecapStickerProps {
   className?: string;
 }
 
-export function RecapSticker({ kind, color, seed, faded = false, size = 26, className }: RecapStickerProps) {
+export function RecapSticker({ kind, color, seed, faded = false, size = STICKER_SIZE_CARD, className }: RecapStickerProps) {
   const { sil, art } = scene(kind, color);
   return (
     <span
@@ -300,5 +308,23 @@ export function RecapSticker({ kind, color, seed, faded = false, size = 26, clas
         {art}
       </svg>
     </span>
+  );
+}
+
+/**
+ * The little pencil beside "Life replay": the day written down. A hand-drawn
+ * object in the same thin ink and flat paint as the stickers (no sparkle).
+ * Decorative (aria-hidden).
+ */
+export function ReplayDoodle({ size = 18, className }: { size?: number; className?: string }) {
+  const body = 'M4.6 17.8L16.2 6.2L18.6 8.6L7 20.2L3.8 20.6Z';
+  return (
+    <svg aria-hidden data-testid="replay-doodle" viewBox="0 0 24 24" width={size} height={size} className={cn('flex-shrink-0 overflow-visible', className)}>
+      <g fill={PAPER} stroke={PAPER} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d={body} /></g>
+      <path d={body} fill={MUSTARD} stroke={INK} strokeWidth={0.8} strokeLinejoin="round" />
+      <path d="M16.2 6.2L18.6 8.6L19.8 7.4C20.4 6.8 20.4 6 19.8 5.4L19.4 5C18.8 4.4 18 4.4 17.4 5Z" fill={TOMATO} stroke={INK} strokeWidth={0.8} strokeLinejoin="round" />
+      <path d="M4.6 17.8L7 20.2L3.8 20.6Z" fill={CREAM} stroke={INK} strokeWidth={0.7} strokeLinejoin="round" />
+      <path d="M9 14.2L13.6 9.6" {...stroke} stroke={INK} strokeWidth={0.6} opacity={0.5} />
+    </svg>
   );
 }

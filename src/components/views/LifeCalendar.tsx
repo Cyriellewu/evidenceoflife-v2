@@ -3,7 +3,7 @@ import {
   format, startOfYear, endOfYear, eachDayOfInterval, getDay, getMonth, startOfWeek,
   subYears, addYears, isToday, isBefore, parseISO, differenceInDays,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, CalendarDays, Sparkles, Clock, Tag, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, Activity, Clock, Tag, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Moment, DayRecord } from '@/types';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
@@ -210,7 +210,7 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
           <p className="text-caption text-muted-foreground">{lang === 'zh' ? '总记录' : 'Total Moments'}</p>
         </div>
         <div className="p-3 rounded-xl bg-card border border-border text-center">
-          <Sparkles size={16} className="mx-auto mb-1 text-primary" />
+          <Activity size={16} className="mx-auto mb-1 text-primary" />
           <p className="text-xl font-bold">{stats.totalDays > 0 ? Math.round(stats.totalMoments / stats.totalDays) : 0}</p>
           <p className="text-caption text-muted-foreground">{lang === 'zh' ? '日均记录' : 'Per Day'}</p>
         </div>
