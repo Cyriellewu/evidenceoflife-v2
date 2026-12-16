@@ -21,6 +21,7 @@ import { TodaySwitcherDock } from '@/components/TodaySwitcherDock';
 import { useTextEntryFocus } from '@/hooks/useTextEntryFocus';
 import { useScrollDirectionState } from '@/hooks/useScrollDirectionState';
 import { useTodayPaneSwipe } from '@/hooks/useTodayPaneSwipe';
+import { useFollowToday } from '@/hooks/useFollowToday';
 import { markPaneDirection } from '@/lib/todayPaneSwipe';
 import { useAuth } from '@/hooks/useAuth';
 import { useTabNavigation } from '@/hooks/useTabNavigation';
@@ -326,39 +327,12 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setSelectedDate(demoFixedDate);
   }, [landingDemoMode, demoFixedDate]);
 
-  useEffect(() => {
-    if (landingDemoMode) return;
-
-    const syncSelectedDateToToday = () => {
-      const now = new Date();
-      setSelectedDate(prev => (isSameDay(prev, now) ? prev : now));
-      setAutoFollowToday(true);
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') syncSelectedDateToToday();
-    };
-
-    const handleWindowFocus = () => {
-      syncSelectedDateToToday();
-    };
-
-    if (autoFollowToday) {
-      syncSelectedDateToToday();
-    }
-
-    const intervalId = autoFollowToday
-      ? window.setInterval(syncSelectedDateToToday, 60_000)
-      : null;
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleWindowFocus);
-
-    return () => {
-      if (intervalId != null) window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleWindowFocus);
-    };
-  }, [autoFollowToday, landingDemoMode]);
+  const syncSelectedDateToToday = useCallback(() => {
+    const now = new Date();
+    setSelectedDate(prev => (isSameDay(prev, now) ? prev : now));
+    setAutoFollowToday(true);
+  }, []);
+  useFollowToday({ enabled: !landingDemoMode, following: autoFollowToday, onSync: syncSelectedDateToToday });
 
   const handleSelectedDateChange = useCallback((date: Date) => {
     setSelectedDate(date);
