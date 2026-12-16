@@ -13,6 +13,7 @@ vi.mock('@/components/StorageImage', () => ({ StorageImage: () => null }));
 import { ProfileView } from '@/components/views/ProfileView';
 import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
 import { tabForSheet } from '@/components/navConfig';
+import type { Moment } from '@/types';
 import { LanguageProvider } from '@/hooks/useLanguage';
 
 const wrap = (ui: React.ReactNode) => render(<LanguageProvider>{ui}</LanguageProvider>);
@@ -30,6 +31,33 @@ describe('Everyday keepsakes live in Profile, travel stamps in Map', () => {
     wrap(<ProfileView stats={stats} moments={[]} dayRecords={new Map()} getMomentsForDate={() => []} onOpenCollection={onOpenCollection} />);
     expect(screen.getByRole('heading', { name: 'Collection' })).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('profile-collection'));
+    expect(onOpenCollection).toHaveBeenCalledTimes(1);
+  });
+
+  const keepsake = (id: string, date: string, place: string) => ({
+    id, date, text: 'k', emoji: '☕', photos: [], tags: ['keepsake'], createdAt: `${date}T10:00:00.000Z`,
+    location: { name: place, lat: 1, lng: 1, category: 'other' as const },
+  }) as Moment;
+
+  it('shows the hint, no stamps, when there are no keepsakes', () => {
+    wrap(<ProfileView stats={stats} moments={[]} dayRecords={new Map()} getMomentsForDate={() => []} onOpenCollection={vi.fn()} />);
+    expect(screen.getByText('The keepsakes you cut out, with their postmarks.')).toBeInTheDocument();
+    expect(screen.queryByTestId('profile-collection-item')).toBeNull();
+  });
+
+  it('shows up to 5 real keepsake postmarks, newest first, and tapping one opens the collection', () => {
+    const onOpenCollection = vi.fn();
+    const moments = [
+      keepsake('a', '2025-01-01', 'Joe Coffee'), keepsake('b', '2025-01-02', 'Low Library'), keepsake('c', '2025-01-03', 'Central Park'),
+      keepsake('d', '2025-01-04', 'Pier 17'), keepsake('e', '2025-01-05', 'Chelsea Market'), keepsake('f', '2025-01-06', 'Union Square'),
+      { ...keepsake('g', '2025-01-07', 'Plain'), tags: ['life'] } as Moment,
+    ];
+    wrap(<ProfileView stats={stats} moments={moments} dayRecords={new Map()} getMomentsForDate={() => []} onOpenCollection={onOpenCollection} />);
+    const items = screen.getAllByTestId('profile-collection-item');
+    expect(items).toHaveLength(5);
+    expect(items[0]).toHaveAccessibleName(/Union Square/);
+    expect(screen.queryByText('The keepsakes you cut out, with their postmarks.')).toBeNull();
+    fireEvent.click(items[1]);
     expect(onOpenCollection).toHaveBeenCalledTimes(1);
   });
 

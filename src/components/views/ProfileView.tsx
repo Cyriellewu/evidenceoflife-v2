@@ -27,6 +27,8 @@ import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { StorageImage } from "@/components/StorageImage";
 import { SettingsPanel } from '@/components/profile/SettingsPanel';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { PostmarkStamp, buildKeepsakeEntries, postmarkTiltFor } from '@/components/views/PostmarkAlbumView';
+import { useDateLocale } from '@/hooks/useDateLocale';
 import { buildRecentDigest, localDay } from '@/lib/recentDigest';
 
 interface ProfileViewProps {
@@ -93,6 +95,8 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
   const { dues } = useDues();
   const { lang, t } = useLanguage();
   const zh = lang === 'zh';
+  const { formatDate } = useDateLocale();
+  const keepsakes = useMemo(() => buildKeepsakeEntries(moments, lang, formatDate).slice(0, 5), [moments, lang, formatDate]);
   const dailyArtwork = useMemo(() => getDailyArtwork(new Date()), []);
 
   const [page, setPage] = useState<'profile' | 'settings' | 'calendar'>('profile');
@@ -292,7 +296,26 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
               </button>
             }
           >
-            <p className="text-subhead text-muted-foreground">{t('collection.hint')}</p>
+            {keepsakes.length === 0 ? (
+              <p className="text-subhead text-muted-foreground">{t('collection.hint')}</p>
+            ) : (
+              <div className="-mx-4 overflow-x-auto px-4 py-1 no-scrollbar sm:-mx-5 sm:px-5">
+                <div data-testid="profile-collection-row" className="flex items-center gap-2">
+                  {keepsakes.map(({ id, mark }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      data-testid="profile-collection-item"
+                      onClick={onOpenCollection}
+                      aria-label={`${mark.place ? `${mark.place}, ` : ''}${mark.date}`}
+                      className="h-24 w-24 flex-shrink-0 rounded-full transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      <PostmarkStamp {...mark} tilt={postmarkTiltFor(id)} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </Section>
         )}
 
