@@ -48,6 +48,7 @@ import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay
 import { Moment } from '@/types';
 import type { MomentLinkPreview } from '@/types';
 import { DoodlePhaseIcon } from '@/components/DoodlePhaseIcon';
+import { DoodleBowl, DoodlePin } from '@/components/DoodleIcons';
 import { AnytimeIcon, MorningIcon, AfternoonIcon, EveningIcon } from './segmentIcons';
 import { useAuth } from '@/hooks/useAuth';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -1418,6 +1419,7 @@ export function PlanView({
   onTodosChanged,
   date,
   onViewDues,
+  onOpenFood,
   onViewFullTimeline,
   onOpenVoiceSheet,
   voiceSheetOpen,
@@ -1454,6 +1456,8 @@ export function PlanView({
   onTodosChanged?: () => void;
   date?: string;
   onViewDues?: () => void;
+  /** Opens the What to eat page (no longer a nav row). */
+  onOpenFood?: () => void;
   onViewFullTimeline?: () => void;
   onOpenVoiceSheet?: (seedText?: string) => void;
   voiceSheetOpen?: boolean;
@@ -3067,6 +3071,31 @@ export function PlanView({
                 : 'pb-28',
             )}
           >
+              {/* Upcoming and What to eat are pages reached from here, not nav rows. */}
+              {(onViewDues || onOpenFood) && (
+                <div data-testid="plan-shortcuts" className="flex flex-wrap items-center gap-2 pb-1 pt-0.5">
+                  {onViewDues && (
+                    <button
+                      type="button"
+                      onClick={onViewDues}
+                      className="flex h-9 items-center gap-1.5 rounded-full border border-border/60 px-3 text-footnote text-foreground/80 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
+                    >
+                      <DoodlePin size={16} strokeWidth={1.85} className="text-foreground/70" aria-hidden />
+                      <span>{tLang('dues.upcoming')}</span>
+                    </button>
+                  )}
+                  {onOpenFood && (
+                    <button
+                      type="button"
+                      onClick={onOpenFood}
+                      className="flex h-9 items-center gap-1.5 rounded-full border border-border/60 px-3 text-footnote text-foreground/80 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
+                    >
+                      <DoodleBowl size={16} strokeWidth={1.85} className="text-foreground/70" aria-hidden />
+                      <span>{tLang('plan.whatToEat')}</span>
+                    </button>
+                  )}
+                </div>
+              )}
               {/* First-run guide replaces the empty state for new accounts, so a
                   zero-data user never sees two competing onboarding blocks. */}
               {firstRunGuide && (

@@ -674,10 +674,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             activeSheet={activeSheet}
             onTabChange={(tab) => {
               if (tab === 'notes') { setActiveSheet('notes'); return; }
-              if (tab === 'dues') { setActiveSheet('dues'); return; }
-              if (tab === 'food') { openFood(); return; }
-              if (tab === 'postmarks') { openPostmarks('keepsakes'); return; }
-              if (tab === 'habits') { setActiveSheet('habits'); return; }
               setActiveSheet(null);
               goToTab(tab);
             }}
@@ -693,10 +689,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               activeSheet={activeSheet}
               onTabChange={(tab) => {
                 if (tab === 'notes') { setActiveSheet('notes'); return; }
-                if (tab === 'dues') { setActiveSheet('dues'); return; }
-                if (tab === 'food') { openFood(); return; }
-              if (tab === 'postmarks') { openPostmarks('keepsakes'); return; }
-                if (tab === 'habits') { setActiveSheet('habits'); return; }
                 setActiveSheet(null);
                 goToTab(tab);
               }}
@@ -781,6 +773,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 prevDayTodos={prevDayTodos}
                 prevDayMoments={prevDayMoments}
                 onViewDues={openDues}
+                onOpenFood={openFood}
                 onOpenVoiceSheet={openVoiceSheet}
                 voiceSheetOpen={voiceSheetOpen}
                 overlayOpen={!!activeSheet}

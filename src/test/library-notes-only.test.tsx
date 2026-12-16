@@ -29,7 +29,7 @@ describe('Notes is a standalone sheet (the Links hub is gone)', () => {
   it('nav config maps the notes opener to the notes sheet only and calls it Notes', () => {
     expect(SHEET_KEYS_BY_TAB.notes).toEqual(['notes']);
     const labels = sheetGroups.flatMap((g) => g.items).map((i) => i.shortLabel);
-    expect(labels).toEqual(['Notes', 'Upcoming', 'What to eat', 'Postmarks']);
+    expect(labels).toEqual(['Notes']);
     expect(labels).not.toContain('Library');
     expect(JSON.stringify(sheetGroups)).not.toMatch(/links?\b/i);
   });
@@ -44,7 +44,7 @@ describe('Notes is a standalone sheet (the Links hub is gone)', () => {
     expect(within(drawer).queryByText(/^Habits$/)).toBeNull();
   });
 
-  it('Deadlines and Habits are reached inside the Upcoming sheet (its switcher), and Upcoming stays lit for both', () => {
+  it('Deadlines and Habits are reached inside the Upcoming sheet (its switcher), and Day stays lit while they are open', () => {
     expect(SHEET_KEYS_BY_TAB.dues).toEqual(['dues', 'habits']);
     const shell = readFileSync('src/pages/Index.tsx', 'utf8');
     expect(shell).toMatch(/label: lang === 'zh' \? '截止' : 'Deadlines'/);

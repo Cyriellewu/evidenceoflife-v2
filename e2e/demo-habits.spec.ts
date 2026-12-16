@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openFromPlan } from './support/phone';
 
 // Habits on the backend-free /demo-app (390x844): check in, undo, details card,
 // and long names using the whole tile width.
@@ -7,12 +8,8 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function openHabits(page: Page) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog');
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole('button', { name: /^Upcoming/ }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Upcoming is the entry at the top of Plan on Day, not a nav row.
+  await openFromPlan(page, 'Upcoming');
   await page.getByRole('tab', { name: 'Habits' }).click();
 }
 

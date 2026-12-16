@@ -125,6 +125,14 @@ From a review of the live site with the owner's main chat. Each item gets a plan
 4. A very faint dot-grid paper texture on the **Recap** page. The owner was explicit: Recap, not Notes. Notes gets no dot grid. Keep at least a third of the page empty.
 5. Life Replay as a slightly tilted sticky note: tape on top, handwritten body, its last line as a small date stamp.
 
+## Navigation: Postmarks, What to eat and Upcoming leave the sidebar
+
+Owner asked to sort Postmarks / What to eat / Upcoming out of the sidebar. The top level is now Day / Calendar / Map / Notes (Profile in the footer).
+
+- **Decision:** the three stay pages (same screens, same `activeSheet` machinery) but live inside the page they belong to. Upcoming and What to eat are small entries at the top of Plan's task list on Day; Postmarks stays reached from the Map stamp strip's "See all". While one of them is open the nav keeps Day lit (What to eat, Upcoming, Habits) or Map lit (Postmarks).
+- **Phone menu button:** the drawer used to open only by an edge swipe or an invisible 2px target. A visible doodle menu button now sits at the top right (inside the top bar; at the top of the page on Day, where the bar is hidden, so it scrolls away with the content).
+- **Rejected, Option B:** a merged "Look back" tab. It rewrites tab history and most e2e selectors for little gain over moving three entry points.
+
 ## Sources and licences
 
 We borrow ideas, never text. Write our own prompts, code and copy.

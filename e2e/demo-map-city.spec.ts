@@ -20,7 +20,7 @@ async function openCityView(page: Page) {
 }
 
 test.describe('Map world view', () => {
-  test('no empty top bar above the globe', async ({ page }) => {
+  test('the top bar above the globe holds the menu button, not a blank band', async ({ page }) => {
     await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
@@ -28,8 +28,9 @@ test.describe('Map world view', () => {
     await page.keyboard.press('Enter');
     await page.getByRole('dialog').getByRole('button', { name: /^Map/ }).click();
     await expect(page.getByText('Visited cities')).toBeVisible();
-    const bar = await page.getByTestId('mobile-top-bar').boundingBox();
-    expect(bar!.height).toBeLessThan(4); // only the safe-area inset, no blank band
+    const bar = page.getByTestId('mobile-top-bar');
+    await expect(bar.getByRole('button', { name: 'Open menu' })).toBeVisible();
+    expect((await bar.boundingBox())!.height).toBeLessThan(56); // one slim row, not a tall band
     await expect(page.getByText(/^Unnamed (city|place)$/)).toHaveCount(0);
   });
 });

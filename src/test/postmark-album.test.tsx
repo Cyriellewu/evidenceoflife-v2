@@ -91,34 +91,31 @@ describe('Postmark album', () => {
   });
 });
 
-describe('Postmarks in the nav, with the sticker tool inside its sheet', () => {
-  it('config ends with Postmarks, has no Sticker maker entry, and the lab route stays', () => {
+describe('Postmarks live inside Map, with the sticker tool inside its sheet', () => {
+  it('has no nav entry (Map lights while it is open) and the lab route stays', () => {
     const items = sheetGroups.flatMap((g) => g.items);
-    expect(items.map((i) => i.id)).toEqual(['notes', 'dues', 'food', 'postmarks']);
-    expect(items.find((i) => i.id === 'postmarks')).toMatchObject({ shortLabel: 'Postmarks', zh: { shortLabel: '邮戳册' } });
+    expect(items.map((i) => i.id)).toEqual(['notes']);
     expect(SHEET_KEYS_BY_TAB.postmarks).toEqual(['postmarks']);
-    expect(tabForSheet('postmarks')).toBe('postmarks');
+    expect(tabForSheet('postmarks')).toBe('map');
     expect(STICKER_LAB_PATH).toBe('/lab/sticker');
   });
 
-  it('the sidebar has a Postmarks row but no Sticker maker row', () => {
-    const onTabChange = vi.fn();
-    wrap(<SideNav activeTab="today" onTabChange={onTabChange} variant="panel" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Postmarks' }));
+  it('the sidebar has neither a Postmarks row nor a Sticker maker row', () => {
+    wrap(<SideNav activeTab="today" onTabChange={vi.fn()} variant="panel" />);
+    expect(screen.queryByRole('button', { name: 'Postmarks' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Sticker maker/ })).toBeNull();
-    expect(onTabChange.mock.calls.map((c) => c[0])).toEqual(['postmarks']);
   });
 
-  it('the phone drawer carries Postmarks (no Sticker maker), in Chinese too', () => {
+  it('the phone drawer has neither Postmarks nor Sticker maker, in Chinese too', () => {
     const { unmount } = wrap(<MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} />);
     let drawer = screen.getByRole('dialog');
-    expect(within(drawer).getByText('Postmarks')).toBeInTheDocument();
+    expect(within(drawer).queryByText('Postmarks')).toBeNull();
     expect(within(drawer).queryByText('Sticker maker')).toBeNull();
     unmount();
     localStorage.setItem('app-language', 'zh');
     wrap(<MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} />);
     drawer = screen.getByRole('dialog');
-    expect(within(drawer).getByText('邮戳册')).toBeInTheDocument();
+    expect(within(drawer).queryByText('邮戳册')).toBeNull();
     expect(within(drawer).queryByText('贴纸工具')).toBeNull();
   });
 

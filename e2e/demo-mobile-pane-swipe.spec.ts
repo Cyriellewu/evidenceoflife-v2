@@ -87,8 +87,9 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await swipe(cdp, [120, 500], [300, 506]);
   await expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
 
-  // Left swipe goes forward; a mostly vertical drag does not switch.
-  await swipe(cdp, [300, 500], [120, 506]);
+  // Left swipe goes forward; a mostly vertical drag does not switch. Start in the
+  // empty area below the list (the Upcoming / What to eat row pushed the list down).
+  await swipe(cdp, [300, 650], [120, 656]);
   await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
   await swipe(cdp, [200, 600], [190, 300]);
   await expect(page.locator('[data-testid=sliding-segmented] [aria-selected=true]').filter({ visible: true })).toHaveText('Timeline');

@@ -250,18 +250,14 @@ describe('Plan it on today (timeline)', () => {
   });
 });
 
-describe('SideNav More group', () => {
-  it('lists What to eat after Notes and Upcoming and opens the food sheet', () => {
+describe('SideNav second group', () => {
+  it('holds only Notes: What to eat is reached from Plan, not from the rail', () => {
     const onTabChange = vi.fn();
     render(<SideNav activeTab="today" onTabChange={onTabChange} variant="panel" />);
-    const labels = ['Notes', 'Upcoming', 'What to eat', 'Postmarks'];
-    const items = labels.map((name) => screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
+    expect(onTabChange).toHaveBeenCalledWith('notes');
+    for (const name of ['What to eat', 'Upcoming', 'Postmarks']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('button', { name: /Sticker maker/ })).toBeNull();
     expect(screen.queryByText('Spin for a meal')).toBeNull();
-    // document order: Notes, Upcoming, What to eat, Postmarks
-    const all = screen.getAllByRole('button');
-    expect(items.map((i) => all.indexOf(i))).toEqual([...items.map((i) => all.indexOf(i))].sort((x, y) => x - y));
-    fireEvent.click(items[2]);
-    expect(onTabChange).toHaveBeenCalledWith('food');
   });
 });

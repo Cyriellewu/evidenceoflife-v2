@@ -1,7 +1,7 @@
 import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
 import { useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { DoodleProfile } from '@/components/DoodleIcons';
+import { DoodleMenu, DoodleProfile } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
@@ -32,10 +32,6 @@ interface MobileNavChromeProps {
   /** Opens the app's voice input sheet; omit to hide the mic button. */
 }
 
-/** Collapses the bar when neither portal slot (leading / centre) has content. */
-export const MAP_BAR_COLLAPSE =
-  '[&:has(#mobile-nav-center:empty):has(#mobile-nav-leading:empty)]:mb-0 [&:has(#mobile-nav-center:empty):has(#mobile-nav-leading:empty)]:border-b-0 [&:has(#mobile-nav-center:empty):has(#mobile-nav-leading:empty)>div]:h-0 [&:has(#mobile-nav-center:empty):has(#mobile-nav-leading:empty)>div]:overflow-hidden';
-
 /**
  * Phone chrome with a push-style drawer: the app shell (.nav-shell in Index)
  * slides right and scales into a rounded card while the nav sits underneath.
@@ -54,7 +50,6 @@ export function MobileNavChrome({
 }: MobileNavChromeProps) {
   const { lang, t } = useLanguage();
   const { profile } = useProfile();
-  const collapseWhenEmpty = activeTab === 'map' && !activeSheet && !centerSlot;
   const displayName = profile?.display_name?.trim() || 'Demo User';
 
   // Swipe right from the left edge opens the drawer (phones only; the chrome is md:hidden).
@@ -187,6 +182,23 @@ export function MobileNavChrome({
     };
   }, [open, onOpenChange]);
 
+  // The drawer's visible entry (the left-edge swipe still works too). It sits in
+  // the top bar's right column, or, on pages without a bar (Day), at the top right
+  // of the page so it scrolls away with the content instead of covering it.
+  const menuButton = (
+    <button
+      type="button"
+      onClick={() => onOpenChange(true)}
+      className="flex h-9 w-9 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+      aria-label={lang === 'zh' ? '打开菜单' : 'Open menu'}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      data-testid="mobile-menu-button"
+    >
+      <DoodleMenu size={22} strokeWidth={1.85} />
+    </button>
+  );
+
   const go = (tab: TabType) => {
     onTabChange(tab);
     onOpenChange(false);
@@ -194,19 +206,10 @@ export function MobileNavChrome({
 
   return (
     <>
-      {/* No visible menu button: the drawer opens with the left-edge swipe. This
-          invisible edge target is the tap / keyboard / screen-reader route; it
-          shows as a small tab when focused. */}
-      <button
-        type="button"
-        onClick={() => onOpenChange(true)}
-        className="fixed left-0 top-1/2 z-[120] h-20 w-2 -translate-y-1/2 rounded-r-full bg-background text-footnote font-semibold text-foreground opacity-0 shadow-soft focus-visible:w-auto focus-visible:px-3 focus-visible:opacity-100 md:hidden"
-        aria-label={lang === 'zh' ? '打开菜单' : 'Open menu'}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-      />
       {hideBar ? (
-        <div aria-hidden className="h-[env(safe-area-inset-top)] md:hidden" />
+        <div className="relative h-[env(safe-area-inset-top)] md:hidden">
+          <div className="absolute right-0 top-[env(safe-area-inset-top)] z-[30] pt-1">{menuButton}</div>
+        </div>
       ) : (
       <div
         data-testid="mobile-top-bar"
@@ -215,9 +218,6 @@ export function MobileNavChrome({
           'sticky top-0 -mx-2 mb-1 border-b border-border/35 bg-background px-2 md:hidden sm:-mx-3 sm:px-3',
           'pt-[env(safe-area-inset-top)]',
           open ? 'z-[40]' : 'z-[130]',
-          // Map world view portals nothing into the bar: collapse it to just
-          // the safe-area inset so the globe sits flush at the top.
-          collapseWhenEmpty && MAP_BAR_COLLAPSE,
         )}
       >
         <div className="grid h-10 grid-cols-[2.25rem_1fr_2.25rem] items-center">
@@ -231,6 +231,7 @@ export function MobileNavChrome({
           </div>
           <div aria-hidden className="h-8 w-8" />
         </div>
+        <span className="absolute right-2 top-[calc(env(safe-area-inset-top)+0.125rem)] sm:right-3">{menuButton}</span>
       </div>
       )}
 
@@ -260,7 +261,7 @@ export function MobileNavChrome({
                     key={id}
                     icon={icon}
                     label={t(labelKey)}
-                    active={activeTab === id && !activeSheet}
+                    active={activeTab === id}
                     onClick={() => go(id)}
                   />
                 ))}

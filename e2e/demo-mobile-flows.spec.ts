@@ -1,11 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { switchToRecap, todayTab } from './support/phone';
 
-// The menu button is hidden on phone (edge-swipe opens the drawer); keyboard users can still focus it.
+// The visible menu button (top right) opens the drawer; the left-edge swipe does too.
 async function openDrawer(page: import('@playwright/test').Page) {
-  const btn = page.getByRole('button', { name: 'Open menu' });
-  await btn.focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Open menu' }).click();
 }
 
 // Core daily flows on the backend-free /demo-app at a phone viewport (390x844).
@@ -27,13 +25,15 @@ async function openDemo(page: Page) {
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 
+// Upcoming is no drawer row: it is the entry at the top of Plan on Day.
 async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Upcoming') {
   await openDrawer(page);
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
-  await drawer.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await drawer.getByRole('button', { name: new RegExp(`^${name === 'Upcoming' ? 'Day' : name}`) }).click();
   // Choosing a destination closes the drawer.
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  if (name === 'Upcoming') await page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' }).click();
 }
 
 test.describe('demo mobile flows (390x844)', () => {
@@ -254,8 +254,7 @@ test('Profile has no empty top bar strip above its content', async ({ page }) =>
   await expect(page.getByText('Recent', { exact: true }).first()).toBeVisible();
   // The bar has nothing to show on Profile, so it is not rendered at all.
   await expect(page.getByTestId('mobile-top-bar')).toHaveCount(0);
-  // Tabs with something in the bar still get it. (Map's world view has an empty
-  // bar, which now collapses to zero height; see demo-map-city.spec.ts.)
+  // Tabs with something in the bar still get it. (Map's bar holds the menu button; see demo-map-city.spec.ts.)
   await goViaDrawer(page, 'Calendar');
   await expect(page.getByTestId('mobile-top-bar')).toBeVisible();
 });

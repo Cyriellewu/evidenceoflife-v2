@@ -74,15 +74,16 @@ describe('MobileNavChrome swipe-to-close', () => {
 });
 
 describe('MobileNavChrome drawer rows', () => {
-  it('every row (main tabs and Notes / Upcoming / ...) is the same 44px row with the same label size', async () => {
+  it('every row (Day / Calendar / Map / Notes) is the same 44px row with the same label size', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
-    for (const name of [/^Day$/, /^Notes$/, /^Upcoming$/, /^What to eat$/, /^Postmarks$/]) {
+    for (const name of [/^Day$/, /^Calendar$/, /^Map$/, /^Notes$/]) {
       const label = screen.getAllByText(name)[0];
       expect(label.className).toContain('text-title3');
       expect(label.closest('button')!.className).toContain('h-11');
     }
     expect(screen.queryByText(/Deadlines & habits|Spin for a meal/)).toBeNull();
+    for (const gone of [/^Upcoming$/, /^What to eat$/, /^Postmarks$/]) expect(screen.queryByText(gone)).toBeNull();
   });
 });
 
@@ -135,13 +136,13 @@ describe('MobileNavChrome drawer branding and tree', () => {
 });
 
 describe('MobileNavChrome menu button', () => {
-  it('is visually hidden (edge swipe opens the drawer) but stays reachable by keyboard', async () => {
+  it('is a visible doodle button in the top bar, not an invisible edge tab', async () => {
     setup(false);
     const { screen } = await import('@testing-library/react');
     const btn = screen.getByRole('button', { name: 'Open menu' });
-    // An invisible left-edge tab: no visible hamburger, but it shows on focus.
-    expect(btn.className).toContain('opacity-0');
-    expect(btn.className).toContain('focus-visible:opacity-100');
+    expect(btn.className).not.toContain('opacity-0');
+    expect(btn.querySelector('[data-testid="doodle-icon-menu"]')).not.toBeNull();
+    expect(screen.getByTestId('mobile-top-bar').contains(btn)).toBe(true);
   });
 });
 

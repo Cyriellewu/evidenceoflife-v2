@@ -185,6 +185,7 @@ const translations: Record<string, Record<Lang, string>> = {
   'drift.execParallel': { zh: '本段多任务重叠；柱高为墙钟并集（未重复计时）', en: 'Overlapping tasks in this window — bar uses merged wall time (no double count).' },
   'drift.execSliceEmpty': { zh: '本段暂无任务明细', en: 'No task detail in this slice' },
   // Plan view
+  'plan.whatToEat': { zh: '吃什么', en: 'What to eat' },
   'plan.comingUp': { zh: '即将到来', en: 'Coming up' },
   'plan.scheduled': { zh: '已排期', en: 'scheduled' },
   'plan.now': { zh: '现在', en: 'now' },
