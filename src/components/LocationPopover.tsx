@@ -25,6 +25,7 @@ import {
 } from '@/lib/geolocation';
 import { toast } from 'sonner';
 import { detectedPlaceName } from '@/lib/capturePlace';
+import { loadGazetteer } from '@/lib/placeGeo';
 
 type LocationCategory = 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
 
@@ -192,7 +193,8 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         setCurrentAddress(null);
         if (nearby.length === 0) {
           const alone = await reversePlace({ ...coords, lang }).catch(() => null);
-          const aloneName = detectedPlaceName(coords, alone);
+          await loadGazetteer();
+          const aloneName = detectedPlaceName(coords, alone, lang);
           setCurrentAddress({ ...(alone ?? { ...coords, category: 'other' }), name: aloneName, distance_m: 0 });
         }
         setGeoHint(null);
@@ -249,8 +251,9 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     }, [asSheet, onClose]);
 
     const handleSelectResult = useCallback((r: GeoPlaceResult) => {
-      // Real name, else the city, else coordinates: never a placeholder, never nothing.
-      const name = detectedPlaceName({ lat: r.lat, lng: r.lng }, r);
+      // Real name, else the city, else the gazetteer fallback, else coordinates.
+      void loadGazetteer();
+      const name = detectedPlaceName({ lat: r.lat, lng: r.lng }, r, lang);
       onSelect({
         name,
         lat: r.lat,
@@ -258,7 +261,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         category: (r.category || 'other') as LocationCategory,
       });
       onClose();
-    }, [onSelect, onClose]);
+    }, [onSelect, onClose, lang]);
 
     // Save exactly what was typed, at the current position — for the places
     // the free map data doesn't know (a new restaurant, a friend's flat).

@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef, type CSSProperties } from 'react';
+import { useGazetteerReady } from '@/hooks/useGazetteerReady';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { keepsakePostmarkFor, placeCaptionFor } from '@/components/views/today/keepsakePostmark';
 import { createPortal } from 'react-dom';
@@ -107,6 +108,7 @@ type ViewMode = CalendarViewMode;
 export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onUpdateTodo, onDeleteTodo, todos = [], onViewDues, initialDate, forcedViewMode, onSelectDate }: CalendarViewProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
+  useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const isDarkMode = useIsDarkMode();
   const isMobile = useIsMobile();
   const { getWorkType } = useWorkTypes();

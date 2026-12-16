@@ -54,6 +54,7 @@ import { LocationPopover } from '@/components/LocationPopover';
 import { displayPlaceName, isPlaceholderPlaceName } from '@/lib/geoPlaceName';
 import { reversePlace } from '@/lib/geoClient';
 import { detectedPlaceName } from '@/lib/capturePlace';
+import { loadGazetteer } from '@/lib/placeGeo';
 import { classifyGeoError, getGeoPosition } from '@/lib/geolocation';
 import { writeCachedGeoCoords } from '@/lib/geoCoords';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
@@ -1926,7 +1927,9 @@ export function PlanView({
         }
         if (cancelled) return;
         // Real name, else city, else coordinates: never a placeholder, never nothing.
-        const name = detectedPlaceName({ lat, lng }, place);
+        await loadGazetteer();
+        if (cancelled) return;
+        const name = detectedPlaceName({ lat, lng }, place, lang);
         const category = (place?.category || 'other') as 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
         setCaptureLocation((prev) => prev ?? { name, lat: place?.lat ?? lat, lng: place?.lng ?? lng, category });
         setCaptureLocationAutoFilled(true);

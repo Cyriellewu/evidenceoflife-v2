@@ -1,4 +1,5 @@
 import type { GeoCoords } from '@/lib/geoCoords';
+import { gazetteerPlaceName, isGazetteerLoaded, loadGazetteer, parseCoordinateName } from '@/lib/placeGeo';
 
 /** True when a label is just raw coordinates (never show these to users). */
 export function isCoordLikeName(name: string): boolean {
@@ -27,7 +28,17 @@ export function displayPlaceName(
   city?: string | null,
 ): { text: string; unnamed: boolean } {
   const t = (name ?? '').trim();
-  if (t && !isPlaceholderPlaceName(t)) return { text: t, unnamed: false };
+  if (t && !isPlaceholderPlaceName(t)) {
+    // Older saves stored "67.9°N 13.1°E" when reverse lookup found nothing:
+    // show the bundled-gazetteer name instead (display only, nothing rewritten).
+    const pt = parseCoordinateName(t);
+    if (pt) {
+      if (!isGazetteerLoaded()) void loadGazetteer();
+      const named = gazetteerPlaceName(pt.lat, pt.lng, lang);
+      if (named) return { text: named, unnamed: false };
+    }
+    return { text: t, unnamed: false };
+  }
   const c = (city ?? '').trim();
   if (c && !isPlaceholderPlaceName(c)) return { text: c, unnamed: false };
   return { text: lang.startsWith('zh') ? '未命名地点' : 'Unnamed place', unnamed: true };

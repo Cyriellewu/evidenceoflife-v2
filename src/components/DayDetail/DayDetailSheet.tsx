@@ -1,4 +1,5 @@
 import { displayPlaceName } from '@/lib/geoPlaceName';
+import { useGazetteerReady } from '@/hooks/useGazetteerReady';
 import { useState, useRef, ChangeEvent } from 'react';
 import { format, parseISO } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -44,6 +45,7 @@ const emojis = ['🛒', '🍜', '☕', '💻', '🏃', '✈️', '🎬', '🎵',
 
 export function DayDetailSheet({ open, onOpenChange, date, moments, importedEvents, onAddMoment }: DayDetailSheetProps) {
   const { formatDate } = useDateLocale();
+  useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const [showAddForm, setShowAddForm] = useState(false);
   const [text, setText] = useState('');
   const [selectedEmoji, setSelectedEmoji] = useState<string | null>(null);
