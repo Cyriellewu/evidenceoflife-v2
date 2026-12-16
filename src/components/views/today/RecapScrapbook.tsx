@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { DoodleCircle } from '@/components/DoodleCircle';
 import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
+import { SHORT_NOTE_CHARS } from '@/components/views/today/recapLayout';
 import type { RecapStickerKind } from '@/lib/recapSticker';
 import { PAPER_INK, RecapSticker, STICKER_SIZE_MINI } from './RecapSticker';
 import { collageShown, collageVariant, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
@@ -36,9 +37,6 @@ interface CollageProps {
   postmark?: KeepsakePostmarkInfo;
   /** Photo only: a few handwritten words under the first print, like a polaroid. */
   caption?: string;
-  /** A single photo or keepsake only: a small "Postcard" action under it (opens the postcard maker). */
-  onPostcard?: () => void;
-  postcardLabel?: string;
 }
 
 /** A round postmark: one hand-drawn ring around the place and the date. Decorative (the info is in the image alt). */
@@ -79,19 +77,9 @@ function PolaroidCaption({ text }: { text: string }) {
  * past its card: 1 = a single 4:5 print, 2 = side by side (second one dropped a
  * little), 3+ = one large with two small and a "+N" circle for the rest.
  */
-export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'photo', postmark, caption, onPostcard, postcardLabel }: CollageProps) {
+export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'photo', postmark, caption }: CollageProps) {
   const variant = collageVariant(photos.length);
   if (variant === 'none') return null;
-  const postcardButton = onPostcard && photos.length === 1 && (
-    <button
-      type="button"
-      data-testid="postcard-open"
-      onClick={onPostcard}
-      className="mx-auto mt-1 flex min-h-8 items-center px-2 font-handwriting text-footnote text-muted-foreground/80 underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground focus-visible:opacity-100 [@media(hover:hover)]:lg:absolute [@media(hover:hover)]:lg:right-2 [@media(hover:hover)]:lg:top-3 [@media(hover:hover)]:lg:z-10 [@media(hover:hover)]:lg:mt-0 [@media(hover:hover)]:lg:min-h-8 [@media(hover:hover)]:lg:rounded-full [@media(hover:hover)]:lg:bg-background/85 [@media(hover:hover)]:lg:opacity-0 [@media(hover:hover)]:lg:group-focus-within:opacity-100 [@media(hover:hover)]:lg:group-hover:opacity-100"
-    >
-      {postcardLabel}
-    </button>
-  );
   if (kind === 'sticker') {
     return (
       <div data-testid="recap-collage" data-variant="single" data-kind="sticker" className={cn('w-full', className)}>
@@ -107,7 +95,6 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
           </div>
           {postmark && <KeepsakePostmark {...postmark} />}
         </div>
-        {postcardButton}
       </div>
     );
   }
@@ -124,7 +111,7 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
   );
   return (
     <div data-testid="recap-collage" data-variant={variant} className={cn('w-full', className)}>
-      {variant === 'single' && <div className="relative w-full">{tile(0, 'aspect-[4/5] w-full')}{postcardButton}</div>}
+      {variant === 'single' && <div className="relative w-full">{tile(0, 'aspect-[4/5] w-full')}</div>}
       {variant === 'pair' && (
         <div className="flex w-full max-w-[300px] items-start gap-2 lg:max-w-[340px]">
           {tile(0, 'aspect-[4/5] w-[48%]')}
@@ -258,33 +245,16 @@ export function RecapMiniRun({ entries, onOpen, className, twoColumns = false }:
 }
 
 /**
- * The single stamp accent: the day's date (number over short month) inside one
- * hand-drawn circle, tilted. The counts live only in the stats line.
- */
-export function RecapStamp({ day, month }: { day: string | number; month: string }) {
-  return (
-    <span
-      aria-hidden
-      data-testid="recap-stamp"
-      className="relative ml-2 mr-1 inline-flex h-14 w-14 flex-shrink-0 -rotate-[8deg] flex-col items-center justify-center text-center motion-reduce:rotate-0"
-    >
-      <DoodleCircle animate={false} strokeWidth={1.6} variant={2} className="text-primary/70" color="hsl(var(--primary) / 0.7)" />
-      <span className="text-subhead font-semibold leading-none text-foreground/85">{day}</span>
-      <span className="mt-0.5 text-caption2 leading-none text-muted-foreground">{month}</span>
-    </span>
-  );
-}
-
-/**
  * One entry of the journal page. Two looks:
  * - with `media` (a photo moment): no box. The print sets the block's size and
  *   the time, title, place and note are written beside it (below it on a narrow
  *   phone with several prints), with washi tape on the print's corner.
- * - without: a small paper note, sized by its text (34ch at most).
+ * - without: a small paper note, sized by its text (34ch at most); on a phone a short
+ *   plain entry is written straight on the page instead (`written`, no box).
  * The tilt (print only) and tape corner derive from the entry id, never random per
  * render. Shared by Today's Recap, the Calendar month day page and the Profile.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, fullWidth = false, children }: {
+export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, written, fullWidth = false, children }: {
   fresh?: boolean; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
@@ -302,8 +272,10 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
   mediaStack?: boolean;
   /** Desktop, two prints sharing a row: the text goes under the print, not beside it. */
   mediaBelow?: boolean;
-  /** Phone scrapbook: the print leans to one side and its words sit on a paper slip stuck over the print's lower corner. */
+  /** Phone scrapbook: the print leans to one side and its words are written on the page beside it, no box. */
   collage?: boolean;
+  /** Phone, a short plain entry (no photo): written straight on the page, no paper box. Defaults to textLength < SHORT_NOTE_CHARS; pass false to keep paper. */
+  written?: boolean;
   /** Lifts the 34ch limit (an entry being edited, a merged run). */
   fullWidth?: boolean;
   /** Kept for callers that still pass them; the sticker replaced the dot. */
@@ -313,7 +285,7 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
     /* Each entry writes its own time; the page margin only orients. */
     <div className="mb-1.5 flex items-center gap-1.5">
       {onStickerClick ? (
-        <button type="button" aria-label={stickerLabel} onClick={onStickerClick} className="-m-1 flex flex-shrink-0 rounded p-1">
+        <button type="button" aria-label={stickerLabel} onClick={onStickerClick} className="-m-1 flex flex-shrink-0 rounded p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <RecapSticker kind={sticker} color={color} seed={entryId} faded={isPlanOutline} className={cn(fresh && 'doodle-pop')} />
         </button>
       ) : (
@@ -332,29 +304,28 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
     const tilt = editing ? 0 : Math.sign(tiltFor(entryId)) * Math.min(Math.abs(tiltFor(entryId)), 1.5);
     if (collage && !editing) {
       const right = mediaSide === 'right';
-      // The print takes most of one side; the slip overlaps its lower corner from the other side,
-      // so photo and paper layer like things stuck into a journal. Only paper covers photo, never text.
+      // The print takes one side; the words are written on the page on the other, no card.
       return (
-        <div data-fresh={fresh ? 'true' : undefined} data-testid="recap-entry" data-look="print" data-layout="collage" className={cn('group relative flex min-w-0 max-w-full items-start', right && 'flex-row-reverse')}>
+        <div data-fresh={fresh ? 'true' : undefined} data-testid="recap-entry" data-look="print" data-layout="collage" className={cn('group relative flex min-w-0 max-w-full', mediaStack ? 'flex-col gap-1' : cn('items-start', right && 'flex-row-reverse'))}>
           <div
             data-testid="recap-print"
             style={lean(tilt)}
-            className="relative w-[60%] max-w-[250px] flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0"
+            // Two or more prints sit together on their own row; the words go below them, never over a photo.
+            className={cn('relative flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0', mediaStack ? cn('w-full max-w-[300px]', right && 'self-end') : 'w-[52%] max-w-[210px]')}
           >
             {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} color={color} />}
             {media}
           </div>
           <div
-            data-testid="recap-slip"
-            style={lean(-tilt * 0.6)}
+            data-testid="recap-words"
             className={cn(
-              // Tucked over the print's side edge (not its caption strip or postmark at the bottom).
-              'relative z-10 mt-10 min-w-0 flex-1 rotate-[var(--tilt)] rounded-[4px] bg-card px-3 pb-3 pt-2 shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)] motion-reduce:rotate-0',
-              right ? '-mr-[10%]' : '-ml-[10%]',
+              // Written straight on the page beside the print, about level with its middle. Nothing covers the photo.
+              mediaStack ? 'min-w-0 px-1 py-1' : 'min-w-0 flex-1 self-center py-2',
+              !mediaStack && (right ? 'pr-3' : 'pl-3'),
             )}
           >
             {header}
-            <div className="min-w-0 max-w-full overflow-hidden">{children}</div>
+            <div className="min-w-0 max-w-full">{children}</div>
           </div>
         </div>
       );
@@ -383,18 +354,24 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
       </div>
     );
   }
+  // A short plain entry is written straight on the page on a phone (desktop keeps the paper note).
+  // Callers pass `written` to force it either way (e.g. an entry with links is never boxless).
+  const isWritten = !editing && !isPlanOutline && (written ?? (textLength > 0 && textLength < SHORT_NOTE_CHARS));
   return (
     <div
       data-fresh={fresh ? 'true' : undefined}
       data-testid="recap-entry"
-      data-look="note"
+      data-look={isWritten ? 'written' : 'note'}
       className={cn('group min-w-0 max-w-full', wide ? 'col-span-2' : cardIndex % 2 === 1 && 'mt-3')}
     >
       <div
         className={cn(
-          'relative w-fit min-w-[9rem] max-w-full rounded-[4px] bg-card px-3 pb-3 pt-2 shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)]',
+          'relative w-fit min-w-[9rem] max-w-full',
+          // Written on the page (short phone entry): no paper, just a little room to tap. Otherwise a small paper note.
+          'rounded-[4px] bg-card px-3 pb-3 pt-2 shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)]',
+          isWritten && 'max-lg:rounded-none max-lg:bg-transparent max-lg:px-1 max-lg:pb-2 max-lg:pt-1 max-lg:shadow-none',
           // Phone: each slip sits a hair off level, like paper stuck by hand (level while edited).
-          !editing && !fullWidth && 'max-lg:rotate-[var(--tilt)] motion-reduce:rotate-0',
+          !editing && !fullWidth && !isWritten && 'max-lg:rotate-[var(--tilt)] motion-reduce:rotate-0',
           !fullWidth && !editing && 'max-w-[34ch]',
           isPlanOutline && 'border shadow-none',
         )}

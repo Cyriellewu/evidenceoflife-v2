@@ -342,6 +342,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                         timeStr={dayTitle(day.key, zh)}
                         color="hsl(var(--primary))"
                         tape={day.photos.length > 0}
+                        written={day.photos.length > 0 ? false : undefined}
                         sticker={pickRecapSticker({ title: momentTitle(day.headline.text), tags: day.headline.tags, emoji: day.headline.emoji || undefined })}
                       >
                         <div className="flex items-start gap-3">

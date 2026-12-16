@@ -166,6 +166,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
                     entryId={item.id}
                     textLength={item.label.length + (item.detail?.length ?? 0)}
                     wide={block.wide}
+                    written={photos.length > 0 ? false : undefined}
                     tape={tape}
                     cardIndex={cardIndex}
                     timeStr={item.timeLabel}

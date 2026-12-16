@@ -99,11 +99,10 @@ import { TodayModeToggle } from '@/components/TodayModeToggle';
 import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
 import { StorageImage } from "@/components/StorageImage";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
-import { InlineMomentEdit } from "@/components/views/today/InlineMomentEdit";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
-import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, RecapStamp, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
+import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
 import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planRecapBlocks, planRecapRows, planSectionGroups, rulerHours, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
@@ -234,7 +233,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   // Recap summary line: the categories beyond the biggest one are behind a tap.
   const [statsOpen, setStatsOpen] = useState(false);
   const [postcardReq, setPostcardReq] = useState<PostcardRequest | null>(null);
-  const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker' } | null>(null);
+  const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker'; postcard?: PostcardRequest } | null>(null);
 
   // Moment timer state
   const [timerMomentId, setTimerMomentId] = useState<string | null>(null);
@@ -381,19 +380,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const [editLocationOpen, setEditLocationOpen] = useState(false);
   // Recap (read) card: which moment is searching for a brand-new place.
   const [placeSearchMomentId, setPlaceSearchMomentId] = useState<string | null>(null);
-  // Recap card: a title or note being typed in place (no full edit card).
-  const [inlineEdit, setInlineEdit] = useState<{ id: string; field: 'title' | 'note' } | null>(null);
-  const closeInlineEdit = (viaKeyboard: boolean) => {
-    const prev = inlineEdit;
-    setInlineEdit(null);
-    if (!prev || !viaKeyboard) return; // a click elsewhere keeps focus where the user put it
-    requestAnimationFrame(() => {
-      const root = recapContentRef.current ?? document;
-      const target = root.querySelector<HTMLElement>(`[data-inline-return="${prev.id}:${prev.field}"]`)
-        ?? root.querySelector<HTMLElement>(`[data-inline-return="${prev.id}:title"]`);
-      target?.focus();
-    });
-  };
   const placeOptions = useMemo(
     () => buildPlaceOptions(savedPlaces, historyMoments ?? allMoments),
     [savedPlaces, historyMoments, allMoments],
@@ -1041,31 +1027,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     
   };
 
-  // "+" after a moment's photos: pick photos and save them straight onto the
-  // moment — no need to open the editor first.
-  const quickPhotoInputRef = useRef<HTMLInputElement>(null);
-  const quickPhotoMomentRef = useRef<Moment | null>(null);
-  const openQuickPhoto = (moment: Moment) => {
-    quickPhotoMomentRef.current = moment;
-    quickPhotoInputRef.current?.click();
-  };
-  const handleQuickPhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.currentTarget.files || []);
-    e.currentTarget.value = '';
-    const moment = quickPhotoMomentRef.current;
-    if (!moment || !files.length || !onEditMoment) return;
-    const valid = files.filter(f => validatePhotoFile(f));
-    if (!canAddMorePhotos(moment.photos.length, valid.length)) return;
-    const urls = await Promise.all(valid.map(file => new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (ev) => resolve((ev.target?.result as string) || '');
-      reader.onerror = () => resolve('');
-      reader.readAsDataURL(file);
-    })));
-    const added = urls.filter(Boolean);
-    if (added.length) onEditMoment(moment.id, { photos: uniquePhotoList([...moment.photos, ...added]) } as Partial<Moment>);
-  };
-
   const removeEditPhoto = (index: number) => {
     setEditPhotos(prev => prev.filter((_, i) => i !== index));
   };
@@ -1187,7 +1148,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       )}
 
       {/* Photo lightbox — swipe / arrows; counter instead of N dots for large sets */}
-      <input ref={quickPhotoInputRef} type="file" accept="image/*" multiple onChange={(e) => { void handleQuickPhotoChange(e); }} className="hidden" />
       {lightboxPhotos && (
         <PhotoLightbox
           photos={lightboxPhotos.photos}
@@ -1196,6 +1156,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           onIndexChange={(index) => setLightboxPhotos({ ...lightboxPhotos, index })}
           onClose={() => setLightboxPhotos(null)}
           closeLabel={lang === 'zh' ? '关闭' : 'Close'}
+          action={lightboxPhotos.postcard ? {
+            label: t('postcard.action'),
+            onClick: () => { const req = lightboxPhotos.postcard!; setLightboxPhotos(null); setPostcardReq(req); },
+          } : undefined}
           className="z-[60]"
         />
       )}
@@ -1737,13 +1701,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 return (
                   <div data-testid="recap-distribution" className="relative mb-3 border-b border-transparent px-1 pb-3">
                     <DoodleDivider edge="bottom" className="text-border/30" seed={4} />
-                    {/* The day stamp sums the whole day, so it sits with the day's summary, not under Morning. */}
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-subhead font-semibold text-foreground/75">{lang === 'zh' ? '今天怎么过的' : 'Your day'}</p>
-                      {realItemCount > 0 && (
-                        <RecapStamp day={format(selectedDate, 'd')} month={lang === 'zh' ? `${selectedDate.getMonth() + 1}月` : format(selectedDate, 'MMM')} />
-                      )}
-                    </div>
+                    {/* The date is in the hero above; the summary doesn't repeat it. */}
+                    <p className="text-subhead font-semibold text-foreground/75">{lang === 'zh' ? '今天怎么过的' : 'Your day'}</p>
                     <DayDistributionChart distribution={dayChart} />
                   </div>
                 );
@@ -2000,9 +1959,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               </span>
                             </span>
                             <DoodleDivider className="flex-1 text-border/50" seed={5} />
-                            {gi === 0 && realItemCount > 0 && !dayChartShown && (
-                              <RecapStamp day={format(selectedDate, 'd')} month={lang === 'zh' ? `${selectedDate.getMonth() + 1}月` : format(selectedDate, 'MMM')} />
-                            )}
                           </div>
                         )}
 
@@ -2038,7 +1994,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               durationMin: Math.max(Math.floor((mo.timer_seconds || 0) / 60), spanMin),
                               hasNote: !!parseSubtitleDetail(mo.text).detail?.trim(),
                               hasLinks: !!mo.links?.length,
-                              pinned: !!mo.isSpecial || freshMomentIds.has(mo.id) || editingMoment === mo.id || inlineEdit?.id === mo.id || mergeMembers.has(it),
+                              pinned: !!mo.isSpecial || freshMomentIds.has(mo.id) || editingMoment === mo.id || mergeMembers.has(it),
                             };
                           };
                           const blocks = planRecapBlocks(sectionItems.map(toLayoutInput), liftedMiniIds);
@@ -2050,7 +2006,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             const merged = mergeMembers.has(it);
                             const editingNow = (it.type === 'todo' && (editingTodoId === it.data.id || expandedStreamIds.has(it.data.id)))
                               || (it.type === 'imported' && editingImportedEventId === it.data.id)
-                              || (it.type === 'moment' && (editingMoment === it.data.id || inlineEdit?.id === it.data.id));
+                              || (it.type === 'moment' && (editingMoment === it.data.id));
                             return {
                               photo: hasMedia(it) && !merged,
                               short: !hasMedia(it) && (li.textLength ?? 0) < SHORT_NOTE_CHARS && !li.hasNote && !li.hasLinks,
@@ -2291,6 +2247,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           const moment = item.data;
                           const { subtitle, detail } = parseSubtitleDetail(moment.text);
                           const keepsakeInfo = moment.photos.length > 0 ? keepsakePostmarkFor(moment, lang, formatDate) : null;
+                          // The print's handwritten caption already names the place: don't repeat it in the text.
+                          const printCaption = meta?.media && !keepsakeInfo ? placeCaptionFor(moment.location, lang) : undefined;
                           const hasTimer = moment.timer_started_at && moment.timer_ended_at;
                           const durationSec = moment.timer_seconds || 0;
                           const durationMin = Math.floor(durationSec / 60);
@@ -2304,36 +2262,31 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               entryId={moment.id}
                               textLength={subtitle.length + (detail?.length ?? 0)}
                               editing={editingMoment === moment.id}
-                              fullWidth={editingMoment === moment.id || inlineEdit?.id === moment.id}
+                              fullWidth={editingMoment === moment.id}
                               tape={meta?.tape}
                               media={meta?.media ? (
                                 <RecapPhotoCollage
                                   className="w-full"
                                   photos={moment.photos}
                                   alt={keepsakeInfo ? `${t('recap.keepAlt')}: ${[subtitle, keepsakeInfo.place, keepsakeInfo.date].filter(Boolean).join(', ')}` : `${subtitle || moment.emoji || 'Photo'} ${timeStr}`}
-                                  onOpen={(i) => setLightboxPhotos({ photos: moment.photos, index: i, kind: keepsakeInfo ? 'sticker' : 'photo' })}
+                                  onOpen={(i) => setLightboxPhotos({
+                                    photos: moment.photos,
+                                    index: i,
+                                    kind: keepsakeInfo ? 'sticker' : 'photo',
+                                    postcard: moment.photos.length === 1
+                                      ? { id: moment.id, photoSrc: moment.photos[0], isCutout: !!keepsakeInfo, ...postcardTextFor(moment, subtitle, lang, formatDate) }
+                                      : undefined,
+                                  })}
                                   kind={keepsakeInfo ? 'sticker' : 'photo'}
                                   postmark={keepsakeInfo ?? undefined}
-                                  caption={keepsakeInfo ? undefined : placeCaptionFor(moment.location, lang)}
-                                  postcardLabel={t('postcard.action')}
-                                  onPostcard={() => setPostcardReq({ id: moment.id, photoSrc: moment.photos[0], isCutout: !!keepsakeInfo, ...postcardTextFor(moment, subtitle, lang, formatDate) })}
+                                  caption={printCaption}
                                 />
                               ) : undefined}
                               mediaSide={meta?.side}
                               mediaBelow
                               mediaStack={moment.photos.length > 1 || !!meta?.stack}
                               collage={!!meta?.collage}
-                              headerExtra={moment.photos.length > 0 && onEditMoment && editingMoment !== moment.id ? (
-                                <button
-                                  type="button"
-                                  onClick={() => openQuickPhoto(moment)}
-                                  aria-label={lang === 'zh' ? '添加照片' : 'Add photo'}
-                                  data-testid="moment-add-photo"
-                                  className="-my-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:text-foreground"
-                                >
-                                  <Plus size={16} />
-                                </button>
-                              ) : undefined}
+                              written={moment.links && moment.links.length > 0 ? false : undefined}
                               fresh={freshMomentIds.has(moment.id)}
                               // The sticker by the time still opens the full edit card, as the doodle did.
                               sticker={item.sticker}
@@ -2493,32 +2446,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   <div className="min-w-0">
                                     {/* Title — full content width; ~16px is normal mobile “medium-large” */}
                                     <div className="relative flex items-start gap-2 min-w-0 pr-0 sm:pr-16">
-                                      {inlineEdit?.id === moment.id && inlineEdit.field === 'title' ? (
-                                        <InlineMomentEdit
-                                          variant="title"
-                                          initialValue={subtitle}
-                                          ariaLabel={t('recap.editTitle')}
-                                          placeholder={t('recap.addTitle')}
-                                          onSave={(v) => onEditMoment?.(moment.id, { text: detail?.trim() ? v + DETAIL_SEPARATOR + detail.trim() : v } as Partial<Moment>)}
-                                          onClose={closeInlineEdit}
-                                        />
-                                      ) : (
-                                        <span
-                                          role="button"
-                                          tabIndex={0}
-                                          data-inline-return={`${moment.id}:title`}
-                                          aria-label={subtitle ? `${t('recap.editTitle')}: ${subtitle}` : t('recap.addTitle')}
-                                          className={cn(
-                                            "min-w-0 flex-1 break-words whitespace-normal cursor-text font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
-                                            subtitle ? "text-foreground hover:text-primary/80" : "text-muted-foreground/60 hover:text-foreground",
-                                          )}
-                                          onClick={() => setInlineEdit({ id: moment.id, field: 'title' })}
-                                          onKeyDown={(e) => {
-                                            if (e.target !== e.currentTarget) return;
-                                            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setInlineEdit({ id: moment.id, field: 'title' }); }
-                                          }}
-                                        >
-                                          {subtitle || t('recap.addTitle')}
+                                      {subtitle && (
+                                        <span className="min-w-0 flex-1 break-words whitespace-normal font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] text-foreground sm:text-body sm:font-semibold">
+                                          {subtitle}
                                         </span>
                                       )}
                                       {moment.isSpecial && (
@@ -2540,7 +2470,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           <DoodleEmoji emoji="⏱" className="mr-1" />{momentDurLabel}
                                         </span>
                                       )}
-                                      {moment.location && (
+                                      {moment.location && !printCaption && (
                                         <PlaceChipPicker
                                           testId="recap-place-picker"
                                           current={moment.location}
@@ -2554,11 +2484,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           <button
                                             type="button"
                                             data-testid="recap-place-chip"
-                                            className="flex min-w-0 max-w-full items-center gap-1 text-footnote text-muted-foreground/75 transition-colors hover:text-primary"
+                                            className="min-w-0 max-w-full font-handwriting text-footnote text-muted-foreground/80 underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                             title={lang === 'zh' ? `换个地点·${displayPlaceName(moment.location.name, lang).text}` : `Change place · ${displayPlaceName(moment.location.name, lang).text}`}
                                           >
-                                            <MapPin size={13} className="flex-shrink-0" />
-                                            <span className={cn('min-w-0 truncate underline-offset-2 hover:underline', displayPlaceName(moment.location.name, lang).unnamed && 'italic text-muted-foreground/55')}>{displayPlaceName(moment.location.name, lang).text}</span>
+                                            <span className={cn('block truncate', displayPlaceName(moment.location.name, lang).unnamed && 'italic text-muted-foreground/55')}>{displayPlaceName(moment.location.name, lang).text}</span>
                                           </button>
                                         </PlaceChipPicker>
                                       )}
@@ -2569,60 +2498,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                           onClose={() => setPlaceSearchMomentId(null)}
                                         />
                                       )}
-                                    {/* Evidence tag chips */}
-                                    {(() => {
-                                      // Moments saved before a keyword was known ("pho") still get
-                                      // their tag on screen: infer it when none was stored. Display only.
-                                      const savedTags = getMomentDisplayTags(moment.tags);
-                                      const displayTags = savedTags.length > 0
-                                        ? savedTags
-                                        : detectAutoTags(`${subtitle} ${moment.location?.name ?? ''}`);
-                                      if (displayTags.length === 0) return null;
-                                      return (
-                                        <>
-                                          {displayTags.slice(0, 2).map(tag => {
-                                            return (
-                                              <span
-                                                key={tag}
-                                                data-testid="recap-tag-chip"
-                                                className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.04] px-2 py-0.5 text-caption font-medium text-muted-foreground/70"
-                                              >
-                                                <DoodleTagLabel tag={tag} className="text-caption2" />
-                                              </span>
-                                            );
-                                          })}
-                                        </>
-                                      );
-                                    })()}
-                                      {!detail && !(inlineEdit?.id === moment.id && inlineEdit.field === 'note') && (
-                                        <button
-                                          type="button"
-                                          data-testid="recap-notes-toggle"
-                                          data-inline-return={`${moment.id}:note`}
-                                          className={RECAP_ADD_NOTE_CLASS}
-                                          onClick={() => setInlineEdit({ id: moment.id, field: 'note' })}
-                                        >
-                                          <Plus size={13} />
-                                                                                    <span>{t('recap.addNote')}</span>
-                                        </button>
-                                      )}
-                                    </div>
+</div>
 
                                     {/* Expandable notes/detail */}
-                                    {inlineEdit?.id === moment.id && inlineEdit.field === 'note' ? (
-                                      <InlineMomentEdit
-                                        variant="note"
-                                        initialValue={detail ?? ''}
-                                        ariaLabel={t('recap.editNote')}
-                                        placeholder={t('recap.notePlaceholder')}
-                                        onSave={(v) => onEditMoment?.(moment.id, { text: (subtitle.trim() ? subtitle.trim() : '') + DETAIL_SEPARATOR + v } as Partial<Moment>)}
-                                        onClose={closeInlineEdit}
-                                      />
-                                    ) : detail ? (
+                                    {detail ? (
                                       <NoteCard
                                         content={detail}
-                                        dataInlineReturn={`${moment.id}:note`}
-                                        onOpen={() => setInlineEdit({ id: moment.id, field: 'note' })}
+                                        onOpen={() => startEdit(moment, 'notes')}
                                       />
                                     ) : null}
 
@@ -2815,13 +2697,12 @@ function renderMarkdown(text: string): string {
   return html;
 }
 
-function NoteCard({ content, onSave, onCollapse, onOpen, dataInlineReturn }: {
+function NoteCard({ content, onSave, onCollapse, onOpen }: {
   content?: string | null;
   onSave?: (v: string) => void;
   onCollapse?: () => void;
   /** Hand editing to the host (moments type the note in place on the card). */
   onOpen?: () => void;
-  dataInlineReturn?: string;
 }) {
   const { lang } = useLanguage();
   const zh = lang.startsWith('zh');
@@ -2868,7 +2749,6 @@ function NoteCard({ content, onSave, onCollapse, onOpen, dataInlineReturn }: {
     <button
       type="button"
       title={zh ? '编辑备注' : 'Edit note'}
-      data-inline-return={dataInlineReturn}
       className="mt-1.5 block w-full border-l-2 border-border/70 pl-3 text-left transition-colors hover:border-primary/50"
       onClick={() => { if (onOpen) { onOpen(); return; } setValue(content ?? ''); setEditing(true); }}
     >

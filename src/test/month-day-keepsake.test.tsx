@@ -34,3 +34,16 @@ describe('MonthDayPage keepsake', () => {
     expect(screen.getByTestId('photo-lightbox')).not.toHaveAttribute('data-kind');
   });
 });
+
+describe('MonthDayPage short entries', () => {
+  it('writes a short plain entry on the page (no paper box); photo and long entries keep paper', () => {
+    const short = { id: 's1', label: 'Check the ddl from gmail', durationMin: 60, color: 'hsl(var(--primary))', type: 'moment', timeLabel: '09:00' } as DayPageItem;
+    const long = { id: 'l1', label: 'Draft the whole quarterly report and send it round', detail: 'with the figures', color: 'hsl(var(--primary))', type: 'moment', timeLabel: '10:00' } as DayPageItem;
+    renderPage([short, long, base]);
+    const looks = screen.getAllByTestId('recap-entry').map(e => e.getAttribute('data-look'));
+    expect(looks).toEqual(['written', 'note', 'note']);
+    const entries = screen.getAllByTestId('recap-entry');
+    expect(entries[0].innerHTML).toContain('max-lg:bg-transparent');
+    expect(entries[1].innerHTML).not.toContain('max-lg:bg-transparent');
+  });
+});

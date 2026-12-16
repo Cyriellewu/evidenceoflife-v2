@@ -193,7 +193,9 @@ test.describe('Plan Recap pane @phone', () => {
     await text.scrollIntoViewIfNeeded();
     await expect(text).toBeVisible();
     await expectNotClipped(text);
-    const chip = page.getByTestId('recap-place-chip').filter({ hasText: 'Truckee River' });
+    // A photo moment writes its place once, as the print's handwritten caption (no place chip beside it).
+    await expect(page.getByTestId('recap-place-chip').filter({ hasText: 'Truckee River' })).toHaveCount(0);
+    const chip = page.getByTestId('photo-caption').filter({ hasText: 'Truckee River' });
     await chip.scrollIntoViewIfNeeded();
     await expectMaxLines(chip, 1);
     await expectNotClipped(chip, { allowEllipsis: true });
