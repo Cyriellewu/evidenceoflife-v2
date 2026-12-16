@@ -15,11 +15,13 @@ export const SHEET_KEYS_BY_TAB: Partial<Record<TabType, SheetKey[]>> = {
 
 /**
  * The nav entry that stays lit while this sheet is open: Notes lights Notes,
- * Postmarks belongs to Map, and What to eat / Upcoming / Habits belong to Day.
+ * the Postmarks sheet lights Profile on its Collection (keepsakes) tab and Map on
+ * its Travel tab, and What to eat / Upcoming / Habits belong to Day.
  */
-export function tabForSheet(sheet: SheetKey): TabType {
+export function tabForSheet(sheet: SheetKey, postmarksTab: 'keepsakes' | 'travel' = 'travel'): TabType {
   if (sheet === 'notes') return 'notes';
-  return sheet === 'postmarks' ? 'map' : 'today';
+  if (sheet === 'postmarks') return postmarksTab === 'keepsakes' ? 'profile' : 'map';
+  return 'today';
 }
 
 /** The sticker tool is a page of its own, reached from the Postmarks sheet. */

@@ -62,7 +62,7 @@ function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: num
  * moments the app already holds: no photo is shown or fetched here, and nothing new
  * is queried. Tapping a stamp opens that day on Today.
  */
-export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, momentFallback, onOpenCity, initialTab = 'keepsakes' }: {
+export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, momentFallback, onOpenCity, initialTab = 'keepsakes', lockTab = false }: {
   moments: Moment[];
   onOpenDate: (day: string) => void;
   onMakeSticker?: () => void;
@@ -73,6 +73,8 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
   /** Tapping a city stamp: open that city on the Map. */
   onOpenCity?: (cityId: string, center?: { name: string; lat: number; lng: number }) => void;
   initialTab?: 'keepsakes' | 'travel';
+  /** Show only `initialTab` and no tab switcher: Profile's Collection is keepsakes only, the Map's stamps are travel only. */
+  lockTab?: boolean;
 }) {
   const { lang, t } = useLanguage();
   const [tab, setTab] = useState<'keepsakes' | 'travel'>(initialTab);
@@ -102,10 +104,10 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
   return (
     <div className="flex h-full flex-col" data-testid="postmark-album">
       <SheetHeader
-        title={t('postmarks.title')}
+        title={lockTab ? t(tab === 'keepsakes' ? 'collection.title' : 'travel.title') : t('postmarks.title')}
         subtitle={tab === 'keepsakes' && entries.length > 0 ? t('postmarks.count').replace('{n}', String(entries.length)) : undefined}
       />
-      <div role="tablist" aria-label={t('postmarks.title')} className="mx-auto mt-1 flex w-full max-w-[420px] gap-1 px-4">
+      {!lockTab && <div role="tablist" aria-label={t('postmarks.title')} className="mx-auto mt-1 flex w-full max-w-[420px] gap-1 px-4">
         {(['keepsakes', 'travel'] as const).map((id) => (
           <button
             key={id}
@@ -119,7 +121,7 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
             {t(id === 'keepsakes' ? 'postmarks.tabKeepsakes' : 'postmarks.tabTravel')}
           </button>
         ))}
-      </div>
+      </div>}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3">
         {tab === 'travel' ? (
           <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className="mx-auto w-full max-w-[420px] px-3 pb-8 pt-5 sm:max-w-[560px]">

@@ -95,5 +95,18 @@ test.describe('desktop sheet pages keep the sidebar', () => {
     await page.getByRole('button', { name: 'See all' }).click();
     await expect(aside.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    // One home each: the Map's page is travel only, no Keepsakes tab.
+    await expect(page.getByRole('tab')).toHaveCount(0);
+  });
+
+  test('Collection opens from Profile on the keepsakes page, with Profile selected', async ({ page }) => {
+    await openDemo(page);
+    const aside = page.getByRole('complementary');
+    await aside.getByRole('button', { name: 'Demo User' }).click();
+    await page.getByTestId('profile-collection').click();
+    await expect(page.getByTestId('postmark-album')).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    await expect(aside.getByRole('button', { name: 'Demo User' })).toHaveAttribute('aria-current', 'true');
+    await expect(aside.getByRole('button', { name: 'Map', exact: true })).not.toHaveAttribute('aria-current', 'page');
   });
 });
