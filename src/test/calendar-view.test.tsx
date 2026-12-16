@@ -246,25 +246,25 @@ describe('CalendarView: doodles', () => {
     expect(circles[0].closest('button')).toHaveTextContent('8');
   });
 
-  it('in a month without today there is no circle at all; the picked day is a soft tint', () => {
+  it('in a month without today there is no underline; the picked day is circled in the accent, with no filled tint', () => {
     render(<CalendarView {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.queryAllByTestId('doodle-circle')).toHaveLength(0);
     const picked = screen.getByRole('button', { name: /^1/, pressed: true });
     expect(picked).toHaveTextContent('1');
-    expect(picked.className).toContain('bg-primary/10');
+    expect(picked.className).not.toContain('bg-primary');
+    expect(within(picked).getByTestId('doodle-circle').querySelector('path')!.getAttribute('stroke')).toContain('--primary');
+    expect(screen.getAllByTestId('doodle-circle')).toHaveLength(1);
   });
 
-  it('tints the picked day instead of circling it, next to today in its primary ring', () => {
+  it('circles the picked day (not a tint); today, no longer picked, is underlined', () => {
     render(<CalendarView {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: /^14/ }));
     const day = screen.getByRole('button', { name: /^14/ });
-    expect(day.className).toContain('bg-primary/10');
-    expect(within(day).queryByTestId('doodle-circle')).toBeNull();
-    expect(within(day).queryByTestId('doodle-underline')).toBeNull();
-    // Today (the 8th) keeps its own primary circle.
+    expect(day.className).not.toContain('bg-primary');
+    expect(within(day).getByTestId('doodle-circle').querySelector('path')!.getAttribute('stroke')).toContain('--primary');
     const today = screen.getByRole('button', { name: /^8/ });
-    expect(within(today).getByTestId('doodle-circle').querySelector('path')!.getAttribute('stroke')).toContain('--primary');
+    expect(within(today).queryByTestId('doodle-circle')).toBeNull();
+    expect(within(today).getByTestId('doodle-underline')).toBeInTheDocument();
     expect(screen.getAllByTestId('doodle-circle')).toHaveLength(1);
   });
 });
