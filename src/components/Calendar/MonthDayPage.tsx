@@ -99,7 +99,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
           <ChevronLeft size={20} />
         </button>
         <div className="min-w-0 flex-1 text-center" aria-live="polite">
-          <h2 data-testid="month-day-title" className="truncate font-handwriting text-title3 text-foreground">{title}</h2>
+          <h2 data-testid="month-day-title" className="truncate font-display font-semibold text-title3 text-foreground">{title}</h2>
           {count > 0 && <p className="text-caption text-muted-foreground">{countLabel}</p>}
         </div>
         <button type="button" onClick={onNext} aria-label={zh ? '后一天' : 'Next day'} className={arrow}>

@@ -562,7 +562,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     <div className="relative flex-1 min-h-full flex flex-col pb-0">
       {/* Phones: stick just under the top bar (safe area + 40px bar + 1px border)
           instead of sliding under its translucent backdrop, which ghosted. */}
-      <div className="sticky top-[calc(env(safe-area-inset-top)+41px)] z-20 bg-background md:top-0">
+      <div className={cn(
+        'sticky top-[calc(env(safe-area-inset-top)+41px)] z-20 md:top-0',
+        // Month sits on the page itself (its ambient glow), not on a flat slab; a soft blur keeps anything scrolled beneath legible.
+        viewMode === 'month' ? 'bg-transparent backdrop-blur-md' : 'bg-background',
+      )}>
         {/* Header: title with prev/next, the one view switcher, plus import & search.
             Phones: the switcher takes the top bar's centre (like Plan), so there is
             no second bar of controls above the calendar. */}
