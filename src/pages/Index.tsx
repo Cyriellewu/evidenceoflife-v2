@@ -583,7 +583,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     });
   }, [moments, deleteMoment, restoreMoment, lang]);
 
-  // Postmarks sheet: the nav opens Keepsakes, the Map's stamp strip "See all" opens Travel.
+  // Postmarks sheet, one home each: Profile's Collection opens Keepsakes only, the Map's stamp strip "See all" opens Travel only.
   const [postmarksTab, setPostmarksTab] = useState<'keepsakes' | 'travel'>('keepsakes');
   const openPostmarks = useCallback((tab: 'keepsakes' | 'travel') => {
     setPostmarksTab(tab);
@@ -667,7 +667,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       <div className="flex min-w-0 flex-1 h-full min-h-0">
         <AppSectionErrorBoundary label="SideNav">
           <SideNav
-            activeTab={activeSheet ? tabForSheet(activeSheet) : activeTab}
+            activeTab={activeSheet ? tabForSheet(activeSheet, postmarksTab) : activeTab}
             activeSheet={activeSheet}
             onTabChange={(tab) => {
               if (tab === 'notes') { setActiveSheet('notes'); return; }
@@ -682,7 +682,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             <MobileNavChrome
               open={mobileNavOpen}
               onOpenChange={setMobileNavOpen}
-              activeTab={activeSheet ? tabForSheet(activeSheet) : activeTab}
+              activeTab={activeSheet ? tabForSheet(activeSheet, postmarksTab) : activeTab}
               activeSheet={activeSheet}
               onTabChange={(tab) => {
                 if (tab === 'notes') { setActiveSheet('notes'); return; }
@@ -693,7 +693,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               centerSlot={
                 activeSheet && activeSheet !== 'food'
                   ? (activeSheet === 'notes' || activeSheet === 'postmarks'
-                    ? <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">{activeSheet === 'postmarks' ? t('postmarks.title') : lang === 'zh' ? '笔记' : 'Notes'}</span>
+                    ? <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">{activeSheet === 'postmarks' ? t(postmarksTab === 'keepsakes' ? 'collection.title' : 'travel.title') : lang === 'zh' ? '笔记' : 'Notes'}</span>
                     : upcomingSwitcher)
                   : undefined
               }
@@ -837,6 +837,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               <PostmarkAlbumView
                 key={postmarksTab}
                 initialTab={postmarksTab}
+                lockTab
                 moments={moments}
                 onOpenDate={(day) => { setActiveSheet(null); handleOpenDate(day); }}
                 onMakeSticker={() => navigate(STICKER_LAB_PATH)}
@@ -883,6 +884,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             getMomentsForDate={getMomentsForDate}
             todos={todos}
             importedEvents={importedEvents}
+            onOpenCollection={() => openPostmarks('keepsakes')}
           />
           )}
           </AppSectionErrorBoundary>

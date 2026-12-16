@@ -42,7 +42,8 @@ describe('Map travel stamp strip', () => {
     expect(index).toMatch(/onOpenPostmarks=\{\(\) => openPostmarks\('travel'\)\}/);
     expect(index).toMatch(/initialTab=\{postmarksTab\}/);
     expect(index).toMatch(/key=\{postmarksTab\}/);
-    expect(index.match(/openPostmarks\('keepsakes'\)/g)).toBeNull();
+    // keepsakes are opened from Profile's Collection only, never from the nav or the Map
+    expect(index.match(/openPostmarks\('keepsakes'\)/g)).toHaveLength(1);
     expect(index).toMatch(/onFocusLocation=\{handleFocusLocationOnMap\}/);
   });
 });

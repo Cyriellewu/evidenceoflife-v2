@@ -153,3 +153,11 @@ The month wall flags days with an open deadline with the same hand-drawn pennant
 - **Rejected (B):** flag right after the date number. On two-digit dates it crowds the numeral and collides with the selected circle.
 - **Overdue:** skipped. Only deadlines from today on are flagged. The month wall mostly looks back at memories, and an old flag on a past day reads as clutter; overdue items are already surfaced by Plan and the due notifications. Moving them onto today would put a flag on a day that never had that deadline.
 - **Day page:** the picked day lists its deadlines as handwritten "Due: ..." lines with a small flag, no boxes or pills.
+
+## Keepsakes move to Profile (Collection)
+
+IA rule: each item has one home, decided by time. Day = today, Calendar = by date, Map = places, Notes = undated, Profile = me / settings / collection.
+
+- **Decision (owner):** everyday keepsakes (the postmarks of ordinary days, the old "Keepsakes" tab of the Postmarks sheet) leave the Map. Profile gets one "Collection / 收藏" entry that opens them. Travel stamps (places) stay in Map, opened from the stamp strip's "See all".
+- **How:** the same sheet opens locked to one tab (`lockTab`): Profile shows keepsakes only, Map shows travel only, no tab switcher. The nav lights Profile on the Collection page and Map on the travel page.
+- **Rejected:** keeping the Keepsakes / Travel switcher in both entries (two homes for one item).

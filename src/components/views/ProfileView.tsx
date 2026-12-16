@@ -41,6 +41,8 @@ interface ProfileViewProps {
   getMomentsForDate: (date: string) => Moment[];
   todos?: Todo[];
   importedEvents?: ImportedEvent[];
+  /** Opens the keepsakes (postmark) collection page. */
+  onOpenCollection?: () => void;
 }
 
 function formatDuration(totalSeconds: number, lang: string) {
@@ -85,7 +87,7 @@ function dayTitle(key: string, zh: boolean): string {
   return zh ? `${m}月${d}日` : format(new Date(y, m - 1, d), 'EEE, MMM d');
 }
 
-export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, todos = [], importedEvents = [] }: ProfileViewProps) {
+export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, todos = [], importedEvents = [], onOpenCollection }: ProfileViewProps) {
   const { profile } = useProfile();
   const { isDemo } = useAuth();
   const { dues } = useDues();
@@ -278,6 +280,19 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                 ))}
               </div>
             </div>
+          </Section>
+        )}
+
+        {onOpenCollection && (
+          <Section
+            title={t('collection.title')}
+            action={
+              <button type="button" data-testid="profile-collection" onClick={onOpenCollection} className="inline-flex items-center gap-0.5 text-subhead text-primary">
+                {t('collection.open')} <ChevronRight size={15} />
+              </button>
+            }
+          >
+            <p className="text-subhead text-muted-foreground">{t('collection.hint')}</p>
           </Section>
         )}
 
