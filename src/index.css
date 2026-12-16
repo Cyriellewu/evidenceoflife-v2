@@ -1554,15 +1554,18 @@ html[data-today-switcher-live] .today-dock-shift {
 html[data-glass="off"] .glass-capsule-strong { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html[data-glass="off"] .glass-capsule { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* Phone Day > Timeline sits straight on the page, like a journal spread: no
-   rounded glass frame around it. PlanView wraps the timeline in a `glass-thin`
-   frame; this removes the chrome only (layout, padding and scroll stay). */
-@media (max-width: 767px) {
-  [data-today-pane]:has(> [data-plan-timeline]) {
-    background: none;
-    border-color: transparent;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+/* Day > Timeline is written straight on the dot-grid page, like a journal
+   spread: no glass frame, no rounded panel, no fill. PlanView wraps the timeline
+   in a `glass-thin` frame; this removes the chrome only (layout, padding and
+   scroll stay) and lays the same faint dot grid as Recap underneath. */
+[data-today-pane]:has(> [data-plan-timeline]) {
+  background-color: transparent;
+  background-image: radial-gradient(hsl(var(--foreground) / 0.06) 0.9px, transparent 1.2px);
+  background-size: 16px 16px;
+  background-position: 8px 8px;
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

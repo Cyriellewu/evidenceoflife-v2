@@ -180,3 +180,12 @@ Owner complaints: each task was a boxed card around a few words, meta were pills
 - **Chosen, C:** words-only meta, no dividers, generous rhythm, handwritten closing line.
 - **Rejected, A (hand-drawn dividers between rows):** reads as a ruled table, adds structure the page does not need, and a lone row got a stray rule under it.
 - **Rejected, B (doodle calendar/clock marks in meta, no dividers):** the extra marks widened the meta line so one word wrapped alone onto a second line on 390px; a mark per fact was noisier than the words.
+
+## Day > Plan > Timeline: written on the page, not boxed
+
+Owner: the Timeline pane still read as a hard rectangle sitting on the page; it should feel like a journal, written on the dot-grid paper.
+
+- **What drew the rectangle:** the PlanView `glass-thin rounded-3xl` frame (only removed on phones by #324, still there on desktop); three opaque canvas fills (scroll container, hour rail, content column); a `border-r` on the hour rail; full-width hour and half-hour grid lines that ran to the right edge; and the scroller cutting blocks off hard at its top and bottom edge.
+- **Chosen (variant C):** no frame, fill or border at any width, and the same faint dot grid as Recap underneath. One hand-drawn vertical margin rule with a tick at each hour replaces the straight spine. Hour and half-hour lines stay pencilled but fade out to the right before the edge. The scroller's top and bottom fade into the paper. Blocks, drag, resize and the now line are unchanged.
+- **Rejected A (dashed hour lines across the full width, no spine):** reads as ruled planner paper, but the dashes run the full width and become a grid again, and with the spine gone the block branch hooks float. Busier than the dot grid.
+- **Rejected B (margin rule only, no horizontal lines):** the calmest, but with no hour structure the long empty stretches (10:00 to 12:00) lose their scale, and drag-to-pick-a-range has nothing to aim at.

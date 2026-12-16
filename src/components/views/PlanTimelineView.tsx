@@ -50,7 +50,7 @@ import {
   TimelineIntervalPill,
   TimelineGapLabel,
   TimelineTodayRemainingPill,
-  TimelineSpine,
+  TimelineMarginRule,
   TimelineSpineBranch,
   TimelineHourLine,
   TimelineHalfHourLine,
@@ -151,6 +151,12 @@ interface PlanTimelineViewProps {
 }
 
 type TodoWithPlanMeta = Todo & { parent_due_id?: string | null; habit_category?: string | null };
+
+/** The timeline scrolls inside the page; its top and bottom edges fade into the paper instead of cutting off hard. */
+const TL_EDGE_FADE = {
+  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 32px), transparent 100%)',
+  maskImage: 'linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 32px), transparent 100%)',
+} as const;
 
 export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos, prevDayMoments, date, onUpdateTodo, onAddTodo, onDropTodo, onUnscheduleTodo, onDeleteTodo, onRenameTodo, onStartTimer, onUpdateMoment, onDeleteMoment, onUpdateGoogleEvent, onDeleteGoogleEvent, activeTimerIds, getTimerElapsed, onRestStart, onRestEnd, rhythmPresetId }: PlanTimelineViewProps) {
   const { t, lang } = useLanguage();
@@ -3108,7 +3114,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           on huge monitors so it doesn't eat the entire screen. */}
       <div
         className="relative flex flex-1 overflow-y-auto scrollbar-slim"
-        style={{ maxHeight: 'min(820px, calc(100vh - 220px))', minHeight: 360, backgroundColor: timelineCanvasBg }}
+        style={{ maxHeight: 'min(820px, calc(100vh - 220px))', minHeight: 360, ...TL_EDGE_FADE }}
         ref={containerRef}
         onDragOver={handleTimelineDragOver}
         onDrop={handleTimelineDrop}
@@ -3117,8 +3123,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       >
         {/* Hour labels + quiet “remaining” line (same column as screenshot) */}
         <div
-          className="flex-shrink-0 relative z-20 overflow-visible border-r border-[rgba(55,55,62,0.05)] dark:border-border/35"
-          style={{ width: TIME_RAIL_WIDTH_PX, height: totalHeight, backgroundColor: timelineCanvasBg }}
+          className="flex-shrink-0 relative z-20 overflow-visible"
+          style={{ width: TIME_RAIL_WIDTH_PX, height: totalHeight }}
         >
           {hours.map(h => {
             const top = minToY(h * 60);
@@ -3156,7 +3162,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           )}
           // pan-y: a finger swipe scrolls the day. Range picking on touch
           // needs a press-and-hold first (see startRangeSelection below).
-          style={{ height: totalHeight, backgroundColor: timelineCanvasBg, touchAction: 'pan-y' }}
+          style={{ height: totalHeight, touchAction: 'pan-y' }}
           title={lang === 'zh' ? '在空白处拖拽选择时段' : 'Drag on empty space to pick a time range'}
           onDragOver={handleTimelineDragOver}
           onDrop={handleTimelineDrop}
@@ -3218,11 +3224,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             />
           )}
 
-          {/* Quiet vertical "spine" running the full day — a single visual thread
-              the eye follows from wake to bed. Branches from each leftmost block
-              hook back onto it so the day reads as continuous, even when
-              individual blocks have gaps between them. */}
-          <TimelineSpine isDarkMode={isDarkMode} totalHeight={totalHeight} />
+          {/* Hand-drawn margin rule, like a notebook margin line, with a tick at
+              every hour: the one vertical thread the eye follows from wake to
+              bed. Branches from each leftmost block hook back onto it. */}
+          <TimelineMarginRule color={isDarkMode ? 'hsl(var(--foreground) / 0.26)' : 'hsl(var(--foreground) / 0.30)'} totalHeight={totalHeight} tickYs={hours.map(h => minToY(h * 60))} />
           {positioned.map(({ block, col }) => {
             if (col !== 0) return null;
             const startMinForBranch = block.actualStartMin ?? block.startMin;
@@ -3263,10 +3268,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 }}
               >
                 {isTopHalf && !isMidnightHour && (
-                  <TimelineHourLine variant={Math.floor(slot.startMin / 60)} color={timelineHourLineColor} />
+                  <TimelineHourLine variant={Math.floor(slot.startMin / 60)} color={timelineHourLineColor} fade />
                 )}
                 {isTopHalf && isMidnightHour && (
-                  <TimelineHourLine variant={1} strokeWidth={2} color={isDarkMode ? 'hsl(214 60% 68% / 0.32)' : 'hsl(214 50% 48% / 0.26)'} />
+                  <TimelineHourLine variant={1} strokeWidth={2} fade color={isDarkMode ? 'hsl(214 60% 68% / 0.32)' : 'hsl(214 50% 48% / 0.26)'} />
                 )}
                 {!isTopHalf && (
                   <TimelineHalfHourLine variant={Math.floor(slot.startMin / 30)} color={timelineHalfHourLineColor} />
