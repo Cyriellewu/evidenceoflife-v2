@@ -107,3 +107,21 @@ describe('CircularTimeRing awake stat', () => {
     expect(document.body.innerHTML).not.toContain('Outfit');
   });
 });
+
+describe('ProfileView journal page', () => {
+  it('has no rounded-3xl card frames or boxed stat strip; sections are handwritten headings over a hairline', () => {
+    const { container } = renderProfile();
+    expect(container.innerHTML).not.toContain('rounded-3xl');
+    expect(container.querySelector('.divide-x')).toBeNull();
+    const heading = screen.getByRole('heading', { name: 'Photos' });
+    expect(heading.className).toContain('font-handwriting');
+    expect(heading.closest('section')?.className).toContain('border-t');
+    expect(heading.closest('section')?.className).not.toMatch(/rounded|bg-|shadow/);
+  });
+
+  it('keeps the settings button and the stats as one handwritten sentence', () => {
+    renderProfile();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByTestId('profile-summary').className).toContain('font-handwriting');
+  });
+});

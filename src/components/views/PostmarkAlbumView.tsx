@@ -15,8 +15,6 @@ import type { Moment } from '@/types';
 type Entry = { id: string; day: string; mark: KeepsakePostmarkInfo };
 type Month = { key: string; entries: Entry[] };
 
-const COLUMNS = 3;
-
 /** A stamp sits a little crooked, the same way each time: -8 .. 8 degrees, never flat. */
 export function postmarkTiltFor(id: string): number {
   let h = 5381;
@@ -101,10 +99,6 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
     }
     return out;
   }, [entries]);
-  // The page always ends on a full row of slots, so a young album still looks composed.
-  const lastCount = months.length ? months[months.length - 1].entries.length : 0;
-  const emptySlots = Math.max(COLUMNS - (lastCount % COLUMNS || COLUMNS), months.length ? 0 : COLUMNS);
-
   return (
     <div className="flex h-full flex-col" data-testid="postmark-album">
       <SheetHeader
@@ -128,11 +122,11 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3">
         {tab === 'travel' ? (
-          <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className="postmark-page mx-auto w-full max-w-[420px] rounded-2xl border border-border/60 px-3 pb-8 pt-5 sm:max-w-[560px]">
+          <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className="mx-auto w-full max-w-[420px] px-3 pb-8 pt-5 sm:max-w-[560px]">
             <TravelStampsSection stamps={stamps} onOpenCity={onOpenCity} />
           </div>
         ) : (
-        <div data-testid="postmark-page" className="postmark-page mx-auto w-full max-w-[420px] rounded-2xl border border-border/60 px-3 pb-6 pt-5">
+        <div data-testid="postmark-page" className={`mx-auto flex w-full max-w-[420px] flex-col px-3 pb-6 pt-5 ${entries.length === 0 ? 'min-h-full justify-center' : ''}`}>
           {months.map(({ key, entries: list }, mi) => (
             <section key={key} className={mi > 0 ? 'mt-6' : undefined}>
               <h3 data-testid="postmark-month" className="mb-2 font-handwriting text-title3 text-foreground/80">
@@ -152,25 +146,11 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
                     </button>
                   </li>
                 ))}
-                {mi === months.length - 1 && Array.from({ length: emptySlots }, (_, i) => (
-                  <li key={`slot-${i}`} aria-hidden data-testid="postmark-empty-slot" className="flex justify-center">
-                    <span className="m-0.5 block aspect-square w-full max-w-[108px] rounded-full border border-dashed border-foreground/20" />
-                  </li>
-                ))}
               </ul>
             </section>
           ))}
-          {months.length === 0 && (
-            <ul className="grid grid-cols-3 gap-x-0 gap-y-3">
-              {Array.from({ length: emptySlots }, (_, i) => (
-                <li key={i} aria-hidden data-testid="postmark-empty-slot" className="flex justify-center">
-                  <span className="m-0.5 block aspect-square w-full max-w-[108px] rounded-full border border-dashed border-foreground/20" />
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-6 flex flex-col items-center gap-1 text-center">
-            <DoodleStamp size={22} className="text-muted-foreground" />
+          <div className={`flex flex-col items-center gap-1 text-center ${entries.length === 0 ? 'pb-12' : 'mt-6'}`}>
+            <DoodleStamp size={entries.length === 0 ? 44 : 22} strokeWidth={entries.length === 0 ? 1.5 : undefined} className={entries.length === 0 ? 'mb-2 text-foreground/45' : 'text-muted-foreground'} />
             {entries.length === 0 && <p className="font-handwriting text-title3 text-foreground">{t('postmarks.emptyTitle')}</p>}
             <p data-testid="postmark-invite" className="max-w-[18rem] text-footnote text-muted-foreground">
               {entries.length === 0 ? t('postmarks.emptyHint') : t('postmarks.nextHint')}

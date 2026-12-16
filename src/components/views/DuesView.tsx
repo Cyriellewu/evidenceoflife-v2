@@ -29,6 +29,7 @@ import {
   CompactHabitCard,
 } from '@/components/views/dues/DueCards';
 import { DueCard } from '@/components/views/dues/DueCard';
+import { DoodleCalendar, DoodleHabit } from '@/components/DoodleIcons';
 import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
 import { SheetComposer } from '@/components/sheet/SheetComposer';
 import { toast } from 'sonner';
@@ -565,11 +566,14 @@ export function DuesView({
       )}
 
       {!hasFutureCommitments && lockedMode && !lastAdded && (
-        <p className="mb-6 px-1 text-footnote text-muted-foreground">
+        <div data-testid="upcoming-empty" className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
           {isDeadlineMode
-            ? (lang === 'zh' ? '暂时没有要赶的截止任务。' : 'Nothing due right now.')
-            : (lang === 'zh' ? '还没有习惯。在上面输入想坚持的小事，比如「跑步」。' : 'No habits yet. Type something repeatable below, like “run”.')}
-        </p>
+            ? <DoodleCalendar size={44} strokeWidth={1.5} className="text-foreground/45" />
+            : <DoodleHabit size={44} strokeWidth={1.5} className="text-foreground/45" />}
+          <p className="max-w-[18rem] font-handwriting text-title3 text-foreground/80">
+            {isDeadlineMode ? t('dues.emptyDeadlines') : t('dues.emptyHabits')}
+          </p>
+        </div>
       )}
 
       {hasFutureCommitments && !lockedMode && (
