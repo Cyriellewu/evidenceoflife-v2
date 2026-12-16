@@ -2060,14 +2060,20 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           const rows = planRecapRows(blockInput);
                           const rowSideOf = new Map<number, 'left' | 'right'>();
                           for (const row of rows) for (const bi of row.cells) rowSideOf.set(bi, row.side);
-                          const cardMeta = new Map<TaggedItem, { tape: boolean; side: 'left' | 'right'; media: boolean }>();
+                          // Phone: two neighbouring cards share one row in two columns (a print stacks over
+                          // its caption there), so no card sits alone beside an empty half of the page.
+                          const isTwoUp = (row: (typeof rows)[number]) => isMobile && row.cells.length === 2
+                            && row.cells.every(bi => blocks[bi].kind === 'card' && !blockInput[bi].solo);
+                          const twoUpBlocks = new Set(rows.filter(isTwoUp).flatMap(row => row.cells));
+                          const cardMeta = new Map<TaggedItem, { tape: boolean; side: 'left' | 'right'; media: boolean; stack: boolean }>();
                           for (const block of blocks) {
                             if (block.kind !== 'card') continue;
                             const it = sectionItems[block.index];
                             const media = hasMedia(it) && !mergeMembers.has(it);
                             const tape = media && tapeUsed < MAX_TAPE_STRIPS;
                             if (tape) tapeUsed += 1;
-                            cardMeta.set(it, { tape, side: rowSideOf.get(blocks.indexOf(block)) ?? 'left', media });
+                            const bi = blocks.indexOf(block);
+                            cardMeta.set(it, { tape, side: rowSideOf.get(bi) ?? 'left', media, stack: media && twoUpBlocks.has(bi) });
                           }
                           const renderSegment = (item: TaggedItem, ii: number) => {
                           const meta = cardMeta.get(item);
@@ -2311,7 +2317,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               ) : undefined}
                               mediaSide={meta?.side}
                               mediaBelow
-                              mediaStack={moment.photos.length > 1}
+                              mediaStack={moment.photos.length > 1 || !!meta?.stack}
                               headerExtra={moment.photos.length > 0 && onEditMoment && editingMoment !== moment.id ? (
                                 <button
                                   type="button"
@@ -2683,14 +2689,16 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     return its.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="lg:mb-8 lg:break-inside-avoid">{insertFor.get(it)}</div>] : []));
                                   });
                                   const pairShort = row.kind === 'pair' && row.cells.every(bi => blockInput[bi].short);
+                                  const twoUp = pairShort || isTwoUp(row);
                                   const left = row.side === 'left';
                                   const cellClass = (ci: number, isPhoto: boolean, bi: number) => {
                                     const base = 'min-w-0 lg:mb-8 lg:break-inside-avoid';
                                     // Slips stuck on the page: every other small note sits a touch to the side.
                                     const slip = !isPhoto && !colMode && bi % 2 === 1 && 'lg:translate-x-3';
                                     switch (row.kind) {
-                                      case 'mixed': return cn(base, slip, !isPhoto && !left && 'max-lg:self-end');
-                                      case 'pair': return cn(base, slip, ci === 1 && !pairShort && 'max-lg:self-end');
+                                      case 'mixed': return cn(base, slip, twoUp ? !isPhoto && 'max-lg:self-center' : !isPhoto && !left && 'max-lg:self-end');
+                                      case 'duo': return cn(base, slip, twoUp && ci === 1 && 'max-lg:mt-10');
+                                      case 'pair': return cn(base, slip, ci === 1 && (twoUp ? !pairShort && 'max-lg:mt-6' : 'max-lg:self-end'));
                                       default: return cn(base, slip, row.kind === 'small' && !left && 'max-lg:self-end');
                                     }
                                   };
@@ -2700,7 +2708,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       <div
                                         data-testid="recap-row"
                                         data-kind={row.kind}
-                                        className={cn(pairShort ? 'grid grid-cols-2 items-start gap-x-3' : 'flex flex-col gap-y-4', 'lg:contents')}
+                                        className={cn(twoUp ? 'grid grid-cols-2 items-start gap-x-3' : 'flex flex-col gap-y-4', 'lg:contents')}
                                       >
                                         {row.cells.map((bi, ci) => {
                                           const block = blocks[bi];

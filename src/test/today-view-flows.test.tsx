@@ -566,6 +566,27 @@ describe('TodayView recap journal page', () => {
     expect(screen.queryByTestId('recap-card-outline')).toBeNull();
   });
 
+  it('on a phone, two neighbouring cards share a row in two columns, with the print stacked over its caption', () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      renderToday({}, [
+        moment({ id: 'n0', text: 'Morning reset', createdAt: at('08:00'), timer_seconds: 25 * 60 }),
+        moment({ id: 'n00', text: 'Draft notes', createdAt: at('08:30'), timer_seconds: 25 * 60 }),
+        moment({ id: 'p1', text: 'Juicy.', photos: ['user/p.jpg'], createdAt: at('09:00') }),
+        moment({ id: 'n1', text: 'Bike map', createdAt: at('09:30'), timer_seconds: 25 * 60 }),
+      ]);
+      const rows = screen.getAllByTestId('recap-row');
+      expect(rows.map(r => r.getAttribute('data-kind'))).toEqual(['pair', 'mixed']);
+      // Neither row leaves a card alone beside an empty half of the screen.
+      for (const row of rows) expect(row.className).toContain('grid-cols-2');
+      const print = screen.getAllByTestId('recap-entry').find(e => e.getAttribute('data-look') === 'print')!;
+      expect(print.firstElementChild!.className).toContain('flex-col');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    }
+  });
+
   it('puts the day stamp with the day summary ("Your day"), not beside the first time-of-day heading', () => {
     renderToday({}, [moment({ id: 'a', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 })]);
     const stamp = screen.getByTestId('recap-stamp');
