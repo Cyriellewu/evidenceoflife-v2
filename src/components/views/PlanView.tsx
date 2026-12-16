@@ -760,7 +760,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             )}
             <div className="contents font-handwriting text-footnote text-muted-foreground/70">
               {statusLabel && (
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
                   {todo.is_completed
                     ? <DoodleCheck animate={false} strokeWidth={2.4} color="hsl(var(--primary) / 0.7)" className="h-[11px] w-[11px]" />
                   : isOngoing
@@ -775,6 +775,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   >{statusLabel}</span>
                 </span>
               )}
+              {/* Tag and work type wrap as one unit, so a lone "Deep"/"Admin" never drops under the title by itself. */}
+              <span data-testid="plan-task-meta-group" className="inline-flex min-w-0 items-center gap-x-2 whitespace-nowrap">
               {tagLabel && (
                 <span
                   className="inline-flex max-w-[110px] min-w-0 items-center gap-1 text-muted-foreground/75"
@@ -827,6 +829,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   </div>
                 </PopoverContent>
               </Popover>
+              </span>
               {hasProgress && !hasSteps && (
                 <span data-testid="plan-task-progress" className="inline-flex flex-shrink-0 items-center gap-1.5 text-footnote text-primary/80">
                   <span className="relative inline-block h-1 w-4">
