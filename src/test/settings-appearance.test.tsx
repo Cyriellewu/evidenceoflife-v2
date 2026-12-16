@@ -12,7 +12,6 @@ vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', setLan
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({ user: null, isDemo: true, signOut: vi.fn() }),
 }));
-vi.mock('@/components/CircularTimeRing', () => ({ CircularTimeRing: () => null }));
 vi.mock('@/components/GoogleCalendarButton', () => ({ GoogleCalendarButton: () => null }));
 vi.mock('@/components/PasswordSetting', () => ({ PasswordSetting: () => null }));
 vi.mock('@/components/StorageImage', () => ({ StorageImage: () => null }));
@@ -124,10 +123,10 @@ describe('no Apply bar', () => {
 });
 
 describe('group order', () => {
-  it('lists Profile, Appearance, Sleep, Connections, Account & data', () => {
+  it('lists Profile, Your day, Look, Connections, Data & account', () => {
     renderSettings();
     const heads = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    expect(heads).toEqual(['Profile', 'Appearance', 'Sleep', 'Connections', 'Account & data']);
+    expect(heads).toEqual(['Profile', 'Your day', 'Look', 'Connections', 'Data & account']);
     expect(screen.queryByText('Day rhythm')).toBeNull();
     expect(screen.queryByText('General')).toBeNull();
   });
@@ -140,17 +139,19 @@ describe('group order', () => {
 });
 
 describe('custom accent', () => {
-  it('writes --primary and a contrasting --primary-foreground, persisted immediately', () => {
+  it('previews --primary and a contrasting --primary-foreground as it is dragged, and persists when it settles', () => {
     renderSettings();
     const input = screen.getByLabelText('Custom accent color');
     fireEvent.change(input, { target: { value: '#ffeb3b' } });
     expect(root.style.getPropertyValue('--primary')).toBe('54 100% 62%');
     expect(root.style.getPropertyValue('--ring')).toBe('54 100% 62%');
     expect(root.style.getPropertyValue('--primary-foreground')).toBe('0 0% 0%');
+    fireEvent.blur(input);
     expect(localStorage.getItem('app-accent')).toBe('custom:#ffeb3b');
 
     fireEvent.change(input, { target: { value: '#1a237e' } });
     expect(root.style.getPropertyValue('--primary-foreground')).toBe('0 0% 100%');
+    fireEvent.blur(input);
     expect(localStorage.getItem('app-accent')).toBe('custom:#1a237e');
   });
 

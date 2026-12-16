@@ -29,19 +29,27 @@ describe('Notes is a standalone sheet (the Links hub is gone)', () => {
   it('nav config maps the notes opener to the notes sheet only and calls it Notes', () => {
     expect(SHEET_KEYS_BY_TAB.notes).toEqual(['notes']);
     const labels = sheetGroups.flatMap((g) => g.items).map((i) => i.shortLabel);
-    expect(labels.slice(0, 2)).toEqual(['Notes', 'Upcoming']);
+    expect(labels).toEqual(['Notes', 'Upcoming', 'What to eat', 'Postmarks']);
     expect(labels).not.toContain('Library');
     expect(JSON.stringify(sheetGroups)).not.toMatch(/links?\b/i);
   });
 
-  it('the phone drawer has no Links row and no Library label; Upcoming keeps Deadlines + Habits', () => {
+  it('the phone drawer has no Links row, no Library label and no Deadlines / Habits rows', () => {
     render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} /></LanguageProvider>);
     const drawer = screen.getByRole('dialog');
     expect(within(drawer).queryByText(/^Links$/)).toBeNull();
     expect(within(drawer).queryByText(/^Library$/)).toBeNull();
     expect(within(drawer).getAllByText(/^Notes$/).length).toBeGreaterThan(0);
-    expect(within(drawer).getByText(/^Deadlines$/)).toBeInTheDocument();
-    expect(within(drawer).getByText(/^Habits$/)).toBeInTheDocument();
+    expect(within(drawer).queryByText(/^Deadlines$/)).toBeNull();
+    expect(within(drawer).queryByText(/^Habits$/)).toBeNull();
+  });
+
+  it('Deadlines and Habits are reached inside the Upcoming sheet (its switcher), and Upcoming stays lit for both', () => {
+    expect(SHEET_KEYS_BY_TAB.dues).toEqual(['dues', 'habits']);
+    const shell = readFileSync('src/pages/Index.tsx', 'utf8');
+    expect(shell).toMatch(/label: lang === 'zh' \? '截止' : 'Deadlines'/);
+    expect(shell).toMatch(/label: lang === 'zh' \? '习惯' : 'Habits'/);
+    expect(shell).toMatch(/titleSlot=\{upcomingSwitcher\}/);
   });
 
   it('the app shell no longer wires a Links sheet or its Notes | Links switcher', () => {

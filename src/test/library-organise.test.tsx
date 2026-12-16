@@ -300,7 +300,9 @@ describe('StickyNotesView categories', () => {
   it('renders the empty state with no notes and no categories', () => {
     localStorage.setItem(categoriesKey('demo-user-000'), '[]');
     renderView();
-    expect(screen.getByText('No notes yet — create one above')).toBeInTheDocument();
+    expect(screen.getByText('No notes yet — type one below')).toBeInTheDocument();
+    expect(screen.getByTestId('notes-empty').querySelector('[data-testid="doodle-icon-notepad"]')).not.toBeNull();
+    expect(screen.queryByText(/press Enter to create one/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Unsorted' })).toBeInTheDocument();
   });
 

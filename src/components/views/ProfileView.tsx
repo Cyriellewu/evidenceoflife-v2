@@ -18,6 +18,8 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { TAG_CATEGORY_ICONS } from '@/lib/autoTag';
 import { getMomentDisplayTags } from '@/lib/momentTags';
+import { useAuth } from '@/hooks/useAuth';
+import { anchoredTodayStr } from '@/lib/demoAnchor';
 import { buildLocalLifeReplay, pickReplayLang, replayStoryMatchesLang, sortReplayEvents } from '@/components/views/today/todayHelpers';
 import { format } from 'date-fns';
 import { DayRecord, Moment } from '@/types';
@@ -86,6 +88,7 @@ function dayTitle(key: string, zh: boolean): string {
 
 export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, todos = [], importedEvents = [] }: ProfileViewProps) {
   const { profile } = useProfile();
+  const { isDemo } = useAuth();
   const { dues } = useDues();
   const { lang, t } = useLanguage();
   const zh = lang === 'zh';
@@ -98,7 +101,8 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
   const [lifeReplay, setLifeReplay] = useState<string | null>(null);
   const [replayLoading, setReplayLoading] = useState(false);
 
-  const todayStr = format(new Date(), 'yyyy-MM-dd');
+  // Life Replay is about "today": in the public demo that is its pinned data day.
+  const todayStr = anchoredTodayStr(isDemo);
   const todayMoments = useMemo(() => moments.filter(m => m.date === todayStr), [moments, todayStr]);
   const todayTodos = useMemo(() => todos.filter(todo => todo.date === todayStr), [todos, todayStr]);
   const todayImportedEvents = useMemo(

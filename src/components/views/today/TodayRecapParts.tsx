@@ -224,7 +224,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
   const replayLang = storyLang ?? pickReplayLang([], lang);
   const events = useMemo(() => buildReplayEvents(items, replayLang), [items, replayLang]);
   const localStory = useMemo(
-    () => (localOnly ? buildLocalLifeReplay(events, lang, replayLang) : null),
+    () => (localOnly ? buildLocalLifeReplay(events, lang, replayLang, dateKey) : null),
     [localOnly, events, lang, replayLang],
   );
 
@@ -241,9 +241,9 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
       });
       if (fnError) throw fnError;
       // A story in the other language (the model sometimes drifts) gives way to the one-language template.
-      setStory(data?.story && replayStoryMatchesLang(data.story, target) ? data.story : buildLocalLifeReplay(targetEvents, lang, target));
+      setStory(data?.story && replayStoryMatchesLang(data.story, target) ? data.story : buildLocalLifeReplay(targetEvents, lang, target, dateKey));
     } catch {
-      const fallbackStory = buildLocalLifeReplay(targetEvents, lang, target);
+      const fallbackStory = buildLocalLifeReplay(targetEvents, lang, target, dateKey);
       if (fallbackStory) {
         setStory(fallbackStory);
         setError(false);
@@ -267,12 +267,27 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
   if (events.length < 3) return null;
   if (localOnly && !localStory) return null;
 
+  // The stamp on the note's last line: the day it is about, in the story's language.
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const stamp = y && m && d ? (replayLang === 'zh' ? `${m}月${d}日` : format(new Date(y, m - 1, d), 'MMM d')) : '';
+  const body = localOnly ? localStory : story && !loading ? story : null;
+
   return (
-    <div className={cn(className, 'rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.04] to-primary/[0.08] px-3.5 py-3')}>
-      <div className="mb-2 flex items-center justify-between">
+    <div
+      className={cn(
+        className,
+        'note-tone note-cream note-paper relative -rotate-1 rounded-md bg-[color:var(--note-surface)] px-4 pb-2.5 pt-4 text-[color:var(--note-ink)] motion-reduce:rotate-0',
+      )}
+    >
+      <span
+        aria-hidden
+        data-testid="life-replay-tape"
+        className="pointer-events-none absolute -top-2 left-1/2 h-4 w-11 -translate-x-1/2 rotate-2 rounded-[2px] bg-primary/30 dark:bg-primary/40"
+      />
+      <div className="mb-1.5 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <ReplayDoodle size={18} />
-          <p className="text-caption font-medium tracking-wide text-primary/70">{t('recap.lifeReplay')}</p>
+          <ReplayDoodle size={16} />
+          <p className="text-caption2 font-medium text-[color:var(--note-ink)] opacity-70">{t('recap.lifeReplay')}</p>
         </div>
         <div className="flex items-center gap-1">
           {(localOnly ? localStory : story) && !loading && (
@@ -291,7 +306,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
             </button>
           )}
           {story && !loading && !localOnly && (
-            <button onClick={() => generate()} className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/40 transition-colors hover:bg-secondary/50 hover:text-muted-foreground">
+            <button onClick={() => generate()} className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/50 transition-colors hover:bg-secondary/50 hover:text-muted-foreground">
               ↻ {lang === 'zh' ? '重新生成' : 'Regenerate'}
             </button>
           )}
@@ -300,23 +315,26 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
       {loading && (
         <div className="flex items-center gap-2 py-1.5">
           <div className="h-3 w-3 rounded-full border-2 border-primary/20 border-t-primary/60 animate-spin" />
-          <span className="text-caption italic text-muted-foreground/50">
+          <span className="text-caption italic text-muted-foreground/60">
             {lang === 'zh' ? '正在回放你的一天...' : 'Replaying your day...'}
           </span>
         </div>
       )}
-      {(localOnly ? localStory : story && !loading ? story : null) && (
-        <p className="text-footnote leading-[1.55] text-foreground/80 font-light">
-          {localOnly ? localStory : story}
+      {body && (
+        <p data-testid="life-replay-story" className="font-handwriting text-subhead leading-relaxed">
+          {body}
         </p>
       )}
       {error && !loading && (
         <div className="flex items-center gap-2">
-          <p className="text-caption text-muted-foreground/40">{t('recap.generateFailed')}</p>
+          <p className="text-caption text-muted-foreground/60">{t('recap.generateFailed')}</p>
           <button onClick={() => generate()} className="text-caption2 text-primary/60 hover:text-primary">
             {lang === 'zh' ? '重试' : 'Retry'}
           </button>
         </div>
+      )}
+      {body && stamp && (
+        <p data-testid="life-replay-date" className="mt-1.5 text-right font-caption text-caption2 opacity-60">{stamp}</p>
       )}
     </div>
   );

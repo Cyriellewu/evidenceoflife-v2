@@ -53,3 +53,41 @@ export function fitText(ctx: CanvasRenderingContext2D, text: string, size: numbe
   }
   return s;
 }
+
+/**
+ * Greedy wrap of `text` onto lines of the given widths (one width per line).
+ * Breaks at spaces; text without spaces (Chinese) breaks between characters, as
+ * does a word wider than a line. Text that runs past the last line is cut, and
+ * the last line ends with an ellipsis.
+ */
+export function wrapToLines(measure: (s: string) => number, text: string, widths: number[]): string[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean || !widths.length) return [];
+  const widthAt = (i: number) => widths[Math.min(i, widths.length - 1)];
+  // Chinese (even with a stray space or a Latin word) wraps between characters.
+  const sep = /[\u3000-\u9fff\uff00-\uffef]/.test(clean) || !clean.includes(' ') ? '' : ' ';
+  const lines: string[] = [];
+  let line = '';
+  for (const word of clean.split(sep)) {
+    const joined = line ? line + sep + word : word;
+    if (measure(joined) <= widthAt(lines.length)) { line = joined; continue; }
+    if (line) { lines.push(line); line = ''; }
+    let rest = word;
+    while (measure(rest) > widthAt(lines.length)) {
+      let n = 1;
+      while (n < rest.length && measure(rest.slice(0, n + 1)) <= widthAt(lines.length)) n++;
+      lines.push(rest.slice(0, n));
+      rest = rest.slice(n);
+    }
+    line = rest;
+  }
+  if (line) lines.push(line);
+  for (let i = 0; i < lines.length; i++) lines[i] = lines[i].trim();
+  if (lines.length <= widths.length) return lines;
+  const kept = lines.slice(0, widths.length);
+  let last = kept[kept.length - 1];
+  // Drop whole words when the text has them, else characters, until the ellipsis fits.
+  while (last && measure(last + '…') > widths[kept.length - 1]) last = sep && last.includes(' ') ? last.slice(0, last.lastIndexOf(' ')) : last.slice(0, -1);
+  kept[kept.length - 1] = last.trimEnd() + '…';
+  return kept;
+}

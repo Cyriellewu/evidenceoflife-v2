@@ -73,16 +73,16 @@ describe('MobileNavChrome swipe-to-close', () => {
   });
 });
 
-describe('MobileNavChrome drawer hierarchy', () => {
-  it('sets Notes and Upcoming a step smaller than the main tabs, and their children smaller again (one step below the first WenKai pass, owner: too big)', async () => {
+describe('MobileNavChrome drawer rows', () => {
+  it('every row (main tabs and Notes / Upcoming / ...) is the same 44px row with the same label size', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
-    const label = (name: RegExp) => screen.getAllByText(name)[0];
-    expect(label(/^Day$/).className).toContain('text-title2');
-    expect(label(/^Notes$/).className).toContain('text-title3');
-    expect(label(/^Upcoming$/).className).toContain('text-title3');
-    // An Upcoming child such as Deadlines sits a size below its parent.
-    expect(label(/^Deadlines$/).className).toContain('text-headline');
+    for (const name of [/^Day$/, /^Notes$/, /^Upcoming$/, /^What to eat$/, /^Postmarks$/]) {
+      const label = screen.getAllByText(name)[0];
+      expect(label.className).toContain('text-title3');
+      expect(label.closest('button')!.className).toContain('h-11');
+    }
+    expect(screen.queryByText(/Deadlines & habits|Spin for a meal/)).toBeNull();
   });
 });
 
@@ -110,22 +110,27 @@ describe('MobileNavChrome drawer branding and tree', () => {
     expect(logo.className).not.toContain('h-12');
   });
 
-  it('draws each child a short thin elbow, not a long branch', async () => {
+  it('has no tree connectors and no Deadlines / Habits child rows (they live inside the Upcoming sheet)', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
-    const connectors = screen.getAllByTestId('drawer-connector');
-    expect(connectors.length).toBeGreaterThanOrEqual(2);
-    for (const c of connectors) {
-      expect(c.tagName.toLowerCase()).toBe('svg');
-      expect(c.getAttribute('stroke')).toBe('currentColor');
-      expect(c.getAttribute('stroke-width')).toBe('1.5');
-      expect(c.getAttribute('preserveAspectRatio')).toBeNull();
-      const cls = c.getAttribute('class')!;
-      expect(cls).toContain('h-[18px]');
-      expect(cls).toContain('w-[14px]');
-      expect(cls).not.toMatch(/h-\[calc\(50%\+/);
-      expect(c.querySelector('path')!.getAttribute('d')).toBe('M1.5 0 V11 Q1.5 16.5 7 16.5 H13');
-    }
+    expect(screen.queryAllByTestId('drawer-connector')).toHaveLength(0);
+    expect(screen.queryByText(/^Deadlines$/)).toBeNull();
+    expect(screen.queryByText(/^Habits$/)).toBeNull();
+  });
+
+  it('gives the profile its own footer row below the nav list instead of floating over it', async () => {
+    setup(true);
+    const { screen } = await import('@testing-library/react');
+    const footer = screen.getByTestId('drawer-footer');
+    const nav = screen.getByRole('navigation');
+    expect(nav.contains(footer)).toBe(false);
+    expect(footer.previousElementSibling).toBe(nav);
+    const profile = footer.querySelector('button')!;
+    expect(profile.className).not.toMatch(/absolute|fixed/);
+    expect(footer.className).toContain('shrink-0');
+    expect(nav.className).toContain('overflow-y-auto');
+    expect(nav.className).toContain('flex-1');
+    expect(nav.className).not.toContain('pb-28'); // the old spacer that hid the floating avatar
   });
 });
 
@@ -150,11 +155,12 @@ describe('MobileNavChrome drawer redesign', () => {
     expect(divider.previousElementSibling).toBe(screen.getByTestId('drawer-wordmark').parentElement);
     const day = screen.getAllByText(/^Day$/)[0].closest('button')!;
     expect(day).toHaveAttribute('aria-current', 'true');
-    expect(day.className).toContain('rounded-full');
-    expect(day.className).not.toContain('bg-foreground/[0.09]');
+        expect(day.className).not.toContain('bg-foreground/[0.09]');
     expect(day.querySelector('[data-testid="doodle-underline"]')).toBeNull();
     expect(day.className).toContain('bg-primary/10');
-    expect(day.querySelector('[data-testid="nav-label"]')!.className).toContain('font-semibold');
+    expect(day.querySelector('[data-testid="nav-label"]')!.className).not.toContain('font-semibold');
+    expect(day.className).toContain('h-11');
+    expect(day.className).not.toMatch(/border|ring-|outline/);
     expect(day.className).not.toContain('glass-thin');
   });
 

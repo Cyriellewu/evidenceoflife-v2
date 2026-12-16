@@ -66,10 +66,10 @@ describe('no AI sparkle on the Recap / Today / day page', () => {
 });
 
 describe('the day stamp', () => {
-  it('is the hand-drawn circle with moments and time, tilted, no inked date frame', () => {
-    render(<RecapStamp count={7} active="3h" unit="moments" />);
+  it('is the hand-drawn circle with the date, tilted, no inked date frame', () => {
+    render(<RecapStamp day="15" month="Dec" />);
     const stamp = screen.getByTestId('recap-stamp');
-    expect(stamp).toHaveTextContent('73h');
+    expect(stamp).toHaveTextContent('15Dec');
     expect(stamp.className).toMatch(/-rotate-\[/);
     expect(stamp.className).toContain('motion-reduce:rotate-0');
     expect(stamp.getAttribute('aria-hidden')).toBe('true');
@@ -78,10 +78,10 @@ describe('the day stamp', () => {
     expect(screen.queryByTestId('recap-stamp-date')).toBeNull();
   });
 
-  it('TodayView passes no date to the stamp (the header already shows the day)', () => {
+  it('TodayView stamps the selected date and no longer repeats the stats line counts', () => {
     const src = read('src/components/views/TodayView.tsx');
-    expect(src).toMatch(/<RecapStamp count=/);
-    expect(src).not.toMatch(/<RecapStamp date=/);
+    expect(src).toMatch(/<RecapStamp day=\{format\(selectedDate, 'd'\)\}/);
+    expect(src).not.toMatch(/<RecapStamp count=/);
   });
 });
 
@@ -139,33 +139,48 @@ describe('the daily summary is one language', () => {
   it('toggling an English UI story to 中文 leaves no English template or stand-in words', () => {
     render(<LifeReplay items={untitled} lang="en" dateKey="2026-04-08" localOnly className="" />);
     fireEvent.click(screen.getByTestId('life-replay-translate'));
-    const text = document.querySelector('p.leading-\\[1\\.55\\]')!.textContent!;
-    expect(text).toMatch(/^今天一共串起了 3 个片段/);
+    const text = screen.getByTestId('life-replay-story').textContent!;
+    expect(text).toMatch(/「记录」/);
+    expect(text).toMatch(/另外还有2个瞬间/);
     expect(text.replace(quoted, '')).not.toMatch(/[A-Za-z]/);
-    expect(text).toContain('「记录」');
     expect(text).not.toContain('Moment');
+    expect(screen.getByTestId('life-replay-date')).toHaveTextContent('4月8日');
   });
 
   it('toggling a Chinese UI story to EN leaves no Chinese stand-in', () => {
     render(<LifeReplay items={untitled} lang="zh" dateKey="2026-04-08" localOnly className="" />);
     fireEvent.click(screen.getByTestId('life-replay-translate'));
-    const text = document.querySelector('p.leading-\\[1\\.55\\]')!.textContent!;
-    expect(text).toMatch(/^You started with Moment at 08:00/);
+    const text = screen.getByTestId('life-replay-story').textContent!;
+    expect(text).toContain('\u201cMoment\u201d');
     expect(text).not.toMatch(/[㐀-鿿]/);
+    expect(screen.getByTestId('life-replay-date')).toHaveTextContent('Apr 8');
   });
 
-  it('zh output has no template English words (the person\'s titles aside)', () => {
+  it('zh output has no Latin: English titles are counted, never quoted', () => {
     const story = buildLocalLifeReplay(typed, 'zh')!;
-    expect(story.replace(quoted, '')).not.toMatch(/[A-Za-z]/);
-    expect(story).toContain('Coffee with Sam');
+    expect(story).not.toMatch(/[A-Za-z]/);
+    expect(story).not.toContain('Coffee with Sam');
   });
 
-  it('en output has no template CJK (the person\'s titles aside)', () => {
+  it('en output has no CJK: Chinese titles are counted, never quoted', () => {
     const story = buildLocalLifeReplay(typedZh, 'en')!;
-    const titles = typedZh.map(e => e.title);
-    const rest = titles.reduce((s, t) => s.split(t).join(''), story);
-    expect(rest).not.toMatch(/[㐀-鿿]/);
-    expect(story).toContain('早上去公园散步');
+    expect(story).not.toMatch(/[㐀-鿿]/);
+    expect(story).toMatch(/4 moments today/);
+  });
+
+  it('the Life Replay is a sticky note: tilted, taped (not a photo washi), with a date stamp', () => {
+    render(<LifeReplay items={untitled} lang="en" dateKey="2026-12-15" localOnly className="" />);
+    const tape = screen.getByTestId('life-replay-tape');
+    expect(tape).toBeInTheDocument();
+    expect(screen.queryByTestId('recap-washi')).toBeNull();
+    const note = tape.parentElement!;
+    expect(note.className).toContain('-rotate-1');
+    expect(note.className).toContain('motion-reduce:rotate-0');
+    expect(note.className).toContain('note-tone');
+    expect(screen.getByTestId('life-replay-story').className).toContain('font-handwriting');
+    const stamp = screen.getByTestId('life-replay-date');
+    expect(stamp).toHaveTextContent('Dec 15');
+    expect(stamp.parentElement!.lastElementChild).toBe(stamp);
   });
 
   it('judges a service story by its language', () => {
@@ -182,7 +197,7 @@ describe('the daily summary is one language', () => {
     render(<LifeReplay items={['Morning reset', 'Deep work', 'Walk'].map((title, i) => ({ type: 'todo', time: at(8 + i * 2), data: { title } }))} lang="zh" dateKey="2026-04-08" className="" />);
     await waitFor(() => expect(invoke).toHaveBeenCalled());
     expect(invoke.mock.calls[0][1].body.lang).toBe('zh');
-    expect(await screen.findByText(/今天一共串起了 3 个片段/)).toBeInTheDocument();
+    expect(await screen.findByText(/今天记下了3个瞬间/)).toBeInTheDocument();
   });
 });
 

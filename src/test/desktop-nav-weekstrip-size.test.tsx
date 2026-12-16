@@ -16,22 +16,38 @@ function renderExpanded(variant?: 'panel') {
 }
 
 describe('expanded desktop sidebar', () => {
-  it('uses larger, darker labels and bigger icons/rows', () => {
+  it('every row is one size: 44px tall, same label size, same 22px icon, in both groups', () => {
     renderExpanded();
     const labels = screen.getAllByTestId('nav-label');
-    expect(labels.length).toBeGreaterThanOrEqual(5);
+    expect(labels.length).toBeGreaterThanOrEqual(8); // 3 tabs + 4 sheets + profile
     for (const l of labels) {
       expect(l.className).toContain('text-title3');
+      const b = l.closest('button')!;
+      expect(b.className).toContain('h-11');
+      expect(b.querySelector('svg, img')).not.toBeNull();
     }
-    const inactive = labels.map((l) => l.closest('button')!).filter((b) => b.getAttribute('aria-current') == null);
-    expect(inactive.length).toBeGreaterThanOrEqual(4);
-    for (const b of inactive) {
-      expect(b.className).toContain('text-foreground');
-      expect(b.className).not.toContain('text-muted-foreground');
-      expect(b.className).toContain('h-12');
+    const icons = Array.from(document.querySelectorAll('nav [data-testid^="doodle-icon-"]'));
+    expect(icons.length).toBe(7);
+    for (const s of icons) expect(s.getAttribute('width')).toBe('22');
+  });
+
+  it('has no hint lines, no group headings and exactly one rule between the two groups', () => {
+    renderExpanded();
+    expect(screen.queryByText('Lists & things to remember')).toBeNull();
+    expect(screen.queryByText('sidenav.dailyLoop')).toBeNull();
+    expect(screen.queryByText('sidenav.more')).toBeNull();
+    expect(document.querySelectorAll('nav [data-testid="doodle-rule"]')).toHaveLength(1);
+  });
+
+  it('icons share one muted colour; only the selected one is primary', () => {
+    renderExpanded();
+    const icons = Array.from(document.querySelectorAll('nav [data-testid^="doodle-icon-"]'));
+    const primary = icons.filter((s) => s.getAttribute('class')!.includes('text-primary'));
+    expect(primary).toHaveLength(1);
+    for (const s of icons) {
+      if (!primary.includes(s)) expect(s.getAttribute('class')).toContain('text-foreground/70');
+      expect(s.getAttribute('style') ?? '').not.toContain('nav-tint');
     }
-    const icons = document.querySelectorAll('nav svg');
-    expect(Array.from(icons).some((s) => s.getAttribute('width') === '24')).toBe(true);
   });
 
   it('labels use the app body font (Source Serif 4, like the Plan section headers), not the handwriting font', () => {
@@ -44,36 +60,28 @@ describe('expanded desktop sidebar', () => {
     expect(screen.getByTestId('sidenav-wordmark').className).toContain('font-brand');
   });
 
-  it('marks only the active tab with a soft fill and semibold label, never an underline', () => {
+  it('marks only the active tab with a soft fill at regular weight (no bold label, no thicker stroke), never an underline', () => {
     renderExpanded();
     const today = screen.getAllByTestId('nav-label')[0].closest('button')!;
     expect(today.getAttribute('aria-current')).toBe('page');
     expect(today.className).toContain('bg-primary/10');
-    expect(screen.getAllByTestId('nav-label')[0].className).toContain('font-semibold');
+    expect(today.className).toContain('h-11');
+    expect(today.className).not.toMatch(/border|ring|outline/);
     expect(document.querySelectorAll('nav [data-testid="doodle-underline"]')).toHaveLength(0);
     for (const l of screen.getAllByTestId('nav-label')) {
+      expect(l.className).not.toContain('font-semibold');
       const b = l.closest('button')!;
+      expect(b.querySelector('svg')?.getAttribute('stroke-width') ?? '1.85').toBe('1.85');
       if (b !== today) {
         expect(b.getAttribute('aria-current')).not.toBe('page');
         expect(b.className).not.toContain('bg-primary/10');
-        expect(l.className).not.toContain('font-semibold');
       }
     }
   });
 
-  it('group headings are footnote size at full muted-foreground (no /70 fade)', () => {
-    renderExpanded();
-    for (const key of ['sidenav.dailyLoop']) {
-      const h = screen.getByText(key);
-      expect(h.className).toContain('text-footnote');
-      expect(h.className).toContain('text-muted-foreground');
-      expect(h.className).not.toContain('/70');
-    }
-  });
-
-  it('leaves the phone drawer (panel) sizes unchanged', () => {
+  it('uses the same sizes in the panel variant as in the rail', () => {
     renderExpanded('panel');
-    for (const l of screen.getAllByTestId('nav-label')) expect(l.className).toContain('text-headline');
+    for (const l of screen.getAllByTestId('nav-label')) expect(l.className).toContain('text-title3');
   });
 });
 

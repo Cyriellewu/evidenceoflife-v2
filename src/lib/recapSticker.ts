@@ -13,7 +13,21 @@ export const RECAP_STICKER_KINDS = [
   'commute', 'home', 'photo', 'event', 'star',
 ] as const;
 
-export type RecapStickerKind = (typeof RECAP_STICKER_KINDS)[number];
+/** The food wheel's dish doodles, worn by a meal moment stuck on today (tag `dish:<art>`). */
+export const DISH_STICKER_ARTS = ['udon', 'pho', 'celery', 'eggplant', 'paofan', 'pasta', 'bowl'] as const;
+export type DishStickerArt = (typeof DISH_STICKER_ARTS)[number];
+export type DishStickerKind = `dish-${DishStickerArt}`;
+export const DISH_TAG_PREFIX = 'dish:';
+
+export type RecapStickerKind = (typeof RECAP_STICKER_KINDS)[number] | DishStickerKind;
+
+export const isDishSticker = (kind: RecapStickerKind): kind is DishStickerKind => kind.startsWith('dish-');
+export const dishArtOf = (kind: DishStickerKind): DishStickerArt => kind.slice(5) as DishStickerArt;
+
+function dishStickerFromTags(tags?: string[]): DishStickerKind | undefined {
+  const art = tags?.find(t => t.startsWith(DISH_TAG_PREFIX))?.slice(DISH_TAG_PREFIX.length);
+  return art && (DISH_STICKER_ARTS as readonly string[]).includes(art) ? (`dish-${art}` as DishStickerKind) : undefined;
+}
 
 /** Category words (autoTag) to stickers. */
 const CATEGORY_STICKER: Record<string, RecapStickerKind> = {
@@ -87,6 +101,9 @@ export interface RecapStickerInput {
  * so every entry has exactly one sticker.
  */
 export function pickRecapSticker({ title, tags, emoji, workType }: RecapStickerInput): RecapStickerKind {
+  // A dish stuck on from the food wheel wears its own doodle.
+  const dish = dishStickerFromTags(tags);
+  if (dish) return dish;
   // Deep and Admin are work, whatever words the title has ("Payments to
   // reconcile" is not shopping). Study keeps its own sticker.
   if (workType === 'deep' || workType === 'admin') {

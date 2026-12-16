@@ -506,7 +506,7 @@ export function TimeTexture({
             textAnchor="middle"
             fill="currentColor"
             opacity={0.32}
-            style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums' }}
+            style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}
           >
             {fmtTime(tickA)}
           </text>
@@ -518,7 +518,7 @@ export function TimeTexture({
             textAnchor="middle"
             fill="currentColor"
             opacity={0.32}
-            style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums' }}
+            style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}
           >
             {fmtTime(tickB)}
           </text>

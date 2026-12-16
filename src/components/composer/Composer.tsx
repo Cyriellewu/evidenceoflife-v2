@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { InkWaveform } from '@/components/InkWaveform';
 import { ArrowUp, Check, Loader2, ListChecks, Mic, X } from 'lucide-react';
 import { useDictation } from '@/hooks/useDictation';
 import { joinSpoken } from '@/lib/dictationLang';
@@ -427,27 +428,11 @@ export function ComposerIconButton({
   );
 }
 
-/** Live dictation: a waveform that moves when speech arrives, and the words so far. */
+/** Live dictation: a hand-drawn ink waveform that lifts when speech arrives, and the words so far. */
 function DictationPanel({ finals, interim, pulse, error }: { finals: string; interim: string; pulse: number; error: string | null }) {
-  const BARS = 32;
-  const bars = Array.from({ length: BARS }, (_, i) => {
-    // Deterministic "random" height per bar that changes with each result.
-    const seed = Math.sin((pulse + 1) * 12.9898 + i * 78.233) * 43758.5453;
-    const r = seed - Math.floor(seed);
-    const center = 1 - Math.abs(i - BARS / 2) / (BARS / 2);
-    return pulse === 0 ? 3 : Math.max(3, Math.round(4 + r * 18 * (0.45 + center * 0.55)));
-  });
   return (
     <div className="px-4 pt-3" aria-live="polite">
-      <div className="flex h-7 items-center gap-[3px]" aria-hidden>
-        {bars.map((h, i) => (
-          <span
-            key={i}
-            className="w-[3px] rounded-full bg-foreground/70 transition-[height] duration-150 ease-out"
-            style={{ height: h }}
-          />
-        ))}
-      </div>
+      {!error && <InkWaveform pulse={pulse} />}
       <p className="mt-2 min-h-[22px] text-body leading-[22px] text-foreground sm:text-subhead">
         {error ? (
           <span className="text-muted-foreground">Mic unavailable — check the browser permission.</span>

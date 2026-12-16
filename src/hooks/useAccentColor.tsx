@@ -1,4 +1,7 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, ReactNode } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { useProfile } from '@/hooks/useProfile';
+import { patchProfileSettings } from '@/lib/profileSettings';
 import { foregroundHslFor, hexToHsl, hslToHex, normalizeHex } from '@/lib/accentColor';
 
 /**
@@ -72,6 +75,19 @@ function applyAccent(choice: AccentChoice) {
   if (opt && opt.id !== DEFAULT_ID) ACCENT_VARS.forEach(v => root.style.setProperty(v, opt.hsl));
 }
 
+/** Parse the stored string form (`plum` or `custom:#hex`) into a choice. */
+export function parseAccent(stored: string | null | undefined): AccentChoice | null {
+  if (stored?.startsWith(`${CUSTOM_ID}:`)) {
+    const hex = normalizeHex(stored.slice(CUSTOM_ID.length + 1));
+    return hex ? { id: CUSTOM_ID, hex } : null;
+  }
+  return stored && ACCENT_OPTIONS.some(o => o.id === stored) ? { id: stored } : null;
+}
+
+function serializeAccent(choice: AccentChoice): string {
+  return choice.id === CUSTOM_ID ? `${CUSTOM_ID}:${choice.hex}` : choice.id;
+}
+
 function readStored(): AccentChoice {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -119,6 +135,36 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<AccentChoice>(readStored);
   const [preview, setPreview] = useState<AccentChoice | null>(null);
   const active = preview ?? saved;
+  const { user, isDemo } = useAuth();
+  const { profile } = useProfile();
+
+  // The account's accent wins over this device's cache; localStorage only
+  // serves the first paint. Applied once per distinct account value so a
+  // fresh local choice is not clobbered by an unrelated profile refetch.
+  const accountAccent = (() => {
+    const s = profile?.settings;
+    return s && typeof s === 'object' && !Array.isArray(s) && typeof s.accent === 'string' ? s.accent : null;
+  })();
+  const appliedAccount = useRef<string | null>(null);
+  // A pick made this session beats an account value that was still loading.
+  const pickedThisSession = useRef(false);
+  // A different account starts with clean bookkeeping: its accent is applied
+  // afresh, and the previous account's choices do not shadow it. Declared
+  // before the apply effect so it runs first on the same commit.
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    appliedAccount.current = null;
+    pickedThisSession.current = false;
+  }, [userId]);
+  useEffect(() => {
+    if (!accountAccent || appliedAccount.current === accountAccent) return;
+    if (pickedThisSession.current) return;
+    appliedAccount.current = accountAccent;
+    const choice = parseAccent(accountAccent);
+    if (!choice) return;
+    setSaved(prev => (sameAccent(prev, choice) ? prev : choice));
+    try { localStorage.setItem(STORAGE_KEY, serializeAccent(choice)); } catch { /* ignore */ }
+  }, [accountAccent, userId]);
 
   // Apply before paint to avoid a flash of the default color.
   useLayoutEffect(() => { applyAccent(active); }, [active]);
@@ -130,8 +176,15 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
         : { id: choice.id };
     if (next.id === CUSTOM_ID ? !next.hex : !ACCENT_OPTIONS.some(o => o.id === next.id)) return;
     setSaved(next);
-    try { localStorage.setItem(STORAGE_KEY, next.id === CUSTOM_ID ? `${CUSTOM_ID}:${next.hex}` : next.id); } catch { /* ignore */ }
-  }, []);
+    const value = serializeAccent(next);
+    pickedThisSession.current = true;
+    appliedAccount.current = value;
+    try { localStorage.setItem(STORAGE_KEY, value); } catch { /* ignore */ }
+    // Persist on the account too (never in demo mode, which has no backend).
+    if (user && !isDemo) {
+      void patchProfileSettings(user.id, { accent: value }).catch(() => { /* local cache still applies */ });
+    }
+  }, [user, isDemo]);
   const setAccentId = useCallback((id: string) => setAccent({ id }), [setAccent]);
   const previewAccent = useCallback((choice: AccentChoice | null) => setPreview(choice), []);
 

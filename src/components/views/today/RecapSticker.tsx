@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { stickerTiltFor, type RecapStickerKind } from '@/lib/recapSticker';
+import { dishArtOf, isDishSticker, stickerTiltFor, type RecapStickerKind } from '@/lib/recapSticker';
+import { DishDoodle } from '@/components/doodles/DishDoodles';
 
 /**
  * The little hand-journal stickers on the Recap page: one per entry, in place of
@@ -56,7 +57,7 @@ const DAISY_STEM = 'M12 14.4C12.4 17 11.6 19.2 12.2 21.4M12.1 18.6C13.6 17.4 15.
 
 const stroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-function scene(kind: RecapStickerKind, c: string): Scene {
+function scene(kind: Exclude<RecapStickerKind, `dish-${string}`>, c: string): Scene {
   switch (kind) {
     case 'coffee': {
       const mug = 'M5 7.6C8 7 14 7 17 7.6C17.2 11.6 16.6 15.6 15.2 18.6C13 19.3 9 19.3 6.8 18.6C5.4 15.6 4.8 11.6 5 7.6Z';
@@ -291,6 +292,20 @@ export interface RecapStickerProps {
 }
 
 export function RecapSticker({ kind, color, seed, faded = false, size = STICKER_SIZE_CARD, className }: RecapStickerProps) {
+  if (isDishSticker(kind)) {
+    // A dish from the food wheel: its own die-cut doodle, drawn bigger so the dish reads.
+    return (
+      <span
+        aria-hidden
+        data-testid="recap-sticker"
+        data-sticker={kind}
+        className={cn('inline-flex flex-shrink-0 motion-reduce:!rotate-0', faded && 'opacity-55', className)}
+        style={{ width: size, height: size, transform: `rotate(${stickerTiltFor(seed)}deg)` }}
+      >
+        <DishDoodle art={dishArtOf(kind)} size={size} />
+      </span>
+    );
+  }
   const { sil, art } = scene(kind, color);
   return (
     <span

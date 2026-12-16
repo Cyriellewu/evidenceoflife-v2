@@ -16,7 +16,8 @@ function isHiddenMomentTag(tag: string): boolean {
   return (
     HIDDEN_MOMENT_TAGS.has(tag) ||
     tag.startsWith('todo-session:') ||
-    tag.startsWith('mood:')
+    tag.startsWith('mood:') ||
+    tag.startsWith('dish:')
   );
 }
 

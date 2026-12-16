@@ -33,11 +33,11 @@ test.describe('Calendar month @phone', () => {
     await openMonth(page);
   });
 
-  test('the wall shows a photo, a colour patch and quiet days; nothing overflows or is clipped; cells are tap-sized', async ({ page }) => {
+  test('the wall shows a photo print, small doodles and quiet days; nothing overflows or is clipped; cells are tap-sized', async ({ page }) => {
     await expectNoHorizontalOverflow(page);
     await expect(cell(page, '2026-04-08')).toHaveAttribute('data-kind', 'photo');
     await expect(cell(page, '2026-04-08').locator('img')).toHaveCount(1);
-    await expect(cell(page, '2026-04-09')).toHaveAttribute('data-kind', 'patch');
+    await expect(cell(page, '2026-04-09')).toHaveAttribute('data-kind', 'marks');
     await expect(cell(page, '2026-04-20')).toHaveAttribute('data-kind', 'empty');
     for (const d of ['2026-04-08', '2026-04-09', '2026-04-20', '2026-04-30']) {
       await expectNotClipped(cell(page, d));

@@ -58,7 +58,7 @@ export function GoogleCalendarButton() {
         <label className={ROW}>
           <span className="text-subhead text-foreground">{zh ? '日历' : 'Calendar'}</span>
           <select
-            className="ml-auto min-w-0 max-w-[60%] truncate rounded-lg bg-transparent py-1 text-right text-subhead text-primary focus:outline-none"
+            className="ml-auto min-w-0 max-w-[60%] truncate rounded-lg bg-transparent py-1 text-right text-subhead text-foreground focus:outline-none"
             value={gcal.selectedCalendarId || ''}
             onChange={e => gcal.setSelectedCalendarId(e.target.value)}
           >

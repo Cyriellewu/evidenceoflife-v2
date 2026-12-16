@@ -1,17 +1,5 @@
-import { DoodleBowl, DoodleCalendar, DoodleMap, DoodleNotepad, DoodlePin, DoodleStamp, DoodleSticker, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
+import { DoodleBowl, DoodleCalendar, DoodleMap, DoodleNotepad, DoodlePin, DoodleStamp, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
 import type { TabType } from '@/types';
-
-// Icon tint per section (nav-tint-* classes in index.css set --nav-tint).
-export const NAV_TINT: Record<string, string> = {
-  today: 'nav-tint-peach',
-  calendar: 'nav-tint-sage',
-  map: 'nav-tint-dusty',
-  notes: 'nav-tint-lavender',
-  dues: 'nav-tint-cream',
-  food: 'nav-tint-peach',
-  postmarks: 'nav-tint-dusty',
-  sticker: 'nav-tint-lavender',
-};
 
 export type SheetKey = 'notes' | 'dues' | 'habits' | 'food' | 'postmarks';
 
@@ -29,7 +17,7 @@ export function tabForSheet(sheet: SheetKey): TabType {
   return sheet === 'notes' || sheet === 'food' || sheet === 'postmarks' ? sheet : 'dues';
 }
 
-/** The sticker tool is a page of its own, not a sheet. */
+/** The sticker tool is a page of its own, reached from the Postmarks sheet. */
 export const STICKER_LAB_PATH = '/lab/sticker';
 
 // Primary navigation tabs (full-page views)
@@ -39,23 +27,21 @@ export const tabConfig: { id: TabType; icon: DoodleIcon; labelKey: string }[] = 
   { id: 'map', icon: DoodleMap, labelKey: 'nav.places' },
 ];
 
-// Sheet-opener quick-access buttons: Notes and
-// Upcoming (deadlines + habits), each opening one shared sheet.
-export type SheetItem = { id: TabType; icon: DoodleIcon; shortLabel: string; hint: string; zh?: { shortLabel: string; hint: string } };
+// Second nav group: sheet openers. Notes, Upcoming (deadlines + habits, which
+// are switched inside the Upcoming sheet), What to eat and Postmarks.
+export type SheetItem = { id: TabType; icon: DoodleIcon; shortLabel: string; zh?: { shortLabel: string } };
 
-/** An item's label and hint in the reader's language (English is the default). */
-export function sheetItemText(item: SheetItem, lang: string): { shortLabel: string; hint: string } {
-  return lang === 'zh' && item.zh ? item.zh : item;
+/** An item's label in the reader's language (English is the default). */
+export function sheetItemLabel(item: SheetItem, lang: string): string {
+  return lang === 'zh' && item.zh ? item.zh.shortLabel : item.shortLabel;
 }
-export const sheetGroups: { labelKey: string; items: SheetItem[] }[] = [
+export const sheetGroups: { items: SheetItem[] }[] = [
   {
-    labelKey: 'sidenav.more',
     items: [
-      { id: 'notes', icon: DoodleNotepad, shortLabel: 'Notes', hint: 'Lists & things to remember', zh: { shortLabel: '笔记', hint: '清单与备忘' } },
-      { id: 'dues', icon: DoodlePin, shortLabel: 'Upcoming', hint: 'Deadlines & habits', zh: { shortLabel: '即将到来', hint: '截止日期与习惯' } },
-      { id: 'food', icon: DoodleBowl, shortLabel: 'What to eat', hint: 'Spin for a meal', zh: { shortLabel: '吃什么', hint: '转一转选一餐' } },
-      { id: 'postmarks', icon: DoodleStamp, shortLabel: 'Postmarks', hint: 'Your keepsake stamps', zh: { shortLabel: '邮戳册', hint: '收藏贴纸的邮戳' } },
-      { id: 'sticker', icon: DoodleSticker, shortLabel: 'Sticker maker', hint: 'Cut a photo into a sticker', zh: { shortLabel: '贴纸工具', hint: '把照片抠成贴纸' } },
+      { id: 'notes', icon: DoodleNotepad, shortLabel: 'Notes', zh: { shortLabel: '笔记' } },
+      { id: 'dues', icon: DoodlePin, shortLabel: 'Upcoming', zh: { shortLabel: '即将到来' } },
+      { id: 'food', icon: DoodleBowl, shortLabel: 'What to eat', zh: { shortLabel: '吃什么' } },
+      { id: 'postmarks', icon: DoodleStamp, shortLabel: 'Postmarks', zh: { shortLabel: '邮戳册' } },
     ],
   },
 ];

@@ -36,7 +36,7 @@ describe('LifeReplay localOnly (mobile)', () => {
         lang="en" dateKey="2026-04-08" localOnly className=""
       />,
     );
-    expect(screen.getByText(/You started with Morning reset/)).toBeInTheDocument();
+    expect(screen.getByText(/\u201cMorning reset\u201d/)).toBeInTheDocument();
     expect(screen.queryByText(/Regenerate/)).toBeNull();
     expect(invoke).not.toHaveBeenCalled();
   });
@@ -56,11 +56,11 @@ describe('LifeReplay localOnly (mobile)', () => {
       />,
     );
     fireEvent.click(screen.getByTestId('life-replay-translate'));
-    expect(screen.getByText(/今天一共串起了 3 个片段/)).toBeInTheDocument();
-    expect(screen.queryByText(/You started with/)).toBeNull();
+    expect(screen.getByText(/今天记下了3个瞬间/)).toBeInTheDocument();
+    expect(screen.queryByText(/\u201cMorning reset\u201d/)).toBeNull();
     expect(screen.getByTestId('life-replay-translate')).toHaveTextContent('EN');
     fireEvent.click(screen.getByTestId('life-replay-translate'));
-    expect(screen.getByText(/You started with Morning reset/)).toBeInTheDocument();
+    expect(screen.getByText(/\u201cMorning reset\u201d/)).toBeInTheDocument();
     expect(invoke).not.toHaveBeenCalled();
   });
 });

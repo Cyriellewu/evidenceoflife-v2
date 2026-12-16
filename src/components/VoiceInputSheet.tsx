@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { showUndoToast } from '@/lib/undoToast';
 import { mapAssistantItem, type SmartInputResult } from '@/lib/assistantActions';
 import { parseVoicePlan, planHasSignal, looksLikeQuestionOrEdit, withDuration, withEnd } from '@/lib/voicePlan';
+import { InkWaveform } from '@/components/InkWaveform';
 import type { AddTodoOptions } from '@/hooks/useTodos';
 
 type Created = { kind: 'moment' | 'todo' | 'due'; id: string; itemId: string };
@@ -61,6 +62,7 @@ interface SimpleSpeechRecognition {
   interimResults: boolean;
   onresult: ((event: SimpleSpeechRecognitionEvent) => void) | null;
   onend: (() => void) | null;
+  onspeechstart?: (() => void) | null;
   onerror: ((event: SimpleSpeechRecognitionErrorEvent) => void) | null;
   start: () => void;
   stop: () => void;
@@ -95,6 +97,8 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
   const { isDemo } = useAuth();
   const inFlightRef = useRef<Set<string>>(new Set());
   const [isListening, setIsListening] = useState(false);
+  /** Bumps on every speech event so the ink waveform lifts while the person talks. */
+  const [speechPulse, setSpeechPulse] = useState(0);
   const [interimText, setInterimText] = useState('');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -296,8 +300,10 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     recognition.interimResults = true;
     accumulatedRef.current = '';
 
+    recognition.onspeechstart = () => { if (live()) setSpeechPulse((n) => n + 1); };
     recognition.onresult = (event: SimpleSpeechRecognitionEvent) => {
       if (!live()) return;
+      setSpeechPulse((n) => n + 1);
       let interim = '';
       let finalText = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -692,7 +698,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
             {/* Listening indicator */}
             {isListening && !interimText && chatMessages.length === 0 && (
               <div className="flex flex-col items-center gap-2 py-6">
-                <div className="w-4 h-4 rounded-full bg-destructive animate-pulse" />
+                <InkWaveform pulse={speechPulse} className="max-w-xs" />
                 <span className="text-sm text-muted-foreground">{t('chatbot.listening')}</span>
               </div>
             )}
@@ -729,7 +735,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
               className={cn(
                 "flex items-center justify-center w-10 h-10 rounded-full transition-all",
                 isListening
-                  ? "bg-destructive text-destructive-foreground animate-pulse"
+                  ? "bg-destructive text-destructive-foreground"
                   : "border border-border hover:border-primary/30 text-muted-foreground hover:text-foreground"
               )}>
               {isListening ? <Square size={14} className="fill-current" /> : <Mic size={16} />}

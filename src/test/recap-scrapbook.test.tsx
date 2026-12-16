@@ -88,13 +88,35 @@ describe('RecapPhotoCollage kind="sticker" (keepsake)', () => {
 });
 
 describe('StreamNode (journal card)', () => {
-  it('tilts by a stable, id-derived angle and levels out while editing', () => {
-    const { rerender } = render(<StreamNode color="hsl(var(--primary))" entryId="moment-a" timeStr="09:00"><p>Walk</p></StreamNode>);
-    const first = screen.getByTestId('recap-entry').style.getPropertyValue('--tilt');
-    rerender(<StreamNode color="hsl(var(--primary))" entryId="moment-a" timeStr="09:00"><p>Walk</p></StreamNode>);
-    expect(screen.getByTestId('recap-entry').style.getPropertyValue('--tilt')).toBe(first);
-    rerender(<StreamNode color="hsl(var(--primary))" entryId="moment-a" timeStr="09:00" editing><p>Walk</p></StreamNode>);
-    expect(screen.getByTestId('recap-entry').style.getPropertyValue('--tilt')).toBe('0deg');
+  it('a note is a small flat paper (4px radius, one soft shadow, no second outline, no gradient), a hair off level only on phones', () => {
+    render(<StreamNode color="hsl(var(--primary))" entryId="moment-a" timeStr="09:00"><p>Walk</p></StreamNode>);
+    const entry = screen.getByTestId('recap-entry');
+    const paper = entry.firstElementChild as HTMLElement;
+    // Stuck by hand on a phone page (owner: "错落有致"); level on wide pages.
+    expect(paper.className).toContain('max-lg:rotate-[var(--tilt)]');
+    expect(paper.className).not.toMatch(/(^|\s)rotate-/);
+    expect(Math.abs(parseFloat(paper.style.getPropertyValue('--tilt')))).toBeLessThanOrEqual(1);
+    expect(paper.className).toContain('rounded-[4px]');
+    expect(paper.className).not.toMatch(/rounded-xl|gradient/);
+    expect(paper.className).toContain('max-w-[34ch]');
+    expect(screen.queryByTestId('recap-card-outline')).toBeNull();
+  });
+
+  it('a photo entry has no box: the print sets its size, the text sits beside it, tape is on the print', () => {
+    render(
+      <StreamNode color="rgb(10, 20, 30)" entryId="moment-p" timeStr="09:00" tape media={<img alt="print" src="x.jpg" />} mediaSide="right">
+        <p>Juicy.</p>
+      </StreamNode>,
+    );
+    const entry = screen.getByTestId('recap-entry');
+    expect(entry).toHaveAttribute('data-look', 'print');
+    expect(entry.innerHTML).not.toMatch(/shadow-\[0_2px_8px|rounded-\[4px\]|bg-card/);
+    const print = screen.getByTestId('recap-print');
+    expect(print).toContainElement(screen.getByAltText('print'));
+    expect(print).toContainElement(screen.getByTestId('recap-washi'));
+    expect(print.className).toContain('max-w-[230px]');
+    expect(entry.firstElementChild!.className).toContain('lg:flex-row-reverse');
+    expect(screen.getByText('Juicy.').closest('div.max-w-\\[34ch\\]')).not.toBeNull();
   });
 
   it('writes its own time, one sticker (no dot) and washi tape', () => {
@@ -133,14 +155,6 @@ describe('StreamNode (journal card)', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('wide cards span both columns; half cards in the right column drop a little', () => {
-    const { rerender } = render(<StreamNode color="red" entryId="c" wide><p>a</p></StreamNode>);
-    expect(screen.getByTestId('recap-entry').className).toContain('col-span-2');
-    rerender(<StreamNode color="red" entryId="c" cardIndex={1}><p>a</p></StreamNode>);
-    expect(screen.getByTestId('recap-entry').className).toContain('mt-3');
-    expect(screen.getByTestId('recap-entry').className).not.toContain('col-span-2');
-  });
-
   it('plan outlines are dashed in the entry colour', () => {
     render(<StreamNode color="rgb(1, 2, 3)" entryId="d" isPlanOutline><p>Plan</p></StreamNode>);
     const card = screen.getByTestId('recap-entry').firstElementChild as HTMLElement;
@@ -154,7 +168,15 @@ describe('small journal pieces', () => {
     render(<WashiTape corner="right" tilt={-4} />);
     const tape = screen.getByTestId('recap-washi');
     expect(tape.className).toContain('right-3');
+    expect(tape.className).toContain('bg-primary/30');
     expect(tape.style.transform).toBe('rotate(-4deg)');
+  });
+
+  it('WashiTape takes the activity colour when given one, and the default tint stays otherwise', () => {
+    render(<WashiTape corner="left" tilt={4} color="rgb(10, 20, 30)" />);
+    const tape = screen.getByTestId('recap-washi');
+    expect(tape.style.getPropertyValue('--tape')).toBe('rgb(10, 20, 30)');
+    expect(tape.className).not.toContain('bg-primary');
   });
 
   it('RecapHourRuler lists the given hours', () => {
@@ -162,18 +184,20 @@ describe('small journal pieces', () => {
     expect(screen.getByTestId('recap-ruler')).toHaveTextContent('091215');
   });
 
-  it('RecapStamp shows the count and active time', () => {
-    render(<RecapStamp count={7} active="3h" unit="moments" />);
-    expect(screen.getByTestId('recap-stamp')).toHaveTextContent('73h');
+  it('RecapStamp shows the date (day over short month), not the day\'s counts', () => {
+    render(<RecapStamp day={15} month="Dec" />);
+    expect(screen.getByTestId('recap-stamp')).toHaveTextContent('15Dec');
   });
 
-  it('RecapMiniRun draws every entry as its own mini card (no fold, no "+N"), with a hand-drawn outline', () => {
+  it('RecapMiniRun draws every entry as its own mini card (no fold, no "+N"), as a small flat paper note', () => {
     const entries = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, sticker: 'meal' as const, color: 'red', title: `T${id}`, time: '10:00', duration: '5m', label: `10:00 T${id}` }));
     const onOpen = vi.fn();
     render(<RecapMiniRun entries={entries} onOpen={onOpen} />);
     const cards = screen.getAllByTestId('recap-mini-card');
     expect(cards).toHaveLength(5);
-    expect(screen.getAllByTestId('recap-mini-outline')).toHaveLength(5);
+    expect(screen.queryByTestId('recap-mini-outline')).toBeNull();
+    expect(screen.queryByTestId('recap-mini-tape')).toBeNull();
+    expect(cards[0].className).toContain('rounded-[4px]');
     // One sticker per mini card, and it is the entry's own.
     for (const card of cards) {
       expect(within(card).getAllByTestId('recap-sticker')).toHaveLength(1);
@@ -183,7 +207,7 @@ describe('small journal pieces', () => {
     expect(cards[1]).toHaveTextContent('Tb');
     expect(cards[1]).toHaveTextContent('10:00');
     expect(cards[1]).toHaveTextContent('5m');
-    expect(parseFloat(cards[1].style.getPropertyValue('--tilt'))).toBeLessThanOrEqual(2.5);
+    expect(cards[1].style.getPropertyValue('--tilt')).toBe('');
     fireEvent.click(cards[1]);
     expect(onOpen).toHaveBeenCalledWith('b');
   });

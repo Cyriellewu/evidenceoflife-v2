@@ -69,12 +69,16 @@ test.describe('library organise (demo, 390x844)', () => {
     await expect.poll(titles).toEqual(['First note', 'Second note']);
   });
 
-  test('an empty category shows its icon inside a dashed doodle ring', async ({ page }) => {
+  test('an empty category shows a notepad doodle and one handwriting line', async ({ page }) => {
     await openNotes(page);
     await page.getByRole('button', { name: 'New category' }).click();
     await page.keyboard.type('Blank');
     await page.keyboard.press('Enter');
-    await expect(page.getByText(/No notes yet/)).toBeVisible();
-    await expect(page.getByTestId('doodle-blob')).toHaveAttribute('data-level', '0');
+    const empty = page.getByTestId('notes-empty');
+    await expect(empty.getByText(/No notes yet/)).toBeVisible();
+    await expect(empty.getByTestId('doodle-icon-notepad')).toBeVisible();
+    // The dashed plus ring is gone: one doodle and one line, nothing to press.
+    await expect(page.getByTestId('doodle-blob')).toHaveCount(0);
+    await expect(empty.getByRole('button')).toHaveCount(0);
   });
 });

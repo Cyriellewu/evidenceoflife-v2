@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 describe('Notes look like paper pinned on a board', () => {
-  it('each note is dot-grid paper with a slight tilt and a strip of washi tape', () => {
+  it('each note is paper with a slight tilt and a strip of washi tape', () => {
     render(<LanguageProvider><StickyNotesView /></LanguageProvider>);
     const cards = screen.getAllByTestId('note-card');
     expect(cards).toHaveLength(2);
@@ -52,11 +52,21 @@ describe('Notes look like paper pinned on a board', () => {
     }
   });
 
-  it('the paper is drawn with tokens (no hex) and a dot grid', () => {
+  it('Notes paper has no dot grid (the owner wants the dots on Recap only); it keeps tokens and a lift shadow', () => {
     const css = readFileSync('src/index.css', 'utf8');
     const block = /\.note-paper \{([^}]*)\}/.exec(css)![1];
-    expect(block).toContain('radial-gradient');
-    expect(block).toContain('var(--note-line)');
+    expect(block).not.toContain('radial-gradient');
+    expect(block).not.toContain('background-image');
+    expect(block).toContain('box-shadow');
     expect(block).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  });
+
+  it('the Recap pane is dot-grid paper in the foreground token (no hex), and the pane carries the class', () => {
+    const css = readFileSync('src/index.css', 'utf8');
+    const block = /\.recap-paper \{([^}]*)\}/.exec(css)![1];
+    expect(block).toContain('radial-gradient');
+    expect(block).toContain('hsl(var(--foreground)');
+    expect(block).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+    expect(readFileSync('src/components/views/TodayView.tsx', 'utf8')).toMatch(/ref=\{recapContentRef\} data-today-pane className="recap-paper /);
   });
 });

@@ -127,7 +127,7 @@ test.describe('overlay stays on screen (360x740)', () => {
     await openDemo(page);
     await startTimerOnLastTask(page);
     await page.mouse.click(180, 700);
-    for (const name of ['Calendar', 'Notes', 'Deadlines', 'Map']) {
+    for (const name of ['Calendar', 'Notes', 'Upcoming', 'Map']) {
       await goTo(page, name);
       await page.locator('[data-floating-timer]:visible').first().click();
       await expect(page.getByTestId('focus-ring'), name).toBeVisible();

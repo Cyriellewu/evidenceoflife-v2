@@ -334,11 +334,17 @@ describe('TodayView delete then undo (real useMoments + undo toast)', () => {
     const card = (await screen.findByText(text)).closest('[class~="group/card"]') as HTMLElement;
     fireEvent.click(within(card).getByRole('button', { name: 'Edit moment' }));
     await screen.findByTestId('moment-edit-text');
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    // Text lookups, not getByRole: a role query walks the whole Recap spread
+    // (accessible-name computation on every node) and pushed this past 5s on CI.
+    const buttonNamed = (name: string) => Array.from(document.querySelectorAll('button')).find((b) =>
+      (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === name) as HTMLButtonElement | undefined;
+    const del = buttonNamed('Delete');
+    expect(del).toBeTruthy();
+    fireEvent.click(del!);
 
     await waitFor(() => expect(screen.queryByText(text)).not.toBeInTheDocument());
-    const undo = await screen.findByRole('button', { name: 'Undo' });
-    fireEvent.click(undo);
+    await waitFor(() => expect(buttonNamed('Undo')).toBeTruthy());
+    fireEvent.click(buttonNamed('Undo')!);
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 });
@@ -383,6 +389,8 @@ describe('TodayView recap timeline doodles', () => {
     const stream = screen.getByTestId('recap-stream');
     expect(within(stream).queryAllByTestId('doodle-wavy-line')).toHaveLength(0);
     expect(within(stream).getAllByTestId('recap-ruler').length).toBeGreaterThan(0);
+    // The ruler's wrapper is a flex box, so the ruler stretches over the whole section and its marks spread apart.
+    for (const wrap of within(stream).getAllByTestId('recap-ruler-wrap')) expect(wrap.className).toMatch(/(^|\s)flex(\s|$)/);
     expect(within(stream).getAllByTestId('recap-entry')).toHaveLength(3);
     const stickers = within(stream).getAllByTestId('recap-sticker');
     expect(stickers).toHaveLength(3);
@@ -494,8 +502,9 @@ describe('TodayView recap journal page', () => {
     renderToday({}, [moment({ id: 'ph', text: 'Pier', photos: ['user/p.jpg'], createdAt: at('10:00') })]);
     expect(screen.getByTestId('recap-washi')).toBeInTheDocument();
     const entry = screen.getByTestId('recap-entry');
-    const tilt = parseFloat(entry.style.getPropertyValue('--tilt'));
-    expect(Math.abs(tilt)).toBeLessThanOrEqual(2.5);
+    expect(entry).toHaveAttribute('data-look', 'print'); // no box around the photo
+    const tilt = parseFloat(screen.getByTestId('recap-print').style.getPropertyValue('--tilt'));
+    expect(Math.abs(tilt)).toBeLessThanOrEqual(1.5);
     const thumb = screen.getByTestId('photo-thumb');
     expect(thumb.querySelector('img')!.className).toContain('object-cover');
     expect(thumb.querySelector('img')!.getAttribute('alt')).toBe('Pier 10:00');
@@ -522,9 +531,64 @@ describe('TodayView recap journal page', () => {
     expect(order.map(t => /Shot (\d)/.exec(t ?? '')?.[1])).toEqual(['0', '1', '2', '3']);
   });
 
-  it('shows one round stamp with the moment count', () => {
+  it('shows one round stamp with the date, not the counts the stats line already says', () => {
     renderToday({}, [moment({ id: 'a', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 })]);
     expect(screen.getAllByTestId('recap-stamp')).toHaveLength(1);
+    const text = screen.getByTestId('recap-stamp').textContent ?? '';
+    expect(text).toMatch(/^\d{1,2}[A-Z][a-z]{2}$/);
+    expect(text).not.toMatch(/1h|moment/);
+    expect(screen.getByTestId('recap-stats-line')).toHaveTextContent(/1\s*moment/);
+  });
+
+  it('small sections share one row of columns on wide pages, each under its own heading, in time order', () => {
+    renderToday({}, [
+      moment({ id: 'a', text: 'Lunch', createdAt: at('12:10'), timer_seconds: 25 * 60 }),
+      moment({ id: 'b', text: 'Cafe', createdAt: at('15:20'), timer_seconds: 25 * 60 }),
+      moment({ id: 'c', text: 'River', createdAt: at('17:40'), timer_seconds: 25 * 60 }),
+    ]);
+    const row = screen.getByTestId('recap-section-row');
+    expect(row.className).toContain('lg:grid-cols-3');
+    expect(within(row).getAllByTestId('recap-phase').map(e => e.textContent)).toEqual(['Midday', 'Afternoon', 'Evening']);
+    expect(within(row).getAllByTestId('recap-entry')).toHaveLength(3);
+  });
+
+  it('a day of photo moments is a spread: print and text sit side by side in a row, notes share rows, nothing is boxed', () => {
+    renderToday({}, [
+      moment({ id: 'p1', text: 'Juicy.', photos: ['user/p.jpg'], createdAt: at('09:00') }),
+      moment({ id: 'n1', text: 'Bike map', createdAt: at('09:30'), timer_seconds: 25 * 60 }),
+      moment({ id: 'n2', text: 'Call Mom', createdAt: at('10:00'), timer_seconds: 25 * 60 }),
+    ]);
+    const rows = screen.getAllByTestId('recap-row');
+    expect(rows.map(r => r.getAttribute('data-kind'))).toEqual(['mixed', 'small']);
+    const prints = screen.getAllByTestId('recap-entry').filter(e => e.getAttribute('data-look') === 'print');
+    expect(prints).toHaveLength(1);
+    expect(within(prints[0]).getByText('Juicy.')).toBeInTheDocument();
+    expect(screen.queryByTestId('recap-card-outline')).toBeNull();
+  });
+
+  it('on a phone, notes pair up side by side and a print gets its words on a slip stuck over its edge', () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      renderToday({}, [
+        moment({ id: 'n0', text: 'Morning reset', createdAt: at('08:00'), timer_seconds: 25 * 60 }),
+        moment({ id: 'n00', text: 'Draft notes', createdAt: at('08:30'), timer_seconds: 25 * 60 }),
+        moment({ id: 'p1', text: 'Juicy.', photos: ['user/p.jpg'], createdAt: at('09:00') }),
+        moment({ id: 'n1', text: 'Bike map', createdAt: at('09:30'), timer_seconds: 25 * 60 }),
+      ]);
+      const rows = screen.getAllByTestId('recap-row');
+      expect(rows.map(r => r.getAttribute('data-kind'))).toEqual(['pair', 'mixed']);
+      // Two notes share a row instead of each leaving half the screen empty.
+      expect(rows[0].className).toContain('grid-cols-2');
+      // The print and its words layer like a journal: a slip tucked over the print's side edge.
+      const print = screen.getAllByTestId('recap-entry').find(e => e.getAttribute('data-look') === 'print')!;
+      expect(print).toHaveAttribute('data-layout', 'collage');
+      const slip = within(print).getByTestId('recap-slip');
+      expect(slip.className).toMatch(/-m[lr]-\[10%\]/);
+      expect(within(slip).getByText('Juicy.')).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    }
   });
 
   it('puts the day stamp with the day summary ("Your day"), not beside the first time-of-day heading', () => {

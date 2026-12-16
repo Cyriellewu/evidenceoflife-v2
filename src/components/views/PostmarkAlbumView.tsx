@@ -1,7 +1,10 @@
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { parseISO } from 'date-fns';
-import { DoodleStamp } from '@/components/DoodleIcons';
+import { DoodleStamp, DoodleSticker } from '@/components/DoodleIcons';
 import { SheetHeader } from '@/components/sheet/SheetShell';
+import { TravelStampsSection } from '@/components/views/TravelStampsSection';
+import { useTravelStamps } from '@/hooks/useTravelStamps';
+import type { CityWithPlaces } from '@/hooks/usePlaces';
 import type { KeepsakePostmarkInfo } from '@/components/views/today/RecapScrapbook';
 import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -36,7 +39,7 @@ function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: num
       aria-hidden
       data-testid="postmark-stamp"
       viewBox="0 0 100 100"
-      className="aspect-square w-full max-w-[108px] overflow-visible text-primary motion-reduce:!rotate-0"
+      className="aspect-square w-full max-w-[120px] overflow-visible text-primary motion-reduce:!rotate-0"
       style={{ transform: `rotate(${tilt}deg)` }}
       fill="none"
     >
@@ -45,12 +48,12 @@ function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: num
       {place && (
         <>
           <path id={arc} d="M 17 50 A 33 33 0 0 1 83 50" />
-          <text fill="hsl(var(--foreground))" fillOpacity="0.9" fontSize="10" fontWeight="600" textAnchor="middle" className="font-serif">
-            <textPath href={`#${arc}`} startOffset="50%">{clip(place, 16)}</textPath>
+          <text fill="hsl(var(--foreground))" fillOpacity="0.9" fontSize="11.5" fontWeight="600" textAnchor="middle" className="font-serif">
+            <textPath href={`#${arc}`} startOffset="50%">{clip(place, 14)}</textPath>
           </text>
         </>
       )}
-      <text x="50" y={place ? 71 : 56} fill="hsl(var(--foreground))" fillOpacity="0.85" fontSize="11" textAnchor="middle" className="font-serif">{date}</text>
+      <text x="50" y={place ? 71 : 56} fill="hsl(var(--foreground))" fillOpacity="0.85" fontSize="11.5" textAnchor="middle" className="font-serif">{date}</text>
     </svg>
   );
 }
@@ -61,8 +64,21 @@ function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: num
  * moments the app already holds: no photo is shown or fetched here, and nothing new
  * is queried. Tapping a stamp opens that day on Today.
  */
-export function PostmarkAlbumView({ moments, onOpenDate }: { moments: Moment[]; onOpenDate: (day: string) => void }) {
+export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, momentFallback, onOpenCity, initialTab = 'keepsakes' }: {
+  moments: Moment[];
+  onOpenDate: (day: string) => void;
+  onMakeSticker?: () => void;
+  /** Saved cities (with visits) for the Travel tab. */
+  cities?: CityWithPlaces[];
+  /** Build the Travel tab from moment locations when there are no saved cities (public demo). */
+  momentFallback?: boolean;
+  /** Tapping a city stamp: open that city on the Map. */
+  onOpenCity?: (cityId: string, center?: { name: string; lat: number; lng: number }) => void;
+  initialTab?: 'keepsakes' | 'travel';
+}) {
   const { lang, t } = useLanguage();
+  const [tab, setTab] = useState<'keepsakes' | 'travel'>(initialTab);
+  const stamps = useTravelStamps(cities, moments, momentFallback);
   const { formatDate } = useDateLocale();
   const entries = useMemo<Entry[]>(
     () =>
@@ -90,12 +106,32 @@ export function PostmarkAlbumView({ moments, onOpenDate }: { moments: Moment[]; 
   const emptySlots = Math.max(COLUMNS - (lastCount % COLUMNS || COLUMNS), months.length ? 0 : COLUMNS);
 
   return (
-    <div className="flex h-full flex-col bg-background" data-testid="postmark-album">
+    <div className="flex h-full flex-col" data-testid="postmark-album">
       <SheetHeader
         title={t('postmarks.title')}
-        subtitle={entries.length > 0 ? t('postmarks.count').replace('{n}', String(entries.length)) : undefined}
+        subtitle={tab === 'keepsakes' && entries.length > 0 ? t('postmarks.count').replace('{n}', String(entries.length)) : undefined}
       />
+      <div role="tablist" aria-label={t('postmarks.title')} className="mx-auto mt-1 flex w-full max-w-[420px] gap-1 px-4">
+        {(['keepsakes', 'travel'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`postmark-tab-${id}`}
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`rounded-full px-3 py-1 text-footnote transition-colors ${tab === id ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            {t(id === 'keepsakes' ? 'postmarks.tabKeepsakes' : 'postmarks.tabTravel')}
+          </button>
+        ))}
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3">
+        {tab === 'travel' ? (
+          <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className="postmark-page mx-auto w-full max-w-[420px] rounded-2xl border border-border/60 px-3 pb-8 pt-5 sm:max-w-[560px]">
+            <TravelStampsSection stamps={stamps} onOpenCity={onOpenCity} />
+          </div>
+        ) : (
         <div data-testid="postmark-page" className="postmark-page mx-auto w-full max-w-[420px] rounded-2xl border border-border/60 px-3 pb-6 pt-5">
           {months.map(({ key, entries: list }, mi) => (
             <section key={key} className={mi > 0 ? 'mt-6' : undefined}>
@@ -139,8 +175,20 @@ export function PostmarkAlbumView({ moments, onOpenDate }: { moments: Moment[]; 
             <p data-testid="postmark-invite" className="max-w-[18rem] text-footnote text-muted-foreground">
               {entries.length === 0 ? t('postmarks.emptyHint') : t('postmarks.nextHint')}
             </p>
+            {onMakeSticker && (
+              <button
+                type="button"
+                data-testid="postmark-make-sticker"
+                onClick={onMakeSticker}
+                className="mt-2 inline-flex h-11 items-center gap-2 rounded-[10px] border border-border bg-card px-4 text-subhead text-foreground transition-colors hover:bg-foreground/[0.04]"
+              >
+                <DoodleSticker size={20} className="text-foreground/70" />
+                {t('postmarks.makeSticker')}
+              </button>
+            )}
           </div>
         </div>
+        )}
       </div>
     </div>
   );

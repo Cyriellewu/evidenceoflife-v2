@@ -1,6 +1,8 @@
 // Per-device dish list for the "What to eat" wheel. Lives in localStorage only
 // (no backend); every access is guarded because storage can be blocked or corrupt.
 
+import { DISH_TAG_PREFIX } from '@/lib/recapSticker';
+
 export type DishArt = 'udon' | 'pho' | 'celery' | 'eggplant' | 'paofan' | 'pasta' | 'bowl';
 
 export interface Dish {
@@ -196,4 +198,26 @@ export async function addMealToDay(api: MealTodoApi, title: string, day: Date, s
   if (!todo) return false;
   await api.updateTodo(todo.id, { tags: [MEAL_TAG] });
   return true;
+}
+
+/* ---- Stick on today: the dish as a moment on the Recap page ---- */
+
+/** The moment a stuck dish becomes: the dish name as its title, tagged `meal` plus `dish:<art>` so the Recap shows the dish doodle. */
+export function stickDraft(title: string, art: DishArt): { text: string; photos: string[]; tags: string[] } {
+  return { text: title, photos: [], tags: [MEAL_TAG, `${DISH_TAG_PREFIX}${art}`] };
+}
+
+/**
+ * The handwritten line under a pick. Only things the page really knows: which
+ * meal it is, how many dishes were in the draw, and whether it is the same
+ * dish as last time. Nothing about taste or nutrition.
+ */
+export function pickLine(opts: { lang: 'en' | 'zh'; kind: MealSlot['kind']; pool: number; repeat: boolean }): string {
+  const { lang, kind, pool, repeat } = opts;
+  if (lang === 'zh') {
+    const meal = kind === 'lunch' ? '午饭' : '晚饭';
+    return repeat ? `${meal}又是它，${pool} 选 1` : `${meal}就它了，${pool} 选 1`;
+  }
+  const meal = kind === 'lunch' ? 'lunch' : 'dinner';
+  return repeat ? `Again for ${meal}, one of ${pool}` : `Picked for ${meal}, one of ${pool}`;
 }

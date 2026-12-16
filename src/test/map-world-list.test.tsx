@@ -113,7 +113,38 @@ describe('Nearby towns on the map', () => {
   });
 });
 
+describe('Visited cities grid', () => {
+  it('lays cities out as a responsive grid of content-sized cards, not a full-width list', async () => {
+    render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
+    await screen.findByRole('button', { name: /^Seattle / });
+    const grids = screen.getAllByTestId('city-grid');
+    expect(grids.length).toBeGreaterThan(1);
+    for (const g of grids) {
+      expect(g.className).toContain('grid-cols-1');
+      expect(g.className).toContain('md:grid-cols-2');
+      expect(g.className).toContain('xl:grid-cols-3');
+      expect(g.className).toContain('items-start');
+    }
+    expect(screen.getByRole('button', { name: /^Seattle / }).closest('[data-testid="city-grid"]')).toBe(grids[0]);
+  });
+
+  it('uses the accent for the visit-count badge', async () => {
+    render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
+    const card = await screen.findByRole('button', { name: /^Seattle / });
+    const badge = within(card).getByTestId('city-visit-count');
+    expect(badge.className).toContain('text-primary');
+    expect(badge.className).toContain('bg-primary/10');
+  });
+});
+
 describe('World map frame', () => {
+  it('makes the globe fill most of the width on a phone and at least 560px on desktop', async () => {
+    render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
+    const frame = await screen.findByTestId('map-frame');
+    expect(frame.className).toContain('h-[min(90vw,52vh)]');
+    expect(frame.className).toMatch(/lg:h-\[clamp\(560px,/);
+  });
+
   it('lets the globe float on the page with no card border or shadow', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     const frame = await screen.findByTestId('map-frame');

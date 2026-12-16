@@ -3,7 +3,22 @@ import { test, expect, type Page } from '@playwright/test';
 // Opening and closing the Day route sheet must leave the app interactive.
 // Runs on the backend-free /demo-app at a phone and a desktop viewport.
 
+// Hermetic network: the demo opens the Day route on its pinned day, so the sheet
+// loads real basemap tiles and the globe behind it loads vector tiles. On CI those
+// hosts answer (locally they are often blocked), and the extra decoding made the
+// desktop run intermittently stop taking clicks. Serve tiny stand-ins instead.
+const BLANK_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+async function stubMapNetwork(page: Page) {
+  await page.route(/arcgisonline\.com|tile\.openstreetmap\.org|tile\.opentopomap\.org/, (route) => route.fulfill({ contentType: 'image/png', body: BLANK_PNG }));
+  await page.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'sea', type: 'background', paint: { 'background-color': '#2b3a4a' } }] }),
+  }));
+  await page.route(/photon\.komoot\.io/, (route) => route.fulfill({ contentType: 'application/json', body: '{"type":"FeatureCollection","features":[]}' }));
+}
+
 async function openDemo(page: Page) {
+  await stubMapNetwork(page);
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }

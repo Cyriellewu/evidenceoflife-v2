@@ -5,6 +5,7 @@ import { useState, useCallback, useEffect, useMemo, useRef, Component, type Erro
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { STICKER_LAB_PATH, tabForSheet, type SheetKey } from '@/components/navConfig';
 import { toast } from 'sonner';
+import { anchoredTodayStr } from '@/lib/demoAnchor';
 import { addMealToDay, type MealSlot } from '@/lib/foodWheel';
 import { useDues } from '@/hooks/useDues';
 import { DueNotifications } from '@/components/DueNotifications';
@@ -189,6 +190,14 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     root.setAttribute('data-today-switcher', switcherState);
     return () => root.removeAttribute('data-today-switcher');
   }, [showTodaySwitcher, typing, switcherState]);
+  // The composer's slide (index.css) only runs once the dock has rested: on first mount it
+  // would otherwise slide out from under the pill and overlap it for ~250ms.
+  useEffect(() => {
+    if (!showTodaySwitcher || typing) return;
+    const root = document.documentElement;
+    const id = window.setTimeout(() => root.setAttribute('data-today-switcher-live', ''), 400);
+    return () => { window.clearTimeout(id); root.removeAttribute('data-today-switcher-live'); };
+  }, [showTodaySwitcher, typing]);
   useTodayPaneSwipe(
     isMobile && activeTab === 'today' && !activeSheet && !mobileNavOpen && !voiceSheetOpen,
     currentTodayPane,
@@ -593,6 +602,13 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     });
   }, [moments, deleteMoment, restoreMoment, lang]);
 
+  // Postmarks sheet: the nav opens Keepsakes, the Map's stamp strip "See all" opens Travel.
+  const [postmarksTab, setPostmarksTab] = useState<'keepsakes' | 'travel'>('keepsakes');
+  const openPostmarks = useCallback((tab: 'keepsakes' | 'travel') => {
+    setPostmarksTab(tab);
+    setActiveSheet('postmarks');
+  }, []);
+
   // Jump to the Map and focus the place behind a moment's location.
   const handleFocusLocationOnMap = useCallback((location: { name: string; lat: number; lng: number }) => {
     setMapFocus({ ...location, token: Date.now() });
@@ -627,6 +643,12 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     (title: string, slot: MealSlot) => addMealToDay({ addTodo, updateTodo }, title, selectedDate, slot),
     [addTodo, updateTodo, selectedDate],
   );
+  // "Stick on today" always lands on today's page (the real date, or the demo's pinned day),
+  // even while another day is being viewed.
+  const stickOnToday = useCallback(
+    (draft: Parameters<typeof handleAddMoment>[0]) => handleAddMoment({ ...draft, date: anchoredTodayStr(landingDemoMode) }),
+    [handleAddMoment, landingDemoMode],
+  );
   const viewToday = useCallback(() => {
     setActiveSheet(null);
     goToTab('today');
@@ -654,8 +676,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               if (tab === 'notes') { setActiveSheet('notes'); return; }
               if (tab === 'dues') { setActiveSheet('dues'); return; }
               if (tab === 'food') { openFood(); return; }
-              if (tab === 'postmarks') { setActiveSheet('postmarks'); return; }
-              if (tab === 'sticker') { navigate(STICKER_LAB_PATH); return; }
+              if (tab === 'postmarks') { openPostmarks('keepsakes'); return; }
               if (tab === 'habits') { setActiveSheet('habits'); return; }
               setActiveSheet(null);
               goToTab(tab);
@@ -674,8 +695,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 if (tab === 'notes') { setActiveSheet('notes'); return; }
                 if (tab === 'dues') { setActiveSheet('dues'); return; }
                 if (tab === 'food') { openFood(); return; }
-              if (tab === 'postmarks') { setActiveSheet('postmarks'); return; }
-              if (tab === 'sticker') { navigate(STICKER_LAB_PATH); return; }
+              if (tab === 'postmarks') { openPostmarks('keepsakes'); return; }
                 if (tab === 'habits') { setActiveSheet('habits'); return; }
                 setActiveSheet(null);
                 goToTab(tab);
@@ -796,7 +816,15 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
           {!activeSheet && activeTab === 'map' && (
           <AppSectionErrorBoundary label="MapView">
-            <MapView moments={allLocations} placesData={placesData} focusPlace={mapFocus} onOpenDate={handleOpenDate} />
+            <MapView
+              moments={allLocations}
+              placesData={placesData}
+              focusPlace={mapFocus}
+              onOpenDate={handleOpenDate}
+              isDemo={isDemo}
+              onOpenPostmarks={() => openPostmarks('travel')}
+              onFocusLocation={handleFocusLocationOnMap}
+            />
           </AppSectionErrorBoundary>
           )}
 
@@ -812,14 +840,26 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           {activeSheet === 'postmarks' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
               <PostmarkAlbumView
+                key={postmarksTab}
+                initialTab={postmarksTab}
                 moments={moments}
                 onOpenDate={(day) => { setActiveSheet(null); handleOpenDate(day); }}
+                onMakeSticker={() => navigate(STICKER_LAB_PATH)}
+                cities={placesData.cities}
+                momentFallback={isDemo}
+                onOpenCity={(cityId, center) => {
+                  const saved = placesData.cities.find((c) => c.id === cityId);
+                  const target = center ?? (saved ? { name: saved.name, lat: saved.lat, lng: saved.lng } : null);
+                  if (!target) return;
+                  setActiveSheet(null);
+                  handleFocusLocationOnMap(target);
+                }}
               />
             </div>
           )}
           {activeSheet === 'food' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh]">
-              <FoodWheelView onEatToday={eatThisToday} onViewToday={viewToday} />
+              <FoodWheelView onStickToday={stickOnToday} onEatToday={eatThisToday} onViewToday={viewToday} />
             </div>
           )}
           {(activeSheet === 'dues' || activeSheet === 'habits') && (

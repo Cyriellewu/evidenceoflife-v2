@@ -101,6 +101,92 @@ export function planRecapBlocks(
   return blocks;
 }
 
+/** Titles and notes shorter than this are "short": two of them may share a row on a phone. */
+export const SHORT_NOTE_CHARS = 40;
+
+export interface RecapRowInput {
+  /** Drawn with a photo beside its text (the print sets the block's size). */
+  photo: boolean;
+  /** A small paper note short enough to share a phone row with another. */
+  short: boolean;
+  /** Needs the page width (being edited, a merged run): always a row of its own. */
+  solo?: boolean;
+}
+
+export type RecapRowKind = 'photo' | 'duo' | 'mixed' | 'pair' | 'small' | 'solo';
+
+export interface RecapRow {
+  /** Indices into the input, in time order. */
+  cells: number[];
+  kind: RecapRowKind;
+  /** Which side the anchor block (the photo, else the first note) sits on; rows alternate. */
+  side: 'left' | 'right';
+}
+
+/**
+ * Packs one section's blocks into spread rows, like a journal page: a photo
+ * block shares its row with the small note next to it, two photo blocks sit
+ * staggered side by side (print over text), two small notes share a
+ * row, and nothing is stretched to fill a row. Rows alternate sides so the eye
+ * moves diagonally. Order is kept: cells are always consecutive entries.
+ */
+export function planRecapRows(items: readonly RecapRowInput[]): RecapRow[] {
+  const rows: Omit<RecapRow, 'side'>[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const next = items[i + 1];
+    if (it.solo) { rows.push({ cells: [i], kind: 'solo' }); continue; }
+    if (next && !next.solo) {
+      if (it.photo && !next.photo) { rows.push({ cells: [i, i + 1], kind: 'mixed' }); i++; continue; }
+      if (!it.photo && next.photo) { rows.push({ cells: [i, i + 1], kind: 'mixed' }); i++; continue; }
+      if (it.photo && next.photo) { rows.push({ cells: [i, i + 1], kind: 'duo' }); i++; continue; }
+      if (!it.photo && !next.photo) { rows.push({ cells: [i, i + 1], kind: 'pair' }); i++; continue; }
+    }
+    rows.push({ cells: [i], kind: it.photo ? 'photo' : 'small' });
+  }
+  return rows.map((r, n) => ({ ...r, side: n % 2 === 0 ? 'left' : 'right' }));
+}
+
+/** A section with this many entries or fewer is "small": on a wide page it shares a row of columns with its neighbours. */
+export const SMALL_SECTION_MAX = 2;
+/** At most this many sections side by side. */
+export const MAX_SECTION_COLUMNS = 3;
+
+export interface SectionGroup {
+  /** Section indices (time-of-day order) that share one row of columns. */
+  sections: number[];
+  /** True when two or more small sections share the row. */
+  packed: boolean;
+}
+
+/**
+ * Wide pages only: runs of consecutive small sections (Midday, Afternoon,
+ * Evening with one or two moments each) sit side by side, like several entries
+ * on one spread, each under its own heading. A run is split evenly (never
+ * leaving a lone straggler when two columns would do); big sections keep a row
+ * of their own. Reading order stays left to right, then down.
+ */
+export function planSectionGroups(counts: readonly number[]): SectionGroup[] {
+  const out: SectionGroup[] = [];
+  let i = 0;
+  while (i < counts.length) {
+    if (counts[i] > SMALL_SECTION_MAX) { out.push({ sections: [i], packed: false }); i++; continue; }
+    let j = i;
+    while (j < counts.length && counts[j] <= SMALL_SECTION_MAX) j++;
+    const run = j - i;
+    const groups = Math.ceil(run / MAX_SECTION_COLUMNS);
+    let at = i;
+    for (let g = 0; g < groups; g++) {
+      const size = Math.floor(run / groups) + (g < run % groups ? 1 : 0);
+      const sections = Array.from({ length: size }, (_, k) => at + k);
+      out.push({ sections, packed: size > 1 });
+      at += size;
+    }
+    i = j;
+  }
+  return out;
+}
+
 function hashId(id: string): number {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) {
@@ -158,14 +244,4 @@ export function rulerHours(startHour: number, endHour: number): string[] {
   // Skip a 3-hour mark that sits within an hour of the first label, so labels never crowd.
   for (let h = (Math.floor(startHour / 3) + 1) * 3; h <= endHour; h += 3) if (h - startHour >= 2) out.push(pad(h));
   return out;
-}
-
-/** Which of three hand-drawn outlines a mini card uses, stable per id. */
-export function miniShapeFor(id: string): 0 | 1 | 2 {
-  return (hashId(`${id}:shape`) % 3) as 0 | 1 | 2;
-}
-
-/** About one mini card in five carries a small strip of tape. */
-export function miniHasTape(id: string): boolean {
-  return hashId(`${id}:mini-tape`) % 5 === 0;
 }

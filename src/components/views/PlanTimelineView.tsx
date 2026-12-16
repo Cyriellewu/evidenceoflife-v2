@@ -3,6 +3,7 @@ import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { parseISO, format, isToday as isTodayFn } from 'date-fns';
 import { Clock, Check, X, Plus, CalendarDays, Trash2, ArrowLeft, Pencil, Timer, RotateCcw } from 'lucide-react';
 import { DETAIL_SEPARATOR } from '@/components/views/today/todayHelpers';
+import { createPortal } from 'react-dom';
 import { cn, isEnterSubmit, isImeEnter } from '@/lib/utils';
 import { Todo } from '@/hooks/useTodos';
 import { Moment } from '@/types';
@@ -10,7 +11,7 @@ import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
-import { type Suggestion, type ScheduleLane, type DurationHistoryRow } from '@/lib/autoSchedule';
+import { type Suggestion, type UnfitTask, type ScheduleLane, type DurationHistoryRow } from '@/lib/autoSchedule';
 import { useSchedulingHistory } from '@/hooks/useSchedulingHistory';
 import { getActivityAccentColor } from '@/lib/activityColors';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
@@ -166,6 +167,28 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   // Auto-plan preview: ghosted placements the user can accept / adjust / dismiss.
   // `null` = not previewing. laneOverrides lets the user flip a task focus↔background.
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [unfitTasks, setUnfitTasks] = useState<UnfitTask[]>([]);
+  // Phone: the proposal list starts as a one-line summary so ghost blocks stay visible.
+  const [autoPanelOpen, setAutoPanelOpen] = useState(() => {
+    try { return window.matchMedia('(min-width: 768px)').matches; } catch { return true; }
+  });
+  // md+: the proposals list lives in the Plan left column (#auto-plan-slot) so it never
+  // covers the timeline; hosts without that slot fall back to a floating panel.
+  const [wide, setWide] = useState(() => {
+    try { return window.matchMedia('(min-width: 768px)').matches; } catch { return true; }
+  });
+  useEffect(() => {
+    let mq: MediaQueryList;
+    try { mq = window.matchMedia('(min-width: 768px)'); } catch { return undefined; }
+    const on = () => setWide(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  const [autoSlot, setAutoSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setAutoSlot(wide && suggestions ? document.getElementById('auto-plan-slot') : null);
+  }, [wide, suggestions]);
+  const autoInSlot = wide && !!autoSlot;
   const [laneOverrides, setLaneOverrides] = useState<Record<string, ScheduleLane>>({});
   // Learned habit history (Phase 2): real durations + preferred time-of-day per
   // work type. Degrades to empty (rule-based) when signed out / no history.
@@ -453,8 +476,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         isViewingToday,
         nowMin,
         schedulingHistory,
+        today: viewingDateKey,
+        lang,
       }),
-    [sortedPlanBlocks, unscheduledTodos, isViewingToday, nowMin, schedulingHistory],
+    [sortedPlanBlocks, unscheduledTodos, isViewingToday, nowMin, schedulingHistory, viewingDateKey, lang],
   );
 
   const handleAutoPlan = useCallback(() => {
@@ -463,7 +488,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       setLaneOverrides({});
       return;
     }
-    setSuggestions(buildSuggestions({}));
+    const r = buildSuggestions({});
+    setSuggestions(r.suggestions);
+    setUnfitTasks(r.unfit);
   }, [suggestions, buildSuggestions]);
 
   const dismissSuggestions = useCallback(() => {
@@ -519,7 +546,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         [todoId]: currentLane === 'focus' ? 'background' : 'focus',
       };
       setLaneOverrides(nextOverrides);
-      setSuggestions(buildSuggestions(nextOverrides));
+      const r = buildSuggestions(nextOverrides);
+      setSuggestions(r.suggestions);
+      setUnfitTasks(r.unfit);
     },
     [laneOverrides, suggestions, buildSuggestions],
   );
@@ -1634,8 +1663,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     // 11/13/15/16/17/18 ladder made neighbouring blocks look mismatched).
     const titleFontSizePx = microLayout ? 14 : 15;
     const titleFontSize = `${Math.min(titleFontSizePx, MAX_TIMELINE_TITLE_FONT_PX)}px`;
-    const timeFontSize = microLayout ? '12px' : '13px';
-    const pillFontSize = '12px';
+    const timeFontSize = microLayout ? '13px' : '13px';
+    const pillFontSize = '13px';
     /** When plan dashed sits on actual fill, keep interior transparent */
     const planOpaqueBackdrop =
       !(displayMode === 'both' && showPlan && showActual && hasPlan && hasActual);
@@ -1851,7 +1880,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               style={{
                 minWidth: 20,
                 padding: '2px 6px',
-                fontSize: 12,
+                fontSize: 13,
                 background: hiddenBadgeBg,
                 color: hiddenBadgeFg,
               }}
@@ -2041,7 +2070,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   >
                     <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={sketchRadiusCss(`${block.id}:${seg.id}`, Math.min(blockRadius, 6))} />
                     {showSegIcon && (
-                      <span className="absolute right-1.5 top-1/2 z-[1] -translate-y-1/2 leading-none" style={{ fontSize: '12px', opacity: 0.7 }}>
+                      <span className="absolute right-1.5 top-1/2 z-[1] -translate-y-1/2 leading-none" style={{ fontSize: '13px', opacity: 0.7 }}>
                         <DoodleEmoji emoji={segIcon!} />
                       </span>
                     )}
@@ -2228,7 +2257,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   data-testid="timeline-delta-chip"
                   className="absolute right-1 top-1 z-20 flex items-center gap-1 px-1.5 py-[1px] font-medium leading-none pointer-events-none whitespace-nowrap"
                   style={{
-                    fontSize: extraLargeBlockLayout ? '13px' : '12px',
+                    fontSize: extraLargeBlockLayout ? '13px' : '13px',
                     // Muted on purpose: drift is information, not a warning.
                     color: 'hsl(var(--muted-foreground))',
                     background: isDarkMode ? 'hsl(240 6% 9% / 0.72)' : 'hsl(0 0% 100% / 0.86)',
@@ -2282,7 +2311,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               {showCompactActualMiniLabel && (
                 <div
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-caption font-medium leading-none"
-                  style={{ color: blockColor, fontSize: microLayout ? '12px' : slimBarLayout ? '12px' : '13px' }}
+                  style={{ color: blockColor, fontSize: microLayout ? '13px' : slimBarLayout ? '13px' : '13px' }}
                 >
                   Done
                 </div>
@@ -2655,7 +2684,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                           placeholder="HH:MM"
                           onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveBlockTime(block.id); if (e.key === 'Escape') setEditingBlockId(null); }}
                         />
-                        <span className="text-muted-foreground/50" style={{ fontSize: '12px' }}>→</span>
+                        <span className="text-muted-foreground/50" style={{ fontSize: '13px' }}>→</span>
                         <input
                           value={editingTimeEnd}
                           onChange={e => setEditingTimeEnd(e.target.value)}
@@ -2728,7 +2757,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     {!hideElapsedWhileTiming && !narrowLayout && blockWidthPx >= 280 && compactDurationLabel.length <= 10 && (
                       <span
                         className="flex-shrink-0 tabular-nums text-muted-foreground/60 leading-none"
-                        style={{ fontSize: '12px', fontWeight: 500, lineHeight: 1, margin: 0 }}
+                        style={{ fontSize: '13px', fontWeight: 500, lineHeight: 1, margin: 0 }}
                       >
                         {compactDurationLabel}
                       </span>
@@ -2800,7 +2829,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                             if (e.key === 'Escape') setEditingTimeBlockId(null);
                           }}
                         />
-                        <span className="text-muted-foreground/50" style={{ fontSize: '12px' }}>{narrowLayout ? '↓' : '→'}</span>
+                        <span className="text-muted-foreground/50" style={{ fontSize: '13px' }}>{narrowLayout ? '↓' : '→'}</span>
                         <input
                           value={editingTimeEnd}
                           onChange={e => setEditingTimeEnd(e.target.value)}
@@ -2860,7 +2889,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                                 if (e.key === 'Escape') setEditingActualBlockId(null);
                               }}
                             />
-                            <span className="text-muted-foreground/50" style={{ fontSize: '12px' }}>→</span>
+                            <span className="text-muted-foreground/50" style={{ fontSize: '13px' }}>→</span>
                             <input
                               value={editingActualEnd}
                               onChange={e => setEditingActualEnd(e.target.value)}
@@ -2880,18 +2909,18 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         {showCombinedBothMeta && block.isCompleted && (showPlanActualBars ? (
                           <div className="mt-1.5 space-y-[4px]" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-muted-foreground/50 flex-shrink-0 tabular-nums" style={{ fontSize: '12px', minWidth: '22px' }}>plan</span>
+                              <span className="text-muted-foreground/50 flex-shrink-0 tabular-nums" style={{ fontSize: '13px', minWidth: '22px' }}>plan</span>
                               <div className="relative flex-1 h-[4px]">
                                 <DoodleBar pct={planBarPct} thickness={4} color={colorWithAlpha(0.35)} trackColor="hsl(var(--muted) / 0.3)" seed={1} />
                               </div>
-                              <span className="text-muted-foreground/55 tabular-nums flex-shrink-0" style={{ fontSize: '12px', minWidth: '28px', textAlign: 'right' }}>{durationStr}</span>
+                              <span className="text-muted-foreground/55 tabular-nums flex-shrink-0" style={{ fontSize: '13px', minWidth: '28px', textAlign: 'right' }}>{durationStr}</span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              <span className="flex-shrink-0 tabular-nums" style={{ fontSize: '12px', color: blockColor, minWidth: '22px' }}>done</span>
+                              <span className="flex-shrink-0 tabular-nums" style={{ fontSize: '13px', color: blockColor, minWidth: '22px' }}>done</span>
                               <div className="relative flex-1 h-[4px]">
                                 <DoodleBar pct={actualBarPct} thickness={4} color={blockColor} trackColor="hsl(var(--muted) / 0.3)" seed={2} />
                               </div>
-                              <span className="tabular-nums flex-shrink-0" style={{ fontSize: '12px', color: blockColor, minWidth: '28px', textAlign: 'right' }}>
+                              <span className="tabular-nums flex-shrink-0" style={{ fontSize: '13px', color: blockColor, minWidth: '28px', textAlign: 'right' }}>
                                 {actualDurationStr}{Math.abs(overrunMin) >= 3 ? ` ${overrunMin > 0 ? '+' : ''}${overrunMin}m` : ''}
                               </span>
                             </div>
@@ -2899,7 +2928,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         ) : (
                           <span
                             className="inline-flex items-center gap-1 whitespace-nowrap leading-none rounded-full px-1.5 py-[3px] font-medium"
-                            style={{ fontSize: '12px', backgroundColor: colorWithAlpha(0.12), color: blockColor }}
+                            style={{ fontSize: '13px', backgroundColor: colorWithAlpha(0.12), color: blockColor }}
                           >
                             <DoodleTick done={!!block.isCompleted} variant={block.id.charCodeAt(0) || 0} color="currentColor" className="h-3 w-3" />
                             {actualDurationStr}
@@ -2913,19 +2942,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                                 value={editingActualStart}
                                 onChange={e => setEditingActualStart(e.target.value)}
                                 className="w-[52px] tabular-nums bg-secondary rounded px-1 py-0 text-center focus:outline-none focus:ring-1 focus:ring-primary/40"
-                                style={{ fontSize: compactLayout ? '12px' : '14px' }}
+                                style={{ fontSize: compactLayout ? '13px' : '14px' }}
                                 placeholder="HH:MM"
                                 onKeyDown={e => {
                                   if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveActualTime(block.id);
                                   if (e.key === 'Escape') setEditingActualBlockId(null);
                                 }}
                               />
-                              <span className="text-muted-foreground/50" style={{ fontSize: '12px' }}>→</span>
+                              <span className="text-muted-foreground/50" style={{ fontSize: '13px' }}>→</span>
                               <input
                                 value={editingActualEnd}
                                 onChange={e => setEditingActualEnd(e.target.value)}
                                 className="w-[52px] tabular-nums bg-secondary rounded px-1 py-0 text-center focus:outline-none focus:ring-1 focus:ring-primary/40"
-                                style={{ fontSize: compactLayout ? '12px' : '14px' }}
+                                style={{ fontSize: compactLayout ? '13px' : '14px' }}
                                 placeholder="HH:MM"
                                 onKeyDown={e => {
                                   if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveActualTime(block.id);
@@ -2937,7 +2966,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                           ) : (
                             <button
                               className="text-muted-foreground/40 hover:text-primary transition-colors bg-transparent border-none p-0 cursor-pointer"
-                              style={{ fontSize: compactLayout ? '12px' : largeBlockLayout ? '14px' : '13px' }}
+                              style={{ fontSize: compactLayout ? '13px' : largeBlockLayout ? '14px' : '13px' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setEditingActualBlockId(block.id);
@@ -2978,7 +3007,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     </div>
                     <span
                       className="text-muted-foreground/50 tabular-nums"
-                      style={{ fontSize: blockWidthPx >= 215 && height >= 150 ? '14px' : blockWidthPx >= 185 && height >= 110 ? '13px' : '12px' }}
+                      style={{ fontSize: blockWidthPx >= 215 && height >= 150 ? '14px' : blockWidthPx >= 185 && height >= 110 ? '13px' : '13px' }}
                     >
                       {blockProgressPct}%
                     </span>
@@ -3005,7 +3034,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             style={{
               minWidth: 20,
               padding: '2px 6px',
-              fontSize: 12,
+              fontSize: 13,
               background: hiddenBadgeBg,
               color: hiddenBadgeFg,
             }}
@@ -3017,6 +3046,43 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       </div>
     );
   };
+
+  // Vertical position of the "left today" pill (null when it is not shown). Shared by
+  // the pill itself and by the free-time gap pills, so the two never collide.
+  const remainingPillLayout = (() => {
+    if (!(isViewingToday && nowMin < END_TOTAL_MIN - 5 && planBlocks.length > 0)) return null;
+    const GAP_AFTER_BLOCK_PX = 22;
+    /** Clear the 1px now line + blur so the pill sits clearly in "future".
+        Bumped past the 14px comfort floor because 14px still reads as "stuck to the
+        block that just ended" when the block ends right on the now line. */
+    const CLEAR_BELOW_NOW_PX = 24;
+    const bedMin = BEDTIME_HOUR * 60 + BEDTIME_MINUTE;
+    const remainingMin = Math.max(0, bedMin - nowMin);
+    const remainingFullPill = remainingMin >= 45;
+    const belowNowY = minToY(nowPreciseMin) + CLEAR_BELOW_NOW_PX;
+    // Anchor to the live now-line, but never let the pill land on top of a
+    // block whose vertical span it would overlap (e.g. a planned block that
+    // straddles the now line). Tuck it just below any such block instead.
+    const PILL_HEIGHT_PX = 30;
+    /** Same rationale as CLEAR_BELOW_NOW_PX — the pill needs breathing room from
+        the block above, not just non-overlap. 10px reads as visually glued. */
+    const CLEAR_BELOW_BLOCK_PX = 22;
+    const ranges = blocksForColumns
+      .map(b => ({
+        top: minToY(Math.min(b.startMin, b.planStartMin ?? Infinity, b.actualStartMin ?? Infinity)),
+        bottom: minToY(Math.max(b.endMin, b.planEndMin ?? -Infinity, b.actualEndMin ?? -Infinity)),
+      }))
+      .sort((a, b) => a.bottom - b.bottom);
+    let anchorY = belowNowY;
+    for (const r of ranges) {
+      if (r.bottom > anchorY - CLEAR_BELOW_BLOCK_PX && r.top < anchorY + PILL_HEIGHT_PX) {
+        anchorY = r.bottom + CLEAR_BELOW_BLOCK_PX;
+      }
+    }
+    const maxTopBeforeBed = Math.max(0, minToY(END_TOTAL_MIN) - 48);
+    const topPx = Math.min(Math.max(GAP_AFTER_BLOCK_PX + minToY(WAKE_TOTAL_MIN), anchorY), maxTopBeforeBed);
+    return { topPx, heightPx: PILL_HEIGHT_PX, remainingFullPill };
+  })();
 
   return (
     <div
@@ -3064,7 +3130,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 <span
                   className="font-sans tabular-nums leading-none tracking-tight"
                   style={{
-                    fontSize: isMidnight ? '12px' : '13px',
+                    fontSize: isMidnight ? '13px' : '13px',
                     fontWeight: isMidnight ? 600 : 500,
                     color: isMidnight
                       ? isDarkMode ? 'hsl(214 60% 68% / 0.55)' : 'hsl(214 50% 48% / 0.55)'
@@ -3383,7 +3449,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                           autoFocus
                           enterKeyHint="done"
                         />
-                      <div className="flex flex-shrink-0 items-center gap-1 tabular-nums text-muted-foreground/68" style={{ fontSize: '12px' }}>
+                      <div className="flex flex-shrink-0 items-center gap-1 tabular-nums text-muted-foreground/68" style={{ fontSize: '13px' }}>
                         <div className="hidden items-center gap-0.5 rounded-full bg-background/48 px-1.5 py-1 shadow-[inset_0_0_0_1px_hsl(var(--border)/0.24)] xl:inline-flex">
                           <input
                             className="w-[36px] bg-transparent text-center focus:outline-none"
@@ -3492,7 +3558,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 />
                 {/* Label — always shown, duration text only when tall enough */}
                 <div className="absolute left-3 top-0 bottom-0 flex items-center gap-1 pointer-events-none select-none overflow-hidden">
-                  <span style={{ fontSize: '12px', color: REST_COLOR, opacity: 0.75, lineHeight: 1 }}>
+                  <span style={{ fontSize: '13px', color: REST_COLOR, opacity: 0.75, lineHeight: 1 }}>
                     😴{!isActive && rbHeight >= 20 ? ` ${durStr}` : ''}
                   </span>
                 </div>
@@ -3533,16 +3599,17 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               ? (lang === 'zh' ? '并行' : 'Parallel')
               : (lang === 'zh' ? '专注' : 'Focus');
             const laneChipBg = isBg
-              ? (isDarkMode ? 'hsl(150 22% 52% / 0.18)' : 'hsl(150 28% 40% / 0.12)')
-              : (isDarkMode ? 'hsl(24 46% 58% / 0.2)' : 'hsl(24 55% 48% / 0.14)');
+              ? 'hsl(var(--foreground) / 0.08)'
+              : 'hsl(var(--primary) / 0.16)';
             const laneChipFg = isBg
-              ? (isDarkMode ? 'hsl(150 30% 76%)' : 'hsl(150 34% 28%)')
-              : (isDarkMode ? 'hsl(24 60% 78%)' : 'hsl(24 52% 34%)');
+              ? 'hsl(var(--foreground) / 0.72)'
+              : 'hsl(var(--primary))';
             const actionShellBg = isDarkMode ? 'hsl(0 0% 0% / 0.18)' : 'hsl(0 0% 100% / 0.58)';
-            const actionShellBorder = isDarkMode ? 'hsl(0 0% 100% / 0.08)' : 'hsl(24 12% 40% / 0.12)';
+            const actionShellBorder = 'hsl(var(--border) / 0.7)';
             return (
               <div
                 key={`ghost-${s.todoId}`}
+                data-testid="auto-plan-ghost"
                 className="absolute z-[9] overflow-hidden rounded-[12px] px-2.5 py-1.5 transition-shadow pointer-events-auto group/ghost"
                 style={{
                   top: top + 1,
@@ -3631,8 +3698,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       onMouseDown={e => e.stopPropagation()}
                       onClick={() => acceptSuggestion(s)}
                       title={lang === 'zh' ? '接受' : 'Accept'}
-                      className="rounded-full p-[3px] hover:bg-[hsl(150_40%_45%/0.18)] transition-colors"
-                      style={{ color: isDarkMode ? 'hsl(150 45% 62%)' : 'hsl(150 45% 38%)' }}
+                      className="rounded-full p-[3px] hover:bg-primary/15 transition-colors"
+                      style={{ color: 'hsl(var(--primary))' }}
                     >
                       <Check size={13} />
                     </button>
@@ -3730,6 +3797,15 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               });
               if (coveredBySessionGap) return;
               const centerY = (minToY(gap.startMin) + minToY(gap.endMin)) / 2;
+              // The "left today" pill sits in the free stretch below now; a gap pill
+              // whose box would touch it is dropped instead of peeking out underneath.
+              if (remainingPillLayout) {
+                const GAP_PILL_HALF_PX = 18;
+                if (
+                  centerY + GAP_PILL_HALF_PX > remainingPillLayout.topPx
+                  && centerY - GAP_PILL_HALF_PX < remainingPillLayout.topPx + remainingPillLayout.heightPx
+                ) return;
+              }
               const diffMin = gap.endMin - gap.startMin;
               const useFullPill = diffMin >= FULL_PILL_MIN_MINUTES;
               const labelOffset = useFullPill ? 11 : 7;
@@ -3796,51 +3872,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
 
           {/* Today remaining — always tuck *below* the precise now line (not last block end alone, which can land on the line).
               Suppressed when the timeline is empty: the empty-state card already labels an unstarted day, and stacking a "13h left" pill on top of it just doubles the same signal in overlapping copy. */}
-          {isViewingToday && nowMin < END_TOTAL_MIN - 5 && planBlocks.length > 0 && (() => {
-            const GAP_AFTER_BLOCK_PX = 22;
-            /** Clear the 1px now line + blur so the pill sits clearly in "future".
-                Bumped past the 14px comfort floor because 14px still reads as "stuck to the
-                block that just ended" when the block ends right on the now line. */
-            const CLEAR_BELOW_NOW_PX = 24;
-            const bedMin = BEDTIME_HOUR * 60 + BEDTIME_MINUTE;
-            const remainingMin = Math.max(0, bedMin - nowMin);
-            const remainingFullPill = remainingMin >= 45;
-            const belowNowY = minToY(nowPreciseMin) + CLEAR_BELOW_NOW_PX;
-            // Anchor to the live now-line, but never let the pill land on top of a
-            // block whose vertical span it would overlap (e.g. a planned block that
-            // straddles the now line). Tuck it just below any such block instead.
-            const PILL_HEIGHT_PX = 30;
-            /** Same rationale as CLEAR_BELOW_NOW_PX — the pill needs breathing room from
-                the block above, not just non-overlap. 10px reads as visually glued. */
-            const CLEAR_BELOW_BLOCK_PX = 22;
-            const ranges = blocksForColumns
-              .map(b => ({
-                top: minToY(Math.min(b.startMin, b.planStartMin ?? Infinity, b.actualStartMin ?? Infinity)),
-                bottom: minToY(Math.max(b.endMin, b.planEndMin ?? -Infinity, b.actualEndMin ?? -Infinity)),
-              }))
-              .sort((a, b) => a.bottom - b.bottom);
-            let anchorY = belowNowY;
-            for (const r of ranges) {
-              if (r.bottom > anchorY - CLEAR_BELOW_BLOCK_PX && r.top < anchorY + PILL_HEIGHT_PX) {
-                anchorY = r.bottom + CLEAR_BELOW_BLOCK_PX;
-              }
-            }
-            const maxTopBeforeBed = Math.max(0, minToY(END_TOTAL_MIN) - 48);
-            const topPx = Math.min(Math.max(GAP_AFTER_BLOCK_PX + minToY(WAKE_TOTAL_MIN), anchorY), maxTopBeforeBed);
-            return (
+          {remainingPillLayout && (
               <div
                 className="absolute left-0 right-0 z-[48] pointer-events-none flex justify-center px-3"
-                style={{ top: topPx }}
+                style={{ top: remainingPillLayout.topPx }}
               >
                 <TimelineTodayRemainingPill
                   isDarkMode={isDarkMode}
                   time={remainingTimeStr}
                   label={lang === 'zh' ? '今日剩余' : 'left today'}
-                  variant={remainingFullPill ? 'default' : 'subtle'}
+                  variant={remainingPillLayout.remainingFullPill ? 'default' : 'subtle'}
                 />
               </div>
-            );
-          })()}
+          )}
 
         </div>
       </div>
@@ -3877,7 +3921,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           </button>
           {isViewingToday && (unscheduledTodos.length > 0 || suggestions) && (
             <div className="pointer-events-auto flex min-w-0 items-center gap-1">
-              {suggestions ? (
+              {suggestions && !autoInSlot ? (
                 <div
                   className="flex max-w-[min(100%,280px)] flex-wrap items-center justify-start gap-1 rounded-full border p-[3px] backdrop-blur-md shadow-[0_8px_20px_hsl(var(--foreground)/0.08)] sm:justify-end"
                   style={{ background: suggestionToolbarBg, borderColor: suggestionToolbarBorder }}
@@ -3885,17 +3929,20 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   onMouseDown={e => e.stopPropagation()}
                   onClick={e => e.stopPropagation()}
                 >
+                  {suggestions.length > 0 && (
                   <span
                     className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[5px] text-caption font-medium leading-none"
                     style={{ background: suggestionToolbarLabelBg, color: suggestionToolbarLabelFg }}
                   >
                     <CalendarDays size={11} />
-                    {lang === 'zh' ? `${suggestions.length} 条` : `${suggestions.length}`}
+                    <span data-testid="auto-plan-count">{lang === 'zh' ? `${suggestions.length} 条` : `${suggestions.length}`}</span>
                   </span>
+                  )}
                   <div
                     className="flex items-center gap-0.5 rounded-full border p-[2px]"
                     style={{ background: suggestionToolbarActionBg, borderColor: suggestionToolbarActionBorder }}
                   >
+                    {suggestions.length > 0 && (
                     <button
                       type="button"
                       onPointerDown={e => e.stopPropagation()}
@@ -3903,14 +3950,16 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       onClick={acceptAllSuggestions}
                       className="flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[4px] text-caption font-medium transition-colors"
                       style={{
-                        background: isDarkMode ? 'hsl(150 30% 40% / 0.22)' : 'hsl(150 40% 42% / 0.16)',
-                        border: `1px solid ${isDarkMode ? 'hsl(150 32% 55% / 0.40)' : 'hsl(150 38% 40% / 0.38)'}`,
-                        color: isDarkMode ? 'hsl(150 45% 68%)' : 'hsl(150 45% 34%)',
+                        background: 'hsl(var(--primary) / 0.16)',
+                        border: '1px solid hsl(var(--primary) / 0.40)',
+                        color: 'hsl(var(--primary))',
                       }}
+                      data-testid="auto-plan-accept-all"
                     >
                       <Check size={12} />
-                      <span>{lang === 'zh' ? '接受' : 'Accept'}</span>
+                      <span>{lang === 'zh' ? '全部接受' : 'Accept all'}</span>
                     </button>
+                    )}
                     <button
                       type="button"
                       onPointerDown={e => e.stopPropagation()}
@@ -3919,8 +3968,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       className="flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[4px] text-caption font-medium text-muted-foreground/85 transition-colors hover:text-foreground"
                       style={{
                         background: isDarkMode ? 'hsl(0 0% 100% / 0.04)' : 'hsl(0 0% 100% / 0.46)',
-                        border: `1px solid ${isDarkMode ? 'hsl(0 0% 100% / 0.08)' : 'hsl(24 12% 40% / 0.12)'}`,
+                        border: '1px solid hsl(var(--border) / 0.7)',
                       }}
+                      title={lang === 'zh' ? '关闭' : 'Close'}
+                      aria-label={lang === 'zh' ? '关闭' : 'Close'}
+                      data-testid="auto-plan-dismiss"
                     >
                       <X size={12} />
                     </button>
@@ -3930,22 +3982,200 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 <button
                   type="button"
                   onClick={handleAutoPlan}
-                  title={lang === 'zh' ? '按偏好把未排任务填进空隙' : 'Fill gaps with unscheduled tasks'}
+                  title={lang === 'zh' ? '按截止日期和习惯，把未排任务排进空档' : 'Fit unscheduled tasks into free time by deadline and habit'}
                   className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-[5px] text-caption font-medium transition-colors backdrop-blur-md shadow-[0_4px_12px_hsl(var(--foreground)/0.05)] sm:px-2.5 sm:py-[3px] sm:text-footnote"
+                  data-testid="auto-plan-button"
+                  aria-pressed={!!suggestions}
                   style={{
-                    background: isDarkMode ? 'hsl(24 40% 50% / 0.16)' : 'hsl(24 55% 48% / 0.10)',
-                    border: `1px solid ${isDarkMode ? 'hsl(24 45% 60% / 0.38)' : 'hsl(24 50% 46% / 0.34)'}`,
-                    color: isDarkMode ? 'hsl(24 55% 70%)' : 'hsl(24 60% 42%)',
+                    background: suggestions ? 'hsl(var(--primary) / 0.22)' : 'hsl(var(--primary) / 0.12)',
+                    border: '1px solid hsl(var(--primary) / 0.38)',
+                    color: 'hsl(var(--primary))',
                   }}
                 >
                   <CalendarDays size={12} />
-                  <span>{lang === 'zh' ? '填充' : 'Auto'}</span>
+                  <span>{lang === 'zh' ? '自动排程' : 'Auto plan'}</span>
                 </button>
               )}
             </div>
           )}
         </div>
       </div>
+
+      {isViewingToday && suggestions && !autoInSlot && (
+        <div
+          className="pointer-events-auto absolute left-1.5 top-[46px] z-30 w-[min(calc(100%-0.75rem),22rem)] rounded-2xl border p-2 backdrop-blur-md shadow-[0_8px_20px_hsl(var(--foreground)/0.08)] sm:left-auto sm:right-12 sm:top-12 md:w-80"
+          style={{ background: suggestionToolbarBg, borderColor: suggestionToolbarBorder }}
+          data-testid="auto-plan-panel"
+          onPointerDown={e => e.stopPropagation()}
+          onMouseDown={e => e.stopPropagation()}
+          onClick={e => e.stopPropagation()}
+        >
+          {suggestions.length === 0 ? (
+            <p className="px-1 py-0.5 text-caption text-muted-foreground">
+              {lang === 'zh' ? '今天没有合适的空档' : 'No free slot fits today'}
+            </p>
+          ) : autoInSlot ? null : (
+            <button
+              type="button"
+              onClick={() => setAutoPanelOpen(o => !o)}
+              aria-expanded={autoPanelOpen}
+              data-testid="auto-plan-toggle"
+              className="flex w-full items-center justify-between gap-2 px-1 py-0.5 text-caption text-muted-foreground"
+            >
+              <span>
+                {lang === 'zh' ? `${suggestions.length} 条建议` : `${suggestions.length} proposed`}
+                {unfitTasks.length > 0 ? (lang === 'zh' ? ` · ${unfitTasks.length} 条排不下` : ` · ${unfitTasks.length} didn't fit`) : ''}
+              </span>
+              <span>{autoPanelOpen ? (lang === 'zh' ? '收起' : 'Hide') : (lang === 'zh' ? '展开' : 'Show')}</span>
+            </button>
+          )}
+          {suggestions.length > 0 && (
+            <ul className={cn('max-h-[30vh] space-y-0.5 overflow-y-auto md:max-h-[40vh]', autoInSlot && 'max-h-none md:max-h-none', !autoPanelOpen && !autoInSlot && 'hidden md:block')}>
+              {suggestions.map(s => (
+                <li key={s.todoId} className="flex items-center gap-1.5 rounded-lg px-1 py-1" data-testid="auto-plan-item">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-footnote font-medium text-foreground">
+                      <span className="tabular-nums text-muted-foreground">{fmtTime(s.startMin)}</span>
+                      {' '}
+                      {todos.find(t => t.id === s.todoId)?.title ?? s.title}
+                    </div>
+                    <div className="truncate text-caption2 text-muted-foreground">{s.reason}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => acceptSuggestion(s)}
+                    title={lang === 'zh' ? '接受' : 'Accept'}
+                    aria-label={lang === 'zh' ? '接受' : 'Accept'}
+                    className="shrink-0 rounded-full p-1 text-primary transition-colors hover:bg-primary/15"
+                  >
+                    <Check size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeSuggestion(s.todoId)}
+                    title={lang === 'zh' ? '移除' : 'Remove'}
+                    aria-label={lang === 'zh' ? '移除' : 'Remove'}
+                    className="shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-foreground/10"
+                  >
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {unfitTasks.length > 0 && (
+            <p
+              className={cn('mt-1 border-t border-border/60 px-1 pt-1 text-caption2 text-muted-foreground', suggestions.length > 0 && !autoPanelOpen && !autoInSlot && 'hidden md:block')}
+              data-testid="auto-plan-unfit"
+              title={unfitTasks.map(u => u.title).join(', ')}
+            >
+              {lang === 'zh'
+                ? `${unfitTasks.length} 个任务今天排不下`
+                : `${unfitTasks.length} ${unfitTasks.length === 1 ? 'task' : 'tasks'} didn't fit today`}
+            </p>
+          )}
+        </div>
+      )}
+      {isViewingToday && suggestions && autoInSlot && autoSlot && createPortal(
+        <section
+          className="rounded-2xl border border-border/60 p-2.5"
+          data-testid="auto-plan-panel"
+          aria-label={lang === 'zh' ? '自动排程' : 'Auto plan'}
+        >
+          <div className="mb-1 flex items-center justify-between gap-2 px-1">
+            <h3 className="text-footnote font-semibold text-foreground">{lang === 'zh' ? '自动排程' : 'Auto plan'}</h3>
+            <div className="flex items-center gap-1">
+              {suggestions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={acceptAllSuggestions}
+                  data-testid="auto-plan-accept-all"
+                  className="flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[3px] text-caption font-medium"
+                  style={{ background: 'hsl(var(--primary) / 0.16)', border: '1px solid hsl(var(--primary) / 0.40)', color: 'hsl(var(--primary))' }}
+                >
+                  <Check size={12} />
+                  <span>{lang === 'zh' ? '全部接受' : 'Accept all'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={dismissSuggestions}
+                data-testid="auto-plan-dismiss"
+                title={lang === 'zh' ? '关闭' : 'Close'}
+                aria-label={lang === 'zh' ? '关闭' : 'Close'}
+                className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-foreground/10"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+          {suggestions.length === 0 ? (
+            <p className="px-1 py-0.5 text-caption text-muted-foreground">
+              {lang === 'zh' ? '今天没有合适的空档' : 'No free slot fits today'}
+            </p>
+          ) : autoInSlot ? null : (
+            <button
+              type="button"
+              onClick={() => setAutoPanelOpen(o => !o)}
+              aria-expanded={autoPanelOpen}
+              data-testid="auto-plan-toggle"
+              className="flex w-full items-center justify-between gap-2 px-1 py-0.5 text-caption text-muted-foreground"
+            >
+              <span>
+                {lang === 'zh' ? `${suggestions.length} 条建议` : `${suggestions.length} proposed`}
+                {unfitTasks.length > 0 ? (lang === 'zh' ? ` · ${unfitTasks.length} 条排不下` : ` · ${unfitTasks.length} didn't fit`) : ''}
+              </span>
+              <span>{autoPanelOpen ? (lang === 'zh' ? '收起' : 'Hide') : (lang === 'zh' ? '展开' : 'Show')}</span>
+            </button>
+          )}
+          {suggestions.length > 0 && (
+            <ul className={cn('max-h-[30vh] space-y-0.5 overflow-y-auto md:max-h-[40vh]', autoInSlot && 'max-h-none md:max-h-none', !autoPanelOpen && !autoInSlot && 'hidden md:block')}>
+              {suggestions.map(s => (
+                <li key={s.todoId} className="flex items-center gap-1.5 rounded-lg px-1 py-1" data-testid="auto-plan-item">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-footnote font-medium text-foreground">
+                      <span className="tabular-nums text-muted-foreground">{fmtTime(s.startMin)}</span>
+                      {' '}
+                      {todos.find(t => t.id === s.todoId)?.title ?? s.title}
+                    </div>
+                    <div className="truncate text-caption2 text-muted-foreground">{s.reason}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => acceptSuggestion(s)}
+                    title={lang === 'zh' ? '接受' : 'Accept'}
+                    aria-label={lang === 'zh' ? '接受' : 'Accept'}
+                    className="shrink-0 rounded-full p-1 text-primary transition-colors hover:bg-primary/15"
+                  >
+                    <Check size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeSuggestion(s.todoId)}
+                    title={lang === 'zh' ? '移除' : 'Remove'}
+                    aria-label={lang === 'zh' ? '移除' : 'Remove'}
+                    className="shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-foreground/10"
+                  >
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {unfitTasks.length > 0 && (
+            <p
+              className={cn('mt-1 border-t border-border/60 px-1 pt-1 text-caption2 text-muted-foreground', suggestions.length > 0 && !autoPanelOpen && !autoInSlot && 'hidden md:block')}
+              data-testid="auto-plan-unfit"
+              title={unfitTasks.map(u => u.title).join(', ')}
+            >
+              {lang === 'zh'
+                ? `${unfitTasks.length} 个任务今天排不下`
+                : `${unfitTasks.length} ${unfitTasks.length === 1 ? 'task' : 'tasks'} didn't fit today`}
+            </p>
+          )}
+        </section>,
+        autoSlot,
+      )}
 
       {openMomentBlock && (() => {
         const momentId = parseMomentBlockId(openMomentBlock.id);

@@ -1293,9 +1293,7 @@
 
 /* Micro-effects, batch 2. Nav icon: redraw once when it becomes the active
    route, and tilt 4deg on hover (hover-capable pointers only). City stamp:
-   a quick press. Drawer connectors: wipe in top to bottom, 40ms apart per row
-   (--connector-i); they are stretched, so a clip wipe (like .doodle-wipe-y)
-   rather than a dash, which Chrome measures in screen pixels. */
+   a quick press. */
 /* Notebook paper for the sidebar: a faint dot grid in the foreground token. */
 .nav-paper {
   background-image: radial-gradient(hsl(var(--foreground) / 0.08) 0.8px, transparent 1px);
@@ -1307,7 +1305,6 @@
   .doodle-icon-draw path { stroke-dasharray: 1; animation: doodle-draw 360ms cubic-bezier(0.45, 0, 0.2, 1) both; }
   .doodle-nav-icon { transition: transform 150ms ease-out; }
   .doodle-stamp-press { transform-box: fill-box; transform-origin: center; animation: doodle-stamp-press 220ms ease-out both; }
-  .doodle-connector-draw { animation: doodle-wipe-y 300ms cubic-bezier(0.45, 0, 0.2, 1) calc(var(--connector-i, 0) * 40ms) both; }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   button:hover > .doodle-nav-icon { transform: rotate(4deg); }
@@ -1433,12 +1430,18 @@
   }
 }
 
-/* Hand-journal paper: a faint dot grid in the note's own hairline colour, a
-   thin lift shadow. */
+/* Hand-journal paper for a sticky note: its tint, a thin lift shadow. The dot
+   grid belongs to the Recap page (.recap-paper), not to Notes. */
 .note-paper {
-  background-image: radial-gradient(circle at 1px 1px, var(--note-line) 1px, transparent 1.3px);
-  background-size: 14px 14px;
   box-shadow: 0 1px 0 var(--note-line), 0 8px 12px -10px hsl(0 0% 0% / 0.45);
+}
+
+/* The Recap page is dot-grid paper, like a bullet journal: a faint foreground
+   dot every 16px, light and dark alike (the token flips with the theme). */
+.recap-paper {
+  background-image: radial-gradient(hsl(var(--foreground) / 0.06) 0.9px, transparent 1.2px);
+  background-size: 16px 16px;
+  background-position: 8px 8px;
 }
 
 /* Postmark album page: a quiet sheet of dot paper in the card tone. */
@@ -1447,25 +1450,6 @@
   background-image: radial-gradient(circle at 1px 1px, hsl(var(--foreground) / 0.14) 1px, transparent 1.3px);
   background-size: 16px 16px;
   box-shadow: 0 8px 14px -12px hsl(0 0% 0% / 0.5);
-}
-
-/* Icon tints for drawer rows: existing habit hues, with their dark steps. */
-.nav-tint-peach { --nav-tint: var(--habit-hue-peach); }
-.nav-tint-sage { --nav-tint: var(--habit-hue-sage); }
-.nav-tint-dusty { --nav-tint: var(--habit-hue-dusty); }
-.nav-tint-lavender { --nav-tint: var(--habit-hue-lavender); }
-.nav-tint-cream { --nav-tint: var(--habit-hue-cream); }
-.dark .nav-tint-peach { --nav-tint: var(--habit-hue-peach-dark); }
-.dark .nav-tint-sage { --nav-tint: var(--habit-hue-sage-dark); }
-.dark .nav-tint-dusty { --nav-tint: var(--habit-hue-dusty-dark); }
-.dark .nav-tint-lavender { --nav-tint: var(--habit-hue-lavender-dark); }
-.dark .nav-tint-cream { --nav-tint: var(--habit-hue-cream-dark); }
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) .nav-tint-peach { --nav-tint: var(--habit-hue-peach-dark); }
-  :root:not(.light) .nav-tint-sage { --nav-tint: var(--habit-hue-sage-dark); }
-  :root:not(.light) .nav-tint-dusty { --nav-tint: var(--habit-hue-dusty-dark); }
-  :root:not(.light) .nav-tint-lavender { --nav-tint: var(--habit-hue-lavender-dark); }
-  :root:not(.light) .nav-tint-cream { --nav-tint: var(--habit-hue-cream-dark); }
 }
 
 /* Phone Today panes: the incoming pane slides in from the swipe direction.
@@ -1495,9 +1479,12 @@ html[data-today-switcher="collapsed"] { --today-switcher-h: 0px; --today-pill-w:
 /* Fixed composer wrappers follow those vars; smooth, and instant for reduced motion. */
 .today-dock-shift {
   padding-left: var(--today-pill-w, 0px);
+}
+/* Animate only once the dock has rested (Index sets data-today-switcher-live), never on first mount. */
+html[data-today-switcher-live] .today-dock-shift {
   transition: bottom 250ms cubic-bezier(0.32, 0.72, 0, 1), padding-left 250ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-@media (prefers-reduced-motion: reduce) { .today-dock-shift { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .today-dock-shift { transition: none; } html[data-today-switcher-live] .today-dock-shift { transition: none; } }
 
 /* Composer glass. The pill itself is .glass-capsule (below); .composer-fade is
    a feathered blur strip above it so content softens before it meets the edge. */

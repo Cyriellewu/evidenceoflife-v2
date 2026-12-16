@@ -113,18 +113,18 @@ describe('recap card stays compact', () => {
     expect(row.contains(within(card).getByTestId('recap-notes-toggle'))).toBe(true);
   });
 
-  it('a half-width card shows Add note as just "+" (label stays for screen readers)', () => {
+  it('a note shows "Add note" with its label (it is a small paper note, not a half-width card)', () => {
     renderToday([neighbour, stepSession, partner]);
     const card = screen.getAllByText('payment reconcile')[0].closest('[data-testid="recap-entry"]') as HTMLElement;
     expect(card.className).not.toMatch(/col-span-2/);
     const toggle = within(card).getByTestId('recap-notes-toggle');
     expect(toggle).toHaveAccessibleName(/Add note/);
-    expect(within(toggle).getByText(/Add note/)).toHaveClass('sr-only');
+    expect(within(toggle).getByText(/Add note/)).not.toHaveClass('sr-only');
   });
 });
 
 describe('recap task card stays compact', () => {
-  it('a half-width task card keeps duration and "+" on one row', () => {
+  it('a task note keeps duration and Add note on one row', () => {
     const todo = {
       id: 't-short', title: 'Morning reset', is_completed: true, date: DATE, tags: [],
       timer_started_at: new Date(`${DATE}T07:12:00`).toISOString(),
@@ -154,7 +154,7 @@ describe('recap task card stays compact', () => {
     const row = within(card).getByTestId('recap-meta-row');
     const toggle = within(row).getByTestId('recap-notes-toggle');
     expect(toggle).toHaveAccessibleName(/Add note/);
-    expect(within(toggle).getByText(/Add note/)).toHaveClass('sr-only');
+    expect(within(toggle).getByText(/Add note/)).not.toHaveClass('sr-only');
   });
 });
 

@@ -1,5 +1,5 @@
 import { escapeHtml, photoMarkerHtml, MAP_PIN_COLOR } from '@/lib/photoMarker';
-import { useState, useMemo, useEffect, useRef, useCallback, Component, type ErrorInfo, type ReactNode } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback, Component, type ErrorInfo, type ReactNode, type CSSProperties } from 'react';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Globe, Search, X, MapPinned, Smartphone, Route } from 'lucide-react';
@@ -37,10 +37,14 @@ import { reportClientError } from '@/lib/errorReporting';
 import { formatCityCountryLine, formatLastVisited, formatPlaceCount } from '@/lib/placesStats';
 import { cityFromPlaceNames, countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
 import { LifeGlobe } from '@/components/views/LifeGlobe';
+import { TravelStampStrip } from '@/components/TravelStampStrip';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
 import { groupPlacesByVenue } from '@/lib/placeVenues';
 import { buildJourney, journeyVisitsFromCities } from '@/lib/globeJourney';
+
+/** The Leaflet pins read --globe-pin from CSS; here it follows the chosen accent instead of its own orange. */
+const ACCENT_PINS = { '--globe-pin': 'var(--primary)' } as CSSProperties;
 
 interface MapViewProps {
   moments: Moment[];
@@ -52,6 +56,12 @@ interface MapViewProps {
   focusPlace?: { name: string; lat: number; lng: number; token: number } | null;
   // Open the day a visit happened on (jumps back to the Today recap for that date).
   onOpenDate?: (dateStr: string) => void;
+  /** Public demo: the travel stamp strip falls back to moments when no cities are saved. */
+  isDemo?: boolean;
+  /** "See all" on the travel stamp strip: opens the Postmarks sheet on its Travel tab. */
+  onOpenPostmarks?: () => void;
+  /** Focus a place on the map (same path the Postmarks album uses). */
+  onFocusLocation?: (location: { name: string; lat: number; lng: number }) => void;
 }
 
 type Category = 'all' | 'restaurant' | 'coffee' | 'park' | 'museum' | 'other';
@@ -81,6 +91,8 @@ function syncMapPalette(triplet: string) {
 }
 /** Accent as a CSS colour for React inline styles (follows the theme live). */
 const ACCENT_CSS = 'hsl(var(--primary))';
+/** Visited cities: compact cards in a responsive grid (1 / 2 / 3 columns), each sized to its content. */
+const CITY_GRID = 'grid grid-cols-1 items-start gap-2.5 md:grid-cols-2 xl:grid-cols-3';
 
 // When a place is saved as a generic 'other' (common for geocoded spots like
 // 海淀区 whose POIs never got a category), guess a category from its name so the
@@ -427,7 +439,7 @@ function fillFrameMinZoom(map: L.Map) {
   if (map.getMinZoom() !== minZoom) map.setMinZoom(minZoom);
 }
 
-export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapViewProps) {
+export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, onOpenPostmarks, onFocusLocation }: MapViewProps) {
   // The hook's wrapper object changes on every parent render (including timer
   // ticks). Only actual city data should restart expensive geo requests.
   const structuredCities = placesData?.cities;
@@ -1145,9 +1157,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     const labels: Array<{ marker: L.Marker; text: string }> = [];
     // One canvas for all areas: far smoother to pan and zoom than ~dozens of SVG paths.
     const renderer = L.canvas({ padding: 0.5, pane: 'neighborhoods' });
-    // One calm warm-gold wash for every visited area (the globe-pin token,
+    // One calm accent wash for every visited area (--primary,
     // resolved because the canvas renderer cannot read CSS variables).
-    const areaFill = readTokenColor('--globe-pin', 'hsl(40, 90%, 58%)');
+    const areaFill = readTokenColor('--primary', 'hsl(40, 90%, 58%)');
     areas.forEach((area) => {
       const label = localizedAreaName(area.name, lang);
       const countText = lang === 'zh' ? `去过 ${area.placeCount} 个地方` : `${area.placeCount} place${area.placeCount === 1 ? '' : 's'}`;
@@ -1500,7 +1512,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
     lang,
   ), [cities, lang]);
   const renderCityGroups = (renderCard: (city: CityCluster, index: number, country?: string) => ReactNode) => {
-    if (cityGroups.length <= 1 && (cityGroups[0]?.countries.length ?? 0) <= 1) return cities.map((c, i) => renderCard(c, i));
+    if (cityGroups.length <= 1 && (cityGroups[0]?.countries.length ?? 0) <= 1) return <div data-testid="city-grid" className={CITY_GRID}>{cities.map((c, i) => renderCard(c, i))}</div>;
     const header = (key: string, label: string, count: number) => {
       const open = !collapsedGroups.has(key);
       return (
@@ -1529,7 +1541,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
         {/* Cities sit directly under the continent (never another collapse);
             the country is just a small label on each row. */}
         {!collapsedGroups.has(cg.continent) && (
-          <div className="space-y-2 pl-3">
+          <div data-testid="city-grid" className={cn(CITY_GRID, 'pl-3')}>
             {cg.countries
               .flatMap((country) => country.items.map((item) => ({ item, country: country.known ? country.label : undefined })))
               .sort((x, y) => y.item.visits - x.item.visits)
@@ -1623,7 +1635,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
   }, [allPlaces]);
 
   return (
-    <div className="flex-1 flex flex-col pb-6">
+    <div className="flex-1 flex flex-col pb-6" style={ACCENT_PINS}>
       {showDayRoute && <DayRouteSheet moments={moments} onClose={() => setShowDayRoute(false)} />}
       {/* Header */}
       {viewMode === 'city' ? (
@@ -1842,7 +1854,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
             className={cn(
               "overflow-hidden transition-[height] duration-200",
               // The globe floats on the page on its own; the flat city map keeps its card.
-              viewMode === 'world' ? 'h-[320px] lg:h-[400px]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
+              viewMode === 'world' ? 'h-[min(90vw,52vh)] lg:h-[clamp(560px,64vh,680px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
             )}
             style={viewMode === 'world' ? undefined : { border: '1px solid hsl(var(--border) / 0.4)' }}
           >
@@ -1863,6 +1875,22 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
           </div>
         )}
       </div>
+
+      {/* World view: latest travel stamps, between the globe and the city list */}
+      {viewMode === 'world' && onOpenPostmarks && (
+        <TravelStampStrip
+          className="mt-2 px-5"
+          cities={placesData?.cities}
+          moments={moments}
+          momentFallback={isDemo}
+          onSeeAll={onOpenPostmarks}
+          onOpenCity={(cityId, center) => {
+            const saved = placesData?.cities.find((c) => c.id === cityId);
+            const target = center ?? (saved ? { name: saved.name, lat: saved.lat, lng: saved.lng } : null);
+            if (target) onFocusLocation?.(target);
+          }}
+        />
+      )}
 
       {/* World view: city cards */}
       {viewMode === 'world' && (
@@ -1893,7 +1921,6 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                 }, {});
                 const breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1]);
                 const dominantCategory = breakdown[0]?.[0] ?? 'other';
-                const accent = ACCENT_CSS;
                 const landmark = landmarkFor(city.cityName);
                 return (
                   <div
@@ -1905,7 +1932,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); } }}
                     aria-label={`${city.cityName} — ${city.places.length} ${lang === 'zh' ? '个地点' : 'places'}`}
-                    className="group p-4 rounded-2xl bg-card shadow-sm border border-border/30 hover:shadow-md hover:border-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-all life-map-card-enter"
+                    className="group w-full p-3.5 rounded-2xl bg-card shadow-sm border border-border/30 hover:shadow-md hover:border-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-all life-map-card-enter"
                     style={{ animationDelay: `${i * 60}ms` }}
                   >
                     <div className="flex items-center gap-3">
@@ -1946,8 +1973,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate }: MapView
                         </div>
                       </div>
                       <span
-                        className="text-caption font-bold tabular-nums px-2 py-1 rounded-lg flex-shrink-0"
-                        style={{ color: accent, backgroundColor: withAlpha(accent, 0.1) }}
+                        data-testid="city-visit-count"
+                        className="text-caption font-bold tabular-nums px-2 py-1 rounded-lg flex-shrink-0 bg-primary/10 text-primary"
                       >
                         {city.totalVisits}
                       </span>
