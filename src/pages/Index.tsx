@@ -1,6 +1,7 @@
 import { PageTitleInTopBarContext } from '@/components/sheet/SheetShell';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { isRouteRecordingEnabled, startRouteRecorder } from '@/lib/routeRecorder';
+import { stickOnToday as stickDishOnToday } from '@/lib/stickOnToday';
 import { useState, useCallback, useEffect, useMemo, useRef, Component, type ErrorInfo, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { STICKER_LAB_PATH, tabForSheet, type SheetKey } from '@/components/navConfig';
@@ -618,10 +619,26 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     [addTodo, updateTodo, selectedDate],
   );
   // "Stick on today" always lands on today's page (the real date, or the demo's pinned day),
-  // even while another day is being viewed.
+  // even while another day is being viewed, and then jumps straight to that Recap page.
+  const [stuckMomentId, setStuckMomentId] = useState<string | null>(null);
+  const showStuckInRecap = useCallback((id: string) => {
+    setActiveSheet(null);
+    goToTab('today');
+    setTodayMode('recap');
+    setStuckMomentId(id);
+  }, [goToTab]);
+  // The sticking-on animation and the scroll are one shot: forget the id once they have run.
+  useEffect(() => {
+    if (!stuckMomentId) return;
+    const timer = window.setTimeout(() => setStuckMomentId(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [stuckMomentId]);
   const stickOnToday = useCallback(
-    (draft: Parameters<typeof handleAddMoment>[0]) => handleAddMoment({ ...draft, date: anchoredTodayStr(landingDemoMode) }),
-    [handleAddMoment, landingDemoMode],
+    (draft: Parameters<typeof handleAddMoment>[0]) => stickDishOnToday(
+      { text: draft.text ?? '', photos: draft.photos, tags: draft.tags ?? [] },
+      { addMoment: handleAddMoment, landingDemoMode, showInRecap: showStuckInRecap },
+    ),
+    [handleAddMoment, landingDemoMode, showStuckInRecap],
   );
   const viewToday = useCallback(() => {
     setActiveSheet(null);
@@ -711,6 +728,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               onTodayModeChange={(mode) => {
                 setTodayMode(mode);
               }}
+              stuckMomentId={stuckMomentId}
               todosDone={todosDone}
               todosTotal={todosTotal}
               completedTodos={completedTodos}

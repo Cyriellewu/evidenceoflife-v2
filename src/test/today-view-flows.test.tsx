@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { useEffect, useRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Moment } from '@/types';
@@ -941,5 +943,141 @@ describe('TodayView Cut out (keepsake) on the draft photo', () => {
     expect(screen.getByAltText(/Keepsake: Kept the cup, Joe Coffee, Jun 10/)).toBeInTheDocument();
     // The plumbing tag is never shown as a label.
     expect(screen.queryByText('keepsake')).toBeNull();
+  });
+});
+
+describe('A dish stuck on from the food wheel', () => {
+  const realMatchMedia = window.matchMedia;
+  const setReduced = (reduced: boolean) => {
+    window.matchMedia = ((q: string) => ({
+      matches: reduced && q.includes('reduce'), media: q, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  };
+  afterEach(() => { window.matchMedia = realMatchMedia; });
+
+  const dish = moment({ id: 'dish-1', text: 'Udon', tags: ['meal', 'dish:udon'] });
+  const older = moment({ id: 'dish-0', text: 'Pho', tags: ['meal', 'dish:pho'], createdAt: new Date(`${DATE}T08:00:00`).toISOString() });
+
+  it('is one big die-cut sticker with its time and name written beside it: no card, no paper, no box', () => {
+    renderToday({}, [dish]);
+    const entry = screen.getByTestId('recap-entry');
+    expect(entry).toHaveAttribute('data-look', 'dish');
+    expect(entry.innerHTML).not.toMatch(/bg-card|rounded-\[4px\]|shadow-\[0_2px_8px|bg-white|data-testid="recap-mini-card"/);
+    expect(screen.queryByTestId('recap-mini-card')).toBeNull();
+    const sticker = within(entry).getByTestId('recap-sticker');
+    expect(sticker).toHaveAttribute('data-sticker', 'dish-udon');
+    // About 42% of a phone, never over 180px; the art is the whole sticker.
+    expect(within(entry).getByTestId('recap-dish').className).toContain('w-[min(42vw,180px)]');
+    expect(within(entry).getByTestId('dish-doodle-udon')).toBeInTheDocument();
+    const words = within(entry).getByTestId('recap-words');
+    expect(words).toHaveTextContent('09:00');
+    expect(words).toHaveTextContent('Udon');
+    expect(within(words).getByText('Udon').className).toContain('font-handwriting');
+    // The sticker and its words sit side by side.
+    expect(entry.className).toContain('flex');
+    expect(entry.firstElementChild).toBe(within(entry).getByTestId('recap-dish'));
+    expect(entry.lastElementChild).toBe(words);
+  });
+
+  it('presses on once, only on the just-stuck entry, and not at all under reduced motion', () => {
+    setReduced(false);
+    const { unmount } = renderToday({ stuckMomentId: 'dish-1' }, [older, dish]);
+    const press = screen.getAllByTestId('recap-dish').filter(el => el.className.includes('dish-stick-on'));
+    expect(press).toHaveLength(1);
+    expect(press[0].closest('[data-testid="recap-entry"]')).toHaveAttribute('data-entry-id', 'dish-1');
+    unmount();
+
+    // Once the one-shot id is cleared, nothing animates (a re-render or an older entry never does).
+    const again = renderToday({ stuckMomentId: null }, [older, dish]);
+    expect(document.querySelectorAll('.dish-stick-on')).toHaveLength(0);
+    again.unmount();
+
+    setReduced(true);
+    renderToday({ stuckMomentId: 'dish-1' }, [older, dish]);
+    expect(document.querySelectorAll('.dish-stick-on')).toHaveLength(0);
+  });
+
+  it('the animation is also gated by prefers-reduced-motion in the stylesheet', () => {
+    const css = readFileSync('src/index.css', 'utf8');
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.dish-stick-on \{ animation: dishStickOn 400ms/);
+  });
+
+  it('scrolls to the new sticker', async () => {
+    setReduced(false);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll as unknown as typeof Element.prototype.scrollIntoView;
+    renderToday({ stuckMomentId: 'dish-1' }, [older, dish]);
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' }));
+    expect(scroll.mock.contexts[0]).toHaveAttribute('data-entry-id', 'dish-1');
+  });
+
+  it('opens the one moment editor from the sticker and from its words', async () => {
+    renderToday({}, [dish]);
+    fireEvent.click(screen.getByRole('button', { name: /Edit moment · Udon/ }));
+    await screen.findByTestId('moment-edit-text');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('moment-edit-text')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByText('Udon'));
+    await screen.findByTestId('moment-edit-text');
+  });
+});
+
+describe('Deleting a stuck dish (real useMoments + undo toast)', () => {
+  function Harness() {
+    const { moments, getMomentsForDate, addMoment, deleteMoment, restoreMoment } = useMoments();
+    const added = useRef(false);
+    useEffect(() => {
+      if (added.current) return;
+      added.current = true;
+      void addMoment({ date: '2026-04-08', text: 'Udon noodles', photos: [], tags: ['meal', 'dish:udon'] });
+    }, [addMoment]);
+    const onDelete = (id: string) => {
+      const snapshot = moments.find(m => m.id === id);
+      deleteMoment(id);
+      if (!snapshot) return;
+      showUndoToast({
+        description: `Deleted “${snapshot.text}”`,
+        undoLabel: 'Undo',
+        onUndo: () => { void restoreMoment(snapshot); },
+      });
+    };
+    return (
+      <>
+        <TodayView
+          selectedDate={DEMO_DAY}
+          onSelectedDateChange={vi.fn()}
+          getMomentsForDate={getMomentsForDate}
+          historyMoments={moments}
+          allMoments={moments}
+          todayMode="recap"
+          onAddMoment={vi.fn()}
+          onDeleteMoment={onDelete}
+        />
+        <Toaster />
+      </>
+    );
+  }
+
+  it('tap the sticker, Delete in the editor removes it, Undo brings it back', async () => {
+    authValue.isDemo = true;
+    render(<LanguageProvider><Harness /></LanguageProvider>);
+    const buttonNamed = (name: string) => Array.from(document.querySelectorAll('button')).find((b) =>
+      (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === name) as HTMLButtonElement | undefined;
+    const sticker = await waitFor(() => {
+      const el = document.querySelector('[data-look="dish"] [data-testid="recap-dish"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    fireEvent.click(sticker);
+    await screen.findByTestId('moment-edit-text');
+    const del = buttonNamed('Delete');
+    expect(del).toBeTruthy();
+    fireEvent.click(del!);
+
+    await waitFor(() => expect(document.querySelector('[data-look="dish"]')).toBeNull());
+    await waitFor(() => expect(buttonNamed('Undo')).toBeTruthy());
+    fireEvent.click(buttonNamed('Undo')!);
+    await waitFor(() => expect(document.querySelector('[data-look="dish"]')).not.toBeNull());
   });
 });

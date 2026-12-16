@@ -1291,6 +1291,17 @@
   .doodle-underline-once { animation-duration: 500ms; animation-delay: 150ms; }
 }
 
+/* A dish stuck on from the food wheel presses onto the Recap page once: a slightly
+   big, tilted sticker settles to rest while its shadow tightens. transform / filter only. */
+@keyframes dishStickOn {
+  0%   { opacity: 0.6; transform: scale(1.28) rotate(-9deg); filter: drop-shadow(0 12px 10px hsl(var(--foreground) / 0.32)); }
+  60%  { opacity: 1; transform: scale(0.97) rotate(1deg); }
+  100% { opacity: 1; transform: none; filter: drop-shadow(0 0 0.6px hsl(var(--foreground) / 0.5)) drop-shadow(0 2px 3px hsl(var(--foreground) / 0.3)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dish-stick-on { animation: dishStickOn 400ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+}
+
 /* Micro-effects, batch 2. Nav icon: redraw once when it becomes the active
    route, and tilt 4deg on hover (hover-capable pointers only). City stamp:
    a quick press. */

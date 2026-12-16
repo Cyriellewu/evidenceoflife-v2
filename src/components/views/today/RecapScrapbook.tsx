@@ -3,7 +3,8 @@ import { DoodleCircle } from '@/components/DoodleCircle';
 import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
 import { SHORT_NOTE_CHARS } from '@/components/views/today/recapLayout';
-import type { RecapStickerKind } from '@/lib/recapSticker';
+import { isDishSticker, type RecapStickerKind } from '@/lib/recapSticker';
+import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { PAPER_INK, RecapSticker, STICKER_SIZE_MINI } from './RecapSticker';
 import { collageShown, collageVariant, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
 
@@ -14,6 +15,9 @@ import { collageShown, collageVariant, tapeCornerFor, tapeTiltFor, tiltFor } fro
 const TILE = 'relative min-w-0 rounded-[3px] bg-white/90 p-1 pb-2.5 shadow-[0_1px_2px_hsl(var(--foreground)/0.18),0_6px_10px_-6px_hsl(var(--foreground)/0.4)] dark:bg-white/85';
 const PRINT = 'relative h-full w-full overflow-hidden rounded-[1px] bg-muted/30';
 const IMG = 'block h-full w-full cursor-pointer object-cover';
+
+/** The die-cut dish on the page is drawn at this size and scaled by CSS (42% of a phone, 200px on desktop). */
+const DISH_STICKER_PX = 180;
 
 export interface KeepsakePostmarkInfo {
   /** The place the keepsake was kept at; left out when the moment has none. */
@@ -254,8 +258,8 @@ export function RecapMiniRun({ entries, onOpen, className, twoColumns = false }:
  * The tilt (print only) and tape corner derive from the entry id, never random per
  * render. Shared by Today's Recap, the Calendar month day page and the Profile.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, written, fullWidth = false, children }: {
-  fresh?: boolean; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
+export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, written, fullWidth = false, children }: {
+  fresh?: boolean; /** A dish just stuck on from the food wheel: its sticker presses on once (not under reduced motion). */ stuck?: boolean; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
   /** The entry's sticker (one per entry, in place of a dot), drawn by the time so the title keeps the card's full width. */
@@ -295,6 +299,45 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
       {headerExtra && <span className="ml-auto">{headerExtra}</span>}
     </div>
   );
+  if (isDishSticker(sticker) && !editing && !isPlanOutline) {
+    // A dish from the food wheel: only the die-cut sticker goes on the page, big, with the time and
+    // the dish name written beside it. No card, no paper, no box. Tapping either opens the editor.
+    const press = stuck && !prefersReducedMotion();
+    const art = (
+      <RecapSticker
+        kind={sticker}
+        color={color}
+        seed={entryId}
+        size={DISH_STICKER_PX}
+        className="!h-full !w-full [&>svg]:h-full [&>svg]:w-full"
+      />
+    );
+    const artClass = cn(
+      'relative block aspect-square w-[min(42vw,180px)] flex-shrink-0 lg:w-[200px]',
+      'drop-shadow-[0_0_0.6px_hsl(var(--foreground)/0.5)] drop-shadow-[0_2px_3px_hsl(var(--foreground)/0.3)]',
+      press && 'dish-stick-on',
+    );
+    return (
+      <div
+        data-fresh={fresh ? 'true' : undefined}
+        data-stuck={press ? 'true' : undefined}
+        data-entry-id={entryId}
+        data-testid="recap-entry"
+        data-look="dish"
+        className="group flex min-w-0 max-w-full items-center gap-3 lg:gap-5"
+      >
+        {onStickerClick ? (
+          <button type="button" data-testid="recap-dish" aria-label={stickerLabel} onClick={onStickerClick} className={cn(artClass, 'rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>{art}</button>
+        ) : (
+          <div data-testid="recap-dish" className={artClass}>{art}</div>
+        )}
+        <div data-testid="recap-words" className="min-w-0 flex-1 py-2">
+          {timeStr && <p className="font-handwriting text-subhead tabular-nums text-muted-foreground">{timeStr}</p>}
+          <div className="min-w-0 max-w-full">{children}</div>
+        </div>
+      </div>
+    );
+  }
   const outlineStyle: CSSProperties | undefined = isPlanOutline
     ? { borderStyle: 'dashed', borderWidth: '1.5px', borderColor: color }
     : undefined;
