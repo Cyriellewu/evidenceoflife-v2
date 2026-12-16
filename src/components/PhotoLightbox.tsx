@@ -17,6 +17,7 @@ export function PhotoLightbox({
   closeLabel = 'Close',
   className,
   kind = 'photo',
+  action,
 }: {
   photos: string[];
   index?: number;
@@ -27,6 +28,8 @@ export function PhotoLightbox({
   className?: string;
   /** 'sticker': a cut-out keepsake, shown on a paper-toned backdrop so its edge reads. */
   kind?: 'photo' | 'sticker';
+  /** One optional action button under the photo (e.g. "Postcard"). Tapping it does not close the viewer by itself. */
+  action?: { label: string; onClick: () => void };
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -75,6 +78,17 @@ export function PhotoLightbox({
         alt=""
         className="doodle-lightbox-photo max-h-[78vh] max-w-[92vw] rounded-xl object-contain"
       />
+      {action && (
+        <button
+          type="button"
+          data-lightbox-keep
+          data-testid="postcard-open"
+          onClick={action.onClick}
+          className="flex min-h-11 items-center rounded-full px-4 font-handwriting text-subhead text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {action.label}
+        </button>
+      )}
       {photos.length > 1 && (
         <div data-lightbox-keep className="flex max-w-full gap-2 overflow-x-auto rounded-full bg-background/75 px-2 py-2 shadow-sm">
           {photos.map((photo, i) => (

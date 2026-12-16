@@ -100,26 +100,25 @@ describe('recap card stays compact', () => {
     expect(getMomentDisplayTags(['focus-session', 'step-session', 'todo-session:t1', 'work'])).toEqual(['work']);
   });
 
-  it('puts duration, tag chips and Add note on one meta row, with no step-session chip', () => {
+  it('keeps one meta row, with no tag pill, step-session chip or Add note', () => {
     renderToday([neighbour, stepSession, partner]);
     const title = screen.getAllByText('payment reconcile')[0];
     const card = title.closest('[data-testid="recap-entry"]') as HTMLElement;
     expect(card).toBeTruthy();
     expect(within(card).queryByText(/step-session/)).toBeNull();
     const row = within(card).getByTestId('recap-meta-row');
-    const chips = within(card).getAllByTestId('recap-tag-chip');
-    expect(chips.length).toBeGreaterThan(0);
-    for (const chip of chips) expect(row.contains(chip)).toBe(true);
-    expect(row.contains(within(card).getByTestId('recap-notes-toggle'))).toBe(true);
+    // The sticker already says the category: no tag pill on the card.
+    expect(within(card).queryByTestId('recap-tag-chip')).toBeNull();
+    expect(row).toBeTruthy();
+    expect(within(card).queryByTestId('recap-notes-toggle')).toBeNull();
   });
 
-  it('a note shows "Add note" with its label (it is a small paper note, not a half-width card)', () => {
+  it('a moment card is not a half-width card and has no Add note link', () => {
     renderToday([neighbour, stepSession, partner]);
     const card = screen.getAllByText('payment reconcile')[0].closest('[data-testid="recap-entry"]') as HTMLElement;
     expect(card.className).not.toMatch(/col-span-2/);
-    const toggle = within(card).getByTestId('recap-notes-toggle');
-    expect(toggle).toHaveAccessibleName(/Add note/);
-    expect(within(toggle).getByText(/Add note/)).not.toHaveClass('sr-only');
+    expect(within(card).queryByTestId('recap-notes-toggle')).toBeNull();
+    expect(within(card).queryByText(/Add note/)).toBeNull();
   });
 });
 

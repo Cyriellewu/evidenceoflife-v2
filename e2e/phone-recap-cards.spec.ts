@@ -56,15 +56,8 @@ test.describe('Recap half-width cards @phone', () => {
       expect(sbb.x + sbb.width).toBeLessThanOrEqual(mb.x + mb.width + 2);
     }
 
-    // One drawn-circle day stamp, fully on screen.
-    const stamp = page.getByTestId('recap-stamp');
-    await expect(stamp).toHaveCount(1);
-    await stamp.scrollIntoViewIfNeeded();
-    await expect(stamp.locator('svg')).toHaveCount(1);
-    const vw = page.viewportSize()!.width;
-    const stampBox = (await stamp.boundingBox())!;
-    expect(stampBox.x).toBeGreaterThanOrEqual(0);
-    expect(stampBox.x + stampBox.width).toBeLessThanOrEqual(vw);
+    // The date is in the hero only: no ring stamp.
+    await expect(page.getByTestId('recap-stamp')).toHaveCount(0);
 
     // A photo with a place: the polaroid caption is in the caption script and stays inside its print.
     const caption = stream.getByTestId('photo-caption').first();

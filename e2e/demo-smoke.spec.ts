@@ -112,26 +112,20 @@ test.describe('synthetic demo', () => {
     expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('17px');
   });
 
-  test('adding a note to a moment types it in place on the card', async ({ page }) => {
+  test('tapping a moment opens the one full editor; no inline edit controls', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
     await switchToRecap(page);
     const card = page.locator('[class~="group/card"]').filter({ hasText: 'cathedral steps' }).first();
-    await card.getByTestId('recap-notes-toggle').click();
+    // No second way in: no Add note link, no quick add-photo button on the card.
+    await expect(card.getByTestId('recap-notes-toggle')).toHaveCount(0);
+    await expect(card.getByTestId('moment-add-photo')).toHaveCount(0);
+    await card.getByText('cathedral steps').first().click();
 
-    // The note is typed right under the title: no edit card or composer opens.
-    const box = card.getByTestId('recap-note-input');
-    await expect(box).toBeFocused();
-    await expect(page.getByTestId('moment-edit-text')).toHaveCount(0);
-    await page.keyboard.type('Light was soft on the stone.');
-    await box.blur();
-
-    await expect(box).toHaveCount(0);
-    await expect(page.getByText('Light was soft on the stone.')).toBeVisible();
-    // Photos can be added straight from the card, without opening the editor.
-    await expect(page.getByTestId('moment-add-photo').first()).toBeVisible();
+    await expect(page.getByTestId('moment-edit-text')).toBeVisible();
+    await expect(page.getByTestId('recap-note-input')).toHaveCount(0);
   });
 
   test('plan task expands to show its sub-steps', async ({ page }) => {
