@@ -161,3 +161,7 @@ IA rule: each item has one home, decided by time. Day = today, Calendar = by dat
 - **Decision (owner):** everyday keepsakes (the postmarks of ordinary days, the old "Keepsakes" tab of the Postmarks sheet) leave the Map. Profile gets one "Collection / 收藏" entry that opens them. Travel stamps (places) stay in Map, opened from the stamp strip's "See all".
 - **How:** the same sheet opens locked to one tab (`lockTab`): Profile shows keepsakes only, Map shows travel only, no tab switcher. The nav lights Profile on the Collection page and Map on the travel page.
 - **Rejected:** keeping the Keepsakes / Travel switcher in both entries (two homes for one item).
+
+## Globe pins are gold, never the accent
+
+Owner rule (restored after #319 swapped them to the accent): pins and stamps on the globe are **gold** (`--globe-pin`), never the account accent colour. That covers the LifeGlobe pins, boundary wash and journey arc, the Leaflet Map and Day route pins/dots, the visited-area wash and the route ramp. Do not re-point `--globe-pin` at `--primary` on any container. The accent still colours chrome (buttons, links, list nodes). The Postmarks travel stamps were new in #319 (never gold) and keep their own deterministic ink.
