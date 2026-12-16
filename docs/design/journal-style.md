@@ -153,3 +153,7 @@ The month wall flags days with an open deadline with the same hand-drawn pennant
 - **Rejected (B):** flag right after the date number. On two-digit dates it crowds the numeral and collides with the selected circle.
 - **Overdue:** skipped. Only deadlines from today on are flagged. The month wall mostly looks back at memories, and an old flag on a past day reads as clutter; overdue items are already surfaced by Plan and the due notifications. Moving them onto today would put a flag on a day that never had that deadline.
 - **Day page:** the picked day lists its deadlines as handwritten "Due: ..." lines with a small flag, no boxes or pills.
+
+## Globe pins are gold, never the accent
+
+Owner rule (restored after #319 swapped them to the accent): pins and stamps on the globe are **gold** (`--globe-pin`), never the account accent colour. That covers the LifeGlobe pins, boundary wash and journey arc, the Leaflet Map and Day route pins/dots, the visited-area wash and the route ramp. Do not re-point `--globe-pin` at `--primary` on any container. The accent still colours chrome (buttons, links, list nodes). The Postmarks travel stamps were new in #319 (never gold) and keep their own deterministic ink.

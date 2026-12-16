@@ -43,8 +43,6 @@ import { dedupePlaces } from '@/lib/placeDedupe';
 import { groupPlacesByVenue } from '@/lib/placeVenues';
 import { buildJourney, journeyVisitsFromCities } from '@/lib/globeJourney';
 
-/** The Leaflet pins read --globe-pin from CSS; here it follows the chosen accent instead of its own orange. */
-const ACCENT_PINS = { '--globe-pin': 'var(--primary)' } as CSSProperties;
 
 interface MapViewProps {
   moments: Moment[];
@@ -1157,9 +1155,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
     const labels: Array<{ marker: L.Marker; text: string }> = [];
     // One canvas for all areas: far smoother to pan and zoom than ~dozens of SVG paths.
     const renderer = L.canvas({ padding: 0.5, pane: 'neighborhoods' });
-    // One calm accent wash for every visited area (--primary,
+    // One calm warm-gold wash for every visited area (the globe-pin token,
     // resolved because the canvas renderer cannot read CSS variables).
-    const areaFill = readTokenColor('--primary', 'hsl(40, 90%, 58%)');
+    const areaFill = readTokenColor('--globe-pin', 'hsl(40, 90%, 58%)');
     areas.forEach((area) => {
       const label = localizedAreaName(area.name, lang);
       const countText = lang === 'zh' ? `去过 ${area.placeCount} 个地方` : `${area.placeCount} place${area.placeCount === 1 ? '' : 's'}`;
@@ -1635,7 +1633,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
   }, [allPlaces]);
 
   return (
-    <div className="flex-1 flex flex-col pb-6" style={ACCENT_PINS}>
+    <div className="flex-1 flex flex-col pb-6">
       {showDayRoute && <DayRouteSheet moments={moments} onClose={() => setShowDayRoute(false)} />}
       {/* Header */}
       {viewMode === 'city' ? (
