@@ -13,8 +13,15 @@ describe('B4 integration wiring in Index', () => {
 });
 
 describe('Stick on today lands on today', () => {
-  it('writes the moment with today\'s date, not the viewed day', () => {
-    expect(index).toMatch(/handleAddMoment\(\{ \.\.\.draft, date: anchoredTodayStr\(landingDemoMode\) \}\)/);
+  it('writes the moment through stickOnToday (dated today), then opens Recap on it', () => {
+    expect(index).toMatch(/stickDishOnToday\(/);
+    expect(index).toMatch(/addMoment: handleAddMoment, landingDemoMode, showInRecap: showStuckInRecap/);
+    const jump = /const showStuckInRecap = useCallback\(\(id: string\) => \{([\s\S]*?)\}, \[goToTab\]\)/.exec(index)?.[1] ?? '';
+    expect(jump).toContain('setActiveSheet(null)');
+    expect(jump).toContain("goToTab('today')");
+    expect(jump).toContain("setTodayMode('recap')");
+    expect(jump).toContain('setStuckMomentId(id)');
+    expect(index).toMatch(/stuckMomentId=\{stuckMomentId\}/);
   });
 
   it('today is the real date normally and the pinned day in the public demo', () => {

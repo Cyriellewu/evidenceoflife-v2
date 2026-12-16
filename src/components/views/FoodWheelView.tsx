@@ -201,7 +201,8 @@ export function FoodWheelView({ random = Math.random, onStickToday, onEatToday, 
       'stick',
       async () => (await onStickToday(stickDraft(label(result, zh), result.art))) !== false,
       () => { stuckDone.current.add(pickN); setStuckN(pickN); },
-      () => toast.success(text.toastStuck, viewAction),
+      // The app jumps to the new sticker on today's Recap, so there is nothing to "View".
+      () => toast.success(text.toastStuck),
     );
   };
 
