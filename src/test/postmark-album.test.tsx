@@ -52,18 +52,20 @@ describe('Postmark album', () => {
     for (const size of sizes) expect(size * scale).toBeGreaterThanOrEqual(13);
   });
 
-  it('sits on a dot-paper page, grouped by month, and pads the last row with faint empty slots', () => {
+  it('is the page itself, no card frame, grouped by month, with no dashed empty circles', () => {
     wrap(<PostmarkAlbumView moments={[...moments, m('may', '2026-05-02', ['keepsake'], 'Pier')]} onOpenDate={vi.fn()} />);
-    expect(screen.getByTestId('postmark-page').className).toContain('postmark-page');
+    const page = screen.getByTestId('postmark-page');
+    expect(page.className).not.toMatch(/rounded-|border|postmark-page/);
     expect(screen.getAllByTestId('postmark-month').map((h) => h.textContent)).toEqual(['May 2026', 'April 2026']);
     expect(screen.getAllByTestId('postmark-item')).toHaveLength(3);
-    expect(screen.getAllByTestId('postmark-empty-slot')).toHaveLength(1); // April is the last group and holds 2 of 3
+    expect(screen.queryAllByTestId('postmark-empty-slot')).toHaveLength(0);
+    expect(page.innerHTML).not.toContain('border-dashed');
   });
 
-  it('a young album still reads as a composed page: one row, empty slots to the end, a quiet invitation', () => {
+  it('a young album shows its stamp and a quiet invitation, no placeholder slots', () => {
     wrap(<PostmarkAlbumView moments={[moments[2]]} onOpenDate={vi.fn()} />);
     expect(screen.getAllByTestId('postmark-item')).toHaveLength(1);
-    expect(screen.getAllByTestId('postmark-empty-slot')).toHaveLength(2);
+    expect(screen.queryAllByTestId('postmark-empty-slot')).toHaveLength(0);
     expect(screen.getByTestId('postmark-invite')).toHaveTextContent('Room here for your next keepsake.');
   });
 
@@ -87,7 +89,9 @@ describe('Postmark album', () => {
     wrap(<PostmarkAlbumView moments={[moments[1]]} onOpenDate={vi.fn()} />);
     expect(screen.queryAllByTestId('postmark-item')).toHaveLength(0);
     expect(screen.getByText('Cut out your first keepsake')).toBeInTheDocument();
-    expect(screen.getAllByTestId('postmark-empty-slot')).toHaveLength(3);
+    expect(screen.queryAllByTestId('postmark-empty-slot')).toHaveLength(0);
+    expect(screen.getByTestId('postmark-page').querySelector('[data-testid="doodle-icon-stamp"]')).not.toBeNull();
+    expect(screen.getByTestId('postmark-page').innerHTML).not.toContain('border-dashed');
   });
 });
 

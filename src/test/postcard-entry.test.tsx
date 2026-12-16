@@ -5,22 +5,28 @@ vi.mock('@/components/StorageImage', () => ({
   StorageImage: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
 }));
 
+import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { RecapPhotoCollage } from '@/components/views/today/RecapScrapbook';
 
-describe('Postcard action on the Recap photo', () => {
-  it('shows under a single photo and a keepsake, and calls back', () => {
-    const open = vi.fn();
-    const { rerender } = render(<RecapPhotoCollage photos={['a.jpg']} alt="Walk" onPostcard={open} postcardLabel="Postcard" />);
-    fireEvent.click(screen.getByTestId('postcard-open'));
-    expect(open).toHaveBeenCalledTimes(1);
-    rerender(<RecapPhotoCollage kind="sticker" photos={['a.webp']} alt="Keepsake" onPostcard={open} postcardLabel="Postcard" />);
-    expect(screen.getByTestId('postcard-open')).toHaveTextContent('Postcard');
+describe('Postcard action lives in the photo viewer', () => {
+  it('shows under the photo, calls back, and a tap on it does not close the viewer', () => {
+    const onClose = vi.fn();
+    const onClick = vi.fn();
+    render(<PhotoLightbox photos={['a.jpg']} onClose={onClose} action={{ label: 'Postcard', onClick }} />);
+    const button = screen.getByTestId('postcard-open');
+    expect(button).toHaveTextContent('Postcard');
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('is absent without the handler and for a multi-photo collage', () => {
-    const { rerender } = render(<RecapPhotoCollage photos={['a.jpg']} alt="Walk" />);
+  it('is absent without an action', () => {
+    render(<PhotoLightbox photos={['a.jpg']} onClose={() => {}} />);
     expect(screen.queryByTestId('postcard-open')).toBeNull();
-    rerender(<RecapPhotoCollage photos={['a.jpg', 'b.jpg']} alt="Walk" onPostcard={() => {}} postcardLabel="Postcard" />);
+  });
+
+  it('is no longer drawn under the Recap collage', () => {
+    render(<RecapPhotoCollage photos={['a.jpg']} alt="Walk" />);
     expect(screen.queryByTestId('postcard-open')).toBeNull();
   });
 });

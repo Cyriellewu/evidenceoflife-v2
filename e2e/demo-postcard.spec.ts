@@ -14,6 +14,17 @@ async function openRecap(page: Page) {
   await switchToRecap(page);
 }
 
+// The Postcard action lives in the photo viewer: open a single-photo moment's photo, then use it.
+async function openPostcard(page: Page, kind: 'sticker' | 'photo') {
+  const collage = kind === 'sticker'
+    ? page.locator('[data-testid="recap-collage"][data-kind="sticker"]').first()
+    : page.locator('[data-testid="recap-collage"][data-variant="single"]:not([data-kind="sticker"])').first();
+  const thumb = collage.getByTestId('photo-thumb').first();
+  await thumb.scrollIntoViewIfNeeded();
+  await thumb.click();
+  await page.getByTestId('photo-lightbox').getByTestId('postcard-open').click();
+}
+
 async function exportCanvas(page: Page, name: string) {
   if (!SHOTS) return;
   const url = await page.getByTestId('postcard-canvas').evaluate((c) => (c as HTMLCanvasElement).toDataURL('image/png'));
@@ -22,9 +33,7 @@ async function exportCanvas(page: Page, name: string) {
 
 test('a keepsake moment opens a 3:4 postcard with Save', async ({ page }) => {
   await openRecap(page);
-  const open = page.locator('[data-kind="sticker"]').getByTestId('postcard-open');
-  await open.scrollIntoViewIfNeeded();
-  await open.click();
+  await openPostcard(page, 'sticker');
   const canvas = page.getByTestId('postcard-canvas');
   await expect(canvas).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
   const size = await canvas.evaluate((c) => ({ w: (c as HTMLCanvasElement).width, h: (c as HTMLCanvasElement).height }));
@@ -42,18 +51,14 @@ test('a keepsake moment opens a 3:4 postcard with Save', async ({ page }) => {
 
 test('a plain photo moment makes a postcard too', async ({ page }) => {
   await openRecap(page);
-  const open = page.locator('[data-kind="photo"], [data-testid="recap-collage"]:not([data-kind="sticker"])').getByTestId('postcard-open').first();
-  await open.scrollIntoViewIfNeeded();
-  await open.click();
+  await openPostcard(page, 'photo');
   await expect(page.getByTestId('postcard-canvas')).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
   await exportCanvas(page, 'postcard-export-plain.png');
 });
 
 test('a keepsake can switch to the enamel badge and still save', async ({ page }) => {
   await openRecap(page);
-  const open = page.locator('[data-kind="sticker"]').getByTestId('postcard-open');
-  await open.scrollIntoViewIfNeeded();
-  await open.click();
+  await openPostcard(page, 'sticker');
   const canvas = page.getByTestId('postcard-canvas');
   await expect(canvas).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
   await page.getByTestId('postcard-template-badge').click();
@@ -71,9 +76,7 @@ test('a keepsake can switch to the enamel badge and still save', async ({ page }
 
 test('a plain photo has no badge option', async ({ page }) => {
   await openRecap(page);
-  const open = page.locator('[data-kind="photo"], [data-testid="recap-collage"]:not([data-kind="sticker"])').getByTestId('postcard-open').first();
-  await open.scrollIntoViewIfNeeded();
-  await open.click();
+  await openPostcard(page, 'photo');
   await expect(page.getByTestId('postcard-canvas')).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
   await expect(page.getByTestId('postcard-template-badge')).toHaveCount(0);
   await expect(page.getByTestId('postcard-canvas')).toHaveAttribute('data-template', 'paper-riso');
@@ -83,9 +86,7 @@ test.describe('dark', () => {
   test.use({ colorScheme: 'dark' });
   test('the sheet in dark mode', async ({ page }) => {
     await openRecap(page);
-    const open = page.locator('[data-kind="sticker"]').getByTestId('postcard-open');
-    await open.scrollIntoViewIfNeeded();
-    await open.click();
+    await openPostcard(page, 'sticker');
     await expect(page.getByTestId('postcard-canvas')).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/postcard-sheet-390-dark.png` });
     await page.getByTestId('postcard-template-badge').click();

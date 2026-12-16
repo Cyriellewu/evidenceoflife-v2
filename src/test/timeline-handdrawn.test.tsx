@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -121,5 +122,48 @@ describe('sketch primitives', () => {
     expect(within(pill).getByTestId('doodle-block-outline').getAttribute('data-handdrawn')).toBe('sketch');
     expect(pill.style.borderRadius.split(' ')).toHaveLength(4);
     expect(pill.style.border).toBe('');
+  });
+});
+
+describe('timeline journal polish', () => {
+  const viewWithTimer = (todos: Todo[]) => (
+    <LanguageProvider>
+      <PlanTimelineView todos={todos} moments={[]} importedEvents={[]} date={DATE} onUpdateTodo={vi.fn()} onAddTodo={vi.fn(async () => undefined)} onDropTodo={vi.fn()} onStartTimer={vi.fn()} />
+    </LanguageProvider>
+  );
+
+  it('block actions use doodle icons, keep their aria-labels, and no Lucide pencil/timer', () => {
+    const { container } = render(viewWithTimer([todo()]));
+    const block = blockOf('Write report');
+    const rename = within(block).getByRole('button', { name: 'Rename' });
+    expect(within(rename).getByTestId('doodle-icon-note')).toBeTruthy();
+    const timer = within(block).getByRole('button', { name: /focus timer/i });
+    expect(within(timer).getByTestId('doodle-icon-clock')).toBeTruthy();
+    expect(container.querySelector('.lucide-pencil, .lucide-timer')).toBeNull();
+  });
+
+  it('a gap label is plain handwriting: no pill, border, background or sketch outline', () => {
+    render(view([todo(), todo({ id: 't2', title: 'Later', plan_started_at: `${DATE}T13:00:00`, plan_ended_at: `${DATE}T14:00:00` })]));
+    const label = screen.getByTestId('timeline-gap-label');
+    expect(label.textContent).toMatch(/\d+h/);
+    expect(label.className).toContain('font-handwriting');
+    expect(label.className).not.toMatch(/\b(border|bg-|rounded|shadow|ring)/);
+    expect(within(label).queryByTestId('doodle-block-outline')).toBeNull();
+    expect(screen.queryByTestId('timeline-interval-pill')).toBeNull();
+  });
+
+  it('block outlines are thin (no heavier than 1px)', () => {
+    render(view([todo({ is_completed: true, timer_started_at: null, timer_ended_at: `${DATE}T10:00:00`, timer_seconds: 3600 })]));
+    const widths = within(blockOf('Write report')).getAllByTestId('doodle-block-outline')
+      .map(o => Number(o.querySelector('path[data-sketch="main"]')!.getAttribute('stroke-width')));
+    expect(widths.length).toBeGreaterThan(0);
+    for (const w of widths) expect(w).toBeLessThanOrEqual(1);
+  });
+
+  it('the phone timeline frame is dropped via the plan-timeline marker', () => {
+    const { container } = render(view([todo()]));
+    expect(container.querySelector('[data-plan-timeline="true"]')).toBeTruthy();
+    const css = readFileSync('src/index.css', 'utf8');
+    expect(css).toMatch(/\[data-today-pane\]:has\(> \[data-plan-timeline\]\)\s*\{[^}]*backdrop-filter: none/);
   });
 });

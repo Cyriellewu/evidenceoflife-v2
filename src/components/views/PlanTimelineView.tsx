@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { parseISO, format, isToday as isTodayFn } from 'date-fns';
-import { Clock, Check, X, Plus, CalendarDays, Trash2, ArrowLeft, Pencil, Timer, RotateCcw } from 'lucide-react';
+import { Clock, Check, X, Plus, CalendarDays, Trash2, ArrowLeft, Timer, RotateCcw } from 'lucide-react';
+import { DoodleClock, DoodleNote } from '@/components/DoodleIcons';
 import { DETAIL_SEPARATOR } from '@/components/views/today/todayHelpers';
 import { createPortal } from 'react-dom';
 import { cn, isEnterSubmit, isImeEnter } from '@/lib/utils';
@@ -47,6 +48,7 @@ import {
   MAX_VISIBLE_COLS,
   formatGapMinutesLabel,
   TimelineIntervalPill,
+  TimelineGapLabel,
   TimelineTodayRemainingPill,
   TimelineSpine,
   TimelineSpineBranch,
@@ -93,7 +95,7 @@ import {
   parseHHMM,
 } from './planTimeline/planTimelineLayout';
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
-import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME } from './planTimeline/planTimelineConstants';
+import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME, BLOCK_OUTLINE_WIDTH, BLOCK_OUTLINE_ALPHA_DARK, BLOCK_OUTLINE_ALPHA_LIGHT } from './planTimeline/planTimelineConstants';
 import { SketchOutline, sketchRadiusCss } from '@/components/doodles/SketchOutline';
 import { DoodleBlockOutline, DoodleHatchOverlay, DoodleNode, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { DoodleBar } from '@/components/DoodleProgress';
@@ -1890,7 +1892,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             </div>
           )}
           </div>
-          <SketchOutline seed={block.id} color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.62 : 0.5))} radius={blockRadius} width={1.6} />
+          <SketchOutline seed={block.id} color={colorWithAlpha(edgeAlpha(isDarkMode ? BLOCK_OUTLINE_ALPHA_DARK : BLOCK_OUTLINE_ALPHA_LIGHT))} radius={blockRadius} width={BLOCK_OUTLINE_WIDTH} />
           {isGcalEditable && !gcalEditing && (
             <>
               {(['top', 'bottom'] as const).map(edge => (
@@ -1920,7 +1922,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   title={lang === 'zh' ? '重命名' : 'Rename'}
                   aria-label={lang === 'zh' ? '重命名' : 'Rename'}
                 >
-                  <Pencil size={14} />
+                  <DoodleNote size={14} />
                 </button>
                 {onDeleteGoogleEvent && (
                   <button
@@ -2074,7 +2076,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         <DoodleEmoji emoji={segIcon!} />
                       </span>
                     )}
-                    <SketchOutline seed={`${block.id}:${seg.id}`} color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.62 : 0.5))} radius={Math.min(blockRadius, 6)} width={1.2} />
+                    <SketchOutline seed={`${block.id}:${seg.id}`} color={colorWithAlpha(edgeAlpha(isDarkMode ? BLOCK_OUTLINE_ALPHA_DARK : BLOCK_OUTLINE_ALPHA_LIGHT))} radius={Math.min(blockRadius, 6)} width={BLOCK_OUTLINE_WIDTH} />
                   </div>
                 );
               })}
@@ -2185,7 +2187,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 {isCompletedPlanOnly && (
                   <>
                     <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />
-                    <SketchOutline seed={`${block.id}:plan`} color={colorWithAlpha(isDarkMode ? 0.62 : 0.5)} radius={blockRadius} width={1.3} />
+                    <SketchOutline seed={`${block.id}:plan`} color={colorWithAlpha(isDarkMode ? BLOCK_OUTLINE_ALPHA_DARK : BLOCK_OUTLINE_ALPHA_LIGHT)} radius={blockRadius} width={BLOCK_OUTLINE_WIDTH} />
                   </>
                 )}
                 {!isCompletedPlanOnly && (
@@ -2237,7 +2239,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   : editingGlow || liveGlow || actualShell.shadow,
               }}
             >
-              <SketchOutline seed={block.id} color={colorWithAlpha(edgeAlpha(isDarkMode ? 0.62 : 0.5))} radius={blockRadius} width={1.6} />
+              <SketchOutline seed={block.id} color={colorWithAlpha(edgeAlpha(isDarkMode ? BLOCK_OUTLINE_ALPHA_DARK : BLOCK_OUTLINE_ALPHA_LIGHT))} radius={blockRadius} width={BLOCK_OUTLINE_WIDTH} />
               {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />}
               {/* Actual fill overlay */}
               {actualFillPct > 0 && !block.isCompleted && (
@@ -2440,7 +2442,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       : t('plan.startFocusTimer')
                 }
               >
-                <Timer size={14} />
+                <DoodleClock size={14} />
                 {isResumeBlockSelected && canResumeFromHistory && (
                   <span className="text-caption font-medium leading-none">
                     {lang === 'zh' ? '继续' : 'Resume'}
@@ -2475,7 +2477,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               title={lang === 'zh' ? '重命名' : 'Rename'}
               aria-label={lang === 'zh' ? '重命名' : 'Rename'}
             >
-              <Pencil size={14} />
+              <DoodleNote size={14} />
             </button>
             {isTodo && hasPlan && onUnscheduleTodo && (
               <button
@@ -3086,6 +3088,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
 
   return (
     <div
+      data-plan-timeline="true"
       className="select-none flex-1 flex flex-col min-h-0 relative isolate"
       onPointerMove={handlePointerMove}
       onPointerUp={(e) => { handlePointerUp(e.clientX, e.clientY); }}
@@ -3815,9 +3818,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   className="absolute left-0 right-0 z-[3] pointer-events-none flex items-center justify-center"
                   style={{ top: centerY - labelOffset }}
                 >
-                  <TimelineIntervalPill isDarkMode={isDarkMode} variant={useFullPill ? 'default' : 'subtle'}>
+                  <TimelineGapLabel variant={useFullPill ? 'default' : 'subtle'}>
                     {formatGapMinutesLabel(diffMin)}
-                  </TimelineIntervalPill>
+                  </TimelineGapLabel>
                 </div>,
               );
             });

@@ -12,7 +12,8 @@ import { useDueReminders } from '@/hooks/useDueReminders';
 import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
 import { showUndoToast } from '@/lib/undoToast';
-import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
+import { DoodleHabit } from '@/components/DoodleIcons';
+import { SheetHeader } from '@/components/sheet/SheetShell';
 import { DueCard } from '@/components/views/dues/DueCard';
 import { DoodleNode, DoodleTick } from '@/components/DoodleCircle';
 import { DoodleDivider } from '@/components/DoodleDivider';
@@ -77,7 +78,7 @@ function hueFor(cat: string | null): Hue {
 }
 
 export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const {
     dues,
     addDue,
@@ -171,15 +172,10 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
 
       <div className="flex-1 overflow-y-auto px-5 pb-4 pt-4">
         {habits.length === 0 ? (
-          <SheetEmptyState
-            className="mt-16"
-            title={lang === 'zh' ? '还没有习惯' : 'No habits yet'}
-            hint={
-              lang === 'zh'
-                ? '在下方输入想坚持的小事,比如"喝水"。'
-                : 'Type something repeatable below, like "drink water".'
-            }
-          />
+          <div data-testid="upcoming-empty" className="flex h-full flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
+            <DoodleHabit size={44} strokeWidth={1.5} className="text-foreground/45" />
+            <p className="max-w-[18rem] font-handwriting text-title3 text-foreground/80">{t('dues.emptyHabits')}</p>
+          </div>
         ) : (
           <>
             <SummaryHero

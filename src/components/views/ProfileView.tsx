@@ -4,7 +4,6 @@ import { DoodleDivider } from '@/components/DoodleDivider';
 import { LifeCalendar } from '@/components/views/LifeCalendar';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
-import { EmptyState } from '@/components/ui/empty-state';
 import { ChevronRight, RefreshCw, Settings, X } from 'lucide-react';
 import { DoodleUnderline } from '@/components/DoodleCircle';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
@@ -212,11 +211,11 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
   const coverSrc = profile?.homepage_image_url || dailyArtwork.imageUrl;
 
   return (
-    <div className="flex-1 w-full overflow-y-auto bg-[hsl(var(--surface-soft))] px-4 pb-14 pt-4 sm:px-5 lg:px-7">
-      <div className="mx-auto max-w-[760px] space-y-4">
-        {/* Who + today, in one card. Editing lives in Settings only. */}
-        <section className="overflow-hidden rounded-3xl border border-border/60 bg-background">
-          <div className="relative h-28 sm:h-36">
+    <div className="flex-1 w-full overflow-y-auto px-4 pb-14 pt-4 sm:px-5 lg:px-7">
+      <div className="mx-auto max-w-[760px] space-y-7">
+        {/* Who + today, straight on the page. Editing lives in Settings only. */}
+        <section data-testid="profile-hero">
+          <div className="relative h-28 overflow-hidden rounded-xl sm:h-36">
             <StorageImage
               src={coverSrc}
               alt={profile?.homepage_image_url ? '' : `${dailyArtwork.title} by ${dailyArtwork.artist}`}
@@ -234,8 +233,8 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
               <Settings size={17} />
             </button>
           </div>
-          <div className="px-5 pb-5">
-            <div className="relative -mt-8 flex items-end gap-3">
+          <div className="px-1">
+            <div className="relative -mt-8 flex items-end gap-3 pl-3">
               <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-full border-[3px] border-background bg-secondary">
                 {profile?.avatar_url ? (
                   <StorageImage src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
@@ -246,11 +245,12 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
             </div>
             <h1 className="mt-2 truncate text-[24px] font-semibold tracking-[-0.03em] text-foreground">{displayTitle}</h1>
 
-            <div className="mt-4 grid grid-cols-3 divide-x divide-border/55 rounded-2xl bg-card/70 py-3">
-              <Stat value={formatDuration(todayFocusSeconds, lang)} label={zh ? '今天专注' : 'Focused today'} />
-              <Stat value={String(evidenceStats.proofToday)} label={zh ? '今天记录' : 'Logged today'} />
-              <Stat value={String(evidenceStats.daysRecorded)} label={zh ? '记录天数' : 'Days logged'} />
-            </div>
+            <p data-testid="profile-summary" className="mt-2 font-handwriting text-title3 text-foreground/80">
+              {t('profile.todaySummary')
+                .replace('{focus}', formatDuration(todayFocusSeconds, lang))
+                .replace('{logged}', String(evidenceStats.proofToday))
+                .replace('{days}', String(evidenceStats.daysRecorded))}
+            </p>
           </div>
         </section>
 
@@ -342,6 +342,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                         timeStr={dayTitle(day.key, zh)}
                         color="hsl(var(--primary))"
                         tape={day.photos.length > 0}
+                        written={day.photos.length > 0 ? false : undefined}
                         sticker={pickRecapSticker({ title: momentTitle(day.headline.text), tags: day.headline.tags, emoji: day.headline.emoji || undefined })}
                       >
                         <div className="flex items-start gap-3">
@@ -390,11 +391,9 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
               </ol>
             </>
           ) : (
-            <EmptyState
-              variant="inline"
-              title={zh ? '记下第一条 moment，这里就会有内容。' : 'Log a moment and it shows up here.'}
-              className="py-6"
-            />
+            <p data-testid="recent-empty" className="py-4 font-handwriting text-title3 text-muted-foreground">
+              {zh ? '记下第一条 moment，这里就会有内容。' : 'Log a moment and it shows up here.'}
+            </p>
           )}
         </Section>
 
@@ -479,21 +478,12 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-3xl border border-border/60 bg-background p-4 sm:p-5">
+    <section className="min-w-0 border-t border-border/45 pt-4">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
+        <h2 className="font-handwriting text-title3 text-foreground">{title}</h2>
         {action}
       </div>
       {children}
     </section>
-  );
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="min-w-0 px-2 text-center">
-      <p className="truncate text-[18px] font-semibold tabular-nums tracking-[-0.02em] text-foreground">{value}</p>
-      <p className="mt-0.5 break-words text-footnote leading-tight text-muted-foreground">{label}</p>
-    </div>
   );
 }

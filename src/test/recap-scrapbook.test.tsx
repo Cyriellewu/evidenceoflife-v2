@@ -11,7 +11,6 @@ import {
   RecapHourRuler,
   RecapMiniRun,
   RecapPhotoCollage,
-  RecapStamp,
   StreamNode,
   WashiTape,
 } from '@/components/views/today/RecapScrapbook';
@@ -182,11 +181,6 @@ describe('small journal pieces', () => {
   it('RecapHourRuler lists the given hours', () => {
     render(<RecapHourRuler hours={['09', '12', '15']} />);
     expect(screen.getByTestId('recap-ruler')).toHaveTextContent('091215');
-  });
-
-  it('RecapStamp shows the date (day over short month), not the day\'s counts', () => {
-    render(<RecapStamp day={15} month="Dec" />);
-    expect(screen.getByTestId('recap-stamp')).toHaveTextContent('15Dec');
   });
 
   it('RecapMiniRun draws every entry as its own mini card (no fold, no "+N"), as a small flat paper note', () => {

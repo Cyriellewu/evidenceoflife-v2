@@ -10,7 +10,7 @@ vi.mock('@/components/StorageImage', () => ({
   StorageImage: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <img src={src} alt={alt} className={className} />,
 }));
 
-import { RecapMiniRun, RecapPhotoCollage, RecapStamp, StreamNode } from '@/components/views/today/RecapScrapbook';
+import { RecapMiniRun, RecapPhotoCollage, StreamNode } from '@/components/views/today/RecapScrapbook';
 import { RecapSticker, STICKER_SIZE_CARD, STICKER_SIZE_MINI } from '@/components/views/today/RecapSticker';
 import { placeCaptionFor } from '@/components/views/today/keepsakePostmark';
 import { LifeReplay } from '@/components/views/today/TodayRecapParts';
@@ -65,23 +65,10 @@ describe('no AI sparkle on the Recap / Today / day page', () => {
   });
 });
 
-describe('the day stamp', () => {
-  it('is the hand-drawn circle with the date, tilted, no inked date frame', () => {
-    render(<RecapStamp day="15" month="Dec" />);
-    const stamp = screen.getByTestId('recap-stamp');
-    expect(stamp).toHaveTextContent('15Dec');
-    expect(stamp.className).toMatch(/-rotate-\[/);
-    expect(stamp.className).toContain('motion-reduce:rotate-0');
-    expect(stamp.getAttribute('aria-hidden')).toBe('true');
-    expect(stamp.querySelector('svg')).not.toBeNull(); // the drawn circle
-    expect(stamp.className).not.toMatch(/\bborder-2\b|rounded-\[5px\]/); // not the rectangular rubber stamp
-    expect(screen.queryByTestId('recap-stamp-date')).toBeNull();
-  });
-
-  it('TodayView stamps the selected date and no longer repeats the stats line counts', () => {
+describe('the day is dated once', () => {
+  it('TodayView has no date ring beside "Your day": the hero carries the date', () => {
     const src = read('src/components/views/TodayView.tsx');
-    expect(src).toMatch(/<RecapStamp day=\{format\(selectedDate, 'd'\)\}/);
-    expect(src).not.toMatch(/<RecapStamp count=/);
+    expect(src).not.toMatch(/RecapStamp/);
   });
 });
 

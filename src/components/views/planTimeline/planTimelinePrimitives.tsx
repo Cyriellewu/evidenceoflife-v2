@@ -133,6 +133,31 @@ export function TimelineIntervalPill({
 }
 
 /**
+ * Free-time label between two blocks: plain handwriting, no pill, border or
+ * fill. It sits on the canvas like a margin note between the hour ticks.
+ */
+export function TimelineGapLabel({
+  children,
+  variant = 'default',
+}: {
+  children: ReactNode;
+  variant?: 'default' | 'subtle';
+}) {
+  const subtle = variant === 'subtle';
+  return (
+    <span
+      data-testid="timeline-gap-label"
+      className={cn(
+        'font-handwriting tabular-nums',
+        subtle ? 'text-footnote text-muted-foreground/60' : 'text-subhead text-muted-foreground/80',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
  * "Today remaining" indicator. No container — pure typography:
  *   `7h 39m  ──  left today`
  * A hairline rule between the number and the micro-label breathes in width

@@ -1854,7 +1854,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
             className={cn(
               "overflow-hidden transition-[height] duration-200",
               // The globe floats on the page on its own; the flat city map keeps its card.
-              viewMode === 'world' ? 'h-[min(90vw,52vh)] lg:h-[clamp(560px,64vh,680px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
+              // On phones the frame bleeds to the screen edges (cancelling the page gutters) so the sphere uses the full width.
+              viewMode === 'world' ? '-mx-6 h-[min(100vw,64vh)] sm:-mx-8 lg:mx-0 lg:h-[clamp(560px,64vh,680px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
             )}
             style={viewMode === 'world' ? undefined : { border: '1px solid hsl(var(--border) / 0.4)' }}
           >
@@ -1879,7 +1880,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
       {/* World view: latest travel stamps, between the globe and the city list */}
       {viewMode === 'world' && onOpenPostmarks && (
         <TravelStampStrip
-          className="mt-2 px-5"
+          className="mt-1 px-5"
+          limit={8}
           cities={placesData?.cities}
           moments={moments}
           momentFallback={isDemo}

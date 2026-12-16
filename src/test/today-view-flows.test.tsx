@@ -122,7 +122,7 @@ describe('TodayView quick capture', () => {
     await waitFor(() => expect(screen.getByPlaceholderText('What happened?')).toHaveValue(''));
   });
 
-  it('still attaches the detected position when reverse geocoding has no name: city, else coordinates', async () => {
+  it('still attaches the detected position when reverse geocoding has no name: city, else the gazetteer town, else coordinates', async () => {
     const { reversePlace } = await import('@/lib/geoClient');
     vi.mocked(reversePlace).mockResolvedValueOnce({ name: '', city: 'Hoboken', lat: 40.8, lng: -73.96, category: 'other' });
     const first = renderToday();
@@ -133,12 +133,12 @@ describe('TodayView quick capture', () => {
     vi.mocked(reversePlace).mockRejectedValueOnce(new Error('geocoder down'));
     const { onAddMoment } = renderToday();
     fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'walk' } });
-    await screen.findByText('40.8°N 74.0°W');
+    await screen.findByText('New York');
     expect(screen.queryByText(/current location|当前位置/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
     const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { location?: { name: string } };
-    expect(payload.location?.name).toBe('40.8°N 74.0°W');
+    expect(payload.location?.name).toBe('New York'); // gazetteer city, not '40.8°N 74.0°W'
   });
 
   it('does not send an empty draft', () => {
@@ -205,83 +205,58 @@ describe('TodayView moment editing', () => {
   });
 });
 
-describe('TodayView moment text edited in place', () => {
+describe('TodayView moment card has one way to edit: the full editor', () => {
   // 30 minutes: long enough to be a card (short plain entries fold into the compact line).
   const plain = [moment({ id: 'm1', text: 'Morning coffee', timer_seconds: 1800 })];
   const noted = [moment({ id: 'm2', text: `Morning coffee${DETAIL_SEPARATOR}Oat milk` })];
 
-  it('Add note opens a focused textarea on the card and Enter saves the note via onEditMoment', async () => {
-    const { onEditMoment } = renderToday({}, plain);
-    fireEvent.click(screen.getByTestId('recap-notes-toggle'));
-    const box = await screen.findByLabelText('Edit note');
-    expect(box).toHaveFocus();
-    expect(box).toHaveClass('font-serif');
-    // The full edit card is not opened.
-    expect(screen.queryByTestId('moment-edit-text')).not.toBeInTheDocument();
-
-    fireEvent.change(box, { target: { value: '  Light on the stone.  ' } });
-    fireEvent.keyDown(box, { key: 'Enter' });
-    expect(onEditMoment).toHaveBeenCalledTimes(1);
-    expect(onEditMoment).toHaveBeenCalledWith('m1', { text: `Morning coffee${DETAIL_SEPARATOR}Light on the stone.` });
-    await waitFor(() => expect(screen.queryByLabelText('Edit note')).not.toBeInTheDocument());
+  it('tapping the title opens the editor with the title', async () => {
+    renderToday({}, plain);
+    fireEvent.click(screen.getByText('Morning coffee'));
+    const box = await screen.findByTestId('moment-edit-text');
+    expect(box).toHaveValue('Morning coffee');
   });
 
-  it('Escape cancels the note without saving, and an empty note saves nothing', async () => {
-    const { onEditMoment } = renderToday({}, plain);
-    fireEvent.click(screen.getByTestId('recap-notes-toggle'));
-    const box = await screen.findByLabelText('Edit note');
-    fireEvent.change(box, { target: { value: 'never saved' } });
-    fireEvent.keyDown(box, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByLabelText('Edit note')).not.toBeInTheDocument());
-    expect(onEditMoment).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId('recap-notes-toggle'));
-    fireEvent.blur(await screen.findByLabelText('Edit note'));
-    await waitFor(() => expect(screen.queryByLabelText('Edit note')).not.toBeInTheDocument());
-    expect(onEditMoment).not.toHaveBeenCalled();
+  it('tapping the note opens the editor with the note text', async () => {
+    renderToday({}, noted);
+    fireEvent.click(screen.getByText('Oat milk'));
+    const box = (await screen.findByTestId('moment-edit-text')) as HTMLTextAreaElement;
+    expect(box.value).toContain('Oat milk');
+    // The caret starts at the end, on the note.
+    await waitFor(() => expect(box.selectionStart).toBe(box.value.length));
   });
 
-  it('blur saves a non-empty note', async () => {
-    const { onEditMoment } = renderToday({}, plain);
-    fireEvent.click(screen.getByTestId('recap-notes-toggle'));
-    const box = await screen.findByLabelText('Edit note');
-    fireEvent.change(box, { target: { value: 'Quiet morning' } });
-    fireEvent.blur(box);
-    expect(onEditMoment).toHaveBeenCalledWith('m1', { text: `Morning coffee${DETAIL_SEPARATOR}Quiet morning` });
+  it('has no Add note link, Add title placeholder or quick add-photo button', () => {
+    renderToday({}, [
+      ...plain,
+      moment({ id: 'm3', text: '', emoji: '☕', timer_seconds: 1800 }),
+      moment({ id: 'm4', text: 'Walk', photos: ['user/w.jpg'], timer_seconds: 1800 }),
+    ]);
+    expect(screen.queryByTestId('recap-notes-toggle')).toBeNull();
+    expect(screen.queryByText('Add title')).toBeNull();
+    expect(screen.queryByText('Add note')).toBeNull();
+    expect(screen.queryByTestId('moment-add-photo')).toBeNull();
   });
 
-  it('tapping the title edits it in place and keeps the note', async () => {
-    const { onEditMoment } = renderToday({}, noted);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit title: Morning coffee' }));
-    const input = await screen.findByLabelText('Edit title');
-    expect(input).toHaveFocus();
-    expect(input).toHaveValue('Morning coffee');
-    expect(screen.queryByTestId('moment-edit-text')).not.toBeInTheDocument();
-
-    fireEvent.change(input, { target: { value: 'Flat white' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onEditMoment).toHaveBeenCalledTimes(1);
-    expect(onEditMoment).toHaveBeenCalledWith('m2', { text: `Flat white${DETAIL_SEPARATOR}Oat milk` });
+  it('a photo moment shows its place once (the print caption), not again in the text', () => {
+    renderToday({}, [moment({ id: 'p9', text: 'Walk', photos: ['user/w.jpg'], location: { name: 'Joe Coffee', lat: 1, lng: 2 } as never, timer_seconds: 1800 })]);
+    expect(screen.getAllByText('Joe Coffee')).toHaveLength(1);
+    expect(screen.getByTestId('photo-caption')).toHaveTextContent('Joe Coffee');
+    expect(screen.queryByTestId('recap-place-chip')).toBeNull();
   });
 
-  it('Escape leaves the title untouched', async () => {
-    const { onEditMoment } = renderToday({}, plain);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit title: Morning coffee' }));
-    const input = await screen.findByLabelText('Edit title');
-    fireEvent.change(input, { target: { value: 'changed' } });
-    fireEvent.keyDown(input, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByLabelText('Edit title')).not.toBeInTheDocument());
-    expect(onEditMoment).not.toHaveBeenCalled();
-    expect(screen.getByText('Morning coffee')).toBeInTheDocument();
+  it('a place with no photo is handwritten text: no pin icon, no category pill, shown once', () => {
+    renderToday({}, [moment({ id: 'q8', text: 'Desk', location: { name: 'Joe Coffee', lat: 1, lng: 2 } as never, tags: ['photo', 'life'], timer_seconds: 1800 })]);
+    const chip = screen.getByTestId('recap-place-chip');
+    expect(chip.className).toContain('font-handwriting');
+    expect(chip.querySelector('svg')).toBeNull();
+    expect(screen.getAllByText('Joe Coffee')).toHaveLength(1);
+    expect(screen.queryByTestId('recap-tag-chip')).toBeNull();
   });
 
-  it('a moment without a title offers "Add title"', async () => {
-    const { onEditMoment } = renderToday({}, [moment({ id: 'm3', text: '', emoji: '☕', timer_seconds: 1800 })]);
-    fireEvent.click(screen.getByRole('button', { name: 'Add title' }));
-    const input = await screen.findByLabelText('Edit title');
-    fireEvent.change(input, { target: { value: 'Coffee run' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onEditMoment).toHaveBeenCalledWith('m3', { text: 'Coffee run' });
+  it('a moment without a photo keeps its place line', () => {
+    renderToday({}, [moment({ id: 'q9', text: 'Desk', location: { name: 'Joe Coffee', lat: 1, lng: 2 } as never, timer_seconds: 1800 })]);
+    expect(screen.getByTestId('recap-place-chip')).toHaveTextContent('Joe Coffee');
   });
 });
 
@@ -495,7 +470,7 @@ describe('TodayView recap journal page', () => {
     fireEvent.click(screen.getAllByTestId('recap-mini-card')[1]);
     expect(screen.getAllByTestId('recap-entry')).toHaveLength(1);
     expect(screen.getAllByTestId('recap-mini-card')).toHaveLength(4);
-    expect(screen.getByRole('button', { name: 'Edit title: Two' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('recap-entry')).getByText('Two')).toBeInTheDocument();
   });
 
   it('a photo moment is a sticker: tape, a level-or-tiny tilt, a cropped print that opens the viewer', async () => {
@@ -531,12 +506,9 @@ describe('TodayView recap journal page', () => {
     expect(order.map(t => /Shot (\d)/.exec(t ?? '')?.[1])).toEqual(['0', '1', '2', '3']);
   });
 
-  it('shows one round stamp with the date, not the counts the stats line already says', () => {
+  it('does not repeat the date in a ring: the hero already says it; the stats line keeps the counts', () => {
     renderToday({}, [moment({ id: 'a', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 })]);
-    expect(screen.getAllByTestId('recap-stamp')).toHaveLength(1);
-    const text = screen.getByTestId('recap-stamp').textContent ?? '';
-    expect(text).toMatch(/^\d{1,2}[A-Z][a-z]{2}$/);
-    expect(text).not.toMatch(/1h|moment/);
+    expect(screen.queryByTestId('recap-stamp')).toBeNull();
     expect(screen.getByTestId('recap-stats-line')).toHaveTextContent(/1\s*moment/);
   });
 
@@ -580,23 +552,38 @@ describe('TodayView recap journal page', () => {
       expect(rows.map(r => r.getAttribute('data-kind'))).toEqual(['pair', 'mixed']);
       // Two notes share a row instead of each leaving half the screen empty.
       expect(rows[0].className).toContain('grid-cols-2');
-      // The print and its words layer like a journal: a slip tucked over the print's side edge.
+      // The words are written on the page beside the print: no paper slip, nothing over the photo.
       const print = screen.getAllByTestId('recap-entry').find(e => e.getAttribute('data-look') === 'print')!;
       expect(print).toHaveAttribute('data-layout', 'collage');
-      const slip = within(print).getByTestId('recap-slip');
-      expect(slip.className).toMatch(/-m[lr]-\[10%\]/);
-      expect(within(slip).getByText('Juicy.')).toBeInTheDocument();
+      expect(within(print).queryByTestId('recap-slip')).toBeNull();
+      const words = within(print).getByTestId('recap-words');
+      expect(words.className).not.toMatch(/bg-card|shadow|-m[lr]-\[10%\]/);
+      expect(within(words).getByText('Juicy.')).toBeInTheDocument();
+      // A short plain note beside it is written on the page too: no paper box.
+      const written = screen.getAllByTestId('recap-entry').filter(e => e.getAttribute('data-look') === 'written');
+      expect(written.length).toBe(3);
+      for (const w of written) expect(w.innerHTML).toContain('max-lg:bg-transparent');
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     }
   });
 
-  it('puts the day stamp with the day summary ("Your day"), not beside the first time-of-day heading', () => {
-    renderToday({}, [moment({ id: 'a', text: 'Studio', createdAt: at('09:00'), timer_seconds: 3600 })]);
-    const stamp = screen.getByTestId('recap-stamp');
-    expect(screen.getByTestId('recap-distribution')).toContainElement(stamp);
-    expect(screen.getByTestId('recap-stream')).not.toContainElement(stamp);
+  it('on a phone, a moment with two photos writes its words below the prints, not beside or over them', () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      renderToday({}, [moment({ id: 'two', text: 'Two friends', photos: ['user/a.jpg', 'user/b.jpg'], createdAt: at('09:00') })]);
+      const entry = screen.getAllByTestId('recap-entry').find(e => e.getAttribute('data-look') === 'print')!;
+      expect(entry.className).toContain('flex-col');
+      const words = within(entry).getByTestId('recap-words');
+      expect(words.className).not.toMatch(/bg-card|shadow|-m[lr]-/);
+      expect(within(words).getByText('Two friends')).toBeInTheDocument();
+      expect(within(entry).getByTestId('recap-print')).not.toContainElement(words);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    }
   });
+
 });
 
 describe('TodayView Cut out runs in the background', () => {
