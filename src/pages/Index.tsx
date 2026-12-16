@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { anchoredTodayStr } from '@/lib/demoAnchor';
 import { addMealToDay, type MealSlot } from '@/lib/foodWheel';
 import { useDues } from '@/hooks/useDues';
-import { pickUpcoming, dueDayKeys } from '@/lib/upcomingGlance';
+import { pickUpcoming, dueDayKeys, dueTitlesByDay } from '@/lib/upcomingGlance';
 import { DueNotifications } from '@/components/DueNotifications';
 import { usePlaces } from '@/hooks/usePlaces';
 import { cn } from '@/lib/utils';
@@ -277,6 +277,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const upcomingGlance = useMemo(() => pickUpcoming(dues), [dues]);
   const glanceNow = useMemo(() => (isDemo ? demoFixedDate : new Date()), [isDemo, demoFixedDate]);
   const dueMarks = useMemo(() => dueDayKeys(upcomingGlance), [upcomingGlance]);
+  const monthDues = useMemo(() => dueTitlesByDay(upcomingGlance, glanceNow), [upcomingGlance, glanceNow]);
   const placesData = usePlaces();
   const momentStats = useMemo(() => getStats(), [getStats]);
   const showFirstRunGuide = isFirstRun && !guideDismissed;
@@ -800,6 +801,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             onDeleteTodo={deleteTodo}
             todos={todos}
             onViewDues={openDues}
+            dueTitlesByDay={monthDues}
             initialDate={selectedDate}
             forcedViewMode={landingDemoMode && forcedDemoStep === 'calendar' ? 'week' : undefined}
           />

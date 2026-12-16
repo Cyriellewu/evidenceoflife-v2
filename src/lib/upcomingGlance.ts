@@ -31,6 +31,22 @@ export function dueDayKeys(dues: GlanceDue[]): Set<string> {
   return new Set(dues.map(d => d.due_date.slice(0, 10)));
 }
 
+/**
+ * Open deadlines on or after today, grouped by yyyy-MM-dd (titles in order), for the Calendar month wall.
+ * Overdue ones are left out on purpose: the month wall looks back at memories, and an old flag on a past
+ * day would read as clutter; overdue items are already surfaced by Plan and the due notifications.
+ */
+export function dueTitlesByDay(dues: GlanceDue[], now: Date): Map<string, string[]> {
+  const today = format(now, 'yyyy-MM-dd');
+  const map = new Map<string, string[]>();
+  for (const d of dues) {
+    const key = d.due_date.slice(0, 10);
+    if (key < today) continue;
+    map.set(key, [...(map.get(key) ?? []), d.title]);
+  }
+  return map;
+}
+
 const fill = (text: string, vars: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
 

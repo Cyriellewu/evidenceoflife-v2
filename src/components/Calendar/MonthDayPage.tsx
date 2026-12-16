@@ -1,6 +1,7 @@
 import { forwardRef, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { DoodleFlag } from '@/components/doodles/DoodleFlag';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type KeepsakePostmarkInfo, type MiniEntry } from '@/components/views/today/RecapScrapbook';
 import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from '@/components/views/today/recapLayout';
@@ -45,6 +46,8 @@ interface MonthDayPageProps {
   lang: string;
   /** In time order: timed items by time, untimed ones last. */
   items: DayPageItem[];
+  /** Titles of the open deadlines due this day, written as handwritten lines. */
+  dues?: string[];
   /** Which way the last day step went, for the page-turn animation. */
   slide?: 'left' | 'right';
   onPrev: () => void;
@@ -63,7 +66,7 @@ const hourOf = (time?: string) => (time ? Number(time.slice(0, 2)) : NaN);
  * through the forwarded ref.
  */
 export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function MonthDayPage(
-  { date, lang, items, slide, onPrev, onNext, onOpenItem, onAddToDay },
+  { date, lang, items, dues = [], slide, onPrev, onNext, onOpenItem, onAddToDay },
   ref,
 ) {
   const zh = lang === 'zh';
@@ -106,6 +109,17 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
           <ChevronRight size={20} />
         </button>
       </div>
+
+      {dues.length > 0 && (
+        <ul data-testid="month-day-dues" className="mb-2 space-y-0.5 px-1">
+          {dues.map((t, i) => (
+            <li key={`${i}-${t}`} className="flex items-center gap-1.5 font-handwriting text-subhead text-foreground/80">
+              <DoodleFlag className="flex-shrink-0 text-foreground/70" />
+              <span className="min-w-0 truncate">{zh ? `截止：${t}` : `Due: ${t}`}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div key={dateKey} data-slide={slide} className="min-w-0">
         {count === 0 ? (
