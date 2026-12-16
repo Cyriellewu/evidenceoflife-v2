@@ -144,6 +144,8 @@ interface TodayViewProps {
   /** Saved places already loaded by the app shell; feeds the inline place picker. */
   savedPlaces?: CityWithPlaces[];
   todayMode?: TodayMode;
+  /** yyyy-MM-dd days with an open deadline: the week strip flags them (temporary variant C). */
+  dueMarks?: Set<string>;
   onTodayModeChange?: (mode: TodayMode) => void;
   todosDone?: number;
   todosTotal?: number;
@@ -174,7 +176,7 @@ const DEFAULT_BEDTIME_MINUTE = 30;
 const DEFAULT_WAKE_HOUR = 8;
 const DEFAULT_WAKE_MINUTE = 0;
 
-export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen }: TodayViewProps) {
+export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen }: TodayViewProps) {
   const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
@@ -1290,6 +1292,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         todayDate={isDemo ? DEMO_TODAY : undefined}
         onDateSelect={onSelectedDateChange}
         recordedDates={recordedDates}
+        dueMarks={dueMarks}
         onTaskMove={async (taskId: string, newDate: string) => {
           const todo = allTodos?.find(t => t.id === taskId);
           if (!todo) {

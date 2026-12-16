@@ -188,3 +188,22 @@ export function buildStressMoments(day: string = STRESS_DAY): Moment[] {
     },
   ];
 }
+
+/**
+ * Synthetic deadlines for the public demo (day pinned to STRESS_DAY, a Wednesday):
+ * one a day overdue, one in two days, one in three. Read only by useDues' demo
+ * branch, and only while the temporary `?upcoming=` switch is on.
+ */
+export function buildDemoDues(day: string = STRESS_DAY): Array<{ id: string; title: string; due_date: string }> {
+  const at = (offset: number) => {
+    const d = new Date(`${day}T12:00:00`);
+    d.setDate(d.getDate() + offset);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
+  return [
+    { id: 'demo-due-library', title: 'Return library books', due_date: at(-1) },
+    { id: 'demo-due-essay', title: 'Essay draft', due_date: at(2) },
+    { id: 'demo-due-rent', title: 'Rent', due_date: at(3) },
+  ];
+}

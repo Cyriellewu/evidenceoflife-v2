@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { anchoredTodayStr } from '@/lib/demoAnchor';
 import { addMealToDay, type MealSlot } from '@/lib/foodWheel';
 import { useDues } from '@/hooks/useDues';
+import { pickUpcoming, UPCOMING_VARIANT } from '@/lib/upcomingGlance';
 import { DueNotifications } from '@/components/DueNotifications';
 import { usePlaces } from '@/hooks/usePlaces';
 import { cn } from '@/lib/utils';
@@ -271,6 +272,13 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const { events: importedEvents, updateEvent: updateImportedEvent } = useImportedEvents();
   const { profile } = useProfile();
   const { addDue, deleteDue, dues } = useDues();
+  // Plan shows the next deadlines from the dues already loaded here (no extra query).
+  const upcomingGlance = useMemo(() => pickUpcoming(dues), [dues]);
+  const glanceNow = useMemo(() => (isDemo ? demoFixedDate : new Date()), [isDemo, demoFixedDate]);
+  const dueMarks = useMemo(
+    () => (UPCOMING_VARIANT === 'c' ? new Set(dues.filter(d => d.due_date && !d.is_completed && d.habit_category === null).map(d => d.due_date!.slice(0, 10))) : undefined),
+    [dues],
+  );
   const placesData = usePlaces();
   const momentStats = useMemo(() => getStats(), [getStats]);
   const showFirstRunGuide = isFirstRun && !guideDismissed;
@@ -690,6 +698,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           {!activeSheet && activeTab === 'today' && (
           <>
             <TodayView
+              dueMarks={dueMarks}
               selectedDate={selectedDate}
               onSelectedDateChange={handleSelectedDateChange}
               recordedDates={recordedDates}
@@ -747,6 +756,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 prevDayTodos={prevDayTodos}
                 prevDayMoments={prevDayMoments}
                 onViewDues={openDues}
+                upcoming={upcomingGlance}
+                upcomingNow={glanceNow}
                 onOpenFood={openFood}
                 onOpenVoiceSheet={openVoiceSheet}
                 voiceSheetOpen={voiceSheetOpen}

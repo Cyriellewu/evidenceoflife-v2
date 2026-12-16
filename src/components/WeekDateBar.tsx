@@ -6,11 +6,14 @@ import { useDateLocale } from '@/hooks/useDateLocale';
 import { useLanguage } from '@/hooks/useLanguage';
 import { DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
 import { swipeHaptic } from '@/lib/haptics';
+import { DoodleFlag } from '@/components/views/PlanUpcomingGlance';
 
 interface WeekDateBarProps {
   selectedDate: Date;
   onDateSelect: (date: Date) => void;
   recordedDates?: Set<string>;
+  /** Days with an open deadline get a small hand-drawn flag under the date (temporary variant C). */
+  dueMarks?: Set<string>;
   /** Which day counts as today (the demo is pinned to a fixed date). Defaults to the real today. */
   todayDate?: Date;
   /** Circle the selected day instead of today (underlined). For pickers where the selection is the point. */
@@ -30,7 +33,7 @@ export function weekSwipeDirection(dx: number, dy: number, threshold = 40): 'nex
   return dx < 0 ? 'next' : 'prev';
 }
 
-export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskMove, todayDate, circleSelected = false }: WeekDateBarProps) {
+export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, dueMarks, onTaskMove, todayDate, circleSelected = false }: WeekDateBarProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
   const [animState, setAnimState] = useState<'idle' | 'out-left' | 'out-right' | 'in-left' | 'in-right'>('idle');
@@ -293,8 +296,9 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                   {!circleSelected && isSelected && !isCurrentDay && <DoodleUnderline variant={day.getDate()} />}
                 </span>
 
-                <div className="mt-0.5 h-1.5 flex items-center">
+                <div className={cn('mt-0.5 flex items-center gap-0.5', dueMarks ? 'h-3.5' : 'h-1.5')}>
                   {hasRecord ? <div className="h-1 w-1 rounded-full bg-primary/35" /> : null}
+                  {dueMarks?.has(dateStr) ? <DoodleFlag className="text-foreground/70" /> : null}
                 </div>
               </button>
             );

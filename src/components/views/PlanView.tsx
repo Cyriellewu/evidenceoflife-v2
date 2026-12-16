@@ -6,6 +6,8 @@ import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { PlanUpcomingGlance } from '@/components/views/PlanUpcomingGlance';
+import { UPCOMING_VARIANT, type GlanceDue } from '@/lib/upcomingGlance';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
 import { Plus, Trash2, Timer, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -1420,6 +1422,8 @@ export function PlanView({
   onTodosChanged,
   date,
   onViewDues,
+  upcoming = [],
+  upcomingNow,
   onOpenFood,
   onViewFullTimeline,
   onOpenVoiceSheet,
@@ -1457,6 +1461,10 @@ export function PlanView({
   onTodosChanged?: () => void;
   date?: string;
   onViewDues?: () => void;
+  /** The next open deadlines, already loaded by Index's useDues (no query here). */
+  upcoming?: GlanceDue[];
+  /** The day "relative due" counts from (the demo is pinned). Defaults to now. */
+  upcomingNow?: Date;
   /** Opens the What to eat page (no longer a nav row). */
   onOpenFood?: () => void;
   onViewFullTimeline?: () => void;
@@ -3076,28 +3084,16 @@ export function PlanView({
           >
               {/* Upcoming and What to eat are pages reached from here, not nav rows. */}
               {(onViewDues || onOpenFood) && (
-                <div data-testid="plan-shortcuts" className="flex flex-wrap items-center gap-2 pb-1 pt-0.5">
-                  {onViewDues && (
-                    <button
-                      type="button"
-                      onClick={onViewDues}
-                      className="flex h-9 items-center gap-1.5 rounded-full border border-border/60 px-3 text-footnote text-foreground/80 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
-                    >
-                      <DoodlePin size={16} strokeWidth={1.85} className="text-foreground/70" aria-hidden />
-                      <span>{tLang('dues.upcoming')}</span>
-                    </button>
-                  )}
-                  {onOpenFood && (
-                    <button
-                      type="button"
-                      onClick={onOpenFood}
-                      className="flex h-9 items-center gap-1.5 rounded-full border border-border/60 px-3 text-footnote text-foreground/80 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
-                    >
-                      <DoodleBowl size={16} strokeWidth={1.85} className="text-foreground/70" aria-hidden />
-                      <span>{tLang('plan.whatToEat')}</span>
-                    </button>
-                  )}
-                </div>
+                <PlanUpcomingGlance
+                  variant={UPCOMING_VARIANT}
+                  items={upcoming}
+                  now={upcomingNow ?? new Date()}
+                  lang={lang}
+                  upcomingLabel={tLang('dues.upcoming')}
+                  foodLabel={tLang('plan.whatToEat')}
+                  onViewDues={onViewDues}
+                  onOpenFood={onOpenFood}
+                />
               )}
               {/* First-run guide replaces the empty state for new accounts, so a
                   zero-data user never sees two competing onboarding blocks. */}
