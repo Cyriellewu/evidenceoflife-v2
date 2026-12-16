@@ -76,6 +76,20 @@ describe('Tasks pane rows are written on the page, not boxed', () => {
     expect(within(card).queryByRole('button', { name: /note/i })).toBeNull();
   });
 
+  it('tag and work type wrap as one nowrap unit, so a lone work type never orphans under the title', async () => {
+    render(<LanguageProvider><Harness /></LanguageProvider>);
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    const meta = within(card).getByTestId('plan-task-meta');
+    const chip = within(meta).getByTestId('work-type-chip');
+    const group = chip.closest('[data-testid="plan-task-meta-group"]') as HTMLElement;
+    expect(group).not.toBeNull();
+    expect(group.className).toMatch(/whitespace-nowrap/);
+    expect(meta.contains(group)).toBe(true);
+    // The tag sits in the same unit as the work type.
+    expect(group.textContent).toMatch(/Focus/);
+  });
+
   it('the task checkbox is a hand-inked ring', async () => {
     render(<LanguageProvider><Harness /></LanguageProvider>);
     const title = await screen.findByText('Draft project notes');
