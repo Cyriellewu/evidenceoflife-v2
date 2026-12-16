@@ -169,3 +169,12 @@ Owner rule (restored after #319 swapped them to the accent): pins and stamps on 
 ## Profile Collection row (keepsake postmarks)
 
 Profile's Collection section shows up to 5 of the user's real keepsake postmarks (the same round stamps as the Collection page), newest first, as a horizontally scrolling row at the Photos thumbnail size (96px). No boxes or cards. The hint line is only the empty state. It reads the `moments` Profile already has, so it adds no query. Two variants were screenshotted on /demo-app at 390x844: A, a straight row of 96px stamps (kept), and B, 64px stamps overlapping and staggered. B was rejected: at 64px the curved place names and dates become unreadable and the overlap looked messy next to the tidy Photos row.
+
+## Day > Plan > Timeline: written on the page, not boxed
+
+Owner: the Timeline pane still read as a hard rectangle sitting on the page; it should feel like a journal, written on the dot-grid paper.
+
+- **What drew the rectangle:** the PlanView `glass-thin rounded-3xl` frame (only removed on phones by #324, still there on desktop); three opaque canvas fills (scroll container, hour rail, content column); a `border-r` on the hour rail; full-width hour and half-hour grid lines that ran to the right edge; and the scroller cutting blocks off hard at its top and bottom edge.
+- **Chosen (variant C):** no frame, fill or border at any width, and the same faint dot grid as Recap underneath. One hand-drawn vertical margin rule with a tick at each hour replaces the straight spine. Hour and half-hour lines stay pencilled but fade out to the right before the edge. The scroller's top and bottom fade into the paper. Blocks, drag, resize and the now line are unchanged.
+- **Rejected A (dashed hour lines across the full width, no spine):** reads as ruled planner paper, but the dashes run the full width and become a grid again, and with the spine gone the block branch hooks float. Busier than the dot grid.
+- **Rejected B (margin rule only, no horizontal lines):** the calmest, but with no hour structure the long empty stretches (10:00 to 12:00) lose their scale, and drag-to-pick-a-range has nothing to aim at.
