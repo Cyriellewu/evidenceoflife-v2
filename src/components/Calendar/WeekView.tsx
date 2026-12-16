@@ -15,13 +15,14 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from '@/components/StorageImage';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { WeekAgenda } from '@/components/Calendar/WeekAgenda';
 import { useSlotCreateGuard, defaultSlotRange, SLOT_MOVE_THRESHOLD_PX } from '@/components/Calendar/useSlotCreateGuard';
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const HOUR_HEIGHT = 72;
 
-interface TimeEvent {
+export interface TimeEvent {
   id: string;
   title: string;
   startHour: number;
@@ -47,6 +48,8 @@ interface WeekViewProps {
   onAddEvent?: (date: Date, startHour: number, startMinute: number, endHour: number, endMinute: number, title?: string) => void;
   onDeleteEvent?: (id: string, type: 'moment' | 'todo' | 'imported') => void;
   onRenameEvent?: (id: string, type: 'moment' | 'todo' | 'imported', newTitle: string) => void;
+  /** Phones: write the week down the page as an agenda instead of seven crushed time columns. */
+  agenda?: boolean;
 }
 
 function getHourFromISO(iso: string): { hour: number; minute: number } {
@@ -194,7 +197,7 @@ function assignColumns(events: TimeEvent[]): Array<{ event: TimeEvent; col: numb
   }));
 }
 
-export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDayClick, onTimeSlotClick, onAddEvent, onDeleteEvent, onRenameEvent }: WeekViewProps) {
+export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDayClick, onTimeSlotClick, onAddEvent, onDeleteEvent, onRenameEvent, agenda = false }: WeekViewProps) {
   const { lang } = useLanguage();
   const isDarkMode = useIsDarkMode();
   const { getWorkType } = useWorkTypes();
@@ -363,6 +366,28 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
     setDraftRange(null);
     setDraftTitle('');
   };
+
+  if (agenda) {
+    return (
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <WeekAgenda
+          days={weekDays}
+          eventsByDay={dayEventsMap}
+          onDayClick={onDayClick}
+          onSelect={(e, dateStr) => { setSelectedEvent(e); setSelectedEventDate(dateStr); }}
+        />
+        {selectedEvent && (
+          <EventDetailPopup
+            event={selectedEvent}
+            eventDate={selectedEventDate ?? undefined}
+            onClose={() => { setSelectedEvent(null); setSelectedEventDate(null); }}
+            onDelete={onDeleteEvent}
+            onRename={onRenameEvent}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
