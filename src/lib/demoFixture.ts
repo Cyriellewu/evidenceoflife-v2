@@ -191,8 +191,7 @@ export function buildStressMoments(day: string = STRESS_DAY): Moment[] {
 
 /**
  * Synthetic deadlines for the public demo (day pinned to STRESS_DAY, a Wednesday):
- * one a day overdue, one in two days, one in three. Read only by useDues' demo
- * branch, and only while the temporary `?upcoming=` switch is on.
+ * one a day overdue, one in two days, one in three. Read only by useDues' demo branch.
  */
 export function buildDemoDues(day: string = STRESS_DAY): Array<{ id: string; title: string; due_date: string }> {
   const at = (offset: number) => {

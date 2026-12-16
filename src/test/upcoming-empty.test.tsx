@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { authValue } = vi.hoisted(() => ({
-  authValue: { user: { id: 'demo-user' }, isDemo: true, authReady: true },
+  authValue: { user: { id: 'real-user' }, isDemo: false, authReady: true },
 }));
 vi.mock('@/integrations/supabase/client', async () => {
   const { createSupabaseMock } = await import('./helpers/supabaseMock');
@@ -17,6 +17,8 @@ import { LanguageProvider } from '@/hooks/useLanguage';
 beforeEach(() => { localStorage.clear(); localStorage.setItem('app-language', 'en'); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+// Not rendered as the demo: the demo now seeds sample deadlines (see buildDemoDues),
+// so the empty state is exercised for a signed-in account with nothing saved.
 describe('Upcoming empty states', () => {
   it('Deadlines: a centred doodle and one line saying how to add one, no lucide icon', async () => {
     render(<LanguageProvider><DuesView onBack={() => {}} initialMode="deadline" lockedMode /></LanguageProvider>);

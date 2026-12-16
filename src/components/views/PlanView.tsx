@@ -7,7 +7,7 @@ import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { PlanUpcomingGlance } from '@/components/views/PlanUpcomingGlance';
-import { UPCOMING_VARIANT, type GlanceDue } from '@/lib/upcomingGlance';
+import { type GlanceDue } from '@/lib/upcomingGlance';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
 import { Plus, Trash2, Timer, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -3085,10 +3085,8 @@ export function PlanView({
               {/* Upcoming and What to eat are pages reached from here, not nav rows. */}
               {(onViewDues || onOpenFood) && (
                 <PlanUpcomingGlance
-                  variant={UPCOMING_VARIANT}
                   items={upcoming}
                   now={upcomingNow ?? new Date()}
-                  lang={lang}
                   upcomingLabel={tLang('dues.upcoming')}
                   foodLabel={tLang('plan.whatToEat')}
                   onViewDues={onViewDues}

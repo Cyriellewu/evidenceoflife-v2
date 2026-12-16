@@ -6,13 +6,13 @@ import { useDateLocale } from '@/hooks/useDateLocale';
 import { useLanguage } from '@/hooks/useLanguage';
 import { DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
 import { swipeHaptic } from '@/lib/haptics';
-import { DoodleFlag } from '@/components/views/PlanUpcomingGlance';
+import { DoodleFlag } from '@/components/doodles/DoodleFlag';
 
 interface WeekDateBarProps {
   selectedDate: Date;
   onDateSelect: (date: Date) => void;
   recordedDates?: Set<string>;
-  /** Days with an open deadline get a small hand-drawn flag under the date (temporary variant C). */
+  /** Days with an open deadline get a small hand-drawn flag under the date . */
   dueMarks?: Set<string>;
   /** Which day counts as today (the demo is pinned to a fixed date). Defaults to the real today. */
   todayDate?: Date;

@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { anchoredTodayStr } from '@/lib/demoAnchor';
 import { addMealToDay, type MealSlot } from '@/lib/foodWheel';
 import { useDues } from '@/hooks/useDues';
-import { pickUpcoming, UPCOMING_VARIANT } from '@/lib/upcomingGlance';
+import { pickUpcoming, dueDayKeys } from '@/lib/upcomingGlance';
 import { DueNotifications } from '@/components/DueNotifications';
 import { usePlaces } from '@/hooks/usePlaces';
 import { cn } from '@/lib/utils';
@@ -275,10 +275,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // Plan shows the next deadlines from the dues already loaded here (no extra query).
   const upcomingGlance = useMemo(() => pickUpcoming(dues), [dues]);
   const glanceNow = useMemo(() => (isDemo ? demoFixedDate : new Date()), [isDemo, demoFixedDate]);
-  const dueMarks = useMemo(
-    () => (UPCOMING_VARIANT === 'c' ? new Set(dues.filter(d => d.due_date && !d.is_completed && d.habit_category === null).map(d => d.due_date!.slice(0, 10))) : undefined),
-    [dues],
-  );
+  const dueMarks = useMemo(() => dueDayKeys(upcomingGlance), [upcomingGlance]);
   const placesData = usePlaces();
   const momentStats = useMemo(() => getStats(), [getStats]);
   const showFirstRunGuide = isFirstRun && !guideDismissed;

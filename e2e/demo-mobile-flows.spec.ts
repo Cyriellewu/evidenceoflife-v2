@@ -49,7 +49,9 @@ test.describe('demo mobile flows (390x844)', () => {
 
     await goViaDrawer(page, 'Upcoming');
     await expect(page.getByText('Deadlines', { exact: true })).toBeVisible();
-    await expect(page.getByText('Nothing due. Type a deadline below')).toBeVisible();
+    // The demo seeds sample deadlines (buildDemoDues), so the page lists them instead of the empty state.
+    await expect(page.getByText('Essay draft').first()).toBeVisible();
+    await expect(page.getByText('Nothing due. Type a deadline below')).toHaveCount(0);
 
     await goViaDrawer(page, 'Day');
     // Coming back to Plan on a phone lands on Tasks again.

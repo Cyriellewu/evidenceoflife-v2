@@ -144,7 +144,7 @@ interface TodayViewProps {
   /** Saved places already loaded by the app shell; feeds the inline place picker. */
   savedPlaces?: CityWithPlaces[];
   todayMode?: TodayMode;
-  /** yyyy-MM-dd days with an open deadline: the week strip flags them (temporary variant C). */
+  /** yyyy-MM-dd days with an open deadline: the week strip flags them. */
   dueMarks?: Set<string>;
   onTodayModeChange?: (mode: TodayMode) => void;
   todosDone?: number;

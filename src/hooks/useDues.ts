@@ -6,7 +6,6 @@ import { fetchSupabaseWithRetry } from '@/lib/supabaseRetry';
 import { format } from 'date-fns';
 import { withHabitCount } from '@/lib/habitCounts';
 import { buildDemoDues } from '@/lib/demoFixture';
-import { UPCOMING_DEMO_SEED } from '@/lib/upcomingGlance';
 import { Todo } from '@/hooks/useTodos';
 import {
   type DueLink,
@@ -64,8 +63,8 @@ export function useDues() {
 
   const fetchDues = useCallback(async () => {
     if (!user || isDemo) {
-      if (user && isDemo && UPCOMING_DEMO_SEED) {
-        // Temporary (with the ?upcoming= switch): sample deadlines so the demo Plan has something to show.
+      if (user && isDemo) {
+        // Sample deadlines so the public demo's Plan has something to show.
         setDues(prev => prev.length ? prev : buildDemoDues().map(d => ({
           id: d.id, title: d.title, date: '_due_' + d.due_date, time_segment: 'anytime', progress: 0,
           is_completed: false, due_date: d.due_date, sort_order: 0, created_at: new Date().toISOString(),
