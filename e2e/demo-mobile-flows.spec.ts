@@ -49,7 +49,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
     await goViaDrawer(page, 'Upcoming');
     await expect(page.getByText('Deadlines', { exact: true })).toBeVisible();
-    await expect(page.getByText('Nothing due right now.')).toBeVisible();
+    await expect(page.getByText('Nothing due. Type a deadline below')).toBeVisible();
 
     await goViaDrawer(page, 'Day');
     // Coming back to Plan on a phone lands on Tasks again.

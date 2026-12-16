@@ -124,7 +124,7 @@ describe('TodayView quick capture', () => {
     await waitFor(() => expect(screen.getByPlaceholderText('What happened?')).toHaveValue(''));
   });
 
-  it('still attaches the detected position when reverse geocoding has no name: city, else coordinates', async () => {
+  it('still attaches the detected position when reverse geocoding has no name: city, else the gazetteer town, else coordinates', async () => {
     const { reversePlace } = await import('@/lib/geoClient');
     vi.mocked(reversePlace).mockResolvedValueOnce({ name: '', city: 'Hoboken', lat: 40.8, lng: -73.96, category: 'other' });
     const first = renderToday();
@@ -135,12 +135,12 @@ describe('TodayView quick capture', () => {
     vi.mocked(reversePlace).mockRejectedValueOnce(new Error('geocoder down'));
     const { onAddMoment } = renderToday();
     fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'walk' } });
-    await screen.findByText('40.8°N 74.0°W');
+    await screen.findByText('New York');
     expect(screen.queryByText(/current location|当前位置/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
     const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { location?: { name: string } };
-    expect(payload.location?.name).toBe('40.8°N 74.0°W');
+    expect(payload.location?.name).toBe('New York'); // gazetteer city, not '40.8°N 74.0°W'
   });
 
   it('does not send an empty draft', () => {

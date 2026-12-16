@@ -257,6 +257,17 @@ export function formatCoordinates(lat: number, lng: number): string {
   return `${Math.abs(lat).toFixed(1)}°${ns} ${Math.abs(lng).toFixed(1)}°${ew}`;
 }
 
+const COORD_NAME = /^(\d{1,3}(?:\.\d+)?)°([NS]) (\d{1,3}(?:\.\d+)?)°([EW])$/;
+
+/** Parse a `formatCoordinates` string back to a point (null when it is anything else). */
+export function parseCoordinateName(name: string | null | undefined): { lat: number; lng: number } | null {
+  const m = COORD_NAME.exec((name ?? '').trim());
+  if (!m) return null;
+  const lat = Number(m[1]) * (m[2] === 'S' ? -1 : 1);
+  const lng = Number(m[3]) * (m[4] === 'W' ? -1 : 1);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+
 const GENERIC_NAME = /^(unknown|未知|untitled place|current location|当前位置|area \d+)$/i;
 
 /**
@@ -278,12 +289,21 @@ export const GAZETTEER_NEAREST_KM = 600;
 
 type GazetteerRow = readonly [string, number, number];
 let gazetteer: ReadonlyArray<GazetteerRow> | null = null;
+const gazetteerListeners = new Set<() => void>();
+
+/** Subscribe to "the gazetteer finished loading" (for useSyncExternalStore). */
+export function subscribeGazetteer(cb: () => void): () => void {
+  gazetteerListeners.add(cb);
+  return () => { gazetteerListeners.delete(cb); };
+}
+export function isGazetteerLoaded(): boolean { return gazetteer !== null; }
 
 /** Load the bundled gazetteer (a separate chunk; only map code calls this). */
 export async function loadGazetteer(): Promise<void> {
   if (gazetteer) return;
   try {
     gazetteer = (await import('./worldCities')).WORLD_CITIES;
+    gazetteerListeners.forEach((cb) => cb());
   } catch {
     /* offline chunk fetch failed: names fall back to the placeholder */
   }
@@ -345,6 +365,27 @@ export function cityFromPlaceNames(places: Array<{ name: string }>): string {
   return best && best.count * 2 > suffixed ? best.label : '';
 }
 
+/**
+ * Name for a point nothing else could name: the gazetteer city within 50 km,
+ * else "Near X" / "X附近" for the nearest one up to 600 km, else ''. Needs
+ * `loadGazetteer()` to have resolved.
+ */
+export function gazetteerPlaceName(lat: number, lng: number, lang: string): string {
+  const city = gazetteerCityName(lat, lng);
+  if (city) return city;
+  // Nothing within 50 km (rural or coastal): the nearest gazetteer city still
+  // beats a placeholder, but say "near" so a lake 60 km out is not labelled
+  // as if it were in that city (two "Reno" cards).
+  const nearest = gazetteerCityName(lat, lng, GAZETTEER_NEAREST_KM);
+  if (!nearest) return '';
+  return lang.startsWith('zh') ? `${nearest}附近` : `Near ${nearest}`;
+}
+
+/** A place name for a point: the gazetteer fallback, else formatted coordinates. */
+export function placeNameFromCoords(lat: number, lng: number, lang: string): string {
+  return gazetteerPlaceName(lat, lng, lang) || formatCoordinates(lat, lng);
+}
+
 export function fallbackClusterName(
   _places: Array<{ name: string; lat: number; lng: number }>,
   center: { lat: number; lng: number },
@@ -365,13 +406,8 @@ export function fallbackClusterName(
     .filter((p) => p.name?.trim() && !GENERIC_NAME.test(p.name.trim()) && km(p) <= FALLBACK_CITY_RADIUS_KM)
     .sort((a, b) => km(a) - km(b))[0];
   if (city) return city.name.trim();
-  const gazetteerName = gazetteerCityName(center.lat, center.lng);
-  if (gazetteerName) return gazetteerName;
-  // Nothing within 50 km (rural or coastal cluster): the nearest gazetteer
-  // city still beats a placeholder row, but say "near" so a lake 60 km out
-  // is not labelled as if it were in that city (two "Reno" cards).
-  const nearestName = gazetteerCityName(center.lat, center.lng, GAZETTEER_NEAREST_KM);
-  if (nearestName) return lang === 'zh' ? `${nearestName}附近` : `Near ${nearestName}`;
+  const named = gazetteerPlaceName(center.lat, center.lng, lang);
+  if (named) return named;
   // Gazetteer unavailable or open ocean: coordinates, never "Unnamed city".
   return formatCoordinates(center.lat, center.lng);
 }

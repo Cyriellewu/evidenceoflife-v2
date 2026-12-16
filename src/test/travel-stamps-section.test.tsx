@@ -111,6 +111,16 @@ describe('TravelStampStrip', () => {
     expect(onSeeAll).toHaveBeenCalled();
   });
 
+  it('is one compact scrollable row of small stamps that keeps up to 8 stamps', () => {
+    wrap(<TravelStampStrip cities={cities} limit={20} onSeeAll={vi.fn()} />);
+    const row = screen.getByTestId('travel-strip-row');
+    expect(row.className).toContain('overflow-x-auto');
+    expect(row.className).toContain('flex-nowrap');
+    const first = screen.getAllByTestId('travel-strip-item')[0].parentElement!;
+    expect(first.className).toContain('w-11');
+    expect(first.className).toContain('shrink-0');
+  });
+
   it('renders nothing when there is no stamp', () => {
     wrap(<TravelStampStrip cities={[]} onSeeAll={vi.fn()} />);
     expect(screen.queryByTestId('travel-strip')).toBeNull();

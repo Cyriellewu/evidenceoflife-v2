@@ -912,7 +912,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-2">
           {/* Cards — masonry columns, each card sizes to its own content */}
           {filtered.length === 0 ? (
-            <div data-testid="notes-empty" className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+            <div data-testid="notes-empty" className="flex h-full min-h-[50vh] flex-col items-center justify-center gap-3 pb-16 text-center">
               <DoodleNotepad size={40} strokeWidth={1.6} className="text-foreground/50" />
               <p className="font-handwriting text-title2 text-foreground/80">{t('notes.empty')}</p>
             </div>

@@ -1553,3 +1553,16 @@ html[data-today-switcher-live] .today-dock-shift {
 }
 html[data-glass="off"] .glass-capsule-strong { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html[data-glass="off"] .glass-capsule { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Phone Day > Timeline sits straight on the page, like a journal spread: no
+   rounded glass frame around it. PlanView wraps the timeline in a `glass-thin`
+   frame; this removes the chrome only (layout, padding and scroll stay). */
+@media (max-width: 767px) {
+  [data-today-pane]:has(> [data-plan-timeline]) {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

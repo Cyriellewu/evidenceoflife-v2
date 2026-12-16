@@ -35,6 +35,7 @@ const translations: Record<string, Record<Lang, string>> = {
   'today.remainPrefix': { zh: '还剩', en: '' },
   'today.onlyToGo': { zh: '件', en: ' to go' },
   'today.thingsDone': { zh: '件已完成', en: ' done' },
+  'profile.todaySummary': { zh: '今天专注 {focus}，记录 {logged} 条，已记录 {days} 天。', en: 'Today: {focus} focused, {logged} logged. {days} days recorded so far.' },
   'profile.time': { zh: '时间', en: 'Time' },
   // Plan
   'plan.list': { zh: '📋 列表', en: '📋 List' },
@@ -138,6 +139,8 @@ const translations: Record<string, Record<Lang, string>> = {
   'dues.remove': { zh: '移除', en: 'Remove' },
   'dues.progress': { zh: '进度', en: 'Progress' },
   'dues.punchCard': { zh: '打卡记录', en: 'Punch card' },
+  'dues.emptyDeadlines': { zh: '暂时没有截止任务。在下面写一个，比如「周五交论文」。', en: 'Nothing due. Type a deadline below, like “essay due Friday”.' },
+  'dues.emptyHabits': { zh: '还没有习惯。在下面写一件想坚持的小事，比如「跑步」。', en: 'No habits yet. Type something repeatable below, like “run”.' },
   'dues.empty': { zh: '还没有项目，添加期限或习惯', en: 'No items yet. Add a deadline or habit.' },
   'dues.completed_count': { zh: '已完成', en: 'completed' },
   'dues.total': { zh: '总计', en: 'total' },

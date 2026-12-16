@@ -141,7 +141,7 @@ describe('World map frame', () => {
   it('makes the globe fill most of the width on a phone and at least 560px on desktop', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     const frame = await screen.findByTestId('map-frame');
-    expect(frame.className).toContain('h-[min(90vw,52vh)]');
+    expect(frame.className).toContain('h-[min(100vw,64vh)]');
     expect(frame.className).toMatch(/lg:h-\[clamp\(560px,/);
   });
 

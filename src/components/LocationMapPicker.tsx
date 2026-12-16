@@ -9,7 +9,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { reversePlace } from '@/lib/geoClient';
 import { sanitizePlaceName } from '@/lib/geoPlaceName';
 import { addBasemap } from '@/lib/mapBasemap';
-import { formatCoordinates } from '@/lib/placeGeo';
+import { formatCoordinates, loadGazetteer, placeNameFromCoords } from '@/lib/placeGeo';
 
 export interface PickedPlace {
   name: string;
@@ -75,12 +75,18 @@ export function LocationMapPicker({ initialCenter, onConfirm, onCancel }: Locati
     const handle = window.setTimeout(() => {
       setResolving(true);
       reversePlace({ lat: center.lat, lng: center.lng, lang })
-        .then((r) => {
+        .then(async (r) => {
+          const found = sanitizePlaceName(r.name, '') || sanitizePlaceName(r.city ?? '', '');
+          if (!found) await loadGazetteer();
           if (id !== requestRef.current || editedRef.current) return;
-          setName(sanitizePlaceName(r.name, '') || sanitizePlaceName(r.city ?? '', ''));
+          // Remote spot with no named place: "Near Svolvær" before raw coordinates.
+          setName(found || placeNameFromCoords(center.lat, center.lng, lang));
         })
         .catch(() => {
-          if (id === requestRef.current && !editedRef.current) setName('');
+          if (id !== requestRef.current || editedRef.current) return;
+          void loadGazetteer().then(() => {
+            if (id === requestRef.current && !editedRef.current) setName(placeNameFromCoords(center.lat, center.lng, lang));
+          });
         })
         .finally(() => {
           if (id === requestRef.current) setResolving(false);
@@ -106,7 +112,7 @@ export function LocationMapPicker({ initialCenter, onConfirm, onCancel }: Locati
     ? formatCoordinates(center.lat, center.lng)
     : resolving
       ? (zh ? '正在查找地址…' : 'Finding the address…')
-      : (trimmed || formatCoordinates(center.lat, center.lng));
+      : (trimmed || placeNameFromCoords(center.lat, center.lng, lang));
 
   return createPortal(
     <div className="fixed inset-0 z-[310]" role="dialog" aria-modal="true" aria-label={title} data-testid="location-map-picker" data-edit-popover="true">
