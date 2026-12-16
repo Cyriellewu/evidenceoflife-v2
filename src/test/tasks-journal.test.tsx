@@ -1,0 +1,136 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The Tasks pane is the journal page: a task is words written on the dot grid, not a
+// boxed card; meta is quiet inline text, not pills; and a task has one edit entry
+// (tap the title), with no per-row "Add note" link.
+const { authValue } = vi.hoisted(() => ({
+  authValue: { user: { id: 'demo-user' }, isDemo: true, authReady: true },
+}));
+vi.mock('@/integrations/supabase/client', async () => {
+  const { createSupabaseMock } = await import('./helpers/supabaseMock');
+  const mock = createSupabaseMock();
+  return { supabase: { ...mock.supabase, storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: { message: 'offline' } }) }) } } };
+});
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => authValue }));
+vi.mock('@/components/views/PlanTimelineView', () => ({ PlanTimelineView: () => <div data-testid="timeline-stub" /> }));
+vi.mock('@/lib/geolocation', () => ({ getGeoPosition: vi.fn(async () => ({ lat: 40.8, lng: -73.96 })), classifyGeoError: () => 'other' }));
+vi.mock('@/lib/geoClient', () => ({ reversePlace: vi.fn(async () => null) }));
+vi.mock('@/components/views/DayRouteSheet', () => ({ DayRouteCard: () => null }));
+
+import { PlanView } from '@/components/views/PlanView';
+import { TodayView } from '@/components/views/TodayView';
+import { useTodos } from '@/hooks/useTodos';
+import { LanguageProvider } from '@/hooks/useLanguage';
+
+const DATE = '2026-06-10';
+
+function Harness() {
+  const api = useTodos(DATE, { sideEffects: false });
+  return (
+    <PlanView
+      date={DATE}
+      todos={api.todos}
+      pastDayOpenTodos={api.pastDayOpenTodos}
+      stepsByParent={api.stepsByParent}
+      toggleRecurring={api.toggleRecurring}
+      addTodo={api.addTodo}
+      updateTodo={api.updateTodo}
+      deleteTodo={api.deleteTodo}
+      restoreTodo={api.restoreTodo}
+      addStep={api.addStep}
+      toggleStep={api.toggleStep}
+      deleteStep={api.deleteStep}
+      startStepTimer={api.startStepTimer}
+      stopStepTimer={api.stopStepTimer}
+      updateStepPlanTime={api.updateStepPlanTime}
+      updateStepTitle={api.updateStepTitle}
+      updateStepLink={api.updateStepLink}
+    />
+  );
+}
+
+beforeEach(() => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+    { x: 0, y: 0, left: 0, top: 0, right: 600, bottom: 800, width: 600, height: 800, toJSON: () => ({}) } as DOMRect,
+  );
+  localStorage.setItem('app-language', 'en');
+  localStorage.setItem('plan-list-default', 'grouped');
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe('Tasks pane rows are written on the page, not boxed', () => {
+  it('a task row has no card border or fill, no pill meta and no Add note link', async () => {
+    render(<LanguageProvider><Harness /></LanguageProvider>);
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    expect(card.className).not.toMatch(/(^|\s)border(\s|$)/);
+    expect(card.className).not.toMatch(/(^|\s)(dark:)?bg-/);
+    expect(card.className).not.toMatch(/rounded-\[/);
+    expect(card.getAttribute('style') ?? '').not.toMatch(/background|border|box-shadow/);
+    const meta = within(card).getByTestId('plan-task-meta');
+    expect(meta.textContent).toMatch(/Planned/);
+    // Meta is plain text: no filled or rounded chip anywhere inside it.
+    expect(meta.querySelectorAll('[class*="rounded-full"], [class*="bg-"]')).toHaveLength(0);
+    expect(within(card).queryByText(/Add note/)).toBeNull();
+    expect(within(card).queryByRole('button', { name: /note/i })).toBeNull();
+  });
+
+  it('the task checkbox is a hand-inked ring', async () => {
+    render(<LanguageProvider><Harness /></LanguageProvider>);
+    const title = await screen.findByText('Draft project notes');
+    const row = title.closest('[draggable]') as HTMLElement;
+    const box = within(row).getAllByTestId('doodle-checkbox')[0];
+    expect(box).toHaveAttribute('data-round', 'true');
+    expect(within(box).getByTestId('doodle-circle')).toBeInTheDocument();
+  });
+
+  it('the list page ends with a handwritten line pointing at the composer', async () => {
+    render(<LanguageProvider><Harness /></LanguageProvider>);
+    await screen.findByText('Draft project notes');
+    expect(screen.getByTestId('tasks-next-line')).toHaveTextContent(/write it below/i);
+    expect(document.querySelector('[data-today-pane]')).toHaveClass('recap-paper');
+  });
+});
+
+describe('Recap task cards have one edit entry', () => {
+  const todo = {
+    id: 't-short', title: 'Morning reset', is_completed: true, date: DATE, tags: [],
+    timer_started_at: new Date(`${DATE}T07:12:00`).toISOString(),
+    timer_ended_at: new Date(`${DATE}T07:34:00`).toISOString(),
+    timer_seconds: 22 * 60, note: null, created_at: new Date(`${DATE}T07:12:00`).toISOString(), user_id: 'u1',
+  };
+
+  function renderRecap(onUpdateTodo = vi.fn()) {
+    render(
+      <LanguageProvider>
+        <TodayView
+          selectedDate={new Date(`${DATE}T15:00:00`)}
+          onSelectedDateChange={vi.fn()}
+          getMomentsForDate={() => []}
+          todayMode="recap"
+          historyMoments={[]}
+          allMoments={[]}
+          completedTodos={[todo] as never}
+          allTodos={[todo] as never}
+          onAddMoment={vi.fn(async () => undefined)}
+          onEditMoment={vi.fn()}
+          onDeleteMoment={vi.fn()}
+          onUpdateTodo={onUpdateTodo}
+        />
+      </LanguageProvider>,
+    );
+    return onUpdateTodo;
+  }
+
+  it('shows no Add note link; tapping the title opens one editor that can add the note', async () => {
+    const onUpdateTodo = renderRecap();
+    expect(screen.queryByTestId('recap-notes-toggle')).toBeNull();
+    expect(screen.queryByText(/Add note/)).toBeNull();
+    fireEvent.click(screen.getAllByText('Morning reset')[0]);
+    const note = await screen.findByTestId('recap-todo-note-input');
+    fireEvent.change(note, { target: { value: 'felt calm' } });
+    await act(async () => { fireEvent.blur(note); });
+    expect(onUpdateTodo).toHaveBeenCalledWith('t-short', { note: 'felt calm' });
+  });
+});

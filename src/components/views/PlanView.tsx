@@ -1,6 +1,7 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
-import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
+import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DoodleArrow, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
+import { DoodleChevron, DoodleHabit, DoodleTimer } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
 import { isTouchComposer } from '@/components/composer/composerLayout';
@@ -9,7 +10,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { PlanUpcomingGlance } from '@/components/views/PlanUpcomingGlance';
 import { type GlanceDue } from '@/lib/upcomingGlance';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
-import { Plus, Trash2, Timer, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
+import { Plus, Trash2, Timer, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
 import { hapticTap, playDoneTick } from '@/lib/feedback';
@@ -44,11 +45,11 @@ import { useTaskHistory, useTaskSuggestions } from '@/hooks/useTaskHistory';
 import { useReminders } from '@/hooks/useReminders';
 import { PlanTimelineView } from '@/components/views/PlanTimelineView';
 import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
-import { CategoryDoodle } from '@/components/doodles/CategoryDoodle';
 import { PlanDrift } from '@/components/today/PlanDrift';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { Moment } from '@/types';
 import type { MomentLinkPreview } from '@/types';
+import { CategoryDoodle } from '@/components/doodles/CategoryDoodle';
 import { DoodlePhaseIcon } from '@/components/DoodlePhaseIcon';
 import { DoodleBowl, DoodlePin } from '@/components/DoodleIcons';
 import { AnytimeIcon, MorningIcon, AfternoonIcon, EveningIcon } from './segmentIcons';
@@ -118,17 +119,6 @@ const CAPTURE_MOOD_EMOJIS: Record<(typeof CAPTURE_MOODS)[number], string> = {
 };
 
 const WORK_TYPE_ORDER: WorkType[] = ['deep', 'shallow', 'admin', 'errand', 'recovery'];
-function getTaskTagPillStyle(tag?: string | null) {
-  if (!tag) return { bg: '#F3F3F3', color: '#707070' };
-  const color = TAG_CATEGORY_COLORS[tag.toLowerCase()] || '#707070';
-  // bg is the same base hex — callers apply their own alpha via hexWithAlpha
-  return { bg: color, color };
-}
-
-function hexWithAlpha(hex: string, alphaHex: string) {
-  return /^#[0-9A-Fa-f]{6}$/.test(hex) ? `${hex}${alphaHex}` : hex;
-}
-
 function autoDetectCaptureType(text: string): (typeof CAPTURE_TYPES)[number] | null {
   const lower = text.toLowerCase();
   if (/\b(win|won|finished|completed|accomplished|nailed|shipped)\b/.test(lower)) return 'win';
@@ -480,7 +470,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const tagLabel = inferredTag
     ? inferredTag.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
     : null;
-  const tagPillStyle = getTaskTagPillStyle(inferredTag);
   const workType = getWorkType({ entity: 'todo', id: todo.id, title: todo.title, tags: todo.tags });
   const workTypeMeta = WORK_TYPE_META[workType];
   // Only treat the work type as "set" when the user deliberately picked one
@@ -582,49 +571,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   // active row leans hard into its tag color (stronger tint + ring +
   // soft glow halo), and completed rows fade with opacity.
 
-  // A single, quiet tint for each state. One signal, not four.
-  //   Ongoing  → 2px live-colored spine on the left edge (see below), plus a
-  //              whisper of tint. No pulsing dot, no gradient, no ring.
-  //   Planned  → hairline accent border only. No fill. The row still reads as
-  //              "reserved" at rest, but stays out of the way.
-  //   Idle     → nothing. Silence is the strongest baseline.
-  const activeCategoryStyle: React.CSSProperties | undefined = isOngoing
-    ? {
-        background: liveTint(isDark ? 0.09 : 0.05),
-        borderColor: liveTint(isDark ? 0.22 : 0.18),
-        boxShadow: `inset 2px 0 0 0 ${liveTint(isDark ? 0.7 : 0.55)}`,
-      }
-    : isScheduled
-      ? { borderColor: `hsl(var(--accent) / ${isDark ? 0.22 : 0.28})` }
-      : undefined;
-
-  // Recurring rows carry a quiet terracotta wash so they read apart from a
-  // one-off task. Ongoing work keeps its live spine and wins over this tint.
-  const recurringStyle: React.CSSProperties | undefined =
-    isDaily && !todo.is_completed && !isOngoing
-      ? {
-          background: `hsl(var(--primary) / ${isDark ? 0.24 : 0.16})`,
-          borderColor: `hsl(var(--primary) / ${isDark ? 0.55 : 0.4})`,
-          boxShadow: `inset 3px 0 0 0 hsl(var(--primary) / ${isDark ? 0.9 : 0.75})`,
-        }
-      : undefined;
-
+  // Journal look: a task is words written on the dot-grid page, never a box.
+  // Ongoing is marked by a live-colour marker line under the title (below),
+  // recurring by the primary-coloured title and a small hand-drawn loop.
   const containerCls = todo.is_completed
-    // Done: maximally recede in both modes — no surface, no border, faded.
-    ? "bg-transparent border-transparent opacity-65 hover:opacity-90 dark:opacity-45 dark:hover:opacity-75"
-    : isOngoing
-      // Active: surface comes from inline activeCategoryStyle. Hover just
-      // bumps it slightly so the user feels feedback without us fighting
-      // the carefully tuned tint.
-      ? "hover:brightness-[0.985] dark:hover:brightness-[1.06]"
-      : isScheduled
-        ? "hover:brightness-[0.99] dark:hover:brightness-[1.04]"
-      // Inactive (default): bright in light (cards on paper) → in dark, a
-      // whisper of raised surface INSTEAD of a hairline border, so a column of
-      // tasks reads as one calm stack rather than a grid of boxes. Borders are
-      // reserved for stateful rows (resting/active); default rows lean on
-      // surface + spacing (quieter, more iOS-like).
-      : "bg-white/75 border-[#EFEFEF] hover:bg-[#F9F9F9] dark:bg-white/[0.02] dark:border-transparent dark:hover:bg-white/[0.05]";
+    ? "opacity-65 hover:opacity-90 dark:opacity-45 dark:hover:opacity-75"
+    : "";
 
   return (
     <ContextMenu>
@@ -633,16 +585,15 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       data-testid="plan-task-card"
       data-task-id={todo.id}
       className={cn(
-        "flex w-full max-w-[920px] flex-col overflow-hidden rounded-[16px] border transition-colors",
+        "relative flex w-full max-w-[920px] flex-col transition-colors",
         holding && "brightness-110",
         containerCls
       )}
-      style={isOngoing ? activeCategoryStyle : (recurringStyle ?? activeCategoryStyle)}
     >
     <div
       className={cn(
-        "group relative flex w-full select-none items-start gap-3 px-3.5 md:h-[50px] md:items-center",
-        "min-h-[50px] py-2.5 md:py-0"
+        "group relative flex w-full select-none items-start gap-3 px-1.5 md:h-[50px] md:items-center",
+        "min-h-[50px] py-3.5 md:py-0"
       )}
       draggable={!isEditing}
       data-task-row={todo.id}
@@ -695,7 +646,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         // 44px hit area on phones; negative margins keep the 17px mark where it was.
         className="-mb-[22px] -ml-3 -mr-3 -mt-[10px] flex h-11 w-11 flex-shrink-0 items-center justify-center md:m-0 md:h-auto md:w-auto"
       >
-        <DoodleCheckbox checked={todo.is_completed} size={17} variant={todo.id.charCodeAt(0) || 0} className="m-px" />
+        <DoodleCheckbox round checked={todo.is_completed} size={17} variant={todo.id.charCodeAt(0) || 0} className="m-px" />
       </button>
       {/* Phone: title owns the width; chips move to a second row so long titles
           are not truncated by date/Resume badges in the same flex line. */}
@@ -706,7 +657,16 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveTitle(); if (e.key === 'Escape') { setEditTitle(todo.title); setIsEditing(false); } }}
             className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 font-serif text-subhead font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
         ) : (
-          <div className="flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
+          <div className="relative flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
+            {isOngoing && !todo.is_completed && (
+              <DoodleUnderline
+                animate={false}
+                variant={todo.id.charCodeAt(0) || 0}
+                strokeWidth={2.4}
+                color={liveTint(isDark ? 0.7 : 0.6)}
+                className="!-bottom-[5px]"
+              />
+            )}
             <p
               className={cn(
                 "min-w-0 break-words font-serif text-subhead font-semibold leading-snug cursor-pointer line-clamp-2 transition-colors md:text-body md:leading-tight",
@@ -755,11 +715,11 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   e.stopPropagation();
                   setDaily(false);
                 }}
-                className="flex-shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/[0.12] px-1.5 py-0.5 text-caption font-semibold text-primary/90 transition-colors hover:bg-primary/[0.2]"
+                className="flex-shrink-0 inline-flex items-center gap-1 font-handwriting text-footnote text-primary/85 transition-colors hover:text-primary"
                 title={tLang('plan.dailyBadgeHint')}
                 aria-label={tLang('plan.stopRepeatDaily')}
               >
-                <Repeat size={10} strokeWidth={2.25} />
+                <DoodleHabit size={13} strokeWidth={1.8} />
                 <span>{tLang('plan.dailyBadge')}</span>
               </button>
             )}
@@ -798,16 +758,16 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 <span>{`${String(Math.floor(runningStepSec / 60)).padStart(2, '0')}:${String(runningStepSec % 60).padStart(2, '0')}`}</span>
               </span>
             )}
-            <div className="contents text-footnote text-muted-foreground/45">
+            <div className="contents font-handwriting text-footnote text-muted-foreground/70">
               {statusLabel && (
                 <span className="inline-flex items-center gap-1">
                   {todo.is_completed
                     ? <DoodleCheck animate={false} strokeWidth={2.4} color="hsl(var(--primary) / 0.7)" className="h-[11px] w-[11px]" />
                   : isOngoing
                       ? null
-                      : <CalendarDays size={11} strokeWidth={2} className="text-muted-foreground/45" />}
+                      : null}
                   <span className={cn(
-                    "font-medium",
+                    "font-handwriting",
                     todo.is_completed && "text-primary/70",
                     !todo.is_completed && !isOngoing && "text-muted-foreground/55"
                   )}
@@ -817,8 +777,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               )}
               {tagLabel && (
                 <span
-                  className="inline-flex max-w-[88px] min-w-0 items-center gap-1 rounded-full px-1.5 py-[2px] text-footnote font-medium dark:saturate-[0.78] dark:opacity-90"
-                  style={{ backgroundColor: hexWithAlpha(tagPillStyle.bg, '20'), color: tagPillStyle.color }}
+                  className="inline-flex max-w-[110px] min-w-0 items-center gap-1 text-muted-foreground/75"
                 >
                   <CategoryDoodle category={inferredTag} size={11} decorative />
                   <span className="truncate">{tagLabel}</span>
@@ -830,14 +789,13 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                     type="button"
                     data-testid="work-type-chip"
                     className={cn(
-                      "items-center gap-1 rounded-full px-1.5 py-[2px] text-footnote font-medium transition-colors hover:brightness-95 dark:saturate-[0.85] dark:!text-foreground/80 dark:!bg-white/[0.06]",
+                      "items-center gap-1 text-muted-foreground/75 transition-colors hover:text-foreground",
                       workTypeOpen
                         ? "inline-flex"
                         : workTypeMatchesTag
                           ? "hidden"
                           : hasExplicitWorkType ? "inline-flex" : "hidden group-hover:inline-flex"
                     )}
-                    style={{ color: hexWithAlpha(workTypeMeta.color, 'B3'), backgroundColor: `${workTypeMeta.bg}73` }}
                     title="Work type"
                   >
                     <span className="truncate">{workTypeMeta.shortLabel}</span>
@@ -870,7 +828,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </PopoverContent>
               </Popover>
               {hasProgress && !hasSteps && (
-                <span data-testid="plan-task-progress" className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-primary/8 px-1.5 py-0.5 text-caption2 font-medium text-primary">
+                <span data-testid="plan-task-progress" className="inline-flex flex-shrink-0 items-center gap-1.5 text-footnote text-primary/80">
                   <span className="relative inline-block h-1 w-4">
                     <DoodleBar pct={todo.progress ?? 0} thickness={4} color="hsl(var(--primary) / 0.6)" trackColor="hsl(var(--primary) / 0.14)" seed={todo.id.charCodeAt(0) || 1} />
                   </span>
@@ -948,7 +906,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             aria-expanded={isExpanded}
           >
             <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full">
-              <ChevronRight size={14} />
+              <DoodleChevron size={20} strokeWidth={1.6} />
             </span>
           </button>
         )}
@@ -978,23 +936,23 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             }
           >
             <span className={cn(
-              "flex h-[34px] w-[34px] items-center justify-center rounded-full border transition-colors",
+              "flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors",
               canContinueWhenDone
-                ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/16 dark:border-primary/28 dark:bg-primary/14"
+                ? "text-primary hover:text-primary/80"
                 : isTiming
-                ? (isPaused ? "border-border bg-secondary text-foreground/55 opacity-70" : "border-border bg-secondary text-foreground/70 shadow-sm")
+                ? (isPaused ? "text-foreground/45" : "text-primary")
                 : isResting
-                  ? "border-[#8A6A4F]/45 bg-transparent text-[#8A6A4F] hover:bg-[#FFF4EA] dark:border-foreground/20 dark:text-foreground/72 dark:hover:bg-foreground/[0.06]"
-                  : "border-[#2F2D29]/45 bg-transparent text-[#2F2D29] hover:bg-[#F2F1EF] dark:border-foreground/20 dark:text-foreground/72 dark:hover:bg-foreground/[0.06]"
+                  ? "text-foreground/70 hover:text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
             )}>
-              <Timer size={15} />
+              <DoodleTimer size={22} strokeWidth={1.6} />
             </span>
           </button>
         )}
       </div>
     </div>
     {isExpanded && !isEditing && (
-      <div data-testid="plan-task-steps" className="relative flex flex-col gap-0 border-t border-foreground/[0.06] bg-foreground/[0.03] py-1.5 pl-[46px] pr-3.5 before:absolute before:bottom-3 before:left-[22px] before:top-0 before:w-px before:bg-foreground/[0.14] before:content-['']">
+      <div data-testid="plan-task-steps" className="relative flex flex-col gap-0 py-1 pl-[38px] pr-1.5 before:absolute before:bottom-3 before:left-[16px] before:top-0 before:w-px before:bg-foreground/[0.14] before:content-['']">
         {steps.map(step => {
           const stepRunning = !!step.timer_started_at;
           const stepBaseSec = step.timer_seconds || 0;
@@ -1144,7 +1102,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
                 aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
               >
-                <DoodleCheckbox checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
+                <DoodleCheckbox round checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
               </button>
               {/* Single-line favicon pill — same density as habit/deadline link chips,
                   so a URL step doesn't balloon past a normal text step. */}
@@ -1176,7 +1134,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
               aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
             >
-              <DoodleCheckbox checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
+              <DoodleCheckbox round checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
             </button>
             {editingStepId === step.id ? (
               <input
@@ -1283,7 +1241,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         <div className="flex items-center justify-between gap-2">
           {(showAddStepInput || stepCount === 0) ? (
             <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
-              <DoodleCheckbox checked={false} size={15} className="border-muted-foreground/30" />
+              <DoodleCheckbox round checked={false} size={15} />
               <input
                 type="text"
                 value={newStepTitle}
@@ -3072,7 +3030,7 @@ export function PlanView({
           )}
           style={{ maxHeight: isMobile ? 'calc(100dvh - 220px)' : desktopSplitHeight }}
         >
-          <div data-today-pane className="flex-1 overflow-y-auto min-h-0">
+          <div data-today-pane className="recap-paper flex-1 overflow-y-auto min-h-0">
           <div
             className={cn(
               'flex min-h-full flex-col px-2 space-y-1 md:pb-28',
@@ -3227,8 +3185,8 @@ export function PlanView({
                         {addingSegment === seg.id && (
                           // Same shape as a task row (empty box + text), so a new
                           // task looks like the next item in the list, not a form field.
-                          <div className="mb-0.5 flex min-h-[50px] items-center gap-3 rounded-[16px] bg-[hsl(var(--surface-soft))] px-3.5">
-                            <DoodleCheckbox checked={false} size={17} className="m-px border-muted-foreground/30" />
+                          <div className="mb-0.5 flex min-h-[50px] items-center gap-3 px-1.5">
+                            <DoodleCheckbox round checked={false} size={17} className="m-px" />
                             <input autoFocus value={segmentNewTitle} onChange={e => setSegmentNewTitle(e.target.value)}
                               placeholder={lang === 'zh' ? '新任务' : 'New task'}
                               aria-label={lang === 'zh' ? `添加到${seg.label}` : `Add to ${seg.label}`}
@@ -3321,6 +3279,12 @@ export function PlanView({
                 </div>
               )}
 
+              {mainListTodos.some(t => !t.is_completed) && (
+                <p data-testid="tasks-next-line" className="mt-6 flex items-center gap-2 px-2 font-handwriting text-subhead text-muted-foreground/55">
+                  <span>{lang === 'zh' ? '下一件事，写在下面' : 'next thing, write it below'}</span>
+                  <DoodleArrow animate={false} color="hsl(var(--muted-foreground) / 0.5)" strokeWidth={1.6} className="h-5 w-4 rotate-[8deg]" />
+                </p>
+              )}
               {/* Archive: completed todos */}
               {doneTodos.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/20">

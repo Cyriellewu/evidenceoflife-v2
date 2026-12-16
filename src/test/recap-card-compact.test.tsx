@@ -123,7 +123,7 @@ describe('recap card stays compact', () => {
 });
 
 describe('recap task card stays compact', () => {
-  it('a task note keeps duration and Add note on one row', () => {
+  it('a task card keeps its duration on one row and has no Add note link', () => {
     const todo = {
       id: 't-short', title: 'Morning reset', is_completed: true, date: DATE, tags: [],
       timer_started_at: new Date(`${DATE}T07:12:00`).toISOString(),
@@ -151,9 +151,9 @@ describe('recap task card stays compact', () => {
     expect(card).toBeTruthy();
     expect(card.className).not.toMatch(/col-span-2/);
     const row = within(card).getByTestId('recap-meta-row');
-    const toggle = within(row).getByTestId('recap-notes-toggle');
-    expect(toggle).toHaveAccessibleName(/Add note/);
-    expect(within(toggle).getByText(/Add note/)).not.toHaveClass('sr-only');
+    expect(within(row).getByText(/22m/)).toBeInTheDocument();
+    expect(within(card).queryByTestId('recap-notes-toggle')).toBeNull();
+    expect(within(card).queryByText(/Add note/)).toBeNull();
   });
 });
 
