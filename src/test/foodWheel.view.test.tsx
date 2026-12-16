@@ -156,7 +156,8 @@ describe('Stick on today', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stick on today' })); });
     expect(onStickToday).toHaveBeenCalledTimes(1);
     expect(onStickToday).toHaveBeenCalledWith({ text: 'Udon', photos: [], tags: ['meal', 'dish:udon'] });
-    expect(toastSuccess).toHaveBeenCalledWith('Stuck on today', expect.anything());
+    // The app jumps to the new sticker, so the toast has no "View in Today" action.
+    expect(toastSuccess).toHaveBeenCalledWith('Stuck on today');
     expect(screen.getByTestId('food-wheel-stuck').textContent).toContain('Stuck on today');
   });
 

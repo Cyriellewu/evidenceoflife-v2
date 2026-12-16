@@ -64,7 +64,8 @@ import { cutOutAvailable } from '@/lib/sticker/segment';
 import { useCustomOptions } from '@/hooks/useCustomOptions';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { getActivityAccentColor, getActivityTagIcon } from '@/lib/activityColors';
-import { pickRecapSticker, type RecapStickerKind } from '@/lib/recapSticker';
+import { prefersReducedMotion } from '@/lib/reducedMotion';
+import { isDishSticker, pickRecapSticker, type RecapStickerKind } from '@/lib/recapSticker';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { toast } from 'sonner';
@@ -164,6 +165,8 @@ interface TodayViewProps {
   homepageImageUrl?: string;
   onOpenVoiceSheet?: (seedText?: string) => void;
   voiceSheetOpen?: boolean;
+  /** A moment just stuck on from the food wheel: Recap scrolls to it and its sticker presses on once. */
+  stuckMomentId?: string | null;
 }
 
 // Default emojis - will be overridden by useCustomOptions
@@ -176,7 +179,7 @@ const DEFAULT_BEDTIME_MINUTE = 30;
 const DEFAULT_WAKE_HOUR = 8;
 const DEFAULT_WAKE_MINUTE = 0;
 
-export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen }: TodayViewProps) {
+export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen, stuckMomentId }: TodayViewProps) {
   const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
@@ -671,6 +674,26 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     return tr.fresh;
   })();
 
+
+  // A dish just stuck on from the food wheel: bring its sticker to the middle of the page.
+  // Waits a couple of frames: arriving from another tab, the shell scrolls the page back to the top first.
+  const momentCount = timelineItems.length;
+  useEffect(() => {
+    if (!stuckMomentId || todayMode !== 'recap') return;
+    let frames = 0;
+    let raf = 0;
+    const tick = () => {
+      frames += 1;
+      const el = Array.from(document.querySelectorAll<HTMLElement>('[data-entry-id]')).find(n => n.dataset.entryId === stuckMomentId);
+      if (el && frames >= 3) {
+        el.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        return;
+      }
+      if (frames < 30) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [stuckMomentId, todayMode, momentCount]);
 
   // Click outside saves, through the same saveEdit as the Save button (so time edits aren't dropped).
   const saveEditRef = useRef<() => void>(() => {});
@@ -2000,7 +2023,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               durationMin: Math.max(Math.floor((mo.timer_seconds || 0) / 60), spanMin),
                               hasNote: !!parseSubtitleDetail(mo.text).detail?.trim(),
                               hasLinks: !!mo.links?.length,
-                              pinned: !!mo.isSpecial || freshMomentIds.has(mo.id) || editingMoment === mo.id || mergeMembers.has(it),
+                              pinned: !!mo.isSpecial || isDishSticker(it.sticker) || freshMomentIds.has(mo.id) || editingMoment === mo.id || mergeMembers.has(it),
                             };
                           };
                           const blocks = planRecapBlocks(sectionItems.map(toLayoutInput), liftedMiniIds);
@@ -2016,7 +2039,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             return {
                               photo: hasMedia(it) && !merged,
                               short: !hasMedia(it) && (li.textLength ?? 0) < SHORT_NOTE_CHARS && !li.hasNote && !li.hasLinks,
-                              solo: merged || editingNow,
+                              solo: merged || editingNow || (it.type === 'moment' && isDishSticker(it.sticker)),
                             };
                           });
                           const rows = planRecapRows(blockInput);
@@ -2294,6 +2317,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               collage={!!meta?.collage}
                               written={moment.links && moment.links.length > 0 ? false : undefined}
                               fresh={freshMomentIds.has(moment.id)}
+                              stuck={moment.id === stuckMomentId}
                               // The sticker by the time still opens the full edit card, as the doodle did.
                               sticker={item.sticker}
                               stickerLabel={`${t('recap.editMoment')} · ${parseSubtitleDetail(moment.text).subtitle || timeStr}`}
@@ -2453,7 +2477,13 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                     {/* Title — full content width; ~16px is normal mobile “medium-large” */}
                                     <div className="relative flex items-start gap-2 min-w-0 pr-0 sm:pr-16">
                                       {subtitle && (
-                                        <span className="min-w-0 flex-1 break-words whitespace-normal font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] text-foreground sm:text-body sm:font-semibold">
+                                        <span className={cn(
+                                          'min-w-0 flex-1 break-words whitespace-normal text-foreground',
+                                          // A stuck dish is written by hand beside its sticker.
+                                          isDishSticker(item.sticker)
+                                            ? 'font-handwriting text-title3 font-normal leading-[1.3]'
+                                            : 'font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] sm:text-body sm:font-semibold',
+                                        )}>
                                           {subtitle}
                                         </span>
                                       )}
