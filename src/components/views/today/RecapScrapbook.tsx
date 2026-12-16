@@ -284,7 +284,7 @@ export function RecapStamp({ day, month }: { day: string | number; month: string
  * The tilt (print only) and tape corner derive from the entry id, never random per
  * render. Shared by Today's Recap, the Calendar month day page and the Profile.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, fullWidth = false, children }: {
+export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, fullWidth = false, children }: {
   fresh?: boolean; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
@@ -302,6 +302,8 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
   mediaStack?: boolean;
   /** Desktop, two prints sharing a row: the text goes under the print, not beside it. */
   mediaBelow?: boolean;
+  /** Phone scrapbook: the print leans to one side and its words sit on a paper slip stuck over the print's lower corner. */
+  collage?: boolean;
   /** Lifts the 34ch limit (an entry being edited, a merged run). */
   fullWidth?: boolean;
   /** Kept for callers that still pass them; the sticker replaced the dot. */
@@ -328,6 +330,35 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
   if (media) {
     // A print with a hand-placed tilt (a degree or two), level while it is edited.
     const tilt = editing ? 0 : Math.sign(tiltFor(entryId)) * Math.min(Math.abs(tiltFor(entryId)), 1.5);
+    if (collage && !editing) {
+      const right = mediaSide === 'right';
+      // The print takes most of one side; the slip overlaps its lower corner from the other side,
+      // so photo and paper layer like things stuck into a journal. Only paper covers photo, never text.
+      return (
+        <div data-fresh={fresh ? 'true' : undefined} data-testid="recap-entry" data-look="print" data-layout="collage" className={cn('group relative flex min-w-0 max-w-full items-start', right && 'flex-row-reverse')}>
+          <div
+            data-testid="recap-print"
+            style={lean(tilt)}
+            className="relative w-[60%] max-w-[250px] flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0"
+          >
+            {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} color={color} />}
+            {media}
+          </div>
+          <div
+            data-testid="recap-slip"
+            style={lean(-tilt * 0.6)}
+            className={cn(
+              // Tucked over the print's side edge (not its caption strip or postmark at the bottom).
+              'relative z-10 mt-10 min-w-0 flex-1 rotate-[var(--tilt)] rounded-[4px] bg-card px-3 pb-3 pt-2 shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)] motion-reduce:rotate-0',
+              right ? '-mr-[10%]' : '-ml-[10%]',
+            )}
+          >
+            {header}
+            <div className="min-w-0 max-w-full overflow-hidden">{children}</div>
+          </div>
+        </div>
+      );
+    }
     return (
       <div
         data-fresh={fresh ? 'true' : undefined}
@@ -352,7 +383,6 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
       </div>
     );
   }
-  void textLength;
   return (
     <div
       data-fresh={fresh ? 'true' : undefined}
@@ -363,10 +393,12 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, entry
       <div
         className={cn(
           'relative w-fit min-w-[9rem] max-w-full rounded-[4px] bg-card px-3 pb-3 pt-2 shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)]',
+          // Phone: each slip sits a hair off level, like paper stuck by hand (level while edited).
+          !editing && !fullWidth && 'max-lg:rotate-[var(--tilt)] motion-reduce:rotate-0',
           !fullWidth && !editing && 'max-w-[34ch]',
           isPlanOutline && 'border shadow-none',
         )}
-        style={outlineStyle}
+        style={{ ...outlineStyle, ...lean(Math.sign(tiltFor(entryId, textLength)) * Math.min(Math.abs(tiltFor(entryId, textLength)), 1)) }}
       >
         {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} color={color} />}
         {header}

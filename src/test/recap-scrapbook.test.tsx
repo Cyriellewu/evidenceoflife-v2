@@ -88,12 +88,14 @@ describe('RecapPhotoCollage kind="sticker" (keepsake)', () => {
 });
 
 describe('StreamNode (journal card)', () => {
-  it('a note is a small flat paper (4px radius, one soft shadow, no tilt, no second outline, no gradient)', () => {
+  it('a note is a small flat paper (4px radius, one soft shadow, no second outline, no gradient), a hair off level only on phones', () => {
     render(<StreamNode color="hsl(var(--primary))" entryId="moment-a" timeStr="09:00"><p>Walk</p></StreamNode>);
     const entry = screen.getByTestId('recap-entry');
     const paper = entry.firstElementChild as HTMLElement;
-    expect(entry.style.getPropertyValue('--tilt')).toBe('');
-    expect(paper.className).not.toMatch(/rotate/);
+    // Stuck by hand on a phone page (owner: "错落有致"); level on wide pages.
+    expect(paper.className).toContain('max-lg:rotate-[var(--tilt)]');
+    expect(paper.className).not.toMatch(/(^|\s)rotate-/);
+    expect(Math.abs(parseFloat(paper.style.getPropertyValue('--tilt')))).toBeLessThanOrEqual(1);
     expect(paper.className).toContain('rounded-[4px]');
     expect(paper.className).not.toMatch(/rounded-xl|gradient/);
     expect(paper.className).toContain('max-w-[34ch]');

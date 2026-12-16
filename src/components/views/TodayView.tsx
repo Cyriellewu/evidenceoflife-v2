@@ -2059,13 +2059,17 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           });
                           const rows = planRecapRows(blockInput);
                           const rowSideOf = new Map<number, 'left' | 'right'>();
-                          for (const row of rows) for (const bi of row.cells) rowSideOf.set(bi, row.side);
+                          for (const row of rows) row.cells.forEach((bi, ci) => {
+                            // Two prints in one row lean to opposite sides, so the page zigzags.
+                            const flip = row.kind === 'duo' && ci === 1;
+                            rowSideOf.set(bi, flip ? (row.side === 'left' ? 'right' : 'left') : row.side);
+                          });
                           // Phone: two neighbouring cards share one row in two columns (a print stacks over
                           // its caption there), so no card sits alone beside an empty half of the page.
                           const isTwoUp = (row: (typeof rows)[number]) => isMobile && row.cells.length === 2
-                            && row.cells.every(bi => blocks[bi].kind === 'card' && !blockInput[bi].solo);
+                            && row.cells.every(bi => blocks[bi].kind === 'card' && !blockInput[bi].solo && !blockInput[bi].photo);
                           const twoUpBlocks = new Set(rows.filter(isTwoUp).flatMap(row => row.cells));
-                          const cardMeta = new Map<TaggedItem, { tape: boolean; side: 'left' | 'right'; media: boolean; stack: boolean }>();
+                          const cardMeta = new Map<TaggedItem, { tape: boolean; side: 'left' | 'right'; media: boolean; stack: boolean; collage: boolean }>();
                           for (const block of blocks) {
                             if (block.kind !== 'card') continue;
                             const it = sectionItems[block.index];
@@ -2073,7 +2077,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                             const tape = media && tapeUsed < MAX_TAPE_STRIPS;
                             if (tape) tapeUsed += 1;
                             const bi = blocks.indexOf(block);
-                            cardMeta.set(it, { tape, side: rowSideOf.get(bi) ?? 'left', media, stack: media && twoUpBlocks.has(bi) });
+                            cardMeta.set(it, { tape, side: rowSideOf.get(bi) ?? 'left', media, stack: media && twoUpBlocks.has(bi), collage: media && isMobile });
                           }
                           const renderSegment = (item: TaggedItem, ii: number) => {
                           const meta = cardMeta.get(item);
@@ -2318,6 +2322,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               mediaSide={meta?.side}
                               mediaBelow
                               mediaStack={moment.photos.length > 1 || !!meta?.stack}
+                              collage={!!meta?.collage}
                               headerExtra={moment.photos.length > 0 && onEditMoment && editingMoment !== moment.id ? (
                                 <button
                                   type="button"
@@ -2696,7 +2701,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     // Slips stuck on the page: every other small note sits a touch to the side.
                                     const slip = !isPhoto && !colMode && bi % 2 === 1 && 'lg:translate-x-3';
                                     switch (row.kind) {
-                                      case 'mixed': return cn(base, slip, twoUp ? !isPhoto && 'max-lg:self-center' : !isPhoto && !left && 'max-lg:self-end');
+                                      case 'mixed': return cn(base, slip, !isPhoto && (left ? 'max-lg:self-start max-lg:ml-3' : 'max-lg:self-end max-lg:mr-3'));
                                       case 'duo': return cn(base, slip, twoUp && ci === 1 && 'max-lg:mt-10');
                                       case 'pair': return cn(base, slip, ci === 1 && (twoUp ? !pairShort && 'max-lg:mt-6' : 'max-lg:self-end'));
                                       default: return cn(base, slip, row.kind === 'small' && !left && 'max-lg:self-end');

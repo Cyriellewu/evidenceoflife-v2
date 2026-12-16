@@ -566,7 +566,7 @@ describe('TodayView recap journal page', () => {
     expect(screen.queryByTestId('recap-card-outline')).toBeNull();
   });
 
-  it('on a phone, two neighbouring cards share a row in two columns, with the print stacked over its caption', () => {
+  it('on a phone, notes pair up side by side and a print gets its words on a slip stuck over its edge', () => {
     const width = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
     try {
@@ -578,10 +578,14 @@ describe('TodayView recap journal page', () => {
       ]);
       const rows = screen.getAllByTestId('recap-row');
       expect(rows.map(r => r.getAttribute('data-kind'))).toEqual(['pair', 'mixed']);
-      // Neither row leaves a card alone beside an empty half of the screen.
-      for (const row of rows) expect(row.className).toContain('grid-cols-2');
+      // Two notes share a row instead of each leaving half the screen empty.
+      expect(rows[0].className).toContain('grid-cols-2');
+      // The print and its words layer like a journal: a slip tucked over the print's side edge.
       const print = screen.getAllByTestId('recap-entry').find(e => e.getAttribute('data-look') === 'print')!;
-      expect(print.firstElementChild!.className).toContain('flex-col');
+      expect(print).toHaveAttribute('data-layout', 'collage');
+      const slip = within(print).getByTestId('recap-slip');
+      expect(slip.className).toMatch(/-m[lr]-\[10%\]/);
+      expect(within(slip).getByText('Juicy.')).toBeInTheDocument();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     }
