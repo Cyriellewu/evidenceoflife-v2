@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openFromPlan } from './support/phone';
 
 // "What to eat" on the backend-free /demo-app: pick a dish, stick it on Today, land on the Recap.
 test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
@@ -7,10 +8,8 @@ test('pick, Stick on today, then jump to Recap with the sticker on the page', as
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
-  // The menu button is hidden on phones; keyboard focus still reaches it.
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('dialog').getByRole('button', { name: /^What to eat/ }).click();
+  // What to eat is an entry at the top of Plan on Day, not a nav row.
+  await openFromPlan(page, 'What to eat');
 
   await expect(page.getByTestId('food-wheel')).toBeVisible();
   await page.getByRole('button', { name: 'Pick for me', exact: true }).click();

@@ -49,17 +49,51 @@ test.describe('phone', () => {
 test.describe('desktop sheet pages keep the sidebar', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  for (const name of ['Notes', 'Upcoming', 'What to eat', 'Postmarks']) {
-    test(`${name} opens as a page beside the sidebar, with its row selected`, async ({ page }) => {
-      await page.goto('/demo-app');
-      await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-      const expand = page.getByTitle('Expand sidebar');
-      if (await expand.count()) await expand.first().click();
-      await page.getByRole('complementary').getByRole('button', { name, exact: true }).click();
+  async function openDemo(page: import('@playwright/test').Page) {
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    const expand = page.getByTitle('Expand sidebar');
+    if (await expand.count()) await expand.first().click();
+  }
+
+  test('the rail lists only Day, Calendar, Map and Notes (plus the profile)', async ({ page }) => {
+    await openDemo(page);
+    const rail = page.getByRole('complementary');
+    for (const name of ['Day', 'Calendar', 'Map', 'Notes']) {
+      await expect(rail.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    for (const name of ['Upcoming', 'What to eat', 'Postmarks']) {
+      await expect(rail.getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
+  });
+
+  test('Notes opens as a page beside the sidebar, with its row selected', async ({ page }) => {
+    await openDemo(page);
+    const aside = page.getByRole('complementary');
+    await aside.getByRole('button', { name: 'Notes', exact: true }).click();
+    await expect(aside.getByRole('button', { name: 'Notes', exact: true })).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  // Upcoming and What to eat are entries at the top of Plan; the rail keeps Day lit while they are open.
+  for (const name of ['Upcoming', 'What to eat'] as const) {
+    test(`${name} opens from Plan as a page beside the sidebar, with Day selected`, async ({ page }) => {
+      await openDemo(page);
+      await page.getByTestId('plan-shortcuts').getByRole('button', { name }).click();
       const aside = page.getByRole('complementary');
       await expect(aside).toBeVisible();
-      await expect(aside.getByRole('button', { name, exact: true })).toHaveAttribute('aria-current', 'true');
+      await expect(aside.getByRole('button', { name: 'Day', exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByTestId('plan-shortcuts')).toHaveCount(0);
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
   }
+
+  test('Postmarks opens from the Map stamp strip, with Map selected', async ({ page }) => {
+    await openDemo(page);
+    const aside = page.getByRole('complementary');
+    await aside.getByRole('button', { name: 'Map', exact: true }).click();
+    await page.getByRole('button', { name: 'See all' }).click();
+    await expect(aside.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
 });

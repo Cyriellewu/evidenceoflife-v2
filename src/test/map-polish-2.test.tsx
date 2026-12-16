@@ -6,7 +6,7 @@ import { fallbackClusterName, gazetteerCityName, loadGazetteer } from '@/lib/pla
 import { stopPinWidth } from '@/components/views/DayRouteSheet';
 
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: null }) }));
-import { MobileNavChrome, MAP_BAR_COLLAPSE } from '@/components/MobileNavChrome';
+import { MobileNavChrome } from '@/components/MobileNavChrome';
 
 const bar = (tab: 'map' | 'today' | 'calendar', center?: React.ReactNode) => {
   const { container } = render(
@@ -18,11 +18,10 @@ const bar = (tab: 'map' | 'today' | 'calendar', center?: React.ReactNode) => {
 };
 
 describe('Map top bar', () => {
-  it('collapses when the Map portals nothing into it (globe flush at the top)', () => {
+  it('keeps the bar on the Map: it carries the visible menu button, so it never collapses', () => {
     const el = bar('map')!;
-    expect(el.className).toContain('mobile-nav-center:empty');
-    expect(el.className).toContain(MAP_BAR_COLLAPSE.split(' ')[0]);
-    // the safe-area inset stays
+    expect(el.className).not.toContain('mobile-nav-center:empty');
+    expect(el.querySelector('button[aria-label="Open menu"]')).not.toBeNull();
     expect(el.className).toContain('pt-[env(safe-area-inset-top)]');
   });
   it('is untouched on other tabs', () => {

@@ -19,10 +19,15 @@ async function expandDock(page: Page) {
   await page.waitForTimeout(350);
 }
 
+// Upcoming is no nav row: it is the entry at the top of Plan on Day. From Day the
+// entry is tapped directly; from anywhere else the drawer goes to Day first.
 async function goTo(page: Page, name: string) {
+  const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
+  if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
   await page.getByRole('button', { name: 'Open menu' }).click();
-  await page.getByRole('dialog').getByText(name, { exact: true }).first().click();
+  await page.getByRole('dialog').getByText(name === 'Upcoming' ? 'Day' : name, { exact: true }).first().click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  if (name === 'Upcoming') await entry.click();
 }
 
 async function startTimerAndMinimize(page: Page) {
@@ -48,7 +53,7 @@ test.describe('global timer chip (390x844)', () => {
     await openDemo(page);
     await startTimerAndMinimize(page);
     await expect(chips(page)).toHaveCount(1);
-    for (const name of ['Calendar', 'Notes', 'Upcoming', 'Map']) {
+    for (const name of ['Upcoming', 'Calendar', 'Notes', 'Map']) {
       await goTo(page, name);
       await expect(chips(page), `chip on ${name}`).toHaveCount(1);
       // Fully on screen and compact (title dropped) on a phone. Poll: the app

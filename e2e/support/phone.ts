@@ -29,13 +29,25 @@ export async function switchToRecap(page: Page) {
   await pickTodayPane(page, 'Recap');
 }
 
-/** Open the left drawer (the menu button is hidden on phones; keyboard focus still reaches it) and pick a destination. */
-export async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Upcoming') {
-  const btn = page.getByRole('button', { name: 'Open menu' });
-  await btn.focus();
-  await page.keyboard.press('Enter');
+/** Open the left drawer with the visible menu button. */
+export async function openDrawer(page: Page) {
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+}
+
+/**
+ * Upcoming and What to eat are not nav rows: they are entries at the top of the
+ * Plan task list on Day. Land on Day (the Tasks pane) and open one of them.
+ */
+export async function openFromPlan(page: Page, name: 'Upcoming' | 'What to eat') {
+  await page.getByTestId('plan-shortcuts').getByRole('button', { name }).click();
+}
+
+/** Open the left drawer and pick a destination. Upcoming is reached from Day, not the drawer. */
+export async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Notes' | 'Upcoming') {
+  await openDrawer(page);
   const drawer = page.getByRole('dialog');
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await drawer.getByRole('button', { name: new RegExp(`^${name === 'Upcoming' ? 'Day' : name}`) }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  if (name === 'Upcoming') await openFromPlan(page, 'Upcoming');
 }

@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { fetchSupabaseWithRetry } from '@/lib/supabaseRetry';
 import { format } from 'date-fns';
 import { withHabitCount } from '@/lib/habitCounts';
+import { buildDemoDues } from '@/lib/demoFixture';
 import { Todo } from '@/hooks/useTodos';
 import {
   type DueLink,
@@ -62,6 +63,17 @@ export function useDues() {
 
   const fetchDues = useCallback(async () => {
     if (!user || isDemo) {
+      if (user && isDemo) {
+        // Sample deadlines so the public demo's Plan has something to show.
+        setDues(prev => prev.length ? prev : buildDemoDues().map(d => ({
+          id: d.id, title: d.title, date: '_due_' + d.due_date, time_segment: 'anytime', progress: 0,
+          is_completed: false, due_date: d.due_date, sort_order: 0, created_at: new Date().toISOString(),
+          timer_started_at: null, timer_ended_at: null, timer_seconds: 0, tags: [], plan_started_at: null, plan_ended_at: null,
+          habit_category: null, show_in_recap_daily: false,
+          totalSessions: 0, totalSeconds: 0, maxProgress: 0, links: [], totalCount: 0, photos: [], steps: [],
+          targetCount: 1, dailyCounts: {}, currentStreak: 0,
+        } as DueWithStats)));
+      }
       setLoading(false);
       return;
     }

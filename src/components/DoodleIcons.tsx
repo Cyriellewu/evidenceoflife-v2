@@ -203,6 +203,16 @@ export const DoodleMoon = make(
   </>,
 );
 
+/** Three uneven pen strokes (the phone menu button). */
+export const DoodleMenu = make(
+  'menu',
+  <>
+    <path d="M4.6 7.2 C8.4 6.7 15.6 6.9 19.4 7.1" />
+    <path d="M4.4 12.1 C8.6 11.7 15.2 11.9 19.6 12.2" />
+    <path d="M4.7 17 C8.2 16.7 12.6 16.9 16.4 16.8" />
+  </>,
+);
+
 interface NavDoodleIconProps extends Omit<DoodleIconProps, 'draw'> {
   icon: DoodleIcon;
   /** Whether this icon's route is the active one. Redraws once when it turns on while mounted, never on first render. */

@@ -18,10 +18,15 @@ async function startTimerOnLastTask(page: Page) {
   await expect(page.getByTestId('focus-ring')).toBeVisible();
 }
 
+// Upcoming is no nav row: it is the entry at the top of Plan on Day. From Day the
+// entry is tapped directly; from anywhere else the drawer goes to Day first.
 async function goTo(page: Page, name: string) {
+  const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
+  if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
   await page.getByRole('button', { name: 'Open menu' }).click();
-  await page.getByRole('dialog').getByText(name, { exact: true }).first().click();
+  await page.getByRole('dialog').getByText(name === 'Upcoming' ? 'Day' : name, { exact: true }).first().click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  if (name === 'Upcoming') await entry.click();
 }
 
 async function expectInViewport(page: Page, loc: Locator, label: string) {
@@ -127,7 +132,7 @@ test.describe('overlay stays on screen (360x740)', () => {
     await openDemo(page);
     await startTimerOnLastTask(page);
     await page.mouse.click(180, 700);
-    for (const name of ['Calendar', 'Notes', 'Upcoming', 'Map']) {
+    for (const name of ['Upcoming', 'Calendar', 'Notes', 'Map']) {
       await goTo(page, name);
       await page.locator('[data-floating-timer]:visible').first().click();
       await expect(page.getByTestId('focus-ring'), name).toBeVisible();

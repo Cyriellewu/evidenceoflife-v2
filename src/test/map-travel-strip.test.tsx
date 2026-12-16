@@ -37,12 +37,12 @@ describe('Map travel stamp strip', () => {
     expect(onFocusLocation.mock.calls[0][0]).toMatchObject({ lat: expect.any(Number), lng: expect.any(Number) });
   });
 
-  it('Index opens the sheet on the Travel tab and resets to Keepsakes from the nav', () => {
+  it('Index opens the sheet on the Travel tab from the Map; the nav no longer opens Postmarks', () => {
     const index = readFileSync('src/pages/Index.tsx', 'utf8');
     expect(index).toMatch(/onOpenPostmarks=\{\(\) => openPostmarks\('travel'\)\}/);
     expect(index).toMatch(/initialTab=\{postmarksTab\}/);
     expect(index).toMatch(/key=\{postmarksTab\}/);
-    expect(index.match(/openPostmarks\('keepsakes'\)/g)?.length).toBe(2);
+    expect(index.match(/openPostmarks\('keepsakes'\)/g)).toBeNull();
     expect(index).toMatch(/onFocusLocation=\{handleFocusLocationOnMap\}/);
   });
 });

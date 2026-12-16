@@ -6,6 +6,8 @@ import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { PlanUpcomingGlance } from '@/components/views/PlanUpcomingGlance';
+import { type GlanceDue } from '@/lib/upcomingGlance';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
 import { Plus, Trash2, Timer, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, CalendarDays, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -48,6 +50,7 @@ import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay
 import { Moment } from '@/types';
 import type { MomentLinkPreview } from '@/types';
 import { DoodlePhaseIcon } from '@/components/DoodlePhaseIcon';
+import { DoodleBowl, DoodlePin } from '@/components/DoodleIcons';
 import { AnytimeIcon, MorningIcon, AfternoonIcon, EveningIcon } from './segmentIcons';
 import { useAuth } from '@/hooks/useAuth';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -1419,6 +1422,9 @@ export function PlanView({
   onTodosChanged,
   date,
   onViewDues,
+  upcoming = [],
+  upcomingNow,
+  onOpenFood,
   onViewFullTimeline,
   onOpenVoiceSheet,
   voiceSheetOpen,
@@ -1455,6 +1461,12 @@ export function PlanView({
   onTodosChanged?: () => void;
   date?: string;
   onViewDues?: () => void;
+  /** The next open deadlines, already loaded by Index's useDues (no query here). */
+  upcoming?: GlanceDue[];
+  /** The day "relative due" counts from (the demo is pinned). Defaults to now. */
+  upcomingNow?: Date;
+  /** Opens the What to eat page (no longer a nav row). */
+  onOpenFood?: () => void;
   onViewFullTimeline?: () => void;
   onOpenVoiceSheet?: (seedText?: string) => void;
   voiceSheetOpen?: boolean;
@@ -3070,6 +3082,17 @@ export function PlanView({
                 : 'pb-28',
             )}
           >
+              {/* Upcoming and What to eat are pages reached from here, not nav rows. */}
+              {(onViewDues || onOpenFood) && (
+                <PlanUpcomingGlance
+                  items={upcoming}
+                  now={upcomingNow ?? new Date()}
+                  upcomingLabel={tLang('dues.upcoming')}
+                  foodLabel={tLang('plan.whatToEat')}
+                  onViewDues={onViewDues}
+                  onOpenFood={onOpenFood}
+                />
+              )}
               {/* First-run guide replaces the empty state for new accounts, so a
                   zero-data user never sees two competing onboarding blocks. */}
               {firstRunGuide && (

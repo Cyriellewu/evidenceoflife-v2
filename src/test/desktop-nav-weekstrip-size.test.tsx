@@ -19,7 +19,7 @@ describe('expanded desktop sidebar', () => {
   it('every row is one size: 44px tall, same label size, same 22px icon, in both groups', () => {
     renderExpanded();
     const labels = screen.getAllByTestId('nav-label');
-    expect(labels.length).toBeGreaterThanOrEqual(8); // 3 tabs + 4 sheets + profile
+    expect(labels.length).toBeGreaterThanOrEqual(5); // 3 tabs + Notes + profile
     for (const l of labels) {
       expect(l.className).toContain('text-title3');
       const b = l.closest('button')!;
@@ -27,7 +27,7 @@ describe('expanded desktop sidebar', () => {
       expect(b.querySelector('svg, img')).not.toBeNull();
     }
     const icons = Array.from(document.querySelectorAll('nav [data-testid^="doodle-icon-"]'));
-    expect(icons.length).toBe(7);
+    expect(icons.length).toBe(4);
     for (const s of icons) expect(s.getAttribute('width')).toBe('22');
   });
 

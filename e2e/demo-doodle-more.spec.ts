@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { pickTodayPane, switchToRecap } from './support/phone';
+import { goViaDrawer, pickTodayPane, switchToRecap } from './support/phone';
 
 // The hand-drawn (doodle) marks on the surfaces that used to be plain CSS:
 // progress ring and bars, calendar event outlines, heatmap cells and the
@@ -11,13 +11,6 @@ async function openDemo(page: Page) {
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 
-async function goViaDrawer(page: Page, name: string) {
-  const btn = page.getByRole('button', { name: 'Open menu' });
-  await btn.focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${name}`) }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-}
 
 async function noHorizontalOverflow(page: Page) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
