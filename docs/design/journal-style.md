@@ -144,3 +144,12 @@ We borrow ideas, never text. Write our own prompts, code and copy.
 ## Reference images
 
 The repo is public. Owner-shared screenshots of other people's work (journals, prompt posts, creators' photos) are **not** committed here. We commit only our own redrawn diagrams and written descriptions. The originals stay in the owner's private storage. A working copy is kept in `docs/design/references-local/`, which is git-excluded through `.git/info/exclude` and must never be pushed. It exists only on the machine that has it.
+
+## Calendar month: deadline flags
+
+The month wall flags days with an open deadline with the same hand-drawn pennant as Plan's week strip (`DoodleFlag`), fed by the dues Index already loads (`dueTitlesByDay`), no extra query.
+
+- **Placement, chosen (A):** a tiny flag in the cell's top-right corner. It never touches the date numeral, the selected circle or the photo thumbnail, so the one-mark-per-day look stays intact.
+- **Rejected (B):** flag right after the date number. On two-digit dates it crowds the numeral and collides with the selected circle.
+- **Overdue:** skipped. Only deadlines from today on are flagged. The month wall mostly looks back at memories, and an old flag on a past day reads as clutter; overdue items are already surfaced by Plan and the due notifications. Moving them onto today would put a flag on a day that never had that deadline.
+- **Day page:** the picked day lists its deadlines as handwritten "Due: ..." lines with a small flag, no boxes or pills.

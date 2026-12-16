@@ -74,6 +74,8 @@ interface CalendarViewProps {
   onDeleteTodo?: (id: string) => void;
   todos?: Todo[];
   onViewDues?: () => void;
+  /** Open deadlines from today on, by yyyy-MM-dd (already loaded by the shell; no query here). */
+  dueTitlesByDay?: Map<string, string[]>;
   initialDate?: Date;
   forcedViewMode?: ViewMode;
   onSelectDate?: (date: Date) => void;
@@ -105,7 +107,7 @@ const MONTH_NAMES_CN = ['一月', '二月', '三月', '四月', '五月', '六�
 
 type ViewMode = CalendarViewMode;
 
-export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onUpdateTodo, onDeleteTodo, todos = [], onViewDues, initialDate, forcedViewMode, onSelectDate }: CalendarViewProps) {
+export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onUpdateTodo, onDeleteTodo, todos = [], onViewDues, dueTitlesByDay, initialDate, forcedViewMode, onSelectDate }: CalendarViewProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
@@ -875,6 +877,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                     photo={coverPhotos.get(dateStr) ?? null}
                     morePhotos={inMonth ? morePhotos : 0}
                     count={events.length}
+                    hasDue={inMonth && !!dueTitlesByDay?.has(dateStr)}
                     categories={dayCategories(events)}
                     onSelect={() => {
                       if (!inMonth) return;
@@ -901,6 +904,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               date={monthFocusDate}
               lang={lang}
               items={monthFocusEvents}
+              dues={dueTitlesByDay?.get(format(monthFocusDate, 'yyyy-MM-dd'))}
               slide={daySlide}
               onPrev={() => stepDay(-1)}
               onNext={() => stepDay(1)}

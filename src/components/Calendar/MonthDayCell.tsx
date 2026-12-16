@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import { DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
 import { CategoryDoodle } from '@/components/doodles/CategoryDoodle';
 import { StorageImage } from '@/components/StorageImage';
+import { DoodleFlag } from '@/components/doodles/DoodleFlag';
 import { cn } from '@/lib/utils';
 import { TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { isDoodleCategory } from '@/components/doodles/CategoryDoodle';
@@ -19,6 +20,8 @@ interface MonthDayCellProps {
   morePhotos?: number;
   /** How many things the day holds. */
   count: number;
+  /** An open deadline falls on this (today or later) day. */
+  hasDue?: boolean;
   /** The day's top category words, most frequent first; only the first is drawn, as one mark, when there is no photo. */
   categories?: string[];
   onSelect: () => void;
@@ -32,9 +35,10 @@ interface MonthDayCellProps {
  * shows its dominant activity as one hand-drawn doodle (a plain dot for an
  * unknown activity) in that activity's colour; an empty day is just its number.
  * The picked day is circled in the accent like a date marked with a pen; today,
- * when not picked, gets a short accent underline.
+ * when not picked, gets a short accent underline. A day with an open deadline (today or
+ * later) carries a tiny hand-drawn flag in its top-right corner, clear of the date, the photo and the circle.
  */
-export function MonthDayCell({ day, inMonth, isToday, isSelected, photo, morePhotos = 0, count, categories = [], onSelect, onOpenDay }: MonthDayCellProps) {
+export function MonthDayCell({ day, inMonth, isToday, isSelected, photo, morePhotos = 0, count, hasDue = false, categories = [], onSelect, onOpenDay }: MonthDayCellProps) {
   const dateNum = day.getDate();
   const kind = photo ? 'photo' : count > 0 ? 'marks' : 'empty';
   const top = (categories[0] ?? '').trim().toLowerCase();
@@ -52,6 +56,7 @@ export function MonthDayCell({ day, inMonth, isToday, isSelected, photo, morePho
       data-date={format(day, 'yyyy-MM-dd')}
       data-kind={inMonth ? kind : 'blank'}
       data-selected={isSelected ? 'true' : undefined}
+      data-due={inMonth && hasDue ? 'true' : undefined}
       className={cn(
         'group relative flex min-h-[3.75rem] w-full flex-col items-center justify-start rounded-lg p-1 text-center transition-colors active:scale-[0.97] motion-reduce:transition-none lg:min-h-0 lg:p-1.5',
         !inMonth && 'pointer-events-none opacity-0',
@@ -67,6 +72,9 @@ export function MonthDayCell({ day, inMonth, isToday, isSelected, photo, morePho
         {inMonth && isSelected && <DoodleCircle variant={dateNum} animate={false} strokeWidth={1.6} />}
         {inMonth && isToday && !isSelected && <DoodleUnderline variant={dateNum} animate={false} strokeWidth={1.6} />}
       </span>
+      {inMonth && hasDue && (
+        <DoodleFlag className="absolute right-0.5 top-0.5 h-2.5 w-2.5 text-foreground/70 lg:right-1.5 lg:top-1.5" />
+      )}
       {inMonth && kind === 'photo' && photo && (
         <span className="relative mt-1 block h-[1.9rem] w-[1.9rem] lg:mt-1.5 lg:h-10 lg:w-10">
           <span
