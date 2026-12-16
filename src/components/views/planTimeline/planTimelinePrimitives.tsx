@@ -233,6 +233,9 @@ export function TimelineTodayRemainingPill({
 }
 
 
+/** Grid lines are pencilled from the margin and fade out before the right edge, so they never box the page in. */
+const LINE_FADE_MASK = 'linear-gradient(to right, #000 0, #000 18%, transparent 78%)';
+
 // Hand-drawn horizontal strokes. A few slightly different wobbles so neighbouring
 // hours never look stamped. viewBox is 100x6 and stretched to the row width.
 const WOBBLE_LINES = [
@@ -246,7 +249,8 @@ const WOBBLE_LINES = [
  * positioned across its box: it sits centred on the box's top edge (the slot's
  * top), so it replaces a 1px border-top without shifting anything.
  */
-export function TimelineHourLine({ variant = 0, color, strokeWidth = 1.1 }: { variant?: number; color: string; strokeWidth?: number }) {
+export function TimelineHourLine({ variant = 0, color, strokeWidth = 1.1, fade = false }: { variant?: number; color: string; strokeWidth?: number; fade?: boolean }) {
+  const fadeMask = fade ? LINE_FADE_MASK : undefined;
   return (
     <svg
       aria-hidden
@@ -255,8 +259,15 @@ export function TimelineHourLine({ variant = 0, color, strokeWidth = 1.1 }: { va
       preserveAspectRatio="none"
       fill="none"
       className="pointer-events-none absolute inset-x-0 -top-[3px] h-1.5 w-full overflow-visible"
+      style={fadeMask ? { WebkitMaskImage: fadeMask, maskImage: fadeMask } : undefined}
     >
-      <path d={WOBBLE_LINES[((variant % 3) + 3) % 3]} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path
+        d={WOBBLE_LINES[((variant % 3) + 3) % 3]}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
     </svg>
   );
 }
@@ -267,6 +278,7 @@ export function TimelineHourLine({ variant = 0, color, strokeWidth = 1.1 }: { va
  * ruler-straight CSS dashed border.
  */
 export function TimelineHalfHourLine({ variant = 0, color }: { variant?: number; color: string }) {
+  const fadeMask = LINE_FADE_MASK;
   return (
     <svg
       aria-hidden
@@ -275,6 +287,7 @@ export function TimelineHalfHourLine({ variant = 0, color }: { variant?: number;
       preserveAspectRatio="none"
       fill="none"
       className="pointer-events-none absolute inset-x-0 -top-[3px] h-1.5 w-full overflow-visible"
+      style={{ WebkitMaskImage: fadeMask, maskImage: fadeMask }}
     >
       <path
         d={WOBBLE_LINES[((variant + 1) % 3 + 3) % 3]}
@@ -333,34 +346,6 @@ export function TimelineNowLine({ color, top }: { color: string; top: number }) 
     >
       <path d={WOBBLE_LINES[1]} stroke={color} strokeWidth={1.8} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
-  );
-}
-
-/**
- * Quiet vertical "spine" running the full height of the timeline canvas.
- * Acts as a visual thread the eye follows through the day. Soft-faded at
- * top and bottom so it doesn't terminate harshly.
- */
-export function TimelineSpine({
-  isDarkMode,
-  totalHeight,
-}: {
-  isDarkMode: boolean;
-  totalHeight: number;
-}) {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute top-0 z-0"
-      style={{
-        left: SPINE_X_PX,
-        width: 1,
-        height: totalHeight,
-        background: isDarkMode ? 'hsl(0 0% 100% / 0.10)' : 'hsl(220 10% 70% / 0.42)',
-        WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%)',
-        maskImage: 'linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%)',
-      }}
-    />
   );
 }
 
@@ -866,4 +851,40 @@ export function slotKey(h: number, half: 0 | 30): SlotKey { return `${h}:${half}
 export function slotToMin(key: SlotKey): { start: number; end: number } {
   const [h, m] = key.split(':').map(Number);
   return { start: h * 60 + m, end: h * 60 + m + 30 };
+}
+
+
+/**
+ * A single hand-drawn vertical rule, like the margin line of a notebook, with a
+ * short pencilled tick at every hour. It replaces the straight 1px spine and the
+ * full-width hour grid: the timeline is written on the page, not boxed on it.
+ */
+export function TimelineMarginRule({ color, totalHeight, tickYs }: { color: string; totalHeight: number; tickYs: number[] }) {
+  const W = 12;
+  // Deterministic jitter so the line wobbles the same way on every render.
+  const jx = (i: number) => 3 + Math.sin(i * 2.1) * 0.7 + Math.cos(i * 0.9) * 0.4;
+  const steps = Math.max(2, Math.round(totalHeight / 64));
+  let d = `M${jx(0).toFixed(2)} 0`;
+  for (let i = 1; i <= steps; i += 1) {
+    const y = (totalHeight / steps) * i;
+    const yPrev = (totalHeight / steps) * (i - 0.5);
+    d += ` Q${(jx(i) + 0.9).toFixed(2)} ${yPrev.toFixed(1)} ${jx(i).toFixed(2)} ${y.toFixed(1)}`;
+  }
+  const ticks = tickYs.map((y, i) => `M${jx(i) - 3.5} ${y.toFixed(1)} q3.4 ${i % 2 ? 0.7 : -0.7} 7.6 0`).join(' ');
+  const fadeMask = 'linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%)';
+  return (
+    <svg
+      aria-hidden
+      data-testid="timeline-margin-rule"
+      width={W}
+      height={totalHeight}
+      viewBox={`0 0 ${W} ${totalHeight}`}
+      fill="none"
+      className="pointer-events-none absolute top-0 z-0 overflow-visible"
+      style={{ left: SPINE_X_PX - 3, WebkitMaskImage: fadeMask, maskImage: fadeMask }}
+    >
+      <path d={d} stroke={color} strokeWidth={1.3} strokeLinecap="round" />
+      <path d={ticks} stroke={color} strokeWidth={1.2} strokeLinecap="round" />
+    </svg>
+  );
 }
