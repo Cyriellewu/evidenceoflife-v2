@@ -12,7 +12,8 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { isKeepsakeMoment } from '@/lib/momentTags';
 import type { Moment } from '@/types';
 
-type Entry = { id: string; day: string; mark: KeepsakePostmarkInfo };
+export type KeepsakeEntry = { id: string; day: string; mark: KeepsakePostmarkInfo };
+type Entry = KeepsakeEntry;
 type Month = { key: string; entries: Entry[] };
 
 /** A stamp sits a little crooked, the same way each time: -8 .. 8 degrees, never flat. */
@@ -23,6 +24,21 @@ export function postmarkTiltFor(id: string): number {
   return (steps === 0 ? 2 : steps) * 2.5;
 }
 
+/** Every keepsake moment as a postmark entry, newest first. Shared by the album and Profile's Collection row. */
+export function buildKeepsakeEntries(
+  moments: Moment[],
+  lang: string,
+  formatDate: (date: Date, formatStr: string) => string,
+): KeepsakeEntry[] {
+  return moments
+    .filter((m) => isKeepsakeMoment(m.tags))
+    .sort((a, b) => (a.date === b.date ? (b.createdAt ?? '').localeCompare(a.createdAt ?? '') : b.date.localeCompare(a.date)))
+    .flatMap((m) => {
+      const mark = keepsakePostmarkFor(m, lang, formatDate);
+      return mark ? [{ id: m.id, day: m.date.slice(0, 10), mark }] : [];
+    });
+}
+
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 /**
@@ -30,7 +46,7 @@ const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1
  * the middle. Drawn in the app's accent ink, slightly rotated. Decorative: the
  * button around it carries the words.
  */
-function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: number }) {
+export function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: number }) {
   const arc = useId();
   return (
     <svg
@@ -80,15 +96,8 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
   const [tab, setTab] = useState<'keepsakes' | 'travel'>(initialTab);
   const stamps = useTravelStamps(cities, moments, momentFallback);
   const { formatDate } = useDateLocale();
-  const entries = useMemo<Entry[]>(
-    () =>
-      moments
-        .filter((m) => isKeepsakeMoment(m.tags))
-        .sort((a, b) => (a.date === b.date ? (b.createdAt ?? '').localeCompare(a.createdAt ?? '') : b.date.localeCompare(a.date)))
-        .flatMap((m) => {
-          const mark = keepsakePostmarkFor(m, lang, formatDate);
-          return mark ? [{ id: m.id, day: m.date.slice(0, 10), mark }] : [];
-        }),
+  const entries = useMemo(
+    () => buildKeepsakeEntries(moments, lang, formatDate),
     [moments, lang, formatDate],
   );
   const months = useMemo<Month[]>(() => {

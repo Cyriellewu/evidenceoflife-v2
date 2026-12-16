@@ -165,3 +165,7 @@ IA rule: each item has one home, decided by time. Day = today, Calendar = by dat
 ## Globe pins are gold, never the accent
 
 Owner rule (restored after #319 swapped them to the accent): pins and stamps on the globe are **gold** (`--globe-pin`), never the account accent colour. That covers the LifeGlobe pins, boundary wash and journey arc, the Leaflet Map and Day route pins/dots, the visited-area wash and the route ramp. Do not re-point `--globe-pin` at `--primary` on any container. The accent still colours chrome (buttons, links, list nodes). The Postmarks travel stamps were new in #319 (never gold) and keep their own deterministic ink.
+
+## Profile Collection row (keepsake postmarks)
+
+Profile's Collection section shows up to 5 of the user's real keepsake postmarks (the same round stamps as the Collection page), newest first, as a horizontally scrolling row at the Photos thumbnail size (96px). No boxes or cards. The hint line is only the empty state. It reads the `moments` Profile already has, so it adds no query. Two variants were screenshotted on /demo-app at 390x844: A, a straight row of 96px stamps (kept), and B, 64px stamps overlapping and staggered. B was rejected: at 64px the curved place names and dates become unreadable and the overlap looked messy next to the tidy Photos row.
