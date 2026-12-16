@@ -7,7 +7,7 @@
  * the visit lands on the same pin. Otherwise fall back to the reverse result.
  */
 import { isPlaceholderPlaceName } from '@/lib/geoPlaceName';
-import { formatCoordinates } from '@/lib/placeGeo';
+import { placeNameFromCoords } from '@/lib/placeGeo';
 
 export type CapturePlaceCategory = 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
 export interface CapturePlace { name: string; lat: number; lng: number; category: CapturePlaceCategory }
@@ -73,14 +73,16 @@ export function capturePlaceOptions(
 
 /**
  * Name for a detected position: the reverse result's real name, else its city,
- * else formatted coordinates. Never a placeholder, never empty.
+ * else the gazetteer fallback ("Near Svolvær") when `loadGazetteer()` has
+ * resolved, else formatted coordinates. Never a placeholder, never empty.
  */
 export function detectedPlaceName(
   here: { lat: number; lng: number },
   reverse?: { name?: string | null; city?: string | null } | null,
+  lang = 'en',
 ): string {
   const real = (v?: string | null) => (v && !isPlaceholderPlaceName(v) ? v.trim() : '');
-  return real(reverse?.name) || real(reverse?.city) || formatCoordinates(here.lat, here.lng);
+  return real(reverse?.name) || real(reverse?.city) || placeNameFromCoords(here.lat, here.lng, lang);
 }
 
 /**
@@ -94,10 +96,11 @@ export function autoFillCapturePlace(
   here: { lat: number; lng: number },
   known: KnownPlace[],
   reverse: { name?: string | null; city?: string | null; lat: number; lng: number; category?: string } | null,
+  lang = 'en',
 ): CapturePlace | null {
   if (!Number.isFinite(here.lat) || !Number.isFinite(here.lng)) return null;
   const rev: CapturePlace = {
-    name: detectedPlaceName(here, reverse),
+    name: detectedPlaceName(here, reverse, lang),
     lat: reverse && Number.isFinite(reverse.lat) ? reverse.lat : here.lat,
     lng: reverse && Number.isFinite(reverse.lng) ? reverse.lng : here.lng,
     category: asCategory(reverse?.category),

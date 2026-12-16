@@ -1,4 +1,5 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
+import { useGazetteerReady } from '@/hooks/useGazetteerReady';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DayRouteCard } from '@/components/views/DayRouteSheet';
 import { useAuth } from '@/hooks/useAuth';
@@ -177,6 +178,7 @@ const DEFAULT_WAKE_MINUTE = 0;
 export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen }: TodayViewProps) {
   const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
+  useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const isMobile = useIsMobile();
   const isDarkMode = useIsDarkMode();
   const { getWorkType } = useWorkTypes();
@@ -488,8 +490,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     let cancelled = false;
     void (async () => {
       try {
-        const [{ getGeoPosition, classifyGeoError }, { reversePlace }, { autoFillCapturePlace }] = await Promise.all([
-          import('@/lib/geolocation'), import('@/lib/geoClient'), import('@/lib/capturePlace'),
+        const [{ getGeoPosition, classifyGeoError }, { reversePlace }, { autoFillCapturePlace }, { loadGazetteer }] = await Promise.all([
+          import('@/lib/geolocation'), import('@/lib/geoClient'), import('@/lib/capturePlace'), import('@/lib/placeGeo'),
         ]);
         let here: { lat: number; lng: number };
         try {
@@ -510,7 +512,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           .filter(m => m.location && Number.isFinite(m.location.lat) && Number.isFinite(m.location.lng))
           .map(m => ({ name: m.location!.name, lat: m.location!.lat, lng: m.location!.lng, category: m.location!.category }));
         // No real name from reverse geocoding: leave the place empty (a known place in range may still match).
-        const chosen = autoFillCapturePlace(here, known, place);
+        await loadGazetteer(); // local chunk: lets a remote spot be named "Near X" instead of coordinates
+        const chosen = autoFillCapturePlace(here, known, place, lang);
         if (cancelled || !chosen || autoLocDismissedRef.current) return;
         setSelectedLocation(prev => prev ?? chosen);
         setLocationAutoFilled(true);

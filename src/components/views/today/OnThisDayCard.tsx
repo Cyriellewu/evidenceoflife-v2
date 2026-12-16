@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useGazetteerReady } from '@/hooks/useGazetteerReady';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { Clock3, MapPin, ArrowRight } from 'lucide-react';
 import type { Moment } from '@/types';
@@ -110,6 +111,7 @@ export function pickOnThisDayMemory(moments: Moment[], selectedDate: Date): Memo
 // the act of planning today is grounded in evidence of who you've already been.
 export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCardProps) {
   const { t, lang } = useLanguage();
+  useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
 
   const memory = useMemo<Memory | null>(
     () => pickOnThisDayMemory(moments, selectedDate),
