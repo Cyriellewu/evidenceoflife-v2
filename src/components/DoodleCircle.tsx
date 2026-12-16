@@ -315,6 +315,8 @@ interface DoodleCheckboxProps {
   size?: number;
   variant?: number;
   className?: string;
+  /** A hand-inked ring (the DoodleCircle stroke) instead of the rounded square. */
+  round?: boolean;
 }
 
 /**
@@ -323,21 +325,32 @@ interface DoodleCheckboxProps {
  * when `checked` flips on while mounted, never for rows that load already done.
  * Decorative: the surrounding button carries the label and state.
  */
-export function DoodleCheckbox({ checked, size = 18, variant = 0, className }: DoodleCheckboxProps) {
+export function DoodleCheckbox({ checked, size = 18, variant = 0, className, round }: DoodleCheckboxProps) {
   const justChecked = useJustTurnedOn(checked);
   return (
     <span
       aria-hidden
       data-testid="doodle-checkbox"
       data-checked={checked ? 'true' : 'false'}
+      data-round={round ? 'true' : undefined}
       className={cn(
-        'relative inline-flex shrink-0 rounded-[28%] border-[1.5px] transition-colors',
+        'relative inline-flex shrink-0 transition-colors',
+        !round && 'rounded-[28%] border-[1.5px]',
+        !round && (checked ? 'border-muted-foreground/30' : 'border-muted-foreground/45'),
         checked && justChecked && 'doodle-pop',
-        checked ? 'border-muted-foreground/30' : 'border-muted-foreground/45',
         className,
       )}
       style={{ width: size, height: size }}
     >
+      {round && (
+        <DoodleCircle
+          variant={variant}
+          animate={false}
+          strokeWidth={1.6}
+          color={checked ? 'hsl(var(--muted-foreground) / 0.35)' : 'hsl(var(--muted-foreground) / 0.6)'}
+          className="-inset-[1px] h-[calc(100%+2px)] w-[calc(100%+2px)]"
+        />
+      )}
       {checked && (
         <DoodleCheck
           variant={variant}

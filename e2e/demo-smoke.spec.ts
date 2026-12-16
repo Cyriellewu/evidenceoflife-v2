@@ -58,13 +58,14 @@ test.describe('synthetic demo', () => {
     await expect(preview).toBeVisible();
     await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     await preview.locator('..').getByRole('button').click();
-    expect(await page.getByTestId('recap-notes-toggle').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('14px');
+    await expect(page.getByTestId('recap-notes-toggle')).toHaveCount(0);
     await expect(page.getByText('07:48 → 08:18', { exact: true })).toHaveCount(0);
     await page.getByText('Draft project notes', { exact: true }).last().click();
     await expect(page.getByText('07:48 → 08:18', { exact: true })).toBeVisible();
 
     const title = 'Check for career fair and cancel handshake registration before the deadline';
-    const titleInput = page.getByRole('textbox').last();
+    // The task editor is one box: the title input, then the note line under it.
+    const titleInput = page.getByTestId('recap-todo-note-input').locator('xpath=preceding-sibling::input');
     await titleInput.fill(title);
     await titleInput.press('Enter');
 

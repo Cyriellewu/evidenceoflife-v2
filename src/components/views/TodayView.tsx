@@ -112,12 +112,10 @@ import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planRecapBlocks, plan
 const STREAM_TIME_RAIL = 'w-[34px] flex-shrink-0 sm:w-14';
 const STREAM_TIME_RAIL_PAD = 'pt-1 text-right pr-0.5 sm:pt-[3px] sm:pr-3';
 /** Interactive Recap copy never drops below the 12px mobile readability floor. */
-// One way to reach notes on every item: an existing note is always shown
-// under it (tap to edit); an item without one gets this quiet "Add note",
-// shown on hover with a mouse and always on touch screens.
+// Notes are written in one place: an existing note shows under its item (tap to edit); a task
+// without one gets a note line inside its editor (tap the title). No per-card "Add note" link.
 const PostcardSheet = lazy(() => import('@/components/PostcardSheet'));
 
-const RECAP_ADD_NOTE_CLASS = 'ml-auto flex items-center gap-1 text-footnote font-normal leading-5 text-muted-foreground/60 transition-[color,opacity] hover:text-foreground opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 
 type MomentEditUpdates = Partial<Omit<Moment, 'location'>> & {
   location?: Moment['location'] | null;
@@ -353,6 +351,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const [editingMoment, setEditingMoment] = useState<string | null>(null);
   const [editingTodoId, setEditingTodoId] = useState<string | null>(null);
   const [editingTodoTitle, setEditingTodoTitle] = useState('');
+  const [editingTodoNote, setEditingTodoNote] = useState('');
   const [editingImportedEventId, setEditingImportedEventId] = useState<string | null>(null);
   const [editingImportedEventTitle, setEditingImportedEventTitle] = useState('');
   const [expandedStreamIds, setExpandedStreamIds] = useState<Set<string>>(new Set());
@@ -2109,26 +2108,46 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                 <div className="group/card relative">
                                   <div className={cn("flex min-w-0 items-start gap-2", isPlanOutline && "opacity-50")}>
                                     {editingTodoId === todo.id && !isPlanOutline ? (
-                                      <input
-                                        autoFocus
-                                        value={editingTodoTitle}
-                                        onChange={e => setEditingTodoTitle(e.target.value)}
-                                        onKeyDown={e => {
-                                          if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && editingTodoTitle.trim()) {
-                                            onUpdateTodo?.(todo.id, { title: editingTodoTitle.trim() });
-                                            setEditingTodoId(null);
-                                          }
-                                          if (e.key === 'Escape') setEditingTodoId(null);
-                                        }}
-                                        onBlur={() => {
-                                          if (editingTodoTitle.trim() && editingTodoTitle.trim() !== todo.title) {
-                                            onUpdateTodo?.(todo.id, { title: editingTodoTitle.trim() });
-                                          }
+                                      // The one task editor: title and (when there is none yet) the note,
+                                      // saved together when focus leaves both.
+                                      <div
+                                        className="min-w-0 flex-1"
+                                        onBlur={(e) => {
+                                          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                                          const nextTitle = editingTodoTitle.trim();
+                                          const patch: { title?: string; note?: string } = {};
+                                          if (nextTitle && nextTitle !== todo.title) patch.title = nextTitle;
+                                          if (!todo.note && editingTodoNote.trim()) patch.note = editingTodoNote.trim();
+                                          if (patch.title || patch.note) onUpdateTodo?.(todo.id, patch);
                                           setEditingTodoId(null);
                                         }}
-                                        className="flex-1 min-w-0 bg-transparent font-serif font-medium focus:outline-none border-b border-primary/30"
-                                        style={{ fontSize: '16px' }}
-                                      />
+                                      >
+                                        <input
+                                          autoFocus
+                                          value={editingTodoTitle}
+                                          onChange={e => setEditingTodoTitle(e.target.value)}
+                                          onKeyDown={e => {
+                                            if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && editingTodoTitle.trim()) {
+                                              (e.currentTarget as HTMLInputElement).blur();
+                                            }
+                                            if (e.key === 'Escape') { setEditingTodoNote(''); setEditingTodoId(null); }
+                                          }}
+                                          className="w-full min-w-0 bg-transparent font-serif font-medium focus:outline-none border-b border-primary/30"
+                                          style={{ fontSize: '16px' }}
+                                        />
+                                        {!todo.note && (
+                                          <textarea
+                                            data-testid="recap-todo-note-input"
+                                            value={editingTodoNote}
+                                            onChange={e => setEditingTodoNote(e.target.value)}
+                                            onKeyDown={e => { if (e.key === 'Escape') { setEditingTodoNote(''); setEditingTodoId(null); } }}
+                                            rows={2}
+                                            placeholder={lang === 'zh' ? '写点什么…' : 'Write a note…'}
+                                            className="mt-1.5 block w-full resize-none border-0 bg-transparent p-0 font-handwriting leading-relaxed text-foreground/85 placeholder:text-muted-foreground/55 focus:outline-none"
+                                            style={{ fontSize: '16px' }}
+                                          />
+                                        )}
+                                      </div>
                                     ) : (
                                       <span
                                         className={cn(
@@ -2136,7 +2155,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                           isPlanOutline ? "text-muted-foreground" : "text-foreground hover:text-primary/80",
                                           !isPlanOutline && todo.is_completed && "text-foreground/80"
                                         )}
-                                        onClick={() => { if (!isPlanOutline) { setEditingTodoId(todo.id); setEditingTodoTitle(todo.title); } }}
+                                        onClick={() => { if (!isPlanOutline) { setEditingTodoId(todo.id); setEditingTodoTitle(todo.title); setEditingTodoNote(''); } }}
                                       >{todo.title}</span>
                                     )}
                                   </div>
@@ -2148,7 +2167,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                       <span className="text-caption text-muted-foreground/60">{todo.progress}%</span>
                                     </div>
                                   )}
-                                  {/* Meta row: duration and "Add note" share one line. */}
+                                  {/* Meta row: duration. Notes are added in the task's one editor (tap the title). */}
                                   <div data-testid="recap-meta-row" className="flex items-center gap-x-2 gap-y-1 mt-1 flex-wrap">
                                     {!isPlanOutline && hasTime && durationMin > 0 && (
                                       <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
@@ -2159,16 +2178,6 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                       <span className="tabular-nums text-footnote text-muted-foreground/45 sm:text-footnote">
                                         {format(parseISO(todo.timer_started_at!), 'HH:mm')} → {format(parseISO(todo.timer_ended_at!), 'HH:mm')}
                                       </span>
-                                    )}
-                                    {!isPlanOutline && !todo.note && !expandedStreamIds.has(todo.id) && (
-                                      <button
-                                        data-testid="recap-notes-toggle"
-                                        className={RECAP_ADD_NOTE_CLASS}
-                                        onClick={() => toggleStreamExpand(todo.id)}
-                                      >
-                                        <Plus size={13} />
-                                                                                <span>{t('recap.addNote')}</span>
-                                      </button>
                                     )}
                                   </div>
                                   {/* Expanded note panel */}

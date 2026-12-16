@@ -166,6 +166,24 @@ export const DoodleClock = make(
   </>,
 );
 
+/** Stopwatch: an uneven face, a crown on top and one hand (task timer). */
+export const DoodleTimer = make(
+  'timer',
+  <>
+    <path d="M12.1 7.4 C16 7.2 19.3 10.2 19.2 14.1 C19.1 17.8 16 20.7 12.2 20.5 C8.3 20.4 5.2 17.4 5.4 13.7 C5.6 10.1 8.5 7.6 12.1 7.4" />
+    <path d="M10.2 3.6 C11.3 3.4 12.8 3.5 13.9 3.6 M12 3.7 C12.1 4.8 11.9 6 12 7.2" />
+    <path d="M12 10.6 C11.9 11.7 12.1 12.6 12 14 C12.7 14.4 13.4 14.9 14.1 15.6" />
+  </>,
+);
+
+/** A small hand-drawn "more" arrow pointing right (expand steps). */
+export const DoodleChevron = make(
+  'chevron',
+  <>
+    <path d="M9.2 5.6 C10.8 7.4 13.2 9.9 14.9 11.8 C13.4 13.9 11 16.4 9.1 18.5" />
+  </>,
+);
+
 /** Looping arrows (Habits). */
 export const DoodleHabit = make(
   'habit',

@@ -170,6 +170,17 @@ Owner rule (restored after #319 swapped them to the accent): pins and stamps on 
 
 Profile's Collection section shows up to 5 of the user's real keepsake postmarks (the same round stamps as the Collection page), newest first, as a horizontally scrolling row at the Photos thumbnail size (96px). No boxes or cards. The hint line is only the empty state. It reads the `moments` Profile already has, so it adds no query. Two variants were screenshotted on /demo-app at 390x844: A, a straight row of 96px stamps (kept), and B, 64px stamps overlapping and staggered. B was rejected: at 64px the curved place names and dates become unreadable and the overlap looked messy next to the tidy Photos row.
 
+## Plan › Tasks pane is dot-grid paper (rows written on the page)
+
+Owner complaints: each task was a boxed card around a few words, meta were pills, a big black void sat under the list, and "+ Add note" repeated on every card.
+
+- **Void, root cause:** the task pane reserves `min-height: calc(100dvh - 220px)` plus `pb-40` for the docked composer, but the pane itself drew nothing, so the unused reserve read as an empty black area. Fix: the scroll pane is `.recap-paper` (the same faint dot grid), so empty space is page, and the list ends with one handwritten line and a hand-drawn arrow toward the composer ("next thing, write it below").
+- **Rows:** no border, fill or radius. Hand-inked ring checkbox (`DoodleCheckbox round`), serif title, meta as handwriting-face text, hand-drawn timer and expand marks (`DoodleTimer`, `DoodleChevron`). Ongoing = a live-colour marker line under the title (no tinted box, no spine). Daily repeat = primary-coloured title + `DoodleHabit` loop (no wash).
+- **"+ Add note":** it lived on Recap task cards, not in the Tasks pane. Removed. Tapping a task's title in Recap now opens one editor: the title plus (when it has no note) a borderless note line, saved together when focus leaves both. An existing note still shows under the task and is tapped to edit.
+- **Chosen, C:** words-only meta, no dividers, generous rhythm, handwritten closing line.
+- **Rejected, A (hand-drawn dividers between rows):** reads as a ruled table, adds structure the page does not need, and a lone row got a stray rule under it.
+- **Rejected, B (doodle calendar/clock marks in meta, no dividers):** the extra marks widened the meta line so one word wrapped alone onto a second line on 390px; a mark per fact was noisier than the words.
+
 ## Day > Plan > Timeline: written on the page, not boxed
 
 Owner: the Timeline pane still read as a hard rectangle sitting on the page; it should feel like a journal, written on the dot-grid paper.
