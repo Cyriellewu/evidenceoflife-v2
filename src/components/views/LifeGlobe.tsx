@@ -63,8 +63,8 @@ const PLANE_SOURCE = 'life-journey-plane';
 const PLANE_LAYER = 'life-journey-plane-icon';
 const PLANE_IMAGE = 'life-journey-plane';
 
-/** The visited-city pin follows the chosen accent (no orange of its own). */
-const GLOBE_PIN_TOKEN = '--primary';
+/** Globe pins, boundary wash and journey arc are always gold (--globe-pin), never the accent. */
+const GLOBE_PIN_TOKEN = '--globe-pin';
 
 /** `--token` ("18 45% 55%") as a comma-separated hsl() colour MapLibre can parse. */
 function token(name: string, fallback: string): string {
@@ -76,7 +76,7 @@ function token(name: string, fallback: string): string {
   return fallback;
 }
 
-/** Pin fill / outline come from the accent (--primary) and --background tokens. */
+/** Pin fill / outline come from the gold --globe-pin and --background tokens. */
 export function globePinColors(): { fill: string; outline: string } {
   return { fill: token(GLOBE_PIN_TOKEN, 'hsl(40, 90%, 58%)'), outline: token('--background', 'hsl(0, 0%, 0%)') };
 }
@@ -238,7 +238,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         void addPins();
       };
 
-      // Marks are hand-drawn doodle pins (symbol layer) in the accent.
+      // Marks are hand-drawn doodle pins (symbol layer) in the --globe-pin gold.
       const addPins = async () => {
         let img: HTMLImageElement;
         try { const c = globePinColors(); img = await doodlePinImage({ color: c.fill, outline: c.outline, width: 32 }); } catch { return; }

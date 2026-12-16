@@ -362,8 +362,6 @@ function RouteMiniMap({ path, stops }: { path: { lat: number; lng: number }[]; s
   );
 }
 
-/** Route pins, line and ramp follow the account accent instead of the globe amber. */
-const ACCENT_PINS = { '--globe-pin': 'var(--primary)' } as React.CSSProperties;
 
 const EMPTY_PATH: { lat: number; lng: number }[] = [];
 const EMPTY_STOPS: Stop[] = [];
@@ -434,7 +432,7 @@ function RangeSummaryCard({ summary, zh }: { summary: RangeSummary; zh: boolean 
         <span>{zh ? '较早' : 'Earlier'}</span>
         <svg viewBox="0 0 60 6" className="h-1.5 w-16 overflow-visible" fill="none">
           {[0.3, 0.45, 0.6, 0.75, 0.9].map((o, i) => (
-            <path key={o} d={`M${i * 12 + 1} ${i % 2 ? 4 : 2.5} C${i * 12 + 4} ${i % 2 ? 1.5 : 4.5} ${i * 12 + 8} ${i % 2 ? 4.5 : 1.5} ${i * 12 + 11} ${i % 2 ? 2.5 : 4}`} stroke="hsl(var(--primary))" strokeOpacity={o} strokeWidth={2.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path key={o} d={`M${i * 12 + 1} ${i % 2 ? 4 : 2.5} C${i * 12 + 4} ${i % 2 ? 1.5 : 4.5} ${i * 12 + 8} ${i % 2 ? 4.5 : 1.5} ${i * 12 + 11} ${i % 2 ? 2.5 : 4}`} stroke="hsl(var(--globe-pin))" strokeOpacity={o} strokeWidth={2.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
         <span>{zh ? '较近' : 'Later'}</span>
@@ -650,7 +648,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
       )}
 
       <div className={cn('relative shrink-0', range ? 'h-[44vh] lg:h-[54vh]' : 'h-[52vh] lg:h-[60vh]')}>
-        <div ref={mapEl} className="absolute inset-0" style={ACCENT_PINS} />
+        <div ref={mapEl} className="absolute inset-0" />
         {!range && signboardPlaces.length > 0 && (
           <div
             data-testid="day-route-signboard"

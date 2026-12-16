@@ -98,11 +98,11 @@ describe('Day route in the hand-journal style', () => {
     expect(screen.getByTestId('day-route-signboard')).toHaveTextContent('Dine · Park · +1');
   });
 
-  it('keeps the route chrome on the accent: map pins and line follow --primary, header is the shared sheet header', async () => {
+  it('keeps map pins gold (no --globe-pin accent override); header is the shared sheet header', async () => {
     const { container } = render(<DayRouteSheet moments={moments} onClose={() => {}} />);
     await act(async () => { await Promise.resolve(); });
     const mapEl = container.ownerDocument.querySelector('[role="dialog"] .absolute.inset-0') as HTMLElement;
-    expect(mapEl.style.getPropertyValue('--globe-pin')).toBe('var(--primary)');
+    expect(mapEl.style.getPropertyValue('--globe-pin')).toBe('');
     expect(screen.getByRole('dialog').querySelector('h2')).toBeTruthy();
     expect(screen.getByTestId('day-route-signboard').className).not.toMatch(/rotate|border-2/);
   });
