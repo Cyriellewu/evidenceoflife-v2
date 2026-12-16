@@ -178,3 +178,12 @@ Seven time columns at 390px leave about 46px per day, so every event block read 
 - **Rejected, A (3 days per screen):** columns grow to ~114px but titles still cut at 6–8 characters ("Kept th…"), the blocks are still boxes, a busy day still splits into slivers, and swipe/arrows would have to step 3 days across the Sun–Sat week boundary (the todo range had to widen too).
 - **Rejected, C (date margin plus a pencil time line per day):** the margin and the tiny colour strokes ate ~60px, so titles wrapped sooner than in B, and the strokes repeat the time already written on each line. Decoration that says nothing the line does not.
 - **Cost of the choice:** the phone Week no longer has tap-to-create on empty slots. Creating an event stays in Day (and Month's day page).
+
+## Day > Plan > Timeline: written on the page, not boxed
+
+Owner: the Timeline pane still read as a hard rectangle sitting on the page; it should feel like a journal, written on the dot-grid paper.
+
+- **What drew the rectangle:** the PlanView `glass-thin rounded-3xl` frame (only removed on phones by #324, still there on desktop); three opaque canvas fills (scroll container, hour rail, content column); a `border-r` on the hour rail; full-width hour and half-hour grid lines that ran to the right edge; and the scroller cutting blocks off hard at its top and bottom edge.
+- **Chosen (variant C):** no frame, fill or border at any width, and the same faint dot grid as Recap underneath. One hand-drawn vertical margin rule with a tick at each hour replaces the straight spine. Hour and half-hour lines stay pencilled but fade out to the right before the edge. The scroller's top and bottom fade into the paper. Blocks, drag, resize and the now line are unchanged.
+- **Rejected A (dashed hour lines across the full width, no spine):** reads as ruled planner paper, but the dashes run the full width and become a grid again, and with the spine gone the block branch hooks float. Busier than the dot grid.
+- **Rejected B (margin rule only, no horizontal lines):** the calmest, but with no hour structure the long empty stretches (10:00 to 12:00) lose their scale, and drag-to-pick-a-range has nothing to aim at.

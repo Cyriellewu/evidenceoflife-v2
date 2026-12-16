@@ -3,8 +3,8 @@ import { TIMELINE_CANVAS_LIGHT } from './planTimelinePrimitives';
 /** Dark/light colour tokens for the Plan timeline canvas, ghost previews and suggestion toolbar. */
 export function getTimelineTheme(isDarkMode: boolean) {
   const timelineCanvasBg = isDarkMode ? 'hsl(240 5% 6%)' : TIMELINE_CANVAS_LIGHT;
-  const timelineHourLineColor = isDarkMode ? 'hsl(240 4% 100% / 0.10)' : 'rgba(55, 55, 62, 0.065)';
-  const timelineHalfHourLineColor = isDarkMode ? 'hsl(240 4% 100% / 0.045)' : 'rgba(55, 55, 62, 0.028)';
+  const timelineHourLineColor = 'hsl(var(--foreground) / 0.16)';
+  const timelineHalfHourLineColor = 'hsl(var(--foreground) / 0.07)';
   const timelineRailLabelColor = isDarkMode ? 'hsl(240 5% 86% / 0.42)' : 'rgba(75, 75, 80, 0.38)';
   const timelinePastTint = isDarkMode ? 'hsl(240 4% 100% / 0.018)' : 'rgba(15, 23, 42, 0.014)';
   // Ghost auto-plan preview: proposed, not committed. Everything follows the
