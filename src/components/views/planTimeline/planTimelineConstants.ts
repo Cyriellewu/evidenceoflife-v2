@@ -10,3 +10,8 @@ export const CLEAR_ACTUAL_TIME = {
   timer_seconds: null,
   is_completed: false,
 } as const;
+
+/** Block outlines are a thin pencil line, never heavier than the fill they edge. */
+export const BLOCK_OUTLINE_WIDTH = 0.8;
+export const BLOCK_OUTLINE_ALPHA_DARK = 0.38;
+export const BLOCK_OUTLINE_ALPHA_LIGHT = 0.3;
