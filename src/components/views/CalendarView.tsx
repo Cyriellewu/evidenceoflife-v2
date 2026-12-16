@@ -679,7 +679,8 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         })()}
 
         {/* Week view day-column header — sticky so it stays visible while time grid scrolls */}
-        {viewMode === 'week' && (() => {
+        {/* Phones write the week as an agenda (WeekAgenda), which carries its own day headings. */}
+        {viewMode === 'week' && !isMobile && (() => {
           const wStart = startOfWeek(currentDate);
           const wDays = Array.from({ length: 7 }, (_, i) => addDays(wStart, i));
           return (
@@ -815,6 +816,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
       {viewMode === 'week' && (
         <div key={pageKey('week', currentDate)} data-testid="calendar-page" data-slide={pageSlideAttr('week')} className="flex min-h-0 flex-1 flex-col">
         <WeekView
+          agenda={isMobile}
           currentDate={currentDate}
           dayRecords={dayRecords}
           todos={effectiveTodos}

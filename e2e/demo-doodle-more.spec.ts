@@ -48,11 +48,14 @@ test.describe('more doodles', () => {
     await noHorizontalOverflow(page);
   });
 
-  test('Calendar Week: event blocks carry the doodle outline', async ({ page }) => {
+  test('Calendar Week (phone): the week is written as an agenda of lines, nothing overflows', async ({ page }) => {
+    // Phones no longer draw outlined event blocks in seven crushed columns; the desktop
+    // grid keeps the doodle outlines (calendar-doodle-blocks unit test).
     await openDemo(page);
     await goViaDrawer(page, 'Calendar');
     await page.getByRole('tab', { name: 'Week' }).click();
-    await expect(page.getByTestId('doodle-wobble-defs')).toBeAttached();
+    await expect(page.getByTestId('week-agenda')).toBeVisible();
+    await expect(page.getByTestId('week-agenda-day')).toHaveCount(7);
     await noHorizontalOverflow(page);
   });
 

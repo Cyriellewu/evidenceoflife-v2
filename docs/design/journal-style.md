@@ -169,3 +169,12 @@ Owner rule (restored after #319 swapped them to the accent): pins and stamps on 
 ## Profile Collection row (keepsake postmarks)
 
 Profile's Collection section shows up to 5 of the user's real keepsake postmarks (the same round stamps as the Collection page), newest first, as a horizontally scrolling row at the Photos thumbnail size (96px). No boxes or cards. The hint line is only the empty state. It reads the `moments` Profile already has, so it adds no query. Two variants were screenshotted on /demo-app at 390x844: A, a straight row of 96px stamps (kept), and B, 64px stamps overlapping and staggered. B was rejected: at 64px the curved place names and dates become unreadable and the overlap looked messy next to the tidy Photos row.
+
+## Calendar Week on a phone: an agenda, not seven columns
+
+Seven time columns at 390px leave about 46px per day, so every event block read as "Fi…". Desktop keeps the 7-column time grid unchanged; phones (`useIsMobile`) now get `WeekAgenda`: the same Sun–Sat week written down the page. Screenshotted three variants on /demo-app at 390x844 (dark, light, `?fixture=stress`).
+
+- **Chosen (B), agenda lines:** each day is a handwritten heading ("Wed 8", `font-handwriting`) and its events are lines under it: a category doodle (or a small ink dot when the event has no category), the time, and the title in the activity colour, wrapping to two lines. No boxes, no pills. A day with nothing is just a faint heading. If the week holds today it opens on today (heading underlined); otherwise at its top. Tapping a heading opens that day; tapping a line opens the same event popup. It reads the data the Week view already has, no new query. Swipe still pages by week and the Day/Week/Month/Year switcher is untouched.
+- **Rejected, A (3 days per screen):** columns grow to ~114px but titles still cut at 6–8 characters ("Kept th…"), the blocks are still boxes, a busy day still splits into slivers, and swipe/arrows would have to step 3 days across the Sun–Sat week boundary (the todo range had to widen too).
+- **Rejected, C (date margin plus a pencil time line per day):** the margin and the tiny colour strokes ate ~60px, so titles wrapped sooner than in B, and the strokes repeat the time already written on each line. Decoration that says nothing the line does not.
+- **Cost of the choice:** the phone Week no longer has tap-to-create on empty slots. Creating an event stays in Day (and Month's day page).
