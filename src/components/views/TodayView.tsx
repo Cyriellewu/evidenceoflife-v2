@@ -1128,7 +1128,10 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
     const updateRecapInputDock = () => {
       if (dockMeasureBlocked()) return;
-      const el = recapRightColRef.current ?? recapContentRef.current;
+      // On a phone Recap is one column: measure the pane itself, not the padded
+      // column inside it, so the dock lines up with the Tasks dock and the
+      // Recap/Tasks pill beside it leaves the input room for its placeholder.
+      const el = isMobile ? (recapContentRef.current ?? recapRightColRef.current) : (recapRightColRef.current ?? recapContentRef.current);
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const gutter = 8;
@@ -1144,7 +1147,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     const resizeObserver = typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(() => updateRecapInputDock())
       : null;
-    const observe = recapRightColRef.current ?? recapContentRef.current;
+    const observe = isMobile ? (recapContentRef.current ?? recapRightColRef.current) : (recapRightColRef.current ?? recapContentRef.current);
     if (resizeObserver && observe) resizeObserver.observe(observe);
 
     const unsubscribe = subscribeDockMeasure(updateRecapInputDock);
@@ -1153,7 +1156,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       resizeObserver?.disconnect();
       unsubscribe();
     };
-  }, [todayMode]);
+  }, [todayMode, isMobile]);
 
   const canSend = text.trim() || selectedLocation || selectedEmoji || selectedPhotos.length > 0 || selectedLinks.length > 0 || selectedTags.length > 0;
 

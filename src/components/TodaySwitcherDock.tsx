@@ -120,7 +120,7 @@ export function TodaySwitcherDock({
           aria-label={lang === 'zh' ? `${labels[pane]}，展开切换` : `${labels[pane]}, show view switcher`}
           className={cn(
             motion,
-            'glass-capsule absolute flex h-[46px] min-w-[46px] items-center justify-center rounded-full px-3.5 font-handwriting text-subhead text-foreground',
+            'glass-capsule absolute flex h-[46px] min-w-[46px] items-center justify-center rounded-full px-2.5 font-handwriting text-subhead text-foreground',
             collapsed ? 'pointer-events-auto translate-x-0 scale-100 opacity-100' : 'pointer-events-none translate-x-3 scale-90 opacity-0',
           )}
           // Same baseline as the composer (max(0.75rem, safe inset) + --today-switcher-h, which the
