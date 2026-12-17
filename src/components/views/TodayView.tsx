@@ -53,7 +53,7 @@ import { DoodleBar } from '@/components/DoodleProgress';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
+import { focusedMinutes } from '@/lib/dayTime';
 import { KEEPSAKE_TAG, getMomentDisplayTags, withoutKeepsakeTag } from '@/lib/momentTags';
 import { useKeepsakeCapture, type KeptPhoto } from '@/hooks/useKeepsakeCapture';
 import { registerKeepsakeLander } from '@/lib/keepsakeJobs';
@@ -1622,17 +1622,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           }
 
               // Calculate evidence summary stats
-              const totalActiveMin = (() => {
-                const spans: { start: number; end: number }[] = [];
-                for (const item of timelineItems) {
-                  if (item.isPlanOutline) continue;
-                  if (!item.endTime) continue;
-                  const start = item.time.getTime();
-                  const end = item.endTime.getTime();
-                  if (end > start) spans.push({ start, end });
-                }
-                return Math.round(mergedWallClockFocusMinutes(spans));
-              })();
+              // "Focused" (timer time) comes from the shared helper, so Plan, Recap and Profile agree.
+              const totalActiveMin = focusedMinutes(allTodos ?? [], allMoments ?? [], selectedDateStr);
               const activeHours = Math.floor(totalActiveMin / 60);
               const activeMins = totalActiveMin % 60;
               const categoryCount = new Set(rhythmSegments.map(s => s.tag)).size;

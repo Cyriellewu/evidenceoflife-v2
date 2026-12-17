@@ -8,7 +8,7 @@ import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { TimeTexture, TextureSlot } from '@/components/today/TimeTexture';
-import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
+import { focusedMinutes } from '@/lib/dayTime';
 import {
   partitionUnionMinutesByTag,
   type TaggedMinuteSlot,
@@ -93,6 +93,9 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
   const missedScheduled = scheduledTodos.filter(t => {
     if (t.is_completed) return false;
     if (!t.timer_ended_at) return false;
+    // Skipped = its planned slot is over and it was never started. A task with any
+    // recorded time or progress is still open, not skipped.
+    if ((t.timer_seconds ?? 0) > 0 || (t.progress ?? 0) > 0) return false;
     const endTime = parseISO(t.timer_ended_at).getTime();
     if (endTime > now) return false;
     const createdAt = parseISO(t.created_at).getTime();
@@ -102,9 +105,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
 
   const catPlanned = new Map<string, { min: number; items: string[] }>();
   const catActual = new Map<string, { min: number; items: string[] }>();
-
-  /** All timed spans — merged for headline totalActiveMin (overlap / duplicate aware). */
-  const focusIntervalsMs: { start: number; end: number }[] = [];
 
   const wallPlannedSlots: TaggedMinuteSlot[] = [];
   const wallActualSlots: TaggedMinuteSlot[] = [];
@@ -143,9 +143,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
   for (const t of completedScheduled) {
     if (t.timer_started_at && t.timer_ended_at) {
       const tag = normalizeDriftTag(t, t.title);
-      const startMs = parseISO(t.timer_started_at).getTime();
-      const endMs = parseISO(t.timer_ended_at).getTime();
-      focusIntervalsMs.push({ start: startMs, end: endMs });
       const s = parseISO(t.timer_started_at);
       const e = parseISO(t.timer_ended_at);
       const sm = s.getHours() * 60 + s.getMinutes();
@@ -164,7 +161,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
       const tag = normalizeDriftTag(t, t.title);
       const startMs = Math.max(parseISO(t.timer_started_at).getTime(), dayStartMs);
       if (startMs < now) {
-        focusIntervalsMs.push({ start: startMs, end: now });
         const s = new Date(startMs);
         const e = new Date(now);
         const sm = s.getHours() * 60 + s.getMinutes();
@@ -191,7 +187,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
       // Stopped timer uses its recorded end; a still-running one counts up to "now".
       const endMs = m.timer_ended_at ? parseISO(m.timer_ended_at).getTime() : now;
       if (endMs <= startMs) continue;
-      focusIntervalsMs.push({ start: startMs, end: endMs });
       const s = new Date(startMs);
       const e = new Date(endMs);
       const sm = s.getHours() * 60 + s.getMinutes();
@@ -215,7 +210,8 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
     if (cur) cur.min = actualMinByTag.get(tag) ?? 0;
   }
 
-  const totalActiveMin = Math.round(mergedWallClockFocusMinutes(focusIntervalsMs));
+  // "Focused" is defined once in lib/dayTime so every screen shows the same number.
+  const totalActiveMin = focusedMinutes(allTodos, moments, todayDateStr, now);
 
   const allTags = new Set([...catPlanned.keys(), ...catActual.keys()]);
   const categories: CategoryData[] = [...allTags].map(tag => ({
@@ -247,7 +243,7 @@ function fmtDur(min: number): string {
   if (min < 60) return `${Math.round(min)}m`;
   const h = Math.floor(min / 60);
   const m = Math.round(min % 60);
-  return m > 0 ? `${h}h${m}m` : `${h}h`;
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
 function fmtClock(mins: number): string {
@@ -442,6 +438,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
   const coveredPlannedMin = drift.categories.reduce((s, c) => s + Math.min(c.plannedMin, c.actualMin), 0);
   const planRatio = totalPlannedMin > 0 ? Math.round((coveredPlannedMin / totalPlannedMin) * 100) : null;
   const focusWord = lang === 'zh' ? '专注' : 'focused';
+  const planRatioLabel = planRatio == null ? '' : lang === 'zh' ? `计划时间的 ${planRatio}%` : `${planRatio}% of planned time`;
   const missedLabel = lang === 'zh' ? '项没赶上' : 'skipped';
   const leftWord = lang === 'zh' ? '剩余' : 'left';
 
@@ -498,8 +495,8 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                 style={{ width: `${Math.min(100, Math.max(2, planRatio ?? 0))}%` }}
               />
             </span>
-            <span className="tabular-nums text-footnote leading-none text-muted-foreground">
-              {planRatio}%
+            <span className="flex-shrink-0 tabular-nums text-footnote leading-none text-muted-foreground">
+              {planRatioLabel}
             </span>
           </span>
         )}
@@ -583,7 +580,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                   title={lang === 'zh' ? '计划的事情里实际做了多少' : 'How much of your plan you actually did'}
                   className="inline-flex items-center rounded-full border border-border/35 bg-background/45 px-2 py-0.5 tabular-nums text-caption2 font-medium text-muted-foreground/58"
                 >
-                  {lang === 'zh' ? `计划完成 ${planRatio}%` : `${planRatio}% of plan`}
+                  {planRatioLabel}
                 </span>
               )}
               {remainingStr && (

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { recordedMinutes } from '@/lib/dayTime';
 import { axisHours, describeBucket, formatClock, formatMinutes, type DayDistribution } from './dayDistribution';
 
 const COL_W = 10;
@@ -63,7 +64,7 @@ export function DayDistributionChart({ distribution, className }: Props) {
   const span = rangeEndMin - rangeStartMin;
   const hours = axisHours(distribution);
   const width = buckets.length * COL_W;
-  const totalMin = buckets.reduce((n, b) => n + b.totalMin, 0);
+  const totalMin = recordedMinutes(buckets);
   const peak = buckets.reduce((best, b) => (b.totalMin > best.totalMin ? b : best), buckets[0]);
   const summary = `${formatMinutes(totalMin)} recorded between ${formatClock(rangeStartMin)} and ${formatClock(rangeEndMin)}; busiest ${formatClock(peak.startMin)}–${formatClock(peak.endMin)}.`;
   const activeBucket = active !== null ? buckets[active] : null;

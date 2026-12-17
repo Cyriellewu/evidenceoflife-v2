@@ -17,6 +17,7 @@ import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
 import { momentTitle } from "@/components/views/today/todayHelpers";
 import { useSlotCreateGuard, defaultSlotRange } from '@/components/Calendar/useSlotCreateGuard';
+import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 
 const getSubtitle = (text?: string | null): string => momentTitle(text);
 
@@ -454,7 +455,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
             >
               <div className="w-14 flex-shrink-0 pr-2 -mt-2 text-right">
                 <span className="text-footnote tabular-nums text-muted-foreground">
-                  {hour === 0 ? '' : format(new Date(2000, 0, 1, hour), 'h a')}
+                  {hour === 0 ? '' : formatClockHM(hour, 0)}
                 </span>
               </div>
               <div className="flex-1 border-t border-border/20" />
@@ -470,7 +471,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
               const leftPct = col * widthPct;
               const hasPhotos = e.photos && e.photos.length > 0;
               const compactCard = heightPx < 48;
-              const titleClamp = heightPx >= 54;
+              const titleClamp = heightPx >= 66; // two title lines plus the time line
               const canShowPhotoThumb = Boolean(hasPhotos && heightPx >= 44);
               const photoThumbSize = heightPx >= 64 ? 'h-12 w-12' : 'h-8 w-8';
 
@@ -512,24 +513,36 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                     ) : null}
                     <div className="min-w-0 flex-1">
                       <p
-                        className="min-w-0 leading-[1.15] overflow-hidden"
-                        style={{
-                          fontSize: compactCard ? '14px' : '15px',
-                          fontWeight: 500,
-                          color: getActivityTextColor(e.color, isDarkMode, 'strong'),
-                          display: titleClamp ? '-webkit-box' : 'block',
-                          WebkitLineClamp: titleClamp ? 2 : 'unset',
-                          WebkitBoxOrient: titleClamp ? 'vertical' : 'unset',
-                          whiteSpace: titleClamp ? 'normal' : 'nowrap',
-                          textOverflow: 'ellipsis',
-                        }}
+                        className="flex min-w-0 items-baseline gap-1.5 leading-[1.15]"
                       >
-                        {e.title}
+                        <span
+                          className="min-w-0 overflow-hidden"
+                          style={{
+                            fontSize: compactCard ? '14px' : '15px',
+                            fontWeight: 500,
+                            color: getActivityTextColor(e.color, isDarkMode, 'strong'),
+                            display: titleClamp ? '-webkit-box' : 'block',
+                            WebkitLineClamp: titleClamp ? 2 : 'unset',
+                            WebkitBoxOrient: titleClamp ? 'vertical' : 'unset',
+                            whiteSpace: titleClamp ? 'normal' : 'nowrap',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {e.title}
+                        </span>
+                        {/* A block under two lines tall puts its time beside the title so it is never clipped. */}
+                        {compactCard && (
+                          <span data-testid="day-block-time-inline" className="flex-shrink-0 tabular-nums" style={{ fontSize: '13px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
+                            {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
+                          </span>
+                        )}
                       </p>
-                      <p style={{ fontSize: '14px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
-                        {format(new Date(2000, 0, 1, e.startHour, e.startMinute), 'h:mm a')}
-                        {e.durationMinutes > 0 && ` – ${format(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes), 'h:mm a')}`}
-                      </p>
+                      {!compactCard && (
+                        <p data-testid="day-block-time" style={{ fontSize: '14px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
+                          {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
+                          {e.durationMinutes > 0 && ` – ${formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes))}`}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -556,9 +569,9 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                 style={{ top: `${dragTopPx}px`, height: `${Math.max(dragHeightPx, 15)}px` }}
               >
                 <span className="text-xs text-primary font-medium">
-                  {format(new Date(2000, 0, 1, Math.floor(Math.min(dragStart, dragEnd) / 60), Math.min(dragStart, dragEnd) % 60), 'h:mm a')}
+                  {formatClockTime(new Date(2000, 0, 1, Math.floor(Math.min(dragStart, dragEnd) / 60), Math.min(dragStart, dragEnd) % 60))}
                   {' – '}
-                  {format(new Date(2000, 0, 1, Math.floor(Math.max(dragStart, dragEnd) / 60), Math.max(dragStart, dragEnd) % 60), 'h:mm a')}
+                  {formatClockTime(new Date(2000, 0, 1, Math.floor(Math.max(dragStart, dragEnd) / 60), Math.max(dragStart, dragEnd) % 60))}
                 </span>
               </div>
             )}
@@ -567,8 +580,8 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
             {draftRange && (() => {
               const topPx = (draftRange.startMin / 60) * HOUR_HEIGHT;
               const heightPx = Math.max(28, ((draftRange.endMin - draftRange.startMin) / 60) * HOUR_HEIGHT);
-              const startTime = format(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60), 'h:mm a');
-              const endTime = format(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60), 'h:mm a');
+              const startTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60));
+              const endTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60));
               return (
                 <>
                   {/* Highlight block */}

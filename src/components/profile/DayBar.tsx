@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { fmt12 } from '@/lib/clock12';
+import { formatClockHM } from '@/lib/timeFormat';
 import { DoodleSunrise, DoodleZzz } from '@/components/doodles';
 
 /**
@@ -109,7 +109,7 @@ export function DayBar({ wake, bedtime, zh, onWakeChange, onBedtimeChange, onCom
         aria-valuemin={0}
         aria-valuemax={1435}
         aria-valuenow={t.hour * 60 + t.minute}
-        aria-valuetext={fmt12(t.hour, t.minute)}
+        aria-valuetext={formatClockHM(t.hour, t.minute)}
         data-testid={`day-handle-${which}`}
         onPointerDown={(e: ReactPointerEvent) => { e.preventDefault(); setDragging(which); }}
         onKeyDown={nudge(which, t)}
