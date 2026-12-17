@@ -39,9 +39,12 @@ describe("glass tokens", () => {
 });
 
 describe("glass utilities", () => {
-  it("defines glass classes with backdrop-filter and the sheen variant without", () => {
-    for (const cls of [".glass-thin", ".glass", ".glass-thick"])
-      expect(css).toMatch(new RegExp(`${cls.replace(".", "\\.")}\\s*{[^}]*backdrop-filter:`));
+  it("glass-thin/glass/glass-thick are opaque paper now (owner rejected glass pills): no blur, token fill", () => {
+    for (const cls of [".glass-thin", ".glass", ".glass-thick"]) {
+      const body = css.match(new RegExp(`\\n\\s*${cls.replace(".", "\\.")}\\s*{([^}]*)}`))![1];
+      expect(body).not.toContain("backdrop-filter");
+      expect(body).toContain("background: hsl(var(--popover))");
+    }
     expect(css).toMatch(/\.glass-sheen\s*{[^}]*glass-base-hi/);
     expect(css).not.toMatch(/\.glass-sheen\s*{[^}]*backdrop-filter/);
   });
