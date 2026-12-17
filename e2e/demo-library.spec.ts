@@ -86,3 +86,17 @@ test.describe('library organise (demo, 390x844)', () => {
     await expect(empty.getByRole('button')).toHaveCount(0);
   });
 });
+
+test.describe('notes composer on desktop', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('the new-note line stays fully on screen under the demo strip', async ({ page }) => {
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: /^Notes/ }).first().click();
+    const box = await page.getByTestId('composer-box').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+    await expect(page.getByTestId('composer-box')).toHaveAttribute('data-variant', 'ruled');
+  });
+});

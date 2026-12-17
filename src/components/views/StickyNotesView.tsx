@@ -929,7 +929,9 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         </div>
       </DndContext>
 
-      <div className="flex-shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
+      {/* Sticky so the composer stays on screen even when chrome above the page
+          (the demo strip) makes the page taller than the window. */}
+      <div data-testid="notes-composer-dock" className="sticky bottom-0 z-10 flex-shrink-0 bg-background px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
         <Composer
           value={newNoteTitle}
           onChange={setNewNoteTitle}
