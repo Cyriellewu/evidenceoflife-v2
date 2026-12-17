@@ -343,6 +343,13 @@ The owner reviewed a preference picker page and said it was far better designed 
   - Only `.glass-capsule` (the phone composer and Today dock, which float over scrolling content) is still translucent.
   - The ambient colour wash under the app is gone: flat paper, like the picker.
 
+## Numbers and labels (owner-approved audit)
+- "focused" = timer time, "recorded" = the day chart total; both come from `src/lib/dayTime.ts`, never recomputed per screen.
+- Clock times are 24-hour (`06:45`), dates are short (`Tue, Apr 7` / `4月7日 周二`), both via `src/lib/timeFormat.ts`.
+- "skipped" only after the planned slot ended and the task was never started; the bar says "% of planned time".
+- A city card names its top two place kinds in words; no unlabelled colour dots.
+- A Day-calendar block shorter than two lines puts its time on the title line.
+
 ## Focus timer: cut down to its core (2026-12)
 
 Owner: "When I tap into the timer there is too much in it; it is hard to use. Not just the wording: the whole interaction." `?timerLayout=a|b|c` switches layouts (read once per load).

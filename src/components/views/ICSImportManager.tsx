@@ -7,6 +7,7 @@ import { cn, isImeEnter } from '@/lib/utils';
 import { parseDateFromText } from '@/lib/parseDateFromText';
 import { toast } from 'sonner';
 import { useLanguage } from '@/hooks/useLanguage';
+import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 
 interface ICSImportManagerProps {
   events: ImportedEvent[];
@@ -165,7 +166,7 @@ export function ICSImportManager({ events, batches, loading, onImport, onDeleteB
                 {selectedIds.has(ev.id) ? <CheckSquare size={12} className="text-primary flex-shrink-0" /> : <Square size={12} className="text-muted-foreground/40 flex-shrink-0" />}
                 <div className="flex-1 min-w-0">
                   <p className="truncate font-medium">{ev.title}</p>
-                  <p className="text-caption2 text-muted-foreground tabular-nums">{format(parseISO(ev.start_time), 'yyyy-MM-dd HH:mm')}</p>
+                  <p className="text-caption2 text-muted-foreground tabular-nums">{`${formatShortDate(parseISO(ev.start_time), lang)}, ${formatClockTime(parseISO(ev.start_time))}`}</p>
                 </div>
               </div>
             ))}

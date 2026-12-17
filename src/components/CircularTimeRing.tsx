@@ -1,7 +1,7 @@
 import { useRef, useState, useCallback, useEffect, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { BLOB_PATHS } from '@/components/DoodleCircle';
 import { DoodleMoon, DoodleSun } from '@/components/DoodleIcons';
-import { fmt12 } from '@/lib/clock12';
+import { formatClockHM } from '@/lib/timeFormat';
 import { SIZE, CX, CY, RADIUS, timeToAngle, angleToTime, polarToXY, wobblyArc } from '@/lib/timeRing';
 
 interface CircularTimeRingProps {
@@ -117,7 +117,7 @@ export function CircularTimeRing({
         aria-valuemin={0}
         aria-valuemax={1435}
         aria-valuenow={h * 60 + m}
-        aria-valuetext={fmt12(h, m)}
+        aria-valuetext={formatClockHM(h, m)}
         data-testid={`ring-handle-${which}`}
         className="cursor-grab outline-none focus-visible:[&>path]:stroke-primary active:cursor-grabbing"
         onPointerDown={start(which)}

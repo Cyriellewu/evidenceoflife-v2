@@ -17,6 +17,7 @@ import { StorageImage } from '@/components/StorageImage';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 import { WeekAgenda } from '@/components/Calendar/WeekAgenda';
 import { useSlotCreateGuard, defaultSlotRange, SLOT_MOVE_THRESHOLD_PX } from '@/components/Calendar/useSlotCreateGuard';
+import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -449,7 +450,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
             >
               <div className="w-12 flex-shrink-0 pr-1 -mt-2 text-right">
                 <span className="text-footnote tabular-nums text-muted-foreground">
-                  {hour === 0 ? '' : format(new Date(2000, 0, 1, hour), 'h a')}
+                  {hour === 0 ? '' : formatClockHM(hour, 0)}
                 </span>
               </div>
               <div className="flex-1 border-t border-border/20" />
@@ -567,8 +568,8 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                   {draftRange && format(draftRange.day, 'yyyy-MM-dd') === dateStr && (() => {
                     const topPx = (draftRange.startMin / 60) * HOUR_HEIGHT;
                     const heightPx = Math.max(15, ((draftRange.endMin - draftRange.startMin) / 60) * HOUR_HEIGHT);
-                    const startTime = format(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60), 'h:mm a');
-                    const endTime = format(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60), 'h:mm a');
+                    const startTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60));
+                    const endTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60));
                     return (
                       <>
                         <div

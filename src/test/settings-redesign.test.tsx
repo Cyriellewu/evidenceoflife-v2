@@ -73,7 +73,7 @@ describe('bedtime control uses the accent token, not a fixed colour', () => {
     renderPanel();
     const bed = screen.getByTestId('day-handle-bedtime');
     fireEvent.keyDown(bed, { key: 'ArrowRight' });
-    expect(screen.getByText('11:35 PM')).toBeInTheDocument();
+    expect(screen.getByText('23:35')).toBeInTheDocument();
     fireEvent.keyUp(bed, { key: 'ArrowRight' });
     expect(updateProfile).toHaveBeenCalledWith({ wake_hour: 8, wake_minute: 0, bedtime_hour: 23, bedtime_minute: 35 });
   });

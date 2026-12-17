@@ -61,7 +61,7 @@ afterEach(() => {
 describe('CalendarView: one place to switch views', () => {
   it('has no "Day" jump under the day heading; the switcher is the only Day control', () => {
     render(<CalendarView {...baseProps} />);
-    expect(screen.getByText('Wednesday, Apr 8')).toBeInTheDocument();
+    expect(screen.getByText('Wed, Apr 8')).toBeInTheDocument();
     // The only control named Day is the switcher tab; there is no extra link/button.
     expect(screen.queryAllByRole('button', { name: /^Day$/ })).toHaveLength(0);
     expect(screen.getAllByText('Day')).toHaveLength(1);

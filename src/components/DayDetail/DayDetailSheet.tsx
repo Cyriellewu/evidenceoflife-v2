@@ -2,6 +2,7 @@ import { displayPlaceName } from '@/lib/geoPlaceName';
 import { useGazetteerReady } from '@/hooks/useGazetteerReady';
 import { useState, useRef, ChangeEvent } from 'react';
 import { format, parseISO } from 'date-fns';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { MapPin, Clock, Plus, X, Image, Send, Smile, CalendarDays } from 'lucide-react';
 import { Moment } from '@/types';
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/popover';
 import { StorageImage } from "@/components/StorageImage";
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 
 interface DayDetailSheetProps {
   open: boolean;
@@ -45,6 +47,7 @@ const emojis = ['🛒', '🍜', '☕', '💻', '🏃', '✈️', '🎬', '🎵',
 
 export function DayDetailSheet({ open, onOpenChange, date, moments, importedEvents, onAddMoment }: DayDetailSheetProps) {
   const { formatDate } = useDateLocale();
+  const { lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const [showAddForm, setShowAddForm] = useState(false);
   const [text, setText] = useState('');
@@ -137,7 +140,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <SheetTitle className="text-xl font-semibold">
-                {formatDate(date, 'EEEE, MMMM d')}
+                {formatShortDate(date, lang)}
               </SheetTitle>
               {onAddMoment && !showAddForm && (
                 <Button
@@ -369,7 +372,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                         #{index + 1}
                       </span>
                       <div className="text-xs text-muted-foreground">
-                        {format(new Date(moment.createdAt), 'h:mm a')}
+                        {formatClockTime(new Date(moment.createdAt))}
                       </div>
                     </div>
                     {moment.location && (
