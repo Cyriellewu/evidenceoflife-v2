@@ -313,6 +313,15 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   const [editingActualStart, setEditingActualStart] = useState('');
   const [editingActualEnd, setEditingActualEnd] = useState('');
   const [selectedResumeBlockId, setSelectedResumeBlockId] = useState<string | null>(null);
+  // Tapping anywhere outside a block drops the selection so only one toolbar is ever open.
+  useEffect(() => {
+    if (!selectedResumeBlockId) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement | null)?.closest?.('[data-plan-block="true"]')) setSelectedResumeBlockId(null);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [selectedResumeBlockId]);
   const [photoLightbox, setPhotoLightbox] = useState<{ photos: string[]; index: number } | null>(null);
   // Tapping a moment block opens that moment's card (the same card the Calendar uses).
   const [openMomentBlockId, setOpenMomentBlockId] = useState<string | null>(null);
@@ -1437,13 +1446,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         : block.progress != null && block.progress > 0 && block.progress < 100
           ? block.progress
           : null;
-    const blockCoversNow =
-      isViewingToday &&
-      !block.readOnly &&
-      !block.isCompleted &&
-      block.startMin <= nowMin &&
-      block.endMin > nowMin;
-    const keepActionsVisible = isResumeBlockSelected || !!isTimerActive || blockCoversNow;
+    const keepActionsVisible = isResumeBlockSelected || !!isTimerActive;
     const editTarget = getBlockEditTarget(block, displayMode, !!isTimerActive);
     const isEditable = !block.readOnly && (isImported
       ? !!(block.gcalEventId && onUpdateGoogleEvent)
@@ -2417,12 +2420,16 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           <div
             className={cn(
               "absolute flex items-center gap-1 z-30 rounded-md px-1 py-0.5 bg-card/90 shadow-sm ring-1 ring-border/50 backdrop-blur-sm",
-              isResumeBlockSelected ? "opacity-100" : keepActionsVisible ? "opacity-100" : "opacity-0 group-hover/block:opacity-100",
+              keepActionsVisible
+                ? "opacity-100"
+                // opacity-[0], not opacity-0: index.css force-reveals every group-hover + opacity-0 control on touch.
+                : "pointer-events-none opacity-[0] focus-within:pointer-events-auto focus-within:opacity-100 [@media(hover:hover)]:group-hover/block:pointer-events-auto [@media(hover:hover)]:group-hover/block:opacity-100",
               // A live block sits on the now line, whose time label is pinned top-right:
               // drop the bar below the block there so the two never overlap.
               veryCompactLayout ? (isTimerActive ? "top-full mt-1 right-0" : "-top-8 right-0") : "top-1 right-1"
             )}
             data-block-action="true"
+            data-block-toolbar={keepActionsVisible ? 'open' : 'closed'}
             onMouseDown={e => e.stopPropagation()}
             onClick={e => e.stopPropagation()}
           >
@@ -3901,8 +3908,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       {/* Timeline chrome: phone uses a full-width bar so Rest stays on-screen
           (left) and Plan/Doing/Both stay right — never one overflowing row.
           Desktop keeps a single right cluster. */}
-      <div className="pointer-events-none absolute inset-x-1.5 top-1.5 z-30 flex w-[calc(100%-0.75rem)] max-w-full items-start justify-between gap-1 sm:inset-x-auto sm:right-12 sm:top-3 sm:w-auto sm:justify-end sm:gap-1">
-        <div className="flex min-w-0 flex-wrap items-center justify-start gap-1 sm:justify-end">
+      <div className="pointer-events-none absolute inset-x-1.5 top-1.5 z-30 flex w-[calc(100%-0.75rem)] max-w-full items-start justify-end gap-1 sm:inset-x-auto sm:right-12 sm:top-3 sm:w-auto sm:justify-end sm:gap-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
           <button
             type="button"
             onClick={handleRestToggle}

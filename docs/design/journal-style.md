@@ -383,3 +383,7 @@ Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer 
 
 - **Sub-pages have a back word.** Upcoming, Notes and Travel stamps show "‹ Day" (the page Back returns to, e.g. "‹ Map", "‹ Me") in the phone top bar's leading slot, handwriting, primary ink; the phone Back gesture closes the sub-page, the What to eat card and a Map city instead of leaving the app.
 - **Typed day/time preview.** "Buy milk tomorrow 3pm" in the task composer shows one quiet line under the text, clock icon + "Thu · 15:00" in handwriting (no pill). A bare "today/tonight" without a time changes nothing.
+
+## Day timeline block toolbar (pm-07)
+- Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
+- Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
