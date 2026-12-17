@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Shared glass segmented control + photo lightbox backdrop close, on /demo-app at 390px.
+// Shared segmented control + photo lightbox backdrop close, on /demo-app at 390px.
 test.use({ viewport: { width: 390, height: 844 } });
 
 async function openDemo(page: Page) {
@@ -15,13 +15,13 @@ async function openProfile(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-test('Settings theme control is a glass tablist and switches with a sliding thumb', async ({ page }) => {
+test('Settings theme control is an ink tablist and switches with a sliding thumb', async ({ page }) => {
   await openDemo(page);
   await openProfile(page);
   await page.getByRole('button', { name: 'Settings' }).click();
   const list = page.getByRole('tablist', { name: 'Theme' });
   await expect(list).toBeVisible();
-  await expect(list).toHaveClass(/glass-thin/);
+  await expect(list).toHaveAttribute('data-variant', 'ink');
   await expect(list.getByRole('tab', { name: 'Auto' })).toHaveAttribute('aria-selected', 'true');
   const thumb = list.getByTestId('sliding-thumb');
   const before = await thumb.boundingBox();

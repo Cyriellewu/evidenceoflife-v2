@@ -126,7 +126,8 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
       )}
       <div className={cn(
         'flex flex-col',
-        isPanel ? 'py-0.5' : 'sticky top-0 h-screen py-2.5',
+        // sidenav-rail: the public demo frame caps this to the space under its strip.
+        isPanel ? 'py-0.5' : 'sidenav-rail sticky top-0 h-screen py-2.5',
       )}>
         {!isPanel && (
         <div className={cn(expanded ? 'px-1.5' : 'px-2')}>

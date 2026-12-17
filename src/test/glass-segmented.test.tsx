@@ -37,11 +37,13 @@ function setup(onSelect = vi.fn(), value = 'a') {
   return onSelect;
 }
 
-describe('shared glass segmented control', () => {
-  it('is a translucent glass pill that scrolls horizontally when it overflows', () => {
+describe('shared segmented control', () => {
+  it('is ink on the page by default (a sliding pen stroke, no glass pill) and scrolls when it overflows', () => {
     setup();
     const root = screen.getByRole('tablist', { name: 'Demo' });
-    expect(root.className).toContain('glass-thin'); // blur + token background + border
+    expect(root).toHaveAttribute('data-variant', 'ink');
+    expect(root.className).not.toMatch(/glass|rounded-full/);
+    expect(screen.getByTestId('sliding-ink')).toBeTruthy();
     expect(root.className).toContain('overflow-x-auto');
     expect(root.className).toContain('max-w-full');
     expect(screen.getByTestId('sliding-thumb')).toBeTruthy();
@@ -71,10 +73,17 @@ describe('shared glass segmented control', () => {
     expect(thumb.style.transition).toBe('none');
   });
 
+  it('variant="glass" keeps the floating glass pill (phone Today dock)', () => {
+    render(<SlidingSegmented variant="glass" ariaLabel="g" value="a" options={[{ value: 'a', label: 'A', onSelect: () => {} }, { value: 'b', label: 'B', onSelect: () => {} }]} />);
+    const root = screen.getByRole('tablist', { name: 'g' });
+    expect(root.className).toContain('glass-thin');
+    expect(screen.queryByTestId('sliding-ink')).toBeNull();
+  });
+
   it('SheetSwitcher (Deadlines / Habits) now uses it', () => {
     const onChange = vi.fn();
     render(<SheetSwitcher options={[{ key: 'dues', label: 'Deadlines' }, { key: 'habits', label: 'Habits' }]} value="dues" onChange={onChange} />);
-    expect(screen.getByRole('tablist').className).toContain('glass-thin');
+    expect(screen.getByRole('tablist')).toHaveAttribute('data-variant', 'ink');
     fireEvent.click(screen.getByRole('tab', { name: 'Habits' }));
     expect(onChange).toHaveBeenCalledWith('habits');
   });

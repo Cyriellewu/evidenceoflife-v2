@@ -42,6 +42,19 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('all · +1 more');
   });
 
+  it('"all ›" closes the last due line and "what to eat?" shares the text column', () => {
+    renderGlance([due('1', 'Essay', '2026-04-10'), due('2', 'Rent', '2026-04-11')]);
+    const lines = screen.getAllByTestId('plan-due-line');
+    const all = screen.getByRole('button', { name: 'Upcoming' });
+    expect(lines[1]).toContainElement(all);
+    expect(lines[0]).not.toContainElement(all);
+    // No dot between a title and its date: the date's muted ink already separates them.
+    expect(lines[0].textContent).toBe('EssayFri · in 2 days');
+    const grid = screen.getByTestId('plan-shortcuts');
+    expect(grid.className).toContain('grid-cols-[1.25rem_minmax(0,1fr)]');
+    expect(screen.getByRole('button', { name: 'What to eat' }).parentElement?.parentElement).toBe(grid);
+  });
+
   it('an overdue due gets the warning tone, an upcoming one does not', () => {
     renderGlance([due('1', 'Library books', '2026-04-07'), due('2', 'Essay', '2026-04-10')]);
     const [late, ok] = screen.getAllByTestId('plan-due-line');

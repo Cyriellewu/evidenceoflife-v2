@@ -217,3 +217,16 @@ Owner: the Recap still looked like several apps stitched together next to the jo
   - **Chosen, A, warm paper from tokens** (`--surface-contrast`): in dark it is a barely lifted warm grey that sits calmly on the black dot grid; in light it is white paper with a soft shadow.
   - **Rejected, B, off-white sheet (warm 93% lightness, ink flipped dark):** legible, but in dark mode four bright slabs on a black page dominate the photos and the Life Replay note, so the page stopped reading as calm. Also needed local `--foreground` overrides inside every card (fragile). Revisit if the owner wants literal "off-white paper" in dark.
 - Not done: the "very faint paper grain" of batch item 1 (kept the diff small). Washi tape colours (item 2) and OnThisDayCard (still a boxed gradient card, not in this brief) are untouched.
+
+- **Segmented controls are ink, not glass (2026-12).** Every tab group made with
+  `SlidingSegmented` (Plan|Recap, Calendar Day/Week/Month/Year, Map sort, Settings,
+  Deadlines/Habits, postcard templates, list layout) is plain words. The current
+  one is darker, with a short hand-drawn pen stroke in primary that slides under
+  it. There is no pill background or border. Only controls that float over
+  scrolling content (the phone Today dock) use `variant="glass"`.
+
+- **Plan shortcuts are a margin note, not a toolbar (2026-12).** The pin (deadlines)
+  and bowl (what to eat) share one icon column, and their text starts at the same x.
+  "all ›" closes the last deadline line instead of floating at the far right of the
+  pane. No dot between a title and its date. The flat/grouped list switch is two ink
+  icons with a short pen stroke under the current one, not a glass segmented pill.
