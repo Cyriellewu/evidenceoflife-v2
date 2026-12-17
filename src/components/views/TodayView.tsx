@@ -12,7 +12,8 @@ import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-f
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { classifyMood } from '@/lib/moodClassifier';
 import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
-import { InputPlusMenu, detectAutoTags } from '@/components/InputPlusMenu';
+import { RecapOptionRow, detectAutoTags } from '@/components/InputPlusMenu';
+import { ComposerPlusButton } from '@/components/composer/ComposerOptions';
 import { useReminders } from '@/hooks/useReminders';
 import { Button } from '@/components/ui/button';
 import { Moment, MomentLinkPreview, TodayMode } from '@/types';
@@ -1475,28 +1476,26 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           ) : undefined}
           onSendLongPress={() => setRecapMenuOpen(true)}
           leading={
-            <InputPlusMenu
+            <ComposerPlusButton
               open={recapMenuOpen}
-              onOpenChange={setRecapMenuOpen}
-              emojis={emojis}
-              selectedEmoji={selectedEmoji}
-              onEmojiChange={setSelectedEmoji}
-              selectedLocation={selectedLocation}
-              onLocationChange={(loc) => { setSelectedLocation(loc); setLocationAutoFilled(false); }}
-              availableTags={quickTags}
-              selectedTags={selectedTags}
-              onTagsChange={setSelectedTags}
-              autoDetectedTags={autoDetectedTags}
+              onClick={() => setRecapMenuOpen(!recapMenuOpen)}
+              active={Boolean(selectedLocation || reminderConfig.enabled)}
+              label={lang === 'zh' ? '添加' : 'Add'}
+            />
+          }
+          above={recapMenuOpen ? (
+            <RecapOptionRow
               onPhotoClick={handlePhotoClick}
               photoCount={selectedPhotos.length}
+              onPlaceClick={() => setLocationOpen(true)}
+              placeName={selectedLocation?.name}
               onAddLink={addLinkPreview}
               linkCount={selectedLinks.length}
               reminderConfig={reminderConfig}
               onReminderChange={setReminderConfig}
-              showReminder={true}
-              showTime={false}
+              onClose={() => setRecapMenuOpen(false)}
             />
-          }
+          ) : undefined}
           trailing={
             <>
               {!isMobile && (
