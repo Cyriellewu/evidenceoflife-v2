@@ -54,10 +54,14 @@ for (const [label, size, mobile] of [
         // The location switch lives in Settings, not here.
         await expect(sheet.getByText('Record location while the app is open')).toHaveCount(0);
         // The sheet's own controls respond.
-        const days = sheet.getByTestId('week-date-strip').getByRole('button');
-        await days.nth(0).click();
-        await days.nth(1).click();
-        await expect(sheet.getByTestId('week-date-strip').getByTestId('doodle-circle')).toHaveCount(1);
+        await expect(sheet.getByTestId('week-date-strip')).toHaveCount(0);
+        const periods = sheet.getByRole('tablist', { name: 'Route range' });
+        await expect(periods.getByRole('tab')).toHaveText(['Day', 'Week', 'Month', 'Year']);
+        await periods.getByRole('tab', { name: 'Week' }).click();
+        await periods.getByRole('tab', { name: 'Day' }).click();
+        await sheet.getByRole('button', { name: /Choose a day/ }).click();
+        await expect(page.getByRole('grid')).toBeVisible();
+        await periods.getByRole('tab', { name: 'Day' }).click({ force: true });
         await sheet.getByRole('button', { name: /^Map$/ }).click();
         await expect(page.getByRole('dialog', { name: 'Day route' })).toHaveCount(0);
         // Nothing left behind that would swallow taps.
@@ -104,8 +108,8 @@ test.describe('phone 390x844 range view', () => {
     await page.getByRole('button', { name: 'Day route' }).filter({ visible: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Day route' });
     await expect(sheet).toBeVisible();
-    const range = sheet.getByRole('group', { name: 'Route range' });
-    await range.getByRole('button', { name: 'Month' }).click();
+    const range = sheet.getByRole('tablist', { name: 'Route range' });
+    await range.getByRole('tab', { name: 'Month' }).click();
     await expect(sheet.getByText('April 2026')).toBeVisible();
     const summary = sheet.getByTestId('day-route-range-summary');
     await expect(summary).toBeVisible();
@@ -114,7 +118,7 @@ test.describe('phone 390x844 range view', () => {
     await page.screenshot({ path: process.env.DAY_ROUTE_SHOT_MONTH ?? 'test-results/day-route-month.png' });
     await sheet.getByRole('button', { name: 'Previous month' }).click();
     await expect(sheet.getByText('No places this month')).toBeVisible();
-    await range.getByRole('button', { name: 'Day' }).click();
-    await expect(sheet.getByTestId('week-date-strip')).toBeVisible();
+    await range.getByRole('tab', { name: 'Day' }).click();
+    await expect(sheet.getByTestId('day-route-stops')).toBeVisible();
   });
 });

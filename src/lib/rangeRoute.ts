@@ -1,5 +1,5 @@
 /**
- * Month / quarter / year routes for the Day route sheet. Pure helpers.
+ * Week / month / year routes for the Day route sheet. Pure helpers.
  *
  * Egress rule: ranges are built ONLY from moments already in memory (moments
  * with a location). Recorded GPS points are per-day, paginated and kept for 90
@@ -77,41 +77,63 @@ export function groupStops(stops: { lat: number; lng: number }[]): { lat: number
   });
 }
 
-export type RangeKind = 'month' | 'quarter' | 'year';
+export type RangeKind = 'week' | 'month' | 'year';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
+const keyOf = (d: Date) => ymd(d.getFullYear(), d.getMonth() + 1, d.getDate());
+const dateOf = (key: string) => new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
 
 function splitKey(key: string): { y: number; m: number } {
   return { y: Number(key.slice(0, 4)), m: Number(key.slice(5, 7)) };
 }
 
-/** First month (1-12) of the period holding month `m`. */
-const firstMonth = (kind: RangeKind, m: number) => (kind === 'year' ? 1 : kind === 'quarter' ? Math.floor((m - 1) / 3) * 3 + 1 : m);
-const monthSpan = (kind: RangeKind) => (kind === 'year' ? 12 : kind === 'quarter' ? 3 : 1);
+/** Monday of the week holding `key` (weeks run Monday to Sunday, like the Calendar). */
+function weekStart(key: string): Date {
+  const d = dateOf(key);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
 
-/** Inclusive first and last day keys (yyyy-MM-dd) of the calendar month / quarter / year holding `anchorKey`. */
+/** Inclusive first and last day keys (yyyy-MM-dd) of the Monday-Sunday week / calendar month / year holding `anchorKey`. */
 export function rangeBounds(kind: RangeKind, anchorKey: string): { start: string; end: string } {
+  if (kind === 'week') {
+    const start = weekStart(anchorKey);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+    return { start: keyOf(start), end: keyOf(end) };
+  }
   const { y, m } = splitKey(anchorKey);
-  const m0 = firstMonth(kind, m);
-  const m1 = m0 + monthSpan(kind) - 1;
+  const m0 = kind === 'year' ? 1 : m;
+  const m1 = kind === 'year' ? 12 : m;
   return { start: ymd(y, m0, 1), end: ymd(y, m1, new Date(y, m1, 0).getDate()) };
 }
 
 /** The first day of the previous (-1) or next (+1) period; feed it back in as the anchor. */
 export function shiftRange(kind: RangeKind, anchorKey: string, dir: -1 | 1): string {
+  if (kind === 'week') {
+    const d = weekStart(anchorKey);
+    d.setDate(d.getDate() + dir * 7);
+    return keyOf(d);
+  }
   const { y, m } = splitKey(anchorKey);
-  const idx = y * 12 + (firstMonth(kind, m) - 1) + dir * monthSpan(kind);
+  const idx = y * 12 + (kind === 'year' ? 0 : m - 1) + dir * (kind === 'year' ? 12 : 1);
   return ymd(Math.floor(idx / 12), (idx % 12) + 1, 1);
 }
 
-/** "April 2026", "Q2 2026", "2026" (zh: "2026年4月", "2026年第二季度", "2026年"). */
+/** "Apr 6 – 12", "April 2026", "2026" (zh: "4月6日–12日", "2026年4月", "2026年"). */
 export function rangeLabel(kind: RangeKind, anchorKey: string, zh: boolean, monthName: (y: number, m: number) => string): string {
   const { y, m } = splitKey(anchorKey);
   if (kind === 'year') return zh ? `${y}年` : `${y}`;
-  if (kind === 'quarter') {
-    const q = Math.floor((m - 1) / 3) + 1;
-    return zh ? `${y}年第${['一', '二', '三', '四'][q - 1]}季度` : `Q${q} ${y}`;
+  if (kind === 'week') {
+    const { start, end } = rangeBounds('week', anchorKey);
+    const s = dateOf(start);
+    const e = dateOf(end);
+    const sm = s.getMonth() + 1;
+    const em = e.getMonth() + 1;
+    if (zh) return sm === em ? `${sm}月${s.getDate()}日–${e.getDate()}日` : `${sm}月${s.getDate()}日–${em}月${e.getDate()}日`;
+    const mon = (n: number) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][n - 1];
+    return sm === em ? `${mon(sm)} ${s.getDate()} – ${e.getDate()}` : `${mon(sm)} ${s.getDate()} – ${mon(em)} ${e.getDate()}`;
   }
   return monthName(y, m);
 }

@@ -81,19 +81,19 @@ describe('Recap left column is written on the page', () => {
     expect(card.querySelectorAll('dd').length).toBeGreaterThan(0);
   });
 
-  it('Revisit Week / Month / Year are ink tabs, not a filled pill', () => {
+  it('Revisit Week / Month / Year are the shared ink tabs, not a filled pill', () => {
     render(<MemoryHorizonsCard moments={moments} selectedDate={today} />);
-    const tabs = screen.getByTestId('horizon-tabs');
-    expect(tabs.className).not.toMatch(/bg-|rounded|p-0\.5/);
-    const [week, month] = screen.getAllByRole('tab');
+    const tabs = screen.getByTestId('horizon-tabs').querySelector('[role="tablist"]') as HTMLElement;
+    expect(tabs).toHaveAttribute('data-variant', 'ink');
+    expect(tabs.className).not.toMatch(/glass|bg-/);
+    const [week, month, year] = screen.getAllByRole('tab');
+    expect([week, month, year].map(t => t.textContent)).toEqual(['Week', 'Month', 'Year']);
     expect(week).toHaveAttribute('aria-selected', 'true');
     expect(week.className).toContain('text-foreground');
-    expect(week.className).not.toMatch(/bg-|shadow|rounded/);
     expect(month.className).toContain('text-muted-foreground');
-    expect(week.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
+    expect(tabs.querySelector('[data-testid="sliding-ink"]')).not.toBeNull();
     fireEvent.click(month);
     expect(month).toHaveAttribute('aria-selected', 'true');
-    expect(month.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
-    expect(week.querySelector('[data-testid="doodle-underline"]')).toBeNull();
+    expect(week).toHaveAttribute('aria-selected', 'false');
   });
 });

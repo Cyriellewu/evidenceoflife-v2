@@ -1,5 +1,6 @@
 import { DoodleDivider } from '@/components/DoodleDivider';
-import { DoodleUnderline } from '@/components/DoodleCircle';
+import { PeriodSwitcher } from '@/components/PeriodSwitcher';
+import { PERIODS } from '@/lib/periods';
 import { useMemo, useState } from 'react';
 import type { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -11,12 +12,6 @@ interface MemoryHorizonsCardProps {
   // Any day within the period to summarize.
   selectedDate: Date;
 }
-
-const HORIZONS: { id: MemoryHorizon; labelKey: string }[] = [
-  { id: 'week', labelKey: 'horizon.week' },
-  { id: 'month', labelKey: 'horizon.month' },
-  { id: 'year', labelKey: 'horizon.year' },
-];
 
 function formatRange(startKey: string, endKey: string, horizon: MemoryHorizon, lang: string): string {
   const locale = lang === 'zh' ? 'zh-CN' : 'en-US';
@@ -65,24 +60,14 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
         </span>
       </div>
 
-      {/* Ink tabs: words on the page, the current one has a short pen stroke under it. */}
-      <div role="tablist" aria-label={t('horizon.title')} data-testid="horizon-tabs" className="mt-3 flex gap-5">
-        {HORIZONS.map(({ id, labelKey }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={horizon === id}
-            onClick={() => setHorizon(id)}
-            className={`relative pb-1.5 text-subhead transition-colors ${
-              horizon === id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {t(labelKey)}
-            {horizon === id && <DoodleUnderline animate={false} variant={1} strokeWidth={2.2} className="!inset-x-0 !-bottom-0.5" />}
-          </button>
-        ))}
-      </div>
+      <PeriodSwitcher<MemoryHorizon>
+        testId="horizon-tabs"
+        ariaLabel={t('horizon.title')}
+        value={horizon}
+        periods={PERIODS}
+        onChange={setHorizon}
+        className="mt-2 -ml-3"
+      />
 
       {digest.moments === 0 ? (
         <p className="mt-4 text-subhead text-muted-foreground">{t('horizon.empty')}</p>

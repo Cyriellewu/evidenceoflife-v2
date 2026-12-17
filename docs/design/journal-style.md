@@ -383,3 +383,8 @@ Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer 
 
 - **Sub-pages have a back word.** Upcoming, Notes and Travel stamps show "‹ Day" (the page Back returns to, e.g. "‹ Map", "‹ Me") in the phone top bar's leading slot, handwriting, primary ink; the phone Back gesture closes the sub-page, the What to eat card and a Map city instead of leaving the app.
 - **Typed day/time preview.** "Buy milk tomorrow 3pm" in the task composer shows one quiet line under the text, clock icon + "Thu · 15:00" in handwriting (no pill). A bare "today/tonight" without a time changes nothing.
+
+## Period switchers and the Day route sheet (pm-23 / pm-24)
+
+- One period set everywhere, one component (`PeriodSwitcher`, ink tabs, set in `src/lib/periods.ts`): Week / Month / Year, plus Day only on Calendar and the Day route. No Quarter. Don't hand-roll a new switcher.
+- Day route sheet: ink tabs, no glass pill, no second week strip (change day from the title's date picker), and stops are written lines on the hand-drawn path, not boxed grey cards.
