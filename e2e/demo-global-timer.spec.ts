@@ -64,6 +64,13 @@ test.describe('global timer chip (390x844)', () => {
       await expect(chips(page).first()).toHaveAttribute('data-bubble', 'journal');
       // elapsed time with a unit, not a clock time (pm-15)
       await expect(chips(page).first()).toContainText(/\d+(s|m)\b/);
+      // The small Finish rides along beside it, on screen too.
+      const finish = page.getByTestId('floating-timer-finish').filter({ visible: true });
+      await expect(finish, `finish on ${name}`).toHaveCount(1);
+      await expect.poll(async () => {
+        const box = await finish.boundingBox();
+        return !!box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
+      }, { message: `finish on screen on ${name}` }).toBe(true);
     }
   });
 
@@ -79,6 +86,20 @@ test.describe('global timer chip (390x844)', () => {
     const dock = (await page.getByTestId('today-switcher-dock').boundingBox())!;
     expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(composer.y + 1);
     expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(dock.y + 1);
+    const finishBox = (await page.getByTestId('floating-timer-finish').filter({ visible: true }).boundingBox())!;
+    expect(finishBox.y + finishBox.height).toBeLessThanOrEqual(composer.y + 1);
+    expect(finishBox.y + finishBox.height).toBeLessThanOrEqual(dock.y + 1);
+  });
+
+  test('the Finish beside the chip on another page opens the Save step', async ({ page }) => {
+    await openDemo(page);
+    await startTimerAndMinimize(page);
+    await goTo(page, 'Calendar');
+    await page.getByTestId('floating-timer-finish').filter({ visible: true }).click();
+    await expect(page.getByText('What did you do?')).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('focus-panel')).toHaveCount(0);
+    await expect(chips(page)).toHaveCount(0);
   });
 
   test('tapping the chip on another page opens the journal page', async ({ page }) => {
