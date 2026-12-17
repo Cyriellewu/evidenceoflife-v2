@@ -13,7 +13,7 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: { from: () => { throw new Error('demo mode must not touch Supabase'); }, functions: { invoke: vi.fn() } },
 }));
 
-import { PhoneTabBar } from '@/components/PhoneTabBar';
+import { MobileNavChrome } from '@/components/MobileNavChrome';
 import { SHEET_KEYS_BY_TAB, sheetGroups } from '@/components/navConfig';
 import { StickyNotesView } from '@/components/views/StickyNotesView';
 import { LanguageProvider } from '@/hooks/useLanguage';
@@ -35,9 +35,9 @@ describe('Notes is a standalone sheet (the Links hub is gone)', () => {
     expect(JSON.stringify(sheetGroups)).not.toMatch(/links?\b/i);
   });
 
-  it('the phone bottom row has no Links, no Library label and no Deadlines / Habits', () => {
-    render(<LanguageProvider><PhoneTabBar activeTab="today" onTabChange={vi.fn()} /></LanguageProvider>);
-    const drawer = screen.getByTestId('phone-tab-bar');
+  it('the phone drawer has no Links row, no Library label and no Deadlines / Habits rows', () => {
+    render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} /></LanguageProvider>);
+    const drawer = screen.getByRole('dialog');
     expect(within(drawer).queryByText(/^Links$/)).toBeNull();
     expect(within(drawer).queryByText(/^Library$/)).toBeNull();
     expect(within(drawer).getAllByText(/^Notes$/).length).toBeGreaterThan(0);

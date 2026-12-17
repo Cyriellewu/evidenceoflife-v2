@@ -384,6 +384,14 @@ Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer 
 - **Sub-pages have a back word.** Upcoming, Notes and Travel stamps show "‹ Day" (the page Back returns to, e.g. "‹ Map", "‹ Me") in the phone top bar's leading slot, handwriting, primary ink; the phone Back gesture closes the sub-page, the What to eat card and a Map city instead of leaving the app.
 - **Typed day/time preview.** "Buy milk tomorrow 3pm" in the task composer shows one quiet line under the text, clock icon + "Thu · 15:00" in handwriting (no pill). A bare "today/tonight" without a time changes nothing.
 
+## Phone navigation back in a side drawer (2026-12-17, owner reverted the bottom row)
+
+Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is gone again; the places live in the side drawer. This supersedes the "bottom row" section above; pm-17 (Settings is Profile's last line) and pm-18 (pane word on the Day pill) stay.
+
+- **Drawer lines:** Day · Calendar · Map · Notes, then Me (profile, avatar if set) last in the footer. Each line is the bottom row's ink doodle + handwritten word; the current one is ink with a hand-drawn underline, no grey fill. No Settings line (Settings is on Profile).
+- **Opening:** left-edge swipe (push-style drawer, swipe left or tap the card to close) and the ink menu doodle (`DoodleMenu`, never a typed ☰). Pages with a top bar carry it at the bar's right; Day shows it in the empty top-right corner beside the date, clear of the artwork; on Profile it sits on its own slim line above the cover photo, never on the photo.
+- **No reserved bottom space:** `--phone-nav-space` and the row's lift are gone; the Day composer, its pane pill and the timer pill rest at the bottom edge again. Notes gets its top-bar title back (no row says Notes now).
+
 ## Day timeline block toolbar (pm-07)
 - Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
 - Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
