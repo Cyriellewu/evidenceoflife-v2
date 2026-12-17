@@ -3309,7 +3309,7 @@ export function PlanView({
                   <div className="flex items-center px-0.5 py-1.5">
                     <button onClick={() => setArchiveCollapsed(v => !v)} className="flex items-center gap-1.5 flex-1 min-w-0">
                       <DoodleCheck animate={false} strokeWidth={2.4} color="hsl(var(--muted-foreground) / 0.5)" className="h-[11px] w-[11px]" />
-                      <span className="text-footnote font-semibold text-muted-foreground/60">{tLang('plan.done') || 'Done'}</span>
+                      <span className="font-handwriting text-footnote text-muted-foreground">{tLang('plan.done') || 'Done'}</span>
                       <span className="text-caption text-muted-foreground/35">{doneTodos.length}</span>
                       {archiveCollapsed ? <ChevronRight size={11} className="text-muted-foreground/30" /> : <ChevronDown size={11} className="text-muted-foreground/30" />}
                     </button>

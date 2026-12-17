@@ -50,10 +50,10 @@ describe('expanded desktop sidebar', () => {
     }
   });
 
-  it('labels use the app body font (Source Serif 4, like the Plan section headers), not the handwriting font', () => {
+  it('labels are chrome in the handwriting face (picker-page design system), not the brand font', () => {
     renderExpanded();
     for (const l of screen.getAllByTestId('nav-label')) {
-      expect(l.className).not.toContain('font-handwriting');
+      expect(l.className).toContain('font-handwriting');
       expect(l.className).not.toContain('font-brand');
     }
     // The wordmark keeps the brand font.
@@ -64,7 +64,7 @@ describe('expanded desktop sidebar', () => {
     renderExpanded();
     const today = screen.getAllByTestId('nav-label')[0].closest('button')!;
     expect(today.getAttribute('aria-current')).toBe('page');
-    expect(today.className).toContain('bg-primary/10');
+    expect(today.className).toContain('bg-muted');
     expect(today.className).toContain('h-11');
     expect(today.className).not.toMatch(/border|ring|outline/);
     expect(document.querySelectorAll('nav [data-testid="doodle-underline"]')).toHaveLength(0);
@@ -74,7 +74,7 @@ describe('expanded desktop sidebar', () => {
       expect(b.querySelector('svg')?.getAttribute('stroke-width') ?? '1.85').toBe('1.85');
       if (b !== today) {
         expect(b.getAttribute('aria-current')).not.toBe('page');
-        expect(b.className).not.toContain('bg-primary/10');
+        expect(b.className).not.toMatch(/(^| )bg-muted( |$)/);
       }
     }
   });

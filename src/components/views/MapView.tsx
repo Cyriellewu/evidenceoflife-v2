@@ -2133,7 +2133,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
                       <ChevronLeft size={26} strokeWidth={2.4} />
                     </Button>
                     <div className="flex-1 min-w-0">
-                      <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-foreground">{showPlaceDetail.name}</h2>
+                      <h2 className="truncate font-serif text-[17px] font-semibold text-foreground">{showPlaceDetail.name}</h2>
                       <p className="truncate text-footnote text-muted-foreground">
                         {showPlaceDetail.visits} {showPlaceDetail.visits === 1 ? t('map.visit') : t('map.visits')}
                         {showPlaceDetail.lastVisit && <> · {lang === 'zh' ? '最近 ' : 'last '}{formatVisitDateLabel(showPlaceDetail.lastVisit, formatDate)}</>}

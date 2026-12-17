@@ -695,7 +695,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               centerSlot={
                 activeSheet
                   ? (activeSheet === 'notes' || activeSheet === 'postmarks'
-                    ? <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">{activeSheet === 'postmarks' ? t(postmarksTab === 'keepsakes' ? 'collection.title' : 'travel.title') : lang === 'zh' ? '笔记' : 'Notes'}</span>
+                    ? <span className="max-w-[42vw] truncate font-display text-headline text-foreground">{activeSheet === 'postmarks' ? t(postmarksTab === 'keepsakes' ? 'collection.title' : 'travel.title') : lang === 'zh' ? '笔记' : 'Notes'}</span>
                     : upcomingSwitcher)
                   : undefined
               }
