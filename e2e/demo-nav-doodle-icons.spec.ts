@@ -5,7 +5,8 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test('mobile drawer shows hand-drawn doodle nav icons', async ({ page }) => {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   for (const name of ['sun', 'calendar', 'map', 'notepad']) {
@@ -23,7 +24,8 @@ test('mobile drawer shows hand-drawn doodle nav icons', async ({ page }) => {
 test('drawer labels use the app body font', async ({ page }) => {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   const labels = dialog.getByTestId('nav-label');
   await expect(labels.first()).toBeVisible();

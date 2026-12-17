@@ -113,13 +113,22 @@ describe('the phone chrome has a visible menu button', () => {
   const chrome = (hideBar: boolean, onOpenChange = vi.fn()) =>
     render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={onOpenChange} activeTab="today" onTabChange={vi.fn()} hideBar={hideBar} /></LanguageProvider>);
 
-  it.each([false, true])('with the top bar hidden = %s, Open menu is a drawn icon button that opens the drawer', (hideBar) => {
+  it('with the top bar shown, Open menu is a drawn icon button that opens the drawer', () => {
     const onOpenChange = vi.fn();
-    chrome(hideBar, onOpenChange);
+    chrome(false, onOpenChange);
     const btn = screen.getByRole('button', { name: 'Open menu' });
     expect(btn.className).not.toContain('opacity-0');
     expect(btn.className).toMatch(/\bh-9\b/);
     expect(btn.querySelector('[data-testid="doodle-icon-menu"]')).not.toBeNull();
+    fireEvent.click(btn);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it('on pages without a top bar (Day) the menu button is not drawn beside the date; it stays reachable by keyboard', () => {
+    const onOpenChange = vi.fn();
+    chrome(true, onOpenChange);
+    const btn = screen.getByRole('button', { name: 'Open menu' });
+    expect(btn.parentElement!.className).toContain('[&>button]:sr-only');
     fireEvent.click(btn);
     expect(onOpenChange).toHaveBeenCalledWith(true);
   });
