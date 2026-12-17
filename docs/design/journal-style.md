@@ -383,3 +383,5 @@ Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer 
 
 - **Sub-pages have a back word.** Upcoming, Notes and Travel stamps show "‹ Day" (the page Back returns to, e.g. "‹ Map", "‹ Me") in the phone top bar's leading slot, handwriting, primary ink; the phone Back gesture closes the sub-page, the What to eat card and a Map city instead of leaving the app.
 - **Typed day/time preview.** "Buy milk tomorrow 3pm" in the task composer shows one quiet line under the text, clock icon + "Thu · 15:00" in handwriting (no pill). A bare "today/tonight" without a time changes nothing.
+
+- Day header (pm-09): the week strip already circles the day, so the header shows only the month as a quiet handwritten word (year only when not the current year). No big numeral, no weekday. Artwork size is untouched.
