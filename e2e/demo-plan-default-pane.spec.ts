@@ -29,6 +29,37 @@ test.describe('phone (390x844)', () => {
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
     await expect(todayTab(page, 'Tasks')).toHaveAttribute('aria-selected', 'true');
   });
+
+  // Reopening the app on a phone (home-screen PWA or a browser tab) resumes the same page: the
+  // JS state survives, so whatever pane was last open came back. A long time away is a fresh open.
+  test('reopening the app after a long time away starts on Tasks, not the Recap left open', async ({ page }) => {
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await pickTodayPane(page, 'Recap');
+
+    const away = async (ms: number) => {
+      await page.evaluate((ms) => {
+        const setVisibility = (state: 'visible' | 'hidden') => {
+          Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+        setVisibility('hidden');
+        const realNow = Date.now.bind(Date);
+        const skew = ms;
+        Date.now = () => realNow() + skew;
+        setVisibility('visible');
+      }, ms);
+    };
+
+    // A quick trip (photo picker, camera, app switch) keeps the pane.
+    await away(60_000);
+    await expect(todayTab(page, 'Recap')).toHaveAttribute('aria-selected', 'true');
+
+    // Back after an hour: a fresh start on Tasks.
+    await away(60 * 60_000);
+    await expect(todayTab(page, 'Tasks')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByPlaceholder(/add a task/i).filter({ visible: true }).first()).toBeVisible();
+  });
 });
 
 test.describe('desktop (1280x800)', () => {
