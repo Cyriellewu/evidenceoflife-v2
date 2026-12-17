@@ -35,7 +35,6 @@ const translations: Record<string, Record<Lang, string>> = {
   'today.remainPrefix': { zh: '还剩', en: '' },
   'today.onlyToGo': { zh: '件', en: ' to go' },
   'today.thingsDone': { zh: '件已完成', en: ' done' },
-  'profile.todaySummary': { zh: '今天专注 {focus}，记录 {logged} 条，已记录 {days} 天。', en: 'Today: {focus} focused, {logged} logged. {days} days recorded so far.' },
   'profile.time': { zh: '时间', en: 'Time' },
   // Plan
   'plan.list': { zh: '📋 列表', en: '📋 List' },

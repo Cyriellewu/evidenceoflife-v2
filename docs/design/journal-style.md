@@ -409,3 +409,21 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 - One period set everywhere, one component (`PeriodSwitcher`, ink tabs, set in `src/lib/periods.ts`): Week / Month / Year, plus Day only on Calendar and the Day route. No Quarter. Don't hand-roll a new switcher.
 - Day route sheet: ink tabs, no glass pill, no second week strip (change day from the title's date picker), and stops are written lines on the hand-drawn path, not boxed grey cards.
 - Day header (pm-09): the week strip already circles the day, so the header shows only the month as a quiet handwritten word (year only when not the current year). No big numeral, no weekday. Artwork size is untouched.
+
+## Profile A adopted without stickers (owner, 2026-12-17)
+
+Owner picked layout A; note on A: "不想要贴纸" (no stickers).
+
+- **Cover:** a taller photo print (`recap-card`, -0.8° lean) held by one subtle washi strip (`WashiTape`, `bg-primary/20`; tape is not a sticker). The menu doodle stays on its own line above it.
+- **Today line:** small handwriting (`text-subhead`, muted); each clause only when it has something to say: no "0m", no "0 logged", no "0 days" (`profileTodayNote`).
+- **Photos:** a few small prints, each taped, tilted by `printTiltFor(url)` (seeded, ±6°), overlapping slightly. Real photos only: keepsake cut-outs (sticker art) are left out of the row, the album and Recent.
+- **Collection:** one plain handwritten "Collection ›" line; no sticker or postmark previews (the keepsakes page itself is unchanged).
+- **No dividers:** no sprig, wavy rule or hairline between sections (supersedes "leafy sprig between Profile sections" above). Coming up and Recent are written straight on the page; Recent days no longer use the boxed Recap card or its sticker.
+- **Kept from pm-17:** Settings stays the page's last line, not on the name row as A's mockup showed (pm-17 was picked later).
+- Activity heatmap: weekday letters sit outside the sideways scroller and month names that would collide or be cut by the edge are left out.
+
+## Phone Recap: layout C adopted (2026-12-17)
+Owner was shown three mocks (A scrapbook overlap, B flowing column, C diagonal cascade) and ticked none; C was the recommended one ("斜着往下叠 + 页边小字") and the owner asked to go ahead with the Recap redo. It is now the only phone Day › Recap layout (no switch); desktop, Calendar and Profile keep theirs.
+- **Prints** alternate left/right down the whole day (`planCascade`), each leaning 0.8 to 2 degrees, fixed by id (`cascadeTiltFor`, level under reduced motion). A single print tucks slightly under the single print before it; a stack of several prints never tucks (it would cover the caption above). Tape on the outer corner, the sticker on the inner one; the words are written beside the print.
+- **Entries without a photo** are diary margin lines: the time (and done mark) in the margin, one hand-drawn vertical rule, the words in handwriting, the sticker at the end of the line. No boxes, no mini cards, no two-up rows, no hour ruler (the margin times replace it). Text never clamps.
+- Words carry a soft page-colour halo and sit above prints; an e2e check asserts no title, time or sticker is covered.

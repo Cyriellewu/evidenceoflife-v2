@@ -1,25 +1,22 @@
 import { ReactNode, useMemo, useState } from 'react';
 import { focusedMinutes } from '@/lib/dayTime';
 import { LifeHeatmap } from '@/components/today/LifeHeatmap';
-import { DoodleDivider } from '@/components/DoodleDivider';
-import { DoodleSprigDivider } from '@/components/doodles';
 import { LifeCalendar } from '@/components/views/LifeCalendar';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
-import { ChevronRight, RefreshCw, X } from 'lucide-react';
-import { DoodleSettings } from '@/components/DoodleIcons';
+import { RefreshCw, X } from 'lucide-react';
+import { DoodleChevron, DoodleSettings } from '@/components/DoodleIcons';
+import { WashiTape, printTiltFor, profileTodayNote } from '@/components/profile/journalBits';
+import { isKeepsakeMoment } from '@/lib/momentTags';
 import { DoodleUnderline } from '@/components/DoodleCircle';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
-import { pickRecapSticker } from '@/lib/recapSticker';
-import { StreamNode } from '@/components/views/today/RecapScrapbook';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { useProfile } from '@/hooks/useProfile';
 import { useDues } from '@/hooks/useDues';
 import { useLanguage } from '@/hooks/useLanguage';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { TAG_CATEGORY_ICONS } from '@/lib/autoTag';
-import { getMomentDisplayTags } from '@/lib/momentTags';
 import { useAuth } from '@/hooks/useAuth';
 import { anchoredToday, anchoredTodayStr } from '@/lib/demoAnchor';
 import { buildLocalLifeReplay, pickReplayLang, replayStoryMatchesLang, sortReplayEvents } from '@/components/views/today/todayHelpers';
@@ -30,8 +27,6 @@ import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { StorageImage } from "@/components/StorageImage";
 import { SettingsPanel } from '@/components/profile/SettingsPanel';
 import { momentTitle } from '@/components/views/today/todayHelpers';
-import { PostmarkStamp, buildKeepsakeEntries, postmarkTiltFor } from '@/components/views/PostmarkAlbumView';
-import { useDateLocale } from '@/hooks/useDateLocale';
 import { buildRecentDigest, localDay } from '@/lib/recentDigest';
 import { formatShortDate, formatShortDateKey } from '@/lib/timeFormat';
 
@@ -97,8 +92,6 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
   const { dues } = useDues();
   const { lang, t } = useLanguage();
   const zh = lang === 'zh';
-  const { formatDate } = useDateLocale();
-  const keepsakes = useMemo(() => buildKeepsakeEntries(moments, lang, formatDate).slice(0, 5), [moments, lang, formatDate]);
   const dailyArtwork = useMemo(() => getDailyArtwork(new Date()), []);
 
   const [page, setPage] = useState<'profile' | 'settings' | 'calendar'>('profile');
@@ -150,7 +143,9 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
   const recentPhotos = useMemo(() => {
     const seen = new Set<string>();
     const out: { url: string; date: string; momentText: string }[] = [];
+    // Real photos only: a keepsake's cut-out is sticker art and lives in the Collection.
     [...moments]
+      .filter(m => !isKeepsakeMoment(m.tags))
       .sort((a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime())
       .forEach(m => {
         m.photos?.forEach(url => {
@@ -161,6 +156,12 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
       });
     return out;
   }, [moments]);
+
+  // A keepsake's cut-out is sticker art: Profile shows real photos only.
+  const keepsakePhotos = useMemo(
+    () => new Set(moments.filter(m => isKeepsakeMoment(m.tags)).flatMap(m => m.photos ?? [])),
+    [moments],
+  );
 
   const photosByMonth = useMemo(() => groupInOrder(recentPhotos, p => localDay(p.date).slice(0, 7)), [recentPhotos]);
 
@@ -220,40 +221,44 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
 
   const displayTitle = profile?.display_name || (zh ? '我' : 'Me');
   const coverSrc = profile?.homepage_image_url || dailyArtwork.imageUrl;
+  const todayNote = profileTodayNote({ days: evidenceStats.daysRecorded, logged: evidenceStats.proofToday, focusSeconds: todayFocusSeconds }, lang);
+  const sectionLink = 'inline-flex min-h-[44px] items-center gap-0.5 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground';
 
   return (
     <div className="flex-1 w-full overflow-y-auto px-4 pb-14 pt-4 sm:px-5 lg:px-7">
-      <div className="mx-auto max-w-[760px] space-y-7">
-        {/* Who + today, straight on the page. Editing lives in Settings only. */}
+      <div className="mx-auto max-w-[760px] space-y-8">
+        {/* Who + today. The cover is a print taped onto the page; editing lives in Settings only. */}
         <section data-testid="profile-hero">
-          <div className="relative h-28 overflow-hidden rounded-xl sm:h-36">
-            <StorageImage
-              src={coverSrc}
-              alt={profile?.homepage_image_url ? '' : `${dailyArtwork.title} by ${dailyArtwork.artist}`}
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover"
-              onError={(event) => { event.currentTarget.src = monetPainting; }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background/30" />
+          <div className="px-2 pt-2">
+            <div data-testid="profile-cover-print" className="recap-card relative p-1.5" style={{ transform: 'rotate(-0.8deg)' }}>
+              <WashiTape className="-top-2 left-6" rotate={-4} />
+              <div className="relative h-36 overflow-hidden rounded-[2px] sm:h-44">
+                <StorageImage
+                  src={coverSrc}
+                  alt={profile?.homepage_image_url ? '' : `${dailyArtwork.title} by ${dailyArtwork.artist}`}
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 h-full w-full object-cover"
+                  onError={(event) => { event.currentTarget.src = monetPainting; }}
+                />
+              </div>
+            </div>
           </div>
           <div className="px-1">
-            <div className="relative -mt-8 flex items-end gap-3 pl-3">
+            <div className="relative -mt-9 flex items-end gap-3 pl-5">
               <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-full border-[3px] border-background bg-secondary">
                 {profile?.avatar_url ? (
                   <StorageImage src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center text-[28px]">🌱</span>
+                  <span className="flex h-full w-full items-center justify-center text-title1">🌱</span>
                 )}
               </div>
             </div>
-            <h1 className="mt-2 truncate font-serif text-[24px] font-semibold text-foreground">{displayTitle}</h1>
-
-            <p data-testid="profile-summary" className="mt-2 font-handwriting text-title3 text-foreground/80">
-              {t('profile.todaySummary')
-                .replace('{focus}', formatDuration(todayFocusSeconds, lang))
-                .replace('{logged}', String(evidenceStats.proofToday))
-                .replace('{days}', String(evidenceStats.daysRecorded))}
-            </p>
+            <h1 className="mt-3 break-words pl-1 font-serif text-title2 text-foreground">{displayTitle}</h1>
+            {todayNote && (
+              <p data-testid="profile-summary" className="mt-1 pl-1 font-handwriting text-subhead text-muted-foreground">
+                {todayNote}
+              </p>
+            )}
           </div>
         </section>
 
@@ -261,66 +266,54 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
           <Section
             title={zh ? '照片' : 'Photos'}
             action={
-              <button type="button" onClick={() => setAlbumOpen(true)} className="inline-flex items-center gap-0.5 text-subhead text-primary">
-                {zh ? `全部 ${recentPhotos.length}` : `All ${recentPhotos.length}`} <ChevronRight size={15} />
+              <button type="button" onClick={() => setAlbumOpen(true)} className={sectionLink}>
+                {zh ? `全部 ${recentPhotos.length}` : `All ${recentPhotos.length}`} <DoodleChevron size={14} />
               </button>
             }
           >
-            <div className="-mx-4 overflow-x-auto px-4 no-scrollbar sm:-mx-5 sm:px-5">
-              <div className="flex gap-2">
-                {recentPhotos.slice(0, 20).map(photo => (
-                  <button
-                    key={photo.url}
-                    type="button"
-                    onClick={() => setLightboxPhotos([photo.url])}
-                    title={`${shortDate(photo.date, lang)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
-                    className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-secondary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                  >
-                    <StorageImage src={photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />
-                  </button>
-                ))}
+            {/* A few small prints, each taped down at its own slight lean, overlapping a little. */}
+            <div className="-mx-4 overflow-x-auto px-5 no-scrollbar sm:-mx-5 sm:px-6">
+              <div data-testid="profile-photo-prints" className="flex items-start pb-1 pr-4 pt-3">
+                {recentPhotos.slice(0, 20).map((photo, i) => {
+                  const tilt = printTiltFor(photo.url);
+                  return (
+                    <button
+                      key={photo.url}
+                      type="button"
+                      data-testid="profile-photo-print"
+                      onClick={() => setLightboxPhotos([photo.url])}
+                      title={`${shortDate(photo.date, lang)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
+                      aria-label={`${shortDate(photo.date, lang)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
+                      className={cn(
+                        'recap-card relative flex-shrink-0 p-1 pb-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                        i > 0 && '-ml-1.5',
+                      )}
+                      style={{ transform: `rotate(${tilt}deg)`, zIndex: i % 3 }}
+                    >
+                      <WashiTape className="-top-2 left-1/2 -ml-3 !h-3 !w-6" rotate={tilt > 0 ? -5 : 5} />
+                      <StorageImage src={photo.url} alt="" loading="lazy" className="h-[76px] w-[76px] rounded-[1px] bg-secondary/40 object-cover" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </Section>
         )}
 
+        {/* The keepsakes page stays one tap away; no sticker or postmark previews on Profile. */}
         {onOpenCollection && (
-          <Section
-            title={t('collection.title')}
-            action={
-              <button type="button" data-testid="profile-collection" onClick={onOpenCollection} className="inline-flex items-center gap-0.5 text-subhead text-primary">
-                {t('collection.open')} <ChevronRight size={15} />
-              </button>
-            }
-          >
-            {keepsakes.length === 0 ? (
-              <p className="text-subhead text-muted-foreground">{t('collection.hint')}</p>
-            ) : (
-              <div className="-mx-4 overflow-x-auto px-4 py-1 no-scrollbar sm:-mx-5 sm:px-5">
-                <div data-testid="profile-collection-row" className="flex items-center gap-2">
-                  {keepsakes.map(({ id, mark }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      data-testid="profile-collection-item"
-                      onClick={onOpenCollection}
-                      aria-label={`${mark.place ? `${mark.place}, ` : ''}${mark.date}`}
-                      className="h-24 w-24 flex-shrink-0 rounded-full transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                      <PostmarkStamp {...mark} tilt={postmarkTiltFor(id)} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Section>
+          <h2 className="px-1">
+            <button type="button" data-testid="profile-collection" onClick={onOpenCollection} className="inline-flex min-h-[44px] items-center gap-1 font-handwriting text-title3 text-foreground transition-colors hover:text-primary">
+              {t('collection.title')} <DoodleChevron size={16} className="text-muted-foreground" />
+            </button>
+          </h2>
         )}
 
         <Section
           title={zh ? '活跃日历' : 'Activity'}
           action={
-            <button type="button" onClick={() => setPage('calendar')} className="inline-flex items-center gap-0.5 text-subhead text-primary">
-              {zh ? '全年' : 'Year'} <ChevronRight size={15} />
+            <button type="button" onClick={() => setPage('calendar')} className={sectionLink}>
+              {zh ? '全年' : 'Year'} <DoodleChevron size={14} />
             </button>
           }
         >
@@ -329,24 +322,23 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
 
         {upcomingDues.length > 0 && (
           <Section title={zh ? '快到期' : 'Coming up'}>
-            <div className="divide-y divide-transparent">
-              {upcomingDues.map((due, i) => (
-                <div key={due.id} className="relative flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                  {i > 0 && <DoodleDivider edge="top" className="text-border/50" seed={i + 9} />}
+            <ul data-testid="profile-coming-up" className="space-y-2.5">
+              {upcomingDues.map(due => (
+                <li key={due.id} className="flex items-baseline gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-subhead text-foreground">{due.title}</p>
+                    <p className="break-words text-subhead text-foreground">{due.title}</p>
                     {due.steps?.length > 0 && (
                       <p className="text-footnote text-muted-foreground">
                         {due.steps.filter(s => s.is_completed).length}/{due.steps.length} {zh ? '步' : 'steps'}
                       </p>
                     )}
                   </div>
-                  <span className="flex-shrink-0 text-footnote tabular-nums text-muted-foreground">
+                  <span className="flex-shrink-0 font-handwriting text-footnote tabular-nums text-muted-foreground">
                     {due.due_date ? shortDate(due.due_date, lang) : ''}
                   </span>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </Section>
         )}
 
@@ -360,66 +352,60 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                   : `This week: ${digest.week.days} ${digest.week.days === 1 ? 'day' : 'days'}, ${digest.week.moments} ${digest.week.moments === 1 ? 'moment' : 'moments'}${digest.week.focusSeconds > 0 ? `, ${formatDuration(digest.week.focusSeconds, lang)}` : ''}`}
               </p>
               )}
-              <ol data-testid="recent-timeline" className="space-y-3">
-                {digest.days.map((day, di) => {
+              {/* Each day is written straight on the page: the date in hand, its headline, a print or two. */}
+              <ol data-testid="recent-timeline" className="space-y-5">
+                {digest.days.map(day => {
                   const open = openDay === day.key;
+                  const photos = day.photos.filter(url => !keepsakePhotos.has(url));
                   const meta = [
                     day.moreCount > 0 ? (zh ? `另外 ${day.moreCount} 条` : `+${day.moreCount} more`) : null,
-                    day.photos.length > 0 ? (zh ? `${day.photos.length} 张照片` : `${day.photos.length} ${day.photos.length === 1 ? 'photo' : 'photos'}`) : null,
+                    photos.length > 0 ? (zh ? `${photos.length} 张照片` : `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}`) : null,
                     day.focusSeconds > 0 ? formatDuration(day.focusSeconds, lang) : null,
-                    day.photos.length === 0 && day.focusSeconds <= 0 ? day.topTag : null,
+                    photos.length === 0 && day.focusSeconds <= 0 ? day.topTag : null,
                   ].filter(Boolean).join(', ');
                   return (
                     <li key={day.key} data-testid="recent-day" className="list-none">
-                      <StreamNode
-                        entryId={day.headline.id}
-                        textLength={momentTitle(day.headline.text).length}
-                        timeStr={dayTitle(day.key, zh)}
-                        color="hsl(var(--primary))"
-                        tape={day.photos.length > 0}
-                        written={day.photos.length > 0 ? false : undefined}
-                        sticker={pickRecapSticker({ title: momentTitle(day.headline.text), tags: day.headline.tags, emoji: day.headline.emoji || undefined })}
-                      >
-                        <div className="flex items-start gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setOpenDay(open ? null : day.key)}
-                            aria-expanded={open}
-                            data-testid="recent-day-toggle"
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <p className="line-clamp-2 text-subhead text-foreground">
-                              {momentTitle(day.headline.text) || (zh ? '一条记录' : 'A moment')}
-                            </p>
-                            {meta && <p className="mt-0.5 text-footnote text-muted-foreground">{meta}</p>}
-                          </button>
-                          {day.photos.length > 0 && (
-                            <div className="flex flex-shrink-0 gap-1.5">
-                              {day.photos.slice(0, 2).map(url => (
-                                <button
-                                  key={url}
-                                  type="button"
-                                  onClick={() => setLightboxPhotos(day.photos)}
-                                  aria-label={zh ? '查看照片' : 'View photos'}
-                                  className="h-11 w-11 overflow-hidden rounded-xl bg-secondary/40"
-                                >
-                                  <StorageImage src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        {open && (
-                          <ul data-testid="recent-day-entries" className="mt-2 space-y-1.5">
-                            {day.entries.map(entry => (
-                              <li key={entry.id} className="flex items-start gap-1.5 text-subhead leading-snug text-foreground/85">
-                                {entry.emoji && <DoodleEmoji emoji={entry.emoji} className="mt-0.5 flex-shrink-0" />}
-                                <span className="line-clamp-2 min-w-0">{momentTitle(entry.text) || (zh ? '一条记录' : 'A moment')}</span>
-                              </li>
+                      <div className="flex items-start gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setOpenDay(open ? null : day.key)}
+                          aria-expanded={open}
+                          data-testid="recent-day-toggle"
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <p className="font-handwriting text-footnote tabular-nums text-muted-foreground">{dayTitle(day.key, zh)}</p>
+                          <p className="mt-0.5 break-words text-subhead text-foreground">
+                            {momentTitle(day.headline.text) || (zh ? '一条记录' : 'A moment')}
+                          </p>
+                          {meta && <p className="mt-0.5 text-footnote text-muted-foreground">{meta}</p>}
+                        </button>
+                        {photos.length > 0 && (
+                          <div className="flex flex-shrink-0 pt-1">
+                            {photos.slice(0, 2).map((url, i) => (
+                              <button
+                                key={url}
+                                type="button"
+                                onClick={() => setLightboxPhotos(photos)}
+                                aria-label={zh ? '查看照片' : 'View photos'}
+                                className={cn('recap-card relative p-0.5 pb-1.5', i > 0 && '-ml-2')}
+                                style={{ transform: `rotate(${printTiltFor(url)}deg)` }}
+                              >
+                                <StorageImage src={url} alt="" loading="lazy" className="h-11 w-11 rounded-[1px] bg-secondary/40 object-cover" />
+                              </button>
                             ))}
-                          </ul>
+                          </div>
                         )}
-                      </StreamNode>
+                      </div>
+                      {open && (
+                        <ul data-testid="recent-day-entries" className="mt-2 space-y-1.5">
+                          {day.entries.map(entry => (
+                            <li key={entry.id} className="flex items-start gap-1.5 text-subhead leading-snug text-foreground/85">
+                              {entry.emoji && <DoodleEmoji emoji={entry.emoji} className="mt-0.5 flex-shrink-0" />}
+                              <span className="min-w-0 break-words">{momentTitle(entry.text) || (zh ? '一条记录' : 'A moment')}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </li>
                   );
                 })}
@@ -435,8 +421,8 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
         <Section
           title={zh ? '回顾' : 'Look back'}
           action={
-            <button type="button" onClick={generateLifeReplay} disabled={replayLoading} className="inline-flex items-center gap-1 text-subhead text-primary disabled:opacity-50">
-              <RefreshCw size={13} className={replayLoading ? 'animate-spin' : ''} />
+            <button type="button" onClick={generateLifeReplay} disabled={replayLoading} className={cn(sectionLink, 'gap-1 disabled:opacity-50')}>
+              <RefreshCw size={13} className={replayLoading ? 'motion-safe:animate-spin' : ''} />
               {zh ? '讲讲今天' : 'Replay today'}
             </button>
           }
@@ -460,16 +446,16 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
           )}
         </Section>
 
-        {/* Settings is the page's last line, in plain sight (it used to hide as a gear on the cover photo). */}
+        {/* pm-17: Settings is the page's last line, in plain sight (not a gear on the cover photo). */}
         <button
           type="button"
           data-testid="profile-settings-row"
           onClick={() => setPage('settings')}
-          className="flex w-full items-center gap-2.5 border-t border-border/45 pt-4 text-left font-handwriting text-title3 text-foreground/85 transition-colors hover:text-foreground"
+          className="flex min-h-[44px] w-full items-center gap-2.5 px-1 text-left font-handwriting text-title3 text-foreground/85 transition-colors hover:text-foreground"
         >
           <DoodleSettings size={20} strokeWidth={1.8} className="shrink-0" />
           <span className="flex-1">{zh ? '设置' : 'Settings'}</span>
-          <ChevronRight size={16} className="text-muted-foreground" aria-hidden />
+          <DoodleChevron size={16} className="text-muted-foreground" />
         </button>
       </div>
 
@@ -524,10 +510,10 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
 }
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  // Written on the page: a handwritten heading with its link beside it, no rule or sprig between sections.
   return (
-    <section className="min-w-0 pt-1">
-      <DoodleSprigDivider size={15} className="mx-auto mb-4 text-muted-foreground/60" />
-      <div className="mb-3 flex items-center justify-between gap-3">
+    <section className="min-w-0 px-1">
+      <div className="mb-2 flex items-baseline gap-3">
         <h2 className="font-handwriting text-title3 text-foreground">{title}</h2>
         {action}
       </div>
