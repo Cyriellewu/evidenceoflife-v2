@@ -1,14 +1,16 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { pickTodayPane } from './support/phone';
 
-// Focus timer overlay on /demo-app: an edited end time is what gets saved, and
-// every key control stays fully on screen on a small phone with long titles.
+// Classic focus timer overlay (?timerLayout=c) on /demo-app: an edited end time
+// is what gets saved, and every key control stays fully on screen on a small
+// phone with long titles. The default sheet layout is covered by
+// demo-timer-sheet.spec.ts.
 
 const EN_TITLE = 'Prepare the quarterly planning review deck for the whole leadership team';
 const ZH_TITLE = '准备季度规划评审材料并同步给整个领导团队以及所有相关的合作伙伴负责人';
 
 async function openDemo(page: Page) {
-  await page.goto('/demo-app');
+  await page.goto('/demo-app?timerLayout=c');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 

@@ -30,7 +30,8 @@ function setup(todo: Todo = makeTodo()) {
     onCancel: vi.fn(),
     onUpdateEndTime: vi.fn(),
   };
-  const view = render(<FocusTimerOverlay todo={todo} {...fns} />);
+  // Classic layout (?timerLayout=c): the ring and sheet layouts have their own tests.
+  const view = render(<FocusTimerOverlay todo={todo} layout="c" {...fns} />);
   return { ...fns, todo, view };
 }
 

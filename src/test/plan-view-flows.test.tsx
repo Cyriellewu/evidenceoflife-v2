@@ -336,7 +336,8 @@ describe('PlanView task card with steps', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
     fireEvent.click(within(card).getAllByRole('button', { name: 'Start step timer' })[0]);
     const badge = await within(card).findByTestId('plan-task-step-running');
-    expect(badge).toHaveTextContent(/^\d\d:\d\d$/);
+    // elapsed with a unit, never a bare 07:04 that reads as a clock time (pm-15)
+    expect(badge).toHaveTextContent(/^\d+(s|m)$/);
     // Still visible once the steps are collapsed again.
     fireEvent.click(within(card).getByRole('button', { name: 'Collapse steps' }));
     expect(within(card).getByTestId('plan-task-step-running')).toBeInTheDocument();
@@ -350,7 +351,7 @@ describe('PlanView task card with steps', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
     fireEvent.click(within(card).getAllByRole('button', { name: 'Start step timer' })[0]);
     const capsule = await screen.findByTestId('step-timer-capsule');
-    expect(capsule).toHaveTextContent(/\d\d:\d\d$/);
+    expect(capsule).toHaveTextContent(/\d+(s|m)$/);
     expect(within(capsule).getByRole('button', { name: /^Draft project notes · / })).toBeInTheDocument();
     expect(within(capsule).queryByRole('button', { name: 'Pause' })).toBeNull();
     // Collapsing the steps keeps it: the capsule is the point when the list is scrolled away.
@@ -358,7 +359,7 @@ describe('PlanView task card with steps', () => {
     expect(screen.getAllByTestId('step-timer-capsule')).toHaveLength(1);
   });
 
-  it('ticks the parent running badge from 00:00 to 00:01 as the clock advances', async () => {
+  it('ticks the parent running badge from 0s to 1s as the clock advances', async () => {
     renderPlan();
     const title = await screen.findByText('Draft project notes');
     const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
@@ -367,9 +368,9 @@ describe('PlanView task card with steps', () => {
     try {
       fireEvent.click(within(card).getAllByRole('button', { name: 'Start step timer' })[0]);
       const badge = within(card).getByTestId('plan-task-step-running');
-      expect(badge).toHaveTextContent('00:00');
+      expect(badge).toHaveTextContent('0s');
       await act(async () => { vi.advanceTimersByTime(1000); });
-      expect(within(card).getByTestId('plan-task-step-running')).toHaveTextContent('00:01');
+      expect(within(card).getByTestId('plan-task-step-running')).toHaveTextContent('1s');
     } finally {
       vi.useRealTimers();
     }

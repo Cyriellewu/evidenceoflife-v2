@@ -358,6 +358,16 @@ Owner approved dd-01..dd-39 ("just add these little icons, they're all good") an
 - **Not swapped:** the date circle in the week strip and month wall (the existing `DoodleCircle` is already a loose ring and draws on when the day changes; the static dd-01 would lose that). Postmark and ticket stub wait for a place that needs them (Map already has travel stamps; there is no transport moment yet).
 - **Notes backing (variant c):** a note is a notebook leaf, one thin margin line in the accent 12px from the left edge, with the old 16px left padding kept so text keeps its width on a phone (the earlier mock lost about a third of the row).
 
+## Focus timer: cut down to its core (2026-12)
+
+Owner: "When I tap into the timer there is too much in it; it is hard to use. Not just the wording: the whole interaction." `?timerLayout=a|b|c` switches layouts (read once per load).
+
+- **Chosen, B (sheet, the default):** starting a timer covers nothing: the row gets its live underline and the pill appears. Tapping the pill scrolls to the task and expands it in place into a small paper sheet at the bottom: mini ring + sapling, the title, the elapsed time ("24:03 focused"), Pause and Finish. Finish turns the same sheet into "What did you do?" (handwriting label, one ruled line, optional), "Task is done", "Ends now · change", and Don't save / Keep going / Save. The pill's own square button is Finish, so stop + save is two taps from anywhere. A quiet "Saved 24 min" toast confirms.
+- **Rejected, A (ring card):** the same core in a centred card with the big ring. Calm, but it is still a full-screen mode: starting needs a second tap to get back to the list, and the big ring plus big clock is "big text with empty space".
+- **Kept as C (classic):** the earlier overlay, only for comparison and for its tests.
+- **Cut from the running view:** tag chip, tree stage words (Seed, Sprout, Big Tree), "Previously 30m · Task 65%", the "Ends at" row (often already past), the separate × discard, the progress slider and its hint paragraph, and the second "how did it feel" sheet with mood emoji. Discard now asks twice in the finish step.
+- **Pill (pm-05, pm-15):** one pill on every page (the round phone bubble is gone). It shows elapsed time with a unit ("12m", not "07:04"), sits on the page colour so text never shows through, and its height is kept free at the bottom of the task list, timeline and calendar (`--timer-pill-reserve`). Only one task row reads as Ongoing: the timer started last.
+
 ## Phone navigation: bottom row, no ☰ (2026-12, pm-33 / pm-17 / pm-18)
 
 Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer is gone from every page, and so is its left-edge swipe (an edge swipe now does nothing in the app).

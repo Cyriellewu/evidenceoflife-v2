@@ -849,7 +849,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         // both stretched edge to edge on a 1900px window.
         <div
           onKeyDown={handleMonthKeyDown}
-          className="flex min-h-0 flex-1 flex-col pb-[max(5.5rem,calc(4.25rem+env(safe-area-inset-bottom)))] lg:mx-auto lg:w-full lg:max-w-[1480px] lg:flex-row lg:items-stretch lg:gap-8 lg:px-8 lg:pb-6 lg:pt-2"
+          className="flex min-h-0 flex-1 flex-col pb-[max(5.5rem,calc(4.25rem+env(safe-area-inset-bottom)),var(--timer-pill-reserve,0px))] lg:mx-auto lg:w-full lg:max-w-[1480px] lg:flex-row lg:items-stretch lg:gap-8 lg:px-8 lg:pb-6 lg:pt-2"
         >
           {/* Month wall: each day shows its photo (or a colour patch), the date on top */}
           <div ref={monthGridRef} data-testid="month-grid" className="shrink-0 touch-none px-2 sm:px-3 lg:min-w-0 lg:flex-1 lg:px-0">
