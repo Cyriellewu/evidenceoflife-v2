@@ -8,7 +8,7 @@ import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { TimeTexture, TextureSlot } from '@/components/today/TimeTexture';
-import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
+import { focusedMinutes } from '@/lib/dayTime';
 import {
   partitionUnionMinutesByTag,
   type TaggedMinuteSlot,
@@ -103,9 +103,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
   const catPlanned = new Map<string, { min: number; items: string[] }>();
   const catActual = new Map<string, { min: number; items: string[] }>();
 
-  /** All timed spans — merged for headline totalActiveMin (overlap / duplicate aware). */
-  const focusIntervalsMs: { start: number; end: number }[] = [];
-
   const wallPlannedSlots: TaggedMinuteSlot[] = [];
   const wallActualSlots: TaggedMinuteSlot[] = [];
   const orphanPlannedMinByTag = new Map<string, number>();
@@ -143,9 +140,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
   for (const t of completedScheduled) {
     if (t.timer_started_at && t.timer_ended_at) {
       const tag = normalizeDriftTag(t, t.title);
-      const startMs = parseISO(t.timer_started_at).getTime();
-      const endMs = parseISO(t.timer_ended_at).getTime();
-      focusIntervalsMs.push({ start: startMs, end: endMs });
       const s = parseISO(t.timer_started_at);
       const e = parseISO(t.timer_ended_at);
       const sm = s.getHours() * 60 + s.getMinutes();
@@ -164,7 +158,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
       const tag = normalizeDriftTag(t, t.title);
       const startMs = Math.max(parseISO(t.timer_started_at).getTime(), dayStartMs);
       if (startMs < now) {
-        focusIntervalsMs.push({ start: startMs, end: now });
         const s = new Date(startMs);
         const e = new Date(now);
         const sm = s.getHours() * 60 + s.getMinutes();
@@ -191,7 +184,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
       // Stopped timer uses its recorded end; a still-running one counts up to "now".
       const endMs = m.timer_ended_at ? parseISO(m.timer_ended_at).getTime() : now;
       if (endMs <= startMs) continue;
-      focusIntervalsMs.push({ start: startMs, end: endMs });
       const s = new Date(startMs);
       const e = new Date(endMs);
       const sm = s.getHours() * 60 + s.getMinutes();
@@ -215,7 +207,8 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
     if (cur) cur.min = actualMinByTag.get(tag) ?? 0;
   }
 
-  const totalActiveMin = Math.round(mergedWallClockFocusMinutes(focusIntervalsMs));
+  // "Focused" is defined once in lib/dayTime so every screen shows the same number.
+  const totalActiveMin = focusedMinutes(allTodos, moments, todayDateStr, now);
 
   const allTags = new Set([...catPlanned.keys(), ...catActual.keys()]);
   const categories: CategoryData[] = [...allTags].map(tag => ({

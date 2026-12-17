@@ -1,4 +1,5 @@
 import { ReactNode, useMemo, useState } from 'react';
+import { focusedMinutes } from '@/lib/dayTime';
 import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { LifeCalendar } from '@/components/views/LifeCalendar';
@@ -117,12 +118,10 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
     }),
     [importedEvents, todayStr],
   );
+  // Same "focused" number as Plan and Recap (shared helper), not a raw sum of timers.
   const todayFocusSeconds = useMemo(
-    () => (
-      todayMoments.reduce((sum, m) => sum + (m.timer_seconds || 0), 0) +
-      todayTodos.reduce((sum, todo) => sum + (todo.timer_seconds || 0), 0)
-    ),
-    [todayMoments, todayTodos],
+    () => focusedMinutes(todos, moments, todayStr) * 60,
+    [todos, moments, todayStr],
   );
   const evidenceStats = useMemo(() => {
     const recordedDays = new Set<string>();
