@@ -95,7 +95,7 @@ describe('StreamNode (journal card)', () => {
     expect(paper.className).toContain('max-lg:rotate-[var(--tilt)]');
     expect(paper.className).not.toMatch(/(^|\s)rotate-/);
     expect(Math.abs(parseFloat(paper.style.getPropertyValue('--tilt')))).toBeLessThanOrEqual(1);
-    expect(paper.className).toContain('rounded-[4px]');
+    expect(paper.className).toContain('recap-card');
     expect(paper.className).not.toMatch(/rounded-xl|gradient/);
     expect(paper.className).toContain('max-w-[34ch]');
     expect(screen.queryByTestId('recap-card-outline')).toBeNull();
@@ -109,7 +109,7 @@ describe('StreamNode (journal card)', () => {
     );
     const entry = screen.getByTestId('recap-entry');
     expect(entry).toHaveAttribute('data-look', 'print');
-    expect(entry.innerHTML).not.toMatch(/shadow-\[0_2px_8px|rounded-\[4px\]|bg-card/);
+    expect(entry.innerHTML).not.toMatch(/recap-card/);
     const print = screen.getByTestId('recap-print');
     expect(print).toContainElement(screen.getByAltText('print'));
     expect(print).toContainElement(screen.getByTestId('recap-washi'));
@@ -191,7 +191,7 @@ describe('small journal pieces', () => {
     expect(cards).toHaveLength(5);
     expect(screen.queryByTestId('recap-mini-outline')).toBeNull();
     expect(screen.queryByTestId('recap-mini-tape')).toBeNull();
-    expect(cards[0].className).toContain('rounded-[4px]');
+    expect(cards[0].className).toContain('recap-card');
     // One sticker per mini card, and it is the entry's own.
     for (const card of cards) {
       expect(within(card).getAllByTestId('recap-sticker')).toHaveLength(1);

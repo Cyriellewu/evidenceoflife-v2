@@ -1455,6 +1455,15 @@
   background-position: 8px 8px;
 }
 
+/* Recap moment cards as paper: small radius, one soft shadow, no border or gradient.
+   A warm paper tone from the surface tokens (chosen over an off-white sheet, which
+   glared on the dark page; see docs/design/journal-style.md). */
+.recap-card {
+  background: hsl(var(--surface-contrast));
+  border-radius: 3px;
+  box-shadow: 0 1px 1px hsl(0 0% 0% / 0.12), 0 6px 12px -8px hsl(0 0% 0% / 0.5);
+}
+
 /* Postmark album page: a quiet sheet of dot paper in the card tone. */
 .postmark-page {
   background-color: hsl(var(--card));
@@ -1522,6 +1531,8 @@ html[data-today-switcher-live] .today-dock-shift {
   border-bottom: 1px solid hsl(var(--foreground) / 0.22);
   transition: border-color 160ms ease;
 }
+/* Recap's dock floats over scrolling photos: the ruled line gets the page colour behind it so nothing bleeds through the text. */
+.recap-dock .composer-ruled { background: hsl(var(--background)); }
 .composer-ruled:focus-within { border-bottom-color: hsl(var(--primary) / 0.7); }
 
 .glass-capsule {

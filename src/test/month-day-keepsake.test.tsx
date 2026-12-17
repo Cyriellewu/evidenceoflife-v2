@@ -43,7 +43,7 @@ describe('MonthDayPage short entries', () => {
     const looks = screen.getAllByTestId('recap-entry').map(e => e.getAttribute('data-look'));
     expect(looks).toEqual(['written', 'note', 'note']);
     const entries = screen.getAllByTestId('recap-entry');
-    expect(entries[0].innerHTML).toContain('max-lg:bg-transparent');
-    expect(entries[1].innerHTML).not.toContain('max-lg:bg-transparent');
+    expect(entries[0].innerHTML).toContain('max-lg:!bg-transparent');
+    expect(entries[1].innerHTML).not.toContain('max-lg:!bg-transparent');
   });
 });

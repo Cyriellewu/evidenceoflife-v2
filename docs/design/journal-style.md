@@ -204,3 +204,16 @@ Owner: the Timeline pane still read as a hard rectangle sitting on the page; it 
   dot-grid page it is now one ruled line (foreground at 0.22, primary when focused),
   with no pill, no blur, no fade strip, and an ink arrow instead of a filled send disc.
   Phone keeps the floating glass composer, because it sits over scrolling content.
+
+## Desktop Recap: written on the page, not boxed (2026-12)
+
+Owner: the Recap still looked like several apps stitched together next to the journal-style Plan page.
+
+- **Route and Revisit:** no border, fill or big radius. The title is written on the page (same serif heading face), Revisit's numbers stay inline with their labels, and the map keeps a small radius (`rounded-md`) because it is a picture. Life Replay (the sticky note) is unchanged.
+- **Revisit Week / Month / Year:** plain ink tabs (`role=tab`): the current word is `text-foreground` with a short pen stroke (`DoodleUnderline`), the rest `text-muted-foreground`. No pill, no thumb. `SlidingSegmented` was not used: on main it is still the glass pill, which is exactly what was rejected.
+- **Composer:** desktop Recap uses `<Composer ruled>` like the Plan task composer. The Recap dock floats over scrolling photos, so `.recap-dock .composer-ruled` carries the page colour behind the line; otherwise the picture bleeds through the text. Phone keeps the glass pill.
+- **Time-of-day headings:** handwriting face (`font-handwriting text-title3`) with a short hand-drawn underline; the full-width rule is gone (journal batch item 3).
+- **Moment cards (`.recap-card`):** 3px radius, one soft shadow, no border or gradient. Screenshotted two variants in dark and light on /demo-app at 1440x900:
+  - **Chosen, A, warm paper from tokens** (`--surface-contrast`): in dark it is a barely lifted warm grey that sits calmly on the black dot grid; in light it is white paper with a soft shadow.
+  - **Rejected, B, off-white sheet (warm 93% lightness, ink flipped dark):** legible, but in dark mode four bright slabs on a black page dominate the photos and the Life Replay note, so the page stopped reading as calm. Also needed local `--foreground` overrides inside every card (fragile). Revisit if the owner wants literal "off-white paper" in dark.
+- Not done: the "very faint paper grain" of batch item 1 (kept the diff small). Washi tape colours (item 2) and OnThisDayCard (still a boxed gradient card, not in this brief) are untouched.

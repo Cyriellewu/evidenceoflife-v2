@@ -1,4 +1,5 @@
 import { DoodleDivider } from '@/components/DoodleDivider';
+import { DoodleUnderline } from '@/components/DoodleCircle';
 import { useMemo, useState } from 'react';
 import type { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -56,7 +57,7 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
   ].filter(Boolean) as { value: number; labelKey: string }[];
 
   return (
-    <section className="rounded-2xl border border-border/40 bg-card p-4">
+    <section data-testid="memory-horizons" className="px-1">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-[17px] font-semibold tracking-tight text-foreground">{t('horizon.title')}</h3>
         <span className="text-footnote text-muted-foreground">
@@ -64,20 +65,21 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
         </span>
       </div>
 
-      {/* Segmented control — progressive disclosure across the three layers. */}
-      <div className="mt-3 flex rounded-lg bg-secondary/60 p-0.5">
+      {/* Ink tabs: words on the page, the current one has a short pen stroke under it. */}
+      <div role="tablist" aria-label={t('horizon.title')} data-testid="horizon-tabs" className="mt-3 flex gap-5">
         {HORIZONS.map(({ id, labelKey }) => (
           <button
             key={id}
             type="button"
+            role="tab"
+            aria-selected={horizon === id}
             onClick={() => setHorizon(id)}
-            className={`flex-1 rounded-md py-1 text-footnote font-medium transition-colors ${
-              horizon === id
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
+            className={`relative pb-1.5 text-subhead transition-colors ${
+              horizon === id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             {t(labelKey)}
+            {horizon === id && <DoodleUnderline animate={false} variant={1} strokeWidth={2.2} className="!inset-x-0 !-bottom-0.5" />}
           </button>
         ))}
       </div>

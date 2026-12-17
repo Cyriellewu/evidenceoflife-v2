@@ -215,8 +215,8 @@ export function RecapMiniCard({ entry, onOpen }: { entry: MiniEntry; index?: num
       aria-label={entry.label}
       onClick={() => onOpen(entry.id)}
       className={cn(
-        'group relative block min-h-14 min-w-0 max-w-[34ch] rounded-[4px] bg-card px-3 pb-2 pt-2.5 text-left shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)] transition-transform active:scale-[0.98]',
-        entry.faded && 'border border-dashed border-foreground/30 opacity-70 shadow-none',
+        'group relative block min-h-14 min-w-0 max-w-[34ch] recap-card px-3 pb-2 pt-2.5 text-left transition-transform active:scale-[0.98]',
+        entry.faded && 'border border-dashed border-foreground/30 opacity-70 !shadow-none',
       )}
     >
       <span className="relative flex min-w-0 flex-col gap-1">
@@ -411,12 +411,12 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
         className={cn(
           'relative w-fit min-w-[9rem] max-w-full',
           // Written on the page (short phone entry): no paper, just a little room to tap. Otherwise a small paper note.
-          'rounded-[4px] bg-card px-3 pb-3 pt-2 shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)]',
-          isWritten && 'max-lg:rounded-none max-lg:bg-transparent max-lg:px-1 max-lg:pb-2 max-lg:pt-1 max-lg:shadow-none',
+          'recap-card px-3 pb-3 pt-2',
+          isWritten && 'max-lg:!rounded-none max-lg:!bg-transparent max-lg:px-1 max-lg:pb-2 max-lg:pt-1 max-lg:!shadow-none',
           // Phone: each slip sits a hair off level, like paper stuck by hand (level while edited).
           !editing && !fullWidth && !isWritten && 'max-lg:rotate-[var(--tilt)] motion-reduce:rotate-0',
           !fullWidth && !editing && 'max-w-[34ch]',
-          isPlanOutline && 'border shadow-none',
+          isPlanOutline && 'border !shadow-none',
         )}
         style={{ ...outlineStyle, ...lean(Math.sign(tiltFor(entryId, textLength)) * Math.min(Math.abs(tiltFor(entryId, textLength)), 1)) }}
       >
