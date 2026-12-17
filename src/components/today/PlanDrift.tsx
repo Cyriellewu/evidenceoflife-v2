@@ -93,6 +93,9 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
   const missedScheduled = scheduledTodos.filter(t => {
     if (t.is_completed) return false;
     if (!t.timer_ended_at) return false;
+    // Skipped = its planned slot is over and it was never started. A task with any
+    // recorded time or progress is still open, not skipped.
+    if ((t.timer_seconds ?? 0) > 0 || (t.progress ?? 0) > 0) return false;
     const endTime = parseISO(t.timer_ended_at).getTime();
     if (endTime > now) return false;
     const createdAt = parseISO(t.created_at).getTime();
@@ -435,6 +438,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
   const coveredPlannedMin = drift.categories.reduce((s, c) => s + Math.min(c.plannedMin, c.actualMin), 0);
   const planRatio = totalPlannedMin > 0 ? Math.round((coveredPlannedMin / totalPlannedMin) * 100) : null;
   const focusWord = lang === 'zh' ? '专注' : 'focused';
+  const planRatioLabel = planRatio == null ? '' : lang === 'zh' ? `计划时间的 ${planRatio}%` : `${planRatio}% of planned time`;
   const missedLabel = lang === 'zh' ? '项没赶上' : 'skipped';
   const leftWord = lang === 'zh' ? '剩余' : 'left';
 
@@ -491,8 +495,8 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                 style={{ width: `${Math.min(100, Math.max(2, planRatio ?? 0))}%` }}
               />
             </span>
-            <span className="tabular-nums text-footnote leading-none text-muted-foreground">
-              {planRatio}%
+            <span className="flex-shrink-0 tabular-nums text-footnote leading-none text-muted-foreground">
+              {planRatioLabel}
             </span>
           </span>
         )}
@@ -576,7 +580,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                   title={lang === 'zh' ? '计划的事情里实际做了多少' : 'How much of your plan you actually did'}
                   className="inline-flex items-center rounded-full border border-border/35 bg-background/45 px-2 py-0.5 tabular-nums text-caption2 font-medium text-muted-foreground/58"
                 >
-                  {lang === 'zh' ? `计划完成 ${planRatio}%` : `${planRatio}% of plan`}
+                  {planRatioLabel}
                 </span>
               )}
               {remainingStr && (
