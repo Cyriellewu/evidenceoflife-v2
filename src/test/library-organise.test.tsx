@@ -215,6 +215,10 @@ describe('StickyNotesView categories', () => {
     fireEvent.change(field, { target: { value: title } });
     fireEvent.keyDown(field, { key: 'Enter' });
   };
+  const pickMenu = async (trigger: string, item: string | RegExp, index = 0) => {
+    fireEvent.keyDown(screen.getAllByRole('button', { name: trigger })[index], { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+  };
   const renderView = () => render(<LanguageProvider><StickyNotesView /></LanguageProvider>);
 
   it('creates, renames and deletes a category', async () => {
@@ -233,7 +237,7 @@ describe('StickyNotesView categories', () => {
     expect(screen.getByRole('button', { name: 'Reads' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Books' })).toBeNull();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete category' }).at(-1)!);
+    await pickMenu('Category options', 'Delete category');
     expect(screen.queryByRole('button', { name: 'Reads' })).toBeNull();
     expect(screen.getByRole('button', { name: "When I'm Free" })).toBeInTheDocument();
   });
@@ -243,8 +247,7 @@ describe('StickyNotesView categories', () => {
     addNote(/New note in When I'm Free/, 'Movie night');
     expect(await screen.findByRole('button', { name: 'Movie night' })).toBeInTheDocument();
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Move to…' }), { key: 'Enter' });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reminders' }));
+    await pickMenu('Note options', 'Move to… Reminders');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Movie night' })).toBeNull());
 
     fireEvent.click(screen.getByRole('button', { name: 'Reminders' }));
@@ -289,13 +292,17 @@ describe('StickyNotesView categories', () => {
     const unsorted = screen.getByRole('button', { name: 'Unsorted' });
     expect(unsorted).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Stranded' })).toBeInTheDocument();
-    expect(within(unsorted.parentElement!).queryByRole('button', { name: 'Delete category' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Move to…' })).toBeNull();
+    expect(within(unsorted.parentElement!).queryByRole('button', { name: 'Category options' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Note options' }), { key: 'Enter' });
+    expect(screen.queryByRole('menuitem', { name: /^Move to…/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
     fireEvent.click(screen.getByRole('button', { name: 'New category' }));
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Rename category' }), { key: 'Enter' });
     fireEvent.click(screen.getByRole('button', { name: 'Unsorted' }));
-    expect(await screen.findByRole('button', { name: 'Move to…' })).toBeInTheDocument();
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Note options' }), { key: 'Enter' });
+    expect(await screen.findByRole('menuitem', { name: /^Move to… / })).toBeInTheDocument();
   });
 
   it('renders the empty state with no notes and no categories', () => {
@@ -314,7 +321,7 @@ describe('StickyNotesView categories', () => {
     ]));
     renderView();
     expect(screen.getByRole('button', { name: 'Keep me' })).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete category' })[0]);
+    await pickMenu('Category options', 'Delete category');
     fireEvent.click(screen.getByRole('button', { name: 'Reminders' }));
     expect(await screen.findByRole('button', { name: 'Keep me' })).toBeInTheDocument();
   });

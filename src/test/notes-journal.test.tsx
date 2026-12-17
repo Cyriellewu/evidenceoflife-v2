@@ -52,11 +52,12 @@ describe('the public demo has sample notes', () => {
   });
 });
 
-describe('Notes are written on the page, not pinned as cards', () => {
-  it('a note is plain ink: no box, tilt, tape or fill, and no dot grid on the Notes page', () => {
+describe('Notes lie on a plain paper slip (owner override, dark mode)', () => {
+  it('a note is one flat slip of the surface token: no tilt, tape or washi, and no dot grid on the Notes page', () => {
     const { container } = renderNotes();
     for (const card of screen.getAllByTestId('note-card')) {
-      expect(card.className).not.toMatch(BOXY);
+      expect(card.className).toContain('bg-[hsl(var(--surface-contrast))]');
+      expect(card.className).not.toMatch(/rotate|before:|border-dashed/);
       expect(card.className).not.toContain('note-paper');
       expect(card.style.transform).toBe('');
       expect(card.querySelector('[data-testid="recap-washi"]')).toBeNull();

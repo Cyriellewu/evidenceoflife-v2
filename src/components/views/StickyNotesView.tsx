@@ -1,6 +1,6 @@
 import { Composer } from '@/components/composer/Composer';
 import { KeyboardEvent, useEffect, useRef, useState, type ReactNode } from 'react';
-import { FolderInput, GripVertical, Link2, Plus, X } from 'lucide-react';
+import { GripVertical, Link2, MoreHorizontal, Plus, X } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -15,7 +15,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { DoodleCheckbox, DoodleStrikeText, DoodleUnderline } from '@/components/DoodleCircle';
 import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useNoteCategories } from '@/hooks/useNoteCategories';
 import { MAX_CATEGORY_NAME, UNSORTED_ID, effectiveCategory, fallbackCategoryId, type NoteCategory } from '@/lib/noteCategories';
 import { libraryAnnouncements, pickUpFeedback, useLibrarySensors } from '@/lib/libraryDnd';
@@ -45,6 +45,9 @@ const tone = (hue: string) => ({
 
 /** Grip, move and delete stay out of the way on a hover device until the note is hovered or focused; on touch they are always shown. */
 const NOTE_CONTROLS = 'flex items-start transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/card:opacity-100 focus-within:!opacity-100';
+
+/** A note lies on the page like a slip of paper (owner, dark mode: bare black looked unfinished). */
+const NOTE_PAPER = 'rounded-xl bg-[hsl(var(--surface-contrast))] px-4 py-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.08),0_8px_20px_-10px_hsl(var(--foreground)/0.3)] ring-1 ring-foreground/[0.07]';
 
 const COLOR_PALETTES = ['peach', 'sage', 'cream', 'rose', 'lavender', 'dusty'].map(tone);
 
@@ -120,10 +123,9 @@ function NoteCard({
   onRemoveItemImage,
   onToggleItem,
   onDeleteItem,
-  onDelete,
   onRename,
   dragHandle,
-  moveMenu,
+  optionsMenu,
 }: {
   note: StickyNote;
   config: StyleConfig;
@@ -135,11 +137,11 @@ function NoteCard({
   onRemoveItemImage: (itemId: string, image: string) => void;
   onToggleItem: (itemId: string) => void;
   onDeleteItem: (itemId: string) => void;
-  onDelete: () => void;
   onRename: (title: string) => void;
   dragHandle?: ReactNode;
-  moveMenu?: ReactNode;
+  optionsMenu?: ReactNode;
 }) {
+  const { lang } = useLanguage();
   const [draft, setDraft] = useState('');
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(note.title);
@@ -295,7 +297,7 @@ function NoteCard({
   return (
     <div
       data-testid="note-card"
-      className="group/card relative flex flex-col gap-1 py-1 text-foreground"
+      className={cn('group/card relative flex flex-col gap-1 text-foreground', NOTE_PAPER)}
     >
       {/* Title: handwritten; the grip, move and delete controls show on hover or focus (always on touch). */}
       <div className="flex items-start gap-1">
@@ -321,19 +323,9 @@ function NoteCard({
           </button>
         )}
         <div className={NOTE_CONTROLS}>
-          {dragHandle}
-          {moveMenu}
-          <button
-            onClick={() => onDelete()}
-            aria-label="Delete note"
-            className={cn(
-              'flex-shrink-0 -mr-1 -mt-1 p-2 rounded-full transition-colors',
-              focusRing,
-              'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <X size={14} />
-          </button>
+          {/* The grip is for a mouse; on touch, Move up / Move down in the menu reorder. */}
+          <span className="[@media(hover:none)]:hidden">{dragHandle}</span>
+          {optionsMenu}
         </div>
       </div>
 
@@ -359,9 +351,10 @@ function NoteCard({
                 <button
                   onClick={() => onToggleItem(item.id)}
                   aria-label="Toggle item"
-                  className={cn('mt-[1px] flex-shrink-0 rounded-sm p-1 -m-1 text-current/60', focusRing, config.text)}
+                  aria-pressed={false}
+                  className={cn('mt-[1px] -m-[13px] flex-shrink-0 rounded-full p-[13px] text-current/60', focusRing, config.text)}
                 >
-                  <DoodleCheckbox checked={false} size={18} />
+                  <DoodleCheckbox round checked={false} size={17} variant={item.id.charCodeAt(0) || 0} className="m-px" />
                 </button>
                 {editingItemId === item.id ? (
                   <input
@@ -479,9 +472,10 @@ function NoteCard({
                 <button
                   onClick={() => onToggleItem(item.id)}
                   aria-label="Toggle item"
-                  className={cn('mt-[1px] flex-shrink-0 rounded-sm p-1 -m-1 text-current/60', focusRing, config.text)}
+                  aria-pressed
+                  className={cn('mt-[1px] -m-[13px] flex-shrink-0 rounded-full p-[13px] text-current/60', focusRing, config.text)}
                 >
-                  <DoodleCheckbox checked size={18} />
+                  <DoodleCheckbox round checked size={17} variant={item.id.charCodeAt(0) || 0} className="m-px" />
                 </button>
                 <button
                   onClick={() => { setEditingItemId(item.id); setItemDraft(item.text); }}
@@ -504,7 +498,7 @@ function NoteCard({
           onChange={e => setDraft(e.target.value)}
           onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => { if (isEnterSubmit(e)) submitItem(); }}
           onPaste={(e) => { void handleAddItemPaste(e); }}
-          placeholder={config.addItem}
+          placeholder={note.title.trim() ? (lang === 'zh' ? `添加到“${note.title.trim()}”…` : `Add item to ${note.title.trim()}…`) : config.addItem}
           className={cn('flex-1 bg-transparent font-handwriting text-subhead placeholder:text-muted-foreground', focusField, config.text)}
         />
         <button
@@ -578,12 +572,12 @@ function SortableNote({ id, children }: {
 
 function CategoryChip({
   tab, pal, count, isActive, isEditing, draft, canEdit,
-  onSelect, onStartEdit, onDraftChange, onCommit, onCancel, onDelete, onCycleColor,
+  onSelect, onStartEdit, onDraftChange, onCommit, onCancel, onDelete,
 }: {
   tab: Tab; pal: StyleConfigPalette; count: number; isActive: boolean; isEditing: boolean; draft: string;
   canEdit: boolean;
   onSelect: () => void; onStartEdit: () => void; onDraftChange: (v: string) => void;
-  onCommit: () => void; onCancel: () => void; onDelete: () => void; onCycleColor: () => void;
+  onCommit: () => void; onCancel: () => void; onDelete: () => void;
 }) {
   const { t } = useLanguage();
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `${CAT_PREFIX}${tab.id}` });
@@ -619,20 +613,6 @@ function CategoryChip({
         isDragging && 'opacity-70',
       )}
     >
-      {!isActive ? null : canEdit ? (
-        <button
-          onClick={onCycleColor}
-          className={cn('flex h-6 w-4 flex-shrink-0 items-center justify-center rounded-full', SHELL_FOCUS_RING)}
-          title={t('library.category.color')}
-          aria-label={t('library.category.color')}
-        >
-          <span className={cn('h-2 w-2 rounded-full opacity-60', pal.tone, pal.dot)} />
-        </button>
-      ) : (
-        <span className="flex h-6 w-4 flex-shrink-0 items-center justify-center" aria-hidden="true">
-          <span className={cn('h-2 w-2 rounded-full opacity-60', pal.tone, pal.dot)} />
-        </span>
-      )}
       {isEditing ? (
         <input
           autoFocus
@@ -668,16 +648,25 @@ function CategoryChip({
           {count}
         </span>
       )}
-      {/* Delete lives on the selected chip only (tap its name again to rename), so a row of chips stays one line wide. */}
+      {/* Rename and delete live in one quiet menu on the selected chip (tapping its name also renames). */}
       {canEdit && isActive && !isEditing && (
-        <button
-          onClick={e => { e.stopPropagation(); onDelete(); }}
-          className={iconButton}
-          title={t('library.category.delete')}
-          aria-label={t('library.category.delete')}
-        >
-          <X size={12} />
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              onClick={e => e.stopPropagation()}
+              className={iconButton}
+              title={t('library.category.options')}
+              aria-label={t('library.category.options')}
+            >
+              <MoreHorizontal size={14} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem onSelect={onStartEdit}>{t('library.category.rename')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">{t('library.category.delete')}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );
@@ -817,35 +806,54 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
   };
   const a11y = libraryAnnouncements(t, nameOf);
 
-  const renderMoveMenu = (note: StickyNote) => {
+  const renderNoteMenu = (note: StickyNote) => {
     const here = tabOf(note);
     const targets = tabs.filter(tab => tab.id !== here);
-    if (targets.length === 0) return null;
+    const index = filtered.findIndex(n => n.id === note.id);
+    const prev = filtered[index - 1];
+    const next = filtered[index + 1];
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            aria-label={t('library.moveTo')}
-            title={t('library.moveTo')}
-            className={cn('flex-shrink-0 -mt-1 p-2 rounded-full transition-colors text-current/40 hover:text-current hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/35', config.text)}
+            aria-label={t('library.note.options')}
+            title={t('library.note.options')}
+            className={cn('flex-shrink-0 -mt-1 rounded-full p-2 text-current/40 transition-colors hover:bg-current/10 hover:text-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/35', config.text)}
           >
-            <FolderInput size={14} />
+            <MoreHorizontal size={16} />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {prev && <DropdownMenuItem onSelect={() => moveNote(note.id, note.category, { before: prev.id })}>{t('library.moveUp')}</DropdownMenuItem>}
+          {next && <DropdownMenuItem onSelect={() => moveNote(note.id, note.category, { after: next.id })}>{t('library.moveDown')}</DropdownMenuItem>}
           {targets.map(tab => (
             <DropdownMenuItem key={tab.id} onSelect={() => moveNoteToTab(note.id, tab.id)}>
-              {tab.name}
+              {t('library.moveTo')} {tab.name}
             </DropdownMenuItem>
           ))}
+          {(prev || next || targets.length > 0) && <DropdownMenuSeparator />}
+          <DropdownMenuItem onSelect={() => handleDeleteNote(note.id)} className="text-destructive focus:text-destructive">
+            {t('library.note.delete')}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );
   };
 
+  const addTabButton = (
+    <button
+      onClick={handleAddTab}
+      className={cn('flex min-h-9 shrink-0 items-center gap-1 px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING)}
+      aria-label={t('library.category.new')}
+      title={t('library.category.new')}
+    >
+      <Plus size={14} />
+    </button>
+  );
+
   return (
-    <div className="flex h-full flex-col">
+    <div className="mx-auto flex h-full w-full max-w-[640px] flex-col">
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetection}
@@ -855,12 +863,11 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
       >
         <SheetHeader
           title={titleSlot ?? t('notes.header')}
-          subtitle={lang === 'zh' ? '小清单、图片和需要记住的事。' : 'Small lists, images, and things to remember.'}
           secondaryRow={
             <div data-testid="category-chip-row" className="flex flex-wrap items-center gap-x-2 gap-y-0 px-1 py-1">
-              {tabs.map(tab => {
+              {tabs.map((tab, tabIndex) => {
                 const isVirtual = tab.id === UNSORTED_ID;
-                return (
+                const chip = (
                   <CategoryChip
                     key={tab.id}
                     tab={tab}
@@ -876,31 +883,23 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
                     onCommit={() => handleRenameTab(tab.id)}
                     onCancel={() => setEditingTabId(null)}
                     onDelete={() => handleDeleteTab(tab.id)}
-                    onCycleColor={() => cats.cycleColor(tab.id)}
                   />
                 );
+                // The last tab keeps the + beside it, so a wrapping row never strands it on a line of its own.
+                return tabIndex === tabs.length - 1 ? <div key={tab.id} className="flex shrink-0 items-center">{chip}{addTabButton}</div> : chip;
               })}
-              {/* Add category */}
-              <button
-                onClick={handleAddTab}
-                className={cn('flex min-h-9 shrink-0 items-center gap-1 px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING)}
-                aria-label={t('library.category.new')}
-                title={t('library.category.new')}
-              >
-                <Plus size={14} />
-              </button>
             </div>
           }
         />
 
         {/* Board — extra bottom padding so last cards clear the composer */}
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-2">
-          {/* Cards — masonry columns, each card sizes to its own content */}
+          {/* Cards — one centred reading column, each card sizes to its own content */}
           {filtered.length === 0 ? (
             <p data-testid="notes-empty" className="px-1 pt-2 font-handwriting text-subhead text-muted-foreground">{t('notes.empty')}</p>
           ) : (
             <SortableContext items={filtered.map(n => n.id)} strategy={rectSortingStrategy}>
-              <div className="[column-gap:1.25rem] [column-width:260px]">
+              <div>
                 {filtered.map(note => (
                   <SortableNote key={note.id} id={note.id}>
                     {handle => (
@@ -915,10 +914,9 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
                         onRemoveItemImage={(itemId, image) => removeItemImage(note.id, itemId, image)}
                         onToggleItem={itemId => toggleItem(note.id, itemId)}
                         onDeleteItem={itemId => handleDeleteItem(note.id, itemId)}
-                        onDelete={() => handleDeleteNote(note.id)}
                         onRename={title => renameNote(note.id, title)}
                         dragHandle={handle}
-                        moveMenu={renderMoveMenu(note)}
+                        optionsMenu={renderNoteMenu(note)}
                       />
                     )}
                   </SortableNote>
@@ -931,7 +929,9 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
 
       {/* Sticky so the composer stays on screen even when chrome above the page
           (the demo strip) makes the page taller than the window. */}
-      <div data-testid="notes-composer-dock" className="sticky bottom-0 z-10 flex-shrink-0 bg-background px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
+      <div data-testid="notes-composer-dock" className="sticky bottom-0 z-10 flex-shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
+        {/* Fade, not a slab: text scrolling under the line blurs out, with no tint, so the page background shows through. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-6 bottom-0 backdrop-blur-md [mask-image:linear-gradient(to_top,black_55%,transparent)]" />
         <Composer
           value={newNoteTitle}
           onChange={setNewNoteTitle}
@@ -939,7 +939,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
           placeholder={config.notePlaceholder}
           sendLabel={config.notePlaceholder}
           ruled={!isMobile}
-          className="mx-auto max-w-[720px]"
+          className="relative"
         />
       </div>
     </div>

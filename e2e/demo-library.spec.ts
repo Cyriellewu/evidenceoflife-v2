@@ -36,8 +36,8 @@ test.describe('library organise (demo, 390x844)', () => {
     await expect(page.getByRole('button', { name: 'Books', exact: true })).toBeVisible();
 
     await addNote(page, 'Read later');
-    await page.getByRole('button', { name: 'Move to…' }).click();
-    await page.getByRole('menuitem', { name: 'Reminders' }).click();
+    await page.getByRole('button', { name: 'Note options' }).click();
+    await page.getByRole('menuitem', { name: 'Move to… Reminders' }).click();
     await expect(page.getByRole('button', { name: 'Read later', exact: true })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Reminders', exact: true }).click();
