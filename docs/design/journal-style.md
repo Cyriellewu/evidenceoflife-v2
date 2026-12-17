@@ -252,3 +252,12 @@ The desktop/phone Map world view follows the Day page: no bordered pills, boxed 
 - **Phone Day header is compact (variant A, chosen).** Capsule `clamp(54px,14vw,60px)` tall and 54% wide (was ~94px tall, 64%), "8 April" on one row with the weekday and year under it (the number and month used to take two rows), header padding trimmed, and the phone week strip loses ~12px of padding (names/circles/flags and their sizes unchanged). Header plus strip end ~62px higher at 390x844. Desktop and tablet (>= 640px) are untouched.
   - **Rejected B (spacing only):** with the same trims but the old capsule and three-line date column the header is still ~98px; only ~25px gained, the capsule and date column set the height.
   - Month is `text-headline` on phone so a long month ("September") still fits next to the number without running under the menu button.
+
+## Headings audit: one pairing rule (2026-12)
+
+Owner likes the Profile section heading (`font-handwriting text-title3 text-foreground`, LXGW WenKai, the `Section` h2 in `ProfileView`) and the serif used for names. This replaces an earlier pick of `text-headline` serif for Map.
+
+- **Pairing rule:** serif = names and page titles ("Demo User", "Notes", "April 2026"); handwriting = section headings and notes. Handwriting body text is never larger than the heading above it, and never larger than the name (the owner complained that Profile's "Today: ..." line looked bigger than the name).
+- **Map:** "Travel stamps", "Visited cities" and the city view's "All places (N)" all use the Profile section heading. They were handwriting at 70% ink, a muted serif footnote and a muted serif footnote. The stamp strip also lost its extra 4px inner inset so heading and stamps start on the same left edge as the city list. Stamp artwork is unchanged.
+- **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
+- **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
