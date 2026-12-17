@@ -35,6 +35,8 @@ test.describe('Plan Tasks pane @phone', () => {
     await expect(month).toBeVisible();
     const clipped = await month.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(clipped, 'month truncated').toBe(false);
+    // The week strip circles the day: the header carries no numeral or weekday (pm-09).
+    await expect(header).not.toContainText(/Wed|Wednesday|\b8\b/);
     // The drawer's ink menu doodle sits in the top-right corner, clear of the
     // artwork and the date; there is no bottom row.
     const menu = (await page.getByTestId('mobile-menu-button').boundingBox())!;
