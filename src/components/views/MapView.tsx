@@ -1869,7 +1869,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
       {/* World view: city cards */}
       {viewMode === 'world' && (
         <div className="px-5 mt-4 flex-1 overflow-y-auto">
-          <h2 className="text-footnote font-medium text-muted-foreground mb-2.5">
+          <h2 className="font-handwriting text-title3 text-foreground mb-3">
             {lang === 'zh' ? '到访城市' : 'Visited cities'}
           </h2>
           {cities.length === 0 ? (
@@ -1969,7 +1969,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
         <div className="px-5 mt-4 flex-1 overflow-y-auto">
           <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="places-heading-row">
             <div className="flex min-w-0 items-center gap-2">
-              <h2 className="flex-shrink-0 text-footnote font-medium text-muted-foreground">
+              <h2 className="flex-shrink-0 font-handwriting text-title3 text-foreground">
                 {activeCategory === 'all'
                   ? t('map.allPlaces')
                   : t(categoryKeys.find(k => k.id === activeCategory)?.labelKey ?? 'map.allPlaces')

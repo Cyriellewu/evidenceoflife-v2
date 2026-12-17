@@ -254,3 +254,12 @@ The desktop/phone Map world view follows the Day page: no bordered pills, boxed 
   - Month is `text-headline` on phone so a long month ("September") still fits next to the number without running under the menu button.
 
 - **Rejected (owner, phone Day header):** shrinking the artwork capsule to 54–60px to raise the week strip. The artwork is part of the page's look; keep it full size (`clamp(88px,24vw,112px)`). Also rejected: a menu (☰) button beside the date. The drawer opens with the left-edge swipe, and the button crowded the date until the month was cut off. Do not trade the artwork or the date for vertical space.
+
+## Headings audit: one pairing rule (2026-12)
+
+Owner likes the Profile section heading (`font-handwriting text-title3 text-foreground`, LXGW WenKai, the `Section` h2 in `ProfileView`) and the serif used for names. This replaces an earlier pick of `text-headline` serif for Map.
+
+- **Pairing rule:** serif = names and page titles ("Demo User", "Notes", "April 2026"); handwriting = section headings and notes. Handwriting body text is never larger than the heading above it, and never larger than the name (the owner complained that Profile's "Today: ..." line looked bigger than the name).
+- **Map:** "Travel stamps", "Visited cities" and the city view's "All places (N)" all use the Profile section heading. They were handwriting at 70% ink, a muted serif footnote and a muted serif footnote. The stamp strip also lost its extra 4px inner inset so heading and stamps start on the same left edge as the city list. Stamp artwork is unchanged.
+- **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
+- **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
