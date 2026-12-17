@@ -26,7 +26,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:security": "deno test --config supabase/functions/deno.json --no-check --allow-env --allow-net supabase/functions/_shared/auth.test.ts supabase/functions/widget-api/logic.test.ts supabase/functions/eol-mcp/logic.test.ts supabase/functions/eol-mcp/tools.test.ts supabase/functions/google-calendar-sync/logic.test.ts supabase/functions/google-calendar-sync/handler.test.ts",
+    "test:security": "deno test --config supabase/functions/deno.json --no-check --allow-env --allow-net supabase/functions/_shared/auth.test.ts supabase/functions/widget-api/logic.test.ts supabase/functions/eol-mcp/logic.test.ts supabase/functions/eol-mcp/tools.test.ts supabase/functions/google-calendar-sync/logic.test.ts supabase/functions/google-calendar-sync/handler.test.ts supabase/functions/geo/handler.test.ts",
     "test:e2e": "playwright test --project=chromium",
     "test:e2e:phone": "playwright test --project=phone-375 --project=phone-390 --project=phone-430 --project=phone-375-dark"
   },
