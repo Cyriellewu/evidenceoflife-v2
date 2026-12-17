@@ -1895,6 +1895,11 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
                 }, {});
                 const breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1]);
                 const dominantCategory = breakdown[0]?.[0] ?? 'other';
+                const topKinds = breakdown
+                  .map(([cat, count]) => ({ count, key: categoryKeys.find(k => k.id === cat)?.labelKey }))
+                  .filter((k): k is { count: number; key: string } => !!k.key)
+                  .slice(0, 2)
+                  .map(k => `${k.count} ${lang === 'zh' ? t(k.key) : t(k.key).toLowerCase()}`);
                 const landmark = landmarkFor(city.cityName);
                 return (
                   <div
@@ -1930,21 +1935,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
                             {countryName ? ' · ' : ''}{city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
                           </span>
                         </p>
-                        {/* Category mix — small coloured dots, one per place kind */}
-                        <div className="flex items-center gap-1 mt-1.5">
-                          {breakdown.map(([cat, count]) => (
-                            <span
-                              key={cat}
-                              className="inline-flex items-center gap-1 text-caption2 tabular-nums text-muted-foreground/50"
-                            >
-                              <span
-                                className="w-1.5 h-1.5 rounded-full"
-                                style={{ backgroundColor: categoryColors[cat] ?? ACCENT_CSS }}
-                              />
-                              {count}
-                            </span>
-                          ))}
-                        </div>
+                        {/* Category mix, in words: the two biggest kinds of place ("3 coffee · 2 outdoors") */}
+                        {topKinds.length > 0 && (
+                          <p data-testid="city-card-mix" className="mt-1 text-caption2 text-muted-foreground/60">
+                            {topKinds.join(' · ')}
+                          </p>
+                        )}
                       </div>
                       <span data-testid="city-visit-count" className="flex-shrink-0 whitespace-nowrap text-caption tabular-nums text-muted-foreground/70">
                         {city.totalVisits} {city.totalVisits === 1 ? t('map.visit') : t('map.visits')}
