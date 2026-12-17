@@ -438,6 +438,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const recapContentRef = useRef<HTMLDivElement>(null);
   const recapRightColRef = useRef<HTMLDivElement>(null);
   const [recapMenuOpen, setRecapMenuOpen] = useState(false);
+  // The floating composer grows with its draft and attachments: publish its height so the Recap's end padding always clears it.
+  const dockObserver = useRef<ResizeObserver | null>(null);
+  const measureRecapDock = useCallback((el: HTMLDivElement | null) => {
+    dockObserver.current?.disconnect();
+    dockObserver.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const publish = () => recapContentRef.current?.style.setProperty('--recap-dock-h', `${el.offsetHeight}px`);
+    publish();
+    dockObserver.current = new ResizeObserver(publish);
+    dockObserver.current.observe(el);
+  }, []);
   const [recapInputDock, setRecapInputDock] = useState<{ left: number; width: number } | null>(null);
   const dailyArtwork = useMemo(() => getDailyArtwork(selectedDate), [selectedDate]);
   const [headerImageSrc, setHeaderImageSrc] = useState(homepageImageUrl || dailyArtwork.imageUrl);
@@ -1339,6 +1350,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       {/* Floating bottom input bar */}
       {/* Hidden while a moment is being edited so it never covers the card's Save. */}
       {!voiceSheetOpen && recapInputDock && !editingMoment && inlineInsertTime === null && <div
+        ref={measureRecapDock}
         className="today-dock-shift fixed recap-dock z-20 pointer-events-none"
         style={{
           left: recapInputDock.left,
@@ -1346,7 +1358,14 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px))',
         }}
       >
-        <div className="pointer-events-auto">
+        {/* Page-colour backdrop behind the pill and the safe area: scrolled content fades out under it instead of colliding. */}
+        <div
+          aria-hidden
+          data-testid="recap-dock-backdrop"
+          className="recap-dock-backdrop pointer-events-none absolute inset-x-[-0.5rem] -top-8"
+          style={{ bottom: 'calc(-1 * (max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px)))' }}
+        />
+        <div className="pointer-events-auto relative">
         <Composer
           fade
           ruled={!isMobile}
@@ -1498,7 +1517,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
       {/* Moments list */}
       {/* Unified iOS-style timeline: merge completed todos + moments */}
-      <div ref={recapContentRef} data-today-pane className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
+      <div ref={recapContentRef} data-today-pane className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(max(10rem,var(--recap-dock-h,0px)+4rem)+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
         <div className="min-w-0 w-full lg:grid lg:grid-cols-[minmax(260px,3fr)_minmax(0,7fr)] lg:gap-6 lg:items-start">
           {!isMobile && (
             <div className="mb-5 lg:mb-0 flex flex-col gap-3">
