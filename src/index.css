@@ -1515,6 +1515,15 @@ html[data-today-switcher-live] .today-dock-shift {
 /* Real glassmorphism for the composer and the view-switcher dock: a thin
    translucent tint (the old --glass-base was 72% white, which reads as an
    opaque bar), strong blur + saturation, hairline border, inner top highlight. */
+/* Journal composer: just a ruled line on the page, no pill and no blur, so
+   the dot grid runs straight through it. */
+.composer-ruled {
+  background: transparent;
+  border-bottom: 1px solid hsl(var(--foreground) / 0.22);
+  transition: border-color 160ms ease;
+}
+.composer-ruled:focus-within { border-bottom-color: hsl(var(--primary) / 0.7); }
+
 .glass-capsule {
   --glass-capsule-bg: var(--background) / 0.38;
   --glass-capsule-border: var(--foreground) / 0.1;

@@ -105,6 +105,19 @@ describe('Tasks pane rows are written on the page, not boxed', () => {
     expect(screen.getByTestId('tasks-next-line')).toHaveTextContent(/write it below/i);
     expect(document.querySelector('[data-today-pane]')).toHaveClass('recap-paper');
   });
+
+  it('on desktop the task composer is a ruled line on the page, not a glass pill', async () => {
+    render(<LanguageProvider><Harness /></LanguageProvider>);
+    await screen.findByText('Draft project notes');
+    const box = await screen.findByTestId('composer-box');
+    expect(box).toHaveAttribute('data-variant', 'ruled');
+    expect(box.className).not.toContain('glass-capsule');
+    expect(box.className).not.toMatch(/rounded/);
+    expect(screen.queryByTestId('composer-fade')).toBeNull();
+    const send = screen.getByRole('button', { name: 'Add task' }).querySelector('span');
+    expect(send?.className).not.toContain('glass-capsule');
+    expect(send?.className).not.toContain('bg-primary');
+  });
 });
 
 describe('Recap task cards have one edit entry', () => {
