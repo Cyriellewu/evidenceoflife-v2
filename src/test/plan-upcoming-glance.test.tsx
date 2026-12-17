@@ -14,7 +14,7 @@ const due = (id: string, title: string, due_date: string): GlanceDue => ({ id, t
 const renderGlance = (items: GlanceDue[], extra: Partial<Parameters<typeof PlanUpcomingGlance>[0]> = {}) =>
   render(
     <LanguageProvider>
-      <PlanUpcomingGlance items={items} now={NOW} upcomingLabel="Upcoming" foodLabel="What to eat" onViewDues={vi.fn()} onOpenFood={vi.fn()} {...extra} />
+      <PlanUpcomingGlance items={items} now={NOW} upcomingLabel="Upcoming" onViewDues={vi.fn()} {...extra} />
     </LanguageProvider>,
   );
 
@@ -42,7 +42,7 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('all · +1 more');
   });
 
-  it('"all ›" closes the last due line and "what to eat?" shares the text column', () => {
+  it('"all ›" closes the last due line', () => {
     renderGlance([due('1', 'Essay', '2026-04-10'), due('2', 'Rent', '2026-04-11')]);
     const lines = screen.getAllByTestId('plan-due-line');
     const all = screen.getByRole('button', { name: 'Upcoming' });
@@ -50,9 +50,9 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(lines[0]).not.toContainElement(all);
     // No dot between a title and its date: the date's muted ink already separates them.
     expect(lines[0].textContent).toBe('EssayFri · in 2 days');
-    const grid = screen.getByTestId('plan-shortcuts');
-    expect(grid.className).toContain('grid-cols-[1.25rem_minmax(0,1fr)]');
-    expect(screen.getByRole('button', { name: 'What to eat' }).parentElement?.parentElement).toBe(grid);
+    expect(screen.getByTestId('plan-shortcuts').className).toContain('grid-cols-[1.25rem_minmax(0,1fr)]');
+    // "what to eat?" no longer lives in Plan's glance.
+    expect(screen.queryByRole('button', { name: 'What to eat' })).toBeNull();
   });
 
   it('an overdue due gets the warning tone, an upcoming one does not', () => {
@@ -64,24 +64,20 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(within(ok).getByText(/in 2 days/).className).not.toContain('text-destructive');
   });
 
-  it('"all" calls onViewDues and "what to eat?" calls the food opener', () => {
+  it('"all" calls onViewDues', () => {
     const onViewDues = vi.fn();
-    const onOpenFood = vi.fn();
-    renderGlance([due('1', 'Essay', '2026-04-10')], { onViewDues, onOpenFood });
+    renderGlance([due('1', 'Essay', '2026-04-10')], { onViewDues });
     fireEvent.click(screen.getByRole('button', { name: 'Upcoming' }));
     expect(onViewDues).toHaveBeenCalledTimes(1);
-    expect(onOpenFood).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'What to eat' }));
-    expect(onOpenFood).toHaveBeenCalledTimes(1);
   });
 
-  it('with nothing due it writes one quiet line (not a button) next to "all"', () => {
+  it('with nothing due it writes the quiet line with no link or button', () => {
     renderGlance([]);
     const line = screen.getByTestId('plan-nothing-due');
     expect(line).toHaveTextContent('nothing due this week');
     expect(line.closest('button')).toBeNull();
-    expect(screen.queryAllByTestId('plan-due-line')).toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('all');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText(/^all/)).toBeNull();
   });
 });
 

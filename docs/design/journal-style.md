@@ -279,6 +279,12 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
 - **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
 
+## Owner feedback (Plan page)
+
+- Keep the quiet "nothing due this week" line (owner likes it), but no tappable "all ›" link next to it when nothing is due.
+- "what to eat" does not belong on Plan; it lives on the Recap as a draw-lots card.
+- No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
+
 ## Back and typed dates (2026-12, PM audit)
 
 - **Sub-pages have a back word.** Upcoming, Notes and Travel stamps show "‹ Day" (the page Back returns to, e.g. "‹ Map", "‹ Me") in the phone top bar's leading slot, handwriting, primary ink; the phone Back gesture closes the sub-page, the What to eat card and a Map city instead of leaving the app.
