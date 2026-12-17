@@ -438,3 +438,10 @@ Owner was shown three phone timer designs (A quiet ring, B journal page, C big p
 
 ## Choose a place: no truncated rows (owner, 2026-12-17)
 Owner, searching "Columbia university" ("地址有问题"): the fallback row read 'Save "Columbia university" at my current …'. The typed-name row and the "Current address" row now wrap to a second line instead of ending in "…". Search results put the exact name first ("Columbia University" above "Columbia University Bookstore").
+
+## What to eat: the pick is a small sticky note (owner, 2026-12-17)
+Owner: the draw is fine, but "What to eat today" and the big "Draw again" took too much room, and tapping outside already closes the card, so the ✕ is not needed.
+- **No heading, no ✕.** The dialog keeps its name for screen readers only (sr-only title + `aria-label`); a tap outside, Esc, or a swipe down on a phone closes it.
+- **Before a draw:** just the stick cup (smaller) with "Draw a stick", and the quiet "Edit dishes" foot link.
+- **After a draw:** the cup gives way to one small tilted sticky note (the Life Replay note's `note-tone note-cream` paper with a strip of tape) with only the dish name handwritten on it; long names wrap, never cut. Under it, two compact buttons: "Draw again" (outline) and "Stick on today" (ink, the main action). "Stick on today" behaves as before.
+- **Cut:** the dish doodle and the "Picked for dinner, one of 6" line on the slip (the doodle still appears on the Recap sticker once stuck). The quiet "Or plan it on today's timeline" link stays under the buttons, in footnote size.
