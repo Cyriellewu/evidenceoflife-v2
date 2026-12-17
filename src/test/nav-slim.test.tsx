@@ -52,13 +52,13 @@ describe('top-level nav lists exactly Day / Calendar / Map / Notes', () => {
     expect(screen.getAllByRole('navigation')[0].querySelectorAll('button')).toHaveLength(4);
   });
 
-  it('while a page that left the nav is open, Day (food, upcoming, habits) or Map (postmarks) stays lit', () => {
-    const lit: Record<SheetKey, string> = { notes: 'notes', dues: 'today', habits: 'today', food: 'today', postmarks: 'map' };
+  it('while a page that left the nav is open, Day (upcoming, habits) or Map (postmarks) stays lit', () => {
+    const lit: Record<SheetKey, string> = { notes: 'notes', dues: 'today', habits: 'today', postmarks: 'map' };
     for (const [sheet, tab] of Object.entries(lit)) expect(tabForSheet(sheet as SheetKey)).toBe(tab);
     render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('postmarks')} activeSheet="postmarks" onTabChange={vi.fn()} /></LanguageProvider>);
     expect(screen.getByRole('button', { name: 'Map' })).toHaveAttribute('aria-current', 'true');
     cleanup();
-    render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('food')} activeSheet="food" onTabChange={vi.fn()} /></LanguageProvider>);
+    render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('habits')} activeSheet="habits" onTabChange={vi.fn()} /></LanguageProvider>);
     expect(screen.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-current', 'true');
   });
 });

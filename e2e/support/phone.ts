@@ -44,6 +44,13 @@ export async function openFromPlan(page: Page, name: 'Upcoming' | 'What to eat')
   await page.getByTestId('plan-shortcuts').getByRole('button', { name }).click();
 }
 
+/** Recap, today: the "what to eat?" margin note opens the draw card (a dialog, not a page). */
+export async function openFoodFromRecap(page: Page) {
+  await switchToRecap(page);
+  await page.getByTestId('recap-food-entry').click();
+  await expect(page.getByTestId('food-draw-card')).toBeVisible();
+}
+
 /** Open the left drawer and pick a destination. Upcoming is reached from Day, not the drawer. */
 export async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Notes' | 'Upcoming') {
   await openDrawer(page);

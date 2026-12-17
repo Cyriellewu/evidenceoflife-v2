@@ -1,7 +1,7 @@
 import { DoodleCalendar, DoodleMap, DoodleNotepad, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
 import type { TabType } from '@/types';
 
-export type SheetKey = 'notes' | 'dues' | 'habits' | 'food' | 'postmarks';
+export type SheetKey = 'notes' | 'dues' | 'habits' | 'postmarks';
 
 // Maps a sheet-opener tab id to the Index activeSheet keys it covers. Only Notes
 // is a nav entry; Upcoming (dues + habits), What to eat and Postmarks are pages
@@ -9,7 +9,6 @@ export type SheetKey = 'notes' | 'dues' | 'habits' | 'food' | 'postmarks';
 export const SHEET_KEYS_BY_TAB: Partial<Record<TabType, SheetKey[]>> = {
   notes: ['notes'],
   dues: ['dues', 'habits'],
-  food: ['food'],
   postmarks: ['postmarks'],
 };
 

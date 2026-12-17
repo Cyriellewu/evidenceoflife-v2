@@ -48,6 +48,7 @@ import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
 import { DoodleArrow, DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleBowl } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -165,6 +166,8 @@ interface TodayViewProps {
   voiceSheetOpen?: boolean;
   /** A moment just stuck on from the food wheel: Recap scrolls to it and its sticker presses on once. */
   stuckMomentId?: string | null;
+  /** Opens the "What to eat" draw card. The Recap shows its margin-note entry only on today. */
+  onOpenFood?: () => void;
 }
 
 // Default emojis - will be overridden by useCustomOptions
@@ -177,7 +180,7 @@ const DEFAULT_BEDTIME_MINUTE = 30;
 const DEFAULT_WAKE_HOUR = 8;
 const DEFAULT_WAKE_MINUTE = 0;
 
-export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen, stuckMomentId }: TodayViewProps) {
+export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen, stuckMomentId, onOpenFood }: TodayViewProps) {
   const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
@@ -1532,6 +1535,19 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
             </div>
           )}
           <div className="min-w-0 w-full max-w-full" ref={recapRightColRef}>
+
+        {/* A margin note: draw lots for what to eat. Today only; it opens a card, not a page. */}
+        {isSelectedToday && onOpenFood && (
+          <button
+            type="button"
+            data-testid="recap-food-entry"
+            onClick={onOpenFood}
+            className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-2 px-1 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          >
+            <DoodleBowl size={22} />
+            <span>{t('upcoming.food')}</span>
+          </button>
+        )}
 
         {/* Unified timeline */}
         {(() => {

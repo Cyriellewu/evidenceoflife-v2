@@ -83,12 +83,12 @@ describe('task completion draws tick, then strike', () => {
       }
     };
     walk(resolve(__dirname, '..'));
-    const unexpected = hits.filter(h => !h.startsWith('test/') && !h.startsWith('components/views/PlanView.tsx') && !h.startsWith('components/views/FoodWheelView.tsx'));
+    const unexpected = hits.filter(h => !h.startsWith('test/') && !h.startsWith('components/views/PlanView.tsx') && !h.startsWith('components/views/FoodDrawSheet.tsx'));
     expect(unexpected).toEqual([]);
     // PlanView keeps exactly one: a switched-off reminder, which is not a task completion.
     expect(hits.filter(h => h.startsWith('components/views/PlanView.tsx'))).toHaveLength(1);
     // The food wheel dims and strikes a dish you left out of the draw: not a task completion either.
-    expect(hits.filter(h => h.startsWith('components/views/FoodWheelView.tsx'))).toHaveLength(1);
+    expect(hits.filter(h => h.startsWith('components/views/FoodDrawSheet.tsx'))).toHaveLength(1);
   });
 });
 

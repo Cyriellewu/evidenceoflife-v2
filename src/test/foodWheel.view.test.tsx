@@ -9,7 +9,7 @@ const toastSuccess = vi.fn();
 const toastError = vi.fn();
 vi.mock('sonner', () => ({ toast: { success: (...a: unknown[]) => toastSuccess(...a), error: (...a: unknown[]) => toastError(...a) } }));
 
-import { FoodWheelView } from '@/components/views/FoodWheelView';
+import { FoodDrawSheet } from '@/components/views/FoodDrawSheet';
 import { SideNav } from '@/components/SideNav';
 import { FOOD_WHEEL_KEY, stickDraft } from '@/lib/foodWheel';
 import { pickRecapSticker } from '@/lib/recapSticker';
@@ -27,137 +27,151 @@ const setReduced = (reduced: boolean) => {
 beforeEach(() => { localStorage.clear(); toastSuccess.mockClear(); toastError.mockClear(); });
 afterEach(() => { window.matchMedia = realMatchMedia; vi.useRealTimers(); });
 
-const shuffleBtn = () => screen.getByRole('button', { name: 'Pick for me' });
+const R = (props: Partial<React.ComponentProps<typeof FoodDrawSheet>> = {}) => <FoodDrawSheet open onOpenChange={() => {}} {...props} />;
+const drawBtn = () => screen.getByRole('button', { name: 'Draw a stick' });
+const openEdit = () => fireEvent.click(screen.getByRole('button', { name: 'Edit dishes' }));
 
-describe('FoodWheelView', () => {
-  it('lays every dish on the page as a die-cut sticker with its name', () => {
-    render(<FoodWheelView />);
-    const dishes = screen.getAllByTestId('food-dish');
-    expect(dishes).toHaveLength(6);
-    for (const name of ['Udon', 'Pho', 'Celery', 'Eggplant', 'Pao fan', 'Bolognese']) {
-      expect(dishes.some((w) => w.textContent === name)).toBe(true);
-    }
-    expect(screen.getAllByTestId(/^dish-doodle-/).length).toBeGreaterThanOrEqual(6);
-    expect(screen.queryByTestId('food-wheel-disc')).toBeNull();
+describe('FoodDrawSheet', () => {
+  it('shows one stick cup as the centre, not a grid of every dish', () => {
+    render(R());
+    expect(screen.getByTestId('food-cup')).toBeTruthy();
+    expect(screen.queryAllByTestId('food-sticker')).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^dish-doodle-/)).toHaveLength(0);
+    expect(screen.queryByTestId('food-wheel-result')).toBeNull();
   });
 
-  it('with reduced motion, Pick for me jumps straight to the injected result', () => {
+  it('with reduced motion, drawing jumps straight to the injected result as a taped slip', () => {
     setReduced(true);
-    render(<FoodWheelView random={() => 0.5} />);
-    fireEvent.click(shuffleBtn());
-    // 0.5 * 6 -> index 3: Eggplant & mince.
+    render(R({ random: () => 0.5 }));
+    fireEvent.click(drawBtn());
+    // 0.5 * 6 -> index 3: Eggplant & mince, shown in full.
     expect(within(screen.getByTestId('food-wheel-result')).getByTestId('food-wheel-result-name').textContent).toBe('Eggplant & mince');
-    expect(screen.getAllByTestId('food-tape')).toHaveLength(2);
+    expect(screen.getAllByTestId('food-tape')).toHaveLength(1);
+    expect(screen.getByTestId('food-wheel-result-sticker').querySelector('[data-testid="dish-doodle-eggplant"]')).not.toBeNull();
   });
 
-  it('hops the tape from sticker to sticker, then settles on the pick', () => {
+  it('shakes the cup, then a stick comes out and the slip settles on the pick', () => {
     vi.useFakeTimers();
     setReduced(false);
-    render(<FoodWheelView random={() => 0} />);
-    fireEvent.click(shuffleBtn());
+    render(R({ random: () => 0 }));
+    fireEvent.click(drawBtn());
     expect(screen.queryByTestId('food-wheel-result')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Picking…' }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getAllByTestId('food-dish').filter((d) => d.dataset.hot === 'true')).toHaveLength(1);
-    act(() => { vi.advanceTimersByTime(3000); });
+    expect(screen.getByRole('button', { name: 'Shaking…' }).hasAttribute('disabled')).toBe(true);
+    expect(document.querySelector('.food-cup-rattle')).not.toBeNull();
+    act(() => { vi.advanceTimersByTime(700); });
+    expect(document.querySelector('.food-cup-rattle')).toBeNull();
+    expect(document.querySelector('.food-stick-rise')).not.toBeNull();
     expect(screen.getByTestId('food-wheel-result-name').textContent).toBe('Udon');
-    expect(screen.getAllByTestId('food-dish').filter((d) => d.dataset.hot === 'true').map((d) => d.textContent)).toEqual(['Udon']);
   });
 
-  it('a dish tapped out of the draw is never picked, and two must stay in', () => {
+  it('a dish left out in Edit dishes is never drawn, and two must stay in', () => {
     setReduced(true);
-    render(<FoodWheelView random={() => 0} />);
+    render(R({ random: () => 0 }));
+    openEdit();
     fireEvent.click(screen.getByRole('button', { name: 'Udon, in the draw' }));
     expect(screen.getByRole('button', { name: 'Udon, left out' }).getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(shuffleBtn());
-    // Index 0 of the five that remain is now Pho.
-    expect(screen.getByTestId('food-wheel-result-name').textContent).toBe('Vietnamese pho');
-    for (const name of ['Vietnamese pho', 'Celery & beef', 'Eggplant & mince', 'Pao fan']) {
+    for (const name of ['Vietnamese pho', 'Celery & beef', 'Eggplant & mince']) {
       fireEvent.click(screen.getByRole('button', { name: `${name}, in the draw` }));
     }
-    expect(screen.getByText('Leave at least two dishes in')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Pick/ }).hasAttribute('disabled')).toBe(true);
+    // Two left in (Pao fan, Bolognese): a third cannot be left out.
+    fireEvent.click(screen.getByRole('button', { name: 'Pao fan, in the draw' }));
+    expect(screen.getByRole('button', { name: 'Pao fan, in the draw' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(drawBtn());
+    expect(screen.getByTestId('food-wheel-result-name').textContent).toBe('Pao fan');
   });
 
   it('the handwritten line only states what the page knows, and notices a repeat', () => {
     setReduced(true);
-    render(<FoodWheelView random={() => 0} />);
-    fireEvent.click(shuffleBtn());
+    render(R({ random: () => 0 }));
+    fireEvent.click(drawBtn());
     expect(screen.getByTestId('food-wheel-line').textContent).toMatch(/^Picked for (lunch|dinner), one of 6$/);
-    fireEvent.click(screen.getByRole('button', { name: 'Pick again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Draw again' }));
     expect(screen.getByTestId('food-wheel-line').textContent).toMatch(/^Again for (lunch|dinner), one of 6$/);
   });
 
-  it('adds a dish as a new sticker with a generic bowl, and persists it', () => {
-    render(<FoodWheelView />);
+  it('adds a dish with a generic bowl, and persists it', () => {
+    render(R());
+    openEdit();
     fireEvent.change(screen.getByLabelText('Add a dish'), { target: { value: 'Dumplings' } });
     fireEvent.click(screen.getByRole('button', { name: /^Add$/ }));
     expect(screen.getAllByTestId('food-dish')).toHaveLength(7);
-    expect(screen.getAllByTestId('dish-doodle-bowl').length).toBeGreaterThanOrEqual(1);
     expect(localStorage.getItem(FOOD_WHEEL_KEY)).toContain('Dumplings');
   });
 
   it('removes a dish', () => {
-    render(<FoodWheelView />);
+    render(R());
+    openEdit();
     fireEvent.click(screen.getByRole('button', { name: 'Remove Udon' }));
     expect(screen.getAllByTestId('food-dish')).toHaveLength(5);
   });
 });
 
-describe('FoodWheelView journal look', () => {
-  it('is a journal page: die-cut doodles, tape, no sparkle glyphs, no emoji, no card kit', () => {
+describe('FoodDrawSheet journal look', () => {
+  it('is hand-made: a doodled cup, a taped slip, no sparkle glyphs, no emoji, no card kit', () => {
     setReduced(true);
-    render(<FoodWheelView random={() => 0} />);
-    fireEvent.click(shuffleBtn());
+    render(R({ random: () => 0 }));
+    fireEvent.click(drawBtn());
     const root = screen.getByTestId('food-wheel');
-    expect(screen.getAllByTestId('food-sticker')).toHaveLength(6);
-    for (const doodle of root.querySelectorAll('[data-testid^="dish-doodle-"]')) {
-      expect(doodle.querySelector('filter feMorphology')).not.toBeNull();
-    }
-    expect(screen.getByTestId('food-wheel-result-sticker').querySelector('[data-testid^="dish-doodle-"]')).not.toBeNull();
+    const slip = screen.getByTestId('food-wheel-result-sticker');
+    const doodle = slip.querySelector('[data-testid^="dish-doodle-"]');
+    expect(doodle).not.toBeNull();
+    expect(doodle!.querySelector('filter feMorphology')).not.toBeNull();
     expect(root.textContent).not.toMatch(/[✨✦✧⭐🌟]/u);
     expect(root.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
-    expect(screen.getByRole('heading', { level: 1 }).className).toContain('font-handwriting');
+    expect(screen.getByRole('heading', { level: 2, name: 'What to eat today' }).className).toContain('font-handwriting');
     expect(screen.getByTestId('food-wheel-result').className).not.toContain('shadow');
     expect(screen.getByTestId('food-wheel-result').className).not.toContain('bg-card');
-    // Tokens only: no hex or raw colour in the page chrome.
+    // Tokens only: no hex or raw colour in the card chrome.
     expect(root.innerHTML).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(root.innerHTML).not.toMatch(/gradient/i);
   });
 
-  it('the landing sticker animation is switched off under prefers-reduced-motion', () => {
+  it('shows one language only: the dish name is not repeated in the other', () => {
+    setReduced(true);
+    render(R({ random: () => 0 }));
+    fireEvent.click(drawBtn());
+    expect(screen.queryByText('乌冬面')).toBeNull();
+  });
+
+  it('the cup, stick and slip animations are switched off under prefers-reduced-motion', () => {
     const css = readFileSync('src/index.css', 'utf8');
     expect(css).toMatch(/\.food-stick \{\s*animation: foodStick 520ms/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.food-stick \{ animation: none;/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.food-stick \{ animation: none;[^}]*\}\s*\.food-cup-rattle, \.food-stick-rise \{ animation: none; \}/);
   });
 
   it('renames a dish in place', () => {
-    render(<FoodWheelView />);
+    render(R());
+    openEdit();
     fireEvent.click(screen.getByRole('button', { name: 'Rename Udon' }));
     const input = screen.getByRole('textbox', { name: 'Rename Udon' });
     fireEvent.change(input, { target: { value: 'Cold udon' } });
     fireEvent.submit(input.closest('form')!);
-    expect(screen.getAllByTestId('food-dish').some((w) => w.textContent === 'Cold udon')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Rename Cold udon' })).toBeTruthy();
     expect(localStorage.getItem(FOOD_WHEEL_KEY)).toContain('Cold udon');
   });
 });
 
 describe('Stick on today', () => {
-  const picked = (props: Partial<React.ComponentProps<typeof FoodWheelView>> = {}) => {
+  const picked = (props: Partial<React.ComponentProps<typeof FoodDrawSheet>> = {}) => {
     setReduced(true);
-    render(<FoodWheelView random={() => 0} {...props} />);
-    fireEvent.click(shuffleBtn());
+    render(R({ random: () => 0, ...props }));
+    fireEvent.click(drawBtn());
   };
 
   it('has no stick button until a dish is picked, then makes one moment titled with the dish, tagged meal + dish:udon', async () => {
     const onStickToday = vi.fn().mockResolvedValue({ id: 'm1' });
+    const onOpenChange = vi.fn();
     setReduced(true);
-    render(<FoodWheelView random={() => 0} onStickToday={onStickToday} onViewToday={() => {}} />);
+    render(R({ random: () => 0, onStickToday, onOpenChange }));
     expect(screen.queryByTestId('food-wheel-stick')).toBeNull();
-    fireEvent.click(shuffleBtn());
+    fireEvent.click(drawBtn());
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stick on today' })); });
     expect(onStickToday).toHaveBeenCalledTimes(1);
     expect(onStickToday).toHaveBeenCalledWith({ text: 'Udon', photos: [], tags: ['meal', 'dish:udon'] });
-    // The app jumps to the new sticker, so the toast has no "View in Today" action.
+    // The card closes onto the Recap, where the sticker has landed, so the toast has no "View in Today" action.
     expect(toastSuccess).toHaveBeenCalledWith('Stuck on today');
+    expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(screen.getByTestId('food-wheel-stuck').textContent).toContain('Stuck on today');
   });
 
@@ -171,7 +185,7 @@ describe('Stick on today', () => {
     await act(async () => { resolve({ id: 'm1' }); });
     expect(onStickToday).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Stick on today' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Pick again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Draw again' }));
     expect(screen.getByRole('button', { name: 'Stick on today' })).toBeTruthy();
   });
 
@@ -194,18 +208,18 @@ describe('Stick on today', () => {
 });
 
 describe('Plan it on today (timeline)', () => {
-  const spun = (props: Partial<React.ComponentProps<typeof FoodWheelView>> = {}) => {
+  const spun = (props: Partial<React.ComponentProps<typeof FoodDrawSheet>> = {}) => {
     setReduced(true);
-    render(<FoodWheelView random={() => 0} {...props} />);
-    fireEvent.click(shuffleBtn());
+    render(R({ random: () => 0, ...props }));
+    fireEvent.click(drawBtn());
   };
 
   it('has no Eat button until there is a result, then adds the dish once with the next meal slot', async () => {
     const onEatToday = vi.fn().mockResolvedValue(true);
     setReduced(true);
-    render(<FoodWheelView random={() => 0} onEatToday={onEatToday} onViewToday={() => {}} />);
+    render(R({ random: () => 0, onEatToday }));
     expect(screen.queryByTestId('food-wheel-eat')).toBeNull();
-    fireEvent.click(shuffleBtn());
+    fireEvent.click(drawBtn());
     const eat = screen.getByRole('button', { name: /Or plan it on today/ });
     expect(eat.textContent).toMatch(/(Lunch|Dinner) \d\d:\d\d/);
     await act(async () => { fireEvent.click(eat); });
@@ -230,16 +244,12 @@ describe('Plan it on today (timeline)', () => {
     expect(screen.getByTestId('food-wheel-added').textContent).toMatch(/Planned for \d\d:\d\d/);
   });
 
-  it('confirms with a toast whose "View in Today" action navigates', async () => {
-    const onViewToday = vi.fn();
-    spun({ onEatToday: vi.fn().mockResolvedValue(true), onViewToday });
+  it('confirms with a plain toast (no "View in Today": the card stays over the Recap)', async () => {
+    spun({ onEatToday: vi.fn().mockResolvedValue(true) });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Or plan it on today/ })); });
     expect(toastSuccess).toHaveBeenCalledTimes(1);
-    const [message, options] = toastSuccess.mock.calls[0];
-    expect(message).toMatch(/^Udon is on Today at \d\d:\d\d$/);
-    expect(options.action.label).toBe('View in Today');
-    options.action.onClick();
-    expect(onViewToday).toHaveBeenCalledTimes(1);
+    expect(toastSuccess.mock.calls[0]).toHaveLength(1);
+    expect(toastSuccess.mock.calls[0][0]).toMatch(/^Udon is on Today at \d\d:\d\d$/);
   });
 
   it('keeps the button and says so when the todo could not be created', async () => {
@@ -252,7 +262,7 @@ describe('Plan it on today (timeline)', () => {
 });
 
 describe('SideNav second group', () => {
-  it('holds only Notes: What to eat is reached from Plan, not from the rail', () => {
+  it('holds only Notes: What to eat is a card opened from the Recap, not a rail row', () => {
     const onTabChange = vi.fn();
     render(<SideNav activeTab="today" onTabChange={onTabChange} variant="panel" />);
     fireEvent.click(screen.getByRole('button', { name: 'Notes' }));

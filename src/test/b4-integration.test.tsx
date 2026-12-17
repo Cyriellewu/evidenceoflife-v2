@@ -6,9 +6,8 @@ const index = readFileSync('src/pages/Index.tsx', 'utf8');
 
 describe('B4 integration wiring in Index', () => {
   it('passes onStickToday (the moment writer) to the food wheel', () => {
-    expect(index).toMatch(/<FoodWheelView[^>]*onStickToday=\{stickOnToday\}/);
-    expect(index).toMatch(/<FoodWheelView[^>]*onEatToday=\{eatThisToday\}/);
-    expect(index).toMatch(/<FoodWheelView[^>]*onViewToday=\{viewToday\}/);
+    expect(index).toMatch(/<FoodDrawSheet[^>]*onStickToday=\{stickOnToday\}/);
+    expect(index).toMatch(/<FoodDrawSheet[^>]*onEatToday=\{eatThisToday\}/);
   });
 });
 

@@ -133,6 +133,13 @@ Owner asked to sort Postmarks / What to eat / Upcoming out of the sidebar. The t
 - **Phone menu button:** the drawer used to open only by an edge swipe or an invisible 2px target. A visible doodle menu button now sits at the top right (inside the top bar; at the top of the page on Day, where the bar is hidden, so it scrolls away with the content).
 - **Rejected, Option B:** a merged "Look back" tab. It rewrites tab history and most e2e selectors for little gain over moving three entry points.
 
+## What to eat is a draw-lots card on the Recap (owner: the page was a dead end and "plain text is ugly")
+
+- **Decision:** the full page is gone. A margin-note line at the top of today's Recap ("what to eat?", with the doodle bowl) opens a **popup card** (bottom drawer on phones, dialog on desktop). In it you draw lots (抽签): tap the hand-inked stick cup, it rattles three times, one stick comes out and becomes a paper slip taped on, with the dish doodle and its name in handwriting. Primary action "Stick on today" closes the card onto the Recap where the dish has landed; "Draw again" and a quiet "Or plan it on today's timeline" sit beside it. Editing the dish list is a quiet foot link that swaps the card body (per-row doodle checkbox for leaving a dish out, rename, remove, add); never a nested dialog. The entry shows on today only, empty or full Recap; Plan no longer carries the link.
+- **Look:** one cup as the visual centre (it stands for the whole list, so 12 dishes are never shown at once); paper from `--surface-contrast`, tape `bg-primary/30`, one language per surface, no sparkles, confetti, gradients or gloss. Motion is transform and opacity only and is off under prefers-reduced-motion (the slip just appears).
+- **Rejected, D2 folded slips:** a heap of folded paper slips to pick from. Crowded on a phone, has no visual centre, and the dish names are hidden until you pick, which makes the list hard to edit.
+- **Rejected, D3 keep the sticker grid inside a sheet:** it moves the old design into a popup without answering the complaint. It is still a grid of twelve small things, with nothing to do that feels like drawing lots, and the card would have to scroll.
+
 ## Notes page (owner: Notes looked unlike the rest of the product)
 
 - Notes is written ink on the plain page background (no dot grid: that stays Recap-only). No boxes, cards, tilt, washi tape, glass pills or fills.

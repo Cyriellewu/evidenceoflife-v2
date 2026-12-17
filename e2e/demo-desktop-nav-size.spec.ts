@@ -86,8 +86,8 @@ test.describe('desktop sheet pages keep the sidebar', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  // Upcoming and What to eat are entries at the top of Plan; the rail keeps Day lit while they are open.
-  for (const name of ['Upcoming', 'What to eat'] as const) {
+  // Upcoming is an entry at the top of Plan; the rail keeps Day lit while it is open (What to eat is a card on the Recap).
+  for (const name of ['Upcoming'] as const) {
     test(`${name} opens from Plan as a page beside the sidebar, with Day selected`, async ({ page }) => {
       await openDemo(page);
       await page.getByTestId('plan-shortcuts').getByRole('button', { name }).click();
