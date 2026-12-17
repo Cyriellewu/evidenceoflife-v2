@@ -76,6 +76,19 @@ each function enforces its own model:
 `image-proxy` cannot use a Bearer header because it is loaded by the browser as
 an image; it is protected by apikey + origin allowlist instead.
 
+## Third-party analytics
+
+GA4 and Amplitude (autocapture + Session Replay) load from code, never from
+`index.html`, and only on the public landing route `/`
+(`isMarketingPath` / `syncAnalyticsRoute` in `src/lib/analytics.ts`). On `/app`,
+`/demo-app` and `/auth*` the scripts are not loaded; if a visitor arrives from
+the landing page, replay is removed, Amplitude is opted out, GA's
+`ga-disable-<id>` flag is set and `amp-block` / `data-amp-mask` blank replay
+and mask autocapture text. IDs come from `VITE_GA_MEASUREMENT_ID` /
+`VITE_AMPLITUDE_API_KEY`; the owner's public IDs apply only on the owner's
+production host, so self-hosted copies report nowhere by default. Tested in
+`src/test/analytics-landing-only.test.ts`.
+
 ## Secrets
 
 - Never exposed to the browser: `SUPABASE_SERVICE_ROLE_KEY`,

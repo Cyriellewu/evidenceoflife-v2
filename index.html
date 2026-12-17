@@ -50,21 +50,8 @@
       })();
     </script>
 
-    <!-- Google Analytics (GA4) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-79TNDG3J2Z"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-79TNDG3J2Z');
-    </script>
-
-    <!-- Amplitude Analytics + Session Replay -->
-    <script src="https://cdn.amplitude.com/script/3669e7e2394507d4697b01747a277f18.js"></script>
-    <script>
-      window.amplitude.add(window.sessionReplay.plugin({sampleRate: 1}));
-      window.amplitude.init('3669e7e2394507d4697b01747a277f18', {"fetchRemoteConfig":true,"autocapture":true});
-    </script>
+    <!-- Analytics (GA4 + Amplitude) is loaded from code, on the public
+         landing page only: see src/lib/analytics.ts (syncAnalyticsRoute). -->
 
     <meta property="og:title" content="Evidence of Life — A day planner for ADHD and time blindness" />
     <meta property="og:description" content="See your plan next to what actually happened. A free, open-source day planner with a focus timer and quick recaps, built for ADHD and time-blind days." />
