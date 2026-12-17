@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuickDue } from '@/lib/quickDue';
+import { parseQuickDue, parseQuickTask } from '@/lib/quickDue';
 
 // Friday 6 Nov 2026, 15:00
 const NOW = new Date(2026, 10, 6, 15, 0);
@@ -42,5 +42,23 @@ describe('parseQuickDue title cleanup', () => {
   it('drops a trailing "by"/"due"/"on" left behind by the date', () => {
     expect(parseQuickDue('renew passport by Dec 1')?.title).toBe('renew passport');
     expect(parseQuickDue('essay due friday')?.title).toBe('essay');
+  });
+});
+
+describe('parseQuickTask (task composer)', () => {
+  const t = (s: string) => parseQuickTask(s, NOW);
+  it('reads "tomorrow 3pm" into a day and a planned time', () => {
+    expect(t('Buy milk tomorrow 3pm')).toEqual({ title: 'Buy milk', date: '2026-11-07', time: '15:00' });
+    expect(t('明天下午3点 回导师邮件')).toEqual({ title: '回导师邮件', date: '2026-11-07', time: '15:00' });
+  });
+  it('keeps the viewed day when only a time is typed, and no time when only a day is', () => {
+    expect(t('call mom 5:30 pm')).toEqual({ title: 'call mom', date: null, time: '17:30' });
+    expect(t('renew passport next monday')).toEqual({ title: 'renew passport', date: '2026-11-09', time: null });
+  });
+  it('leaves plain text alone', () => {
+    expect(t('buy milk')).toBeNull();
+    expect(t('monitor the sunflower')).toBeNull();
+    expect(t('tomorrow')).toBeNull();
+    expect(t('   ')).toBeNull();
   });
 });

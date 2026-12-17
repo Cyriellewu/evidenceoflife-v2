@@ -284,3 +284,8 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - Keep the quiet "nothing due this week" line (owner likes it), but no tappable "all ›" link next to it when nothing is due.
 - "what to eat" does not belong on Plan; it lives on the Recap as a draw-lots card.
 - No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
+
+## Back and typed dates (2026-12, PM audit)
+
+- **Sub-pages have a back word.** Upcoming, Notes and Travel stamps show "‹ Day" (the page Back returns to, e.g. "‹ Map", "‹ Me") in the phone top bar's leading slot, handwriting, primary ink; the phone Back gesture closes the sub-page, the What to eat card and a Map city instead of leaving the app.
+- **Typed day/time preview.** "Buy milk tomorrow 3pm" in the task composer shows one quiet line under the text, clock icon + "Thu · 15:00" in handwriting (no pill). A bare "today/tonight" without a time changes nothing.

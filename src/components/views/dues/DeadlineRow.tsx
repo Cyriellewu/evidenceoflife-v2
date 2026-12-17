@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { DEADLINE_TONES, describeDeadline, pickDeadlineIcon } from '@/lib/deadlineDisplay';
 import type { DueWithStats } from '@/hooks/useDues';
+import { useAnchoredNow } from '@/hooks/useAnchoredNow';
 import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
 
 /**
@@ -25,7 +26,8 @@ export function DeadlineRow({
   completed?: boolean;
 }) {
   const { emoji, tone } = pickDeadlineIcon(due.title);
-  const info = due.due_date ? describeDeadline(due.due_date, lang) : null;
+  const now = useAnchoredNow();
+  const info = due.due_date ? describeDeadline(due.due_date, lang, now) : null;
   const steps = due.steps?.length ?? 0;
   const stepsDone = due.steps?.filter(s => s.is_completed).length ?? 0;
 

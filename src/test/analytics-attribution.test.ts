@@ -87,6 +87,8 @@ describe('isFreshAccount', () => {
 describe('trackDayReturned', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    // Third parties only receive events on the landing page.
+    window.history.replaceState(null, '', '/');
   });
 
   afterEach(() => {
@@ -127,6 +129,7 @@ describe('trackDayReturned', () => {
 });
 
 describe('trackEvent safety', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'));
   afterEach(() => {
     vi.unstubAllEnvs();
     delete window.gtag;
@@ -143,6 +146,7 @@ describe('trackEvent safety', () => {
 });
 
 describe('identifyUser', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'));
   afterEach(() => {
     vi.unstubAllEnvs();
     delete window.gtag;
@@ -165,6 +169,7 @@ describe('identifyUser', () => {
 });
 
 describe('amplitude loading', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'));
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.useRealTimers();
@@ -191,7 +196,10 @@ describe('amplitude loading', () => {
 });
 
 describe('trackOncePerUser', () => {
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
     delete window.gtag;

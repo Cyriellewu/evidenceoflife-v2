@@ -2,13 +2,13 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { LanguageProvider } from "@/hooks/useLanguage";
 import { AccentColorProvider } from "@/hooks/useAccentColor";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
-import { identifyUser, setAnalyticsPrivacyShield, trackDayReturned } from "@/lib/analytics";
+import { identifyUser, setAnalyticsPrivacyShield, syncAnalyticsRoute, trackDayReturned } from "@/lib/analytics";
 import { setErrorReportingEnabled } from "@/lib/errorReporting";
 
 const Index = lazy(() => import("./pages/Index"));
@@ -84,6 +84,16 @@ function AnalyticsIdentity() {
   return null;
 }
 
+/** Third-party analytics run on the landing page only; see syncAnalyticsRoute. */
+function AnalyticsRoute() {
+  const { pathname } = useLocation();
+  // Layout effect so replay is stopped before the next route paints.
+  useLayoutEffect(() => {
+    syncAnalyticsRoute(pathname);
+  }, [pathname]);
+  return null;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
@@ -95,6 +105,7 @@ const App = () => (
               <Toaster />
               <Sonner />
               <BrowserRouter>
+                <AnalyticsRoute />
                 <Suspense fallback={<LoadingScreen />}>
                   <Routes>
                     <Route path="/" element={<HomeRoute />} />

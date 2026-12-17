@@ -18,7 +18,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { TAG_CATEGORY_ICONS } from '@/lib/autoTag';
 import { getMomentDisplayTags } from '@/lib/momentTags';
 import { useAuth } from '@/hooks/useAuth';
-import { anchoredTodayStr } from '@/lib/demoAnchor';
+import { anchoredToday, anchoredTodayStr } from '@/lib/demoAnchor';
 import { buildLocalLifeReplay, pickReplayLang, replayStoryMatchesLang, sortReplayEvents } from '@/components/views/today/todayHelpers';
 import { format } from 'date-fns';
 import { DayRecord, Moment } from '@/types';
@@ -140,7 +140,12 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
     };
   }, [importedEvents, moments, stats.daysRecorded, todayImportedEvents.length, todayMoments.length, todayTodos, todos]);
 
-  const digest = useMemo(() => buildRecentDigest(moments, new Date()), [moments]);
+  // The demo is frozen on its pinned day: Recent and the heatmap end there and
+  // never show the fixture's later days.
+  const digest = useMemo(
+    () => buildRecentDigest(moments, anchoredToday(isDemo), 3, { hideFuture: isDemo }),
+    [moments, isDemo],
+  );
 
   const recentPhotos = useMemo(() => {
     const seen = new Set<string>();
@@ -327,7 +332,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
             </button>
           }
         >
-          <LifeHeatmap allMoments={moments} showHeader={false} />
+          <LifeHeatmap allMoments={moments} showHeader={false} today={isDemo ? anchoredToday(true) : undefined} />
         </Section>
 
         {upcomingDues.length > 0 && (

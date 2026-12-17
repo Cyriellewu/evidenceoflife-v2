@@ -7,6 +7,7 @@ import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, Chevron
 import { DayRouteSheet } from '@/components/views/DayRouteSheet';
 import { isRouteRecordingEnabled } from '@/lib/routeRecorder';
 import { useAuth } from '@/hooks/useAuth';
+import { useBackToClose } from '@/hooks/useBackToClose';
 import { toast } from 'sonner';
 import { createPortal } from 'react-dom';
 import L from 'leaflet';
@@ -446,6 +447,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
   const { accentHsl } = useAccentColor();
   syncMapPalette(accentHsl);
   const [viewMode, setViewMode] = useState<ViewMode>('world');
+  // Back (gesture or button) from a city returns to the globe, not out of the app.
+  const backToWorld = useCallback(() => setViewMode('world'), []);
+  useBackToClose({ field: 'eolMapCity', openKey: viewMode === 'city' ? 'city' : null, close: backToWorld });
   // City row whose stamp is mid-press (pointer down); cleared when the animation ends.
   const [pressedStamp, setPressedStamp] = useState<number | null>(null);
   const [showDayRoute, setShowDayRoute] = useState(false);
