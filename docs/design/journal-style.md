@@ -423,7 +423,7 @@ Owner picked layout A; note on A: "不想要贴纸" (no stickers).
 - Activity heatmap: weekday letters sit outside the sideways scroller and month names that would collide or be cut by the edge are left out.
 
 ## Phone Recap: layout C adopted (2026-12-17)
-Owner was shown three mocks (A scrapbook overlap, B flowing column, C diagonal cascade) and took C: "斜着往下叠 + 页边小字". It is now the only phone Day › Recap layout (no switch); desktop, Calendar and Profile keep theirs.
+Owner was shown three mocks (A scrapbook overlap, B flowing column, C diagonal cascade) and ticked none; C was the recommended one ("斜着往下叠 + 页边小字") and the owner asked to go ahead with the Recap redo. It is now the only phone Day › Recap layout (no switch); desktop, Calendar and Profile keep theirs.
 - **Prints** alternate left/right down the whole day (`planCascade`), each leaning 0.8 to 2 degrees, fixed by id (`cascadeTiltFor`, level under reduced motion). A single print tucks slightly under the single print before it; a stack of several prints never tucks (it would cover the caption above). Tape on the outer corner, the sticker on the inner one; the words are written beside the print.
 - **Entries without a photo** are diary margin lines: the time (and done mark) in the margin, one hand-drawn vertical rule, the words in handwriting, the sticker at the end of the line. No boxes, no mini cards, no two-up rows, no hour ruler (the margin times replace it). Text never clamps.
 - Words carry a soft page-colour halo and sit above prints; an e2e check asserts no title, time or sticker is covered.
