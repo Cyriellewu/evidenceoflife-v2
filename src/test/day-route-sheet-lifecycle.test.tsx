@@ -64,7 +64,9 @@ describe('Day route sheet open/close', () => {
       expect(screen.getByRole('dialog', { name: 'Day route' })).toBeInTheDocument();
       expect(leaflet.created).toBe(i + 1);
       // The sheet's own controls respond.
-      fireEvent.click(within(screen.getByTestId('week-date-strip')).getAllByRole('button')[0]);
+      // (The second week strip is gone — pm-23 — so use the period tabs.)
+      fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
+      expect(screen.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
       fireEvent.click(screen.getByRole('button', { name: 'Map' }));
       expect(onClose).toHaveBeenCalledTimes(i + 1);
       unmount();
