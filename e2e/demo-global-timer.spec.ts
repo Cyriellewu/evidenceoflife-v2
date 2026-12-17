@@ -24,7 +24,8 @@ async function expandDock(page: Page) {
 async function goTo(page: Page, name: string) {
   const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
   if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
   await page.getByRole('dialog').getByText(name === 'Upcoming' ? 'Day' : name, { exact: true }).first().click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   if (name === 'Upcoming') await entry.click();

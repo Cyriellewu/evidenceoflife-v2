@@ -182,9 +182,8 @@ export function MobileNavChrome({
     };
   }, [open, onOpenChange]);
 
-  // The drawer's visible entry (the left-edge swipe still works too). It sits in
-  // the top bar's right column, or, on pages without a bar (Day), at the top right
-  // of the page so it scrolls away with the content instead of covering it.
+  // The drawer's visible entry in the top bar's right column (the left-edge swipe
+  // works everywhere). Pages without a bar (Day, Profile) keep it for the keyboard only.
   const menuButton = (
     <button
       type="button"
@@ -207,8 +206,11 @@ export function MobileNavChrome({
   return (
     <>
       {hideBar ? (
+        // No visible menu button here: on Day it sat beside the date and crowded it.
+        // The left-edge swipe opens the drawer; keyboard and screen-reader users still
+        // reach the button, which only shows while it has keyboard focus.
         <div className="relative h-[env(safe-area-inset-top)] md:hidden">
-          <div className="absolute right-0 top-[env(safe-area-inset-top)] z-[30] pt-1">{menuButton}</div>
+          <div className="absolute right-0 top-[env(safe-area-inset-top)] z-[30] pt-1 [&>button]:sr-only [&>button:focus-visible]:not-sr-only">{menuButton}</div>
         </div>
       ) : (
       <div
