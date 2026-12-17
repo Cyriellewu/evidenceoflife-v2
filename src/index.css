@@ -7,19 +7,20 @@
 /* Evidence of Life - A warm, intimate memory system */
 @layer base {
   :root {
-    /* Clean white palette */
-    --background: 0 0% 100%;
-    --foreground: 30 8% 14%;
+    /* Picker-page paper palette (light): paper #F6F1E6, ink #2B2620,
+       note #FBF6EA for cards, faint #D9D0BF hairlines. */
+    --background: 41 47% 93%;
+    --foreground: 33 15% 15%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 30 8% 14%;
+    --card: 42 68% 95%;
+    --card-foreground: 33 15% 15%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 30 8% 14%;
+    --popover: 42 68% 95%;
+    --popover-foreground: 33 15% 15%;
 
-    /* Terracotta - warm, grounding */
-    --primary: 18 45% 55%;
-    --primary-foreground: 36 33% 97%;
+    /* Accent "hi" #B66A47, deepened to L42% so it passes AA as text on paper. */
+    --primary: 19 44% 42%;
+    --primary-foreground: 41 47% 93%;
 
     /* Globe pins: warm gold that reads on the blue-green globe (deeper in light mode). */
     --globe-pin: 38 92% 46%;
@@ -28,42 +29,47 @@
     --map-ink: 30 30% 14%;
 
     /* Soft neutral */
-    --secondary: 30 12% 95%;
-    --secondary-foreground: 30 8% 24%;
+    --secondary: 39 32% 89%;
+    --secondary-foreground: 33 15% 15%;
 
-    --muted: 30 10% 96%;
-    --muted-foreground: 30 8% 45%;
+    --muted: 39 32% 89%;
+    --muted-foreground: 34 10% 39%;
 
-    /* Sage green for map/nature */
-    --accent: 120 20% 55%;
-    --accent-foreground: 36 33% 97%;
+    /* shadcn hover/selected surface: halfway between paper and faint. */
+    --accent: 39 32% 89%;
+    --accent-foreground: 33 15% 15%;
 
-    --destructive: 0 65% 55%;
-    --destructive-foreground: 36 33% 97%;
+    --destructive: 12 49% 44%;
+    --destructive-foreground: 41 47% 93%;
 
-    --border: 30 10% 90%;
-    --input: 30 10% 90%;
-    --ring: 18 45% 55%;
+    /* Picker-page palette (docs/design/journal-style.md, "Design system"). */
+    --success: 147 32% 36%;          /* yes  #3F7A5A */
+    --success-foreground: 41 47% 93%;
+    --dot-grid: 33 15% 15% / 0.13;   /* dot  rgba(43,38,32,.13) */
 
-    --radius: 0.625rem;
+    --border: 39 25% 80%;
+    --input: 39 25% 80%;
+    --ring: 19 44% 50%;
+
+    --radius: 10px; /* picker page: textareas and photo cards */
 
     /* Custom tokens */
-    --dot-recorded: 18 45% 55%;
+    --dot-recorded: 19 44% 50%;
     --dot-photo: 35 80% 60%;
-    --surface-elevated: 0 0% 100%;
-    --text-secondary: 30 8% 50%;
+    --surface-elevated: 42 68% 95%;
+    --text-secondary: 34 10% 39%;
     --shadow-soft: 0 4px 20px -4px hsl(30 20% 20% / 0.08);
     --shadow-elevated: 0 8px 32px -8px hsl(30 20% 20% / 0.12);
 
     /* Unified app surfaces */
-    --surface-soft: 30 20% 98%;
-    --surface-soft-hover: 30 18% 95%;
-    --surface-contrast: 0 0% 100%;
-    --surface-inset: 30 16% 94%;
-    --text-soft: 30 9% 42%;
-    --chip-background: 216 100% 96%;
-    --chip-foreground: 216 84% 56%;
-    --toolbar-background: 30 22% 97%;
+    --surface-soft: 42 68% 95%;
+    --surface-soft-hover: 39 32% 89%;
+    --surface-contrast: 42 68% 95%;
+    --surface-inset: 39 32% 89%;
+    --text-soft: 34 10% 39%;
+    --chip-background: 39 32% 89%;
+    --chip-foreground: 33 15% 15%;
+    --toolbar-background: 41 47% 93%;
     --overlay-backdrop: 30 20% 12% / 0.52;
     --focus-green: 145 63% 49%;
     --focus-track: 240 10% 91%;
@@ -76,79 +82,75 @@
     --deadline-foreground: 36 33% 97%;
 
     /* Sidebar tokens */
-    --sidebar-background: 0 0% 99%;
-    --sidebar-foreground: 30 10% 25%;
-    --sidebar-primary: 18 45% 55%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 30 12% 96%;
-    --sidebar-accent-foreground: 30 10% 25%;
-    --sidebar-border: 30 10% 91%;
-    --sidebar-ring: 18 45% 55%;
+    --sidebar-background: 41 47% 93%;
+    --sidebar-foreground: 33 15% 15%;
+    --sidebar-primary: 19 44% 42%;
+    --sidebar-primary-foreground: 41 47% 93%;
+    --sidebar-accent: 39 32% 89%;
+    --sidebar-accent-foreground: 33 15% 15%;
+    --sidebar-border: 39 25% 80%;
+    --sidebar-ring: 19 44% 50%;
   }
 
   /* ── Dark palette ──────────────────────────────────────────────
-     Goal: a TRUE black-on-white reading experience (OLED-friendly),
-     not "warm dark" cream-on-brown. The previous dark theme tinted
-     every surface with hue 30 (warm brown) which made the UI read as
-     muddy / sepia at night. We now use a near-neutral grayscale ramp
-     with a *whisper* of warmth (sat 2%) so it inherits brand identity
-     without competing with the foreground.
-
-       background  =  near-black canvas
-       card / surfaces = subtly elevated grays (5–18% L)
-       foreground  =  near-white text (97% L)
-       border      =  18% L  → visible but quiet
-       primary / accent  unchanged → stay as branded color accents
+     The owner-approved picker page's dark paper: warm near-black paper
+     (#1B1916), cream ink (#ECE5D6), soft (#A69E8F) and faint (#3A352E)
+     hairlines, accent #E2A07F. Light and dark come from the same nine
+     picker colours; see "Design system" in docs/design/journal-style.md.
   ───────────────────────────────────────────────────────────────── */
   @media (prefers-color-scheme: dark) {
     :root:not(.light) {
-      --background: 0 0% 0%;
-      --foreground: 0 0% 97%;
+      --background: 36 10% 10%;
+      --foreground: 41 37% 88%;
 
-      --card: 0 0% 6%;
-      --card-foreground: 0 0% 97%;
+      --card: 38 12% 13%;
+      --card-foreground: 41 37% 88%;
 
-      --popover: 0 0% 8%;
-      --popover-foreground: 0 0% 97%;
+      --popover: 38 12% 13%;
+      --popover-foreground: 41 37% 88%;
 
-      --primary: 18 45% 57%;
-      --primary-foreground: 0 0% 7%;
+      --primary: 20 63% 69%;
+      --primary-foreground: 36 10% 10%;
 
       --globe-pin: 40 90% 58%;
       --map-frame: 40 25% 92%;
       --map-ink: 30 30% 14%;
 
-      --secondary: 0 0% 12%;
-      --secondary-foreground: 0 0% 92%;
+      --secondary: 38 11% 15%;
+      --secondary-foreground: 41 37% 88%;
 
-      --muted: 0 0% 10%;
-      --muted-foreground: 0 0% 64%;
+      --muted: 38 11% 15%;
+      --muted-foreground: 39 11% 61%;
 
-      --accent: 120 22% 50%;
-      --accent-foreground: 0 0% 97%;
+      --accent: 38 11% 15%;
+      --accent-foreground: 41 37% 88%;
 
-      --destructive: 10 52% 53%;
-      --destructive-foreground: 0 0% 97%;
+      --destructive: 14 63% 70%;
+      --destructive-foreground: 36 10% 10%;
 
-      --border: 0 0% 14%;
-      --input: 0 0% 14%;
-      --ring: 18 45% 57%;
+      --success: 146 34% 65%;
+      --success-foreground: 36 10% 10%;
+      --dot-grid: 41 37% 88% / 0.09;
 
-      --dot-recorded: 18 45% 57%;
+      --border: 35 12% 20%;
+      --input: 35 12% 20%;
+      --ring: 20 63% 69%;
+
+      --dot-recorded: 20 63% 69%;
       --dot-photo: 35 70% 55%;
-      --surface-elevated: 24 6% 12%;
-      --text-secondary: 0 0% 62%;
+      --surface-elevated: 38 12% 13%;
+      --text-secondary: 39 11% 61%;
       --shadow-soft: 0 4px 20px -4px hsl(0 0% 0% / 0.45);
       --shadow-elevated: 0 8px 32px -8px hsl(0 0% 0% / 0.55);
 
-      --surface-soft: 24 6% 11%;
-      --surface-soft-hover: 24 5% 16%;
-      --surface-contrast: 24 6% 13%;
-      --surface-inset: 24 6% 9%;
-      --text-soft: 0 0% 72%;
-      --chip-background: 216 20% 20%;
-      --chip-foreground: 216 38% 72%;
-      --toolbar-background: 24 6% 12%;
+      --surface-soft: 38 12% 13%;
+      --surface-soft-hover: 38 11% 15%;
+      --surface-contrast: 38 12% 13%;
+      --surface-inset: 38 11% 15%;
+      --text-soft: 39 11% 61%;
+      --chip-background: 38 11% 15%;
+      --chip-foreground: 41 37% 88%;
+      --toolbar-background: 36 10% 10%;
       --overlay-backdrop: 0 0% 0% / 0.7;
       --focus-green: 145 55% 49%;
       --focus-track: 0 0% 22%;
@@ -158,65 +160,69 @@
       --deadline: 18 58% 60%;
       --deadline-foreground: 24 7% 7%;
 
-      --sidebar-background: 24 7% 8%;
-      --sidebar-foreground: 0 0% 90%;
-      --sidebar-primary: 18 45% 57%;
-      --sidebar-primary-foreground: 24 7% 7%;
-      --sidebar-accent: 24 5% 14%;
-      --sidebar-accent-foreground: 0 0% 90%;
-      --sidebar-border: 24 4% 16%;
-      --sidebar-ring: 18 50% 60%;
+      --sidebar-background: 36 10% 10%;
+      --sidebar-foreground: 41 37% 88%;
+      --sidebar-primary: 20 63% 69%;
+      --sidebar-primary-foreground: 36 10% 10%;
+      --sidebar-accent: 38 11% 15%;
+      --sidebar-accent-foreground: 41 37% 88%;
+      --sidebar-border: 35 12% 20%;
+      --sidebar-ring: 20 63% 69%;
     }
   }
 
   .dark {
-    --background: 0 0% 0%;
-    --foreground: 0 0% 97%;
+    --background: 36 10% 10%;
+    --foreground: 41 37% 88%;
 
-    --card: 0 0% 6%;
-    --card-foreground: 0 0% 97%;
+    --card: 38 12% 13%;
+    --card-foreground: 41 37% 88%;
 
-    --popover: 0 0% 8%;
-    --popover-foreground: 0 0% 97%;
+    --popover: 38 12% 13%;
+    --popover-foreground: 41 37% 88%;
 
-    --primary: 18 45% 57%;
-    --primary-foreground: 0 0% 7%;
+    --primary: 20 63% 69%;
+    --primary-foreground: 36 10% 10%;
 
     --globe-pin: 40 90% 58%;
     --map-frame: 40 25% 92%;
     --map-ink: 30 30% 14%;
 
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 0 0% 92%;
+    --secondary: 38 11% 15%;
+    --secondary-foreground: 41 37% 88%;
 
-    --muted: 0 0% 10%;
-    --muted-foreground: 0 0% 64%;
+    --muted: 38 11% 15%;
+    --muted-foreground: 39 11% 61%;
 
-    --accent: 120 22% 50%;
-    --accent-foreground: 0 0% 97%;
+    --accent: 38 11% 15%;
+    --accent-foreground: 41 37% 88%;
 
-    --destructive: 10 52% 53%;
-    --destructive-foreground: 0 0% 97%;
+    --destructive: 14 63% 70%;
+    --destructive-foreground: 36 10% 10%;
 
-    --border: 0 0% 14%;
-    --input: 0 0% 14%;
-    --ring: 18 45% 57%;
+    --success: 146 34% 65%;          /* yes  #86C3A0 */
+    --success-foreground: 36 10% 10%;
+    --dot-grid: 41 37% 88% / 0.09;   /* dot  rgba(236,229,214,.09) */
 
-    --dot-recorded: 18 45% 57%;
+    --border: 35 12% 20%;
+    --input: 35 12% 20%;
+    --ring: 20 63% 69%;
+
+    --dot-recorded: 20 63% 69%;
     --dot-photo: 35 70% 55%;
-    --surface-elevated: 24 6% 12%;
-    --text-secondary: 0 0% 62%;
+    --surface-elevated: 38 12% 13%;
+    --text-secondary: 39 11% 61%;
     --shadow-soft: 0 4px 20px -4px hsl(0 0% 0% / 0.45);
     --shadow-elevated: 0 8px 32px -8px hsl(0 0% 0% / 0.55);
 
-    --surface-soft: 24 6% 11%;
-    --surface-soft-hover: 24 5% 16%;
-    --surface-contrast: 24 6% 13%;
-    --surface-inset: 24 6% 9%;
-    --text-soft: 0 0% 72%;
-    --chip-background: 216 20% 20%;
-    --chip-foreground: 216 38% 72%;
-    --toolbar-background: 24 6% 12%;
+    --surface-soft: 38 12% 13%;
+    --surface-soft-hover: 38 11% 15%;
+    --surface-contrast: 38 12% 13%;
+    --surface-inset: 38 11% 15%;
+    --text-soft: 39 11% 61%;
+    --chip-background: 38 11% 15%;
+    --chip-foreground: 41 37% 88%;
+    --toolbar-background: 36 10% 10%;
     --overlay-backdrop: 0 0% 0% / 0.7;
     --focus-green: 145 55% 49%;
     --focus-track: 0 0% 22%;
@@ -226,14 +232,14 @@
     --deadline: 18 58% 60%;
     --deadline-foreground: 24 7% 7%;
 
-    --sidebar-background: 24 7% 8%;
-    --sidebar-foreground: 0 0% 90%;
-    --sidebar-primary: 18 45% 57%;
-    --sidebar-primary-foreground: 24 7% 7%;
-    --sidebar-accent: 24 5% 14%;
-    --sidebar-accent-foreground: 0 0% 90%;
-    --sidebar-border: 24 4% 16%;
-    --sidebar-ring: 18 50% 60%;
+    --sidebar-background: 36 10% 10%;
+    --sidebar-foreground: 41 37% 88%;
+    --sidebar-primary: 20 63% 69%;
+    --sidebar-primary-foreground: 36 10% 10%;
+    --sidebar-accent: 38 11% 15%;
+    --sidebar-accent-foreground: 41 37% 88%;
+    --sidebar-border: 35 12% 20%;
+    --sidebar-ring: 20 63% 69%;
   }
 }
 
@@ -256,8 +262,9 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    /* Body and long text: serif (picker page: "Source Serif 4", Songti). */
     font-family: "Source Serif 4", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
     font-size: 0.9375rem; /* 15px — iOS Body */
     font-weight: 400;
   }
@@ -296,24 +303,25 @@
     font-size: 1rem; /* 16px — Chinese needs +1px over Latin body */
   }
 
-  body.lang-zh h1, body.lang-zh h2, body.lang-zh h3,
-  body.lang-zh h4, body.lang-zh h5, body.lang-zh h6 {
-    font-weight: 700;
-  }
-
   /* ZH: no size overrides — arbitrary text-[Xpx] renders at literal px.
      Only keep font-display bump for true display-size headings. */
-  body.lang-zh .font-display { font-size: 1.5rem; font-weight: 700; }
+  body.lang-zh .font-display { font-size: 1.5rem; }
 
+  /* Type roles (picker page). Chrome — headings, section titles, buttons,
+     chips, nav, small labels — is written in LXGW WenKai TC
+     (`font-handwriting`); body text stays serif. Headings are WenKai at its
+     regular pen weight with no negative tracking: no bold Songti, in zh or en.
+     Names keep the serif by opting in with `font-serif`. */
   h1, h2, h3, h4, h5, h6 {
-    font-family: "Source Serif 4", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
-    font-weight: 700;
-    letter-spacing: -0.03em;
+    font-family: "LXGW WenKai TC", "Kaiti SC", "Source Serif 4", "Songti SC", serif;
+    font-weight: 400;
+    letter-spacing: 0;
   }
 
   .font-display {
-    font-family: "Source Serif 4", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
-    font-weight: 800;
+    font-family: "LXGW WenKai TC", "Kaiti SC", "Source Serif 4", "Songti SC", serif;
+    font-weight: 400;
+    letter-spacing: 0;
   }
 
   .font-brand {
@@ -358,29 +366,26 @@
     box-shadow: var(--shadow-soft);
   }
 
-  /* Glass material — see --glass-* in styles/tokens.css. */
+  /* Surface material. These used to be frosted glass; the owner rejected
+     glass pills, so the shared classes are now the picker page's paper: an
+     opaque note-tone sheet with a faint hairline and no backdrop blur. Only
+     .glass-capsule (the phone composer and Today dock, which float over
+     scrolling content) stays translucent. --glass-* tokens remain defined. */
   .glass-thin {
-    background: hsl(var(--glass-thin-bg));
-    border: 1px solid hsl(var(--glass-thin-border));
-    box-shadow: var(--glass-thin-hi), var(--shadow-soft);
-    -webkit-backdrop-filter: blur(var(--glass-thin-blur)) saturate(var(--glass-thin-sat));
-    backdrop-filter: blur(var(--glass-thin-blur)) saturate(var(--glass-thin-sat));
+    background: hsl(var(--popover));
+    border: 1px solid hsl(var(--border));
   }
 
   .glass {
-    background: hsl(var(--glass-base-bg));
-    border: 1px solid hsl(var(--glass-base-border));
-    box-shadow: var(--glass-base-hi), var(--shadow-soft);
-    -webkit-backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
-    backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
+    background: hsl(var(--popover));
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-soft);
   }
 
   .glass-thick {
-    background: hsl(var(--glass-thick-bg));
-    border: 1px solid hsl(var(--glass-thick-border));
-    box-shadow: var(--glass-thick-hi), var(--shadow-elevated);
-    -webkit-backdrop-filter: blur(var(--glass-thick-blur)) saturate(var(--glass-thick-sat));
-    backdrop-filter: blur(var(--glass-thick-blur)) saturate(var(--glass-thick-sat));
+    background: hsl(var(--popover));
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-elevated);
   }
 
   /* Highlight-only variant (no blur) for list items inside scrollers. */
@@ -425,31 +430,14 @@
   }
   html[data-glass="off"] .glass-sheen { background: hsl(var(--card)); }
 
-  /* Ambient gradient under the app so glass has something to refract.
-     Fixed, non-interactive, static. Mounted once in the app shell. */
+  /* The app sits on flat paper, like the picker page: no ambient colour
+     washes. Kept as a mounted, non-interactive layer so the shell is unchanged. */
   .app-ambient {
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background:
-      radial-gradient(60% 50% at 15% 0%, hsl(var(--primary) / 0.05), transparent 70%),
-      radial-gradient(50% 45% at 100% 30%, hsl(var(--accent) / 0.04), transparent 70%),
-      radial-gradient(60% 50% at 40% 100%, hsl(var(--primary) / 0.04), transparent 70%);
-  }
-  .dark .app-ambient {
-    background:
-      radial-gradient(60% 50% at 15% 0%, hsl(var(--primary) / 0.08), transparent 70%),
-      radial-gradient(50% 45% at 100% 30%, hsl(var(--accent) / 0.06), transparent 70%),
-      radial-gradient(60% 50% at 40% 100%, hsl(var(--primary) / 0.06), transparent 70%);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not(.light) .app-ambient {
-      background:
-        radial-gradient(60% 50% at 15% 0%, hsl(var(--primary) / 0.08), transparent 70%),
-        radial-gradient(50% 45% at 100% 30%, hsl(var(--accent) / 0.06), transparent 70%),
-        radial-gradient(60% 50% at 40% 100%, hsl(var(--primary) / 0.06), transparent 70%);
-    }
+    background: none;
   }
 
   .surface-soft {
@@ -1334,7 +1322,7 @@
    a quick press. */
 /* Notebook paper for the sidebar: a faint dot grid in the foreground token. */
 .nav-paper {
-  background-image: radial-gradient(hsl(var(--foreground) / 0.08) 0.8px, transparent 1px);
+  background-image: radial-gradient(hsl(var(--dot-grid)) 0.8px, transparent 1px);
   background-size: 14px 14px;
   background-position: 7px 7px;
 }
@@ -1471,9 +1459,9 @@
 /* The Recap page is dot-grid paper, like a bullet journal: a faint foreground
    dot every 16px, light and dark alike (the token flips with the theme). */
 .recap-paper {
-  background-image: radial-gradient(hsl(var(--foreground) / 0.06) 0.9px, transparent 1.2px);
-  background-size: 16px 16px;
-  background-position: 8px 8px;
+  background-image: radial-gradient(hsl(var(--dot-grid)) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+  background-position: 9px 9px;
 }
 
 /* Recap moment cards as paper: small radius, one soft shadow, no border or gradient.
@@ -1602,9 +1590,9 @@ html[data-glass="off"] .glass-capsule { background: hsl(var(--popover)); -webkit
    scroll stay) and lays the same faint dot grid as Recap underneath. */
 [data-today-pane]:has(> [data-plan-timeline]) {
   background-color: transparent;
-  background-image: radial-gradient(hsl(var(--foreground) / 0.06) 0.9px, transparent 1.2px);
-  background-size: 16px 16px;
-  background-position: 8px 8px;
+  background-image: radial-gradient(hsl(var(--dot-grid)) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+  background-position: 9px 9px;
   border-color: transparent;
   border-radius: 0;
   box-shadow: none;

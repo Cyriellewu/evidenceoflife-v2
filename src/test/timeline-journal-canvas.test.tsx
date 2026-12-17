@@ -78,7 +78,7 @@ describe('the timeline is written on the dot-grid page, not boxed on it', () => 
     const css = readFileSync('src/index.css', 'utf8');
     const m = css.match(/(^|\n)\[data-today-pane\]:has\(> \[data-plan-timeline\]\)\s*\{([^}]*)\}/);
     expect(m, 'rule must not be wrapped in a max-width media query').toBeTruthy();
-    expect(m![2]).toMatch(/radial-gradient\(hsl\(var\(--foreground\)/);
+    expect(m![2]).toMatch(/radial-gradient\(hsl\(var\(--dot-grid\)\)/);
     expect(m![2]).toMatch(/border-radius: 0/);
     expect(m![2]).toMatch(/box-shadow: none/);
   });
