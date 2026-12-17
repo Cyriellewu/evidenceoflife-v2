@@ -14,6 +14,7 @@ const RAW_IMG_ALLOWED: Record<string, number> = {
   'src/components/views/PlanView.tsx': 1, // favicon
   'src/components/views/dues/DueCard.tsx': 1, // favicon
   'src/components/views/dues/DueLinkItems.tsx': 2, // favicon + preview
+  'src/pages/Landing.tsx': 1, // static bundled product screenshot (public/landing), not a user photo
 };
 
 function tsxFiles(dir: string): string[] {
