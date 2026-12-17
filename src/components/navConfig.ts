@@ -1,4 +1,4 @@
-import { DoodleCalendar, DoodleMap, DoodleNotepad, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
+import { DoodleCalendar, DoodleMap, DoodleNotepad, DoodleProfile, DoodleSun, type DoodleIcon } from '@/components/DoodleIcons';
 import type { TabType } from '@/types';
 
 export type SheetKey = 'notes' | 'dues' | 'habits' | 'postmarks';
@@ -48,3 +48,19 @@ export const sheetGroups: { items: SheetItem[] }[] = [
     ],
   },
 ];
+
+export type PhoneNavItem = { id: TabType; icon: DoodleIcon; label: string };
+
+/**
+ * The phone drawer's lines, in the owner's order: Day, Calendar, Map, Notes,
+ * then Profile ("Me") at the end. Ink doodle icon + handwritten word each.
+ */
+export function phoneNavItems(t: (key: string) => string, lang: string): { places: PhoneNavItem[]; me: PhoneNavItem } {
+  return {
+    places: [
+      ...tabConfig.map(({ id, icon, labelKey }) => ({ id, icon, label: t(labelKey) })),
+      ...sheetGroups.flatMap((g) => g.items).map((item) => ({ id: item.id, icon: item.icon, label: sheetItemLabel(item, lang) })),
+    ],
+    me: { id: 'profile', icon: DoodleProfile, label: t('nav.profile') },
+  };
+}
