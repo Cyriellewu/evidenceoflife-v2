@@ -97,10 +97,11 @@ test.describe('Plan Tasks pane @phone', () => {
     );
   });
 
-  test('a running step shows its live clock on the collapsed parent', async ({ page }) => {
+  test('a running step shows its elapsed time on the collapsed parent', async ({ page }) => {
     const row = taskRow(page, STRESS.longEn);
     await row.scrollIntoViewIfNeeded();
-    await expect(row.getByText(/\b\d{1,2}:\d{2}\b/).first()).toBeVisible();
+    // Elapsed time carries a unit ("45s", "12m", "1h 5m"), not a clock-like "07:04" (pm-15).
+    await expect(row.getByText(/^\d+(s|m|h( \d+m)?)$/).first()).toBeVisible();
   });
 
   test('row action buttons meet the 44px tap target', async ({ page }) => {

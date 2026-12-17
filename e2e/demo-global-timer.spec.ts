@@ -31,13 +31,14 @@ async function goTo(page: Page, name: string) {
   if (name === 'Upcoming') await entry.click();
 }
 
+// The default (sheet) layout starts the timer without covering the page: the
+// row lights up and the pill appears.
 async function startTimerAndMinimize(page: Page) {
   await expandDock(page);
   await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
   await page.getByTestId('task-timer-button').last().click();
-  await expect(page.getByTestId('focus-ring')).toBeVisible();
-  await page.mouse.click(195, 800);
-  await expect(page.getByTestId('focus-ring')).toHaveCount(0);
+  await expect(chips(page)).toHaveCount(1);
+  await expect(page.getByTestId('focus-panel')).toHaveCount(0);
 }
 
 test.describe('global timer chip (390x844)', () => {
@@ -57,13 +58,15 @@ test.describe('global timer chip (390x844)', () => {
     for (const name of ['Upcoming', 'Calendar', 'Notes', 'Map']) {
       await goTo(page, name);
       await expect(chips(page), `chip on ${name}`).toHaveCount(1);
-      // Fully on screen and compact (title dropped) on a phone. Poll: the app
-      // shell slides back from the open nav drawer for a moment after navigating.
+      // Fully on screen, and the same pill as on Day (no round bubble; pm-05).
+      // Poll: the app shell slides back from the open nav drawer after navigating.
       await expect.poll(async () => {
         const box = await chips(page).first().boundingBox();
         return !!box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
       }, { message: `chip on screen on ${name}` }).toBe(true);
-      await expect(chips(page).first()).toHaveAttribute('data-compact', 'true');
+      await expect(chips(page).first()).not.toHaveAttribute('data-compact');
+      // elapsed time with a unit, not a clock time (pm-15)
+      await expect(chips(page).first()).toContainText(/\d+(s|m)\b/);
     }
   });
 
@@ -81,14 +84,15 @@ test.describe('global timer chip (390x844)', () => {
     expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(dock.y + 1);
   });
 
-  test('tapping the chip on another page expands the full timer', async ({ page }) => {
+  test('tapping the chip on another page expands it into the timer sheet', async ({ page }) => {
     await openDemo(page);
     await startTimerAndMinimize(page);
     await goTo(page, 'Calendar');
-    await chips(page).first().click();
-    await expect(page.getByTestId('focus-ring')).toBeVisible();
+    await chips(page).first().click({ position: { x: 40, y: 22 } });
+    await expect(page.getByTestId('focus-panel')).toBeVisible();
     await expect(page.getByTestId('focus-ring-progress')).toBeVisible();
-    await page.mouse.click(195, 800);
+    await page.mouse.click(195, 200);
+    await expect(page.getByTestId('focus-panel')).toHaveCount(0);
     await expect(chips(page)).toHaveCount(1);
   });
 

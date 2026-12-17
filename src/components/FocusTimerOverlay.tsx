@@ -10,6 +10,7 @@ import { LONG_BREAK_MINUTES, suggestForgottenEnd, togglePause } from '@/lib/focu
 import { DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { DoodleTree } from '@/components/DoodleTree';
 import { wobblyArc } from '@/lib/timeRing';
+import { formatElapsedShort, getTimerLayout, type TimerLayout } from '@/lib/timerLayout';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -73,9 +74,10 @@ const DEFAULT_SESSION_SEC = 25 * 60;
 interface FocusTimerOverlayProps {
   todo: Todo;
   onMinimize: () => void;
-  onComplete: (elapsed: number, progress?: number) => void;
-  onSaveAndContinue: (elapsed: number, progress?: number) => void;
-  onFinishAt?: (elapsed: number, progress: number, completed: boolean, endedAtISO: string) => void;
+  /** `note`: the optional one line typed in the finish step (ring and sheet layouts). */
+  onComplete: (elapsed: number, progress?: number, note?: string) => void;
+  onSaveAndContinue: (elapsed: number, progress?: number, note?: string) => void;
+  onFinishAt?: (elapsed: number, progress: number, completed: boolean, endedAtISO: string, note?: string) => void;
   onCancel: () => void;
   pauseState?: PauseState;
   onPauseStateChange?: (pauseState: PauseState) => void;
@@ -84,6 +86,10 @@ interface FocusTimerOverlayProps {
   previewMode?: boolean;
   previewElapsedSec?: number;
   accentColor?: string;
+  /** a = ring, b = sheet, c = classic; defaults to `?timerLayout=` or the default. */
+  layout?: TimerLayout;
+  /** Open straight on "What did you do?" (the pill's Finish button). */
+  initialStep?: 'running' | 'finish';
 }
 
 export function FocusTimerOverlay({
@@ -100,8 +106,20 @@ export function FocusTimerOverlay({
   previewMode = false,
   previewElapsedSec = 0,
   accentColor,
+  layout: layoutProp,
+  initialStep = 'running',
 }: FocusTimerOverlayProps) {
   const { lang, t } = useLanguage();
+  const layout = layoutProp ?? getTimerLayout();
+  // Ring / sheet: the finish step ("What did you do?" + Save) replaces the running view.
+  const [finishing, setFinishing] = useState(initialStep === 'finish');
+  const [note, setNote] = useState('');
+  const [markDone, setMarkDone] = useState(false);
+  const [discardArmed, setDiscardArmed] = useState(false);
+  const noteRef = useRef('');
+  noteRef.current = layout === 'c' ? '' : note.trim();
+  // The note is passed only when there is one, so the classic callbacks keep their exact arguments.
+  const noteArgs = (): [] | [string] => (noteRef.current ? [noteRef.current] : []);
   const [localPauseState, setLocalPauseState] = useState<PauseState>(externalPauseState ?? { pausedAt: null, totalPausedMs: 0 });
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showStopConfirm, setShowStopConfirm] = useState(false);
@@ -280,7 +298,18 @@ export function FocusTimerOverlay({
     setEndEditedByUser(!!draft?.edited);
     setEndDayOffset(draft?.edited ? draft.dayOffset : null);
     setShowStopConfirm(false);
+    setFinishing(initialStep === 'finish');
+    setNote('');
+    setMarkDone(false);
+    setDiscardArmed(false);
   }, [todo.id]);
+
+  // "Don't save" asks twice; the armed state lapses on its own.
+  useEffect(() => {
+    if (!discardArmed) return;
+    const id = setTimeout(() => setDiscardArmed(false), 3000);
+    return () => clearTimeout(id);
+  }, [discardArmed]);
 
   // Mirror the typed end into the draft store (cleared the moment a stop is sent).
   useEffect(() => {
@@ -338,7 +367,7 @@ export function FocusTimerOverlay({
 
   const handleComplete = useCallback(() => {
     clearEndDraft();
-    onComplete(sessionWorkingSec, 100);
+    onComplete(sessionWorkingSec, 100, ...noteArgs());
   }, [onComplete, sessionWorkingSec, clearEndDraft]);
 
   // 阶段性结束 / Record：保存本段计入历史、结束本轮计时器，任务仍开放。进度封顶 99%
@@ -348,7 +377,7 @@ export function FocusTimerOverlay({
       ? Math.min(99, completionProgress)
       : Math.max(0, Math.min(99, todo.progress || 0));
     clearEndDraft();
-    onSaveAndContinue(sessionWorkingSec, nextProgress);
+    onSaveAndContinue(sessionWorkingSec, nextProgress, ...noteArgs());
   }, [completionProgress, progressTouched, todo.progress, onSaveAndContinue, sessionWorkingSec, clearEndDraft]);
 
   const handlePrimaryEndAction = useCallback(() => {
@@ -378,7 +407,7 @@ export function FocusTimerOverlay({
         ? Math.min(99, completionProgress)
         : Math.max(0, Math.min(99, todo.progress || 0));
     clearEndDraft();
-    onFinishAt(chosenElapsedSec, nextProgress, completed, chosenEndDate.toISOString());
+    onFinishAt(chosenElapsedSec, nextProgress, completed, chosenEndDate.toISOString(), ...noteArgs());
   }, [
     completionProgress,
     progressTouched,
@@ -478,7 +507,7 @@ export function FocusTimerOverlay({
   // When paused, the focus chrome (ring, tree, stop/complete flow) is the wrong
   // mental model — the user is taking a breather, not finishing. Render a calm,
   // breathing rest card instead: big break time, one obvious Resume action.
-  if (isPaused && !previewMode) {
+  if (isPaused && !previewMode && layout === 'c') {
     return (
       <div
         className="fixed inset-0 z-[80] cursor-pointer overflow-hidden animate-fade-in backdrop-blur-md"
@@ -623,6 +652,332 @@ export function FocusTimerOverlay({
     if (!crossedDay) setEndDayOffset(0);
     setEndEditedByUser(true);
   };
+
+  // ── Ring (a) and sheet (b) layouts ──
+  // The running view holds only the task, the elapsed time, Pause and Finish.
+  // Finish turns the same card into "What did you do?" + Save; the end time,
+  // "task is done" and discarding live there, after stopping, not before.
+  const renderCoreLayout = () => {
+    const zh = lang === 'zh';
+    const isSheet = layout === 'b';
+    const clockFor = (sec: number) => {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s2 = sec % 60;
+      return h > 0 ? `${h}:${pad(m)}:${pad(s2)}` : `${pad(m)}:${pad(s2)}`;
+    };
+    const clock = clockFor(sessionDisplaySec);
+    const shownSec = typedElapsedSec ?? sessionDisplaySec;
+    const canEditEnd = !!onFinishAt && !previewMode;
+    // An overnight timer closes at the suggested end unless the user picks another.
+    const usesSuggestedEnd = crossedDay && canEditEnd && !!suggestedEndDate;
+    const endLabel = (hasTypedEnd || usesSuggestedEnd) && (forgottenEndInput || suggestedEndLabel)
+      ? `${startedDaysAgo > 0 ? `${dayLabelForOffset(effectiveEndDayOffset)} ` : ''}${forgottenEndInput || suggestedEndLabel}`
+      : (zh ? '现在' : 'now');
+    const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
+
+    const save = () => {
+      if (endInvalid || previewMode) return;
+      if (hasEditedEnd || usesSuggestedEnd) handleFinishAtSuggestion(markDone);
+      else if (markDone) handleComplete();
+      else handleContinueLater();
+    };
+    const discard = () => {
+      if (previewMode) return;
+      if (!discardArmed) { setDiscardArmed(true); return; }
+      clearEndDraft();
+      onCancel();
+    };
+    const openFinish = () => { setFinishing(true); setDiscardArmed(false); };
+
+    const pausedLine = isPaused
+      ? (zh
+        ? `休息中 · ${formatElapsedShort(restSec, lang)} · 超过 ${LONG_BREAK_MINUTES} 分钟会自动结束`
+        : `On a break · ${formatElapsedShort(restSec, lang)} · ends on its own after ${LONG_BREAK_MINUTES} min`)
+      : null;
+    const forgottenLine = !isPaused && looksForgotten && canEditEnd
+      ? (zh
+        ? (dayOffsetLabel ? `可能从${dayOffsetLabel}起忘了结束？` : '可能忘记结束了？')
+        : (dayOffsetLabel ? `Left running since ${dayOffsetLabel.toLowerCase()}?` : 'Left running?'))
+      : null;
+
+    const ringStroke = isPaused ? 'hsl(var(--muted-foreground))' : treeColor;
+    const miniRing = (size: number) => (
+      <span className="relative flex flex-shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+        <svg viewBox="40 40 184 184" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+          <path d={COMPACT_RING_PATH} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={12} strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            data-testid="focus-ring-progress"
+            data-progress={Math.round(progressPct)}
+            d={COMPACT_RING_PATH}
+            pathLength={100}
+            fill="none"
+            stroke={ringStroke}
+            strokeWidth={12}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={100}
+            strokeDashoffset={ringOffset}
+            className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
+          />
+        </svg>
+        <DoodleTree stage={currentStage} color={isPaused ? 'currentColor' : treeColor} size={Math.round(size * 0.55)} muted={isPaused} wobble={false} />
+      </span>
+    );
+
+    const minimizeButton = (
+      <button
+        type="button"
+        onClick={() => onMinimize()}
+        aria-label={zh ? '收起' : 'Minimize'}
+        className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ChevronDown size={18} />
+      </button>
+    );
+
+    const runningActions = (
+      <div className="mt-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={handlePauseResume}
+          className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full text-footnote font-medium text-foreground/75 transition-colors hover:bg-foreground/5 hover:text-foreground"
+        >
+          {isPaused ? <Play size={15} /> : <Pause size={15} />}
+          <span>{isPaused ? (zh ? '继续' : 'Resume') : (zh ? '暂停' : 'Pause')}</span>
+        </button>
+        <button
+          type="button"
+          data-testid="focus-finish"
+          onClick={openFinish}
+          className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary text-footnote font-semibold text-primary-foreground transition-[filter] hover:brightness-105"
+        >
+          <Square size={12} className="fill-current" />
+          <span>{zh ? '结束' : 'Finish'}</span>
+        </button>
+      </div>
+    );
+
+    const quietLine = (pausedLine || forgottenLine) && (
+      <p className={cn('mt-1 font-handwriting text-footnote text-muted-foreground', !isSheet && 'text-center')}>
+        {pausedLine || forgottenLine}
+      </p>
+    );
+
+    const finishStep = (
+      <div data-testid="focus-finish-step">
+        <p className="font-serif text-footnote font-semibold leading-snug text-foreground/85 break-words">
+          {todo.title}
+          <span className="font-normal tabular-nums text-muted-foreground"> · {formatElapsedShort(shownSec, lang)}</span>
+        </p>
+        <label htmlFor={`focus-note-${todo.id}`} className="mt-2 block font-handwriting text-title3 font-normal text-foreground">
+          {zh ? '做了什么？' : 'What did you do?'}
+        </label>
+        <input
+          id={`focus-note-${todo.id}`}
+          value={note}
+          onChange={e => setNote(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save(); }
+          }}
+          autoFocus={!coarse}
+          maxLength={200}
+          placeholder={zh ? '一句话，可不填' : 'One line, optional'}
+          className="mt-1 h-11 w-full appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-0 font-serif text-body text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-0"
+        />
+        <div className="mt-1 flex flex-wrap items-center gap-x-4">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={markDone}
+            onClick={() => setMarkDone(v => !v)}
+            className="-ml-1 flex h-11 items-center gap-2 px-1 text-footnote text-foreground/80"
+          >
+            <span
+              className={cn(
+                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-colors',
+                markDone ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/35',
+              )}
+            >
+              {markDone && <Check size={12} strokeWidth={2.6} />}
+            </span>
+            {zh ? '任务完成了' : 'Task is done'}
+          </button>
+          {canEditEnd && !endEditedByUser && (
+            <button
+              type="button"
+              onClick={startEndEdit}
+              className="flex h-11 items-center gap-1 px-1 text-footnote text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span className="tabular-nums">{zh ? `结束于 ${endLabel}` : `Ends ${endLabel}`}</span>
+              <span className="text-foreground/70 underline decoration-foreground/25 underline-offset-4">{zh ? '修改' : 'change'}</span>
+            </button>
+          )}
+        </div>
+        {canEditEnd && endEditedByUser && (
+          <div data-testid="stop-end-row" className="flex flex-wrap items-center gap-2">
+            <span className="text-footnote text-muted-foreground">{zh ? '结束于' : 'Ends at'}</span>
+            {dayStepper}
+            <input
+              type="time"
+              aria-label={zh ? '结束时间' : 'End time'}
+              value={forgottenEndInput}
+              onChange={e => { setForgottenEndInput(e.target.value); setEndEditedByUser(!!e.target.value); }}
+              className="h-11 min-w-0 appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-1 text-footnote tabular-nums text-foreground outline-none focus:border-primary focus:ring-0"
+            />
+            <button
+              type="button"
+              onClick={resetEndToNow}
+              className="flex h-11 items-center px-2 text-footnote font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {zh ? '现在' : 'Now'}
+            </button>
+          </div>
+        )}
+        {endInvalid && (
+          <p role="alert" className="mt-1 text-caption leading-snug text-destructive">
+            {zh ? '结束时间需晚于开始时间，且不能是未来。' : 'End must be after the start and not in the future.'}
+          </p>
+        )}
+        <div className="mt-2 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={discard}
+            className={cn(
+              'flex h-11 items-center rounded-full px-2 text-footnote transition-colors',
+              discardArmed ? 'font-medium text-destructive' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {discardArmed ? (zh ? '再点一次放弃' : 'Tap again to discard') : (zh ? '不保存' : "Don't save")}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setFinishing(false); setDiscardArmed(false); }}
+            className="ml-auto flex h-11 items-center rounded-full px-3 text-footnote text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {zh ? '继续计时' : 'Keep going'}
+          </button>
+          <button
+            type="button"
+            data-testid="focus-save"
+            onClick={save}
+            disabled={endInvalid}
+            className="flex h-11 min-w-[112px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-footnote font-semibold text-primary-foreground transition-[filter] hover:brightness-105 disabled:opacity-40"
+          >
+            <Check size={15} strokeWidth={2.4} />
+            {zh ? '保存' : 'Save'}
+          </button>
+        </div>
+      </div>
+    );
+
+    if (isSheet) {
+      return (
+        <div className="fixed inset-0 z-[80]" data-testid="focus-backdrop" onClick={() => onMinimize()}>
+          <DoodleWobbleDefs />
+          <section
+            role="dialog"
+            aria-label={todo.title}
+            data-testid="focus-panel"
+            data-layout="b"
+            data-step={finishing ? 'finish' : 'running'}
+            onClick={e => e.stopPropagation()}
+            className="absolute inset-x-3 bottom-[calc(max(4.75rem,calc(4.25rem+env(safe-area-inset-bottom)))+var(--today-switcher-h,0px))] mx-auto max-h-[calc(100dvh-7rem)] max-w-[420px] overflow-y-auto overscroll-contain rounded-2xl bg-[hsl(var(--surface-contrast))] px-4 pb-2 pt-3 shadow-[0_10px_36px_hsl(var(--foreground)/0.18)] animate-in fade-in-0 slide-in-from-bottom-3 duration-200 motion-reduce:animate-none md:bottom-6 md:left-auto md:right-6 md:mx-0 md:w-[380px]"
+          >
+            {finishing ? finishStep : (
+              <>
+                <div className="flex items-start gap-3">
+                  <span className={cn('mt-0.5', isPaused && 'text-muted-foreground')}>{miniRing(44)}</span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-serif text-subhead font-semibold leading-snug text-foreground break-words">{todo.title}</h2>
+                    <p className="flex items-baseline gap-2">
+                      <span data-testid="focus-clock" className={cn('font-serif text-title2 font-normal tabular-nums', isPaused ? 'text-muted-foreground' : 'text-foreground/85')}>{clock}</span>
+                      <span className="font-handwriting text-footnote text-muted-foreground">{zh ? '已专注' : 'focused'}</span>
+                    </p>
+                  </div>
+                  {minimizeButton}
+                </div>
+                {quietLine}
+                {runningActions}
+              </>
+            )}
+          </section>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className="fixed inset-0 z-[80] overflow-hidden animate-fade-in backdrop-blur-md motion-reduce:animate-none"
+        style={{ backgroundColor: 'hsl(var(--overlay-backdrop))' }}
+        data-testid="focus-backdrop"
+        onClick={() => onMinimize()}
+      >
+        <DoodleWobbleDefs />
+        <div className="relative z-10 flex min-h-full items-center justify-center px-4 py-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <section
+            role="dialog"
+            aria-label={todo.title}
+            data-testid="focus-panel"
+            data-layout="a"
+            data-step={finishing ? 'finish' : 'running'}
+            onClick={e => e.stopPropagation()}
+            className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[360px] overflow-y-auto overscroll-contain rounded-2xl bg-[hsl(var(--surface-contrast))] px-5 pb-3 pt-2 shadow-[0_18px_54px_hsl(var(--foreground)/0.15)]"
+          >
+            {finishing ? (
+              <div className="pt-2">
+                <div className="mb-2 flex justify-center">{miniRing(40)}</div>
+                {finishStep}
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-end">{minimizeButton}</div>
+                <h2 className="mx-auto max-w-[300px] text-center font-serif text-body font-semibold leading-snug text-foreground break-words">
+                  {todo.title}
+                </h2>
+                <div className="mt-3 flex justify-center">
+                  <div data-testid="focus-ring" className="relative flex h-[208px] w-[208px] items-center justify-center">
+                    <svg viewBox="40 40 184 184" className="absolute inset-0 h-full w-full" aria-hidden>
+                      <path d={ringPath} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
+                      <path
+                        data-testid="focus-ring-progress"
+                        data-progress={Math.round(progressPct)}
+                        d={ringPath}
+                        pathLength={100}
+                        fill="none"
+                        stroke={ringStroke}
+                        strokeWidth={7}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeDasharray={100}
+                        strokeDashoffset={ringOffset}
+                        className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
+                        style={{ opacity: 0.9 }}
+                      />
+                    </svg>
+                    <div className="relative z-10 flex flex-col items-center">
+                      <span className={cn('flex h-12 w-12 items-center justify-center', stageAnimating && 'animate-scale-in motion-reduce:animate-none')}>
+                        <DoodleTree stage={currentStage} color={treeColor} size={48} muted={isPaused} />
+                      </span>
+                      <span data-testid="focus-clock" className={cn('mt-1 font-serif text-title1 font-normal tabular-nums', isPaused ? 'text-muted-foreground' : 'text-foreground/85')}>
+                        {clock}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                {quietLine}
+                {runningActions}
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+    );
+  };
+
+  if (layout !== 'c') {
+    return renderCoreLayout();
+  }
 
   return (
     <div
@@ -1008,14 +1363,16 @@ interface FloatingTimerProps {
   pauseState?: PauseState;
   onClick: () => void;
   onTogglePause?: () => void;
+  /** Ring / sheet layouts: the trailing button opens "What did you do?" + Save instead of pausing. */
+  onFinish?: () => void;
   accentColor?: string;
-  /** Phone shell chip: drop the title, keep tree + clock + pause. */
-  compact?: boolean;
   /** Override the accessible name (a step capsule reads "task · step"). */
   ariaLabel?: string;
 }
 
-export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, accentColor, compact = false, ariaLabel }: FloatingTimerProps) {
+// One pill on every page (no round bubble on phones; PM finding pm-05). It shows
+// elapsed time with a unit ("12m"), not a bare "07:04" that reads as a clock.
+export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, onFinish, accentColor, ariaLabel }: FloatingTimerProps) {
   const { lang } = useLanguage();
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -1049,80 +1406,30 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
     ? Math.max(0, Math.floor(Math.min(rawWorkingMs, mountElapsed2 + 500) / 1000))
     : Math.max(0, Math.floor(rawWorkingMs / 1000));
   const progressPct = Math.min(100, (sessionSec / DEFAULT_SESSION_SEC) * 100);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  // While paused, count up rest seconds and swap the display to a rest clock
-  // so the float stays in sync with the full overlay's REST screen.
   const restSec = Math.floor(currentPauseMs / 1000);
-  const restLabel = lang === 'zh' ? '休息中' : 'resting';
-  const restClock = restSec >= 3600
-    ? `${Math.floor(restSec / 3600)}:${pad(Math.floor((restSec % 3600) / 60))}:${pad(restSec % 60)}`
-    : `${pad(Math.floor(restSec / 60))}:${pad(restSec % 60)}`;
-  const sessionClock = sessionSec >= 3600
-    ? `${Math.floor(sessionSec / 3600)}:${pad(Math.floor((sessionSec % 3600) / 60))}:${pad(sessionSec % 60)}`
-    : `${pad(Math.floor(sessionSec / 60))}:${pad(sessionSec % 60)}`;
-
-  // Phone, any page but Plan: a small round badge (ring + sapling) instead of a
-  // pill, so it never covers content. Tap opens the full timer, which has pause.
-  if (compact) {
-    const stateLabel = isPaused ? `${restLabel} ${restClock}` : sessionClock;
-    return (
-      <div
-        role="button"
-        tabIndex={0}
-        data-floating-timer="true"
-        data-compact="true"
-        aria-label={`${ariaLabel ?? todo.title} · ${stateLabel}`}
-        title={`${ariaLabel ?? todo.title} · ${stateLabel}`}
-        onClick={e => { e.stopPropagation(); onClick(); }}
-        onPointerDown={e => { e.stopPropagation(); }}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
-        className={cn(
-          'relative flex h-12 w-12 cursor-pointer select-none items-center justify-center rounded-full border shadow-[0_6px_18px_hsl(var(--foreground)/0.12)] animate-in fade-in-0 zoom-in-90 duration-300 motion-reduce:animate-none',
-          isPaused ? 'border-border bg-[hsl(var(--surface-soft))] text-muted-foreground' : 'bg-[hsl(var(--surface-contrast))]',
-        )}
-        style={!isPaused ? { borderColor: colorWithAlpha(treeColor, 0.45), color: treeColor } : undefined}
-      >
-        <svg viewBox="40 40 184 184" className="pointer-events-none absolute inset-0.5 h-[calc(100%-4px)] w-[calc(100%-4px)]" aria-hidden>
-          <path d={COMPACT_RING_PATH} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" />
-          <path
-            data-testid="floating-timer-ring"
-            data-progress={Math.round(progressPct)}
-            d={COMPACT_RING_PATH}
-            pathLength={100}
-            fill="none"
-            stroke={isPaused ? 'currentColor' : treeColor}
-            strokeWidth={14}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray={100}
-            strokeDashoffset={100 - progressPct}
-            className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
-          />
-        </svg>
-        <DoodleWobbleDefs />
-        <DoodleTree stage={getTreeStageIndex(progressPct)} color={isPaused ? 'currentColor' : treeColor} size={26} muted={isPaused} wobble={false} />
-      </div>
-    );
-  }
-
+  const restLabel = lang === 'zh' ? '休息' : 'break';
+  const restClock = formatElapsedShort(restSec, lang);
+  const sessionClock = formatElapsedShort(sessionSec, lang);
 
   return (
     <div
       role="button"
       tabIndex={0}
       data-floating-timer="true"
-      data-compact={compact ? 'true' : undefined}
-      aria-label={ariaLabel ?? (compact ? todo.title : undefined)}
+      data-testid="floating-timer"
+      aria-label={`${ariaLabel ?? todo.title} · ${isPaused ? `${restLabel} ${restClock}` : sessionClock}`}
       title={ariaLabel}
       onClick={e => { e.stopPropagation(); onClick(); }}
       onPointerDown={e => { e.stopPropagation(); }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       className={cn(
-        "flex h-9 w-max max-w-[min(340px,calc(100vw-32px))] items-center gap-1.5 pl-2 pr-2 rounded-2xl border shadow-[0_6px_18px_hsl(var(--foreground)/0.1)] transition-colors text-left cursor-pointer select-none overflow-hidden animate-in slide-in-from-bottom-2 fade-in-0 duration-300",
+        "flex h-11 w-max max-w-[min(340px,calc(100vw-32px))] items-center gap-1.5 pl-2.5 rounded-2xl border shadow-[0_6px_18px_hsl(var(--foreground)/0.1)] transition-colors text-left cursor-pointer select-none overflow-hidden animate-in slide-in-from-bottom-2 fade-in-0 duration-300 motion-reduce:animate-none",
+        onFinish || onTogglePause ? "pr-0" : "pr-2.5",
         isPaused && "bg-[hsl(var(--surface-soft))] border-border text-muted-foreground"
       )}
+      // Same 12% tint as before, laid over the page colour so text under the pill never shows through (pm-05).
       style={!isPaused ? {
-        backgroundColor: colorWithAlpha(treeColor, 0.12),
+        background: `linear-gradient(${colorWithAlpha(treeColor, 0.12)}, ${colorWithAlpha(treeColor, 0.12)}), hsl(var(--background))`,
         borderColor: colorWithAlpha(treeColor, 0.45),
         color: treeColor,
       } : undefined}
@@ -1130,7 +1437,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       <span
         className={cn(
           "h-1.5 w-1.5 flex-shrink-0 rounded-full",
-          isPaused ? "bg-muted-foreground/55" : "animate-pulse"
+          isPaused ? "bg-muted-foreground/55" : "animate-pulse motion-reduce:animate-none"
         )}
         style={
           isPaused
@@ -1141,16 +1448,14 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       />
       <DoodleWobbleDefs />
       <DoodleTree stage={getTreeStageIndex(progressPct)} color={isPaused ? 'currentColor' : treeColor} size={24} muted={isPaused} wobble={false} />
-      {!compact && (
-        <span
-          className={cn(
-            "min-w-0 flex-shrink truncate text-caption font-medium leading-none",
-            isPaused ? "max-w-[120px]" : "max-w-[170px]"
-          )}
-        >
-          {todo.title}
-        </span>
-      )}
+      <span
+        className={cn(
+          "min-w-0 flex-shrink truncate text-caption font-medium leading-none",
+          isPaused ? "max-w-[120px]" : "max-w-[170px]"
+        )}
+      >
+        {todo.title}
+      </span>
       <span
         className={cn(
           "flex-shrink-0 rounded-md tabular-nums leading-none",
@@ -1162,7 +1467,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       >
         {isPaused ? (
           <>
-            <span className="text-caption2 font-medium normal-case tracking-wide opacity-70">
+            <span className="text-caption2 font-medium opacity-70">
               {restLabel}
             </span>
             <span>{restClock}</span>
@@ -1171,7 +1476,26 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
           sessionClock
         )}
       </span>
-      {onTogglePause && (
+      {onFinish ? (
+        <button
+          type="button"
+          data-block-action="true"
+          data-testid="floating-timer-finish"
+          aria-label={lang === 'zh' ? '结束并保存' : 'Finish'}
+          title={lang === 'zh' ? '结束并保存' : 'Finish'}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onFinish();
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center"
+        >
+          <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-border/50 bg-[hsl(var(--surface-contrast)/0.85)] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground">
+            <Square size={11} className="fill-current" />
+          </span>
+        </button>
+      ) : onTogglePause && (
         <button
           type="button"
           data-block-action="true"
@@ -1183,9 +1507,11 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
             onTogglePause();
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-xl border border-border/50 bg-[hsl(var(--surface-contrast)/0.85)] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center"
         >
-          {isPaused ? <Play size={13} className="fill-current" /> : <Pause size={13} />}
+          <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-border/50 bg-[hsl(var(--surface-contrast)/0.85)] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground">
+            {isPaused ? <Play size={13} className="fill-current" /> : <Pause size={13} />}
+          </span>
         </button>
       )}
     </div>

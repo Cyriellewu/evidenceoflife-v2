@@ -58,6 +58,10 @@ import { useFocusTimer } from '@/hooks/useFocusTimer';
 import { useTimerAutoStop } from '@/hooks/useTimerAutoStop';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { FocusRecapPrompt, type FocusRecapDraft } from '@/components/FocusRecapPrompt';
+import { getTimerLayout } from '@/lib/timerLayout';
+import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
+import { useTimerPillReserve } from '@/lib/timerPillReserve';
+import { scrollToTask } from '@/lib/scrollToTask';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 
 function safeTimeLabel(value: string | null | undefined) {
@@ -231,6 +235,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
   // Global focus overlay state
   const [globalFocusId, setGlobalFocusId] = useState<string | null>(null);
+  // The pill's Finish opens the timer straight on "What did you do?".
+  const [globalFocusStep, setGlobalFocusStep] = useState<'running' | 'finish'>('running');
+  const timerLayout = getTimerLayout();
+  const shellTimerRef = useRef<HTMLDivElement>(null);
   // Recap prompt shown right after a focus session ends (natural capture trigger)
   const [focusRecap, setFocusRecap] = useState<{ momentId: string | null; title: string; workingSec: number; completed: boolean } | null>(null);
   // Same Map PlanView uses (src/lib/pauseStore.ts): one pause store, persisted.
@@ -651,6 +659,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setActiveTab('today');
   }, []);
 
+  const shellTimerVisible = showShellTimer && (activeTimerTodos.length > 0 || runningSteps.length > 0) && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet);
+  // Scroll areas keep the pill's height free at the bottom (pm-05).
+  useTimerPillReserve(shellTimerRef, shellTimerVisible);
+
   return (
     <div className="nav-shell relative h-screen flex overflow-hidden" data-nav-open={mobileNavOpen ? 'true' : 'false'}>
       <div aria-hidden className="app-ambient" />
@@ -888,24 +900,35 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             pauseState={pauseStatesRef.current.get(focusTodo.id)}
             onPauseStateChange={(pauseState) => setFocusPause(focusTodo.id, pauseState)}
             onMinimize={() => setGlobalFocusId(null)}
-            onComplete={async (workingSec, progress) => {
+            layout={timerLayout}
+            initialStep={globalFocusStep}
+            onComplete={async (workingSec, progress, note) => {
               setGlobalFocusId(null);
               const r = await stopFocus('complete', focusTodo, { workingSec, progress });
-              if (workingSec > 0 && !r.stale) {
+              await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
+              // The ring and sheet layouts ask "What did you do?" before saving; only classic asks after.
+              if (timerLayout === 'c' && workingSec > 0 && !r.stale) {
                 setFocusRecap({ momentId: r.momentId, title: focusTodo.title, workingSec, completed: r.completed });
+              } else if (r.saved && !r.stale) {
+                toast(focusSavedText(workingSec, lang, r.completed));
               }
             }}
-            onSaveAndContinue={async (workingSec, progress) => {
+            onSaveAndContinue={async (workingSec, progress, note) => {
               // Close immediately — don't wait for the DB round-trip
               setGlobalFocusId(null);
               const r = await stopFocus('save_continue', focusTodo, { workingSec, progress });
-              if (workingSec > 0 && !r.stale) {
+              await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
+              if (timerLayout === 'c' && workingSec > 0 && !r.stale) {
                 setFocusRecap({ momentId: r.momentId, title: focusTodo.title, workingSec, completed: false });
+              } else if (r.saved && !r.stale) {
+                toast(focusSavedText(workingSec, lang, false));
               }
             }}
-            onFinishAt={async (workingSec, progress, completed, endedAtISO) => {
+            onFinishAt={async (workingSec, progress, completed, endedAtISO, note) => {
               setGlobalFocusId(null);
-              await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO });
+              const r = await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO });
+              await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
+              if (timerLayout !== 'c' && r.saved && !r.stale) toast(focusSavedText(workingSec, lang, r.completed));
             }}
             onCancel={async () => {
               setGlobalFocusId(null);
@@ -962,6 +985,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       {landingDemoFocusTodo && !globalFocusId && (
         <FocusTimerOverlay
           todo={landingDemoFocusTodo}
+          layout="a"
           previewMode
           previewElapsedSec={24 * 60}
           onMinimize={() => {}}
@@ -974,8 +998,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       {/* Shell timer chip: the one floating timer for every page. The Plan view
           keeps its own draggable dock, so this steps aside only while that dock is visible
           (it hides itself while a side sheet is open). */}
-      {showShellTimer && (activeTimerTodos.length > 0 || runningSteps.length > 0) && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet) && (
+      {shellTimerVisible && (
         <div
+          ref={shellTimerRef}
           data-testid="shell-timer-chips"
           className="fixed right-4 z-[60] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-6"
           style={{
@@ -990,18 +1015,17 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             <FloatingTimer
               key={t.id}
               todo={t}
-              compact={isMobile}
               isPaused={pauseStatesRef.current.get(t.id)?.pausedAt != null}
               pauseState={pauseStatesRef.current.get(t.id)}
-              onClick={() => setGlobalFocusId(t.id)}
+              onClick={() => { scrollToTask(t.id); setGlobalFocusStep('running'); setGlobalFocusId(t.id); }}
               onTogglePause={() => toggleFocusPause(t.id)}
+              onFinish={timerLayout === 'c' ? undefined : () => { setGlobalFocusStep('finish'); setGlobalFocusId(t.id); }}
             />
           ))}
           {runningSteps.map(rs => (
             <div key={rs.step.id} data-testid="step-timer-capsule" data-step-id={rs.step.id}>
               <FloatingTimer
                 todo={rs.todo}
-                compact={isMobile}
                 isPaused={false}
                 ariaLabel={rs.parentTitle ? `${rs.parentTitle} · ${rs.step.title}` : rs.step.title}
                 onClick={() => { setActiveTab('today'); setTodayMode('plan'); }}
