@@ -31,7 +31,9 @@ export function focusIntervalsMs(
 
   for (const t of allTodos) {
     if (t.date !== dayStr || !t.timer_started_at) continue;
-    if (t.is_completed && t.timer_ended_at) {
+    // A stopped span counts whether or not the task was ticked done. An open task's
+    // started/ended pair is also its planned slot, so it only counts once time was recorded.
+    if (t.timer_ended_at && (t.is_completed || (t.timer_seconds ?? 0) > 0)) {
       spans.push({ start: parseISO(t.timer_started_at).getTime(), end: parseISO(t.timer_ended_at).getTime() });
     } else if (!t.timer_ended_at && isRealToday) {
       const start = Math.max(parseISO(t.timer_started_at).getTime(), dayStartMs);
@@ -54,14 +56,26 @@ export function focusIntervalsMs(
   return spans;
 }
 
-/** "Focused": minutes of timer time on `dayStr`, overlaps merged. */
+/** Minutes recorded as bare `timer_seconds` on rows with no usable start/end span (old data, pause/resume totals). */
+function spanlessExtraMinutes(allTodos: readonly Todo[], dayMoments: readonly Moment[], dayStr: string): number {
+  const hasSpan = (r: { timer_started_at?: string | null; timer_ended_at?: string | null }) => !!r.timer_started_at && !!r.timer_ended_at;
+  let sec = 0;
+  for (const t of allTodos) if (t.date === dayStr && !hasSpan(t) && (t.timer_seconds ?? 0) > 0) sec += t.timer_seconds as number;
+  for (const m of dayMoments) if (m.date === dayStr && !hasSpan(m) && (m.timer_seconds ?? 0) > 0) sec += m.timer_seconds as number;
+  return sec / 60;
+}
+
+/** "Focused": minutes of timer time on `dayStr`: spans overlap-merged, plus span-less recorded seconds. */
 export function focusedMinutes(
   allTodos: readonly Todo[],
   dayMoments: readonly Moment[],
   dayStr: string,
   nowMs: number = Date.now(),
 ): number {
-  return Math.round(mergedWallClockFocusMinutes(focusIntervalsMs(allTodos, dayMoments, dayStr, nowMs)));
+  return Math.round(
+    mergedWallClockFocusMinutes(focusIntervalsMs(allTodos, dayMoments, dayStr, nowMs))
+      + spanlessExtraMinutes(allTodos, dayMoments, dayStr),
+  );
 }
 
 /** "Recorded": the total of the day's time-of-day chart (timer time + untimed moments). */

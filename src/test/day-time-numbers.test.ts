@@ -42,4 +42,22 @@ describe('one "focused" number per day', () => {
     expect(recorded).toBe(40 + 18 + 5);
     expect(recorded).toBeGreaterThan(focusedMinutes(todos, moments, day));
   });
+
+  it('counts a task that was timed and stopped without being ticked done', () => {
+    const stopped = todo({ is_completed: false, timer_started_at: iso(9), timer_ended_at: iso(9, 25), timer_seconds: 1500 });
+    expect(focusedMinutes([stopped], [], day)).toBe(25);
+  });
+
+  it('does not count an untouched open task\'s planned slot as focus', () => {
+    const plan = todo({ is_completed: false, timer_started_at: iso(9), timer_ended_at: iso(10), timer_seconds: 0 });
+    expect(focusedMinutes([plan], [], day)).toBe(0);
+  });
+
+  it('keeps rows that only have timer_seconds (no start/end) instead of dropping them', () => {
+    const legacyTodo = todo({ timer_started_at: null, timer_ended_at: null, timer_seconds: 600 });
+    const legacyMoment = moment({ timer_started_at: null, timer_ended_at: null, timer_seconds: 300 });
+    expect(focusedMinutes([legacyTodo], [legacyMoment], day)).toBe(15);
+    // and still adds on top of merged spans without double counting them
+    expect(focusedMinutes([...todos, legacyTodo], moments, day)).toBe(58 + 10);
+  });
 });
