@@ -28,6 +28,7 @@ let spies: Spies;
 
 let carryExtra = false;
 let restingExtra = false;
+let withMoments = false;
 function Harness() {
   const api = useTodos(DATE, { sideEffects: false });
   const apiRef = useRef(api);
@@ -53,6 +54,7 @@ function Harness() {
               timer_ended_at: new Date(Date.now() - 60_000).toISOString(), timer_seconds: 1200,
             }]
             : api.pastDayOpenTodos}
+        onAddMoment={withMoments ? (async () => null) : undefined}
         stepsByParent={api.stepsByParent}
         toggleRecurring={api.toggleRecurring}
         addTodo={spies.addTodo as unknown as typeof api.addTodo}
@@ -92,9 +94,31 @@ beforeEach(() => {
   localStorage.setItem('app-language', 'en');
   localStorage.setItem('plan-list-default', 'grouped');
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; restingExtra = false; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; restingExtra = false; withMoments = false; });
 
 describe('PlanView tasks', () => {
+  it('the composer has the shared "+" that opens one inline row of options (no sheet)', async () => {
+    withMoments = true;
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    expect(screen.queryByTestId('composer-options')).toBeNull();
+    const plus = screen.getByTestId('composer-plus');
+    expect(plus).toHaveAttribute('aria-label', 'Add');
+    fireEvent.click(plus);
+    const row = screen.getByTestId('composer-options');
+    expect(plus).toHaveAttribute('aria-expanded', 'true');
+    // Only what works for a task: Photo and Place log a Recap moment, Reminder opens the task options.
+    expect(within(row).getAllByRole('button').map(b => b.textContent)).toEqual(['Photo', 'Place', 'Reminder']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('without a moment handler the Tasks row offers only Reminder', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByTestId('composer-plus'));
+    expect(within(screen.getByTestId('composer-options')).getAllByRole('button').map(b => b.textContent)).toEqual(['Reminder']);
+  });
+
   it('keeps the work-type chip laid out while its popover is open so the popover never drifts to the top-left', async () => {
     renderPlan();
     const row = (await screen.findByText('Draft project notes')).closest('[draggable]') as HTMLElement;

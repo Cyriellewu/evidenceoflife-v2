@@ -41,7 +41,7 @@ test.describe('synthetic demo', () => {
     };
     await openOptions();
     const picker = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Photo' }).click();
+    await page.getByTestId('composer-option-photo').click();
     const chooser = await picker;
     await expect(page.getByTestId('recap-photo-sheet')).toHaveCount(0);
     await chooser.setFiles({ name: 'too-large.png', mimeType: 'image/png', buffer: Buffer.alloc(26 * 1024 * 1024) });
@@ -49,7 +49,7 @@ test.describe('synthetic demo', () => {
     expect(await chooser.element().inputValue()).toBe('');
     await openOptions();
     const nextPicker = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Photo' }).click();
+    await page.getByTestId('composer-option-photo').click();
     await (await nextPicker).setFiles({
       name: 'retry.png', mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64'),

@@ -396,6 +396,11 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 - Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
 - Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
 
+## Composer "+" (pm-19)
+
+- Both Day composers (Tasks, Recap) carry the same "+". It opens ONE inline row of ink icons with handwritten words just above the composer, never a grey sheet. The row spans the pane pill's width too (it undoes `--today-pill-w`).
+- Only options that work in that pane. Recap: Photo, Link, Reminder, Place. Tasks: a task has no photo/place of its own, so Photo and Place log a Recap moment through the existing capture sheet; Reminder opens the existing task options (time slot, reminders, repeat). Long-press on send still opens those options too.
+
 ## Phone Recap: layout C adopted (2026-12-17)
 
 Owner was shown three mocks (A scrapbook overlap, B flowing column, C diagonal cascade) and took C: "斜着往下叠 + 页边小字". It is now the only phone Day › Recap layout (no switch); desktop, Calendar and Profile keep theirs.

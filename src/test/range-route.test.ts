@@ -30,11 +30,11 @@ describe('rangeBounds', () => {
     expect(rangeBounds('month', '2026-02-10')).toEqual({ start: '2026-02-01', end: '2026-02-28' });
     expect(rangeBounds('month', '2028-02-10')).toEqual({ start: '2028-02-01', end: '2028-02-29' });
   });
-  it('quarter: calendar quarters', () => {
-    expect(rangeBounds('quarter', '2026-01-01')).toEqual({ start: '2026-01-01', end: '2026-03-31' });
-    expect(rangeBounds('quarter', '2026-05-20')).toEqual({ start: '2026-04-01', end: '2026-06-30' });
-    expect(rangeBounds('quarter', '2026-06-30')).toEqual({ start: '2026-04-01', end: '2026-06-30' });
-    expect(rangeBounds('quarter', '2026-12-31')).toEqual({ start: '2026-10-01', end: '2026-12-31' });
+  it('week: Monday to Sunday, across a month and a year edge', () => {
+    expect(rangeBounds('week', '2026-04-08')).toEqual({ start: '2026-04-06', end: '2026-04-12' });
+    expect(rangeBounds('week', '2026-04-12')).toEqual({ start: '2026-04-06', end: '2026-04-12' });
+    expect(rangeBounds('week', '2026-04-06')).toEqual({ start: '2026-04-06', end: '2026-04-12' });
+    expect(rangeBounds('week', '2026-12-31')).toEqual({ start: '2026-12-28', end: '2027-01-03' });
   });
   it('year: January 1 to December 31', () => {
     expect(rangeBounds('year', '2026-08-08')).toEqual({ start: '2026-01-01', end: '2026-12-31' });
@@ -45,8 +45,8 @@ describe('shiftRange', () => {
   it('moves by one period and rolls over the year', () => {
     expect(shiftRange('month', '2026-01-15', -1)).toBe('2025-12-01');
     expect(shiftRange('month', '2026-12-15', 1)).toBe('2027-01-01');
-    expect(shiftRange('quarter', '2026-05-01', -1)).toBe('2026-01-01');
-    expect(shiftRange('quarter', '2026-11-01', 1)).toBe('2027-01-01');
+    expect(shiftRange('week', '2026-04-08', -1)).toBe('2026-03-30');
+    expect(shiftRange('week', '2026-12-30', 1)).toBe('2027-01-04');
     expect(shiftRange('year', '2026-06-01', -1)).toBe('2025-01-01');
   });
 });
@@ -54,8 +54,9 @@ describe('shiftRange', () => {
 describe('rangeLabel', () => {
   const name = (y: number, mo: number) => `${y}/${mo}`;
   it('names the period in both languages', () => {
-    expect(rangeLabel('quarter', '2026-05-01', false, name)).toBe('Q2 2026');
-    expect(rangeLabel('quarter', '2026-05-01', true, name)).toBe('2026年第二季度');
+    expect(rangeLabel('week', '2026-04-08', false, name)).toBe('Apr 6 – 12');
+    expect(rangeLabel('week', '2026-04-30', false, name)).toBe('Apr 27 – May 3');
+    expect(rangeLabel('week', '2026-04-08', true, name)).toBe('4月6日–12日');
     expect(rangeLabel('year', '2026-05-01', false, name)).toBe('2026');
     expect(rangeLabel('month', '2026-05-09', false, name)).toBe('2026/5');
   });
@@ -78,9 +79,9 @@ describe('stopsByDay', () => {
     expect(days[1].stops.map(s => s.place)).toEqual(['Early', 'Late']);
   });
 
-  it('a quarter spans months; a year spans quarters', () => {
-    const q = rangeBounds('quarter', '2026-04-15');
-    expect(stopsByDay(moments, q.start, q.end).flatMap(d => d.stops).map(s => s.place)).toEqual(['First', 'Early', 'Late', 'Last', 'After']);
+  it('a week is seven days; a year spans months', () => {
+    const w = rangeBounds('week', '2026-04-10');
+    expect(stopsByDay(moments, w.start, w.end).flatMap(d => d.stops).map(s => s.place)).toEqual(['Early', 'Late']);
     const y = rangeBounds('year', '2026-04-15');
     expect(stopsByDay(moments, y.start, y.end).flatMap(d => d.stops)).toHaveLength(6);
   });

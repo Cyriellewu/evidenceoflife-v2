@@ -105,28 +105,33 @@ describe('Day route sheet doodle route and date switcher', () => {
     expect(leaflet.live).toHaveLength(1);
   });
 
+  const pickDay = (d: Date) => {
+    fireEvent.click(screen.getByRole('button', { name: /Choose a day/ }));
+    const grid = screen.getByRole('grid');
+    fireEvent.click(within(grid).getByText(format(d, 'd'), { selector: 'button' }));
+  };
+
   it('draws nothing for a day with a single stop and swaps lines when the day changes', () => {
     render(<DayRouteSheet moments={moments} onClose={() => {}} />);
-    fireEvent.click(within(screen.getByTestId('week-date-strip')).getByText(format(subDays(today, 1), 'd')));
+    pickDay(subDays(today, 1));
     expect(leaflet.live).toHaveLength(0);
   });
 
-  it('circles the selected day in the week strip and switches days on tap', () => {
+  it('changes day from the title date picker (no second week strip) and shows that day', () => {
     render(<DayRouteSheet moments={moments} onClose={() => {}} />);
-    const strip = screen.getByTestId('week-date-strip');
-    expect(within(strip).getAllByTestId('doodle-circle')).toHaveLength(1);
-    const yesterday = subDays(today, 1);
-    fireEvent.click(within(strip).getByText(format(yesterday, 'd')));
+    expect(screen.queryByTestId('week-date-strip')).toBeNull();
+    pickDay(subDays(today, 1));
     expect(screen.getAllByTestId('day-route-stop')).toHaveLength(1);
     expect(within(screen.getByTestId('day-route-stops')).getByText('Yesterday Cafe')).toBeInTheDocument();
-    expect(within(strip).getAllByTestId('doodle-circle')).toHaveLength(1);
-    expect(within(strip).getAllByTestId('doodle-circle')[0].parentElement).toHaveTextContent(format(yesterday, 'd'));
+    expect(screen.getByRole('button', { name: /Choose a day, showing/ })).toHaveTextContent(format(subDays(today, 1), 'MMM d'));
   });
 
-  it('does not move to a future day', () => {
+  it('does not offer a future day', () => {
     render(<DayRouteSheet moments={moments} onClose={() => {}} />);
-    const strip = screen.getByTestId('week-date-strip');
-    fireEvent.click(within(strip).getByText(format(addDays(today, 1), 'd')));
+    fireEvent.click(screen.getByRole('button', { name: /Choose a day/ }));
+    const grid = screen.getByRole('grid');
+    const tomorrow = within(grid).getByText(format(addDays(today, 1), 'd'), { selector: 'button' });
+    expect(tomorrow).toBeDisabled();
     expect(screen.getAllByTestId('day-route-stop')).toHaveLength(3);
   });
 });

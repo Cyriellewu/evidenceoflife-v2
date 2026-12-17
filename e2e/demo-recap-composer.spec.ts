@@ -22,12 +22,15 @@ async function expandDock(page: Page) {
 }
 
 test.describe('recap composer (390x844)', () => {
-  test('the + button is present and opens the add menu', async ({ page }) => {
+  test('the + button is present and opens one inline row of options', async ({ page }) => {
     await openRecap(page);
     const plus = page.getByRole('button', { name: 'Add', exact: true });
     await expect(plus).toBeVisible();
     await plus.click();
-    await expect(page.getByText('Photo', { exact: true })).toBeVisible();
+    const row = page.getByTestId('composer-options');
+    await expect(row.getByRole('button', { name: 'Photo' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Place' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('the view switcher is hidden while typing and returns after', async ({ page }) => {
