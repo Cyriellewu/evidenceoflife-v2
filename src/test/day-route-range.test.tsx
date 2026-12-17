@@ -74,9 +74,9 @@ describe('Day route sheet range view', () => {
     render(<DayRouteSheet moments={moments} onClose={() => {}} />);
     routeSync.fetchServerRoutePoints.mockClear();
 
-    const range = screen.getByRole('group', { name: 'Route range' });
-    expect(within(range).getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(within(range).getByRole('button', { name: 'Month' }));
+    const range = screen.getByRole('tablist', { name: 'Route range' });
+    expect(within(range).getByRole('tab', { name: 'Day' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(within(range).getByRole('tab', { name: 'Month' }));
 
     const summary = screen.getByTestId('day-route-range-summary');
     expect(summary).toHaveTextContent('3 places');
@@ -92,16 +92,28 @@ describe('Day route sheet range view', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(screen.getByText('March 2026')).toBeInTheDocument();
     expect(screen.getByTestId('day-route-range-summary')).toHaveTextContent('2 places');
-    fireEvent.click(within(range).getByRole('button', { name: 'Year' }));
+    fireEvent.click(within(range).getByRole('tab', { name: 'Year' }));
     expect(screen.getByTestId('day-route-range-summary')).toHaveTextContent('5 places');
-    fireEvent.click(within(range).getByRole('button', { name: 'Quarter' }));
-    expect(screen.getByText('Q1 2026')).toBeInTheDocument();
+    expect(routeSync.fetchServerRoutePoints).not.toHaveBeenCalled();
+  });
+
+  it('Week shows the Monday to Sunday week of the day you were on, and steps by week', () => {
+    render(<DayRouteSheet moments={moments} onClose={() => {}} />);
+    routeSync.fetchServerRoutePoints.mockClear();
+    fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
+    // Wed 8 April 2026 sits in the week of Mon 6 to Sun 12 April.
+    expect(screen.getByText('Apr 6 – 12')).toBeInTheDocument();
+    expect(screen.getByTestId('day-route-range-summary')).toHaveTextContent('2 places');
+    expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    expect(screen.getByText('Mar 30 – Apr 5')).toBeInTheDocument();
+    expect(screen.getByTestId('day-route-range-summary')).toHaveTextContent('2 places');
     expect(routeSync.fetchServerRoutePoints).not.toHaveBeenCalled();
   });
 
   it('cannot move past the current period, and an empty period is one quiet line', () => {
     render(<DayRouteSheet moments={moments} onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
     expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
     for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(screen.getByText('January 2026')).toBeInTheDocument();
@@ -111,10 +123,32 @@ describe('Day route sheet range view', () => {
 
   it('goes back to the day list with the same day', () => {
     render(<DayRouteSheet moments={moments} onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
     expect(screen.queryByTestId('day-route-stops')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Day' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Day' }));
     expect(screen.getAllByTestId('day-route-stop')).toHaveLength(2);
-    expect(screen.getByTestId('week-date-strip')).toBeInTheDocument();
+  });
+
+  it('offers Day / Week / Month / Year as ink tabs: no Quarter, no glass pill, no second week strip', () => {
+    render(<DayRouteSheet moments={moments} onClose={() => {}} />);
+    const range = screen.getByRole('tablist', { name: 'Route range' });
+    expect(within(range).getAllByRole('tab').map(t => t.textContent)).toEqual(['Day', 'Week', 'Month', 'Year']);
+    expect(screen.queryByRole('tab', { name: 'Quarter' })).toBeNull();
+    expect(range).toHaveAttribute('data-variant', 'ink');
+    expect(screen.queryByTestId('week-date-strip')).toBeNull();
+    expect(screen.queryByTestId('day-route-week')).toBeNull();
+    // The day is changed from the title's date picker.
+    expect(screen.getByRole('button', { name: /Choose a day/ })).toBeInTheDocument();
+  });
+
+  it('writes each stop as a plain line, not a boxed card', () => {
+    render(<DayRouteSheet moments={moments} onClose={() => {}} />);
+    const stops = screen.getAllByTestId('day-route-stop');
+    expect(stops).toHaveLength(2);
+    for (const li of stops) {
+      const btn = within(li).getByRole('button');
+      expect(`${li.className} ${btn.className}`).not.toMatch(/\bborder\b|bg-card|shadow|rounded-(2xl|xl|lg|md)/);
+    }
+    expect(screen.getByTestId('day-route-stops').querySelector('[data-testid="washi-tape"]')).toBeNull();
   });
 });

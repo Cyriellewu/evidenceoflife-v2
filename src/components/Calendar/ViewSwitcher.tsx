@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { SlidingSegmented } from '@/components/SlidingSegmented';
-import { VIEW_ORDER, type CalendarViewMode } from '@/lib/calendarSwipe';
+import { PeriodSwitcher } from '@/components/PeriodSwitcher';
+import { PERIODS_WITH_DAY } from '@/lib/periods';
+import type { CalendarViewMode } from '@/lib/calendarSwipe';
 
 interface ViewSwitcherProps {
   viewMode: CalendarViewMode;
@@ -10,8 +11,6 @@ interface ViewSwitcherProps {
   onSetDefault?: (mode: CalendarViewMode) => void;
   className?: string;
 }
-
-const LABELS: Record<CalendarViewMode, string> = { day: 'Day', week: 'Week', month: 'Month', year: 'Year' };
 
 /**
  * The one place to switch Day / Week / Month / Year: the shared glass
@@ -32,11 +31,11 @@ export function ViewSwitcher({ viewMode, onViewModeChange, onSetDefault, classNa
 
   return (
     <div data-testid="calendar-view-switcher" className={cn('flex min-w-0 items-center gap-1.5', className)}>
-      <SlidingSegmented
+      <PeriodSwitcher
         ariaLabel="Calendar view"
         value={viewMode}
-        buttonClassName="px-2.5 py-1 text-footnote sm:px-3.5"
-        options={VIEW_ORDER.map((key) => ({ value: key, label: LABELS[key], onSelect: () => onViewModeChange(key) }))}
+        periods={PERIODS_WITH_DAY}
+        onChange={onViewModeChange}
       />
       <button
         type="button"

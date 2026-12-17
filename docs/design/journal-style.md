@@ -396,6 +396,11 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 - Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
 - Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
 
+## Composer "+" (pm-19)
+
+- Both Day composers (Tasks, Recap) carry the same "+". It opens ONE inline row of ink icons with handwritten words just above the composer, never a grey sheet. The row spans the pane pill's width too (it undoes `--today-pill-w`).
+- Only options that work in that pane. Recap: Photo, Link, Reminder, Place. Tasks: a task has no photo/place of its own, so Photo and Place log a Recap moment through the existing capture sheet; Reminder opens the existing task options (time slot, reminders, repeat). Long-press on send still opens those options too.
+
 - 2026-12-17 — Owner rejected the three-stroke ink menu doodle as the drawer opener ("不保留"), after already rejecting the ☰ glyph and the bottom tab row. The phone drawer now opens from the app's own brand mark (the sun-and-path logo, same art as the drawer header), top-right, in the same 36px footprint; the left-edge swipe still opens it. Don't bring back any line-stack "hamburger" shape, drawn or glyph.
 
 ## Map: find a place (pm-20)
