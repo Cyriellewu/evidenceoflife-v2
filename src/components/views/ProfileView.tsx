@@ -249,7 +249,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                 )}
               </div>
             </div>
-            <h1 className="mt-2 truncate text-[24px] font-semibold tracking-[-0.03em] text-foreground">{displayTitle}</h1>
+            <h1 className="mt-2 truncate font-serif text-[24px] font-semibold text-foreground">{displayTitle}</h1>
 
             <p data-testid="profile-summary" className="mt-2 font-handwriting text-title3 text-foreground/80">
               {t('profile.todaySummary')

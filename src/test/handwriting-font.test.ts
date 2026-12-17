@@ -25,7 +25,8 @@ describe('handwriting font stack', () => {
     expect(css).toContain(
       '.font-brand {\n    font-family: "Nanum Pen Script", "Source Serif 4", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", cursive;',
     );
-    expect(css).toContain('.font-display {\n    font-family: "Source Serif 4"');
+    // Display/page titles are chrome now (picker-page design system): WenKai.
+    expect(css).toContain('.font-display {\n    font-family: "LXGW WenKai TC"');
   });
 
   it('index.html loads LXGW WenKai TC with display=swap, no Gaegu, with preconnect', () => {
@@ -36,15 +37,14 @@ describe('handwriting font stack', () => {
     expect(html).toContain('rel="preconnect" href="https://fonts.googleapis.com"');
   });
 
-  it('nav labels use the app body font (as Plan section headers do), not the handwriting or brand font', () => {
+  it('nav labels are chrome, so they use the handwriting face (picker-page design system), never the brand font', () => {
     // Labels render through NavLabel; SideNav and MobileNavChrome only add size/colour classes.
     const sources = [...nav, readFileSync(resolve(root, 'src/components/NavLabel.tsx'), 'utf8')];
     const labels = sources.flatMap((src) => src.split('\n').filter((l) => l.includes('data-testid="nav-label"')));
     expect(labels.length).toBeGreaterThan(0);
-    for (const l of labels) {
-      expect(l).not.toContain('font-handwriting');
-      expect(l).not.toContain('font-brand');
-    }
+    for (const l of labels) expect(l).not.toContain('font-brand');
+    // NavLabel owns the face; SideNav and MobileNavChrome only add size/colour.
+    expect(labels.some((l) => l.includes('font-handwriting'))).toBe(true);
     for (const src of nav) expect(src).not.toContain('font-handwriting');
   });
 });

@@ -16,18 +16,19 @@ export default {
     extend: {
       // Type scale in px so sizes ignore the 18px root font-size (text-xs/sm/base
       // stay rem-based and untouched). Weight is set only where the role implies
-      // one, so `font-*` classes can still override it.
+      // one, so `font-*` classes can still override it. No negative tracking: the
+      // picker page sets none, and it crowds Chinese and LXGW WenKai.
       fontSize: {
         caption2: ['13px', { lineHeight: '18px', letterSpacing: '0.01em' }],
         caption: ['13px', { lineHeight: '18px' }],
-        footnote: ['14px', { lineHeight: '20px', letterSpacing: '-0.005em' }],
-        subhead: ['15px', { lineHeight: '22px', letterSpacing: '-0.01em' }],
-        body: ['16px', { lineHeight: '24px', letterSpacing: '-0.01em' }],
-        headline: ['17px', { lineHeight: '22px', letterSpacing: '-0.015em', fontWeight: '600' }],
-        title3: ['20px', { lineHeight: '26px', letterSpacing: '-0.02em', fontWeight: '600' }],
-        title2: ['22px', { lineHeight: '28px', letterSpacing: '-0.025em', fontWeight: '700' }],
-        title1: ['28px', { lineHeight: '34px', letterSpacing: '-0.03em', fontWeight: '700' }],
-        display: ['34px', { lineHeight: '40px', letterSpacing: '-0.03em', fontWeight: '700' }],
+        footnote: ['14px', { lineHeight: '20px', letterSpacing: '0' }],
+        subhead: ['15px', { lineHeight: '22px', letterSpacing: '0' }],
+        body: ['16px', { lineHeight: '24px', letterSpacing: '0' }],
+        headline: ['17px', { lineHeight: '22px', letterSpacing: '0', fontWeight: '600' }],
+        title3: ['20px', { lineHeight: '26px', letterSpacing: '0', fontWeight: '600' }],
+        title2: ['22px', { lineHeight: '28px', letterSpacing: '0', fontWeight: '700' }],
+        title1: ['28px', { lineHeight: '34px', letterSpacing: '0', fontWeight: '700' }],
+        display: ['34px', { lineHeight: '40px', letterSpacing: '0', fontWeight: '700' }],
       },
       fontFamily: {
         sans: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
@@ -49,6 +50,10 @@ export default {
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
+        },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive))",

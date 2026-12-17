@@ -18,7 +18,7 @@ interface NavRowProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
 
 /**
  * The one nav row: icon + label, 44px tall, regular weight. The selected row
- * differs only by a soft tinted fill and a primary-coloured icon.
+ * differs only by the picker page's faint fill and a primary-coloured icon.
  */
 export function NavRow({ icon: Icon, leading, label, active, collapsed = false, className, ...rest }: NavRowProps) {
   return (
@@ -31,7 +31,7 @@ export function NavRow({ icon: Icon, leading, label, active, collapsed = false, 
       className={cn(
         'flex h-11 items-center rounded-[10px] text-left transition-colors',
         collapsed ? 'w-10 justify-center self-center' : 'w-full gap-3 px-3',
-        active ? 'bg-primary/10 text-foreground' : 'text-foreground hover:bg-foreground/[0.04]',
+        active ? 'bg-muted text-foreground' : 'text-foreground hover:bg-muted/60',
         className,
       )}
     >
