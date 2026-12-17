@@ -13,6 +13,7 @@ import { DoodleWavyLine } from '@/components/DoodleCircle';
 import { DoodleRule } from '@/components/DoodleDivider';
 import { StorageImage } from '@/components/StorageImage';
 import { SHEET_KEYS_BY_TAB, sheetGroups, sheetItemLabel, tabConfig, type SheetKey } from '@/components/navConfig';
+import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 
 interface SideNavProps {
   activeTab: TabType;
@@ -78,7 +79,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
     ? (() => {
         const parsed = new Date(nextDue.due_date);
         if (!Number.isFinite(parsed.getTime())) return null;
-        return `${format(parsed, 'MMM d')} · ${format(parsed, 'h:mma').toLowerCase()}`;
+        return `${formatShortDate(parsed, lang)} · ${formatClockTime(parsed)}`;
       })()
     : null;
   const nextDueRemainingLabel = nextDue?.due_date

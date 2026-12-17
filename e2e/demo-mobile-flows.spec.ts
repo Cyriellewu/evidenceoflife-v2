@@ -25,7 +25,7 @@ test.describe('demo mobile flows (390x844)', () => {
     await openDemo(page);
 
     await goViaNav(page, 'Calendar');
-    await expect(page.getByText('Wednesday, Apr 8')).toBeVisible();
+    await expect(page.getByText('Wed, Apr 8')).toBeVisible();
     await expect(page.getByText('8 events')).toBeVisible();
 
     await goViaNav(page, 'Map');
@@ -164,7 +164,7 @@ test.describe('demo mobile flows (390x844)', () => {
     await goViaNav(page, 'Calendar');
 
     // The switcher is the only place that says Day: no "Day >" jump under the heading.
-    await expect(page.getByText('Wednesday, Apr 8')).toBeVisible();
+    await expect(page.getByText('Wed, Apr 8')).toBeVisible();
     await expect(page.locator('main').getByRole('button', { name: /^Day\b/ })).toHaveCount(0);
     const switcher = page.getByRole('tablist', { name: 'Calendar view' });
     await expect(switcher.getByRole('tab', { name: 'Month' })).toHaveAttribute('aria-selected', 'true');
