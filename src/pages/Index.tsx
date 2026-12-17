@@ -1048,6 +1048,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 todo={rs.todo}
                 isPaused={false}
                 ariaLabel={rs.parentTitle ? `${rs.parentTitle} · ${rs.step.title}` : rs.step.title}
+                pill
                 onClick={() => { setActiveTab('today'); setTodayMode('plan'); }}
               />
             </div>

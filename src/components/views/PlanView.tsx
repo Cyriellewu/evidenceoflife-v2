@@ -2813,6 +2813,14 @@ export function PlanView({
   const overlayTodo = showOverlayForId
     ? (todos.find(t => t.id === showOverlayForId) ?? (prevDayTodos || []).find(t => t.id === showOverlayForId))
     : null;
+  // The focus timer's ink: the tag's colour, else the work type's.
+  const focusAccentFor = (t: Todo): string | undefined => {
+    const inferredTag = t.tags?.[0] || autoClassifyTag(t.title);
+    const tagColor = inferredTag ? TAG_CATEGORY_COLORS[inferredTag.toLowerCase()] : null;
+    if (tagColor) return tagColor;
+    const wt = getPlanWorkType({ entity: 'todo', id: t.id, title: t.title, tags: t.tags });
+    return WORK_TYPE_META[wt]?.color || undefined;
+  };
   const uploadCapturePhoto = useCallback(async (file: File): Promise<string | null> => {
     if (!user || file.size > MAX_PHOTO_PICK_BYTES) return null;
     const { uploadMomentPhotoObject } = await import('@/lib/momentPhotos');
@@ -2950,13 +2958,7 @@ export function PlanView({
           onMinimize={() => setShowOverlayForId(null)}
           layout={timerLayout}
           initialStep={overlayStep}
-          accentColor={(() => {
-            const inferredTag = overlayTodo.tags?.[0] || autoClassifyTag(overlayTodo.title);
-            const tagColor = inferredTag ? TAG_CATEGORY_COLORS[inferredTag.toLowerCase()] : null;
-            if (tagColor) return tagColor;
-            const wt = getPlanWorkType({ entity: 'todo', id: overlayTodo.id, title: overlayTodo.title, tags: overlayTodo.tags });
-            return WORK_TYPE_META[wt]?.color || undefined;
-          })()}
+          accentColor={focusAccentFor(overlayTodo)}
           onComplete={async (workingSec, progress, note) => {
             const snap = withFreshTimerStart(overlayTodo);
             const previousSnapshot = createTodoDoneUndoSnapshot(snap);
@@ -3057,7 +3059,8 @@ export function PlanView({
                 handlePauseStateChange(t.id, togglePause(pauseStatesRef.current.get(t.id), Date.now()));
               }}
               onFinish={timerLayout === 'c' ? undefined : () => { setOverlayStep('finish'); setShowOverlayForId(t.id); }}
-              accentColor={getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
+              // A phone's bubble wears the same ink as the journal page it opens.
+              accentColor={isMobile ? focusAccentFor(t) : getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
             />
           ))}
           {runningSteps.map(rs => (
@@ -3066,6 +3069,7 @@ export function PlanView({
                 todo={rs.todo}
                 isPaused={false}
                 ariaLabel={rs.parentTitle ? `${rs.parentTitle} · ${rs.step.title}` : rs.step.title}
+                pill
                 // Tap = jump to the parent task; stopping stays on the step's own button.
                 onClick={() => scrollToTask(rs.parentId)}
                 accentColor={getActivityAccentColor({ title: rs.todo.title, tags: rs.todo.tags, isDarkMode: planViewIsDark })}

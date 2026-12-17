@@ -11,6 +11,8 @@ import { DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { DoodleTree } from '@/components/DoodleTree';
 import { wobblyArc } from '@/lib/timeRing';
 import { formatElapsedShort, getTimerLayout, type TimerLayout } from '@/lib/timerLayout';
+import { FocusJournalPage, TimerJournalBubble } from '@/components/FocusTimerJournal';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -110,6 +112,7 @@ export function FocusTimerOverlay({
   initialStep = 'running',
 }: FocusTimerOverlayProps) {
   const { lang, t } = useLanguage();
+  const isPhone = useIsMobile();
   const layout = layoutProp ?? getTimerLayout();
   // Ring / sheet: the finish step ("What did you do?" + Save) replaces the running view.
   const [finishing, setFinishing] = useState(initialStep === 'finish');
@@ -659,7 +662,9 @@ export function FocusTimerOverlay({
   // "task is done" and discarding live there, after stopping, not before.
   const renderCoreLayout = () => {
     const zh = lang === 'zh';
-    const isSheet = layout === 'b';
+    // Phones run the timer as a full journal page; Finish opens the card below.
+    const journal = isPhone && !previewMode;
+    const isSheet = layout === 'b' && !journal;
     const clockFor = (sec: number) => {
       const h = Math.floor(sec / 3600);
       const m = Math.floor((sec % 3600) / 60);
@@ -870,6 +875,25 @@ export function FocusTimerOverlay({
         </div>
       </div>
     );
+
+    if (journal && !finishing) {
+      return (
+        <FocusJournalPage
+          title={todo.title}
+          tag={tag}
+          color={treeColor}
+          clock={clock}
+          progressPct={progressPct}
+          stage={currentStage}
+          isPaused={isPaused}
+          quietLine={pausedLine || forgottenLine}
+          zh={zh}
+          onPauseResume={handlePauseResume}
+          onFinish={openFinish}
+          onMinimize={() => onMinimize()}
+        />
+      );
+    }
 
     if (isSheet) {
       return (
@@ -1368,12 +1392,16 @@ interface FloatingTimerProps {
   accentColor?: string;
   /** Override the accessible name (a step capsule reads "task · step"). */
   ariaLabel?: string;
+  /** Keep the pill on a phone too (step capsules); otherwise phones show the round journal bubble. */
+  pill?: boolean;
 }
 
-// One pill on every page (no round bubble on phones; PM finding pm-05). It shows
+// One pill on every desktop page; on a phone the owner picked the round journal
+// bubble (timer design B), which opens the journal page on tap. Both show
 // elapsed time with a unit ("12m"), not a bare "07:04" that reads as a clock.
-export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, onFinish, accentColor, ariaLabel }: FloatingTimerProps) {
+export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, onFinish, accentColor, ariaLabel, pill }: FloatingTimerProps) {
   const { lang } = useLanguage();
+  const isPhone = useIsMobile();
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const i = setInterval(() => setNowMs(Date.now()), 1000);
@@ -1410,6 +1438,32 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
   const restLabel = lang === 'zh' ? '休息' : 'break';
   const restClock = formatElapsedShort(restSec, lang);
   const sessionClock = formatElapsedShort(sessionSec, lang);
+
+  if (isPhone && !pill) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        data-floating-timer="true"
+        data-testid="floating-timer"
+        data-bubble="journal"
+        aria-label={`${ariaLabel ?? todo.title} · ${isPaused ? `${restLabel} ${restClock}` : sessionClock}`}
+        onClick={e => { e.stopPropagation(); onClick(); }}
+        onPointerDown={e => { e.stopPropagation(); }}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+        className="cursor-pointer select-none animate-in fade-in-0 zoom-in-95 duration-300 motion-reduce:animate-none"
+      >
+        <DoodleWobbleDefs />
+        <TimerJournalBubble
+          color={treeColor}
+          stage={getTreeStageIndex(progressPct)}
+          progressPct={progressPct}
+          isPaused={isPaused}
+          label={isPaused ? restClock : sessionClock}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

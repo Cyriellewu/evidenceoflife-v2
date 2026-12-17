@@ -56,12 +56,12 @@ test.describe('global timer chip (390x844)', () => {
     for (const name of ['Upcoming', 'Calendar', 'Notes', 'Map']) {
       await goTo(page, name);
       await expect(chips(page), `chip on ${name}`).toHaveCount(1);
-      // Fully on screen, and the same pill as on Day (pm-05).
+      // Fully on screen, and the same round journal bubble as on Day.
       await expect.poll(async () => {
         const box = await chips(page).first().boundingBox();
         return !!box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
       }, { message: `chip on screen on ${name}` }).toBe(true);
-      await expect(chips(page).first()).not.toHaveAttribute('data-compact');
+      await expect(chips(page).first()).toHaveAttribute('data-bubble', 'journal');
       // elapsed time with a unit, not a clock time (pm-15)
       await expect(chips(page).first()).toContainText(/\d+(s|m)\b/);
     }
@@ -81,14 +81,14 @@ test.describe('global timer chip (390x844)', () => {
     expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(dock.y + 1);
   });
 
-  test('tapping the chip on another page expands it into the timer sheet', async ({ page }) => {
+  test('tapping the chip on another page opens the journal page', async ({ page }) => {
     await openDemo(page);
     await startTimerAndMinimize(page);
     await goTo(page, 'Calendar');
-    await chips(page).first().click({ position: { x: 40, y: 22 } });
-    await expect(page.getByTestId('focus-panel')).toBeVisible();
+    await chips(page).first().click();
+    await expect(page.getByTestId('focus-panel')).toHaveAttribute('data-layout', 'journal');
     await expect(page.getByTestId('focus-ring-progress')).toBeVisible();
-    await page.mouse.click(195, 200);
+    await page.getByRole('button', { name: 'Minimize' }).click();
     await expect(page.getByTestId('focus-panel')).toHaveCount(0);
     await expect(chips(page)).toHaveCount(1);
   });

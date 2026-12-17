@@ -1,14 +1,15 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { pickTodayPane } from './support/phone';
 
-// The default focus timer (sheet layout) on /demo-app: starting covers nothing,
-// the pill expands in place, and stop + save (with an optional one line) is two
-// taps. An edited end time is what gets saved, and every control stays on a
-// small phone screen with a long title.
+// The phone focus timer on /demo-app (owner's pick, design B): starting covers
+// nothing, the round journal bubble opens the journal page, and Finish + Save
+// (with an optional one line) ends the session. An edited end time is what gets
+// saved, and every control stays on a small phone screen with a long title.
+// The desktop sheet and pill are covered by focus-timer-core-layout.test.tsx.
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-const pills = (page: Page) => page.locator('[data-floating-timer]:visible');
+const bubbles = (page: Page) => page.locator('[data-floating-timer]:visible');
 
 async function openDemo(page: Page) {
   await page.goto('/demo-app');
@@ -25,22 +26,32 @@ async function expectInViewport(page: Page, loc: Locator, label: string) {
   expect(box.y + box.height, `${label} bottom`).toBeLessThanOrEqual(vp.height + 0.5);
 }
 
-test('start covers nothing; the pill Finish + Save ends the session in two taps', async ({ page }) => {
+test('start covers nothing; the bubble opens the journal page, Finish + Save ends the session', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 3, 8, 10, 0, 0) });
   await openDemo(page);
   await pickTodayPane(page, 'Tasks');
   await page.getByTestId('task-timer-button').last().click();
   await expect(page.getByTestId('focus-panel')).toHaveCount(0);
-  await expect(pills(page)).toHaveCount(1);
+  await expect(bubbles(page)).toHaveCount(1);
   await page.clock.fastForward('12:00');
-  await expect(pills(page).first()).toContainText('12m');
+  await expect(bubbles(page).first()).toContainText('12m');
+  await expect(bubbles(page).first()).toHaveAttribute('data-bubble', 'journal');
 
-  await page.getByTestId('floating-timer-finish').click(); // tap 1
+  await bubbles(page).first().click();
+  const panel = page.getByTestId('focus-panel');
+  await expect(panel).toHaveAttribute('data-layout', 'journal');
+  // Pause and Finish read as buttons: pencilled outlines, at least 48px to tap.
+  for (const name of ['Pause', 'Finish']) {
+    const b = panel.getByRole('button', { name, exact: true });
+    await expect(b.locator('[data-handdrawn="sketch"]')).toHaveCount(1);
+    expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  }
+  await page.getByTestId('focus-finish').click();
   await expect(page.getByText('What did you do?')).toBeVisible();
   await page.getByLabel('What did you do?').fill('First pass done');
-  await page.getByRole('button', { name: 'Save', exact: true }).click(); // tap 2
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByTestId('focus-panel')).toHaveCount(0);
-  await expect(pills(page)).toHaveCount(0);
+  await expect(bubbles(page)).toHaveCount(0);
   await expect(page.getByText('Saved 12 min')).toBeVisible();
 });
 
@@ -51,7 +62,7 @@ test('an end time edited in the finish step is what gets saved', async ({ page }
   await page.getByTestId('task-timer-button').last().click();
   await page.clock.fastForward('01:30:00');
   await page.waitForTimeout(1200);
-  await pills(page).first().click({ position: { x: 40, y: 22 } });
+  await bubbles(page).first().click();
   await expect(page.getByTestId('focus-panel')).toBeVisible();
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await page.getByRole('button', { name: /Ends now/ }).click();
@@ -64,7 +75,7 @@ test('an end time edited in the finish step is what gets saved', async ({ page }
   await expect(page.getByText('1h 30m', { exact: true })).toHaveCount(0);
 });
 
-test.describe('sheet stays on screen (360x740)', () => {
+test.describe('journal page stays on screen (360x740)', () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
   test('long title: running view and finish step fit the viewport', async ({ page }) => {
@@ -76,7 +87,7 @@ test.describe('sheet stays on screen (360x740)', () => {
     await composer.press('Enter');
     await expect(page.getByText(title).first()).toBeVisible();
     await page.getByTestId('task-timer-button').last().click();
-    await pills(page).first().click({ position: { x: 40, y: 22 } });
+    await bubbles(page).first().click();
     const panel = page.getByTestId('focus-panel');
     await expect(panel).toBeVisible();
     const heading = panel.getByRole('heading', { level: 2 });
