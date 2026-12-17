@@ -1,82 +1,78 @@
 import { test, expect, type Page } from '@playwright/test';
-import { goViaNav } from './support/phone';
+import { goViaNav, openDrawer } from './support/phone';
 
-// The phone's bottom row (pm-33): ink doodle icons with handwritten words,
-// Day · Calendar · Map · Notes · Me, on every page, never covering content.
+// The phone's side drawer (owner reverted the bottom row): ink doodle icons with
+// handwritten words, Day · Calendar · Map · Notes, then Me last. It opens from
+// the ink menu doodle or a left-edge swipe; there is no bottom row and no ☰ glyph.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-async function openDemo(page: Page, query = '') {
-  await page.goto(`/demo-app${query}`);
+async function openDemo(page: Page) {
+  await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 
-test('the bottom row shows the doodle icons and words, and no ☰ menu exists', async ({ page }) => {
+test('the drawer shows the doodle icons and handwritten words in order; no bottom row, no ☰ glyph', async ({ page }) => {
   await openDemo(page);
-  const row = page.getByTestId('phone-tab-bar');
-  await expect(row).toBeVisible();
+  await expect(page.getByTestId('phone-tab-bar')).toHaveCount(0);
+  const opener = page.getByTestId('mobile-menu-button').filter({ visible: true });
+  await expect(opener.getByTestId('doodle-icon-menu')).toBeVisible();
+  expect(await page.locator('body').innerText()).not.toContain('☰');
+  await openDrawer(page);
+  const drawer = page.getByRole('dialog');
   for (const name of ['sun', 'calendar', 'map', 'notepad', 'profile']) {
-    await expect(row.getByTestId(`doodle-icon-${name}`).first()).toBeVisible();
+    await expect(drawer.getByTestId(`doodle-icon-${name}`).first()).toBeVisible();
   }
-  await expect(row.getByRole('button')).toHaveText(['Day', 'Calendar', 'Map', 'Notes', 'Me']);
+  await expect(drawer.getByRole('button')).toHaveText(['Day', 'Calendar', 'Map', 'Notes', 'Me']);
   // Upcoming, What to eat and Postmarks are not nav entries.
-  for (const name of ['pin', 'bowl', 'stamp']) await expect(row.getByTestId(`doodle-icon-${name}`)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
-  // Words are in the handwriting font, the row is solid (no glass blur).
-  const family = await row.getByRole('button', { name: 'Notes' }).evaluate((el) => getComputedStyle(el).fontFamily);
+  for (const name of ['pin', 'bowl', 'stamp']) await expect(drawer.getByTestId(`doodle-icon-${name}`)).toHaveCount(0);
+  const family = await drawer.getByRole('button', { name: 'Notes' }).evaluate((el) => getComputedStyle(el).fontFamily);
   expect(family).toContain('LXGW WenKai');
-  expect(await row.evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
-  await page.screenshot({ path: process.env.NAV_SHOT ?? 'test-results/nav-bottom-row.png' });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: process.env.NAV_SHOT ?? 'test-results/nav-drawer.png' });
 });
 
-test('every place is one tap away and stays lit; the row sits on top of nothing', async ({ page }) => {
+test('every place is one tap away from the drawer and stays lit', async ({ page }) => {
   await openDemo(page);
-  const row = page.getByTestId('phone-tab-bar');
   for (const name of ['Calendar', 'Map', 'Notes', 'Me', 'Day'] as const) {
     await goViaNav(page, name);
-    await expect(row.getByRole('button', { name, exact: true })).toHaveAttribute('aria-current', 'page');
-    const rowTop = (await row.boundingBox())!.y;
-    // The page itself ends above the row (its scroller is shortened, not covered).
-    const main = (await page.locator('main').boundingBox())!;
-    expect(main.y + main.height, `page bottom on ${name}`).toBeLessThanOrEqual(rowTop + 1);
+    await openDrawer(page);
+    await expect(page.getByRole('dialog').getByRole('button', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   }
 });
 
-test('the Day composer and its pane pill sit above the row; typing hides the row', async ({ page }) => {
+test('the Day composer and its pane pill sit at the bottom edge, fully on screen; the menu clears the artwork', async ({ page }) => {
   await openDemo(page);
-  const row = page.getByTestId('phone-tab-bar');
-  const rowTop = (await row.boundingBox())!.y;
+  const vh = page.viewportSize()!.height;
   const input = page.getByPlaceholder(/Add a task/i).first();
   const inputBox = (await input.boundingBox())!;
-  expect(inputBox.y + inputBox.height).toBeLessThan(rowTop);
+  expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(vh);
+  // No reserved bottom-row gap: the composer rests near the bottom edge.
+  expect(vh - (inputBox.y + inputBox.height)).toBeLessThan(40);
   // pm-18: the collapsed pill names the pane instead of showing an icon.
   const chip = page.getByTestId('today-switcher-chip');
   await expect(chip).toHaveText('Tasks');
   const chipBox = (await chip.boundingBox())!;
-  expect(chipBox.y + chipBox.height).toBeLessThan(rowTop);
+  expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(vh);
   expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(inputBox.x + 1);
-  await input.focus();
-  await expect(row).toHaveAttribute('aria-hidden', 'true');
-  await input.blur();
-  await expect(row).not.toHaveAttribute('aria-hidden', 'true');
+  const menu = (await page.getByTestId('mobile-menu-button').filter({ visible: true }).boundingBox())!;
+  const art = (await page.getByTestId('today-header').locator('img').first().boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(art.x + art.width);
 });
 
-test('?navLayout=b keeps four words and puts Me at the end as the avatar', async ({ page }) => {
-  await openDemo(page, '?navLayout=b');
-  const row = page.getByTestId('phone-tab-bar');
-  await expect(row).toHaveAttribute('data-layout', 'b');
-  await row.getByRole('button', { name: 'Me', exact: true }).click();
-  await expect(page.getByTestId('profile-hero')).toBeVisible();
-  await expect(row.getByTestId('phone-tab-profile')).toHaveAttribute('aria-current', 'page');
-});
-
-test('Settings is the last line of Profile, not a gear on the cover photo (pm-17)', async ({ page }) => {
+test('Settings is the last line of Profile, not a gear on the cover photo (pm-17); the menu stays off the photo', async ({ page }) => {
   await openDemo(page);
   await goViaNav(page, 'Me');
-  await expect(page.getByTestId('profile-hero').getByRole('button', { name: 'Settings' })).toHaveCount(0);
+  const hero = page.getByTestId('profile-hero');
+  await expect(hero.getByRole('button', { name: 'Settings' })).toHaveCount(0);
+  const menu = (await page.getByTestId('mobile-menu-button').filter({ visible: true }).boundingBox())!;
+  const photo = (await hero.locator('img').first().boundingBox())!;
+  expect(menu.y + menu.height).toBeLessThanOrEqual(photo.y + 1);
   const settings = page.getByTestId('profile-settings-row');
   await settings.scrollIntoViewIfNeeded();
   const box = (await settings.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual((await page.getByTestId('phone-tab-bar').boundingBox())!.y);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   await settings.click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });

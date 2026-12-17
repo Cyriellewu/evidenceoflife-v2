@@ -8,31 +8,24 @@ import { stopPinWidth } from '@/components/views/DayRouteSheet';
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: null }) }));
 import { MobileNavChrome } from '@/components/MobileNavChrome';
 
-const bar = (_tab: 'map' | 'today' | 'calendar', center?: React.ReactNode) => {
+const bar = (tab: 'map' | 'today' | 'calendar', center?: React.ReactNode) => {
   const { container } = render(
     <LanguageProvider>
-      <MobileNavChrome centerSlot={center} />
+      <MobileNavChrome open={false} onOpenChange={vi.fn()} activeTab={tab} onTabChange={vi.fn()} centerSlot={center} />
     </LanguageProvider>,
   );
   return container.querySelector('[data-testid="mobile-top-bar"]') as HTMLElement | null;
 };
 
 describe('Map top bar', () => {
-  it('keeps the bar (its back and title slots) on the Map, with no ☰ menu button', () => {
+  it('keeps the bar on the Map: it carries the visible menu button, so it never collapses', () => {
     const el = bar('map')!;
-    expect(el.querySelector('#mobile-nav-leading')).not.toBeNull();
-    expect(el.querySelector('#mobile-nav-center')).not.toBeNull();
-    expect(el.querySelector('button[aria-label="Open menu"]')).toBeNull();
+    expect(el.className).not.toContain('mobile-nav-center:empty');
+    expect(el.querySelector('button[aria-label="Open menu"]')).not.toBeNull();
     expect(el.className).toContain('pt-[env(safe-area-inset-top)]');
   });
-  it('folds to height 0 when both slots are empty, never display:none (MapView finds its slots by offsetParent)', () => {
-    const el = bar('map')!;
-    const grid = el.firstElementChild as HTMLElement;
-    expect(grid.className).toContain('[&:has(#mobile-nav-center:empty):has(#mobile-nav-leading:empty)]:h-0');
-    // (md:hidden is the phone-only rule; nothing else hides it.)
-    expect(`${el.className} ${grid.className}`).not.toMatch(/(^|\s|\]:)hidden(\s|$)/);
-    // A title in the slot keeps the bar.
-    expect(bar('calendar', <span>April</span>)!.querySelector('#mobile-nav-center')!.textContent).toBe('April');
+  it('is untouched on other tabs', () => {
+    expect(bar('calendar')!.className).not.toContain('mobile-nav-center:empty');
   });
 });
 
