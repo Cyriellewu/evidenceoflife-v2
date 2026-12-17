@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { toCloudImages } from '@/lib/cloudImages';
 import { placeNote, type PlaceAnchor } from '@/lib/reorder';
+import { buildDemoNotes, isDemoNoteId } from '@/lib/demoNotes';
 
 const IMAGE_FOLDER = 'sticky';
 
@@ -97,6 +98,13 @@ function loadLocalNotes(): StickyNote[] {
   }
 }
 
+/** The demo shows a few synthetic notes until the visitor has stored notes of their own (a stored empty list is a blank slate). */
+function loadStartNotes(isDemo: boolean): StickyNote[] {
+  let untouched = false;
+  try { untouched = localStorage.getItem(STORAGE_KEY) === null; } catch { /* storage unavailable: show the sample notes */ untouched = true; }
+  return isDemo && untouched ? buildDemoNotes() : loadLocalNotes();
+}
+
 function saveLocalNotes(notes: StickyNote[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
 }
@@ -146,7 +154,7 @@ function mapRowsToNotes(
 
 export function useStickyNotes() {
   const { user, isDemo, authReady } = useAuth();
-  const [notes, setNotes] = useState<StickyNote[]>(() => loadLocalNotes());
+  const [notes, setNotes] = useState<StickyNote[]>(() => loadStartNotes(isDemo));
   const [loading, setLoading] = useState(true);
   const migratedLocalRef = useRef(false);
 
@@ -157,7 +165,7 @@ export function useStickyNotes() {
     }
 
     if (!user || isDemo) {
-      setNotes(loadLocalNotes());
+      setNotes(loadStartNotes(isDemo));
       setLoading(false);
       return;
     }
@@ -184,8 +192,11 @@ export function useStickyNotes() {
   }, [fetchNotes]);
 
   useEffect(() => {
+    // The synthetic demo notes are never persisted, so they cannot leak into a real account's local migration.
     if (!user || isDemo) {
-      saveLocalNotes(notes);
+      const own = isDemo ? notes.filter(n => !isDemoNoteId(n.id)) : notes;
+      // Never write the pristine demo: no key means "show the sample notes".
+      if (!(isDemo && own.length === 0 && localStorage.getItem(STORAGE_KEY) === null)) saveLocalNotes(own);
     }
   }, [isDemo, notes, user]);
 

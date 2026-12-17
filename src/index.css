@@ -1441,12 +1441,6 @@
   }
 }
 
-/* Hand-journal paper for a sticky note: its tint, a thin lift shadow. The dot
-   grid belongs to the Recap page (.recap-paper), not to Notes. */
-.note-paper {
-  box-shadow: 0 1px 0 var(--note-line), 0 8px 12px -10px hsl(0 0% 0% / 0.45);
-}
-
 /* The Recap page is dot-grid paper, like a bullet journal: a faint foreground
    dot every 16px, light and dark alike (the token flips with the theme). */
 .recap-paper {

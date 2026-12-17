@@ -32,6 +32,7 @@ import {
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('app-language', 'en');
+  localStorage.setItem('sticky-notes-v2', '[]'); // a stored empty list: no sample notes
   auth.user = { id: 'demo-user-000' };
   auth.isDemo = true;
 });
@@ -301,7 +302,8 @@ describe('StickyNotesView categories', () => {
     localStorage.setItem(categoriesKey('demo-user-000'), '[]');
     renderView();
     expect(screen.getByText('No notes yet — type one below')).toBeInTheDocument();
-    expect(screen.getByTestId('notes-empty').querySelector('[data-testid="doodle-icon-notepad"]')).not.toBeNull();
+    // One quiet handwritten line, no big icon.
+    expect(screen.getByTestId('notes-empty').querySelector('svg')).toBeNull();
     expect(screen.queryByText(/press Enter to create one/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Unsorted' })).toBeInTheDocument();
   });

@@ -76,6 +76,7 @@ describe('Notes checklist rows', () => {
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem('app-language', 'en');
+    localStorage.setItem('sticky-notes-v2', '[]'); // blank slate: no demo sample notes
     auth.user = { id: 'demo-user-000' };
     auth.isDemo = true;
   });
