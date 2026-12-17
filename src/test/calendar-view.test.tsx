@@ -79,11 +79,11 @@ describe('CalendarView: one place to switch views', () => {
     expect(screen.getByTestId('day-view')).toBeInTheDocument();
   });
 
-  it('the switcher is the shared SlidingSegmented glass pill, with the default-view pin beside it', () => {
+  it('the switcher is the shared SlidingSegmented ink tabs, with the default-view pin beside it', () => {
     render(<CalendarView {...baseProps} />);
     const wrap = screen.getByTestId('calendar-view-switcher');
     const seg = within(wrap).getByTestId('sliding-segmented');
-    expect(seg).toHaveClass('glass-thin');
+    expect(seg).toHaveAttribute('data-variant', 'ink');
     expect(within(seg).getAllByRole('tab')).toHaveLength(4);
     expect(within(seg).getByTestId('sliding-thumb')).toBeInTheDocument();
     expect(within(wrap).getByTestId('default-view-pin')).toBeInTheDocument();

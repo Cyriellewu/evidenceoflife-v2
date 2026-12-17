@@ -83,11 +83,11 @@ describe('Visited cities list', () => {
 });
 
 describe('Place sort control', () => {
-  it('is the shared glass segmented control with tab semantics', async () => {
+  it('is the shared ink segmented control with tab semantics', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     fireEvent.click(await screen.findByRole('button', { name: /^Beijing / }));
     const group = await screen.findByRole('tablist', { name: 'Sort places' });
-    expect(group.className).toContain('glass-thin');
+    expect(group).toHaveAttribute('data-variant', 'ink');
     expect(group.className).toContain('overflow-x-auto');
     expect(within(group).getByRole('tab', { name: 'Most visited' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(within(group).getByRole('tab', { name: 'Recent' }));
