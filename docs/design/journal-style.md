@@ -279,6 +279,12 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
 - **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
 
+## Owner feedback (Plan page)
+
+- Keep the quiet "nothing due this week" line (owner likes it), but no tappable "all ›" link next to it when nothing is due.
+- "what to eat" does not belong on Plan; it lives on the Recap as a draw-lots card.
+- No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
+
 ## Focus timer: cut down to its core (2026-12)
 
 Owner: "When I tap into the timer there is too much in it; it is hard to use. Not just the wording: the whole interaction." `?timerLayout=a|b|c` switches layouts (read once per load).

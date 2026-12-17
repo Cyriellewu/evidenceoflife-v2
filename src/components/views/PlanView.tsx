@@ -1393,7 +1393,6 @@ export function PlanView({
   onViewDues,
   upcoming = [],
   upcomingNow,
-  onOpenFood,
   onViewFullTimeline,
   onOpenVoiceSheet,
   voiceSheetOpen,
@@ -1435,7 +1434,6 @@ export function PlanView({
   /** The day "relative due" counts from (the demo is pinned). Defaults to now. */
   upcomingNow?: Date;
   /** Opens the What to eat page (no longer a nav row). */
-  onOpenFood?: () => void;
   onViewFullTimeline?: () => void;
   onOpenVoiceSheet?: (seedText?: string) => void;
   voiceSheetOpen?: boolean;
@@ -3070,17 +3068,13 @@ export function PlanView({
                 : 'pb-[max(7rem,var(--timer-pill-reserve,0px))]',
             )}
           >
-              {/* Upcoming and What to eat are pages reached from here, not nav rows. */}
-              {(onViewDues || onOpenFood) && (
-                <PlanUpcomingGlance
-                  items={upcoming}
-                  now={upcomingNow ?? new Date()}
-                  upcomingLabel={tLang('dues.upcoming')}
-                  foodLabel={tLang('plan.whatToEat')}
-                  onViewDues={onViewDues}
-                  onOpenFood={onOpenFood}
-                />
-              )}
+              {/* Upcoming is a page reached from here, not a nav row. With nothing due it is a quiet line, no link. */}
+              <PlanUpcomingGlance
+                items={upcoming}
+                now={upcomingNow ?? new Date()}
+                upcomingLabel={tLang('dues.upcoming')}
+                onViewDues={onViewDues}
+              />
               {/* First-run guide replaces the empty state for new accounts, so a
                   zero-data user never sees two competing onboarding blocks. */}
               {firstRunGuide && (
@@ -3170,7 +3164,7 @@ export function PlanView({
                   ))}
                 </div>
               ) : (
-                <div className="space-y-8">
+                <div className="space-y-4">
                 {grouped.map((seg) => (
                   <div key={seg.id} data-drop-segment={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
