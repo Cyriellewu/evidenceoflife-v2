@@ -564,7 +564,7 @@ describe('TodayView recap journal page', () => {
     expect(screen.queryByTestId('recap-card-outline')).toBeNull();
   });
 
-  it('on a phone, notes pair up side by side and a print gets its words on a slip stuck over its edge', () => {
+  it('on a phone (layout C), each entry has its own line: prints alternate sides, notes are margin lines with no box', () => {
     const width = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
     try {
@@ -572,23 +572,30 @@ describe('TodayView recap journal page', () => {
         moment({ id: 'n0', text: 'Morning reset', createdAt: at('08:00'), timer_seconds: 25 * 60 }),
         moment({ id: 'n00', text: 'Draft notes', createdAt: at('08:30'), timer_seconds: 25 * 60 }),
         moment({ id: 'p1', text: 'Juicy.', photos: ['user/p.jpg'], createdAt: at('09:00') }),
+        moment({ id: 'p2', text: 'Park.', photos: ['user/q.jpg'], createdAt: at('09:10') }),
         moment({ id: 'n1', text: 'Bike map', createdAt: at('09:30'), timer_seconds: 25 * 60 }),
       ]);
-      const rows = screen.getAllByTestId('recap-row');
-      expect(rows.map(r => r.getAttribute('data-kind'))).toEqual(['pair', 'mixed']);
-      // Two notes share a row instead of each leaving half the screen empty.
-      expect(rows[0].className).toContain('grid-cols-2');
-      // The words are written on the page beside the print: no paper slip, nothing over the photo.
-      const print = screen.getAllByTestId('recap-entry').find(e => e.getAttribute('data-look') === 'print')!;
-      expect(print).toHaveAttribute('data-layout', 'collage');
-      expect(within(print).queryByTestId('recap-slip')).toBeNull();
-      const words = within(print).getByTestId('recap-words');
-      expect(words.className).not.toMatch(/bg-card|shadow|-m[lr]-\[10%\]/);
+      // No two entries share a row, and no hour ruler: every line writes its own time in the margin.
+      for (const row of screen.getAllByTestId('recap-row')) expect(row.className).not.toContain('grid-cols-2');
+      expect(screen.queryByTestId('recap-ruler')).toBeNull();
+      // Prints step down the page on alternating sides; the second tucks under the first.
+      const prints = screen.getAllByTestId('recap-entry').filter(e => e.getAttribute('data-look') === 'print');
+      expect(prints.map(p => p.getAttribute('data-layout'))).toEqual(['cascade', 'cascade']);
+      expect(prints.map(p => within(p).getByTestId('recap-print').getAttribute('data-side'))).toEqual(['left', 'right']);
+      expect(prints[1].parentElement!.className).toContain('-mt-6');
+      expect(prints[0].parentElement!.className).not.toContain('-mt-6');
+      // The words are written beside the print, never inside it.
+      const words = within(prints[0]).getByTestId('recap-words');
+      expect(within(prints[0]).getByTestId('recap-print')).not.toContainElement(words);
       expect(within(words).getByText('Juicy.')).toBeInTheDocument();
-      // A short plain note beside it is written on the page too: no paper box.
+      // Notes are margin lines: time, one hand-drawn rule, the words, no paper box.
       const written = screen.getAllByTestId('recap-entry').filter(e => e.getAttribute('data-look') === 'written');
       expect(written.length).toBe(3);
-      for (const w of written) expect(w.innerHTML).toContain('max-lg:!bg-transparent');
+      for (const w of written) {
+        expect(w).toHaveAttribute('data-layout', 'margin');
+        expect(within(w).getByTestId('recap-margin-rule')).toBeInTheDocument();
+        expect(w.innerHTML).not.toMatch(/recap-card/);
+      }
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     }
@@ -602,7 +609,8 @@ describe('TodayView recap journal page', () => {
       const entry = screen.getAllByTestId('recap-entry').find(e => e.getAttribute('data-look') === 'print')!;
       expect(entry.className).toContain('flex-col');
       const words = within(entry).getByTestId('recap-words');
-      expect(words.className).not.toMatch(/bg-card|shadow|-m[lr]-/);
+      // No paper behind the words (the text-shadow halo only keeps letters clear of a print edge).
+      expect(words.className).not.toMatch(/bg-card|(^|\s)shadow|-m[lr]-/);
       expect(within(words).getByText('Two friends')).toBeInTheDocument();
       expect(within(entry).getByTestId('recap-print')).not.toContainElement(words);
     } finally {

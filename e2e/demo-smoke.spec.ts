@@ -92,8 +92,8 @@ test.describe('synthetic demo', () => {
     expect(layout.right).toBeLessThanOrEqual(layout.viewportWidth);
     expect(layout.pageWidth).toBe(layout.viewportWidth);
 
-    // The page margin is a sparse hour ruler (no spine); every card writes its own time and carries a doodle node.
-    await expect(page.getByTestId('recap-ruler').first()).toBeVisible();
+    // Phone layout C: no hour ruler (no spine); every line writes its own time in the margin and carries a sticker.
+    await expect(page.getByTestId('recap-ruler')).toHaveCount(0);
     // (The sidebar's pen-line edge is a wavy line too; only the recap page itself must have none.)
     await expect(page.locator('[data-testid="doodle-wavy-line"]:not(aside *)')).toHaveCount(0);
     const stickerCount = await page.getByTestId('recap-sticker').count();
@@ -108,8 +108,10 @@ test.describe('synthetic demo', () => {
     // The section label sits flush left, in the page gutter (not indented to the content column).
     const phaseLeft = await page.getByTestId('recap-phase').first().evaluate((element) => element.getBoundingClientRect().left);
     expect(phaseLeft).toBeLessThan(axisX);
-    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('15px');
-    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontWeight)).toBe('500');
+    // Layout C writes titles by hand: the handwriting face at the headline size, regular weight.
+    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('17px');
+    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontWeight)).toBe('400');
+    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontFamily)).toContain('LXGW WenKai');
     expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('20px');
   });
 
