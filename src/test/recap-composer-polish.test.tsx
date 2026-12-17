@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Moment } from '@/types';
 
@@ -83,12 +83,17 @@ describe('Recap composer', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 });
   });
 
-  it('has a visible + button that opens the menu', async () => {
+  it('has a visible + button that opens one inline row (Photo, Link, Reminder, Place), not a sheet', async () => {
     renderToday();
     const plus = screen.getByRole('button', { name: 'Add' });
     expect(plus).toBeVisible();
     fireEvent.click(plus);
-    expect(await screen.findByText('Photo')).toBeInTheDocument();
+    const row = await screen.findByTestId('composer-options');
+    expect(within(row).getAllByRole('button').map(b => b.textContent)).toEqual(['Photo', 'Link', 'Reminder', 'Place']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Reminder and Link open their small field in the row's place.
+    fireEvent.click(within(row).getByText('Reminder'));
+    expect(within(screen.getByTestId('composer-options')).getByRole('button', { name: '7d' })).toBeInTheDocument();
   });
 
   it('empty Recap: the animated arrow sits outside the card and is bigger', () => {

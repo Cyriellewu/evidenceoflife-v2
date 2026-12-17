@@ -4,6 +4,7 @@ import { DoodleCheckbox, DoodleStrikeText, DoodleArrow, DoodleUnderline, DOODLE_
 import { DoodleChevron, DoodleHabit, DoodleTimer } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
+import { ComposerOptionRow, ComposerPlusButton, type ComposerOption } from '@/components/composer/ComposerOptions';
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -1768,6 +1769,7 @@ export function PlanView({
   const [freshTimerStarts, setFreshTimerStarts] = useState<Record<string, string>>({});
   const [tick, setTick] = useState(0);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [optionsRowOpen, setOptionsRowOpen] = useState(false);
   const [recurringUntilDone, setRecurringUntilDone] = useState(false);
   const [reminderConfig, setReminderConfig] = useState<{ enabled: boolean; type: 'browser' | 'email'; intervalDays: number }>({ enabled: false, type: 'browser', intervalDays: 1 });
   // User-picked time slot for the next quick-add. null = auto-follow the current
@@ -2895,6 +2897,17 @@ export function PlanView({
     }
   }, [captureDraft, captureMood, capturePhotos, captureLinks, captureLocation, captureDraftStorageKey, isSavingCapture, onAddMoment]);
 
+  // The Tasks "+" row. A task has no photo or place of its own, so Photo and Place
+  // log a Recap moment through the existing capture sheet (it auto-fills the
+  // place); Reminder opens the existing options menu (time slot, reminders, repeat).
+  const taskComposerOptions: ComposerOption[] = [
+    ...(onAddMoment ? [
+      { id: 'photo' as const, label: lang === 'zh' ? '照片' : 'Photo', onSelect: () => { setOptionsRowOpen(false); setCaptureSheetOpen(true); captureFileInputRef.current?.click(); } },
+      { id: 'place' as const, label: lang === 'zh' ? '位置' : 'Place', onSelect: () => { setOptionsRowOpen(false); setCaptureSheetOpen(true); } },
+    ] : []),
+    { id: 'reminder' as const, label: lang === 'zh' ? '提醒' : 'Reminder', active: reminderConfig.enabled || recurringUntilDone, onSelect: () => { setOptionsRowOpen(false); setPlusMenuOpen(true); } },
+  ];
+
   const resetPromptTodo = resetPromptTodoId ? todos.find(t => t.id === resetPromptTodoId) : null;
   const timerDockVisible = !captureSheetOpen && !overlayOpen && (activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 || runningSteps.length > 0);
   // Task list and timeline keep the pill's height free at the bottom (pm-05).
@@ -3479,6 +3492,14 @@ export function PlanView({
                   if (e.key === 'Escape' && taskSuggestions.length > 0) { e.preventDefault(); setSuggestionsDismissed(true); }
                 }}
                 onSendLongPress={() => setPlusMenuOpen(true)}
+                leading={
+                  <ComposerPlusButton
+                    open={optionsRowOpen}
+                    onClick={() => setOptionsRowOpen(o => !o)}
+                    active={reminderConfig.enabled || recurringUntilDone || quickSegmentOverride != null}
+                    label={lang === 'zh' ? '添加' : 'Add'}
+                  />
+                }
                 expand={quickTask ? (
                   <p data-testid="task-when-chip" className="flex items-center gap-1.5 text-footnote text-muted-foreground">
                     <Clock size={13} className="shrink-0" aria-hidden />
@@ -3489,6 +3510,12 @@ export function PlanView({
                 ) : undefined}
                 above={
                   <>
+                  {optionsRowOpen && (
+                    <ComposerOptionRow
+                      label={lang === 'zh' ? '添加到这个任务' : 'Add to this task'}
+                      options={taskComposerOptions}
+                    />
+                  )}
                   <ComposerPlusMenu
                     hideTrigger
                     open={plusMenuOpen}
