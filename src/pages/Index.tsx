@@ -24,6 +24,7 @@ import { useTextEntryFocus } from '@/hooks/useTextEntryFocus';
 import { useScrollDirectionState } from '@/hooks/useScrollDirectionState';
 import { useTodayPaneSwipe } from '@/hooks/useTodayPaneSwipe';
 import { useFollowToday } from '@/hooks/useFollowToday';
+import { useLongAwayReturn } from '@/hooks/useLongAwayReturn';
 import { markPaneDirection } from '@/lib/todayPaneSwipe';
 import { useAuth } from '@/hooks/useAuth';
 import { useTabNavigation } from '@/hooks/useTabNavigation';
@@ -630,6 +631,21 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // "What to eat" is a card drawn over whatever page opened it (the Recap): no page change, nothing to go back from.
   const [foodOpen, setFoodOpen] = useState(false);
   const closeFood = useCallback(() => setFoodOpen(false), []);
+
+  // Reopening the app on a phone resumes the page as it was left (the JS state
+  // survives), so a Recap left open came back as the "default". After a long
+  // time away it is a fresh open: Day, Plan, Tasks pane. A sub-page, the voice
+  // sheet or the food card left open is kept (it may hold unsaved input).
+  useLongAwayReturn({
+    enabled: isMobile && !isEmbeddedDemo,
+    onReturn: () => {
+      if (activeSheet || voiceSheetOpen || foodOpen) return;
+      setMobileNavOpen(false);
+      writePlanMobilePane('list');
+      setTodayMode('plan');
+      goToTab('today');
+    },
+  });
   useBackToClose({ field: 'eolFood', openKey: foodOpen ? 'food' : null, close: closeFood, enabled: !isEmbeddedDemo });
 
   // The food wheel's "Eat this today": the meal goes in through the same addTodo
