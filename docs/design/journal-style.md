@@ -253,6 +253,8 @@ The desktop/phone Map world view follows the Day page: no bordered pills, boxed 
   - **Rejected B (spacing only):** with the same trims but the old capsule and three-line date column the header is still ~98px; only ~25px gained, the capsule and date column set the height.
   - Month is `text-headline` on phone so a long month ("September") still fits next to the number without running under the menu button.
 
+- **Rejected (owner, phone Day header):** shrinking the artwork capsule to 54–60px to raise the week strip. The artwork is part of the page's look; keep it full size (`clamp(88px,24vw,112px)`). Also rejected: a menu (☰) button beside the date. The drawer opens with the left-edge swipe, and the button crowded the date until the month was cut off. Do not trade the artwork or the date for vertical space.
+
 ## Headings audit: one pairing rule (2026-12)
 
 Owner likes the Profile section heading (`font-handwriting text-title3 text-foreground`, LXGW WenKai, the `Section` h2 in `ProfileView`) and the serif used for names. This replaces an earlier pick of `text-headline` serif for Map.
