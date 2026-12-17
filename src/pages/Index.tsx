@@ -695,7 +695,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               centerSlot={
                 // Notes has no title here: the bottom row already says Notes.
                 activeSheet === 'postmarks'
-                  ? <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">{t(postmarksTab === 'keepsakes' ? 'collection.title' : 'travel.title')}</span>
+                  ? <span className="max-w-[42vw] truncate font-display text-headline text-foreground">{t(postmarksTab === 'keepsakes' ? 'collection.title' : 'travel.title')}</span>
                   : activeSheet === 'dues' || activeSheet === 'habits'
                     ? upcomingSwitcher
                     : undefined

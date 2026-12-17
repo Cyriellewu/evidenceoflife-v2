@@ -285,6 +285,64 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - "what to eat" does not belong on Plan; it lives on the Recap as a draw-lots card.
 - No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
 
+## Landing + demo photos (owner-approved audit pm-35 / pm-36)
+- Landing leads with a real Recap screenshot (`public/landing/recap-day.webp`, regenerate from `/demo-app?embed=1&demoStep=recap`) and the line "Keep a journal of the life you actually lived."; the ADHD/time-blind line is the subtitle. One primary CTA, no nav, no iframe demo, headings in handwriting, body serif, theme tokens only (no cream `--lp-*` palette).
+- Demo moments each show a different original illustration (`src/assets/demo/`, README beside them). Never reuse one painting for every demo photo; no third-party artwork without a public-domain source noted.
+
+## Design system (from the owner-approved picker page, 2026-12)
+
+The owner reviewed a preference picker page and said it was far better designed than the app: "一致性非常强" (very consistent), including its fonts, colours, buttons and chips. That page is now the app's design system. It lives in the tokens and the shared primitives, so every page inherits it. Do not restyle per page. Change the token or the primitive instead. `src/test/design-system.test.tsx` pins the rules below.
+
+**Palette** (light / dark). All of these are HSL tokens in `src/index.css`. Never use hex in components.
+
+| Picker colour | Light | Dark | Tokens |
+|---|---|---|---|
+| paper | #F6F1E6 | #1B1916 | `--background`, `--sidebar-background`, `--toolbar-background`, `--primary-foreground` (light) |
+| ink | #2B2620 | #ECE5D6 | `--foreground`, `--card/popover/secondary/accent-foreground` |
+| soft | #6F665A | #A69E8F | `--muted-foreground`, `--text-soft`, `--text-secondary` |
+| faint | #D9D0BF | #3A352E | `--border`, `--input`, `--sidebar-border` |
+| between paper and faint | #E8E0D2-ish | #2A2722-ish | `--muted`, `--secondary`, `--accent` (the shadcn hover/selected fill), `--surface-soft-hover`, `--surface-inset`, `--chip-background` |
+| note | #FBF6EA | #24211C | `--card`, `--popover`, `--surface-soft/contrast/elevated` |
+| hi | #B66A47 (L42% for text) / #E2A07F | | `--primary`, `--ring`, `--dot-recorded` (ring and dot keep the exact light #B66A47) |
+| yes | #3F7A5A | #86C3A0 | `--success` (new) |
+| no | #A8503A | #E39A83 | `--destructive` |
+| dot | ink 13% | ink 9% | `--dot-grid` (new; use `hsl(var(--dot-grid))`, 1px dots every 18px) |
+
+- Light `--primary` is #B66A47 deepened to L42%. At the picker's L50% it is only 3.55:1 as text on paper; at L42% it is 4.75:1. Every text token passes WCAG AA in both themes.
+- Unchanged: the timeline `activityColors` and work-type palette, the habit hues, the gold globe pins (`--globe-pin`), and the Landing `--lp-*` palette.
+- `--accent` is no longer sage green. In this app it was only the shadcn hover fill.
+
+**Type roles**
+
+- Chrome is LXGW WenKai TC (`font-handwriting`). That covers headings, section titles, page titles (`font-display`), buttons, chips, tabs, segmented controls, nav labels and small labels.
+- Body and long text use the serif (Source Serif 4 / Songti).
+- Names stay serif by opting in with `font-serif` (the Profile name, a Map place name).
+- This replaces two earlier rules:
+  - "serif = page titles": the picker sets its page title in WenKai.
+  - "nav labels in the body font": the picker sets its nav in WenKai.
+- Headings: WenKai, base weight 400, no tracking. There is no `body.lang-zh` bold rule any more.
+- The type scale has no negative tracking.
+- Bold Songti on zh chrome is a regression. Use `font-handwriting` at regular weight.
+
+**Components**
+
+- **Button** (`ui/button`):
+  - One full pill with a WenKai label at regular weight.
+  - Heights: 44px default, 36px `sm`.
+  - `default`: ink fill with paper text (the picker's pressed chip). `outline` and `secondary`: a 1.5px faint hairline. `ghost`: no border, faint fill on hover.
+  - No caps and no bold.
+- **Chips and tabs** (`ui/badge`, `ui/tabs`, `ui/toggle`):
+  - WenKai full pills.
+  - Selected is an ink fill with paper text. Unselected is a 1px faint hairline.
+- **Segmented control** (`SlidingSegmented`): still ink words with a pen stroke (owner decision above), now in WenKai at regular weight.
+- **Page header** (`ui/page-header`): title in `font-display` (WenKai). The eyebrow is WenKai `text-subhead text-muted-foreground`, never all caps.
+- **Section heading**: `font-handwriting text-title3 text-foreground`, like the Profile `Section`.
+- **Inputs**: a note-tone fill, a faint 1px border and a 10px radius (`--radius: 10px`).
+- **Surfaces**:
+  - `.glass-thin`, `.glass` and `.glass-thick` are opaque note paper with a faint hairline and no backdrop blur.
+  - Only `.glass-capsule` (the phone composer and Today dock, which float over scrolling content) is still translucent.
+  - The ambient colour wash under the app is gone: flat paper, like the picker.
+
 ## Phone navigation: bottom row, no ☰ (2026-12, pm-33 / pm-17 / pm-18)
 
 Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer is gone from every page, and so is its left-edge swipe (an edge swipe now does nothing in the app).
