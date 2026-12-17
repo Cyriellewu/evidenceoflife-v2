@@ -395,8 +395,3 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 ## Day timeline block toolbar (pm-07)
 - Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
 - Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
-
-## Period switchers and the Day route sheet (pm-23 / pm-24)
-
-- One period set everywhere, one component (`PeriodSwitcher`, ink tabs, set in `src/lib/periods.ts`): Week / Month / Year, plus Day only on Calendar and the Day route. No Quarter. Don't hand-roll a new switcher.
-- Day route sheet: ink tabs, no glass pill, no second week strip (change day from the title's date picker), and stops are written lines on the hand-drawn path, not boxed grey cards.
