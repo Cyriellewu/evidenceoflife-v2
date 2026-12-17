@@ -31,6 +31,7 @@ import { momentTitle } from '@/components/views/today/todayHelpers';
 import { PostmarkStamp, buildKeepsakeEntries, postmarkTiltFor } from '@/components/views/PostmarkAlbumView';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { buildRecentDigest, localDay } from '@/lib/recentDigest';
+import { formatShortDate, formatShortDateKey } from '@/lib/timeFormat';
 
 interface ProfileViewProps {
   stats: {
@@ -57,10 +58,10 @@ function formatDuration(totalSeconds: number, lang: string) {
   return lang === 'zh' ? `${h}小时${m}分钟` : `${h}h ${m}m`;
 }
 
-function shortDate(value: string) {
+function shortDate(value: string, lang: string) {
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime())) return value;
-  return format(parsed, 'MMM d');
+  return formatShortDate(parsed, lang);
 }
 
 /** Group already-sorted items by a key, keeping first-seen order. */
@@ -85,9 +86,7 @@ function monthTitle(key: string, zh: boolean): string {
 }
 
 function dayTitle(key: string, zh: boolean): string {
-  const [y, m, d] = key.split('-').map(Number);
-  if (!y || !m || !d) return key;
-  return zh ? `${m}月${d}日` : format(new Date(y, m - 1, d), 'EEE, MMM d');
+  return formatShortDateKey(key, zh ? 'zh' : 'en');
 }
 
 export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, todos = [], importedEvents = [], onOpenCollection }: ProfileViewProps) {
@@ -275,7 +274,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                     key={photo.url}
                     type="button"
                     onClick={() => setLightboxPhotos([photo.url])}
-                    title={`${shortDate(photo.date)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
+                    title={`${shortDate(photo.date, lang)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
                     className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-secondary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   >
                     <StorageImage src={photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -344,7 +343,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                     )}
                   </div>
                   <span className="flex-shrink-0 text-footnote tabular-nums text-muted-foreground">
-                    {due.due_date ? shortDate(due.due_date) : ''}
+                    {due.due_date ? shortDate(due.due_date, lang) : ''}
                   </span>
                 </div>
               ))}
@@ -449,7 +448,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
             </p>
           ) : randomMemory ? (
             <div>
-              <p className="text-footnote tabular-nums text-muted-foreground">{t('profile.memory')} · {randomMemory.date}</p>
+              <p className="text-footnote tabular-nums text-muted-foreground">{t('profile.memory')} · {formatShortDateKey(randomMemory.date, lang)}</p>
               <p className="mt-1 text-subhead leading-relaxed text-foreground/85">
                 {randomMemory.emoji && <span className="mr-1.5">{randomMemory.emoji}</span>}
                 {momentTitle(randomMemory.text)}
@@ -497,7 +496,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
                       key={photo.url}
                       type="button"
                       onClick={() => setLightboxPhotos([photo.url])}
-                      title={`${shortDate(photo.date)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
+                      title={`${shortDate(photo.date, lang)}${photo.momentText ? ' · ' + photo.momentText : ''}`}
                       className="aspect-square overflow-hidden rounded-lg bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
                       <StorageImage src={photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />

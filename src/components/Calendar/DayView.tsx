@@ -17,6 +17,7 @@ import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
 import { momentTitle } from "@/components/views/today/todayHelpers";
 import { useSlotCreateGuard, defaultSlotRange } from '@/components/Calendar/useSlotCreateGuard';
+import { formatClockTime } from '@/lib/timeFormat';
 
 const getSubtitle = (text?: string | null): string => momentTitle(text);
 
@@ -527,8 +528,8 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                         {e.title}
                       </p>
                       <p style={{ fontSize: '14px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
-                        {format(new Date(2000, 0, 1, e.startHour, e.startMinute), 'h:mm a')}
-                        {e.durationMinutes > 0 && ` – ${format(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes), 'h:mm a')}`}
+                        {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
+                        {e.durationMinutes > 0 && ` – ${formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes))}`}
                       </p>
                     </div>
                   </div>
@@ -556,9 +557,9 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                 style={{ top: `${dragTopPx}px`, height: `${Math.max(dragHeightPx, 15)}px` }}
               >
                 <span className="text-xs text-primary font-medium">
-                  {format(new Date(2000, 0, 1, Math.floor(Math.min(dragStart, dragEnd) / 60), Math.min(dragStart, dragEnd) % 60), 'h:mm a')}
+                  {formatClockTime(new Date(2000, 0, 1, Math.floor(Math.min(dragStart, dragEnd) / 60), Math.min(dragStart, dragEnd) % 60))}
                   {' – '}
-                  {format(new Date(2000, 0, 1, Math.floor(Math.max(dragStart, dragEnd) / 60), Math.max(dragStart, dragEnd) % 60), 'h:mm a')}
+                  {formatClockTime(new Date(2000, 0, 1, Math.floor(Math.max(dragStart, dragEnd) / 60), Math.max(dragStart, dragEnd) % 60))}
                 </span>
               </div>
             )}
@@ -567,8 +568,8 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
             {draftRange && (() => {
               const topPx = (draftRange.startMin / 60) * HOUR_HEIGHT;
               const heightPx = Math.max(28, ((draftRange.endMin - draftRange.startMin) / 60) * HOUR_HEIGHT);
-              const startTime = format(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60), 'h:mm a');
-              const endTime = format(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60), 'h:mm a');
+              const startTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60));
+              const endTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60));
               return (
                 <>
                   {/* Highlight block */}

@@ -32,8 +32,8 @@ describe('Your day section', () => {
     render(
       <MemoryRouter><ThemeProvider><AccentColorProvider><SettingsPanel moments={[]} onBack={() => {}} /></AccentColorProvider></ThemeProvider></MemoryRouter>,
     );
-    expect(screen.getByText('8:00 AM')).toBeInTheDocument();
-    expect(screen.getByText('11:30 PM')).toBeInTheDocument();
+    expect(screen.getByText('08:00')).toBeInTheDocument();
+    expect(screen.getByText('23:30')).toBeInTheDocument();
     expect(screen.getByText('The Plan timeline runs from wake-up to bedtime.')).toBeInTheDocument();
 
     const track = screen.getByTestId('day-handle-wake').parentElement!;

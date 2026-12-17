@@ -61,7 +61,7 @@ describe('Calendar Week on a phone', () => {
     expect(days[6]).toHaveAttribute('data-date', '2026-04-11');
     // The whole title is on the page, in the Tuesday section, not crushed into a column block.
     const line = within(days[2]).getByRole('button', { name: new RegExp(TITLE) });
-    expect(line).toHaveTextContent('2:40 PM');
+    expect(line).toHaveTextContent('14:40');
     // No seven-column day header strip.
     expect(screen.queryByRole('button', { name: /^Sun\s*5$/ })).toBeNull();
   });

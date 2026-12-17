@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { pickRecapSticker } from '@/lib/recapSticker';
 import { resolveWorkType } from '@/lib/workType';
+import { formatShortDate } from '@/lib/timeFormat';
 
 /** The entry's sticker; Deep / Admin entries (incl. the person's own override) wear the work one. */
 function stickerFor(it: DayPageItem) {
@@ -148,7 +149,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
   let tapeUsed = 0;
   let cardCounter = 0;
 
-  const title = zh ? format(date, 'M月d日') : format(date, 'EEEE, MMM d');
+  const title = formatShortDate(date, lang);
   const count = items.length;
   const countLabel = (zh ? `${count} 条` : `${count} event${count === 1 ? '' : 's'}`)
     + (focusedMin > 0 ? ` · ${formatMinutes(focusedMin)} ${zh ? '专注' : 'focused'}` : '');
