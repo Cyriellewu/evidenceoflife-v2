@@ -350,6 +350,14 @@ The owner reviewed a preference picker page and said it was far better designed 
 - A city card names its top two place kinds in words; no unlabelled colour dots.
 - A Day-calendar block shorter than two lines puts its time on the title line.
 
+## Hand-drawn doodle set (2026-12)
+
+Owner approved dd-01..dd-39 ("just add these little icons, they're all good") and **rejected dd-40, the daisy**. All 39 live in `src/components/doodles/index.tsx` (`<Doodle id="dd-13" />` or the named components); the daisy is not shipped.
+
+- **Wired where an existing spot already asked for them** (replacing a generic icon or a plain rule, no new chrome): thumbtack (Plan must-dos), rice ball (what to eat, Day and Plan), long-tail tick (Done headers), inked "now" arrowhead on the timeline, sunrise / zzz as the wake and bedtime handles, sleeping cat on an empty calendar day, flame on a habit streak (no pill behind it), paper plane on the globe's journey replay, short wavy divider between days of the week agenda, leafy sprig between Profile sections.
+- **Not swapped:** the date circle in the week strip and month wall (the existing `DoodleCircle` is already a loose ring and draws on when the day changes; the static dd-01 would lose that). Postmark and ticket stub wait for a place that needs them (Map already has travel stamps; there is no transport moment yet).
+- **Notes backing (variant c):** a note is a notebook leaf, one thin margin line in the accent 12px from the left edge, with the old 16px left padding kept so text keeps its width on a phone (the earlier mock lost about a third of the row).
+
 ## Phone navigation: bottom row, no ☰ (2026-12, pm-33 / pm-17 / pm-18)
 
 Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer is gone from every page, and so is its left-edge swipe (an edge swipe now does nothing in the app).

@@ -109,13 +109,15 @@ describe('CircularTimeRing awake stat', () => {
 });
 
 describe('ProfileView journal page', () => {
-  it('has no rounded-3xl card frames or boxed stat strip; sections are handwritten headings over a hairline', () => {
+  it('has no rounded-3xl card frames or boxed stat strip; sections are handwritten headings under a short sprig, not a full-width rule', () => {
     const { container } = renderProfile();
     expect(container.innerHTML).not.toContain('rounded-3xl');
     expect(container.querySelector('.divide-x')).toBeNull();
     const heading = screen.getByRole('heading', { name: 'Photos' });
     expect(heading.className).toContain('font-handwriting');
-    expect(heading.closest('section')?.className).toContain('border-t');
+    const section = heading.closest('section');
+    expect(section?.className).not.toContain('border-t');
+    expect(section?.querySelector('[data-doodle="dd-27"]')).not.toBeNull();
     expect(heading.closest('section')?.className).not.toMatch(/rounded|bg-|shadow/);
   });
 
