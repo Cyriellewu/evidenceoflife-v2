@@ -6,6 +6,7 @@ import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type KeepsakePostmarkInfo, type MiniEntry } from '@/components/views/today/RecapScrapbook';
 import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from '@/components/views/today/recapLayout';
 import { cn } from '@/lib/utils';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { pickRecapSticker } from '@/lib/recapSticker';
 import { resolveWorkType } from '@/lib/workType';
 
@@ -59,6 +60,60 @@ interface MonthDayPageProps {
 const hourOf = (time?: string) => (time ? Number(time.slice(0, 2)) : NaN);
 
 /**
+ * Desktop: the day written as an agenda on the page. One line per entry (time in
+ * muted tabular figures, a small mark in the entry's activity colour, the title),
+ * a note or a place under it in muted ink, and a photo as a plain print under the
+ * line. No box, fill, border or shadow; space alone separates lines (hairlines made it read as a ruled table).
+ */
+function DayAgenda({ items, zh, onOpenItem, onOpenPhotos }: {
+  items: DayPageItem[];
+  zh: boolean;
+  onOpenItem: (item: DayPageItem) => void;
+  onOpenPhotos: (item: DayPageItem, index: number) => void;
+}) {
+  return (
+    <ul data-testid="month-day-agenda" className="min-w-0 pt-1">
+      {items.map((it) => {
+        const photos = it.photos ?? [];
+        const duration = it.durationMin && it.durationMin > 0 ? formatMinutes(it.durationMin) : undefined;
+        return (
+          <li key={it.id} data-testid="month-day-line" className="min-w-0">
+            <button
+              type="button"
+              onClick={() => onOpenItem(it)}
+              className="flex min-h-11 w-full min-w-0 items-start gap-2.5 rounded-sm py-2.5 text-left transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <span className="w-11 flex-shrink-0 pt-px text-footnote tabular-nums text-muted-foreground">{it.timeLabel ?? ''}</span>
+              <span data-testid="month-day-line-dot" aria-hidden className="mt-[0.45rem] h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: it.color }} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-subhead leading-snug text-foreground">
+                  {it.emoji && it.emoji !== it.label ? `${it.emoji} ` : ''}{it.label}
+                  {duration && <span className="ml-2 text-footnote tabular-nums text-muted-foreground">{duration}</span>}
+                </span>
+                {it.detail && <span className="mt-0.5 line-clamp-3 block text-footnote leading-snug text-muted-foreground">{it.detail}</span>}
+              </span>
+            </button>
+            {photos.length > 0 && (
+              <RecapPhotoCollage
+                className="mb-3 ml-[3.25rem] w-auto max-w-[120px]"
+                photos={photos}
+                alt={it.keepsake
+                  ? `${zh ? '收藏' : 'Keepsake'}: ${[it.label, it.keepsake.place, it.keepsake.date].filter(Boolean).join(', ')}`
+                  : `${it.label} ${it.timeLabel ?? ''}`.trim()}
+                onOpen={(i) => onOpenPhotos(it, i)}
+                kind={it.keepsake ? 'sticker' : 'photo'}
+                postmark={it.keepsake}
+                caption={it.keepsake ? undefined : it.place}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
  * The page for one picked day below / beside the month wall: the same journal
  * layout as Today's Recap (paper cards for the entries that matter, photo
  * collages, small hand-drawn mini cards for the rest, an hour ruler in the margin),
@@ -70,6 +125,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
   ref,
 ) {
   const zh = lang === 'zh';
+  const desktop = useIsDesktop();
   const [lightbox, setLightbox] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker' } | null>(null);
   const dateKey = format(date, 'yyyy-MM-dd');
 
@@ -134,6 +190,13 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
               {zh ? '添加' : 'Add'}
             </button>
           </div>
+        ) : desktop ? (
+          <DayAgenda
+            items={items}
+            zh={zh}
+            onOpenItem={onOpenItem}
+            onOpenPhotos={(it, index) => setLightbox({ photos: it.photos ?? [], index, kind: it.keepsake ? 'sticker' : 'photo' })}
+          />
         ) : (
           <div className="flex items-stretch gap-1">
             {ruler.length > 0 && <RecapHourRuler hours={ruler} />}

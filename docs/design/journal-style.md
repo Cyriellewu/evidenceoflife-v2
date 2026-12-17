@@ -238,3 +238,5 @@ Owner: the Recap still looked like several apps stitched together next to the jo
   "all ›" closes the last deadline line instead of floating at the far right of the
   pane. No dot between a title and its date. The flat/grouped list switch is two ink
   icons with a short pen stroke under the current one, not a glass segmented pill.
+
+- **Calendar desktop is a journal page too (2026-12).** The month day pane beside the wall (`lg` and up, `MonthDayPage` `DayAgenda`) is an agenda written on the page, not Recap paper cards: one line per entry (time in muted tabular figures, a small dot in the entry's activity colour, the title, a muted note or length under it), a photo as a plain 120px print under its line, and no border, fill or shadow; each line is still a 44px button that opens the same event popup. **Chosen (B), spacing only:** a hairline between lines (A) made the pane read as a ruled table, the same reason Plan's row dividers were rejected. Phones keep the Recap layout below the wall. The pencil rules of the month wall dropped from 15% to 10% ink; header tabs and tools were already ink, so nothing else changed.
