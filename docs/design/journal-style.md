@@ -210,3 +210,7 @@ Owner: the Timeline pane still read as a hard rectangle sitting on the page; it 
   "all ›" closes the last deadline line instead of floating at the far right of the
   pane. No dot between a title and its date. The flat/grouped list switch is two ink
   icons with a short pen stroke under the current one, not a glass segmented pill.
+
+## Map world view: ink on the page, no pills or cards
+
+The desktop/phone Map world view follows the Day page: no bordered pills, boxed cards or filled badges. "Day route" is an icon plus muted text (icon only on phone), "Visited cities" are plain lines (name, "N places" meta, a muted visit count and a hand-drawn chevron; the landmark stamp stays), and the globe's credits "i" is a bare muted glyph with no disc. "Connect widget" (the Scriptable key) is a setup action, so it moved to Settings → Connections and is disabled in the public demo. Pins stay gold.
