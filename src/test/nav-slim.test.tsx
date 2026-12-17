@@ -110,15 +110,15 @@ describe('Plan carries the Upcoming entry and no What to eat entry', () => {
   });
 });
 
-describe('the phone opens its side drawer from an ink menu doodle (owner reverted the bottom row)', () => {
+describe('the phone opens its side drawer from the brand mark (owner reverted the bottom row)', () => {
   const chrome = (hideBar: boolean, onOpenChange = vi.fn(), onTabChange = vi.fn()) =>
     render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={onOpenChange} activeTab="today" onTabChange={onTabChange} hideBar={hideBar} /></LanguageProvider>);
 
-  it('with the top bar shown, Open menu is a drawn doodle (no ☰ glyph) that opens the drawer', () => {
+  it('with the top bar shown, Open menu is the brand mark (no ☰, no three-stroke doodle) that opens the drawer', () => {
     const onOpenChange = vi.fn();
     chrome(false, onOpenChange);
     const btn = screen.getByRole('button', { name: 'Open menu' });
-    expect(btn.querySelector('[data-testid="doodle-icon-menu"]')).not.toBeNull();
+    expect(btn.querySelector('[data-testid="menu-opener-mark"]')).not.toBeNull();
     expect(btn.textContent).not.toContain('☰');
     fireEvent.click(btn);
     expect(onOpenChange).toHaveBeenCalledWith(true);

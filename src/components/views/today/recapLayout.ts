@@ -245,3 +245,41 @@ export function rulerHours(startHour: number, endHour: number): string[] {
   for (let h = (Math.floor(startHour / 3) + 1) * 3; h <= endHour; h += 3) if (h - startHour >= 2) out.push(pad(h));
   return out;
 }
+
+export interface CascadeCell {
+  /** A print's side of the page; null for an entry without a print (written in the margin). */
+  side: 'left' | 'right' | null;
+  /** The print tucks up into the entry before it (only ever another print, so it never covers words). */
+  overlap: boolean;
+}
+
+/** One entry of a section, as the cascade sees it: no print, a single print, or several prints together. */
+export type CascadePrint = 'none' | 'single' | 'stack';
+
+/**
+ * Phone Recap, layout C: prints step down the page diagonally, alternating
+ * sides, a single print tucked slightly under the single print before it
+ * (a stack of several prints is wide, so it would cover the caption above:
+ * it never tucks, nor does anything tuck under it). Entries without a print
+ * are margin notes and take no side. `photosBefore` carries the alternation
+ * on from earlier sections; `photos` is the new running count.
+ */
+export function planCascade(prints: readonly CascadePrint[], photosBefore = 0): { cells: CascadeCell[]; photos: number } {
+  let n = photosBefore;
+  const cells = prints.map((p, i): CascadeCell => {
+    if (p === 'none') return { side: null, overlap: false };
+    const side = n % 2 === 0 ? 'left' : 'right';
+    n += 1;
+    return { side, overlap: p === 'single' && i > 0 && prints[i - 1] === 'single' };
+  });
+  return { cells, photos: n };
+}
+
+/**
+ * A cascade print's tilt: 0.8 to 2 degrees, fixed per id (never random per
+ * render). Left prints turn anticlockwise, right ones clockwise, so the prints zigzag.
+ */
+export function cascadeTiltFor(id: string, side: 'left' | 'right'): number {
+  const mag = [0.8, 1.2, 1.6, 2][hashId(`${id}:cascade`) % 4];
+  return side === 'left' ? -mag : mag;
+}

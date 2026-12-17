@@ -6,7 +6,7 @@ import { SHORT_NOTE_CHARS } from '@/components/views/today/recapLayout';
 import { isDishSticker, type RecapStickerKind } from '@/lib/recapSticker';
 import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { PAPER_INK, RecapSticker, STICKER_SIZE_MINI } from './RecapSticker';
-import { collageShown, collageVariant, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
+import { cascadeTiltFor, collageShown, collageVariant, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
 
 /* The Recap "journal page" pieces: photo collage, washi tape, hour ruler,
    the mini cards for small entries, and the one round stamp. Presentational only. */
@@ -240,10 +240,166 @@ export function RecapMiniCard({ entry, onOpen }: { entry: MiniEntry; index?: num
 }
 
 /** A run of mini notes: two to a row on a phone, three on wider pages (`className` can narrow that). */
-export function RecapMiniRun({ entries, onOpen, className, twoColumns = false }: { entries: MiniEntry[]; onOpen: (id: string) => void; className?: string; /** Narrow side panels keep two to a row so titles wrap instead of cutting off. */ twoColumns?: boolean }) {
+export function RecapMiniRun({ entries, onOpen, className, twoColumns = false, journal = false }: {
+  entries: MiniEntry[]; onOpen: (id: string) => void; className?: string;
+  /** Narrow side panels keep two to a row so titles wrap instead of cutting off. */ twoColumns?: boolean;
+  /** Phone Day › Recap (layout C): each small entry is one margin line, not a paper card. */ journal?: boolean;
+}) {
+  if (journal) {
+    return (
+      <div data-testid="recap-mini-run" className="flex min-w-0 flex-col">
+        {entries.map(entry => (
+          <button
+            key={entry.id}
+            type="button"
+            title={entry.label}
+            aria-label={entry.label}
+            onClick={() => onOpen(entry.id)}
+            data-testid="recap-entry"
+            data-look="written"
+            data-layout="margin"
+            className={cn('group relative block w-full min-w-0 text-left', JOURNAL_TITLES, entry.faded && 'opacity-70')}
+          >
+            <MarginLine
+              entryId={entry.id}
+              timeStr={entry.time}
+              sticker={<RecapSticker kind={entry.sticker} color={entry.color} seed={entry.id} faded={entry.faded} size={STICKER_SIZE_MARGIN} />}
+            >
+              <span data-recap-title className="break-words text-foreground">{entry.title}</span>
+              {entry.duration && <span className="ml-2 whitespace-nowrap font-handwriting text-footnote tabular-nums text-muted-foreground/70">{entry.duration}</span>}
+            </MarginLine>
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div data-testid="recap-mini-run" className={cn('col-span-2 grid grid-cols-2 items-start gap-x-3 gap-y-3 px-0.5', !twoColumns && 'sm:grid-cols-3', className)}>
       {entries.map((entry, i) => <RecapMiniCard key={entry.id} entry={entry} index={i} onOpen={onOpen} />)}
+    </div>
+  );
+}
+
+/* ── Phone Day › Recap, layout C: prints step down the page, the rest is written in the margin ── */
+
+/** Titles inside a layout-C entry are written by hand (a class on the entry, so callers keep their markup). */
+const JOURNAL_TITLES = '[&_[data-recap-title]]:font-handwriting [&_[data-recap-title]]:text-headline [&_[data-recap-title]]:font-normal [&_[data-recap-title]]:leading-snug [&_[data-recap-title]]:tracking-normal';
+/** A status mark written under the margin time: ink only, no pill behind it. */
+const MARGIN_MARKS = '[&_[data-testid=recap-todo-status]]:bg-transparent [&_[data-testid=recap-todo-status]]:p-0';
+/** Words that may sit near a print keep a soft halo in the page colour, so an edge never hides a letter. */
+const HALO = '[text-shadow:0_0_4px_hsl(var(--background)),0_0_2px_hsl(var(--background))]';
+const STICKER_SIZE_MARGIN = 36;
+
+/** One hand-drawn vertical stroke between the margin time and the words. */
+function MarginRule({ entryId }: { entryId: string }) {
+  // Three slightly different wobbles, picked by id so the page does not repeat one stroke.
+  const d = ['M2 0 C1.2 30 2.8 62 1.6 100', 'M1.6 0 C2.6 35 1 70 2.2 100', 'M2.2 0 C1.4 40 2.6 64 1.8 100'][tiltFor(entryId) > 0 ? 0 : tiltFor(entryId) < -1 ? 1 : 2];
+  return (
+    <svg aria-hidden data-testid="recap-margin-rule" viewBox="0 0 4 100" preserveAspectRatio="none" className="pointer-events-none absolute bottom-1 left-0 top-1 h-[calc(100%-0.5rem)] w-1 overflow-visible text-foreground/25" fill="none">
+      <path d={d} stroke="currentColor" strokeWidth={1.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/**
+ * A diary margin line: the time (and any status mark) in the margin, one
+ * hand-drawn rule, the words beside it, the sticker at the end of the line.
+ */
+function MarginLine({ entryId, timeStr, headerExtra, sticker, children }: { entryId: string; timeStr?: string; headerExtra?: ReactNode; sticker: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)] gap-x-2.5">
+      <div className={cn('flex flex-col items-end gap-1 pt-2', MARGIN_MARKS)}>
+        {timeStr && <span data-testid="recap-time" className="font-handwriting text-footnote tabular-nums text-muted-foreground/75">{timeStr}</span>}
+        {headerExtra}
+      </div>
+      <div data-testid="recap-words" className={cn('relative z-10 min-h-11 min-w-0 py-1.5 pl-3 pr-11', HALO)}>
+        <MarginRule entryId={entryId} />
+        <div className="min-w-0 max-w-full">{children}</div>
+        <span className="absolute right-0 top-0.5 z-20 flex">{sticker}</span>
+      </div>
+    </div>
+  );
+}
+
+interface JournalEntryProps {
+  entryId: string;
+  timeStr?: string;
+  color: string;
+  sticker: RecapStickerKind;
+  fresh: boolean;
+  onStickerClick?: () => void;
+  stickerLabel?: string;
+  headerExtra?: ReactNode;
+  media?: ReactNode;
+  mediaSide: 'left' | 'right';
+  mediaStack: boolean;
+  tape: boolean;
+  children: ReactNode;
+}
+
+/**
+ * Layout C of one Recap entry on a phone (chosen by the owner, 2026-12-17).
+ * - With a print: the print takes its side of the page (sides alternate down
+ *   the day, `planCascade`), leaning a degree or two (`cascadeTiltFor`, fixed
+ *   per id), the sticker stuck on its inner top corner and the words written
+ *   beside it. Several prints sit together and the words go under them.
+ * - Without: a margin line (`MarginLine`). No box, no fill.
+ */
+function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick, stickerLabel, headerExtra, media, mediaSide, mediaStack, tape, children }: JournalEntryProps) {
+  const art = (size: number) => <RecapSticker kind={sticker} color={color} seed={entryId} size={size} className={cn(fresh && 'doodle-pop')} />;
+  const stickerEl = (cls: string, size: number) => onStickerClick ? (
+    <button type="button" aria-label={stickerLabel} onClick={onStickerClick} className={cn('flex rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', cls)}>{art(size)}</button>
+  ) : (
+    <span className={cn('flex', cls)}>{art(size)}</span>
+  );
+  const common = { 'data-testid': 'recap-entry', 'data-fresh': fresh ? 'true' : undefined, 'data-entry-id': entryId } as const;
+
+  if (!media) {
+    return (
+      <div {...common} data-look="written" data-layout="margin" className={cn('group relative min-w-0 max-w-full', JOURNAL_TITLES)}>
+        <MarginLine entryId={entryId} timeStr={timeStr} headerExtra={headerExtra} sticker={stickerEl('', STICKER_SIZE_MARGIN)}>{children}</MarginLine>
+      </div>
+    );
+  }
+
+  const right = mediaSide === 'right';
+  const tilt = cascadeTiltFor(entryId, mediaSide);
+  // Tape on the outer corner, the sticker on the inner one (toward the page's middle), as in the mock.
+  const print = (
+    <div
+      data-testid="recap-print"
+      data-side={mediaSide}
+      style={{ '--tilt': `${tilt}deg` } as CSSProperties}
+      className={cn(
+        'relative z-0 flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0',
+        mediaStack ? cn('w-[80%] max-w-[300px]', right && 'self-end') : 'w-[46%] max-w-[190px]',
+      )}
+    >
+      {tape && <WashiTape corner={right ? 'right' : 'left'} tilt={tapeTiltFor(entryId)} color={color} />}
+      {media}
+      {stickerEl(cn('absolute -top-3 z-20', right ? '-left-2 -rotate-[8deg]' : '-right-2 rotate-[8deg]'), STICKER_SIZE_MARGIN)}
+    </div>
+  );
+  const words = (
+    <div data-testid="recap-words" className={cn('relative z-10 flex min-w-0 items-start gap-2', HALO, mediaStack ? 'px-1 pt-1' : cn('flex-1 self-center py-2', right ? 'pl-1' : 'pl-1 pr-1'))}>
+      {(timeStr || headerExtra) && (
+        <span className={cn('flex flex-shrink-0 flex-col items-end gap-1 pt-[3px]', MARGIN_MARKS)}>
+          {timeStr && <span data-testid="recap-time" className="font-handwriting text-footnote tabular-nums text-muted-foreground/75">{timeStr}</span>}
+          {headerExtra}
+        </span>
+      )}
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+  return (
+    <div
+      {...common}
+      data-look="print"
+      data-layout="cascade"
+      className={cn('group relative flex min-w-0 max-w-full', JOURNAL_TITLES, mediaStack ? 'flex-col gap-1' : cn('items-start gap-3', right && 'flex-row-reverse'))}
+    >
+      {print}
+      {words}
     </div>
   );
 }
@@ -258,7 +414,7 @@ export function RecapMiniRun({ entries, onOpen, className, twoColumns = false }:
  * The tilt (print only) and tape corner derive from the entry id, never random per
  * render. Shared by Today's Recap, the Calendar month day page and the Profile.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, written, fullWidth = false, children }: {
+export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, written, fullWidth = false, journal = false, children }: {
   fresh?: boolean; /** A dish just stuck on from the food wheel: its sticker presses on once (not under reduced motion). */ stuck?: boolean; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
@@ -282,6 +438,8 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
   written?: boolean;
   /** Lifts the 34ch limit (an entry being edited, a merged run). */
   fullWidth?: boolean;
+  /** Phone Day › Recap only: layout C (`JournalEntry`). Calendar and Profile leave it off and keep their look. */
+  journal?: boolean;
   /** Kept for callers that still pass them; the sticker replaced the dot. */
   nodeVariant?: number; nodeIndex?: number;
 }) {
@@ -337,6 +495,26 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
           <div className="min-w-0 max-w-full">{children}</div>
         </div>
       </div>
+    );
+  }
+  if (journal && !editing && !isPlanOutline) {
+    return (
+      <JournalEntry
+        entryId={entryId}
+        timeStr={timeStr}
+        color={color}
+        sticker={sticker}
+        fresh={fresh}
+        onStickerClick={onStickerClick}
+        stickerLabel={stickerLabel}
+        headerExtra={headerExtra}
+        media={media}
+        mediaSide={mediaSide}
+        mediaStack={mediaStack}
+        tape={tape}
+      >
+        {children}
+      </JournalEntry>
     );
   }
   const outlineStyle: CSSProperties | undefined = isPlanOutline

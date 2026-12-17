@@ -39,25 +39,18 @@ describe('Everyday keepsakes live in Profile, travel stamps in Map', () => {
     location: { name: place, lat: 1, lng: 1, category: 'other' as const },
   }) as Moment;
 
-  it('shows the hint, no stamps, when there are no keepsakes', () => {
-    wrap(<ProfileView stats={stats} moments={[]} dayRecords={new Map()} getMomentsForDate={() => []} onOpenCollection={vi.fn()} />);
-    expect(screen.getByText('The keepsakes you cut out, with their postmarks.')).toBeInTheDocument();
-    expect(screen.queryByTestId('profile-collection-item')).toBeNull();
-  });
-
-  it('shows up to 5 real keepsake postmarks, newest first, and tapping one opens the collection', () => {
+  it('is a plain handwritten entry with no sticker or postmark previews, with or without keepsakes', () => {
     const onOpenCollection = vi.fn();
     const moments = [
-      keepsake('a', '2025-01-01', 'Joe Coffee'), keepsake('b', '2025-01-02', 'Low Library'), keepsake('c', '2025-01-03', 'Central Park'),
-      keepsake('d', '2025-01-04', 'Pier 17'), keepsake('e', '2025-01-05', 'Chelsea Market'), keepsake('f', '2025-01-06', 'Union Square'),
-      { ...keepsake('g', '2025-01-07', 'Plain'), tags: ['life'] } as Moment,
+      keepsake('a', '2025-01-01', 'Joe Coffee'), keepsake('b', '2025-01-02', 'Low Library'),
     ];
     wrap(<ProfileView stats={stats} moments={moments} dayRecords={new Map()} getMomentsForDate={() => []} onOpenCollection={onOpenCollection} />);
-    const items = screen.getAllByTestId('profile-collection-item');
-    expect(items).toHaveLength(5);
-    expect(items[0]).toHaveAccessibleName(/Union Square/);
-    expect(screen.queryByText('The keepsakes you cut out, with their postmarks.')).toBeNull();
-    fireEvent.click(items[1]);
+    expect(screen.queryByTestId('profile-collection-item')).toBeNull();
+    expect(screen.queryByTestId('profile-collection-row')).toBeNull();
+    expect(screen.queryByTestId('postmark-stamp')).toBeNull();
+    const entry = screen.getByTestId('profile-collection');
+    expect(entry.className).toContain('font-handwriting');
+    fireEvent.click(entry);
     expect(onOpenCollection).toHaveBeenCalledTimes(1);
   });
 

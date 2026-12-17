@@ -2,7 +2,7 @@ import { NavLabel } from '@/components/NavLabel';
 import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
 import { useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { DoodleMenu, NavDoodleIcon } from '@/components/DoodleIcons';
+import { NavDoodleIcon } from '@/components/DoodleIcons';
 import { DoodleUnderline } from '@/components/DoodleCircle';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -194,13 +194,16 @@ export function MobileNavChrome({
     <button
       type="button"
       onClick={() => onOpenChange(true)}
-      className="flex h-9 w-9 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+      className="flex h-9 w-9 items-center justify-center rounded-full transition-opacity hover:opacity-80"
       aria-label={lang === 'zh' ? '打开菜单' : 'Open menu'}
       aria-haspopup="dialog"
       aria-expanded={open}
       data-testid="mobile-menu-button"
     >
-      <DoodleMenu size={22} strokeWidth={1.85} />
+      {/* The app's own hand-drawn mark opens the drawer: no ☰ and no three-stroke doodle (owner, 2026-12-17). */}
+      <span data-testid="menu-opener-mark" className="flex h-8 w-8 items-center justify-center">
+        <BrandLogo variant="mark" alt="" className="h-8 w-8" />
+      </span>
     </button>
   );
 
@@ -214,7 +217,7 @@ export function MobileNavChrome({
       {hideBar && openerOnOwnLine ? (
         <div data-testid="mobile-opener-line" className="-mb-3 flex justify-end pt-[env(safe-area-inset-top)] md:hidden">{menuButton}</div>
       ) : hideBar ? (
-        // Day and Profile have no bar: the ink menu doodle floats in the top-right
+        // Day and Profile have no bar: the brand mark floats in the top-right
         // corner, beside the date (Day) or over the empty corner above the hero, and
         // never over the Day artwork. The left-edge swipe works too.
         <div className="relative h-[env(safe-area-inset-top)] md:hidden">
