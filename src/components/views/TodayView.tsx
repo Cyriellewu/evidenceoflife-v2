@@ -107,7 +107,7 @@ import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
 import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
-import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planRecapBlocks, planRecapRows, planSectionGroups, rulerHours, type RecapLayoutInput } from "@/components/views/today/recapLayout";
+import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planCascade, planRecapBlocks, planRecapRows, planSectionGroups, rulerHours, type CascadeCell, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
 /** Mobile Recap type grid: 34px time + 12px axis, then the content column. */
@@ -1868,6 +1868,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               let lastPhase = '';
               // Journal-page accents are budgeted per day: tape on the first photo cards only.
               let tapeUsed = 0;
+              // Phone (layout C): prints alternate sides down the whole day, not per section.
+              let cascadePhotos = 0;
 
               const gapFor = (idx: number) => {
                 const th = threads[idx];
@@ -2074,6 +2076,14 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                           });
                           // Phone: two neighbouring cards share one row in two columns (a print stacks over
                           // its caption there), so no card sits alone beside an empty half of the page.
+                          // Phone, layout C: one entry per line; prints alternate sides and tuck under the print before.
+                          const cascade = planCascade(blocks.map((block, bi) => {
+                            if (!blockInput[bi].photo || block.kind !== 'card') return 'none';
+                            const it = sectionItems[block.index];
+                            return it.type === 'moment' && it.data.photos.length > 1 ? 'stack' : 'single';
+                          }), cascadePhotos);
+                          if (isMobile) cascadePhotos = cascade.photos;
+                          const cascadeOf = (bi: number): CascadeCell => cascade.cells[bi];
                           const isTwoUp = (row: (typeof rows)[number]) => isMobile && row.cells.length === 2
                             && row.cells.every(bi => blocks[bi].kind === 'card' && !blockInput[bi].solo && !blockInput[bi].photo);
                           const twoUpBlocks = new Set(rows.filter(isTwoUp).flatMap(row => row.cells));
@@ -2085,7 +2095,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             const tape = media && tapeUsed < MAX_TAPE_STRIPS;
                             if (tape) tapeUsed += 1;
                             const bi = blocks.indexOf(block);
-                            cardMeta.set(it, { tape, side: rowSideOf.get(bi) ?? 'left', media, stack: media && twoUpBlocks.has(bi), collage: media && isMobile });
+                            cardMeta.set(it, { tape, side: (isMobile ? cascadeOf(bi).side : null) ?? rowSideOf.get(bi) ?? 'left', media, stack: media && twoUpBlocks.has(bi), collage: media && isMobile });
                           }
                           const renderSegment = (item: TaggedItem, ii: number) => {
                           const meta = cardMeta.get(item);
@@ -2104,6 +2114,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               : `${durationMin}m`;
                             return (
                               <StreamNode
+                                journal={isMobile}
                                 key={`todo-${todo.id}${isPlanOutline ? '-plan' : ''}`}
                                 entryId={todo.id}
                                 textLength={todo.title.length + (todo.note?.length ?? 0)}
@@ -2174,6 +2185,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                       </div>
                                     ) : (
                                       <span
+                                        data-recap-title
                                         className={cn(
                                           "min-w-0 flex-1 break-words whitespace-normal cursor-pointer font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
                                           isPlanOutline ? "text-muted-foreground" : "text-foreground hover:text-primary/80",
@@ -2230,6 +2242,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
                             return (
                               <StreamNode
+                                journal={isMobile}
                                 key={`imported-${event.id}`}
                                 entryId={event.id}
                                 textLength={event.title.length}
@@ -2264,6 +2277,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                       />
                                     ) : (
                                       <span
+                                        data-recap-title
                                         className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-body font-medium leading-[22px] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:font-semibold"
                                         onClick={() => {
                                           setEditingImportedEventId(event.id);
@@ -2320,6 +2334,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
                           return (
                             <StreamNode
+                              journal={isMobile}
                               key={`moment-${moment.id}`}
                               entryId={moment.id}
                               textLength={subtitle.length + (detail?.length ?? 0)}
@@ -2510,7 +2525,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                     {/* Title — full content width; ~16px is normal mobile “medium-large” */}
                                     <div className="relative flex items-start gap-2 min-w-0 pr-0 sm:pr-16">
                                       {subtitle && (
-                                        <span className={cn(
+                                        <span data-recap-title={isDishSticker(item.sticker) ? undefined : true} className={cn(
                                           'min-w-0 flex-1 break-words whitespace-normal text-foreground',
                                           // A stuck dish is written by hand beside its sticker.
                                           isDishSticker(item.sticker)
@@ -2606,6 +2621,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             return (
                               <Fragment key={`merge-${item.type}-${mergeKey}`}>
                                 <StreamNode
+                                  journal={isMobile}
                                   entryId={mergeKey}
                                   textLength={item.title.length}
                                   fullWidth
@@ -2635,9 +2651,10 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                           return (
                             <div className="flex items-stretch gap-1">
                               {/* flex: so the ruler stretches to the section's height and its marks spread down it (not stack at the top). */}
-                              <div data-testid="recap-ruler-wrap" className={cn('flex', colMode && 'lg:hidden')}><RecapHourRuler hours={rulerLabels} /></div>
+                              {/* Phone (layout C) writes each time in the margin of its line, so the hour ruler would say it twice. */}
+                              {!isMobile && <div data-testid="recap-ruler-wrap" className={cn('flex', colMode && 'lg:hidden')}><RecapHourRuler hours={rulerLabels} /></div>}
                               {/* Phone: rows stacked. Wide: the blocks flow down masonry columns (two, or one in a packed section), packed tight. */}
-                              <div data-testid="recap-page" className={cn('flex min-w-0 flex-1 flex-col gap-y-5 lg:block', colMode ? 'lg:columns-1' : 'lg:columns-2 lg:gap-x-6')}>
+                              <div data-testid="recap-page" className={cn('flex min-w-0 flex-1 flex-col lg:block', isMobile ? 'gap-y-1' : 'gap-y-5', colMode ? 'lg:columns-1' : 'lg:columns-2 lg:gap-x-6')}>
                                 {rows.map(row => {
                                   const rowInserts = row.cells.flatMap(bi => {
                                     const blk = blocks[bi];
@@ -2645,10 +2662,13 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                     return its.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="lg:mb-8 lg:break-inside-avoid">{insertFor.get(it)}</div>] : []));
                                   });
                                   const pairShort = row.kind === 'pair' && row.cells.every(bi => blockInput[bi].short);
-                                  const twoUp = pairShort || isTwoUp(row);
+                                  // Phone (layout C) never puts two entries side by side.
+                                  const twoUp = !isMobile && (pairShort || isTwoUp(row));
                                   const left = row.side === 'left';
                                   const cellClass = (ci: number, isPhoto: boolean, bi: number) => {
                                     const base = 'min-w-0 lg:mb-8 lg:break-inside-avoid';
+                                    // Phone (layout C): a print tucks up under the print before it; one entry per line, no columns.
+                                    if (isMobile) return cn(base, isPhoto && (cascadeOf(bi).overlap ? '-mt-6' : 'mt-3'), isPhoto && 'mb-1');
                                     // Slips stuck on the page: every other small note sits a touch to the side.
                                     const slip = !isPhoto && !colMode && bi % 2 === 1 && 'lg:translate-x-3';
                                     switch (row.kind) {
@@ -2664,7 +2684,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                       <div
                                         data-testid="recap-row"
                                         data-kind={row.kind}
-                                        className={cn(twoUp ? 'grid grid-cols-2 items-start gap-x-3' : 'flex flex-col gap-y-4', 'lg:contents')}
+                                        className={cn(twoUp ? 'grid grid-cols-2 items-start gap-x-3' : cn('flex flex-col', isMobile ? 'gap-y-1' : 'gap-y-4'), 'lg:contents')}
                                       >
                                         {row.cells.map((bi, ci) => {
                                           const block = blocks[bi];
@@ -2689,7 +2709,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                           });
                                           return (
                                             <div key={`mini-${entries[0].id}`} className={cls}>
-                                              <RecapMiniRun className={cn('col-span-1 px-0 sm:grid-cols-2', colMode && 'lg:grid-cols-1')} entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
+                                              <RecapMiniRun journal={isMobile} className={cn('col-span-1 px-0 sm:grid-cols-2', colMode && 'lg:grid-cols-1')} entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
                                             </div>
                                           );
                                         })}

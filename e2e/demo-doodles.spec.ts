@@ -10,7 +10,7 @@ test.describe('demo doodles', () => {
     await expect(circle).toBeVisible();
   });
 
-  test('the recap is a journal page: hour ruler, paper cards with their own time, no spine', async ({ page }) => {
+  test('the recap is a journal page: margin times, no hour ruler on a phone, no spine', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
@@ -18,7 +18,9 @@ test.describe('demo doodles', () => {
     const stream = page.getByTestId('recap-stream').first();
     await expect(stream).toBeVisible({ timeout: 20_000 });
     await expect(stream.getByTestId('doodle-wavy-line')).toHaveCount(0);
-    await expect(stream.getByTestId('recap-ruler').first()).toBeVisible();
+    // Phone layout C writes each time in its line's margin, so the hour ruler is desktop-only.
+    await expect(stream.getByTestId('recap-ruler')).toHaveCount(0);
+    await expect(stream.getByTestId('recap-time').first()).toBeVisible();
     const stickers = stream.getByTestId('recap-sticker');
     expect(await stickers.count()).toBeGreaterThan(0);
     await expect(stickers.first()).toBeVisible();

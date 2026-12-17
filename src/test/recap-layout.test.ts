@@ -242,3 +242,37 @@ describe('planSectionGroups (small sections share a row on wide pages)', () => {
     expect(planSectionGroups([])).toEqual([]);
   });
 });
+
+describe('phone Recap layout C (diagonal cascade + margin notes)', () => {
+  it('photos alternate sides, continuing the count across sections; text entries take no side', async () => {
+    const { planCascade } = await import('@/components/views/today/recapLayout');
+    const plan = planCascade(['single', 'none', 'stack', 'single', 'none']);
+    expect(plan.cells.map(c => c.side)).toEqual(['left', null, 'right', 'left', null]);
+    expect(plan.photos).toBe(3);
+    // The next section picks up where this one stopped.
+    expect(planCascade(['single'], plan.photos).cells[0].side).toBe('right');
+  });
+
+  it('a single print tucks up into the entry before only when that entry is a single print too', async () => {
+    const { planCascade } = await import('@/components/views/today/recapLayout');
+    expect(planCascade(['single', 'single', 'none', 'single', 'single']).cells.map(c => c.overlap)).toEqual([false, true, false, false, true]);
+    // A stack of prints is wide: it would cover the caption above it, and the one below it would cover its prints.
+    expect(planCascade(['single', 'stack', 'single']).cells.map(c => c.overlap)).toEqual([false, false, false]);
+  });
+
+  it('the print tilt is small, fixed per id, and leans away from the page edge', async () => {
+    const { cascadeTiltFor } = await import('@/components/views/today/recapLayout');
+    const ids = ['a', 'b', 'moment-1', 'demo-m-3', 'x'.repeat(30), 'zz'];
+    for (const id of ids) {
+      expect(cascadeTiltFor(id, 'left')).toBe(cascadeTiltFor(id, 'left'));
+      const l = cascadeTiltFor(id, 'left');
+      const r = cascadeTiltFor(id, 'right');
+      expect(Math.abs(l)).toBeGreaterThanOrEqual(0.8);
+      expect(Math.abs(l)).toBeLessThanOrEqual(2);
+      expect(l).toBeLessThan(0);
+      expect(r).toBeGreaterThan(0);
+    }
+    // Not every print leans the same amount.
+    expect(new Set(ids.map(id => Math.abs(cascadeTiltFor(id, 'left')))).size).toBeGreaterThan(1);
+  });
+});
