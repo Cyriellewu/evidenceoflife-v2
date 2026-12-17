@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/integrations/supabase/client', async () => {
@@ -140,6 +140,26 @@ describe('timeline journal polish', () => {
     const timer = within(block).getByRole('button', { name: /focus timer/i });
     expect(within(timer).getByTestId('doodle-icon-clock')).toBeTruthy();
     expect(container.querySelector('.lucide-pencil, .lucide-timer')).toBeNull();
+  });
+
+  it('only the selected block opens its toolbar; tapping elsewhere closes it', () => {
+    const { container } = render(viewWithTimer([
+      todo(),
+      todo({ id: 't2', title: 'Second task', plan_started_at: `${DATE}T11:00:00`, plan_ended_at: `${DATE}T12:00:00` }),
+    ]));
+    const state = (title: string) => blockOf(title).querySelector('[data-block-toolbar]')!.getAttribute('data-block-toolbar');
+    expect(state('Write report')).toBe('closed');
+    expect(state('Second task')).toBe('closed');
+    fireEvent.click(blockOf('Write report'));
+    expect(state('Write report')).toBe('open');
+    expect(state('Second task')).toBe('closed');
+    fireEvent.click(blockOf('Second task'));
+    expect(state('Write report')).toBe('closed');
+    expect(state('Second task')).toBe('open');
+    fireEvent.pointerDown(container.querySelector('[data-plan-timeline="true"]') as HTMLElement);
+    expect(container.querySelectorAll('[data-block-toolbar="open"]')).toHaveLength(0);
+    // closed toolbars are inert so they can never cover a neighbour or their own text
+    expect(blockOf('Write report').querySelector('[data-block-toolbar]')!.className).toContain('pointer-events-none');
   });
 
   it('a gap label is plain handwriting: no pill, border, background or sketch outline', () => {

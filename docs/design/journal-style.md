@@ -392,4 +392,8 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 - **Opening:** left-edge swipe (push-style drawer, swipe left or tap the card to close) and the ink menu doodle (`DoodleMenu`, never a typed ☰). Pages with a top bar carry it at the bar's right; Day shows it in the empty top-right corner beside the date, clear of the artwork; on Profile it sits on its own slim line above the cover photo, never on the photo.
 - **No reserved bottom space:** `--phone-nav-space` and the row's lift are gone; the Day composer, its pane pill and the timer pill rest at the bottom edge again. Notes gets its top-bar title back (no row says Notes now).
 
+## Day timeline block toolbar (pm-07)
+- Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
+- Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
+
 - 2026-12-17 — Owner rejected the three-stroke ink menu doodle as the drawer opener ("不保留"), after already rejecting the ☰ glyph and the bottom tab row. The phone drawer now opens from the app's own brand mark (the sun-and-path logo, same art as the drawer header), top-right, in the same 36px footprint; the left-edge swipe still opens it. Don't bring back any line-stack "hamburger" shape, drawn or glyph.
