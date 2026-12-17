@@ -114,7 +114,7 @@ describe('Nearby towns on the map', () => {
 });
 
 describe('Visited cities grid', () => {
-  it('lays cities out as a responsive grid of content-sized cards, not a full-width list', async () => {
+  it('lays cities out as a responsive grid of content-sized lines, not a full-width list', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     await screen.findByRole('button', { name: /^Seattle / });
     const grids = screen.getAllByTestId('city-grid');
@@ -128,12 +128,13 @@ describe('Visited cities grid', () => {
     expect(screen.getByRole('button', { name: /^Seattle / }).closest('[data-testid="city-grid"]')).toBe(grids[0]);
   });
 
-  it('uses the accent for the visit-count badge', async () => {
+  it('writes the visit count as plain muted text, not a filled accent badge', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     const card = await screen.findByRole('button', { name: /^Seattle / });
-    const badge = within(card).getByTestId('city-visit-count');
-    expect(badge.className).toContain('text-primary');
-    expect(badge.className).toContain('bg-primary/10');
+    const count = within(card).getByTestId('city-visit-count');
+    expect(count.textContent).toMatch(/^\d+ map\.visits?$/);
+    expect(count.className).toContain('text-muted-foreground');
+    expect(count.className).not.toMatch(/text-primary|bg-primary/);
   });
 });
 
