@@ -24,7 +24,7 @@ test.describe('Plan Tasks pane @phone', () => {
     await openStress(page);
   });
 
-  test('Day header keeps the full artwork and a whole date, with no menu button beside it', async ({ page }) => {
+  test('Day header keeps the full artwork and a whole date, with the menu doodle clear of both', async ({ page }) => {
     const header = page.getByTestId('today-header');
     await expect(header).toBeVisible();
     // The artwork is part of the page's look: the owner rejected the shrunken 54-60px capsule.
@@ -35,9 +35,13 @@ test.describe('Plan Tasks pane @phone', () => {
     await expect(month).toBeVisible();
     const clipped = await month.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(clipped, 'month truncated').toBe(false);
-    // No ☰ anywhere: places are words in the bottom row (pm-33).
-    await expect(page.getByTestId('mobile-menu-button')).toHaveCount(0);
-    await expect(page.getByTestId('phone-tab-bar')).toBeVisible();
+    // The drawer's ink menu doodle sits in the top-right corner, clear of the
+    // artwork and the date; there is no bottom row.
+    const menu = (await page.getByTestId('mobile-menu-button').boundingBox())!;
+    expect(menu.x, 'menu clear of the artwork').toBeGreaterThanOrEqual(art.x + art.width);
+    expect(menu.x + menu.width, 'menu on screen').toBeLessThanOrEqual(page.viewportSize()!.width);
+    const monthBox = (await month.boundingBox())!;
+    expect(menu.y + menu.height <= monthBox.y || menu.x >= monthBox.x + monthBox.width, 'menu clear of the month').toBe(true);
   });
 
   test('rows: nothing overflows or covers a title, and a running step reads Ongoing', async ({ page }, info) => {

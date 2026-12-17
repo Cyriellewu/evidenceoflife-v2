@@ -25,9 +25,8 @@ test.describe('Map world view', () => {
     await goViaNav(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
     const bar = page.getByTestId('mobile-top-bar');
-    // Nothing to carry on the world view (no ☰ any more): the bar folds away.
-    await expect(bar.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
-    expect((await bar.boundingBox())!.height).toBeLessThan(4);
+    await expect(bar.getByRole('button', { name: 'Open menu' })).toBeVisible();
+    expect((await bar.boundingBox())!.height).toBeLessThan(56); // one slim row, not a tall band
     await expect(page.getByText(/^Unnamed (city|place)$/)).toHaveCount(0);
   });
 });

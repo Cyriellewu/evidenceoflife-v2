@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { pickTodayPane } from './support/phone';
+import { goViaNav, pickTodayPane, type PhoneNavTarget } from './support/phone';
 
 // Classic focus timer overlay (?timerLayout=c) on /demo-app: an edited end time
 // is what gets saved, and every key control stays fully on screen on a small
@@ -21,11 +21,11 @@ async function startTimerOnLastTask(page: Page) {
 }
 
 // Upcoming is no nav row: it is the entry at the top of Plan on Day. From Day the
-// entry is tapped directly; from anywhere else the bottom row goes to Day first.
+// entry is tapped directly; from anywhere else the side drawer goes to Day first.
 async function goTo(page: Page, name: string) {
   const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
   if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
-  await page.getByTestId('phone-tab-bar').getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
+  await goViaNav(page, name === 'Upcoming' ? 'Day' : name as PhoneNavTarget);
   if (name === 'Upcoming') await entry.click();
 }
 
