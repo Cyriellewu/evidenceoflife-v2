@@ -1,6 +1,6 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
-import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DoodleArrow, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrikeText, DoodleArrow, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
 import { DoodleChevron, DoodleHabit, DoodleTimer } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
@@ -51,7 +51,7 @@ import { Moment } from '@/types';
 import type { MomentLinkPreview } from '@/types';
 import { CategoryDoodle } from '@/components/doodles/CategoryDoodle';
 import { DoodlePhaseIcon } from '@/components/DoodlePhaseIcon';
-import { DoodleBowl, DoodlePin } from '@/components/DoodleIcons';
+import { DoodleTickLong } from '@/components/doodles';
 import { AnytimeIcon, MorningIcon, AfternoonIcon, EveningIcon } from './segmentIcons';
 import { useAuth } from '@/hooks/useAuth';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -762,7 +762,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               {statusLabel && (
                 <span className="inline-flex items-center gap-1 whitespace-nowrap">
                   {todo.is_completed
-                    ? <DoodleCheck animate={false} strokeWidth={2.4} color="hsl(var(--primary) / 0.7)" className="h-[11px] w-[11px]" />
+                    ? <DoodleTickLong size={13} className="text-primary/70" />
                   : isOngoing
                       ? null
                       : null}
@@ -3287,7 +3287,7 @@ export function PlanView({
                 <div className="mt-2 pt-2 border-t border-border/20">
                   <div className="flex items-center px-0.5 py-1.5">
                     <button onClick={() => setArchiveCollapsed(v => !v)} className="flex items-center gap-1.5 flex-1 min-w-0">
-                      <DoodleCheck animate={false} strokeWidth={2.4} color="hsl(var(--muted-foreground) / 0.5)" className="h-[11px] w-[11px]" />
+                      <DoodleTickLong size={14} className="text-muted-foreground/60" />
                       <span className="font-handwriting text-footnote text-muted-foreground">{tLang('plan.done') || 'Done'}</span>
                       <span className="text-caption text-muted-foreground/35">{doneTodos.length}</span>
                       {archiveCollapsed ? <ChevronRight size={11} className="text-muted-foreground/30" /> : <ChevronDown size={11} className="text-muted-foreground/30" />}
