@@ -92,7 +92,12 @@ describe('Notes page polish', () => {
     expect(screen.getByPlaceholderText(/^New note in/)).toBeInTheDocument();
   });
 
-  it('a note lies on a paper slip, not on bare page', () => {
-    expect(screen.getByTestId('note-card').className).toContain('bg-[hsl(var(--surface-contrast))]');
+  it('a note lies on a notebook leaf: a paper slip with one thin margin line on the left', () => {
+    const card = screen.getByTestId('note-card');
+    expect(card.className).toContain('bg-[hsl(var(--surface-contrast))]');
+    expect(card).toHaveAttribute('data-paper', 'margin-line');
+    // One 1px vertical line, in the accent (visible on the dark paper), within a 16px gutter.
+    expect(card.className).toContain('bg-[linear-gradient(to_right,transparent_12px,hsl(var(--primary)/0.55)_12px,hsl(var(--primary)/0.55)_13px,transparent_13px)]');
+    expect(card.className).toMatch(/\bpx-4\b/);
   });
 });

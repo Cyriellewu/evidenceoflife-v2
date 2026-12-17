@@ -145,7 +145,7 @@ describe('Plan timeline blocks on completion', () => {
     expect(document.body.textContent).not.toContain('✓');
   });
 
-  it('hour gridlines are wobbly doodle strokes and the now line is a doodle stroke with a doodle dot', () => {
+  it('hour gridlines are wobbly doodle strokes and the now line is a doodle stroke with an inked arrowhead', () => {
     render(view([todo()]));
     const lines = screen.getAllByTestId('timeline-hour-line');
     expect(lines.length).toBeGreaterThan(10);
@@ -153,8 +153,7 @@ describe('Plan timeline blocks on completion', () => {
     // Neighbouring hours use different wobbles.
     expect(lines[0].querySelector('path')!.getAttribute('d')).not.toBe(lines[1].querySelector('path')!.getAttribute('d'));
     expect(screen.getByTestId('timeline-now-line')).toBeInTheDocument();
-    const nowDot = screen.getAllByTestId('doodle-node');
-    expect(nowDot.length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-doodle="dd-04"]')).not.toBeNull();
   });
 });
 

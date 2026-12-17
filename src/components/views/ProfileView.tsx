@@ -2,6 +2,7 @@ import { ReactNode, useMemo, useState } from 'react';
 import { focusedMinutes } from '@/lib/dayTime';
 import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 import { DoodleDivider } from '@/components/DoodleDivider';
+import { DoodleSprigDivider } from '@/components/doodles';
 import { LifeCalendar } from '@/components/views/LifeCalendar';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
@@ -514,7 +515,8 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="min-w-0 border-t border-border/45 pt-4">
+    <section className="min-w-0 pt-1">
+      <DoodleSprigDivider size={15} className="mx-auto mb-4 text-muted-foreground/60" />
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="font-handwriting text-title3 text-foreground">{title}</h2>
         {action}

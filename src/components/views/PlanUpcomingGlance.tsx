@@ -3,7 +3,7 @@
 // it writes one quiet line and no link: there is no page worth opening.
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
-import { DoodlePin } from '@/components/DoodleIcons';
+import { DoodleThumbtack } from '@/components/doodles';
 import { fillUpcoming, GLANCE_MAX, relativeDue, type GlanceDue } from '@/lib/upcomingGlance';
 
 interface Props {
@@ -44,7 +44,7 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues }: Pr
 
   return (
     <div data-testid="plan-shortcuts" className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 px-1 pb-1 pt-1 font-handwriting text-subhead">
-      <DoodlePin size={18} strokeWidth={1.85} className="mt-1 shrink-0 text-muted-foreground" aria-hidden />
+      <DoodleThumbtack size={20} className="mt-0.5 shrink-0 text-muted-foreground" />
       {shown.length === 0 ? (
         <p data-testid="plan-nothing-due" className="min-w-0 leading-snug text-muted-foreground">{t('upcoming.nothing')}</p>
       ) : (
