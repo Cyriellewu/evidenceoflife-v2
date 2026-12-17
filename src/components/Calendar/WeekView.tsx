@@ -17,7 +17,7 @@ import { StorageImage } from '@/components/StorageImage';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 import { WeekAgenda } from '@/components/Calendar/WeekAgenda';
 import { useSlotCreateGuard, defaultSlotRange, SLOT_MOVE_THRESHOLD_PX } from '@/components/Calendar/useSlotCreateGuard';
-import { formatClockTime } from '@/lib/timeFormat';
+import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -450,7 +450,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
             >
               <div className="w-12 flex-shrink-0 pr-1 -mt-2 text-right">
                 <span className="text-footnote tabular-nums text-muted-foreground">
-                  {hour === 0 ? '' : format(new Date(2000, 0, 1, hour), 'h a')}
+                  {hour === 0 ? '' : formatClockHM(hour, 0)}
                 </span>
               </div>
               <div className="flex-1 border-t border-border/20" />

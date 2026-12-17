@@ -17,7 +17,7 @@ import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
 import { momentTitle } from "@/components/views/today/todayHelpers";
 import { useSlotCreateGuard, defaultSlotRange } from '@/components/Calendar/useSlotCreateGuard';
-import { formatClockTime } from '@/lib/timeFormat';
+import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 
 const getSubtitle = (text?: string | null): string => momentTitle(text);
 
@@ -455,7 +455,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
             >
               <div className="w-14 flex-shrink-0 pr-2 -mt-2 text-right">
                 <span className="text-footnote tabular-nums text-muted-foreground">
-                  {hour === 0 ? '' : format(new Date(2000, 0, 1, hour), 'h a')}
+                  {hour === 0 ? '' : formatClockHM(hour, 0)}
                 </span>
               </div>
               <div className="flex-1 border-t border-border/20" />

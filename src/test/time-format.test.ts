@@ -25,7 +25,7 @@ describe('time and date formatting', () => {
         const p = join(dir, name);
         if (statSync(p).isDirectory()) { if (name !== 'test') walk(p); continue; }
         if (!/\.(ts|tsx)$/.test(name) || /\.test\./.test(name)) continue;
-        if (/'h:mm ?a'|toLocaleTimeString|hour12/.test(readFileSync(p, 'utf8'))) offenders.push(p);
+        if (/'h:mm ?a'|'h a'|toLocaleTimeString|hour12/.test(readFileSync(p, 'utf8'))) offenders.push(p);
       }
     };
     walk('src');
