@@ -420,7 +420,9 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         for (const id of [PLANE_LAYER, ARC_LAYER]) if (m.getLayer(id)) m.removeLayer(id);
         for (const id of [PLANE_SOURCE, ARC_SOURCE]) if (m.getSource(id)) m.removeSource(id);
       };
+      let cancelPending: () => void = () => {};
       stopJourney = () => {
+        cancelPending();
         cancelAnimationFrame(journeyRaf);
         clearTimeout(journeyTimer);
         journeyActive = false;
@@ -471,7 +473,20 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       };
       const startJourney = () => {
         const stops = latest.current.journey ?? [];
-        if (stops.length < 2 || !m.isStyleLoaded()) return;
+        if (stops.length < 2) return;
+        // A click while the style is still settling (sources loading after style.load) must not be
+        // dropped: show "Stop journey" now and begin once the map goes idle.
+        if (!m.isStyleLoaded()) {
+          if (journeyActive) return;
+          stopJourney();
+          journeyActive = true;
+          setJourneyPlaying(true);
+          const begin = () => { cancelPending(); if (!cancelled && journeyActive) { journeyActive = false; startJourney(); } };
+          cancelPending = () => { m.off('idle', begin); clearTimeout(journeyTimer); cancelPending = () => {}; };
+          m.once('idle', begin);
+          journeyTimer = setTimeout(begin, 3000);
+          return;
+        }
         stopJourney();
         journeyActive = true;
         setJourneyPlaying(true);
