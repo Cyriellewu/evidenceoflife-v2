@@ -29,8 +29,13 @@ async function startTimerOnLastTask(page: Page) {
 async function goTo(page: Page, name: string) {
   const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
   if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
-  await page.getByRole('complementary').getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
+  const sticky = page.getByTestId('day-sticky-note');
+  if (name === 'Notes' && await sticky.count()) { await sticky.click(); return; }
+  // Upcoming and Notes have no rail row: both open from Day (Notes from its sticky note).
+  const fromDay = name === 'Upcoming' || name === 'Notes';
+  await page.getByRole('complementary').getByRole('button', { name: fromDay ? 'Day' : name, exact: true }).click();
   if (name === 'Upcoming') await entry.click();
+  if (name === 'Notes') await page.getByTestId('day-sticky-note').click();
 }
 
 async function expectInViewport(page: Page, loc: Locator, label: string) {
@@ -133,18 +138,21 @@ test.describe('overlay stays on screen (1024x640)', () => {
   }
 
   test('a task with progress and prior time fits on every page the chip opens it from', async ({ page }) => {
-    await openDemo(page);
-    await startTimerOnLastTask(page);
-    await page.mouse.click(20, 620);
-    for (const name of ['Upcoming', 'Calendar', 'Notes', 'Map']) {
-      await goTo(page, name);
-      await page.locator('[data-floating-timer]:visible').first().click();
-      await expect(page.getByTestId('focus-ring'), name).toBeVisible();
-      await expectInViewport(page, page.getByTestId('focus-ring-caption'), `${name} caption`);
-      await expectInViewport(page, page.getByTestId('focus-task-line'), `${name} task line`);
-      await expectInViewport(page, page.getByTitle('Stop'), `${name} stop`);
-      await page.getByRole('button', { name: 'Minimize' }).click();
-      await expect(page.getByTestId('focus-ring')).toHaveCount(0);
+    // Upcoming and Notes both open from Day, so each route starts there with the timer running.
+    for (const route of [['Upcoming', 'Calendar', 'Map'], ['Notes']]) {
+      await openDemo(page);
+      await startTimerOnLastTask(page);
+      await page.mouse.click(20, 620);
+      for (const name of route) {
+        await goTo(page, name);
+        await page.locator('[data-floating-timer]:visible').first().click();
+        await expect(page.getByTestId('focus-ring'), name).toBeVisible();
+        await expectInViewport(page, page.getByTestId('focus-ring-caption'), `${name} caption`);
+        await expectInViewport(page, page.getByTestId('focus-task-line'), `${name} task line`);
+        await expectInViewport(page, page.getByTitle('Stop'), `${name} stop`);
+        await page.getByRole('button', { name: 'Minimize' }).click();
+        await expect(page.getByTestId('focus-ring')).toHaveCount(0);
+      }
     }
   });
 });

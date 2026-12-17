@@ -37,6 +37,12 @@ export async function openFromPlan(page: Page, name: 'Upcoming') {
   await page.getByTestId('plan-shortcuts').getByRole('button', { name }).click();
 }
 
+/** Notes has no nav row: it opens from the small sticky note under Day's task list. */
+export async function openNotesFromDay(page: Page) {
+  await page.getByTestId('day-sticky-note').click();
+  await expect(page.getByTestId('day-sticky-note')).toHaveCount(0);
+}
+
 /** Recap, today: the "what to eat?" margin note opens the draw card (a dialog, not a page). */
 export async function openFoodFromRecap(page: Page) {
   await switchToRecap(page);
@@ -53,16 +59,18 @@ export async function openDrawer(page: Page) {
 }
 
 /**
- * Go somewhere through the phone's side drawer (Day · Calendar · Map · Notes,
- * then Me last). Picking a line closes the drawer. Upcoming is reached from Day.
+ * Go somewhere through the phone's side drawer (Day · Calendar · Map, then Me
+ * last). Picking a line closes the drawer. Upcoming and Notes are reached from Day.
  */
 export async function goViaNav(page: Page, name: PhoneNavTarget) {
   await openDrawer(page);
   const drawer = page.getByRole('dialog');
-  await drawer.getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
+  const fromDay = name === 'Upcoming' || name === 'Notes';
+  await drawer.getByRole('button', { name: fromDay ? 'Day' : name, exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // The pushed page slides back into place (html[data-nav-active] clears once it
   // settles); wait, so taps and drags measured next land where the page now is.
   await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute('data-nav-active'))).toBe(false);
   if (name === 'Upcoming') await openFromPlan(page, 'Upcoming');
+  if (name === 'Notes') await openNotesFromDay(page);
 }

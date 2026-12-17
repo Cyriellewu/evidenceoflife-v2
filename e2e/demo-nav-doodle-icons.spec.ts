@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { goViaNav, openDrawer } from './support/phone';
 
 // The phone's side drawer (owner reverted the bottom row): ink doodle icons with
-// handwritten words, Day · Calendar · Map · Notes, then Me last. It opens from
+// handwritten words, Day · Calendar · Map, then Me last (Notes is a sticky on Day). It opens from
 // the ink menu doodle or a left-edge swipe; there is no bottom row and no ☰ glyph.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -19,13 +19,13 @@ test('the drawer shows the doodle icons and handwritten words in order; no botto
   expect(await page.locator('body').innerText()).not.toContain('☰');
   await openDrawer(page);
   const drawer = page.getByRole('dialog');
-  for (const name of ['sun', 'calendar', 'map', 'notepad', 'profile']) {
+  for (const name of ['sun', 'calendar', 'map', 'profile']) {
     await expect(drawer.getByTestId(`doodle-icon-${name}`).first()).toBeVisible();
   }
-  await expect(drawer.getByRole('button')).toHaveText(['Day', 'Calendar', 'Map', 'Notes', 'Me']);
-  // Upcoming, What to eat and Postmarks are not nav entries.
-  for (const name of ['pin', 'bowl', 'stamp']) await expect(drawer.getByTestId(`doodle-icon-${name}`)).toHaveCount(0);
-  const family = await drawer.getByRole('button', { name: 'Notes' }).getByTestId('nav-label').evaluate((el) => getComputedStyle(el).fontFamily);
+  await expect(drawer.getByRole('button')).toHaveText(['Day', 'Calendar', 'Map', 'Me']);
+  // Upcoming, What to eat, Postmarks and Notes are not nav entries.
+  for (const name of ['pin', 'bowl', 'stamp', 'notepad']) await expect(drawer.getByTestId(`doodle-icon-${name}`)).toHaveCount(0);
+  const family = await drawer.getByRole('button', { name: 'Map' }).getByTestId('nav-label').evaluate((el) => getComputedStyle(el).fontFamily);
   expect(family).toContain('LXGW WenKai');
   await page.waitForTimeout(500);
   await page.screenshot({ path: process.env.NAV_SHOT ?? 'test-results/nav-drawer.png' });
@@ -33,7 +33,7 @@ test('the drawer shows the doodle icons and handwritten words in order; no botto
 
 test('every place is one tap away from the drawer and stays lit', async ({ page }) => {
   await openDemo(page);
-  for (const name of ['Calendar', 'Map', 'Notes', 'Me', 'Day'] as const) {
+  for (const name of ['Calendar', 'Map', 'Me', 'Day'] as const) {
     await goViaNav(page, name);
     await openDrawer(page);
     await expect(page.getByRole('dialog').getByRole('button', { name, exact: true })).toHaveAttribute('aria-current', 'page');

@@ -438,3 +438,12 @@ Owner was shown three phone timer designs (A quiet ring, B journal page, C big p
 
 ## Choose a place: no truncated rows (owner, 2026-12-17)
 Owner, searching "Columbia university" ("地址有问题"): the fallback row read 'Save "Columbia university" at my current …'. The typed-name row and the "Current address" row now wrap to a second line instead of ending in "…". Search results put the exact name first ("Columbia University" above "Columbia University Bookstore").
+
+## Notes is a sticky note on Day, not a nav row (2026-12-17)
+
+Owner: "notes 这种东西……一个小便签儿……加到主页来，这样它就不用单独开一个 tab 了" (Notes as a small sticky note on the home page, so it needs no tab of its own).
+
+- **Decision:** a small hand-made sticky (`PlanStickyNote`) sits under Day's task list, after the focus summary and the list/grid toggle, in the empty lower part of the page: it pushes the tasks down by nothing and never covers the artwork, the due strip, the composer or the timer bubble. Paper is the Life Replay recipe (`note-tone note-cream`, tilted `-rotate-2`, a `bg-primary/30` tape strip, flat under `prefers-reduced-motion`). It shows the note at the top of Notes: its title in handwriting, the first three lines (done ones filled in and faded, no CSS strike), "+N more" instead of cutting text, and a quiet "all notes ›". Empty, it is one small slip that says "write a note".
+- **Tap = the Notes page**, opened on that note's tab, with "‹ Day" back. All of Notes (categories, checklists, images, links, move, delete) still lives there; the sticky is the door, not a second editor. Day stays lit while Notes is open. The Notes rows are gone from the phone drawer and the desktop rail (desktop Day shows the same sticky under its task column).
+- **Data:** signed in, the sticky reads one `sticky_notes` row (`id, category, title`, newest by `sort_order`, `limit 1`) and that note's `sticky_note_items` text lines (`id, text, done`), never images or links; signed out / demo it reads the same local copy as Notes.
+- **Rejected, inline editing on the sticky:** a second editor for checklists, images and categories would duplicate the Notes page in a smaller, harder form. **Rejected, the sticky beside the due strip:** the due lines would have to truncate to make room. **Rejected, in the Day header's top-right corner:** too small for a note, and it would crowd the date the owner just asked to keep.
