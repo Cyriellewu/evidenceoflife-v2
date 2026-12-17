@@ -66,18 +66,23 @@ const DOT_GRID: CSSProperties = {
 
 /** A handwritten word inside a pencilled oval: a button that still looks written. */
 const INK_BUTTON_RADIUS = 18;
+const INK_BUTTON_RADIUS_SM = 14;
 
-function InkButton({ primary, className, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) {
+type InkButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; small?: boolean };
+
+function InkButton({ primary, small, className, style, children, ...rest }: InkButtonProps) {
   // Seeds picked so neither end pinches into a point (corner radii stay under half the height).
   const seed = primary ? 'finish' : 'focus-pause-ink';
+  const radius = small ? INK_BUTTON_RADIUS_SM : INK_BUTTON_RADIUS;
   return (
     <button
       type="button"
       data-ink-button={primary ? 'primary' : 'quiet'}
       // The fill and focus ring follow the pencilled corners, not a perfect pill.
-      style={{ borderRadius: sketchRadiusCss(seed, INK_BUTTON_RADIUS) }}
+      style={{ borderRadius: sketchRadiusCss(seed, radius), ...style }}
       className={cn(
-        'relative flex h-12 min-w-[112px] items-center justify-center px-7 font-handwriting text-title3 font-normal transition-colors',
+        'relative flex items-center justify-center font-handwriting font-normal transition-colors',
+        small ? 'h-11 min-w-[72px] px-4 text-body' : 'h-12 min-w-[112px] px-7 text-title3',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         primary
           ? 'bg-primary/15 text-foreground hover:bg-primary/25'
@@ -89,7 +94,7 @@ function InkButton({ primary, className, children, ...rest }: ButtonHTMLAttribut
       <SketchOutline
         seed={seed}
         color={primary ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.4)'}
-        radius={INK_BUTTON_RADIUS}
+        radius={radius}
         width={primary ? 1.8 : 1.3}
       />
       <span className="relative">{children}</span>
@@ -187,5 +192,37 @@ export function TimerJournalBubble({ color, stage, progressPct, isPaused, label 
         </span>
       </InkRing>
     </span>
+  );
+}
+
+export interface TimerBubbleFinishProps {
+  title: string;
+  zh: boolean;
+  onFinish: () => void;
+}
+
+/**
+ * The small Finish beside the phone's bubble (owner: "可以加 finish"): the full
+ * page's primary pencilled oval, smaller but still a 44px tap target. It opens
+ * the timer straight on "What did you do?" + Save, and never also opens the bubble.
+ */
+export function TimerBubbleFinish({ title, zh, onFinish }: TimerBubbleFinishProps) {
+  const word = zh ? '结束' : 'Finish';
+  return (
+    <InkButton
+      primary
+      small
+      data-testid="floating-timer-finish"
+      data-block-action="true"
+      aria-label={`${word} · ${title}`}
+      onClick={e => { e.preventDefault(); e.stopPropagation(); onFinish(); }}
+      onPointerDown={e => e.stopPropagation()}
+      onKeyDown={e => e.stopPropagation()}
+      // Laid over the page colour so nothing underneath shows through the soft primary fill.
+      style={{ backgroundColor: 'hsl(var(--background))' }}
+      className="bg-[linear-gradient(hsl(var(--primary)/0.15),hsl(var(--primary)/0.15))] shadow-[0_6px_18px_hsl(var(--foreground)/0.12)] hover:bg-[linear-gradient(hsl(var(--primary)/0.25),hsl(var(--primary)/0.25))]"
+    >
+      {word}
+    </InkButton>
   );
 }

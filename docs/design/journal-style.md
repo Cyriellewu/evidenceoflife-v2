@@ -433,6 +433,8 @@ Owner was shown three phone timer designs (A quiet ring, B journal page, C big p
 - **Running:** a dot-grid page, a pencil circle drawn twice whose marker stroke fills with progress, the time handwritten with the plant beside it, the task written underneath. Work type in the top-left corner, Minimize top-right. No "tap to minimise" text, no blurred backdrop.
 - **Pause / Finish:** owner: "下面 finish 啥的要稍微 button 点" (bare handwritten words did not read as buttons). Each word now sits in a pencilled oval (`SketchOutline`, drawn twice), 48px tall; Finish is the primary one (primary ink outline + soft primary fill), Pause a quiet grey pencil line. Still handwriting, no glass pill, no grey box, no icons.
 - **Minimised:** a small round dot-grid bubble with the same ring, plant and elapsed time ("12m"), wearing the same ink as the page. Tap opens the page. Step timers keep their pill.
+- **Finish beside the bubble:** owner approved "可以加 finish": a small Finish sits left of the phone bubble (the primary pencilled oval, smaller, 44px tap), going straight to "What did you do?" + Save so ending stays two taps. Step capsules and desktop unchanged.
+
 
 ## Choose a place: no truncated rows (owner, 2026-12-17)
 Owner, searching "Columbia university" ("地址有问题"): the fallback row read 'Save "Columbia university" at my current …'. The typed-name row and the "Current address" row now wrap to a second line instead of ending in "…". Search results put the exact name first ("Columbia University" above "Columbia University Bookstore").

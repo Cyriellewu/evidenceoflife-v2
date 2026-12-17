@@ -3,7 +3,8 @@ import { pickTodayPane } from './support/phone';
 
 // The phone focus timer on /demo-app (owner's pick, design B): starting covers
 // nothing, the round journal bubble opens the journal page, and Finish + Save
-// (with an optional one line) ends the session. An edited end time is what gets
+// (with an optional one line) ends the session; the small Finish beside the
+// bubble goes straight to Save. An edited end time is what gets
 // saved, and every control stays on a small phone screen with a long title.
 // The desktop sheet and pill are covered by focus-timer-core-layout.test.tsx.
 
@@ -51,6 +52,25 @@ test('start covers nothing; the bubble opens the journal page, Finish + Save end
   await page.getByLabel('What did you do?').fill('First pass done');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByTestId('focus-panel')).toHaveCount(0);
+  await expect(bubbles(page)).toHaveCount(0);
+  await expect(page.getByText('Saved 12 min')).toBeVisible();
+});
+
+test('the small Finish beside the bubble ends + saves in two taps', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 3, 8, 10, 0, 0) });
+  await openDemo(page);
+  await pickTodayPane(page, 'Tasks');
+  await page.getByTestId('task-timer-button').last().click();
+  await page.clock.fastForward('12:00');
+  const finish = page.getByTestId('floating-timer-finish').filter({ visible: true });
+  await expect(finish).toHaveText('Finish');
+  await expect(finish.locator('[data-handdrawn="sketch"]')).toHaveCount(1);
+  expect((await finish.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await finish.click();
+  // Straight to "What did you do?" + Save, not the running page.
+  await expect(page.getByText('What did you do?')).toBeVisible();
+  await expect(page.getByTestId('focus-clock')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(bubbles(page)).toHaveCount(0);
   await expect(page.getByText('Saved 12 min')).toBeVisible();
 });
