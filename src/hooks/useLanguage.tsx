@@ -402,6 +402,12 @@ const translations: Record<string, Record<Lang, string>> = {
   // SideNav phase groups
   // Landing — header & hero
   'landing.tagline': { zh: '你真的活过的证据', en: 'Proof you actually lived' },
+  'landing.journal.title': { zh: '把你真正活过的日子，记下来。', en: 'Keep a journal of the life you actually lived.' },
+  'landing.journal.sub': { zh: '给 ADHD 和“时间盲”的你：计划和真正发生的事，放在同一页。', en: 'For ADHD and time-blind days: your plan and what really happened, on one page.' },
+  'landing.journal.shotAlt': { zh: '一天的回顾页：拍立得照片、贴纸和手写的笔记（示例数据）', en: 'A day in the Recap: polaroid photos, stickers and handwritten notes (sample data)' },
+  'landing.journal.shotCaption': { zh: '回顾页里的一天，示例数据', en: 'One day in the Recap, sample data' },
+  'landing.cta.demoLink': { zh: '或者先看看演示', en: 'or look around the demo first' },
+  'landing.how.h2.journal': { zh: '一天是这样被留下来的', en: 'How a day gets kept' },
   'landing.eyebrow': { zh: '给 ADHD 和“时间盲”的你', en: 'For ADHD and time-blind days' },
   'landing.heroTitle1': { zh: '计划了六件事，', en: 'You planned six things.' },
   'landing.heroTitle2': { zh: '这一天去哪了？', en: 'Where did the day go?' },
