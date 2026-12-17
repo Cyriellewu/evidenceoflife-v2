@@ -761,8 +761,35 @@
     100% { opacity: 1; transform: translateY(0) scale(1) rotate(var(--food-tilt, -4deg)); }
   }
 
+  /* The stick cup shakes three times (about 600ms), then one stick lifts out and
+     fades as the paper slip takes its place. Transform and opacity only. */
+  .food-cup-rattle {
+    animation: foodCupRattle 600ms ease-in-out both;
+  }
+
+  @keyframes foodCupRattle {
+    0%, 100% { transform: rotate(0deg); }
+    8%   { transform: rotate(-6deg); }
+    25%  { transform: rotate(6deg); }
+    42%  { transform: rotate(-6deg); }
+    58%  { transform: rotate(6deg); }
+    75%  { transform: rotate(-4deg); }
+    90%  { transform: rotate(2deg); }
+  }
+
+  .food-stick-rise {
+    animation: foodStickRise 520ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+
+  @keyframes foodStickRise {
+    0%   { opacity: 1; transform: translateY(0); }
+    60%  { opacity: 1; transform: translateY(-34px); }
+    100% { opacity: 0; transform: translateY(-48px); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .food-stick { animation: none; transform: rotate(var(--food-tilt, -4deg)); }
+    .food-cup-rattle, .food-stick-rise { animation: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {

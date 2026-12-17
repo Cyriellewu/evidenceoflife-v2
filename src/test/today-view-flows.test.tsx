@@ -354,6 +354,30 @@ describe('TodayView empty recap', () => {
   });
 });
 
+describe('TodayView What to eat entry', () => {
+  it('Recap on today shows the margin-note entry and clicking calls onOpenFood', () => {
+    const onOpenFood = vi.fn();
+    renderToday({ onOpenFood });
+    const entry = screen.getByRole('button', { name: 'what to eat?' });
+    expect(entry).toHaveTextContent('what to eat?');
+    fireEvent.click(entry);
+    expect(onOpenFood).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows on a day with entries too', () => {
+    renderToday({ onOpenFood: vi.fn() }, [moment({ id: 'm1' })]);
+    expect(screen.getByTestId('recap-food-entry')).toBeInTheDocument();
+  });
+
+  it('a past day shows none, and so does a Recap with no opener', () => {
+    renderToday({ selectedDate: new Date('2026-06-01T12:00:00'), onOpenFood: vi.fn() });
+    expect(screen.queryByTestId('recap-food-entry')).toBeNull();
+    cleanup();
+    renderToday();
+    expect(screen.queryByTestId('recap-food-entry')).toBeNull();
+  });
+});
+
 describe('TodayView recap timeline doodles', () => {
   const entries = [
     moment({ id: 'a', timer_seconds: 1500, text: 'Breakfast', createdAt: new Date(`${DATE}T09:30:00`).toISOString() }),
