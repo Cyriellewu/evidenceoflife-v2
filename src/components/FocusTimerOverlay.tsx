@@ -10,7 +10,8 @@ import { LONG_BREAK_MINUTES, suggestForgottenEnd, togglePause } from '@/lib/focu
 import { DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { DoodleTree } from '@/components/DoodleTree';
 import { wobblyArc } from '@/lib/timeRing';
-import { formatElapsedShort, getTimerLayout, type TimerLayout } from '@/lib/timerLayout';
+import { formatElapsedShort, getTimerDesign, getTimerLayout, type TimerLayout } from '@/lib/timerLayout';
+import { FocusRunningVariant, TimerBubble } from '@/components/FocusTimerVariants';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -659,7 +660,11 @@ export function FocusTimerOverlay({
   // "task is done" and discarding live there, after stopping, not before.
   const renderCoreLayout = () => {
     const zh = lang === 'zh';
-    const isSheet = layout === 'b';
+    // Prototype (?timerDesign=a|b|c): the phone's running timer is a full page in one of three designs.
+    const design = !previewMode && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)')?.matches
+      ? getTimerDesign()
+      : null;
+    const isSheet = layout === 'b' && !design;
     const clockFor = (sec: number) => {
       const h = Math.floor(sec / 3600);
       const m = Math.floor((sec % 3600) / 60);
@@ -870,6 +875,26 @@ export function FocusTimerOverlay({
         </div>
       </div>
     );
+
+    if (design && !finishing) {
+      return (
+        <FocusRunningVariant
+          design={design}
+          title={todo.title}
+          tag={tag}
+          color={treeColor}
+          clock={clock}
+          progressPct={progressPct}
+          stage={currentStage}
+          isPaused={isPaused}
+          quietLine={pausedLine || forgottenLine}
+          zh={zh}
+          onPauseResume={handlePauseResume}
+          onFinish={openFinish}
+          onMinimize={() => onMinimize()}
+        />
+      );
+    }
 
     if (isSheet) {
       return (
@@ -1368,11 +1393,13 @@ interface FloatingTimerProps {
   accentColor?: string;
   /** Override the accessible name (a step capsule reads "task · step"). */
   ariaLabel?: string;
+  /** Prototype (?timerDesign): render as a small round bubble in that design instead of the pill. */
+  bubble?: 'a' | 'b' | 'c' | null;
 }
 
 // One pill on every page (no round bubble on phones; PM finding pm-05). It shows
 // elapsed time with a unit ("12m"), not a bare "07:04" that reads as a clock.
-export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, onFinish, accentColor, ariaLabel }: FloatingTimerProps) {
+export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, onFinish, accentColor, ariaLabel, bubble }: FloatingTimerProps) {
   const { lang } = useLanguage();
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -1410,6 +1437,33 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
   const restLabel = lang === 'zh' ? '休息' : 'break';
   const restClock = formatElapsedShort(restSec, lang);
   const sessionClock = formatElapsedShort(sessionSec, lang);
+
+  if (bubble) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        data-floating-timer="true"
+        data-testid="floating-timer"
+        data-bubble={bubble}
+        aria-label={`${ariaLabel ?? todo.title} · ${isPaused ? `${restLabel} ${restClock}` : sessionClock}`}
+        onClick={e => { e.stopPropagation(); onClick(); }}
+        onPointerDown={e => { e.stopPropagation(); }}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+        className="cursor-pointer select-none animate-in fade-in-0 zoom-in-95 duration-300 motion-reduce:animate-none"
+      >
+        <DoodleWobbleDefs />
+        <TimerBubble
+          design={bubble}
+          color={treeColor}
+          stage={getTreeStageIndex(progressPct)}
+          progressPct={progressPct}
+          isPaused={isPaused}
+          label={isPaused ? restClock : sessionClock}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

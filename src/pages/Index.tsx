@@ -60,7 +60,7 @@ import { useFocusTimer } from '@/hooks/useFocusTimer';
 import { useTimerAutoStop } from '@/hooks/useTimerAutoStop';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { FocusRecapPrompt, type FocusRecapDraft } from '@/components/FocusRecapPrompt';
-import { getTimerLayout } from '@/lib/timerLayout';
+import { getTimerDesign, getTimerLayout } from '@/lib/timerLayout';
 import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
 import { useTimerPillReserve } from '@/lib/timerPillReserve';
 import { scrollToTask } from '@/lib/scrollToTask';
@@ -249,6 +249,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // The pill's Finish opens the timer straight on "What did you do?".
   const [globalFocusStep, setGlobalFocusStep] = useState<'running' | 'finish'>('running');
   const timerLayout = getTimerLayout();
+  const timerDesign = getTimerDesign();
   const shellTimerRef = useRef<HTMLDivElement>(null);
   // Recap prompt shown right after a focus session ends (natural capture trigger)
   const [focusRecap, setFocusRecap] = useState<{ momentId: string | null; title: string; workingSec: number; completed: boolean } | null>(null);
@@ -1040,6 +1041,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               onClick={() => { scrollToTask(t.id); setGlobalFocusStep('running'); setGlobalFocusId(t.id); }}
               onTogglePause={() => toggleFocusPause(t.id)}
               onFinish={timerLayout === 'c' ? undefined : () => { setGlobalFocusStep('finish'); setGlobalFocusId(t.id); }}
+              bubble={isMobile ? timerDesign : null}
             />
           ))}
           {runningSteps.map(rs => (

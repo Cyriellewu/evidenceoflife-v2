@@ -53,3 +53,25 @@ export function formatElapsedShort(sec: number, lang: string): string {
   if (h === 0) return `${m}m`;
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
+
+/**
+ * Prototype only: `?timerDesign=a|b|c` swaps the phone's running timer and its
+ * minimised bubble for one of three designs the owner is choosing between.
+ * a = quiet ring, b = journal page, c = big plant in a thin ink circle.
+ * Without the param nothing changes (null).
+ */
+export type TimerDesign = 'a' | 'b' | 'c';
+
+let cachedDesign: TimerDesign | null | undefined;
+
+export function getTimerDesign(): TimerDesign | null {
+  if (cachedDesign !== undefined) return cachedDesign;
+  let raw: string | null = null;
+  try {
+    raw = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('timerDesign');
+  } catch {
+    raw = null;
+  }
+  cachedDesign = raw === 'a' || raw === 'b' || raw === 'c' ? raw : null;
+  return cachedDesign;
+}
