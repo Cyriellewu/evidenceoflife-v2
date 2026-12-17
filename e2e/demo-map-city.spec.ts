@@ -32,6 +32,30 @@ test.describe('Map world view', () => {
   });
 });
 
+test.describe('Map find a place', () => {
+  test('typing finds a place from the world view, and an unmatched query says so', async ({ page }) => {
+    await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await goViaNav(page, 'Map');
+    await expect(page.getByText('Visited cities')).toBeVisible();
+    const search = page.getByRole('textbox', { name: 'Find a place' });
+    await search.fill('JOE coffee');
+    await expect(page.getByTestId('world-place-results')).toBeVisible();
+    await expect(page.getByText('Visited cities')).toHaveCount(0);
+    await search.fill('joe');
+    const hit = page.getByTestId('world-place-results').getByRole('button', { name: /Joe/i }).first();
+    await expect(hit).toBeVisible();
+    await search.fill('zzzqq');
+    await expect(page.getByText(/Nothing matched/)).toBeVisible();
+    await search.fill('');
+    await expect(page.getByText('Visited cities')).toBeVisible();
+    await search.fill('joe');
+    await page.getByTestId('world-place-results').getByRole('button', { name: /Joe/i }).first().click();
+    await expect(page.getByTestId('world-place-search')).toHaveCount(0);
+  });
+});
+
 test.describe('Map city view', () => {
   test('opens framed on the places, not on the Atlantic or North Africa', async ({ page }) => {
     await openCityView(page);

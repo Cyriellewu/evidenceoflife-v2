@@ -383,3 +383,7 @@ Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer 
 
 - **Sub-pages have a back word.** Upcoming, Notes and Travel stamps show "‹ Day" (the page Back returns to, e.g. "‹ Map", "‹ Me") in the phone top bar's leading slot, handwriting, primary ink; the phone Back gesture closes the sub-page, the What to eat card and a Map city instead of leaving the app.
 - **Typed day/time preview.** "Buy milk tomorrow 3pm" in the task composer shows one quiet line under the text, clock icon + "Thu · 15:00" in handwriting (no pill). A bare "today/tonight" without a time changes nothing.
+
+## Map: find a place (pm-20)
+
+- Finding a place must not need "open the city and scroll": one quiet handwriting search line sits under the globe ("Find a place…" / "找地点…"), bottom rule only. No grey box, no glass pill (the city-view search pill is the older pattern). Typing swaps the stamps + city list for matching places (name · city · country, accent- and case-insensitive); nothing matched → one plain line.

@@ -41,6 +41,7 @@ import { LifeGlobe } from '@/components/views/LifeGlobe';
 import { TravelStampStrip } from '@/components/TravelStampStrip';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
+import { searchPlaces } from '@/lib/placeSearch';
 import { groupPlacesByVenue } from '@/lib/placeVenues';
 import { buildJourney, journeyVisitsFromCities } from '@/lib/globeJourney';
 
@@ -463,6 +464,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
   }, [routeUser?.id]);
   const [activeCategory, setActiveCategory] = useState<Category>('all');
   const [placeQuery, setPlaceQuery] = useState('');
+  // "Find a place…" under the globe: filters the visited places already loaded (no new queries).
+  const [worldQuery, setWorldQuery] = useState('');
   const [placeSort, setPlaceSort] = useState<PlaceSort>('visits');
   // Collapsed continent / country headers in the world list.
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
@@ -1629,6 +1632,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
   }, [cities, cityGroups, lang]);
   // Cities in the order they were visited (from visits already in memory): the globe's journey flight.
   const journey = useMemo(() => buildJourney(journeyVisitsFromCities(cities)), [cities]);
+  const worldQueryTrimmed = worldQuery.trim();
+  const worldHits = useMemo(() => searchPlaces(cities, worldQuery), [cities, worldQuery]);
   // Most recently visited place: where the globe's fly-in lands.
   const recentFocus = useMemo(() => {
     let best: PlaceInfo | null = null;
@@ -1853,8 +1858,37 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
         )}
       </div>
 
+      {/* World view: one quiet search line under the globe */}
+      {viewMode === 'world' && cities.length > 0 && (
+        <div className="mx-5 mt-2 flex items-center gap-2 border-b border-border/50 focus-within:border-primary/60">
+          <Search size={15} strokeWidth={2} className="flex-shrink-0 text-muted-foreground/60" />
+          <input
+            type="text"
+            data-testid="world-place-search"
+            value={worldQuery}
+            onChange={(e) => setWorldQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape') setWorldQuery(''); }}
+            placeholder={lang === 'zh' ? '找地点…' : 'Find a place…'}
+            aria-label={lang === 'zh' ? '找地点' : 'Find a place'}
+            enterKeyHint="search"
+            autoComplete="off"
+            className="min-h-[44px] min-w-0 flex-1 bg-transparent font-handwriting text-callout text-foreground placeholder:text-muted-foreground/55 focus:outline-none"
+          />
+          {worldQuery && (
+            <button
+              type="button"
+              onClick={() => setWorldQuery('')}
+              aria-label={lang === 'zh' ? '清除' : 'Clear'}
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* World view: latest travel stamps, between the globe and the city list */}
-      {viewMode === 'world' && onOpenPostmarks && (
+      {viewMode === 'world' && onOpenPostmarks && !worldQueryTrimmed && (
         <TravelStampStrip
           className="mt-1 px-5"
           limit={8}
@@ -1871,7 +1905,45 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
       )}
 
       {/* World view: city cards */}
-      {viewMode === 'world' && (
+      {viewMode === 'world' && worldQueryTrimmed && (
+        <div className="px-5 mt-3 flex-1 overflow-y-auto" data-testid="world-place-results">
+          {worldHits.length === 0 ? (
+            <p className="py-6 font-handwriting text-callout text-muted-foreground/70">
+              {lang === 'zh' ? `没有找到「${worldQueryTrimmed}」` : `Nothing matched “${worldQueryTrimmed}”.`}
+            </p>
+          ) : (
+            <ul className="space-y-0.5">
+              {worldHits.map((hit) => {
+                const label = displayPlaceName(hit.place.name, lang);
+                return (
+                  <li key={`${hit.cityIndex}-${hit.place.id ?? hit.place.name}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorldQuery('');
+                        setActiveCategory('all');
+                        setPlaceQuery('');
+                        setSelectedCityIdx(hit.cityIndex);
+                        setViewMode('city');
+                        setSelectedPlace(hit.place.name);
+                        openPlaceDetail(hit.place);
+                      }}
+                      className="flex min-h-[44px] w-full items-baseline gap-2 rounded-md py-2 text-left hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      <span className={cn('min-w-0 break-words font-handwriting text-callout text-foreground', label.unnamed && 'italic text-muted-foreground/60')}>{label.text}</span>
+                      <span className="ml-auto flex-shrink-0 text-caption text-muted-foreground/70">
+                        {[hit.cityName, hit.country].filter(Boolean).join(' · ')}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {viewMode === 'world' && !worldQueryTrimmed && (
         <div className="px-5 mt-4 flex-1 overflow-y-auto">
           <h2 className="font-handwriting text-title3 text-foreground mb-3">
             {lang === 'zh' ? '到访城市' : 'Visited cities'}
