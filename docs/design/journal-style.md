@@ -285,6 +285,10 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - "what to eat" does not belong on Plan; it lives on the Recap as a draw-lots card.
 - No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
 
+## Landing + demo photos (owner-approved audit pm-35 / pm-36)
+- Landing leads with a real Recap screenshot (`public/landing/recap-day.webp`, regenerate from `/demo-app?embed=1&demoStep=recap`) and the line "Keep a journal of the life you actually lived."; the ADHD/time-blind line is the subtitle. One primary CTA, no nav, no iframe demo, headings in handwriting, body serif, theme tokens only (no cream `--lp-*` palette).
+- Demo moments each show a different original illustration (`src/assets/demo/`, README beside them). Never reuse one painting for every demo photo; no third-party artwork without a public-domain source noted.
+
 ## Hand-drawn doodle set (2026-12)
 
 Owner approved dd-01..dd-39 ("just add these little icons, they're all good") and **rejected dd-40, the daisy**. All 39 live in `src/components/doodles/index.tsx` (`<Doodle id="dd-13" />` or the named components); the daisy is not shipped.
