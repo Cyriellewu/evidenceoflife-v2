@@ -52,13 +52,13 @@ describe('top-level nav lists exactly Day / Calendar / Map / Notes', () => {
     expect(screen.getAllByRole('navigation')[0].querySelectorAll('button')).toHaveLength(4);
   });
 
-  it('while a page that left the nav is open, Day (food, upcoming, habits) or Map (postmarks) stays lit', () => {
-    const lit: Record<SheetKey, string> = { notes: 'notes', dues: 'today', habits: 'today', food: 'today', postmarks: 'map' };
+  it('while a page that left the nav is open, Day (upcoming, habits) or Map (postmarks) stays lit', () => {
+    const lit: Record<SheetKey, string> = { notes: 'notes', dues: 'today', habits: 'today', postmarks: 'map' };
     for (const [sheet, tab] of Object.entries(lit)) expect(tabForSheet(sheet as SheetKey)).toBe(tab);
     render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('postmarks')} activeSheet="postmarks" onTabChange={vi.fn()} /></LanguageProvider>);
     expect(screen.getByRole('button', { name: 'Map' })).toHaveAttribute('aria-current', 'true');
     cleanup();
-    render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('food')} activeSheet="food" onTabChange={vi.fn()} /></LanguageProvider>);
+    render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('habits')} activeSheet="habits" onTabChange={vi.fn()} /></LanguageProvider>);
     expect(screen.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-current', 'true');
   });
 });
@@ -111,13 +111,22 @@ describe('the phone chrome has a visible menu button', () => {
   const chrome = (hideBar: boolean, onOpenChange = vi.fn()) =>
     render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={onOpenChange} activeTab="today" onTabChange={vi.fn()} hideBar={hideBar} /></LanguageProvider>);
 
-  it.each([false, true])('with the top bar hidden = %s, Open menu is a drawn icon button that opens the drawer', (hideBar) => {
+  it('with the top bar shown, Open menu is a drawn icon button that opens the drawer', () => {
     const onOpenChange = vi.fn();
-    chrome(hideBar, onOpenChange);
+    chrome(false, onOpenChange);
     const btn = screen.getByRole('button', { name: 'Open menu' });
     expect(btn.className).not.toContain('opacity-0');
     expect(btn.className).toMatch(/\bh-9\b/);
     expect(btn.querySelector('[data-testid="doodle-icon-menu"]')).not.toBeNull();
+    fireEvent.click(btn);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it('on pages without a top bar (Day) the menu button is not drawn beside the date; it stays reachable by keyboard', () => {
+    const onOpenChange = vi.fn();
+    chrome(true, onOpenChange);
+    const btn = screen.getByRole('button', { name: 'Open menu' });
+    expect(btn.parentElement!.className).toContain('[&>button]:sr-only');
     fireEvent.click(btn);
     expect(onOpenChange).toHaveBeenCalledWith(true);
   });

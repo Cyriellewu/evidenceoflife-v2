@@ -296,7 +296,8 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
         <RecapSticker kind={sticker} color={color} seed={entryId} faded={isPlanOutline} className={cn(fresh && 'doodle-pop')} />
       )}
       {timeStr && <span className="tabular-nums text-footnote font-medium text-muted-foreground/80">{timeStr}</span>}
-      {headerExtra && <span className="ml-auto">{headerExtra}</span>}
+      {/* Boxed notes push the mark to the card edge; a note written on the page has no edge, so the mark sits by the time. */}
+      {headerExtra && <span className="ml-auto group-data-[look=written]:max-lg:ml-0">{headerExtra}</span>}
     </div>
   );
   if (isDishSticker(sticker) && !editing && !isPlanOutline) {

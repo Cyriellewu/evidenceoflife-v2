@@ -48,6 +48,7 @@ import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
 import { DoodleArrow, DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleBowl } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -165,6 +166,8 @@ interface TodayViewProps {
   voiceSheetOpen?: boolean;
   /** A moment just stuck on from the food wheel: Recap scrolls to it and its sticker presses on once. */
   stuckMomentId?: string | null;
+  /** Opens the "What to eat" draw card. The Recap shows its margin-note entry only on today. */
+  onOpenFood?: () => void;
 }
 
 // Default emojis - will be overridden by useCustomOptions
@@ -177,7 +180,7 @@ const DEFAULT_BEDTIME_MINUTE = 30;
 const DEFAULT_WAKE_HOUR = 8;
 const DEFAULT_WAKE_MINUTE = 0;
 
-export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen, stuckMomentId }: TodayViewProps) {
+export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen, stuckMomentId, onOpenFood }: TodayViewProps) {
   const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
@@ -438,6 +441,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const recapContentRef = useRef<HTMLDivElement>(null);
   const recapRightColRef = useRef<HTMLDivElement>(null);
   const [recapMenuOpen, setRecapMenuOpen] = useState(false);
+  // The floating composer grows with its draft and attachments: publish its height so the Recap's end padding always clears it.
+  const dockObserver = useRef<ResizeObserver | null>(null);
+  const measureRecapDock = useCallback((el: HTMLDivElement | null) => {
+    dockObserver.current?.disconnect();
+    dockObserver.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const publish = () => recapContentRef.current?.style.setProperty('--recap-dock-h', `${el.offsetHeight}px`);
+    publish();
+    dockObserver.current = new ResizeObserver(publish);
+    dockObserver.current.observe(el);
+  }, []);
   const [recapInputDock, setRecapInputDock] = useState<{ left: number; width: number } | null>(null);
   const dailyArtwork = useMemo(() => getDailyArtwork(selectedDate), [selectedDate]);
   const [headerImageSrc, setHeaderImageSrc] = useState(homepageImageUrl || dailyArtwork.imageUrl);
@@ -1235,11 +1249,12 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         className="hidden"
       />
       {/* Date + painting — balanced split on phone (image leads, date breathes). */}
-      <div className="shrink-0 overflow-hidden px-3 pb-0.5 pt-0.5 sm:px-6 sm:pb-1.5 sm:pt-2" data-testid="today-header">
+      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header">
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative h-[clamp(54px,14vw,60px)] w-[54%] flex-shrink-0 sm:w-[64%] overflow-hidden rounded-2xl select-none sm:h-[clamp(88px,24vw,112px)] sm:min-h-[88px] md:w-[50%] lg:w-[62%]"
+            className="relative w-[64%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
+            style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
           >
@@ -1281,16 +1296,15 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           {/* Right: date on top, Plan/Recap switch below. On phone the date
               sits low and to the right instead of matching the image height. */}
           <div className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
-            {/* Phone: "8 April" shares one row (the menu button floats at the right of it), the weekday and year sit under, so the column is two lines tall instead of three. */}
-            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col justify-between max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:content-between max-sm:items-baseline max-sm:gap-x-1.5 sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
+            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
               <span className="self-start text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {format(today, 'd')}
               </span>
-              <div className="min-w-0 max-w-full self-end text-right max-sm:contents sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
-                <span data-testid="today-month" className="block truncate text-title2 font-bold italic text-primary max-sm:mr-9 max-sm:text-left max-sm:text-headline">
+              <div className="min-w-0 max-w-full self-end text-right sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
+                <span data-testid="today-month" className="block truncate text-title2 font-bold italic text-primary">
                   {formatDate(today, 'MMMM')}
                 </span>
-                <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead max-sm:col-span-2 max-sm:mt-0 max-sm:justify-start max-sm:leading-5 text-muted-foreground/80 sm:justify-start">
+                <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
                   <span className="min-w-0 truncate sm:hidden">{formatDate(today, 'EEE')}</span>
                   <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, 'EEEE')}</span>
                   <span className="text-muted-foreground/55">·</span>
@@ -1339,6 +1353,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       {/* Floating bottom input bar */}
       {/* Hidden while a moment is being edited so it never covers the card's Save. */}
       {!voiceSheetOpen && recapInputDock && !editingMoment && inlineInsertTime === null && <div
+        ref={measureRecapDock}
         className="today-dock-shift fixed recap-dock z-20 pointer-events-none"
         style={{
           left: recapInputDock.left,
@@ -1346,7 +1361,14 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px))',
         }}
       >
-        <div className="pointer-events-auto">
+        {/* Page-colour backdrop behind the pill and the safe area: scrolled content fades out under it instead of colliding. */}
+        <div
+          aria-hidden
+          data-testid="recap-dock-backdrop"
+          className="recap-dock-backdrop pointer-events-none absolute inset-x-[-0.5rem] -top-8"
+          style={{ bottom: 'calc(-1 * (max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px)))' }}
+        />
+        <div className="pointer-events-auto relative">
         <Composer
           fade
           ruled={!isMobile}
@@ -1498,7 +1520,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
       {/* Moments list */}
       {/* Unified iOS-style timeline: merge completed todos + moments */}
-      <div ref={recapContentRef} data-today-pane className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
+      <div ref={recapContentRef} data-today-pane className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(max(10rem,var(--recap-dock-h,0px)+4rem)+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
         <div className="min-w-0 w-full lg:grid lg:grid-cols-[minmax(260px,3fr)_minmax(0,7fr)] lg:gap-6 lg:items-start">
           {!isMobile && (
             <div className="mb-5 lg:mb-0 flex flex-col gap-3">
@@ -1513,6 +1535,19 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
             </div>
           )}
           <div className="min-w-0 w-full max-w-full" ref={recapRightColRef}>
+
+        {/* A margin note: draw lots for what to eat. Today only; it opens a card, not a page. */}
+        {isSelectedToday && onOpenFood && (
+          <button
+            type="button"
+            data-testid="recap-food-entry"
+            onClick={onOpenFood}
+            className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-2 px-1 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          >
+            <DoodleBowl size={22} />
+            <span>{t('upcoming.food')}</span>
+          </button>
+        )}
 
         {/* Unified timeline */}
         {(() => {

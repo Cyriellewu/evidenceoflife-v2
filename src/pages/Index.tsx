@@ -38,7 +38,7 @@ import { CalendarView } from '@/components/views/CalendarView';
 import { MapView } from '@/components/views/MapView';
 import { DuesView } from '@/components/views/DuesView';
 import { HabitsView } from '@/components/views/HabitsView';
-import { FoodWheelView } from '@/components/views/FoodWheelView';
+import { FoodDrawSheet } from '@/components/views/FoodDrawSheet';
 import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
 import { ProfileView } from '@/components/views/ProfileView';
 import { StickyNotesView } from '@/components/views/StickyNotesView';
@@ -608,16 +608,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setActiveTab(tab);
   }, [landingDemoMode]);
 
-  // "What to eat" is about today: opening it brings the day back to the real date (like the Today tab).
-  // No entry point right now: the food page is being redesigned as a popup card (kept so it can be wired back).
-  const openFood = useCallback(() => {
-    if (!landingDemoMode) {
-      const now = new Date();
-      setSelectedDate(prev => (isSameDay(prev, now) ? prev : now));
-      setAutoFollowToday(true);
-    }
-    setActiveSheet('food');
-  }, [landingDemoMode]);
+  // "What to eat" is a card drawn over whatever page opened it (the Recap): no page change, nothing to go back from.
+  const [foodOpen, setFoodOpen] = useState(false);
 
   // The food wheel's "Eat this today": the meal goes in through the same addTodo
   // every task uses (so demo mode, Today, Recap and Calendar all see it).
@@ -629,6 +621,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   // even while another day is being viewed, and then jumps straight to that Recap page.
   const [stuckMomentId, setStuckMomentId] = useState<string | null>(null);
   const showStuckInRecap = useCallback((id: string) => {
+    setFoodOpen(false);
     setActiveSheet(null);
     goToTab('today');
     setTodayMode('recap');
@@ -647,10 +640,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     ),
     [handleAddMoment, landingDemoMode, showStuckInRecap],
   );
-  const viewToday = useCallback(() => {
-    setActiveSheet(null);
-    goToTab('today');
-  }, [goToTab]);
 
   // Jump from a map visit back to the day it happened (Today recap).
   const handleOpenDate = useCallback((dateStr: string) => {
@@ -692,7 +681,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               }}
               hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile')}
               centerSlot={
-                activeSheet && activeSheet !== 'food'
+                activeSheet
                   ? (activeSheet === 'notes' || activeSheet === 'postmarks'
                     ? <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">{activeSheet === 'postmarks' ? t(postmarksTab === 'keepsakes' ? 'collection.title' : 'travel.title') : lang === 'zh' ? '笔记' : 'Notes'}</span>
                     : upcomingSwitcher)
@@ -729,6 +718,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 setTodayMode(mode);
               }}
               stuckMomentId={stuckMomentId}
+              onOpenFood={() => setFoodOpen(true)}
               todosDone={todosDone}
               todosTotal={todosTotal}
               completedTodos={completedTodos}
@@ -853,11 +843,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               />
             </div>
           )}
-          {activeSheet === 'food' && (
-            <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh]">
-              <FoodWheelView onStickToday={stickOnToday} onEatToday={eatThisToday} onViewToday={viewToday} />
-            </div>
-          )}
           {(activeSheet === 'dues' || activeSheet === 'habits') && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
               {activeSheet === 'habits'
@@ -890,6 +875,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           </AppSectionErrorBoundary>
         </main>
       </div>
+
+      <FoodDrawSheet open={foodOpen} onOpenChange={setFoodOpen} onStickToday={stickOnToday} onEatToday={eatThisToday} />
 
       {/* Global Focus Overlay */}
       {globalFocusId && (() => {

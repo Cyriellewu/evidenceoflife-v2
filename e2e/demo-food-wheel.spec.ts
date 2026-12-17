@@ -1,19 +1,25 @@
 import { test, expect } from '@playwright/test';
-import { openFromPlan } from './support/phone';
+import { openFoodFromRecap } from './support/phone';
 
-// "What to eat" on the backend-free /demo-app: pick a dish, stick it on Today, land on the Recap.
+// "What to eat" on the backend-free /demo-app: a card opened from the Recap. Draw lots, stick the dish on Today.
 test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
 
-// Plan no longer carries the food entry; its new home is being redesigned (popup card, draw lots).
-test.fixme('pick, Stick on today, then jump to Recap with the sticker on the page', async ({ page }) => {
+test('opens over the Recap, Esc comes back, then draw, Stick on today and the sticker is on the page', async ({ page }) => {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
-  // What to eat is an entry at the top of Plan on Day, not a nav row.
-  await openFromPlan(page, 'What to eat');
+  await openFoodFromRecap(page);
+  const card = page.getByTestId('food-draw-card');
+  await expect(card.getByTestId('food-cup')).toBeVisible();
 
-  await expect(page.getByTestId('food-wheel')).toBeVisible();
-  await page.getByRole('button', { name: 'Pick for me', exact: true }).click();
+  // The way back: Esc closes the card and the Recap is still there underneath.
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId('recap-food-entry')).toBeVisible();
+
+  await page.getByTestId('recap-food-entry').click();
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Draw a stick' }).click();
   const name = ((await page.getByTestId('food-wheel-result-name').textContent()) ?? '').trim();
   expect(name).not.toBe('');
 
@@ -21,8 +27,8 @@ test.fixme('pick, Stick on today, then jump to Recap with the sticker on the pag
   await expect(page.getByTestId('food-wheel-eat')).toContainText("Or plan it on today’s timeline");
   await page.getByTestId('food-wheel-stick').dblclick(); // a double tap must still make one entry
 
-  // No stop on the wheel: Stick on today jumps straight to today's Recap, with the sticker on the page.
-  await expect(page.getByTestId('food-wheel')).toHaveCount(0);
+  // Stick on today closes the card onto today's Recap, with the sticker on the page.
+  await expect(card).toHaveCount(0);
   const entry = page.locator('[data-testid="recap-entry"][data-look="dish"]').filter({ visible: true });
   await expect(entry).toHaveCount(1);
   await expect(entry.getByTestId('recap-dish')).toBeVisible();

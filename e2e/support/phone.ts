@@ -29,9 +29,10 @@ export async function switchToRecap(page: Page) {
   await pickTodayPane(page, 'Recap');
 }
 
-/** Open the left drawer with the visible menu button. */
+/** Open the left drawer from the menu button (visually hidden on Day; keyboard-reachable). */
 export async function openDrawer(page: Page) {
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
@@ -41,6 +42,13 @@ export async function openDrawer(page: Page) {
  */
 export async function openFromPlan(page: Page, name: 'Upcoming') {
   await page.getByTestId('plan-shortcuts').getByRole('button', { name }).click();
+}
+
+/** Recap, today: the "what to eat?" margin note opens the draw card (a dialog, not a page). */
+export async function openFoodFromRecap(page: Page) {
+  await switchToRecap(page);
+  await page.getByTestId('recap-food-entry').click();
+  await expect(page.getByTestId('food-draw-card')).toBeVisible();
 }
 
 /** Open the left drawer and pick a destination. Upcoming is reached from Day, not the drawer. */

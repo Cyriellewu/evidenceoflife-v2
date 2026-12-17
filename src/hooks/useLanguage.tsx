@@ -232,6 +232,11 @@ const translations: Record<string, Record<Lang, string>> = {
   'library.category.unsorted': { zh: '未分类', en: 'Unsorted' },
   'library.category.movedNotes': { zh: '分类已删除，便签已移到“{name}”', en: 'Category deleted; its notes moved to “{name}”' },
   'library.moveTo': { zh: '移动到…', en: 'Move to…' },
+  'library.note.options': { zh: '便签选项', en: 'Note options' },
+  'library.note.delete': { zh: '删除便签', en: 'Delete note' },
+  'library.moveUp': { zh: '上移', en: 'Move up' },
+  'library.moveDown': { zh: '下移', en: 'Move down' },
+  'library.category.options': { zh: '分类选项', en: 'Category options' },
   'library.dragHandle': { zh: '拖动排序', en: 'Drag to reorder' },
   'library.dnd.instructions': {
     zh: '按空格键拿起，用方向键移动，再按空格键放下，按 Esc 取消。长按可在触屏上拖动。',

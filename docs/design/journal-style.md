@@ -133,6 +133,13 @@ Owner asked to sort Postmarks / What to eat / Upcoming out of the sidebar. The t
 - **Phone menu button:** the drawer used to open only by an edge swipe or an invisible 2px target. A visible doodle menu button now sits at the top right (inside the top bar; at the top of the page on Day, where the bar is hidden, so it scrolls away with the content).
 - **Rejected, Option B:** a merged "Look back" tab. It rewrites tab history and most e2e selectors for little gain over moving three entry points.
 
+## What to eat is a draw-lots card on the Recap (owner: the page was a dead end and "plain text is ugly")
+
+- **Decision:** the full page is gone. A margin-note line at the top of today's Recap ("what to eat?", with the doodle bowl) opens a **popup card** (bottom drawer on phones, dialog on desktop). In it you draw lots (抽签): tap the hand-inked stick cup, it rattles three times, one stick comes out and becomes a paper slip taped on, with the dish doodle and its name in handwriting. Primary action "Stick on today" closes the card onto the Recap where the dish has landed; "Draw again" and a quiet "Or plan it on today's timeline" sit beside it. Editing the dish list is a quiet foot link that swaps the card body (per-row doodle checkbox for leaving a dish out, rename, remove, add); never a nested dialog. The entry shows on today only, empty or full Recap; Plan no longer carries the link.
+- **Look:** one cup as the visual centre (it stands for the whole list, so 12 dishes are never shown at once); paper from `--surface-contrast`, tape `bg-primary/30`, one language per surface, no sparkles, confetti, gradients or gloss. Motion is transform and opacity only and is off under prefers-reduced-motion (the slip just appears).
+- **Rejected, D2 folded slips:** a heap of folded paper slips to pick from. Crowded on a phone, has no visual centre, and the dish names are hidden until you pick, which makes the list hard to edit.
+- **Rejected, D3 keep the sticker grid inside a sheet:** it moves the old design into a popup without answering the complaint. It is still a grid of twelve small things, with nothing to do that feels like drawing lots, and the card would have to scroll.
+
 ## Notes page (owner: Notes looked unlike the rest of the product)
 
 - Notes is written ink on the plain page background (no dot grid: that stays Recap-only). No boxes, cards, tilt, washi tape, glass pills or fills.
@@ -140,6 +147,14 @@ Owner asked to sort Postmarks / What to eat / Upcoming out of the sidebar. The t
 - A note is a handwritten title and checklist lines. Grip, move and delete stay hidden on hover devices until the note is hovered or focused.
 - The composer is the `ruled` single line on desktop (as in Plan); the empty state is one quiet handwritten line at the top-left, no icon.
 - The public demo seeds two synthetic notes (`src/lib/demoNotes.ts`), never written to storage.
+- **Notes finish (2026-12, desktop).** Checklist ticks are the same hand-inked ring as Plan (`DoodleCheckbox round`, per-item variant); the toggle keeps its 44px target and now reports `aria-pressed`. The composer dock has no fill: a tint-free, masked backdrop blur fades scrolled text out above the ruled line, and the dock is exactly the column's width (a flat `bg-background` slab read as a box against the page glow). The title stays in the shared page-title type (as Calendar's) but the subtitle is gone: it said nothing the tabs do not.
+  - **Chosen (A), one centred 640px reading column** for title, tabs, notes and composer, notes stacked. With one or two notes per category (the normal case) a left-aligned multi-column board stranded the content in a corner, which the owner already rejected ("tiny content stranded in an empty page").
+  - **Rejected (B), the 880px frame with two masonry columns:** a lone note still sits in the left half and the right half stays empty; columns only help once a category holds several notes, which is rare.
+- **Owner override (2026-12): notes lie on paper.** In dark mode bare notes floated on black "with nothing under them". The "no boxes, cards or fills" line above no longer applies to the note itself: each note sits on a slip of `--surface-contrast` (`rounded-xl`, a soft one-pixel foreground ring, a short low shadow). Still no dot grid, no tilt, no tape on Notes unless asked. Everything else on the page (tabs, composer, ruled line) stays written on the page.
+  - **Chosen (a), plain paper slip.** Reads in dark (warm grey on black) and light (white on warm white, edge carried by the shadow).
+  - **Rejected (b), tilted sheet with a tape strip:** the tape and 0.6deg tilt rotate the text and the checkbox rows against the tab row's straight baseline, and tape is the washi look the owner removed from Notes earlier.
+  - **Rejected (c), notebook margin rule:** a vertical rule 1.5rem in costs a third of a phone-width line and the ring checkboxes already carry the hand-drawn voice.
+- **Quiet controls on phone (2026-12).** The owner's phone screenshot showed three always-visible icons on a note header, a delete cross on the tab, a colour dot with no meaning, and the + alone on a third row. Now: one "…" per note (Move up, Move down, Move to each other tab, Delete note; the grip stays for a mouse only) and one "…" on the selected tab (Rename, Delete category); the colour dot is gone (it only recoloured the dot); the + sits with the last tab so it never wraps alone. Two add lines, two jobs: the row inside a list says "Add item to <list>…", the composer says "New note in <tab>…".
 
 ## Sources and licences
 
@@ -253,8 +268,19 @@ The desktop/phone Map world view follows the Day page: no bordered pills, boxed 
   - **Rejected B (spacing only):** with the same trims but the old capsule and three-line date column the header is still ~98px; only ~25px gained, the capsule and date column set the height.
   - Month is `text-headline` on phone so a long month ("September") still fits next to the number without running under the menu button.
 
+- **Rejected (owner, phone Day header):** shrinking the artwork capsule to 54–60px to raise the week strip. The artwork is part of the page's look; keep it full size (`clamp(88px,24vw,112px)`). Also rejected: a menu (☰) button beside the date. The drawer opens with the left-edge swipe, and the button crowded the date until the month was cut off. Do not trade the artwork or the date for vertical space.
+
+## Headings audit: one pairing rule (2026-12)
+
+Owner likes the Profile section heading (`font-handwriting text-title3 text-foreground`, LXGW WenKai, the `Section` h2 in `ProfileView`) and the serif used for names. This replaces an earlier pick of `text-headline` serif for Map.
+
+- **Pairing rule:** serif = names and page titles ("Demo User", "Notes", "April 2026"); handwriting = section headings and notes. Handwriting body text is never larger than the heading above it, and never larger than the name (the owner complained that Profile's "Today: ..." line looked bigger than the name).
+- **Map:** "Travel stamps", "Visited cities" and the city view's "All places (N)" all use the Profile section heading. They were handwriting at 70% ink, a muted serif footnote and a muted serif footnote. The stamp strip also lost its extra 4px inner inset so heading and stamps start on the same left edge as the city list. Stamp artwork is unchanged.
+- **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
+- **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
+
 ## Owner feedback (Plan page)
 
 - Keep the quiet "nothing due this week" line (owner likes it), but no tappable "all ›" link next to it when nothing is due.
-- "what to eat" does not belong on Plan; it is being moved and redesigned as a popup card with a draw-lots interaction.
+- "what to eat" does not belong on Plan; it lives on the Recap as a draw-lots card.
 - No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
