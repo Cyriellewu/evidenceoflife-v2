@@ -48,7 +48,7 @@ import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
 import { DoodleArrow, DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
-import { DoodleBowl } from '@/components/DoodleIcons';
+import { DoodleRiceBall } from '@/components/doodles';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -1544,7 +1544,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
             onClick={onOpenFood}
             className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-2 px-1 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
           >
-            <DoodleBowl size={22} />
+            <DoodleRiceBall size={24} />
             <span>{t('upcoming.food')}</span>
           </button>
         )}

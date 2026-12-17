@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { pickRecapSticker } from '@/lib/recapSticker';
 import { resolveWorkType } from '@/lib/workType';
+import { DoodleSleepingCat } from '@/components/doodles';
 
 /** The entry's sticker; Deep / Admin entries (incl. the person's own override) wear the work one. */
 function stickerFor(it: DayPageItem) {
@@ -180,7 +181,10 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
       <div key={dateKey} data-slide={slide} className="min-w-0">
         {count === 0 ? (
           <div data-testid="month-day-empty" className="flex items-center justify-between gap-3 border-t border-border/35 py-2">
-            <p className="text-footnote text-muted-foreground">{zh ? '这一天还没有记录' : 'Nothing here yet'}</p>
+            <p className="flex min-w-0 items-center gap-2 text-footnote text-muted-foreground">
+              <DoodleSleepingCat size={28} className="text-muted-foreground/80" />
+              {zh ? '这一天还没有记录' : 'Nothing here yet'}
+            </p>
             <button
               type="button"
               onClick={onAddToDay}

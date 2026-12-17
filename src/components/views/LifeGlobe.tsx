@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plane, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { DoodlePaperPlane } from '@/components/doodles';
 import type { Map as MapLibreMap, GeoJSONSource, Popup, Marker, MapMouseEvent, ExpressionSpecification } from 'maplibre-gl';
 import { GLOBE_ATTRIBUTION, LIFE_MAP_COLOR, VECTOR_STYLE_URLS, webglAvailable } from '@/lib/mapBasemap';
 import { clusterCitiesForZoom, globeFraming, type GlobeCity } from '@/lib/lifeGlobe';
@@ -641,7 +642,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
           title={journeyPlaying ? (zh ? '停止旅程' : 'Stop journey') : (zh ? '回放旅程' : 'Replay journey')}
           className="absolute bottom-0 left-0 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:opacity-60"
         >
-          {journeyPlaying ? <X size={18} /> : <Plane size={18} />}
+          {journeyPlaying ? <X size={18} /> : <DoodlePaperPlane size={22} />}
         </button>
       )}
     </div>

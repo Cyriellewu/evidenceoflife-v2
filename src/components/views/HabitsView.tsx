@@ -1,7 +1,8 @@
 import { Composer } from '@/components/composer/Composer';
 import { useState, useMemo, useRef, useEffect, useId, type ReactNode } from 'react';
 import { format, subDays } from 'date-fns';
-import { Trash2, Flame } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import { DoodleFlame } from '@/components/doodles';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -393,10 +394,10 @@ export function HabitTile({
 
       {streak >= 2 && (
         <span
-          className="absolute right-3 top-3 z-[1] inline-flex items-center gap-1 rounded-full bg-foreground/[0.06] px-1.5 py-0.5 text-caption2 font-semibold leading-none backdrop-blur-sm"
+          className="absolute right-3 top-3 z-[1] inline-flex items-center gap-0.5 font-handwriting text-caption leading-none"
           style={{ color: `hsl(${inkVar})` }}
         >
-          <Flame size={10} strokeWidth={2.5} />
+          <DoodleFlame size={16} />
           {streak}d
         </span>
       )}

@@ -278,3 +278,11 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - **Map:** "Travel stamps", "Visited cities" and the city view's "All places (N)" all use the Profile section heading. They were handwriting at 70% ink, a muted serif footnote and a muted serif footnote. The stamp strip also lost its extra 4px inner inset so heading and stamps start on the same left edge as the city list. Stamp artwork is unchanged.
 - **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
 - **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
+
+## Hand-drawn doodle set (2026-12)
+
+Owner approved dd-01..dd-39 ("just add these little icons, they're all good") and **rejected dd-40, the daisy**. All 39 live in `src/components/doodles/index.tsx` (`<Doodle id="dd-13" />` or the named components); the daisy is not shipped.
+
+- **Wired where an existing spot already asked for them** (replacing a generic icon or a plain rule, no new chrome): thumbtack (Plan must-dos), rice ball (what to eat, Day and Plan), long-tail tick (Done headers), inked "now" arrowhead on the timeline, sunrise / zzz as the wake and bedtime handles, sleeping cat on an empty calendar day, flame on a habit streak (no pill behind it), paper plane on the globe's journey replay, short wavy divider between days of the week agenda, leafy sprig between Profile sections.
+- **Not swapped:** the date circle in the week strip and month wall (the existing `DoodleCircle` is already a loose ring and draws on when the day changes; the static dd-01 would lose that). Postmark and ticket stub wait for a place that needs them (Map already has travel stamps; there is no transport moment yet).
+- **Notes backing (variant c):** a note is a notebook leaf, one thin margin line in the accent 12px from the left edge, with the old 16px left padding kept so text keeps its width on a phone (the earlier mock lost about a third of the row).

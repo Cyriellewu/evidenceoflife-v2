@@ -105,7 +105,7 @@ describe('Plan carries the Upcoming and What to eat entries', () => {
     renderPlan({ onOpenFood: vi.fn() });
     const entries = screen.getByTestId('plan-shortcuts');
     expect(within(entries).queryByRole('button', { name: 'Upcoming' })).toBeNull();
-    expect(entries.querySelector('[data-testid="doodle-icon-bowl"]')).not.toBeNull();
+    expect(entries.querySelector('[data-testid="doodle-dd-14"]')).not.toBeNull();
   });
 });
 

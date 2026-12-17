@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { fmt12 } from '@/lib/clock12';
-import { DoodleMoon, DoodleSun } from '@/components/DoodleIcons';
+import { DoodleSunrise, DoodleZzz } from '@/components/doodles';
 
 /**
  * A day drawn as one bar from 4 AM to 4 AM: a dotted track, the awake stretch
- * inked in --primary, and two handles (sun = wake up, moon = bedtime).
+ * inked in --primary, and two handles (sunrise = wake up, zzz = bedtime).
  * Times snap to 5 minutes. The host saves once when a drag or a run of key
  * presses ends (onCommit). Exact times are shown by the host next to it.
  */
@@ -99,7 +99,7 @@ export function DayBar({ wake, bedtime, zh, onWakeChange, onBedtimeChange, onCom
 
   const handle = (which: Which, t: DayTime, f: number) => {
     const isWake = which === 'wake';
-    const Glyph = isWake ? DoodleSun : DoodleMoon;
+    const Glyph = isWake ? DoodleSunrise : DoodleZzz;
     return (
       <div
         key={which}
@@ -118,7 +118,7 @@ export function DayBar({ wake, bedtime, zh, onWakeChange, onBedtimeChange, onCom
         className="absolute top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center outline-none active:cursor-grabbing focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-primary"
       >
         <span className="flex h-8 w-8 items-center justify-center rounded-full border border-foreground/70 bg-card text-foreground shadow-sm">
-          <Glyph size={16} strokeWidth={1.6} />
+          <Glyph size={18} strokeWidth={1.6} />
         </span>
       </div>
     );

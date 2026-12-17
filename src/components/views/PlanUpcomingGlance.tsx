@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
-import { DoodleBowl, DoodlePin } from '@/components/DoodleIcons';
+import { DoodleRiceBall, DoodleThumbtack } from '@/components/doodles';
 import { fillUpcoming, GLANCE_MAX, relativeDue, type GlanceDue } from '@/lib/upcomingGlance';
 
 interface Props {
@@ -57,12 +57,12 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, foodLabel, onVie
     </PageLink>
   );
 
-  // Two entries written in the margin style: an icon column (pin, bowl) and a
+  // Two entries written in the margin style: an icon column (thumbtack, rice ball) and a
   // text column they share, so both lines start at the same x. "all ›" closes the
   // due list on its last line instead of floating at the far edge of the pane.
   return (
     <div data-testid="plan-shortcuts" className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 px-1 pb-1 pt-1 font-handwriting text-subhead">
-      <DoodlePin size={18} strokeWidth={1.85} className="mt-1 shrink-0 text-muted-foreground" aria-hidden />
+      <DoodleThumbtack size={20} className="mt-0.5 text-muted-foreground" />
       <div className="min-w-0">
         {shown.length === 0 ? (
           <p className="flex flex-wrap items-baseline gap-x-3 leading-snug">
@@ -87,7 +87,7 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, foodLabel, onVie
       </div>
       {onOpenFood && (
         <>
-          <DoodleBowl size={18} strokeWidth={1.8} className="mt-2.5 shrink-0 text-muted-foreground" aria-hidden />
+          <DoodleRiceBall size={20} className="mt-2 text-muted-foreground" />
           <div className="min-w-0">{foodLink}</div>
         </>
       )}

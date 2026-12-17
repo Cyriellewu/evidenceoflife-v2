@@ -7,6 +7,7 @@ import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { getActivityTextColor } from '@/lib/activityColors';
 import { autoClassifyTag } from '@/lib/autoTag';
 import { DoodleCircle, DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleWavyDivider } from '@/components/doodles';
 import { CategoryDoodle, isDoodleCategory } from '@/components/doodles/CategoryDoodle';
 import type { TimeEvent } from '@/components/Calendar/WeekView';
 
@@ -45,7 +46,7 @@ export function WeekAgenda({ days, eventsByDay, onDayClick, onSelect }: WeekAgen
 
   return (
     <div data-testid="week-agenda" className="px-4 pb-24 pt-1">
-      {days.map(day => {
+      {days.map((day, dayIndex) => {
         const dateStr = format(day, 'yyyy-MM-dd');
         const events = sortEvents(eventsByDay.get(dateStr) ?? []);
         const today = isToday(day);
@@ -82,8 +83,9 @@ export function WeekAgenda({ days, eventsByDay, onDayClick, onSelect }: WeekAgen
             key={dateStr}
             data-testid="week-agenda-day"
             data-date={dateStr}
-            className="relative border-t border-border/35 py-2 first:border-t-0"
+            className="relative py-2"
           >
+            {dayIndex > 0 && <DoodleWavyDivider size={8} className="mx-auto mb-1.5 text-border" />}
             {today && <span ref={todayRef} aria-hidden className="pointer-events-none absolute -top-24 h-px" />}
             <button
               type="button"
