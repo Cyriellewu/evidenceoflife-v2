@@ -70,6 +70,8 @@ describe('type roles', () => {
   it('body stays serif with no tracking', () => {
     const body = css.match(/\n {2}body \{([^}]*)\}/)![1];
     expect(body).toContain('"Source Serif 4"');
+    // Chinese glyphs come from WenKai (a loaded web font), not a system Songti/sans.
+    expect(body).toMatch(/"Source Serif 4", "LXGW WenKai TC",/);
     expect(body).toMatch(/letter-spacing:\s*0/);
   });
   it('the type scale has no negative tracking', () => {
