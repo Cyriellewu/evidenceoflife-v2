@@ -24,6 +24,21 @@ test.describe('Plan Tasks pane @phone', () => {
     await openStress(page);
   });
 
+  test('Day header is compact: artwork, date and menu stay, the week strip rises', async ({ page }) => {
+    const header = page.getByTestId('today-header');
+    const strip = page.getByTestId('week-date-strip').filter({ visible: true }).first();
+    await expect(header).toBeVisible();
+    const h = (await header.boundingBox())!;
+    const w = (await strip.boundingBox())!;
+    // Before the compact header this was ~109px tall and the strip ended ~191px below its top.
+    expect(h.height, 'header height').toBeLessThanOrEqual(72);
+    expect(w.y + w.height - h.y, 'header top to week strip bottom').toBeLessThanOrEqual(140);
+    await expect(header.locator('img').first()).toBeVisible();
+    await expect(page.getByTestId('today-month')).toBeVisible();
+    await expect(page.getByTestId('mobile-menu-button')).toBeVisible();
+    await expectNoOverlap(page.getByTestId('today-month'), page.getByTestId('mobile-menu-button'));
+  });
+
   test('rows: nothing overflows or covers a title, and a running step reads Ongoing', async ({ page }, info) => {
     await shot(page, info, 'tasks');
     await expectNoHorizontalOverflow(page);

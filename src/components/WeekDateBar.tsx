@@ -182,7 +182,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, dueMark
       >
         <div
           key={format(weekDays[0], 'yyyy-MM-dd')}
-          className={cn('flex items-center justify-between px-1 py-0.5', animClass)}
+          className={cn('flex items-center justify-between px-1 sm:py-0.5', animClass)}
         >
           {weekDays.map(day => {
             const isCurrentDay = todayDate ? isSameDay(day, todayDate) : isToday(day);
@@ -253,7 +253,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, dueMark
                   }
                 }}
                 className={cn(
-                  'group relative flex min-w-[38px] md:min-w-[48px] flex-col items-center rounded-xl px-1.5 py-1 transition-all',
+                  'group relative flex min-w-[38px] md:min-w-[48px] flex-col items-center rounded-xl px-1.5 py-0.5 transition-all sm:py-1',
                   'hover:bg-muted/30',
                   isHoverValid ? 'ring-2 ring-primary/50 bg-primary/8' : '',
                   isSuccess ? 'bg-primary/10' : ''
@@ -283,7 +283,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, dueMark
 
                 <span
                   className={cn(
-                    'relative mt-0.5 inline-flex h-7 w-7 items-center justify-center text-subhead md:h-8 md:w-8 md:text-body leading-tight tabular-nums transition-colors',
+                    'relative mt-0 inline-flex h-7 w-7 items-center justify-center text-subhead sm:mt-0.5 md:h-8 md:w-8 md:text-body leading-tight tabular-nums transition-colors',
                     isCurrentDay || (circleSelected && isSelected)
                       ? 'font-semibold text-foreground'
                       : isSelected
@@ -296,7 +296,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, dueMark
                   {!circleSelected && isSelected && !isCurrentDay && <DoodleUnderline variant={day.getDate()} />}
                 </span>
 
-                <div className={cn('mt-0.5 flex items-center gap-0.5', dueMarks ? 'h-3.5' : 'h-1.5')}>
+                <div className={cn('flex items-center gap-0.5 sm:mt-0.5', dueMarks ? 'h-3.5' : 'h-1.5')}>
                   {hasRecord ? <div className="h-1 w-1 rounded-full bg-primary/35" /> : null}
                   {dueMarks?.has(dateStr) ? <DoodleFlag className="text-foreground/70" /> : null}
                 </div>
