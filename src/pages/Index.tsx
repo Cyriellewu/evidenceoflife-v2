@@ -173,7 +173,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setVoiceSeed(seedText?.trim() ? seedText.trim() : null);
     setVoiceSheetOpen(true);
   }, []);
-  // Phone navigation is a side drawer (MobileNavChrome): left-edge swipe or the ink menu doodle.
+  // Phone navigation is a side drawer (MobileNavChrome): opened by the left-edge swipe (keyboard: a hidden Open menu button).
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   // Phone Today panes (Tasks | Timeline | Recap): the plan sub-pane lives in
   // localStorage + an event (PlanPaneSwitcher); mirror it here for swipes.
@@ -720,7 +720,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 goToTab(tab);
               }}
               hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile')}
-              openerOnOwnLine={!activeSheet && activeTab === 'profile'}
               centerSlot={
                 activeSheet
                   ? (activeSheet === 'notes' || activeSheet === 'postmarks'

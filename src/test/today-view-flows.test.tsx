@@ -421,16 +421,17 @@ describe('TodayView hero date', () => {
   });
 });
 
-describe('TodayView header date (pm-09)', () => {
-  it('names only the month: no big numeral and no weekday next to the artwork', () => {
+describe('TodayView header date (owner restored it after pm-09)', () => {
+  it('shows the big day numeral, the weekday and the month beside the artwork', () => {
     renderToday();
     const header = screen.getByTestId('today-header');
     const month = within(header).getByTestId('today-month');
     expect(month).toHaveTextContent('June');
-    expect(month.className).toContain('font-handwriting');
     const text = header.textContent ?? '';
-    expect(text).not.toMatch(/\b10\b/);
-    expect(text).not.toMatch(/Wed(nesday)?/);
+    // Rejected: a month-only header ("December"). The date and month are both written.
+    expect(text).toMatch(/(^|\D)10(\D|$)/);
+    expect(text).toMatch(/Wed/);
+    expect(text).toMatch(/2026/);
   });
 });
 

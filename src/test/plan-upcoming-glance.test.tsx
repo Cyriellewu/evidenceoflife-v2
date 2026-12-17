@@ -71,13 +71,23 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(onViewDues).toHaveBeenCalledTimes(1);
   });
 
-  it('with nothing due it writes the quiet line with no link or button', () => {
-    renderGlance([]);
+  it('with nothing due the quiet line is itself the way in to all the dues', () => {
+    const onViewDues = vi.fn();
+    renderGlance([], { onViewDues });
     const line = screen.getByTestId('plan-nothing-due');
     expect(line).toHaveTextContent('nothing due this week');
-    expect(line.closest('button')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(line.tagName).toBe('BUTTON');
+    expect(line.className).toContain('min-h-11');
+    expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByText(/^all/)).toBeNull();
+    fireEvent.click(line);
+    expect(onViewDues).toHaveBeenCalledTimes(1);
+  });
+
+  it('with nothing due and no due list to open, it stays a plain line', () => {
+    renderGlance([], { onViewDues: undefined });
+    expect(screen.getByTestId('plan-nothing-due').tagName).toBe('P');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 
