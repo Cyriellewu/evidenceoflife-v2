@@ -3,7 +3,8 @@ import { switchToRecap, todayTab } from './support/phone';
 
 // The visible menu button (top right) opens the drawer; the left-edge swipe does too.
 async function openDrawer(page: import('@playwright/test').Page) {
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
 }
 
 // Core daily flows on the backend-free /demo-app at a phone viewport (390x844).
