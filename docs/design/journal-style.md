@@ -367,3 +367,14 @@ Owner: "When I tap into the timer there is too much in it; it is hard to use. No
 - **Kept as C (classic):** the earlier overlay, only for comparison and for its tests.
 - **Cut from the running view:** tag chip, tree stage words (Seed, Sprout, Big Tree), "Previously 30m · Task 65%", the "Ends at" row (often already past), the separate × discard, the progress slider and its hint paragraph, and the second "how did it feel" sheet with mood emoji. Discard now asks twice in the finish step.
 - **Pill (pm-05, pm-15):** one pill on every page (the round phone bubble is gone). It shows elapsed time with a unit ("12m", not "07:04"), sits on the page colour so text never shows through, and its height is kept free at the bottom of the task list, timeline and calendar (`--timer-pill-reserve`). Only one task row reads as Ongoing: the timer started last.
+
+## Phone navigation: bottom row, no ☰ (2026-12, pm-33 / pm-17 / pm-18)
+
+Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer is gone from every page, and so is its left-edge swipe (an edge swipe now does nothing in the app).
+
+- **Bottom row (`PhoneTabBar`):** Day · Calendar · Map · Notes · Me, ink doodle icons (`currentColor`) with handwritten words, solid page background with a hairline top rule. No glass pill. Active word is ink with a short hand-drawn underline; others are muted. It hides while a text field has focus.
+- **Layout A (default):** five equal slots, icon over word, Profile is the fifth word "Me". **Layout B (`?navLayout=b`):** one slimmer line, icon beside word for the four places, the avatar at the end. A wins on ease of use: every slot has a word and an equal tap target, and at 375px B's "Calendar" crowds its neighbours.
+- **Space, not overlap:** the row raises `--today-switcher-h` / `--today-dock-bottom` (composers, timer pills and toasts already read them) and shortens `<main>` by `--phone-nav-space`, so nothing sits under it.
+- **Top bar** keeps only a back slot and a title slot, and folds away when both are empty (Map world view). Notes has no top title: the row already says Notes (no duplicate label).
+- **pm-17:** Settings is the last line of Profile (gear doodle + handwritten word), not a gear on the cover photo.
+- **pm-18:** the Day pane pill shows the pane's word (Tasks / Timeline / Recap) instead of a note icon; desktop's first option reads "Tasks · Timeline" so both screens use the same three words.

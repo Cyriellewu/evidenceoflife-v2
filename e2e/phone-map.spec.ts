@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { checkAll, expectMaxLines, expectNoHorizontalOverflow, expectNotClipped } from './support/layout';
-import { goViaDrawer } from './support/phone';
+import { goViaNav } from './support/phone';
 import { openStress, shot } from './support/stress';
 
 // Map list cards on the stress fixture: two nearby small towns (Reno and a
@@ -12,7 +12,7 @@ import { openStress, shot } from './support/stress';
 test.describe('Map list @phone', () => {
   test.beforeEach(async ({ page }, info) => {
     await openStress(page);
-    await goViaDrawer(page, 'Map');
+    await goViaNav(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
     await expect(page.locator('[aria-label^="Dubai —"]')).toBeVisible();
     await page.locator('[aria-label^="Dubai —"]').scrollIntoViewIfNeeded();

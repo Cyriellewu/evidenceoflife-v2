@@ -1,8 +1,8 @@
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
-import { switchToRecap } from './support/phone';
+import { goViaNav, switchToRecap } from './support/phone';
 
 // Swiping the Today content moves between Tasks / Timeline / Recap on a phone,
-// using real touch input through CDP. Edge swipes still belong to the drawer.
+// using real touch input through CDP. There is no drawer: an edge swipe does nothing here.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 async function swipe(cdp: CDPSession, from: [number, number], to: [number, number], steps = 8) {
@@ -30,8 +30,7 @@ async function expandDock(page: Page) {
   await page.waitForTimeout(350);
 }
 
-// The composer is a fixed dock measured from its pane. A measurement taken
-// while the drawer shell was scaled/pushed used to leave it a tiny sliver.
+// The composer is a fixed dock measured from its pane; it must never be a sliver.
 async function expectComposerFullWidth(page: Page, placeholder: RegExp) {
   const composer = page.getByPlaceholder(placeholder).filter({ visible: true }).first().locator('xpath=ancestor::*[@data-testid="composer-box"]');
   await expect(composer).toBeVisible();
@@ -44,7 +43,7 @@ async function expectComposerFullWidth(page: Page, placeholder: RegExp) {
   }).toBeLessThanOrEqual(390);
 }
 
-test('swiping the content switches panes; edge swipes open the drawer instead', async ({ page }) => {
+test('swiping the content switches panes; edge swipes open nothing', async ({ page }) => {
   await openDemo(page);
   const cdp = await page.context().newCDPSession(page);
   const tab = (name: string) => page.getByTestId('today-switcher-dock').locator('[role=tab]').filter({ hasText: new RegExp(`^${name}$`) });
@@ -64,17 +63,9 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   expect(switcherBox!.y - (composerBox!.y + composerBox!.height)).toBeGreaterThanOrEqual(10);
   expect(switcherBox!.y + switcherBox!.height).toBeLessThanOrEqual(844);
 
-  // Drawer open (edge swipe) and close (swipe left) must not squeeze the composer.
-  await swipe(cdp, [6, 400], [200, 404]);
-  await expect(page.getByRole('dialog')).toBeVisible();
-  // Scrolling the pushed card fires scroll events while the shell is scaled.
-  await page.evaluate(() => window.dispatchEvent(new Event('scroll')));
-  await page.waitForTimeout(100);
-  // Open, the composer is scaled with the card (about 0.92 x 336), never a sliver.
-  await expect.poll(async () => (await page.getByPlaceholder(/What happened/i).filter({ visible: true }).first().locator('xpath=ancestor::*[@data-testid="composer-box"]').boundingBox())?.width ?? 0).toBeGreaterThan(250);
-  await swipe(cdp, [250, 600], [60, 606]);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expectComposerFullWidth(page, /What happened/i);
+  // The expanded dock sits above the bottom nav row, never on it.
+  const rowTop = (await page.getByTestId('phone-tab-bar').boundingBox())!.y;
+  expect(switcherBox!.y + switcherBox!.height).toBeLessThanOrEqual(rowTop);
 
   // Right swipe (finger moves right) goes back: Recap -> Timeline -> Tasks.
   await swipe(cdp, [120, 500], [300, 506]);
@@ -103,10 +94,8 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
   await expectComposerFullWidth(page, /What happened/i);
 
-  // A swipe from the left edge opens the drawer and leaves the pane alone.
+  // A swipe from the left edge opens no drawer (pm-33) and leaves the pane alone.
   await swipe(cdp, [6, 400], [200, 404]);
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await swipe(cdp, [250, 600], [60, 606]);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
   await expectComposerFullWidth(page, /What happened/i);
@@ -215,7 +204,7 @@ test('dragging the switcher thumb follows the finger and snaps to a segment; swi
   await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('swiping the drawer open and closed on Calendar keeps Calendar, with no home page behind it', async ({ page }) => {
+test('edge swipes on Calendar keep Calendar, with no home page behind it', async ({ page }) => {
   await openDemo(page);
   const historyLength = () => page.evaluate(() => window.history.length);
   const startLength = await historyLength();
@@ -223,11 +212,8 @@ test('swiping the drawer open and closed on Calendar keeps Calendar, with no hom
   const dialog = page.getByRole('dialog');
   const calendarShown = () => expect(page.getByTestId('calendar-view-switcher').filter({ visible: true })).toBeVisible();
 
-  // Go to Calendar through the drawer.
-  await swipe(cdp, [6, 400], [200, 404]);
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Calendar' }).click();
-  await expect(dialog).toHaveCount(0);
+  // Go to Calendar through the bottom row.
+  await goViaNav(page, 'Calendar');
   await calendarShown();
 
   // Phones read an edge swipe as Back too, and Safari previews the previous
@@ -235,12 +221,10 @@ test('swiping the drawer open and closed on Calendar keeps Calendar, with no hom
   // there is no home page behind Calendar to flash.
   expect(await historyLength()).toBe(startLength);
   await swipe(cdp, [6, 400], [200, 404]);
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await calendarShown();
 
-  // Swipe left to close, and sideways swipes in the content: still Calendar.
-  await swipe(cdp, [250, 600], [60, 606]);
-  await expect(dialog).toHaveCount(0);
+  // Sideways swipes in the content: still Calendar.
   await swipe(cdp, [300, 500], [120, 506]);
   await swipe(cdp, [120, 500], [300, 506]);
   await expect(page.getByRole('tab', { name: 'Recap', exact: true })).toHaveCount(0);

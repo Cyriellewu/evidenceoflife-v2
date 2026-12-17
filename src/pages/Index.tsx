@@ -18,6 +18,8 @@ import { format, isSameDay, parseISO, subDays } from 'date-fns';
 import { SideNav } from '@/components/SideNav';
 import { SheetSwitcher } from '@/components/sheet/SheetSwitcher';
 import { MobileNavChrome } from '@/components/MobileNavChrome';
+import { PhoneTabBar } from '@/components/PhoneTabBar';
+import { PHONE_NAV_RETURN_MS, readPhoneNavLayout, usePhoneNavSpace } from '@/lib/phoneNav';
 import { PlanPaneSwitcher, writePlanMobilePane, readPlanMobilePane, PLAN_MOBILE_PANE_EVENT, type PlanMobilePane, type TodayPane } from '@/components/PlanPaneSwitcher';
 import { TodaySwitcherDock } from '@/components/TodaySwitcherDock';
 import { useTextEntryFocus } from '@/hooks/useTextEntryFocus';
@@ -165,7 +167,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setVoiceSeed(seedText?.trim() ? seedText.trim() : null);
     setVoiceSheetOpen(true);
   }, []);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Phone navigation is the bottom row (PhoneTabBar); ?navLayout=a|b picks its look.
+  const phoneNavLayout = readPhoneNavLayout(searchParams.get('navLayout'));
   // Phone Today panes (Tasks | Timeline | Recap): the plan sub-pane lives in
   // localStorage + an event (PlanPaneSwitcher); mirror it here for swipes.
   const [planPane, setPlanPane] = useState<PlanMobilePane>(() => readPlanMobilePane());
@@ -189,7 +192,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const typing = useTextEntryFocus(showTodaySwitcher);
   const currentTodayPane: TodayPane = todayMode === 'recap' ? 'recap' : planPane;
   // Collapsed by default (one pill left of the composer); only a tap on the pill expands it.
-  const { state: switcherState, expand: expandSwitcher, collapse: collapseSwitcher } = useScrollDirectionState(showTodaySwitcher && !mobileNavOpen, currentTodayPane);
+  const { state: switcherState, expand: expandSwitcher, collapse: collapseSwitcher } = useScrollDirectionState(showTodaySwitcher, currentTodayPane);
   // Reserves the dock's height (expanded) or the pill's width (collapsed) for the fixed composers (index.css).
   useEffect(() => {
     if (!showTodaySwitcher || typing) return;
@@ -205,8 +208,25 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     const id = window.setTimeout(() => root.setAttribute('data-today-switcher-live', ''), 400);
     return () => { window.clearTimeout(id); root.removeAttribute('data-today-switcher-live'); };
   }, [showTodaySwitcher, typing]);
+  const showPhoneNav = isMobile && (publicDemo || !landingDemoMode);
+  // The row hides with the keyboard so only the input shows.
+  const textEntryFocused = useTextEntryFocus(showPhoneNav);
+  // Come back a moment after the field lets go: tapping Send blurs the field on
+  // pointer-down, and an instant return would move the composer up under the
+  // finger before the tap lands (the click was lost).
+  const [phoneNavTyping, setPhoneNavTyping] = useState(false);
+  useEffect(() => {
+    if (textEntryFocused) { setPhoneNavTyping(true); return; }
+    const id = window.setTimeout(() => setPhoneNavTyping(false), PHONE_NAV_RETURN_MS);
+    return () => window.clearTimeout(id);
+  }, [textEntryFocused]);
+  usePhoneNavSpace({
+    visible: showPhoneNav && !phoneNavTyping,
+    layout: phoneNavLayout,
+    todayDockExpanded: showTodaySwitcher && !typing && switcherState === 'expanded',
+  });
   useTodayPaneSwipe(
-    isMobile && activeTab === 'today' && !activeSheet && !mobileNavOpen && !voiceSheetOpen,
+    isMobile && activeTab === 'today' && !activeSheet && !voiceSheetOpen,
     currentTodayPane,
     (pane) => {
       markPaneDirection(currentTodayPane, pane);
@@ -216,7 +236,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     },
   );
   const mainScrollRef = useRef<HTMLElement>(null);
-  useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo, onEdgeBack: () => setMobileNavOpen(true) });
+  useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo });
   const openDues = useCallback(() => setActiveSheet('dues'), []);
   const upcomingSwitcher = (
     <SheetSwitcher<'dues' | 'habits'>
@@ -664,7 +684,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   useTimerPillReserve(shellTimerRef, shellTimerVisible);
 
   return (
-    <div className="nav-shell relative h-screen flex overflow-hidden" data-nav-open={mobileNavOpen ? 'true' : 'false'}>
+    <div className="nav-shell relative h-screen flex overflow-hidden">
       <div aria-hidden className="app-ambient" />
       <div className="flex min-w-0 flex-1 h-full min-h-0">
         <AppSectionErrorBoundary label="SideNav">
@@ -678,26 +698,19 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             }}
           />
         </AppSectionErrorBoundary>
-        <main ref={mainScrollRef} className="flex-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 md:pb-0 lg:px-4">
+        {/* --phone-nav-space (PhoneTabBar) shortens the page so it ends above the bottom row. */}
+        <main ref={mainScrollRef} className={cn('mb-[var(--phone-nav-space,0px)] flex-1 min-h-0 min-w-0 overflow-y-auto px-2 sm:px-3 md:mb-0 md:pb-0 lg:px-4', showPhoneNav ? 'pb-2' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))]')}>
           <AppSectionErrorBoundary label="MainContent">
           {(publicDemo || !landingDemoMode) && (
             <MobileNavChrome
-              open={mobileNavOpen}
-              onOpenChange={setMobileNavOpen}
-              activeTab={activeSheet ? tabForSheet(activeSheet, postmarksTab) : activeTab}
-              activeSheet={activeSheet}
-              onTabChange={(tab) => {
-                if (tab === 'notes') { setActiveSheet('notes'); return; }
-                setActiveSheet(null);
-                goToTab(tab);
-              }}
               hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile')}
               centerSlot={
-                activeSheet
-                  ? (activeSheet === 'notes' || activeSheet === 'postmarks'
-                    ? <span className="max-w-[42vw] truncate font-display text-headline text-foreground">{activeSheet === 'postmarks' ? t(postmarksTab === 'keepsakes' ? 'collection.title' : 'travel.title') : lang === 'zh' ? '笔记' : 'Notes'}</span>
-                    : upcomingSwitcher)
-                  : undefined
+                // Notes has no title here: the bottom row already says Notes.
+                activeSheet === 'postmarks'
+                  ? <span className="max-w-[42vw] truncate font-display text-headline text-foreground">{t(postmarksTab === 'keepsakes' ? 'collection.title' : 'travel.title')}</span>
+                  : activeSheet === 'dues' || activeSheet === 'habits'
+                    ? upcomingSwitcher
+                    : undefined
               }
             />
           )}
@@ -830,12 +843,12 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               and desktop — not panels sliding in from the side. */}
           <PageTitleInTopBarContext.Provider value={isMobile}>
           {activeSheet === 'notes' && (
-            <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
+            <div className="mx-auto flex min-h-[calc(100dvh-4rem-var(--phone-nav-space,0px))] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
               <StickyNotesView />
             </div>
           )}
           {activeSheet === 'postmarks' && (
-            <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
+            <div className="mx-auto flex min-h-[calc(100dvh-4rem-var(--phone-nav-space,0px))] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
               <PostmarkAlbumView
                 key={postmarksTab}
                 initialTab={postmarksTab}
@@ -856,7 +869,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             </div>
           )}
           {(activeSheet === 'dues' || activeSheet === 'habits') && (
-            <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
+            <div className="mx-auto flex min-h-[calc(100dvh-4rem-var(--phone-nav-space,0px))] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
               {activeSheet === 'habits'
                 ? <HabitsView titleSlot={upcomingSwitcher} />
                 : (
@@ -1033,6 +1046,19 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             </div>
           ))}
         </div>
+      )}
+
+      {showPhoneNav && (
+        <PhoneTabBar
+          layout={phoneNavLayout}
+          hidden={phoneNavTyping || voiceSheetOpen}
+          activeTab={activeSheet ? tabForSheet(activeSheet, postmarksTab) : activeTab}
+          onTabChange={(tab) => {
+            if (tab === 'notes') { setActiveSheet('notes'); return; }
+            setActiveSheet(null);
+            goToTab(tab);
+          }}
+        />
       )}
 
       {!landingDemoMode && activeTab !== 'map' && (

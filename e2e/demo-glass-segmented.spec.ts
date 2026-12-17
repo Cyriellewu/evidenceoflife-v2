@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { goViaNav } from './support/phone';
 
 // Shared segmented control + photo lightbox backdrop close, on /demo-app at 390px.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -9,10 +10,7 @@ async function openDemo(page: Page) {
 }
 
 async function openProfile(page: Page) {
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('dialog').getByRole('button', { name: 'Demo User' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await goViaNav(page, 'Me');
 }
 
 test('Settings theme control is an ink tablist and switches with a sliding thumb', async ({ page }) => {
