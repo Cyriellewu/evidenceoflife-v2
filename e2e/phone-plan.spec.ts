@@ -24,19 +24,20 @@ test.describe('Plan Tasks pane @phone', () => {
     await openStress(page);
   });
 
-  test('Day header is compact: artwork, date and menu stay, the week strip rises', async ({ page }) => {
+  test('Day header keeps the full artwork and a whole date, with no menu button beside it', async ({ page }) => {
     const header = page.getByTestId('today-header');
-    const strip = page.getByTestId('week-date-strip').filter({ visible: true }).first();
     await expect(header).toBeVisible();
-    const h = (await header.boundingBox())!;
-    const w = (await strip.boundingBox())!;
-    // Before the compact header this was ~109px tall and the strip ended ~191px below its top.
-    expect(h.height, 'header height').toBeLessThanOrEqual(72);
-    expect(w.y + w.height - h.y, 'header top to week strip bottom').toBeLessThanOrEqual(140);
-    await expect(header.locator('img').first()).toBeVisible();
-    await expect(page.getByTestId('today-month')).toBeVisible();
-    await expect(page.getByTestId('mobile-menu-button')).toBeVisible();
-    await expectNoOverlap(page.getByTestId('today-month'), page.getByTestId('mobile-menu-button'));
+    // The artwork is part of the page's look: the owner rejected the shrunken 54-60px capsule.
+    const art = (await header.locator('img').first().boundingBox())!;
+    expect(art.height, 'artwork height').toBeGreaterThanOrEqual(84);
+    // The month is written in full, not cut off.
+    const month = page.getByTestId('today-month');
+    await expect(month).toBeVisible();
+    const clipped = await month.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(clipped, 'month truncated').toBe(false);
+    // The drawer opens with the left-edge swipe; no menu button is drawn beside the date.
+    const menu = (await page.getByTestId('mobile-menu-button').boundingBox())!;
+    expect(menu.width * menu.height, 'menu button drawn area').toBeLessThanOrEqual(1);
   });
 
   test('rows: nothing overflows or covers a title, and a running step reads Ongoing', async ({ page }, info) => {
