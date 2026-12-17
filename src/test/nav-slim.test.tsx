@@ -71,8 +71,8 @@ describe('top-level nav lists exactly Day / Calendar / Map / Notes', () => {
   });
 });
 
-describe('Plan carries the Upcoming and What to eat entries', () => {
-  const renderPlan = (props: { onViewDues?: () => void; onOpenFood?: () => void }) =>
+describe('Plan carries the Upcoming entry and no What to eat entry', () => {
+  const renderPlan = (props: { onViewDues?: () => void; upcoming?: { id: string; title: string; due_date: string }[] }) =>
     render(
       <LanguageProvider>
         <PlanView
@@ -97,23 +97,21 @@ describe('Plan carries the Upcoming and What to eat entries', () => {
       </LanguageProvider>,
     );
 
-  it('Upcoming calls onViewDues and What to eat calls the food opener', () => {
+  const due = [{ id: 'd1', title: 'Essay', due_date: '2026-06-12' }];
+
+  it('Upcoming calls onViewDues, and Plan has no What to eat entry', () => {
     const onViewDues = vi.fn();
-    const onOpenFood = vi.fn();
-    renderPlan({ onViewDues, onOpenFood });
-    const entries = screen.getByTestId('plan-shortcuts');
-    fireEvent.click(within(entries).getByRole('button', { name: 'Upcoming' }));
+    renderPlan({ onViewDues, upcoming: due });
+    fireEvent.click(within(screen.getByTestId('plan-shortcuts')).getByRole('button', { name: 'Upcoming' }));
     expect(onViewDues).toHaveBeenCalledTimes(1);
-    expect(onOpenFood).not.toHaveBeenCalled();
-    fireEvent.click(within(entries).getByRole('button', { name: 'What to eat' }));
-    expect(onOpenFood).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'What to eat' })).toBeNull();
+    expect(screen.queryByText('what to eat?')).toBeNull();
   });
 
-  it('uses doodle icons and shows no entry whose opener is missing', () => {
-    renderPlan({ onOpenFood: vi.fn() });
-    const entries = screen.getByTestId('plan-shortcuts');
-    expect(within(entries).queryByRole('button', { name: 'Upcoming' })).toBeNull();
-    expect(entries.querySelector('[data-testid="doodle-icon-bowl"]')).not.toBeNull();
+  it('with nothing due Plan keeps the quiet line but no link to an empty page', () => {
+    renderPlan({ onViewDues: vi.fn(), upcoming: [] });
+    expect(screen.getByTestId('plan-nothing-due')).toHaveTextContent('nothing due this week');
+    expect(screen.queryByRole('button', { name: 'Upcoming' })).toBeNull();
   });
 });
 

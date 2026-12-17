@@ -30,10 +30,10 @@ export async function switchToRecap(page: Page) {
 }
 
 /**
- * Upcoming and What to eat are not nav rows: they are entries at the top of the
- * Plan task list on Day. Land on Day (the Tasks pane) and open one of them.
+ * Upcoming is not a nav row: it is an entry at the top of the Plan task list on
+ * Day (shown only while a deadline is open). Land on Day (the Tasks pane) and open it.
  */
-export async function openFromPlan(page: Page, name: 'Upcoming' | 'What to eat') {
+export async function openFromPlan(page: Page, name: 'Upcoming') {
   await page.getByTestId('plan-shortcuts').getByRole('button', { name }).click();
 }
 
