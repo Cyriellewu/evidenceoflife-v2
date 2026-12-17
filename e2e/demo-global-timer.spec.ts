@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { goViaNav, type PhoneNavTarget } from './support/phone';
 
 // The focus timer chip follows the user to every page while a timer runs.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -20,11 +21,11 @@ async function expandDock(page: Page) {
 }
 
 // Upcoming is no nav row: it is the entry at the top of Plan on Day. From Day the
-// entry is tapped directly; from anywhere else the bottom row goes to Day first.
+// entry is tapped directly; from anywhere else the side drawer goes to Day first.
 async function goTo(page: Page, name: string) {
   const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
   if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
-  await page.getByTestId('phone-tab-bar').getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
+  await goViaNav(page, name === 'Upcoming' ? 'Day' : name as PhoneNavTarget);
   if (name === 'Upcoming') await entry.click();
 }
 
@@ -55,11 +56,10 @@ test.describe('global timer chip (390x844)', () => {
     for (const name of ['Upcoming', 'Calendar', 'Notes', 'Map']) {
       await goTo(page, name);
       await expect(chips(page), `chip on ${name}`).toHaveCount(1);
-      // Fully on screen, above the bottom nav row, and the same pill as on Day (pm-05).
+      // Fully on screen, and the same pill as on Day (pm-05).
       await expect.poll(async () => {
         const box = await chips(page).first().boundingBox();
-        const row = await page.getByTestId('phone-tab-bar').boundingBox();
-        return !!box && !!row && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= row.y;
+        return !!box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
       }, { message: `chip on screen on ${name}` }).toBe(true);
       await expect(chips(page).first()).not.toHaveAttribute('data-compact');
       // elapsed time with a unit, not a clock time (pm-15)

@@ -109,7 +109,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
         'relative border-border transition-[width] duration-200 ease-out',
         isPanel
           ? 'flex w-full flex-col border-0 bg-transparent'
-          : // Phones use the bottom row (PhoneTabBar) instead — keep the
+          : // Phone layout uses a side drawer (MobileNavChrome) — keep the
             // permanent rail out of the flex flow so content is full-bleed.
             'nav-paper hidden md:block flex-shrink-0 border-r border-transparent bg-[hsl(var(--surface-contrast))]',
         !isPanel && (expanded ? 'w-[268px]' : 'w-[52px]'),
