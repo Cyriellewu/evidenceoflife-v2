@@ -1,10 +1,9 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { goViaNav, pickTodayPane, type PhoneNavTarget } from './support/phone';
 
 // Classic focus timer overlay (?timerLayout=c) on /demo-app: an edited end time
-// is what gets saved, and every key control stays fully on screen on a small
-// phone with long titles. The default sheet layout is covered by
-// demo-timer-sheet.spec.ts.
+// is what gets saved, and every key control stays fully on screen in a short
+// window with long titles. `?timerLayout` is desktop-only (a phone always runs
+// the journal page, demo-timer-sheet.spec.ts), so this runs on desktop widths.
 
 const EN_TITLE = 'Prepare the quarterly planning review deck for the whole leadership team';
 const ZH_TITLE = '准备季度规划评审材料并同步给整个领导团队以及所有相关的合作伙伴负责人';
@@ -14,6 +13,11 @@ async function openDemo(page: Page) {
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 
+// Desktop Day: Plan (tasks + timeline) or Recap, picked from the header toggle.
+async function pickTodayPane(page: Page, name: 'Tasks' | 'Recap') {
+  await page.getByTestId(name === 'Recap' ? 'today-mode-toggle-recap' : 'today-mode-toggle-plan').click();
+}
+
 async function startTimerOnLastTask(page: Page) {
   await pickTodayPane(page, 'Tasks');
   await page.getByTestId('task-timer-button').last().click();
@@ -21,11 +25,11 @@ async function startTimerOnLastTask(page: Page) {
 }
 
 // Upcoming is no nav row: it is the entry at the top of Plan on Day. From Day the
-// entry is tapped directly; from anywhere else the side drawer goes to Day first.
+// entry is tapped directly; from anywhere else the rail goes to Day first.
 async function goTo(page: Page, name: string) {
   const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
   if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
-  await goViaNav(page, name === 'Upcoming' ? 'Day' : name as PhoneNavTarget);
+  await page.getByRole('complementary').getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
   if (name === 'Upcoming') await entry.click();
 }
 
@@ -39,8 +43,8 @@ async function expectInViewport(page: Page, loc: Locator, label: string) {
   expect(box.y + box.height, `${label} bottom`).toBeLessThanOrEqual(vp.height + 0.5);
 }
 
-test.describe('end time edit (390x844)', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+test.describe('end time edit (1280x800)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
 
   async function startForgotten(page: Page) {
     // The demo shows 8 April 2026; start the clock there so the session lands on the viewed day.
@@ -73,7 +77,7 @@ test.describe('end time edit (390x844)', () => {
     await startForgotten(page);
     await page.getByText(/Ends at/).click();
     await page.locator('input[type="time"]').fill('10:40');
-    await page.mouse.click(195, 800); // tap outside: minimise
+    await page.mouse.click(20, 780); // click outside: minimise
     await expect(page.getByTestId('focus-ring')).toHaveCount(0);
     await page.locator('[data-floating-timer]:visible').first().click();
     await page.getByTitle('Stop').click();
@@ -83,8 +87,8 @@ test.describe('end time edit (390x844)', () => {
   });
 });
 
-test.describe('overlay stays on screen (360x740)', () => {
-  test.use({ viewport: { width: 360, height: 740 } });
+test.describe('overlay stays on screen (1024x640)', () => {
+  test.use({ viewport: { width: 1024, height: 640 } });
 
   for (const [name, title] of [['en', EN_TITLE], ['zh', ZH_TITLE]] as const) {
     test(`long ${name} title: timer and stop panel fit the viewport`, async ({ page }) => {
@@ -131,7 +135,7 @@ test.describe('overlay stays on screen (360x740)', () => {
   test('a task with progress and prior time fits on every page the chip opens it from', async ({ page }) => {
     await openDemo(page);
     await startTimerOnLastTask(page);
-    await page.mouse.click(180, 700);
+    await page.mouse.click(20, 620);
     for (const name of ['Upcoming', 'Calendar', 'Notes', 'Map']) {
       await goTo(page, name);
       await page.locator('[data-floating-timer]:visible').first().click();

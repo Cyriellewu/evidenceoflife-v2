@@ -7,6 +7,10 @@
  * - `b` (default): sheet. No full overlay: the pill expands in place into a
  *   compact sheet, and Finish turns that sheet into "What did you do?" + Save.
  * - `c`: classic. The earlier overlay (ring, tree stage, end-time row, slider).
+ *
+ * The param is desktop-only. A phone (max-width 767px) always gets `b`: its
+ * running timer is the journal page and its minimised timer the round bubble
+ * (owner's pick), so `?timerLayout=a|c` never swaps in the older phone views.
  */
 export type TimerLayout = 'a' | 'b' | 'c';
 
@@ -14,7 +18,13 @@ export const DEFAULT_TIMER_LAYOUT: TimerLayout = 'b';
 
 let cached: TimerLayout | null = null;
 
+/** Same check as `useIsMobile`: the phone layout below 768px. */
+export function isPhoneViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < 768;
+}
+
 export function getTimerLayout(): TimerLayout {
+  if (isPhoneViewport()) return 'b';
   if (cached) return cached;
   let raw: string | null = null;
   try {
@@ -52,26 +62,4 @@ export function formatElapsedShort(sec: number, lang: string): string {
   }
   if (h === 0) return `${m}m`;
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
-}
-
-/**
- * Prototype only: `?timerDesign=a|b|c` swaps the phone's running timer and its
- * minimised bubble for one of three designs the owner is choosing between.
- * a = quiet ring, b = journal page, c = big plant in a thin ink circle.
- * Without the param nothing changes (null).
- */
-export type TimerDesign = 'a' | 'b' | 'c';
-
-let cachedDesign: TimerDesign | null | undefined;
-
-export function getTimerDesign(): TimerDesign | null {
-  if (cachedDesign !== undefined) return cachedDesign;
-  let raw: string | null = null;
-  try {
-    raw = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('timerDesign');
-  } catch {
-    raw = null;
-  }
-  cachedDesign = raw === 'a' || raw === 'b' || raw === 'c' ? raw : null;
-  return cachedDesign;
 }
