@@ -5,10 +5,13 @@ import { PlanListModeToggle, PLAN_LIST_MODE_KEY, readPlanListMode } from '@/comp
 describe('PlanListModeToggle', () => {
   beforeEach(() => { try { localStorage.removeItem(PLAN_LIST_MODE_KEY); } catch { /* ignore */ } });
 
-  it('is the shared glass segmented control with named tabs', () => {
+  it('is ink on the page (no glass pill) with named tabs, the current one underlined', () => {
     render(<PlanListModeToggle />);
     const list = screen.getByRole('tablist', { name: /List layout|列表布局/ });
-    expect(list).toHaveClass('glass-thin');
+    expect(list.className).not.toMatch(/glass|border|bg-/);
+    expect(screen.queryByTestId('sliding-thumb')).toBeNull();
+    expect(screen.getByTestId('plan-list-mode-flat').querySelector('[data-testid="plan-list-mode-mark"]')).not.toBeNull();
+    expect(screen.getByTestId('plan-list-mode-grouped').querySelector('[data-testid="plan-list-mode-mark"]')).toBeNull();
     const [flat, grouped] = screen.getAllByRole('tab');
     expect(flat).toHaveAccessibleName();
     expect(grouped).toHaveAccessibleName();

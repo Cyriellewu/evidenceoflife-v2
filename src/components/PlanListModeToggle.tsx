@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { LayoutGrid, List } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
-import { SlidingSegmented } from '@/components/SlidingSegmented';
 
 export type PlanListMode = 'grouped' | 'flat';
 
@@ -66,23 +65,36 @@ export function PlanListModeToggle({ className, compact = false }: { className?:
     );
   }
 
+  // Written on the dot-grid page, not a glass pill: two ink icons, the current one
+  // darker with a short pen stroke under it.
   return (
-    <SlidingSegmented<PlanListMode>
-      ariaLabel={lang === 'zh' ? '列表布局' : 'List layout'}
-      value={mode}
-      className={className}
-      buttonClassName="flex items-center px-[7px] py-[6px]"
-      options={options.map(({ value, title, Icon }) => ({
-        value,
-        testId: `plan-list-mode-${value}`,
-        label: (
-          <>
-            <Icon size={14} strokeWidth={2} aria-hidden />
+    <div role="tablist" aria-label={lang === 'zh' ? '列表布局' : 'List layout'} data-testid="plan-list-mode" className={cn('flex items-center gap-1', className)}>
+      {options.map(({ value, title, Icon }) => {
+        const active = mode === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            title={title}
+            data-testid={`plan-list-mode-${value}`}
+            onClick={() => { setMode(value); writePlanListMode(value); }}
+            className={cn(
+              'relative flex h-9 w-9 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              active ? 'text-foreground' : 'text-muted-foreground/60 hover:text-foreground',
+            )}
+          >
+            <Icon size={15} strokeWidth={2} aria-hidden />
             <span className="sr-only">{title}</span>
-          </>
-        ),
-        onSelect: () => { setMode(value); writePlanListMode(value); },
-      }))}
-    />
+            {active && (
+              <svg aria-hidden data-testid="plan-list-mode-mark" viewBox="0 0 20 4" width={16} height={4} className="absolute bottom-1 left-1/2 -translate-x-1/2 text-primary" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
+                <path d="M1.5 2.6 C6 1.4 12 1.6 18.5 2.2" />
+              </svg>
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 }
