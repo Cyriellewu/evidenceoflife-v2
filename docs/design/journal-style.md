@@ -244,3 +244,11 @@ Owner: the Recap still looked like several apps stitched together next to the jo
 ## Map world view: ink on the page, no pills or cards
 
 The desktop/phone Map world view follows the Day page: no bordered pills, boxed cards or filled badges. "Day route" is an icon plus muted text (icon only on phone), "Visited cities" are plain lines (name, "N places" meta, a muted visit count and a hand-drawn chevron; the landmark stamp stays), and the globe's credits "i" is a bare muted glyph with no disc. "Connect widget" (the Scriptable key) is a setup action, so it moved to Settings → Connections and is disabled in the public demo. Pins stay gold.
+
+## Day leftovers: On this day, phone header (2026-12)
+
+- **On this day is written on the page.** Last boxed card in desktop Recap's left column. No border, fill, gradient, shadow or radius; title in the same `text-headline` as Route/Revisit, the "One year ago" label in muted footnote on the same baseline (like Route's "5 places"). The photo stays a small print (`rounded-md` and a soft shadow, because it is a picture). Whole card is one 44px tap target; the "Revisit this day" line keeps `min-h-[44px]`. The clock icon is gone (the title does not need an emblem). Desktop only, as before.
+- **The demo never shows On this day.** All demo moments sit on 8 April 2026 (plus 6-7 April and 9 April), nothing on a past-year date or 14+ days back. The card is covered by `src/test/day-leftovers.test.tsx`; screenshots used a throwaway local seed that is not committed.
+- **Phone Day header is compact (variant A, chosen).** Capsule `clamp(54px,14vw,60px)` tall and 54% wide (was ~94px tall, 64%), "8 April" on one row with the weekday and year under it (the number and month used to take two rows), header padding trimmed, and the phone week strip loses ~12px of padding (names/circles/flags and their sizes unchanged). Header plus strip end ~62px higher at 390x844. Desktop and tablet (>= 640px) are untouched.
+  - **Rejected B (spacing only):** with the same trims but the old capsule and three-line date column the header is still ~98px; only ~25px gained, the capsule and date column set the height.
+  - Month is `text-headline` on phone so a long month ("September") still fits next to the number without running under the menu button.
