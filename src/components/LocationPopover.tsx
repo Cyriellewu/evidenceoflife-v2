@@ -188,6 +188,9 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
           return;
         }
         const nearby = await nearbyRecommendations(coords, lang);
+        // The person started typing while nearby was loading: their search
+        // results own the list now; don't replace them with nearby places.
+        if (searchRef.current.trim().length >= 2) return;
         setResults(nearby);
         setNearbyEmpty(nearby.length === 0);
         setCurrentAddress(null);
@@ -203,7 +206,8 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         setGeoHint(msg);
       } finally {
         setIsGettingLocation(false);
-        setIsSearching(false);
+        // A typed search running meanwhile clears its own spinner.
+        if (searchRef.current.trim().length < 2) setIsSearching(false);
       }
     }, [ensureCoords, lang]);
 
@@ -347,7 +351,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       >
         <MapPin size={15} className="flex-shrink-0 text-muted-foreground/55" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-subhead text-muted-foreground/80">
+          <span className="block break-words text-subhead leading-snug text-muted-foreground/80">
             {lang === 'zh' ? `把「${typedName}」存在我现在的位置` : `Save “${typedName}” at my current location`}
           </span>
           <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground/60">
@@ -392,7 +396,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
                 className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft))]"
               >
                 <MapPin size={15} className="flex-shrink-0 text-muted-foreground/55" />
-                <span className="min-w-0 truncate text-subhead text-muted-foreground/80">
+                <span className="min-w-0 break-words text-subhead leading-snug text-muted-foreground/80">
                   {lang === 'zh' ? `当前地址：${currentAddress.name}` : `Current address: ${currentAddress.name}`}
                 </span>
               </button>

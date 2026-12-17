@@ -144,3 +144,31 @@ describe('LocationPopover typed-name safety', () => {
     expect(onSelect).toHaveBeenCalledWith({ name: 'Hoboken', lat: home.lat, lng: home.lng, category: 'other' });
   });
 });
+
+describe('LocationPopover search vs. nearby', () => {
+  it('nearby places that load late never replace what the person typed', async () => {
+    let finishNearby: (v: unknown) => void = () => {};
+    nearbyRecommendations.mockReturnValue(new Promise(r => { finishNearby = r; }));
+    searchPlaces.mockResolvedValue([{ name: 'Columbia University, New York', lat: 40.8075, lng: -73.9619, category: 'other' }]);
+    sessionStorage.clear();
+    writeCachedGeoCoords(home);
+    render(<LocationPopover presentation="sheet" onSelect={vi.fn()} onClose={vi.fn()} />);
+    const input = screen.getByRole('searchbox') as HTMLInputElement;
+    await type(input, 'Columbia university');
+    expect(await screen.findByText('Columbia University')).toBeTruthy();
+    await act(async () => { finishNearby([{ name: 'Corner Deli', lat: home.lat, lng: home.lng, category: 'grocery' }]); });
+    expect(screen.queryByText('Corner Deli')).toBeNull();
+    expect(screen.getByText('Columbia University')).toBeTruthy();
+  });
+
+  it('the typed-name row wraps instead of cutting the name off', async () => {
+    searchPlaces.mockResolvedValue([]);
+    const { input } = setup();
+    await type(input, 'Columbia university');
+    const typed = await screen.findByTestId('place-use-typed');
+    for (const el of Array.from(typed.querySelectorAll('*'))) {
+      expect(el.getAttribute('class') ?? '').not.toMatch(/\btruncate\b|line-clamp/);
+    }
+    expect(typed.textContent).toContain('Save “Columbia university” at my current location');
+  });
+});
