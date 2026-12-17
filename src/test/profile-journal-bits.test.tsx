@@ -27,28 +27,20 @@ describe('WashiTape', () => {
 });
 
 describe('profileTodayNote', () => {
-  it('says focused time and the count when both are there', () => {
-    expect(profileTodayNote({ days: 4, logged: 8, focusSeconds: 78 * 60 }, 'en')).toBe('Today: 1h 18m focused, 8 logged. 4 days recorded so far.');
-    expect(profileTodayNote({ days: 4, logged: 8, focusSeconds: 78 * 60 }, 'zh')).toBe('今天专注 1小时18分钟，记录 8 条。已记录 4 天。');
+  // Owner (2026-12-17): one short line under the name, e.g. "91 days recorded so far."
+  // Today's focus/log counts made it two lines; they are gone.
+  it('is one short line: only the days recorded, whatever happened today', () => {
+    expect(profileTodayNote({ days: 91, logged: 8, focusSeconds: 78 * 60 }, 'en')).toBe('91 days recorded so far.');
+    expect(profileTodayNote({ days: 91, logged: 8, focusSeconds: 78 * 60 }, 'zh')).toBe('已记录 91 天。');
+    expect(profileTodayNote({ days: 2, logged: 0, focusSeconds: 25 * 60 }, 'en')).not.toMatch(/Today|focused|logged/);
   });
 
-  it('never shows "0m": no focus clause under a minute', () => {
-    const en = profileTodayNote({ days: 4, logged: 3, focusSeconds: 20 }, 'en');
-    expect(en).toBe('Today: 3 logged. 4 days recorded so far.');
-    expect(en).not.toMatch(/\b0m\b/);
-    expect(profileTodayNote({ days: 4, logged: 3, focusSeconds: 0 }, 'zh')).toBe('今天记录 3 条。已记录 4 天。');
-  });
-
-  it('drops the today clause when nothing happened today, and says "1 day" in the singular', () => {
+  it('says "1 day" in the singular', () => {
     expect(profileTodayNote({ days: 1, logged: 0, focusSeconds: 0 }, 'en')).toBe('1 day recorded so far.');
     expect(profileTodayNote({ days: 5, logged: 0, focusSeconds: 0 }, 'zh')).toBe('已记录 5 天。');
   });
 
-  it('says only the focus when nothing was logged but a timer ran', () => {
-    expect(profileTodayNote({ days: 2, logged: 0, focusSeconds: 25 * 60 }, 'en')).toBe('Today: 25m focused. 2 days recorded so far.');
-  });
-
   it('is empty for a brand-new account (no "0 days")', () => {
-    expect(profileTodayNote({ days: 0, logged: 0, focusSeconds: 0 }, 'en')).toBe('');
+    expect(profileTodayNote({ days: 0, logged: 3, focusSeconds: 600 }, 'en')).toBe('');
   });
 });
