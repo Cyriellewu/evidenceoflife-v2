@@ -471,7 +471,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
               const leftPct = col * widthPct;
               const hasPhotos = e.photos && e.photos.length > 0;
               const compactCard = heightPx < 48;
-              const titleClamp = heightPx >= 54;
+              const titleClamp = heightPx >= 66; // two title lines plus the time line
               const canShowPhotoThumb = Boolean(hasPhotos && heightPx >= 44);
               const photoThumbSize = heightPx >= 64 ? 'h-12 w-12' : 'h-8 w-8';
 
@@ -513,24 +513,36 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                     ) : null}
                     <div className="min-w-0 flex-1">
                       <p
-                        className="min-w-0 leading-[1.15] overflow-hidden"
-                        style={{
-                          fontSize: compactCard ? '14px' : '15px',
-                          fontWeight: 500,
-                          color: getActivityTextColor(e.color, isDarkMode, 'strong'),
-                          display: titleClamp ? '-webkit-box' : 'block',
-                          WebkitLineClamp: titleClamp ? 2 : 'unset',
-                          WebkitBoxOrient: titleClamp ? 'vertical' : 'unset',
-                          whiteSpace: titleClamp ? 'normal' : 'nowrap',
-                          textOverflow: 'ellipsis',
-                        }}
+                        className="flex min-w-0 items-baseline gap-1.5 leading-[1.15]"
                       >
-                        {e.title}
+                        <span
+                          className="min-w-0 overflow-hidden"
+                          style={{
+                            fontSize: compactCard ? '14px' : '15px',
+                            fontWeight: 500,
+                            color: getActivityTextColor(e.color, isDarkMode, 'strong'),
+                            display: titleClamp ? '-webkit-box' : 'block',
+                            WebkitLineClamp: titleClamp ? 2 : 'unset',
+                            WebkitBoxOrient: titleClamp ? 'vertical' : 'unset',
+                            whiteSpace: titleClamp ? 'normal' : 'nowrap',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {e.title}
+                        </span>
+                        {/* A block under two lines tall puts its time beside the title so it is never clipped. */}
+                        {compactCard && (
+                          <span data-testid="day-block-time-inline" className="flex-shrink-0 tabular-nums" style={{ fontSize: '13px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
+                            {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
+                          </span>
+                        )}
                       </p>
-                      <p style={{ fontSize: '14px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
-                        {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
-                        {e.durationMinutes > 0 && ` – ${formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes))}`}
-                      </p>
+                      {!compactCard && (
+                        <p data-testid="day-block-time" style={{ fontSize: '14px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
+                          {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
+                          {e.durationMinutes > 0 && ` – ${formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes))}`}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

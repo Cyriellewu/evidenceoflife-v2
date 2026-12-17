@@ -278,3 +278,10 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - **Map:** "Travel stamps", "Visited cities" and the city view's "All places (N)" all use the Profile section heading. They were handwriting at 70% ink, a muted serif footnote and a muted serif footnote. The stamp strip also lost its extra 4px inner inset so heading and stamps start on the same left edge as the city list. Stamp artwork is unchanged.
 - **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
 - **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
+
+## Numbers and labels (owner-approved audit)
+- "focused" = timer time, "recorded" = the day chart total; both come from `src/lib/dayTime.ts`, never recomputed per screen.
+- Clock times are 24-hour (`06:45`), dates are short (`Tue, Apr 7` / `4月7日 周二`), both via `src/lib/timeFormat.ts`.
+- "skipped" only after the planned slot ended and the task was never started; the bar says "% of planned time".
+- A city card names its top two place kinds in words; no unlabelled colour dots.
+- A Day-calendar block shorter than two lines puts its time on the title line.
