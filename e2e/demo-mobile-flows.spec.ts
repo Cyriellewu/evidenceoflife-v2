@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { goViaNav, switchToRecap, todayTab } from './support/phone';
+import { goViaNav, openFoodFromRecap, switchToRecap, todayTab } from './support/phone';
 
 // Core daily flows on the backend-free /demo-app at a phone viewport (390x844).
 // Selectors are roles and visible text; test ids are only the ones the app
@@ -40,6 +40,32 @@ test.describe('demo mobile flows (390x844)', () => {
     await goViaNav(page, 'Day');
     // Coming back to Plan on a phone lands on Tasks again.
     await expect(todayTab(page, 'Tasks')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Back from a sub-page or card stays in the app on the parent page', async ({ page }) => {
+    await openDemo(page);
+
+    // Upcoming: a "‹ Day" word top-left, and the phone's Back closes the page.
+    await goViaNav(page, 'Upcoming');
+    await expect(page.getByText('Deadlines', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('subpage-back')).toHaveText('Day');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/demo-app/);
+    await expect(page.getByText('Deadlines', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('plan-shortcuts')).toBeVisible();
+
+    // The back word does the same, and leaves no extra history behind.
+    await page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' }).click();
+    await page.getByTestId('subpage-back').click();
+    await expect(page.getByText('Deadlines', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('plan-shortcuts')).toBeVisible();
+
+    // What to eat (a card over the Recap): Back closes the card, the Recap stays.
+    await openFoodFromRecap(page);
+    await page.goBack();
+    await expect(page.getByTestId('food-draw-card')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/demo-app/);
+    await expect(page.getByTestId('recap-food-entry')).toBeVisible();
   });
 
   test('Upcoming deadline composer is fully on screen and not covered by the top bar', async ({ page }) => {

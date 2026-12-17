@@ -150,6 +150,49 @@ describe('PlanView tasks', () => {
     expect(input).toHaveValue('');
   });
 
+  it('reads "tomorrow 3pm" from the composer: previews the day and time, then files the task there', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const input = screen.getByPlaceholderText('Add a task...');
+    // The demo is pinned to Wed 8 Apr 2026, so "tomorrow" is Thu 9 Apr.
+    fireEvent.change(input, { target: { value: 'Buy milk tomorrow 3pm' } });
+    expect(await screen.findByTestId('task-when-chip')).toHaveTextContent('Thu · 15:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(spies.addTodo).toHaveBeenCalledTimes(1));
+    const [title, , , options] = spies.addTodo.mock.calls[0];
+    expect(title).toBe('Buy milk');
+    expect(options).toMatchObject({ date: '2026-04-09' });
+    expect(new Date(options.plan_started_at).getHours()).toBe(15);
+    expect(new Date(options.plan_ended_at).getTime() - new Date(options.plan_started_at).getTime()).toBe(30 * 60_000);
+    // Not this day's task, so it is not listed here.
+    expect(screen.queryByText('Buy milk')).not.toBeInTheDocument();
+  });
+
+  it('a typed time alone plans the task on the viewed day', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const input = screen.getByPlaceholderText('Add a task...');
+    fireEvent.change(input, { target: { value: 'Call the dentist 9:30 am' } });
+    expect(await screen.findByTestId('task-when-chip')).toHaveTextContent('09:30');
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(spies.addTodo).toHaveBeenCalledTimes(1));
+    const [title, , , options] = spies.addTodo.mock.calls[0];
+    expect(title).toBe('Call the dentist');
+    expect(options.date).toBeUndefined();
+    expect(options.plan_started_at).toBe(new Date('2026-06-10T09:30:00').toISOString());
+    expect(await screen.findByText('Call the dentist')).toBeInTheDocument();
+  });
+
+  it('shows no day/time preview for plain text or a bare "tonight"', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: 'Water the plants' } });
+    expect(screen.queryByTestId('task-when-chip')).not.toBeInTheDocument();
+    // "tonight" with no clock time keeps the task (and its words) where it is.
+    fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: 'Review notes tonight before bed' } });
+    expect(screen.queryByTestId('task-when-chip')).not.toBeInTheDocument();
+  });
+
   it('does not add a blank task', async () => {
     renderPlan();
     await screen.findByText('Draft project notes');

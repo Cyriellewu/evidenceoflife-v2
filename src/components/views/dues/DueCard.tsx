@@ -12,6 +12,7 @@ import { DueWithStats, DueLink } from '@/hooks/useDues';
 import { DueReminder } from '@/hooks/useDueReminders';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useAnchoredNow } from '@/hooks/useAnchoredNow';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DoodleTick } from '@/components/DoodleCircle';
@@ -92,7 +93,8 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
   ];
 
   const hasDeadline = !!due.due_date;
-  const timeLeft = hasDeadline ? getTimeLeft(due.due_date!, t, due.is_completed) : null;
+  const now = useAnchoredNow();
+  const timeLeft = hasDeadline ? getTimeLeft(due.due_date!, t, due.is_completed, now) : null;
   const timeStr = formatDuration(due.totalSeconds);
   const parsedDueDate = hasDeadline ? parseISO(due.due_date!) : null;
 

@@ -14,6 +14,7 @@ import { useDues, DueWithStats, DueLink } from '@/hooks/useDues';
 import { useDueReminders } from '@/hooks/useDueReminders';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useAnchoredNow } from '@/hooks/useAnchoredNow';
 import { useLanguage } from '@/hooks/useLanguage';
 import { parseDateFromText as parseDateFromTextShared } from '@/lib/parseDateFromText';
 import { parseQuickDue } from '@/lib/quickDue';
@@ -72,6 +73,8 @@ export function DuesView({
   const [pendingPhotos, setPendingPhotos] = useState<string[]>([]);
   const [addingPendingLink, setAddingPendingLink] = useState(false);
   const { user } = useAuth();
+  // Frozen on the pinned day in the public demo, so dues agree with the Day page.
+  const anchoredNow = useAnchoredNow();
   // null = not chosen yet: completed stays open while nothing is active, so an
   // empty panel still shows what you finished.
   const [completedCollapsed, setCompletedCollapsed] = useState<boolean | null>(null);
@@ -462,20 +465,20 @@ export function DuesView({
       : { today: 'Today', week: 'This week', later: 'Later', none: 'No date' };
     const sorted = [...activeDeadlines].sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'));
     return (['today', 'week', 'later', 'none'] as DeadlineBucket[])
-      .map(key => ({ key, label: labels[key], items: sorted.filter(d => deadlineBucket(d.due_date) === key) }))
+      .map(key => ({ key, label: labels[key], items: sorted.filter(d => deadlineBucket(d.due_date, anchoredNow) === key) }))
       .filter(g => g.items.length > 0);
   })();
 
   const todayUrgent = activeDeadlines.filter(d => {
     if (!d.due_date) return false;
     const dueDate = parseISO(d.due_date);
-    const daysLeft = differenceInDays(dueDate, new Date());
+    const daysLeft = differenceInDays(dueDate, anchoredNow);
     return daysLeft <= 3;
   });
 
   const upcoming = activeDeadlines.filter(d => {
     if (!d.due_date) return false;
-    const daysLeft = differenceInDays(parseISO(d.due_date), new Date());
+    const daysLeft = differenceInDays(parseISO(d.due_date), anchoredNow);
     return daysLeft > 3;
   });
 
