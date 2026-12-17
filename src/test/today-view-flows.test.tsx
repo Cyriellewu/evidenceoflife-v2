@@ -564,7 +564,7 @@ describe('TodayView recap journal page', () => {
       // A short plain note beside it is written on the page too: no paper box.
       const written = screen.getAllByTestId('recap-entry').filter(e => e.getAttribute('data-look') === 'written');
       expect(written.length).toBe(3);
-      for (const w of written) expect(w.innerHTML).toContain('max-lg:bg-transparent');
+      for (const w of written) expect(w.innerHTML).toContain('max-lg:!bg-transparent');
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     }
@@ -963,7 +963,7 @@ describe('A dish stuck on from the food wheel', () => {
     renderToday({}, [dish]);
     const entry = screen.getByTestId('recap-entry');
     expect(entry).toHaveAttribute('data-look', 'dish');
-    expect(entry.innerHTML).not.toMatch(/bg-card|rounded-\[4px\]|shadow-\[0_2px_8px|bg-white|data-testid="recap-mini-card"/);
+    expect(entry.innerHTML).not.toMatch(/recap-card|bg-white|data-testid="recap-mini-card"/);
     expect(screen.queryByTestId('recap-mini-card')).toBeNull();
     const sticker = within(entry).getByTestId('recap-sticker');
     expect(sticker).toHaveAttribute('data-sticker', 'dish-udon');

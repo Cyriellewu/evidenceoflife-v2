@@ -133,6 +133,14 @@ Owner asked to sort Postmarks / What to eat / Upcoming out of the sidebar. The t
 - **Phone menu button:** the drawer used to open only by an edge swipe or an invisible 2px target. A visible doodle menu button now sits at the top right (inside the top bar; at the top of the page on Day, where the bar is hidden, so it scrolls away with the content).
 - **Rejected, Option B:** a merged "Look back" tab. It rewrites tab history and most e2e selectors for little gain over moving three entry points.
 
+## Notes page (owner: Notes looked unlike the rest of the product)
+
+- Notes is written ink on the plain page background (no dot grid: that stays Recap-only). No boxes, cards, tilt, washi tape, glass pills or fills.
+- Category tabs are handwriting (`font-handwriting`). The current tab is `text-foreground` with a short pen stroke (`DoodleUnderline`, `text-primary`) under it; the others are `text-muted-foreground`. The colour dot shows on the current tab only. "+" is a plain muted ink plus. Delete "×" appears on hover or focus of the current tab (always on touch).
+- A note is a handwritten title and checklist lines. Grip, move and delete stay hidden on hover devices until the note is hovered or focused.
+- The composer is the `ruled` single line on desktop (as in Plan); the empty state is one quiet handwritten line at the top-left, no icon.
+- The public demo seeds two synthetic notes (`src/lib/demoNotes.ts`), never written to storage.
+
 ## Sources and licences
 
 We borrow ideas, never text. Write our own prompts, code and copy.
@@ -204,6 +212,19 @@ Owner: the Timeline pane still read as a hard rectangle sitting on the page; it 
   dot-grid page it is now one ruled line (foreground at 0.22, primary when focused),
   with no pill, no blur, no fade strip, and an ink arrow instead of a filled send disc.
   Phone keeps the floating glass composer, because it sits over scrolling content.
+
+## Desktop Recap: written on the page, not boxed (2026-12)
+
+Owner: the Recap still looked like several apps stitched together next to the journal-style Plan page.
+
+- **Route and Revisit:** no border, fill or big radius. The title is written on the page (same serif heading face), Revisit's numbers stay inline with their labels, and the map keeps a small radius (`rounded-md`) because it is a picture. Life Replay (the sticky note) is unchanged.
+- **Revisit Week / Month / Year:** plain ink tabs (`role=tab`): the current word is `text-foreground` with a short pen stroke (`DoodleUnderline`), the rest `text-muted-foreground`. No pill, no thumb. `SlidingSegmented` was not used: on main it is still the glass pill, which is exactly what was rejected.
+- **Composer:** desktop Recap uses `<Composer ruled>` like the Plan task composer. The Recap dock floats over scrolling photos, so `.recap-dock .composer-ruled` carries the page colour behind the line; otherwise the picture bleeds through the text. Phone keeps the glass pill.
+- **Time-of-day headings:** handwriting face (`font-handwriting text-title3`) with a short hand-drawn underline; the full-width rule is gone (journal batch item 3).
+- **Moment cards (`.recap-card`):** 3px radius, one soft shadow, no border or gradient. Screenshotted two variants in dark and light on /demo-app at 1440x900:
+  - **Chosen, A, warm paper from tokens** (`--surface-contrast`): in dark it is a barely lifted warm grey that sits calmly on the black dot grid; in light it is white paper with a soft shadow.
+  - **Rejected, B, off-white sheet (warm 93% lightness, ink flipped dark):** legible, but in dark mode four bright slabs on a black page dominate the photos and the Life Replay note, so the page stopped reading as calm. Also needed local `--foreground` overrides inside every card (fragile). Revisit if the owner wants literal "off-white paper" in dark.
+- Not done: the "very faint paper grain" of batch item 1 (kept the diff small). Washi tape colours (item 2) and OnThisDayCard (still a boxed gradient card, not in this brief) are untouched.
 
 - **Segmented controls are ink, not glass (2026-12).** Every tab group made with
   `SlidingSegmented` (Plan|Recap, Calendar Day/Week/Month/Year, Map sort, Settings,

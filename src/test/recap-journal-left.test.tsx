@@ -1,0 +1,99 @@
+import { readFileSync } from 'node:fs';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
+
+const leaflet = vi.hoisted(() => ({
+  markers: [] as { icon: { className: string; html: string } }[],
+}));
+vi.mock('leaflet/dist/leaflet.css', () => ({}));
+vi.mock('leaflet', () => {
+  const layer = () => ({ addTo: () => layer(), clearLayers: () => { leaflet.markers.length = 0; } });
+  const L = {
+    map: () => {
+      const map = {
+        setView: () => map, stop: () => {}, remove: () => {}, invalidateSize: () => {}, fitBounds: () => {},
+        getZoom: () => 14, getSize: () => ({ x: 390, y: 400 }),
+        project: (ll: { lat: number; lng: number }) => ({ ...ll, add: () => ll }),
+        unproject: (p: { lat: number; lng: number }) => [p.lat, p.lng],
+        panTo: () => {},
+      };
+      return map;
+    },
+    layerGroup: () => layer(),
+    latLng: (lat: number, lng: number) => ({ lat, lng }),
+    latLngBounds: () => ({}),
+    polyline: () => layer(),
+    circleMarker: () => layer(),
+    divIcon: (o: { className: string; html: string }) => o,
+    marker: (_ll: [number, number], o: { icon: { className: string; html: string } }) => {
+      leaflet.markers.push({ icon: o.icon });
+      return { on: () => {}, addTo: () => layer() };
+    },
+  };
+  return { default: L };
+});
+vi.mock('@/lib/mapBasemap', () => ({ addBasemap: () => {}, LIFE_MAP_COLOR: '#e8825a' }));
+vi.mock('@/lib/routeSync', () => ({
+  fetchServerRoutePoints: vi.fn().mockResolvedValue([]),
+  deleteServerRouteDay: vi.fn().mockResolvedValue(true),
+  mergeRoutePoints: (a: unknown[]) => a,
+}));
+vi.mock('@/lib/momentPhotos', () => ({ resolveMomentPhotoUrl: async (p: string) => p }));
+vi.mock('@/components/StorageImage', () => ({ StorageImage: ({ src }: { src: string }) => <img src={src} alt="" /> }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1' }, isDemo: false }) }));
+vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
+
+import { DayRouteCard } from '@/components/views/DayRouteSheet';
+import { MemoryHorizonsCard } from '@/components/views/today/MemoryHorizonsCard';
+import { fireEvent } from '@testing-library/react';
+import { format } from 'date-fns';
+import type { Moment } from '@/types';
+
+const today = new Date(2026, 3, 8, 15, 0);
+const dayKey = format(today, 'yyyy-MM-dd');
+function moment(id: string, hh: number, place: string, lat: number): Moment {
+  const at = new Date(2026, 3, 8, hh, 0).toISOString();
+  return { id, date: dayKey, text: place, createdAt: at, photos: [], location: { lat, lng: 20, name: place } } as unknown as Moment;
+}
+const moments = [moment('a', 9, 'Dine', 10), moment('b', 12, 'Park', 11)];
+
+// The owner's journal page has no boxes: a card is a border, a fill or a rounded container.
+const BOX = /(^|\s)(border(-\S+)?|bg-card|bg-secondary\S*|bg-muted\S*|rounded-(2xl|3xl|xl|lg)|p-4|shadow\S*)(\s|$)/;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(today);
+});
+
+describe('Recap left column is written on the page', () => {
+  it('Route has no box: no border, fill or big radius around it', async () => {
+    render(<DayRouteCard moments={moments} dayKey={dayKey} />);
+    const card = await screen.findByTestId('day-route-card');
+    expect(card.className).not.toMatch(BOX);
+    expect(card.querySelector('[class*="rounded-md"]')).not.toBeNull(); // the map keeps a small radius
+  });
+
+  it('Revisit has no box either, and keeps its numbers inline', () => {
+    render(<MemoryHorizonsCard moments={moments} selectedDate={today} />);
+    const card = screen.getByTestId('memory-horizons');
+    expect(card.className).not.toMatch(BOX);
+    expect(card.querySelectorAll('dd').length).toBeGreaterThan(0);
+  });
+
+  it('Revisit Week / Month / Year are ink tabs, not a filled pill', () => {
+    render(<MemoryHorizonsCard moments={moments} selectedDate={today} />);
+    const tabs = screen.getByTestId('horizon-tabs');
+    expect(tabs.className).not.toMatch(/bg-|rounded|p-0\.5/);
+    const [week, month] = screen.getAllByRole('tab');
+    expect(week).toHaveAttribute('aria-selected', 'true');
+    expect(week.className).toContain('text-foreground');
+    expect(week.className).not.toMatch(/bg-|shadow|rounded/);
+    expect(month.className).toContain('text-muted-foreground');
+    expect(week.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
+    fireEvent.click(month);
+    expect(month).toHaveAttribute('aria-selected', 'true');
+    expect(month.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
+    expect(week.querySelector('[data-testid="doodle-underline"]')).toBeNull();
+  });
+});

@@ -1339,7 +1339,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       {/* Floating bottom input bar */}
       {/* Hidden while a moment is being edited so it never covers the card's Save. */}
       {!voiceSheetOpen && recapInputDock && !editingMoment && inlineInsertTime === null && <div
-        className="today-dock-shift fixed z-20 pointer-events-none"
+        className="today-dock-shift fixed recap-dock z-20 pointer-events-none"
         style={{
           left: recapInputDock.left,
           width: recapInputDock.width,
@@ -1349,6 +1349,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         <div className="pointer-events-auto">
         <Composer
           fade
+          ruled={!isMobile}
           value={text}
           onChange={setText}
           onSubmit={() => { void handleSend(); }}
@@ -1982,11 +1983,12 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               <span aria-hidden="true" className="flex w-[18px] flex-shrink-0 items-center justify-center text-muted-foreground/70">
                                 <DoodlePhaseIcon phase={phaseForHour(firstHour)} />
                               </span>
-                              <span data-testid="recap-phase" className="text-headline text-foreground/70">
+                              <span data-testid="recap-phase" className="relative font-handwriting text-title3 text-foreground/80">
                                 {phase}
+                                {/* A short pen stroke, not a rule across the page. */}
+                                <DoodleUnderline animate={false} variant={2} strokeWidth={2} color="hsl(var(--foreground) / 0.4)" className="!-bottom-1.5" />
                               </span>
                             </span>
-                            <DoodleDivider className="flex-1 text-border/50" seed={5} />
                           </div>
                         )}
 

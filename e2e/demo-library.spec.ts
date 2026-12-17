@@ -49,10 +49,14 @@ test.describe('library organise (demo, 390x844)', () => {
 
   test('reorders notes with the keyboard', async ({ page }) => {
     await openNotes(page);
+    // A fresh category, so the demo's sample notes are not in the way.
+    await page.getByRole('button', { name: 'New category' }).click();
+    await page.getByRole('textbox', { name: 'Rename category' }).fill('Scratch');
+    await page.keyboard.press('Enter');
     await addNote(page, 'First note');
     await addNote(page, 'Second note');
 
-    const titles = () => page.locator('button.font-serif.font-semibold').allTextContents();
+    const titles = () => page.getByTestId('note-title').allTextContents();
     expect(await titles()).toEqual(['Second note', 'First note']);
 
     const handles = page.getByRole('button', { name: 'Drag to reorder' });
@@ -69,16 +73,30 @@ test.describe('library organise (demo, 390x844)', () => {
     await expect.poll(titles).toEqual(['First note', 'Second note']);
   });
 
-  test('an empty category shows a notepad doodle and one handwriting line', async ({ page }) => {
+  test('an empty category shows one quiet handwriting line, no icon', async ({ page }) => {
     await openNotes(page);
     await page.getByRole('button', { name: 'New category' }).click();
     await page.keyboard.type('Blank');
     await page.keyboard.press('Enter');
     const empty = page.getByTestId('notes-empty');
     await expect(empty.getByText(/No notes yet/)).toBeVisible();
-    await expect(empty.getByTestId('doodle-icon-notepad')).toBeVisible();
-    // The dashed plus ring is gone: one doodle and one line, nothing to press.
+    // One line, nothing to press.
+    await expect(empty.locator('svg')).toHaveCount(0);
     await expect(page.getByTestId('doodle-blob')).toHaveCount(0);
     await expect(empty.getByRole('button')).toHaveCount(0);
+  });
+});
+
+test.describe('notes composer on desktop', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('the new-note line stays fully on screen under the demo strip', async ({ page }) => {
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: /^Notes/ }).first().click();
+    const box = await page.getByTestId('composer-box').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+    await expect(page.getByTestId('composer-box')).toHaveAttribute('data-variant', 'ruled');
   });
 });
