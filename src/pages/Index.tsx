@@ -609,6 +609,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   }, [landingDemoMode]);
 
   // "What to eat" is about today: opening it brings the day back to the real date (like the Today tab).
+  // No entry point right now: the food page is being redesigned as a popup card (kept so it can be wired back).
   const openFood = useCallback(() => {
     if (!landingDemoMode) {
       const now = new Date();
@@ -774,7 +775,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 onViewDues={openDues}
                 upcoming={upcomingGlance}
                 upcomingNow={glanceNow}
-                onOpenFood={openFood}
                 onOpenVoiceSheet={openVoiceSheet}
                 voiceSheetOpen={voiceSheetOpen}
                 overlayOpen={!!activeSheet}

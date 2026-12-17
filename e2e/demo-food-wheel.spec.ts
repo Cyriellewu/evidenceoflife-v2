@@ -4,7 +4,8 @@ import { openFromPlan } from './support/phone';
 // "What to eat" on the backend-free /demo-app: pick a dish, stick it on Today, land on the Recap.
 test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
 
-test('pick, Stick on today, then jump to Recap with the sticker on the page', async ({ page }) => {
+// Plan no longer carries the food entry; its new home is being redesigned (popup card, draw lots).
+test.fixme('pick, Stick on today, then jump to Recap with the sticker on the page', async ({ page }) => {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 

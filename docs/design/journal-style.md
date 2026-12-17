@@ -252,3 +252,9 @@ The desktop/phone Map world view follows the Day page: no bordered pills, boxed 
 - **Phone Day header is compact (variant A, chosen).** Capsule `clamp(54px,14vw,60px)` tall and 54% wide (was ~94px tall, 64%), "8 April" on one row with the weekday and year under it (the number and month used to take two rows), header padding trimmed, and the phone week strip loses ~12px of padding (names/circles/flags and their sizes unchanged). Header plus strip end ~62px higher at 390x844. Desktop and tablet (>= 640px) are untouched.
   - **Rejected B (spacing only):** with the same trims but the old capsule and three-line date column the header is still ~98px; only ~25px gained, the capsule and date column set the height.
   - Month is `text-headline` on phone so a long month ("September") still fits next to the number without running under the menu button.
+
+## Owner feedback (Plan page)
+
+- Keep the quiet "nothing due this week" line (owner likes it), but no tappable "all ›" link next to it when nothing is due.
+- "what to eat" does not belong on Plan; it is being moved and redesigned as a popup card with a draw-lots interaction.
+- No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
