@@ -765,7 +765,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 onViewDues={openDues}
                 upcoming={upcomingGlance}
                 upcomingNow={glanceNow}
-                onOpenFood={() => setFoodOpen(true)}
                 onOpenVoiceSheet={openVoiceSheet}
                 voiceSheetOpen={voiceSheetOpen}
                 overlayOpen={!!activeSheet}
