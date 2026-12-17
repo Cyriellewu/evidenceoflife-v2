@@ -83,7 +83,7 @@ interface CalendarViewProps {
 
 /** Faint pencil rules between the week rows and day columns of the desktop month wall (decoration only). */
 function MonthRules({ weeks }: { weeks: number }) {
-  const line = 'pointer-events-none absolute text-foreground/15 overflow-visible';
+  const line = 'pointer-events-none absolute text-foreground/10 overflow-visible';
   const jitter = ['M0 1 C14 0.2 30 1.8 50 1 S86 0.3 100 1.2', 'M0 1.2 C18 1.9 34 0.2 52 1 S84 1.7 100 0.8', 'M0 0.8 C12 1.6 32 0.3 48 1.1 S88 1.4 100 1'];
   return (
     <div data-testid="month-rules" aria-hidden className="pointer-events-none absolute inset-0 hidden lg:block">
