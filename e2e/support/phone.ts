@@ -29,9 +29,10 @@ export async function switchToRecap(page: Page) {
   await pickTodayPane(page, 'Recap');
 }
 
-/** Open the left drawer with the visible menu button. */
+/** Open the left drawer from the menu button (visually hidden on Day; keyboard-reachable). */
 export async function openDrawer(page: Page) {
-  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
