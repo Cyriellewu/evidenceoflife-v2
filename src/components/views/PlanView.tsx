@@ -3418,6 +3418,7 @@ export function PlanView({
               <Composer
                 fade
                 slim
+                ruled={!isMobile}
                 value={newTitle}
                 onChange={(v) => { setNewTitle(v); setSuggestionsDismissed(false); }}
                 onSubmit={() => { if (!isAddingQuick) handleAdd(); }}

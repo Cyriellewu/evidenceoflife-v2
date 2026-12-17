@@ -198,3 +198,9 @@ Owner: the Timeline pane still read as a hard rectangle sitting on the page; it 
 - **Chosen (variant C):** no frame, fill or border at any width, and the same faint dot grid as Recap underneath. One hand-drawn vertical margin rule with a tick at each hour replaces the straight spine. Hour and half-hour lines stay pencilled but fade out to the right before the edge. The scroller's top and bottom fade into the paper. Blocks, drag, resize and the now line are unchanged.
 - **Rejected A (dashed hour lines across the full width, no spine):** reads as ruled planner paper, but the dashes run the full width and become a grid again, and with the spine gone the block branch hooks float. Busier than the dot grid.
 - **Rejected B (margin rule only, no horizontal lines):** the calmest, but with no hour structure the long empty stretches (10:00 to 12:00) lose their scale, and drag-to-pick-a-range has nothing to aim at.
+
+- **Desktop task composer is a ruled line (2026-12).** The owner called out the boxed
+  "Add a task…" pill at the bottom of the desktop Tasks pane as off-style. On the
+  dot-grid page it is now one ruled line (foreground at 0.22, primary when focused),
+  with no pill, no blur, no fade strip, and an ink arrow instead of a filled send disc.
+  Phone keeps the floating glass composer, because it sits over scrolling content.

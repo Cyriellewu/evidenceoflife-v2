@@ -103,6 +103,11 @@ export interface ComposerProps {
   onSortDictation?: (text: string) => void;
   /** Stay a single slim row while focused/typing; expand only when the text wraps or dictation listens. */
   slim?: boolean;
+  /**
+   * Journal line instead of the glass pill: no box, a single ruled line under
+   * the text and an ink arrow. For panes drawn on the dot-grid page.
+   */
+  ruled?: boolean;
 }
 
 export function Composer({
@@ -133,6 +138,7 @@ export function Composer({
   textareaRef,
   className,
   testId,
+  ruled,
   ariaLabel,
   dictation,
   dictationLang = 'zh-CN',
@@ -232,6 +238,7 @@ export function Composer({
           icon={sendIcon}
           onSubmit={onSubmit}
           onLongPress={onSendLongPress}
+          ruled={ruled}
           className={tap}
         />
       )}
@@ -242,7 +249,7 @@ export function Composer({
     <div className={cn('w-full', className)}>
       {above}
       <div className="relative">
-      {fade && <div aria-hidden data-testid="composer-fade" className="composer-fade pointer-events-none absolute inset-x-[-0.5rem] bottom-full h-8" />}
+      {fade && !ruled && <div aria-hidden data-testid="composer-fade" className="composer-fade pointer-events-none absolute inset-x-[-0.5rem] bottom-full h-8" />}
       <div
         ref={boxRef}
         data-testid="composer-box"
@@ -251,7 +258,8 @@ export function Composer({
         onFocusCapture={(e) => { if ((e.target as Node) === innerRef.current) setFocused(true); }}
         onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
         // Real frosted glass (.glass-capsule in index.css): thin tint so content shows blurred through it.
-        className="glass-capsule overflow-hidden rounded-[24px]"
+        className={ruled ? 'composer-ruled overflow-hidden' : 'glass-capsule overflow-hidden rounded-[24px]'}
+        data-variant={ruled ? 'ruled' : undefined}
       >
         {attachments && <div className="px-3 pt-3">{attachments}</div>}
         {listening && (
@@ -337,8 +345,9 @@ export function Composer({
 
 /** Send button. A long press (or right-click) runs `onLongPress` instead of sending. */
 function SendButton({
-  sendable, loading, label, icon, onSubmit, onLongPress, className,
+  sendable, loading, label, icon, onSubmit, onLongPress, className, ruled,
 }: {
+  ruled?: boolean;
   sendable: boolean;
   loading?: boolean;
   label: string;
@@ -378,9 +387,11 @@ function SendButton({
         <span
           className={cn(
             'flex h-9 w-9 items-center justify-center rounded-full transition-colors',
-            sendable
-              ? 'bg-primary text-primary-foreground'
-              : 'glass-capsule-strong text-foreground/70',
+            ruled
+              ? (sendable ? 'text-primary' : 'text-muted-foreground/60')
+              : sendable
+                ? 'bg-primary text-primary-foreground'
+                : 'glass-capsule-strong text-foreground/70',
           )}
         >
           {loading ? <Loader2 size={16} className="animate-spin" /> : (icon ?? <ArrowUp size={17} strokeWidth={2.4} />)}
