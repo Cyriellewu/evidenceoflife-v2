@@ -40,15 +40,14 @@ describe('the owner-approved doodle set', () => {
 });
 
 describe('doodles wired into the app', () => {
-  it('the Plan shortcuts use the thumbtack for the must-dos and the rice ball for what to eat', () => {
+  it('the Plan must-dos use the thumbtack', () => {
     render(
       <LanguageProvider>
-        <PlanUpcomingGlance items={[]} now={new Date(2026, 3, 8)} upcomingLabel="Upcoming" foodLabel="What to eat" onViewDues={() => {}} onOpenFood={() => {}} />
+        <PlanUpcomingGlance items={[]} now={new Date(2026, 3, 8)} upcomingLabel="Upcoming" onViewDues={() => {}} />
       </LanguageProvider>,
     );
     const entries = screen.getByTestId('plan-shortcuts');
     expect(entries.querySelector('[data-doodle="dd-37"]')).not.toBeNull();
-    expect(entries.querySelector('[data-doodle="dd-14"]')).not.toBeNull();
   });
 
   it('the wake and bedtime handles are the sunrise and the sleepy zzz', () => {
