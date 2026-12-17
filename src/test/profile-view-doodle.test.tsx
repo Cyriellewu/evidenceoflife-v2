@@ -51,18 +51,15 @@ describe('ProfileView photos', () => {
 });
 
 describe('ProfileView recent digest', () => {
-  it('shows one sticker per active day with a headline, no per-entry rows and no Show more', () => {
+  it('shows one headline per active day, no per-entry rows, no Show more, and no sticker art', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 2, 6, 12));
     renderProfile();
     vi.useRealTimers();
-    const tl = screen.getByTestId('recent-timeline');
     const days = screen.getAllByTestId('recent-day');
     expect(days).toHaveLength(2);
-    days.forEach(d => {
-      expect(d.querySelectorAll('[data-testid="recap-sticker"]')).toHaveLength(1);
-      expect(d.querySelectorAll('[data-testid="doodle-node"]')).toHaveLength(0);
-    });
+    // Profile A without stickers (owner): no Recap sticker on a recent day.
+    expect(screen.getByTestId('recent-timeline').querySelectorAll('[data-testid="recap-sticker"]')).toHaveLength(0);
     expect(screen.queryAllByTestId('recent-item')).toHaveLength(0);
     expect(screen.queryByText(/Show \d+ more/)).toBeNull();
     expect(within(days[0]).getByText('Thu, Mar 5')).toBeTruthy();
@@ -72,18 +69,23 @@ describe('ProfileView recent digest', () => {
     expect(screen.getByTestId('recent-week').textContent).toContain('This week: 1 day, 2 moments');
   });
 
-  it('draws each recent day as a journal card (the Recap StreamNode) with the day on its header', () => {
+  it('writes each recent day straight on the page (no grey paper box) with its photos as small tilted prints', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 2, 6, 12));
     renderProfile();
     vi.useRealTimers();
-    const cards = within(screen.getByTestId('recent-timeline')).getAllByTestId('recap-entry');
-    expect(cards).toHaveLength(2);
-    expect(within(cards[0]).getByText('Thu, Mar 5')).toBeTruthy();
-    expect(within(cards[0]).getByText('Walked the canal')).toBeTruthy();
-    expect(within(cards[1]).getByText('Sat, Feb 14')).toBeTruthy();
-    // Both days carry photos, so the card is taped like a pasted print.
-    cards.forEach(c => expect(c.querySelector('[data-testid="recap-washi"]')).toBeTruthy());
+    const tl = screen.getByTestId('recent-timeline');
+    expect(within(tl).queryAllByTestId('recap-entry')).toHaveLength(0);
+    const days = screen.getAllByTestId('recent-day');
+    days.forEach(d => {
+      expect(d.className).not.toMatch(/recap-card|bg-|rounded/);
+      expect(d.firstElementChild?.className ?? '').not.toMatch(/recap-card|bg-/);
+    });
+    const prints = within(days[0]).getAllByRole('button', { name: 'View photos' });
+    expect(prints).toHaveLength(2);
+    prints.forEach(p => expect(p.style.transform).toMatch(/^rotate\(-?\d/));
+    // No truncation of the headline.
+    expect(within(days[0]).getByText('Walked the canal').className).not.toMatch(/line-clamp|truncate/);
   });
 
   it('expands a day inline on tap and opens its photos in the lightbox', () => {
@@ -109,7 +111,7 @@ describe('CircularTimeRing awake stat', () => {
 });
 
 describe('ProfileView journal page', () => {
-  it('has no rounded-3xl card frames or boxed stat strip; sections are handwritten headings under a short sprig, not a full-width rule', () => {
+  it('has no card frames or divider lines: sections are handwritten headings written on the page (Profile A)', () => {
     const { container } = renderProfile();
     expect(container.innerHTML).not.toContain('rounded-3xl');
     expect(container.querySelector('.divide-x')).toBeNull();
@@ -117,13 +119,42 @@ describe('ProfileView journal page', () => {
     expect(heading.className).toContain('font-handwriting');
     const section = heading.closest('section');
     expect(section?.className).not.toContain('border-t');
-    expect(section?.querySelector('[data-doodle="dd-27"]')).not.toBeNull();
+    // Profile A has no divider of any kind: no sprig, no wavy rule, no hairline before Settings.
+    expect(container.querySelector('[data-doodle="dd-27"]')).toBeNull();
+    expect(container.querySelector('[data-testid="doodle-divider"]')).toBeNull();
+    expect(screen.getByTestId('profile-settings-row').className).not.toContain('border-t');
     expect(heading.closest('section')?.className).not.toMatch(/rounded|bg-|shadow/);
   });
 
-  it('keeps the settings button and the stats as one handwritten sentence', () => {
+  it('tapes the cover on the page as a print, with no Settings button on it (pm-17)', () => {
+    renderProfile();
+    const print = screen.getByTestId('profile-cover-print');
+    expect(print.querySelector('[data-testid="washi-tape"]')).toBeTruthy();
+    expect(print.style.transform).toMatch(/rotate/);
+    expect(within(screen.getByTestId('profile-hero')).queryByRole('button', { name: 'Settings' })).toBeNull();
+  });
+
+  it('lays real photos out as tilted, taped prints with deterministic angles, and leaves keepsake cut-outs out', () => {
+    const withKeepsake = [...moments, { ...m('4', '2026-03-05T15:00:00', 'Kept the cup', ['sticker.webp']), tags: ['keepsake'] }];
+    const { unmount } = render(<ProfileView stats={{ daysRecorded: 2, momentsCaptured: 4, placesVisited: 0, tasksDone: 0 }} moments={withKeepsake} dayRecords={new Map()} getMomentsForDate={() => []} />);
+    const prints = screen.getAllByTestId('profile-photo-print');
+    expect(prints.map(p => p.querySelector('img')?.getAttribute('data-src'))).toEqual(['p2.jpg', 'p1.jpg', 'p3.jpg']);
+    prints.forEach(p => expect(p.querySelector('[data-testid="washi-tape"]')).toBeTruthy());
+    const angles = prints.map(p => p.style.transform);
+    expect(screen.getByRole('button', { name: /^All 3/ })).toBeTruthy();
+    expect(document.querySelector('[data-src="sticker.webp"]')).toBeNull();
+    unmount();
+    render(<ProfileView stats={{ daysRecorded: 2, momentsCaptured: 4, placesVisited: 0, tasksDone: 0 }} moments={withKeepsake} dayRecords={new Map()} getMomentsForDate={() => []} />);
+    expect(screen.getAllByTestId('profile-photo-print').map(p => p.style.transform)).toEqual(angles);
+  });
+
+  it('keeps the settings button and the stats as one small handwritten sentence, never "0m"', () => {
     renderProfile();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
-    expect(screen.getByTestId('profile-summary').className).toContain('font-handwriting');
+    const summary = screen.getByTestId('profile-summary');
+    expect(summary.className).toContain('font-handwriting');
+    expect(summary.className).toContain('text-subhead');
+    expect(summary.textContent).toBe('2 days recorded so far.');
+    expect(summary.textContent).not.toMatch(/\b0m\b/);
   });
 });

@@ -395,3 +395,15 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 ## Day timeline block toolbar (pm-07)
 - Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
 - Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
+
+## Profile A adopted without stickers (owner, 2026-12-17)
+
+Owner picked layout A; note on A: "不想要贴纸" (no stickers).
+
+- **Cover:** a taller photo print (`recap-card`, -0.8° lean) held by one subtle washi strip (`WashiTape`, `bg-primary/20`; tape is not a sticker). The menu doodle stays on its own line above it.
+- **Today line:** small handwriting (`text-subhead`, muted); each clause only when it has something to say: no "0m", no "0 logged", no "0 days" (`profileTodayNote`).
+- **Photos:** a few small prints, each taped, tilted by `printTiltFor(url)` (seeded, ±6°), overlapping slightly. Real photos only: keepsake cut-outs (sticker art) are left out of the row, the album and Recent.
+- **Collection:** one plain handwritten "Collection ›" line; no sticker or postmark previews (the keepsakes page itself is unchanged).
+- **No dividers:** no sprig, wavy rule or hairline between sections (supersedes "leafy sprig between Profile sections" above). Coming up and Recent are written straight on the page; Recent days no longer use the boxed Recap card or its sticker.
+- **Kept from pm-17:** Settings stays the page's last line, not on the name row as A's mockup showed (pm-17 was picked later).
+- Activity heatmap: weekday letters sit outside the sideways scroller and month names that would collide or be cut by the edge are left out.
