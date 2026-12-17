@@ -45,8 +45,17 @@ function compareHeadline(a: Moment, b: Moment): number {
   );
 }
 
-export function buildRecentDigest(moments: Moment[], now: Date, maxDays = 3): RecentDigest {
-  const sorted = moments.filter(isShown).sort((a, b) => stamp(b) - stamp(a));
+export function buildRecentDigest(
+  moments: Moment[],
+  now: Date,
+  maxDays = 3,
+  { hideFuture = false }: { hideFuture?: boolean } = {},
+): RecentDigest {
+  const todayKey = format(now, 'yyyy-MM-dd');
+  const sorted = moments
+    .filter(isShown)
+    .filter(m => !hideFuture || localDay(m.createdAt || m.date) <= todayKey)
+    .sort((a, b) => stamp(b) - stamp(a));
 
   const byDay = new Map<string, Moment[]>();
   sorted.forEach(m => {

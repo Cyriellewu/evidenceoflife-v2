@@ -6,10 +6,9 @@ import { supabase } from '@/integrations/supabase/client';
 import type { DueWithStats } from '@/hooks/useDues';
 import { DoodleRing } from '@/components/DoodleProgress';
 
-export function getTimeLeft(due: string, t: (key: string) => string, isCompleted?: boolean) {
+export function getTimeLeft(due: string, t: (key: string) => string, isCompleted?: boolean, now: Date = new Date()) {
   const dueDate = parseISO(due);
   if (isCompleted) return { text: t('dues.completedLabel'), urgent: false, overdue: false };
-  const now = new Date();
   const totalMins = differenceInMinutes(dueDate, now);
   if (totalMins < 0) {
     const absMins = Math.abs(totalMins);

@@ -10,11 +10,14 @@ interface LifeHeatmapProps {
   mode?: 'activity' | 'focus';
   /** Hide the built-in title row when the parent already titles the card. */
   showHeader?: boolean;
+  /** Last day shown (defaults to the real today; the demo passes its pinned day). */
+  today?: Date;
 }
 
-export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeader = true }: LifeHeatmapProps) {
+export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeader = true, today: todayProp }: LifeHeatmapProps) {
+  const todayKey = todayProp ? format(todayProp, 'yyyy-MM-dd') : null;
   const { weeks, maxVal, totalDays } = useMemo(() => {
-    const today = new Date();
+    const today = todayKey ? new Date(`${todayKey}T12:00:00`) : new Date();
     // Go back ~26 weeks (half year)
     const numWeeks = 26;
     const endDate = today;
@@ -70,7 +73,7 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
     }
 
     return { weeks, maxVal, totalDays };
-  }, [allMoments, allTodos, mode]);
+  }, [allMoments, allTodos, mode, todayKey]);
 
   const getLevel = (value: number): 0 | 1 | 2 | 3 | 4 => {
     if (value === 0) return 0;
