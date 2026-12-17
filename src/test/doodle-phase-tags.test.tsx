@@ -126,8 +126,8 @@ describe('Today composer and Recap use the doodles', () => {
       { label: 'Midday', icon: 'midday' },
       { label: 'Night', icon: 'night' },
     ]);
-    // The heading label keeps its headline size.
-    expect(phases[0].className).toContain('text-headline');
+    // The heading label keeps its handwriting title3 size.
+    expect(phases[0].className).toContain('text-title3');
   });
 
   it('a moment card shows no tag pill: the sticker already says the category', () => {

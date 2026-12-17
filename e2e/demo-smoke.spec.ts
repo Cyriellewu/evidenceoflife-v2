@@ -110,7 +110,7 @@ test.describe('synthetic demo', () => {
     expect(phaseLeft).toBeLessThan(axisX);
     expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('15px');
     expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontWeight)).toBe('500');
-    expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('17px');
+    expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('20px');
   });
 
   test('tapping a moment opens the one full editor; no inline edit controls', async ({ page }) => {

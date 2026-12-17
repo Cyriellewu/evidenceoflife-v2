@@ -75,10 +75,12 @@ describe('Recap composer', () => {
     expect(input.className).not.toMatch(/placeholder:text-muted-foreground\/\d+/);
   });
 
-  it('the box is frosted glass, not an opaque surface', () => {
+  it('the box is frosted glass, not an opaque surface (phone; desktop is a ruled line)', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 });
     renderToday();
     const cls = screen.getByTestId('composer-box').className;
     expect(cls).toContain('glass-capsule'); // shared utility in index.css (see glass-capsule.test.tsx)
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 });
   });
 
   it('has a visible + button that opens the menu', async () => {
@@ -123,10 +125,10 @@ describe('Recap composer', () => {
     expect(dist).not.toHaveTextContent(/distribution/i);
   });
 
-  it('section labels are headline-size and flush left (no content-column indent)', async () => {
+  it('section labels are handwriting title3-size and flush left (no content-column indent)', async () => {
     renderToday([moment({ id: 'a', text: 'Run', timer_started_at: `${DATE}T07:00:00`, timer_ended_at: `${DATE}T08:00:00`, timer_seconds: 3600 })]);
     const phase = (await screen.findAllByTestId('recap-phase'))[0];
-    expect(phase.className).toContain('text-headline');
+    expect(phase.className).toContain('text-title3');
     const row = phase.parentElement!.parentElement as HTMLElement;
     expect(row.className).not.toMatch(/\bpl-\[3\.125rem\]|sm:pl-\[5\.375rem\]/);
     expect(row.className).toContain('pl-0.5');

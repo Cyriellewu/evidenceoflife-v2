@@ -334,13 +334,14 @@ export function DayRouteCard({ moments, allMoments, dayKey }: { moments: Moment[
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="block w-full rounded-2xl border border-border/40 bg-card p-4 text-left transition-colors hover:border-border/70"
+        data-testid="day-route-card"
+        className="block w-full px-1 text-left"
       >
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-headline text-foreground">{zh ? (isToday ? '今天的路线' : '这天的路线') : (isToday ? "Today's route" : 'Route')}</span>
           <span className="text-footnote text-muted-foreground">{summary}</span>
         </div>
-        <div className="mt-3 overflow-hidden rounded-xl">
+        <div className="mt-3 overflow-hidden rounded-md">
           <RouteMiniMap path={path} stops={stops} />
         </div>
       </button>
