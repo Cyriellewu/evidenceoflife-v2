@@ -84,20 +84,21 @@ describe('Notes category chips fit on one row', () => {
     expect(longName).toHaveAttribute('title', expect.stringContaining('An extremely long'));
   });
 
-  it('only the selected chip carries delete (and none a pencil), and tapping its name renames it', () => {
+  it('only the selected chip carries a quiet options menu (no always-visible x or dot), and tapping its name renames it', () => {
     renderView();
     const [first, second] = screen.getAllByTestId('category-chip');
-    expect(within(first).getByRole('button', { name: 'Delete category' })).toBeInTheDocument();
-    expect(within(second).queryByRole('button', { name: 'Delete category' })).toBeNull();
+    expect(within(first).getByRole('button', { name: 'Category options' })).toBeInTheDocument();
+    expect(within(second).queryByRole('button', { name: 'Category options' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete category' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Rename category' })).toBeNull();
     fireEvent.click(within(first).getByRole('button', { name: "When I'm Free" }));
     expect(screen.getByRole('textbox', { name: 'Rename category' })).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Rename category' }), { key: 'Escape' });
-    // Selecting another chip moves the controls with it.
+    // Selecting another chip moves the menu with it.
     fireEvent.click(within(second).getByRole('button', { name: 'Reminders' }));
     const [again, selected] = screen.getAllByTestId('category-chip');
-    expect(within(again).queryByRole('button', { name: 'Delete category' })).toBeNull();
-    expect(within(selected).getByRole('button', { name: 'Delete category' })).toBeInTheDocument();
+    expect(within(again).queryByRole('button', { name: 'Category options' })).toBeNull();
+    expect(within(selected).getByRole('button', { name: 'Category options' })).toBeInTheDocument();
   });
 
   it('the chip row keeps wrapping as a fallback with a tight gap', () => {
