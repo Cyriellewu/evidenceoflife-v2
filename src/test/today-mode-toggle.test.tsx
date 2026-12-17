@@ -13,7 +13,7 @@ describe('TodayModeToggle', () => {
   it('marks the current mode and switches to the other one', () => {
     const onChange = renderToggle('plan');
     // Same words as the phone's Tasks | Timeline | Recap switch (pm-18).
-    expect(screen.getByRole('tab', { name: 'Tasks · Timeline' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Tasks' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('tab', { name: 'Recap' }));
     expect(onChange).toHaveBeenCalledWith('recap');
   });
