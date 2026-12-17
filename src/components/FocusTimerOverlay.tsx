@@ -11,7 +11,7 @@ import { DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { DoodleTree } from '@/components/DoodleTree';
 import { wobblyArc } from '@/lib/timeRing';
 import { formatElapsedShort, getTimerLayout, type TimerLayout } from '@/lib/timerLayout';
-import { FocusJournalPage, TimerJournalBubble } from '@/components/FocusTimerJournal';
+import { FocusJournalPage, TimerBubbleFinish, TimerJournalBubble } from '@/components/FocusTimerJournal';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 export interface PauseState {
@@ -1440,7 +1440,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
   const sessionClock = formatElapsedShort(sessionSec, lang);
 
   if (isPhone && !pill) {
-    return (
+    const bubble = (
       <div
         role="button"
         tabIndex={0}
@@ -1461,6 +1461,14 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
           isPaused={isPaused}
           label={isPaused ? restClock : sessionClock}
         />
+      </div>
+    );
+    if (!onFinish) return bubble;
+    // A small Finish beside the bubble keeps "end + save" at two taps, as the old pill did.
+    return (
+      <div data-testid="floating-timer-group" className="flex items-center gap-2">
+        <TimerBubbleFinish title={ariaLabel ?? todo.title} zh={lang === 'zh'} onFinish={onFinish} />
+        {bubble}
       </div>
     );
   }

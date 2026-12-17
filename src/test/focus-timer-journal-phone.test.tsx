@@ -104,6 +104,46 @@ describe('phone (390px): the running timer is the journal page by default', () =
     cleanup();
     renderPill({ pill: true });
     expect(screen.getByTestId('floating-timer')).not.toHaveAttribute('data-bubble');
+    expect(screen.queryByTestId('floating-timer-group')).toBeNull();
+  });
+
+  it('a small pencilled Finish sits beside the bubble: one tap to the Save step, without opening the bubble', () => {
+    // Owner: "可以加 finish" (the bubble alone made ending + saving three taps).
+    const onClick = vi.fn();
+    const onFinish = vi.fn();
+    renderPill({ onClick, onFinish });
+    const finish = screen.getByTestId('floating-timer-finish');
+    expect(finish.tagName).toBe('BUTTON');
+    expect(finish).toHaveAccessibleName('Finish · Draft project notes');
+    expect(finish.textContent).toBe('Finish');
+    expect(finish).toHaveAttribute('data-ink-button', 'primary');
+    expect(finish.querySelector('[data-handdrawn="sketch"]')).not.toBeNull();
+    expect(finish.className).toMatch(/\bh-11\b/);
+    expect(finish.className).toMatch(/focus-visible:ring-2/);
+    // Not nested inside the bubble's own role=button.
+    expect(screen.getByTestId('floating-timer').contains(finish)).toBe(false);
+
+    act(() => { fireEvent.click(finish); });
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+    act(() => { fireEvent.keyDown(finish, { key: 'Enter' }); });
+    expect(onClick).not.toHaveBeenCalled();
+
+    act(() => { fireEvent.click(screen.getByTestId('floating-timer')); });
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it('the bubble Finish speaks Chinese, and is absent without an onFinish', () => {
+    localStorage.setItem('app-language', 'zh');
+    renderPill();
+    const finish = screen.getByTestId('floating-timer-finish');
+    expect(finish.textContent).toBe('结束');
+    expect(finish).toHaveAccessibleName('结束 · Draft project notes');
+    cleanup();
+    renderPill({ onFinish: undefined });
+    expect(screen.getByTestId('floating-timer')).toHaveAttribute('data-bubble', 'journal');
+    expect(screen.queryByTestId('floating-timer-finish')).toBeNull();
   });
 });
 
