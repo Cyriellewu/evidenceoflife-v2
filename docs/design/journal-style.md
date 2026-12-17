@@ -395,5 +395,3 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 ## Day timeline block toolbar (pm-07)
 - Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
 - Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
-
-- Day header (pm-09): the week strip already circles the day, so the header shows only the month as a quiet handwritten word (year only when not the current year). No big numeral, no weekday. Artwork size is untouched.
