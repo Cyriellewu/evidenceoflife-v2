@@ -72,11 +72,11 @@ describe('Notes lie on a plain paper slip (owner override, dark mode)', () => {
     expect(noteTiltFor('a')).not.toBe(0);
   });
 
-  it('the Recap pane is still dot-grid paper in the foreground token (no hex)', () => {
+  it('the Recap pane is still dot-grid paper in the dot-grid token (no hex)', () => {
     const css = readFileSync('src/index.css', 'utf8');
     const block = /\.recap-paper \{([^}]*)\}/.exec(css)![1];
     expect(block).toContain('radial-gradient');
-    expect(block).toContain('hsl(var(--foreground)');
+    expect(block).toContain('hsl(var(--dot-grid))');
     expect(block).not.toMatch(/#[0-9a-f]{3,6}\b/i);
     expect(css).not.toContain('.note-paper');
   });
