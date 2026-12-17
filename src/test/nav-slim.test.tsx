@@ -146,7 +146,7 @@ describe('the phone opens its side drawer from an ink menu doodle (owner reverte
     const onTabChange = vi.fn();
     render(<LanguageProvider><MobileNavChrome open onOpenChange={onOpenChange} activeTab="today" onTabChange={onTabChange} /></LanguageProvider>);
     const notes = screen.getByRole('button', { name: 'Notes' });
-    expect(notes.className).toContain('font-handwriting');
+    expect(notes.querySelector('[data-testid="nav-label"]')!.className).toContain('font-handwriting');
     fireEvent.click(notes);
     expect(onTabChange).toHaveBeenCalledWith('notes');
     expect(onOpenChange).toHaveBeenCalledWith(false);

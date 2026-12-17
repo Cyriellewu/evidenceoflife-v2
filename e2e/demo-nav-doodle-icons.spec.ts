@@ -25,7 +25,7 @@ test('the drawer shows the doodle icons and handwritten words in order; no botto
   await expect(drawer.getByRole('button')).toHaveText(['Day', 'Calendar', 'Map', 'Notes', 'Me']);
   // Upcoming, What to eat and Postmarks are not nav entries.
   for (const name of ['pin', 'bowl', 'stamp']) await expect(drawer.getByTestId(`doodle-icon-${name}`)).toHaveCount(0);
-  const family = await drawer.getByRole('button', { name: 'Notes' }).evaluate((el) => getComputedStyle(el).fontFamily);
+  const family = await drawer.getByRole('button', { name: 'Notes' }).getByTestId('nav-label').evaluate((el) => getComputedStyle(el).fontFamily);
   expect(family).toContain('LXGW WenKai');
   await page.waitForTimeout(500);
   await page.screenshot({ path: process.env.NAV_SHOT ?? 'test-results/nav-drawer.png' });

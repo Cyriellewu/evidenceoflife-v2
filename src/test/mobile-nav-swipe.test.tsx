@@ -158,7 +158,7 @@ describe('MobileNavChrome drawer redesign', () => {
     expect(day).toHaveAttribute('aria-current', 'page');
     expect(day.querySelector('[data-testid="doodle-icon-sun"]')).not.toBeNull();
     expect(day.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
-    expect(day.className).toContain('font-handwriting');
+    expect(day.querySelector('[data-testid="nav-label"]')!.className).toContain('font-handwriting');
     expect(day.className).not.toMatch(/\bbg-|border|ring-1|glass/);
     expect(screen.getByTestId('drawer-item-calendar').querySelector('[data-testid="doodle-underline"]')).toBeNull();
   });

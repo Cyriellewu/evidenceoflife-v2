@@ -1,3 +1,4 @@
+import { NavLabel } from '@/components/NavLabel';
 import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
 import { useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -302,13 +303,13 @@ function DrawerLine({ item, active, onClick, leading }: { item: PhoneNavItem; ac
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex min-h-12 w-full items-center gap-3.5 rounded-lg px-3 text-left font-handwriting transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'flex min-h-12 w-full items-center gap-3.5 rounded-lg px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
       )}
     >
       {leading ?? <NavDoodleIcon icon={item.icon} active={active} size={24} strokeWidth={active ? 2.1 : 1.8} className="flex-shrink-0" aria-hidden />}
-      <span className="relative whitespace-nowrap text-title3 leading-none">
-        {item.label}
+      <span className="relative whitespace-nowrap">
+        <NavLabel className="text-title3 leading-none">{item.label}</NavLabel>
         {active && <DoodleUnderline variant={1} animate={false} strokeWidth={2.2} color="currentColor" className="-bottom-2" />}
       </span>
     </button>
