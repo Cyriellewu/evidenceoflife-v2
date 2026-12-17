@@ -9,6 +9,7 @@ import { autoClassifyTag } from '@/lib/autoTag';
 import { DoodleCircle, DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
 import { CategoryDoodle, isDoodleCategory } from '@/components/doodles/CategoryDoodle';
 import type { TimeEvent } from '@/components/Calendar/WeekView';
+import { formatClockTime } from '@/lib/timeFormat';
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -52,7 +53,7 @@ export function WeekAgenda({ days, eventsByDay, onDayClick, onSelect }: WeekAgen
         const weekday = zh ? `周${WEEKDAYS_CN[day.getDay()]}` : format(day, 'EEE');
         const lines = events.map(e => {
           const tag = e.tags?.[0] ?? autoClassifyTag(e.title);
-          const time = format(new Date(2000, 0, 1, e.startHour, e.startMinute), 'h:mm a');
+          const time = formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute));
           return (
             <li key={e.id}>
               <button

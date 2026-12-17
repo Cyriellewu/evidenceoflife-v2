@@ -153,3 +153,16 @@ describe('World map frame', () => {
     expect(frame.className).not.toMatch(/shadow|rounded/);
   });
 });
+
+describe('City card category mix', () => {
+  it('names the two biggest kinds of place in words instead of unlabelled dots', async () => {
+    const mk = (id: string, category: string) => ({ id, city_id: 'nyc', cityName: 'New York', name: id, category, lat: 40.7 + id.charCodeAt(0) / 5000, lng: -74.0 + id.charCodeAt(0) / 5000, visits: [] });
+    const nyc: CityWithPlaces = {
+      id: 'nyc', name: 'New York', country: 'United States', lat: 40.7, lng: -74.0, totalVisits: 10,
+      places: [mk('a', 'coffee'), mk('b', 'coffee'), mk('c', 'coffee'), mk('d', 'park'), mk('e', 'park'), mk('f', 'museum'), mk('g', 'other')],
+    } as CityWithPlaces;
+    render(<MapView moments={[]} placesData={{ cities: [nyc], loading: false }} />);
+    const card = await screen.findByRole('button', { name: /^New York / });
+    expect(within(card).getByTestId('city-card-mix').textContent).toBe('3 map.coffee · 2 map.outdoors');
+  });
+});

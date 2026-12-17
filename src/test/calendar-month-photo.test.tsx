@@ -200,7 +200,7 @@ describe('Month day page', () => {
     expect(screen.queryByTestId('month-day-agenda')).toBeNull();
     fireEvent.click(cell(10));
     expect(pageDate()).toBe('2026-04-10');
-    expect(screen.getByTestId('month-day-title')).toHaveTextContent('Friday, Apr 10');
+    expect(screen.getByTestId('month-day-title')).toHaveTextContent('Fri, Apr 10');
     expect(screen.getByTestId('month-day-page')).toHaveTextContent('2 events');
   });
 

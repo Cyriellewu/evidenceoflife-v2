@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { pickRecapSticker } from '@/lib/recapSticker';
 import { resolveWorkType } from '@/lib/workType';
+import { formatShortDate } from '@/lib/timeFormat';
 
 /** The entry's sticker; Deep / Admin entries (incl. the person's own override) wear the work one. */
 function stickerFor(it: DayPageItem) {
@@ -49,6 +50,8 @@ interface MonthDayPageProps {
   items: DayPageItem[];
   /** Titles of the open deadlines due this day, written as handwritten lines. */
   dues?: string[];
+  /** Timer time that day ("focused"), the same number Plan, Recap and Profile show. */
+  focusedMin?: number;
   /** Which way the last day step went, for the page-turn animation. */
   slide?: 'left' | 'right';
   onPrev: () => void;
@@ -121,7 +124,7 @@ function DayAgenda({ items, zh, onOpenItem, onOpenPhotos }: {
  * through the forwarded ref.
  */
 export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function MonthDayPage(
-  { date, lang, items, dues = [], slide, onPrev, onNext, onOpenItem, onAddToDay },
+  { date, lang, items, dues = [], focusedMin = 0, slide, onPrev, onNext, onOpenItem, onAddToDay },
   ref,
 ) {
   const zh = lang === 'zh';
@@ -146,9 +149,10 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
   let tapeUsed = 0;
   let cardCounter = 0;
 
-  const title = zh ? format(date, 'M月d日') : format(date, 'EEEE, MMM d');
+  const title = formatShortDate(date, lang);
   const count = items.length;
-  const countLabel = zh ? `${count} 条` : `${count} event${count === 1 ? '' : 's'}`;
+  const countLabel = (zh ? `${count} 条` : `${count} event${count === 1 ? '' : 's'}`)
+    + (focusedMin > 0 ? ` · ${formatMinutes(focusedMin)} ${zh ? '专注' : 'focused'}` : '');
   const arrow = 'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:opacity-60';
 
   return (

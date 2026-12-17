@@ -62,7 +62,7 @@ describe('CircularTimeRing doodle', () => {
   it('handles are sliders; arrow keys move 5 minutes and commit on key-up', () => {
     const { onWake, onBed, onCommit } = setup();
     const wake = screen.getByRole('slider', { name: 'Wake up' });
-    expect(wake).toHaveAttribute('aria-valuetext', '8:00 AM');
+    expect(wake).toHaveAttribute('aria-valuetext', '08:00');
     fireEvent.keyDown(wake, { key: 'ArrowRight' });
     expect(onWake).toHaveBeenCalledWith(8, 5);
     fireEvent.keyUp(wake, { key: 'ArrowRight' });
