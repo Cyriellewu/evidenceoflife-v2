@@ -212,3 +212,16 @@ Owner: the Timeline pane still read as a hard rectangle sitting on the page; it 
   dot-grid page it is now one ruled line (foreground at 0.22, primary when focused),
   with no pill, no blur, no fade strip, and an ink arrow instead of a filled send disc.
   Phone keeps the floating glass composer, because it sits over scrolling content.
+
+- **Segmented controls are ink, not glass (2026-12).** Every tab group made with
+  `SlidingSegmented` (Plan|Recap, Calendar Day/Week/Month/Year, Map sort, Settings,
+  Deadlines/Habits, postcard templates, list layout) is plain words. The current
+  one is darker, with a short hand-drawn pen stroke in primary that slides under
+  it. There is no pill background or border. Only controls that float over
+  scrolling content (the phone Today dock) use `variant="glass"`.
+
+- **Plan shortcuts are a margin note, not a toolbar (2026-12).** The pin (deadlines)
+  and bowl (what to eat) share one icon column, and their text starts at the same x.
+  "all ›" closes the last deadline line instead of floating at the far right of the
+  pane. No dot between a title and its date. The flat/grouped list switch is two ink
+  icons with a short pen stroke under the current one, not a glass segmented pill.
