@@ -278,3 +278,13 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - **Map:** "Travel stamps", "Visited cities" and the city view's "All places (N)" all use the Profile section heading. They were handwriting at 70% ink, a muted serif footnote and a muted serif footnote. The stamp strip also lost its extra 4px inner inset so heading and stamps start on the same left edge as the city list. Stamp artwork is unchanged.
 - **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
 - **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
+
+## Focus timer: cut down to its core (2026-12)
+
+Owner: "When I tap into the timer there is too much in it; it is hard to use. Not just the wording: the whole interaction." `?timerLayout=a|b|c` switches layouts (read once per load).
+
+- **Chosen, B (sheet, the default):** starting a timer covers nothing: the row gets its live underline and the pill appears. Tapping the pill scrolls to the task and expands it in place into a small paper sheet at the bottom: mini ring + sapling, the title, the elapsed time ("24:03 focused"), Pause and Finish. Finish turns the same sheet into "What did you do?" (handwriting label, one ruled line, optional), "Task is done", "Ends now · change", and Don't save / Keep going / Save. The pill's own square button is Finish, so stop + save is two taps from anywhere. A quiet "Saved 24 min" toast confirms.
+- **Rejected, A (ring card):** the same core in a centred card with the big ring. Calm, but it is still a full-screen mode: starting needs a second tap to get back to the list, and the big ring plus big clock is "big text with empty space".
+- **Kept as C (classic):** the earlier overlay, only for comparison and for its tests.
+- **Cut from the running view:** tag chip, tree stage words (Seed, Sprout, Big Tree), "Previously 30m · Task 65%", the "Ends at" row (often already past), the separate × discard, the progress slider and its hint paragraph, and the second "how did it feel" sheet with mood emoji. Discard now asks twice in the finish step.
+- **Pill (pm-05, pm-15):** one pill on every page (the round phone bubble is gone). It shows elapsed time with a unit ("12m", not "07:04"), sits on the page colour so text never shows through, and its height is kept free at the bottom of the task list, timeline and calendar (`--timer-pill-reserve`). Only one task row reads as Ongoing: the timer started last.

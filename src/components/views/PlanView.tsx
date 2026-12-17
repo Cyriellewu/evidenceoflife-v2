@@ -92,6 +92,11 @@ import {
   presetToRhythmPalette,
 } from '@/lib/planTimelineRhythmPresets';
 import { StorageImage } from '@/components/StorageImage';
+import { formatElapsedShort, getTimerLayout, timerOpensOnStart } from '@/lib/timerLayout';
+import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
+import { useTimerPillReserve } from '@/lib/timerPillReserve';
+import { scrollToTask } from '@/lib/scrollToTask';
+import { pickOngoingTaskId } from '@/lib/ongoingTask';
 
 
 
@@ -373,7 +378,7 @@ const recentlyChecked = new Map<string, number>();
 const LINGER_MS = DOODLE_TICK_MS + DOODLE_STRIKE_MS + 1000;
 const lingerLeft = (id: string) => LINGER_MS - (Date.now() - (recentlyChecked.get(id) ?? 0));
 
-function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen }: {
+function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen, ongoingTaskId }: {
   todo: Todo; onToggle: () => void; onDelete: () => void; onFocus: () => void;
   onUpdateTitle: (title: string) => void; onUpdateTime: (startTime: string, endTime: string) => void;
   onUpdateProgress: (progress: number) => void;
@@ -390,6 +395,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   carriedFromDate?: string | null;
   onToggleRecurring: (next: boolean) => void;
   onReopen?: () => void;
+  /** The single task allowed to read "Ongoing"; undefined = no limit. */
+  ongoingTaskId?: string | null;
 }) {
   const { t: tLang, lang } = useLanguage();
   const { getWorkType, setWorkType, overrides } = useWorkTypes();
@@ -465,7 +472,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   // though the parent's own timer was never started — so the row should read
   // as live, not merely "Planned".
   const hasRunningStep = steps.some(s => !!s.timer_started_at);
-  const isOngoing = isDoing || hasRunningStep;
+  // Only one row reads as live at a time (pm-15); other running rows keep their lit timer icon.
+  const isOngoing = (isDoing || hasRunningStep) && (ongoingTaskId === undefined || ongoingTaskId === todo.id);
   const inferredTag = todo.tags?.[0] || autoClassifyTag(todo.title);
   const tagLabel = inferredTag
     ? inferredTag.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
@@ -485,7 +493,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     ? 'Done'
     : isDoing
       ? null
-      : hasRunningStep
+      : hasRunningStep && isOngoing
         ? (lang === 'zh' ? '进行中' : 'Ongoing')
         : isScheduled
             ? 'Planned'
@@ -755,7 +763,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 title={lang === 'zh' ? `步骤计时中：${runningStep.title}` : `Step timer running: ${runningStep.title}`}
               >
                 <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-primary/80" />
-                <span>{`${String(Math.floor(runningStepSec / 60)).padStart(2, '0')}:${String(runningStepSec % 60).padStart(2, '0')}`}</span>
+                <span>{formatElapsedShort(runningStepSec, lang)}</span>
               </span>
             )}
             <div className="contents font-handwriting text-footnote text-muted-foreground/70">
@@ -1740,6 +1748,10 @@ export function PlanView({
   });
   const [pauseStateVersion, setPauseStateVersion] = useState(0);
   const [showOverlayForId, setShowOverlayForId] = useState<string | null>(null);
+  // The pill's Finish opens the timer straight on "What did you do?".
+  const [overlayStep, setOverlayStep] = useState<'running' | 'finish'>('running');
+  const timerLayout = getTimerLayout();
+  useEffect(() => { if (showOverlayForId === null) setOverlayStep('running'); }, [showOverlayForId]);
   const startFocusInFlightRef = useRef<Set<string>>(new Set());
   const [pendingStopIds, setPendingStopIds] = useState<Set<string>>(new Set());
   const [freshTimerStarts, setFreshTimerStarts] = useState<Record<string, string>>({});
@@ -1813,6 +1825,7 @@ export function PlanView({
   );
   // Step timers aren't todos, so the dock needs its own list (one capsule per running step).
   const runningSteps = collectRunningSteps(stepsByParent, todos);
+  const ongoingTaskId = pickOngoingTaskId(activeTimerTodos, runningSteps);
   const restingTodos = todos.filter(t => !t.is_completed && !isActivelyRunningTodo(t) && (t.timer_seconds || 0) > 0 && !!t.timer_ended_at);
   // Tasks whose work is happening via a running STEP timer (not the task's own
   // timer). Maps parentId → the running step's `timer_started_at`. Used to
@@ -2230,7 +2243,9 @@ export function PlanView({
       const hasAnotherActiveTimer =
         activeTimerTodos.some(t => t.id !== todo.id) ||
         (showOverlayForId !== null && showOverlayForId !== todo.id);
-      if (!hasAnotherActiveTimer) {
+      // Sheet layout: starting only lights the row and shows the pill; nothing covers the page.
+      if (!hasAnotherActiveTimer && timerOpensOnStart(timerLayout)) {
+        setOverlayStep('running');
         setShowOverlayForId(todo.id);
       }
       updateTodo(todo.id, { timer_started_at: startISO, timer_ended_at: null });
@@ -2372,7 +2387,8 @@ export function PlanView({
         setFreshTimerStarts(prev => ({ ...prev, [newTodo.id]: startISO }));
         await updateTodo(newTodo.id, { timer_started_at: startISO });
         if (!isDemo) trackEvent('timer_started', { source: 'add_and_start' });
-        if (activeTimerTodos.length === 0 && showOverlayForId === null) {
+        if (activeTimerTodos.length === 0 && showOverlayForId === null && timerOpensOnStart(timerLayout)) {
+          setOverlayStep('running');
           setShowOverlayForId(newTodo.id);
         }
       }
@@ -2861,6 +2877,9 @@ export function PlanView({
   }, [captureDraft, captureMood, capturePhotos, captureLinks, captureLocation, captureDraftStorageKey, isSavingCapture, onAddMoment]);
 
   const resetPromptTodo = resetPromptTodoId ? todos.find(t => t.id === resetPromptTodoId) : null;
+  const timerDockVisible = !captureSheetOpen && !overlayOpen && (activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 || runningSteps.length > 0);
+  // Task list and timeline keep the pill's height free at the bottom (pm-05).
+  useTimerPillReserve(timerDockRef, timerDockVisible);
 
   return (
     <>
@@ -2897,6 +2916,8 @@ export function PlanView({
           pauseState={pauseStatesRef.current.get(overlayTodo.id)}
           onPauseStateChange={(pauseState) => handlePauseStateChange(overlayTodo.id, pauseState)}
           onMinimize={() => setShowOverlayForId(null)}
+          layout={timerLayout}
+          initialStep={overlayStep}
           accentColor={(() => {
             const inferredTag = overlayTodo.tags?.[0] || autoClassifyTag(overlayTodo.title);
             const tagColor = inferredTag ? TAG_CATEGORY_COLORS[inferredTag.toLowerCase()] : null;
@@ -2904,13 +2925,14 @@ export function PlanView({
             const wt = getPlanWorkType({ entity: 'todo', id: overlayTodo.id, title: overlayTodo.title, tags: overlayTodo.tags });
             return WORK_TYPE_META[wt]?.color || undefined;
           })()}
-          onComplete={async (workingSec, progress) => {
+          onComplete={async (workingSec, progress, note) => {
             const snap = withFreshTimerStart(overlayTodo);
             const previousSnapshot = createTodoDoneUndoSnapshot(snap);
             setPendingStopIds(prev => new Set([...prev, snap.id]));
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
             const r = await stopFocus('complete', snap, { workingSec, progress });
+            await saveFocusNote({ note, title: snap.title, todoId: snap.id, existingNote: snap.note, result: r, editMoment: onEditMoment, updateTodo });
             if (r.completed && !r.detached) {
               showDoneUndo({
                 todo: snap,
@@ -2918,21 +2940,25 @@ export function PlanView({
               });
             }
           }}
-          onSaveAndContinue={async (workingSec, progress) => {
+          onSaveAndContinue={async (workingSec, progress, note) => {
             const snap = withFreshTimerStart(overlayTodo);
             // Close and remove from active timers immediately
             setPendingStopIds(prev => new Set([...prev, snap.id]));
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
-            await stopFocus('save_continue', snap, { workingSec, progress });
+            const r = await stopFocus('save_continue', snap, { workingSec, progress });
+            await saveFocusNote({ note, title: snap.title, todoId: snap.id, existingNote: snap.note, result: r, editMoment: onEditMoment, updateTodo });
+            if (timerLayout !== 'c' && r.saved && !r.stale) toast(focusSavedText(workingSec, lang, false));
           }}
-          onFinishAt={async (workingSec, progress, completed, endedAtISO) => {
+          onFinishAt={async (workingSec, progress, completed, endedAtISO, note) => {
             const snap = withFreshTimerStart(overlayTodo);
             const previousSnapshot = createTodoDoneUndoSnapshot(snap);
             setPendingStopIds(prev => new Set([...prev, snap.id]));
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
             const r = await stopFocus('finish_at', snap, { workingSec, progress, completed, endedAtISO });
+            await saveFocusNote({ note, title: snap.title, todoId: snap.id, existingNote: snap.note, result: r, editMoment: onEditMoment, updateTodo });
+            if (timerLayout !== 'c' && r.saved && !r.stale && !r.completed) toast(focusSavedText(workingSec, lang, false));
             if (r.completed && !r.detached) {
               showDoneUndo({
                 todo: snap,
@@ -2954,7 +2980,7 @@ export function PlanView({
           }}
         />
       )}
-      {!captureSheetOpen && !overlayOpen && (activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 || runningSteps.length > 0) && (
+      {timerDockVisible && (
         <div
           ref={timerDockRef}
           className="fixed z-[70] flex cursor-grab touch-none select-none flex-col items-end gap-2 active:cursor-grabbing"
@@ -2994,10 +3020,11 @@ export function PlanView({
               todo={withFreshTimerStart(t)}
               isPaused={pausedTimers.has(t.id)}
               pauseState={pauseStatesRef.current.get(t.id)}
-              onClick={() => setShowOverlayForId(t.id)}
+              onClick={() => { scrollToTask(t.id); setOverlayStep('running'); setShowOverlayForId(t.id); }}
               onTogglePause={() => {
                 handlePauseStateChange(t.id, togglePause(pauseStatesRef.current.get(t.id), Date.now()));
               }}
+              onFinish={timerLayout === 'c' ? undefined : () => { setOverlayStep('finish'); setShowOverlayForId(t.id); }}
               accentColor={getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
             />
           ))}
@@ -3008,7 +3035,7 @@ export function PlanView({
                 isPaused={false}
                 ariaLabel={rs.parentTitle ? `${rs.parentTitle} · ${rs.step.title}` : rs.step.title}
                 // Tap = jump to the parent task; stopping stays on the step's own button.
-                onClick={() => document.querySelector(`[data-task-id="${rs.parentId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+                onClick={() => scrollToTask(rs.parentId)}
                 accentColor={getActivityAccentColor({ title: rs.todo.title, tags: rs.todo.tags, isDarkMode: planViewIsDark })}
               />
             </div>
@@ -3036,11 +3063,11 @@ export function PlanView({
           <div data-today-pane className="recap-paper flex-1 overflow-y-auto min-h-0">
           <div
             className={cn(
-              'flex min-h-full flex-col px-2 space-y-1 md:pb-28',
-              // Extra room when a floating timer sits above the composer.
+              'flex min-h-full flex-col px-2 space-y-1',
+              // Composer room, plus the timer pill's own height while one shows (pm-05).
               isMobile
-                ? (activeTimerTodos.some(t => t.id !== showOverlayForId) ? 'pb-56' : 'pb-40')
-                : 'pb-28',
+                ? 'pb-[max(10rem,var(--timer-pill-reserve,0px))]'
+                : 'pb-[max(7rem,var(--timer-pill-reserve,0px))]',
             )}
           >
               {/* Upcoming and What to eat are pages reached from here, not nav rows. */}
@@ -3100,6 +3127,7 @@ export function PlanView({
                       }}
                       onFocus={() => handleStartFocus(todo)}
                       isTiming={activeTimerTodos.some(t => t.id === todo.id)}
+                      ongoingTaskId={ongoingTaskId}
                       timerElapsed={activeTimerTodos.some(t => t.id === todo.id) ? getElapsed(todo) : 0}
                       isPaused={pausedTimers.has(todo.id)}
                       onDragStart={(e) => {
@@ -3233,6 +3261,7 @@ export function PlanView({
                               }}
                               onFocus={() => handleStartFocus(todo)}
                               isTiming={activeTimerTodos.some(t => t.id === todo.id)}
+                              ongoingTaskId={ongoingTaskId}
                               timerElapsed={activeTimerTodos.some(t => t.id === todo.id) ? getElapsed(todo) : 0}
                               isPaused={pausedTimers.has(todo.id)}
                               onDragStart={(e) => {
@@ -3317,6 +3346,7 @@ export function PlanView({
                             }}
                             onFocus={() => handleContinueTimingFromDone(todo)}
                             isTiming={activeTimerTodos.some(t => t.id === todo.id)}
+                            ongoingTaskId={ongoingTaskId}
                             timerElapsed={activeTimerTodos.some(t => t.id === todo.id) ? getElapsed(todo) : 0}
                             isPaused={pausedTimers.has(todo.id)}
                             onDragStart={(e) => {

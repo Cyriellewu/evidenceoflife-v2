@@ -3114,7 +3114,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           on huge monitors so it doesn't eat the entire screen. */}
       <div
         className="relative flex flex-1 overflow-y-auto scrollbar-slim"
-        style={{ maxHeight: 'min(820px, calc(100vh - 220px))', minHeight: 360, ...TL_EDGE_FADE }}
+        // The running-timer pill's height stays free below the last block (pm-05).
+        style={{ maxHeight: 'min(820px, calc(100vh - 220px))', minHeight: 360, paddingBottom: 'var(--timer-pill-reserve, 0px)', ...TL_EDGE_FADE }}
         ref={containerRef}
         onDragOver={handleTimelineDragOver}
         onDrop={handleTimelineDrop}
