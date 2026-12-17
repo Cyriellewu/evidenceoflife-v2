@@ -4,12 +4,12 @@ import { DoodleDivider } from '@/components/DoodleDivider';
 import { DoodleChevron } from '@/components/DoodleIcons';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Globe, Search, X, MapPinned, Route } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { DayRouteSheet } from '@/components/views/DayRouteSheet';
 import { isRouteRecordingEnabled } from '@/lib/routeRecorder';
 import { useAuth } from '@/hooks/useAuth';
 import { useBackToClose } from '@/hooks/useBackToClose';
 import { toast } from 'sonner';
-import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.heat';
@@ -474,17 +474,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
     if (next.has(key)) next.delete(key); else next.add(key);
     return next;
   }), []);
-  // Phone top bar (MobileNavChrome) exposes an empty centre slot to portal into.
-  const [mobileNavSlot, setMobileNavSlot] = useState<HTMLElement | null>(null);
-  // ...and a leading slot over the menu button, for an iOS-style back button.
-  const [mobileNavLeading, setMobileNavLeading] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    const el = document.getElementById('mobile-nav-center');
-    // Only use it while the top bar is actually shown (it is md:hidden).
-    const shown = !!el && el.offsetParent !== null;
-    setMobileNavSlot(shown ? el : null);
-    setMobileNavLeading(shown ? document.getElementById('mobile-nav-leading') : null);
-  }, []);
+  // Phones: Map has no top row (Index hides the bar). The world view's Day route
+  // floats over the globe instead of sitting in a header line (owner, 2026-12-17).
+  const isPhone = useIsMobile();
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
   const selectedPlaceRef = useRef<string | null>(selectedPlace);
@@ -1623,7 +1615,6 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
     const code = countryCodeFromName(saved) ?? (saved ? null : countryCodeFromLatLng(currentCity.centerLat, currentCity.centerLng));
     return code ? countryLabel(code, lang) : saved;
   }, [currentCity, lang]);
-  const parentCrumb = currentCountryLabel || allCrumb;
 
   // "N cities · M countries": the same city clusters the list shows.
   const statsLine = useMemo(() => {
@@ -1641,37 +1632,24 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
     return best ? { lat: best.lat, lng: best.lng } : null;
   }, [allPlaces]);
 
+  // The route glyph; a dot marks route recording on.
+  const routeIcon = (size: number) => (
+    <span className="relative inline-flex">
+      <Route size={size} />
+      {routeRecording && (
+        <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+      )}
+    </span>
+  );
+
   return (
     <div className="flex-1 flex flex-col pb-6">
       {showDayRoute && <DayRouteSheet moments={moments} onClose={() => setShowDayRoute(false)} />}
       {/* Header */}
       {viewMode === 'city' ? (
         <>
-        {/* Phones: the city title lives in the top bar's empty centre, so the map starts higher. */}
-        {/* Phones: back sits where the menu button is; the centre is just the city. */}
-        {mobileNavLeading && createPortal(
-          <button
-            type="button"
-            onClick={() => { setViewMode('world'); }}
-            aria-label={lang === 'zh' ? `返回${parentCrumb}` : `Back to ${parentCrumb}`}
-            // Soft glass pill: chevron + globe — this always returns to the globe, and a
-            // truncated country name ("Uni…") read worse than an icon on narrow phones.
-            className="flex min-h-11 items-center gap-0.5 rounded-full glass-thin py-1 pl-1.5 pr-2.5 text-primary transition-opacity active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-          >
-            <ChevronLeft size={20} strokeWidth={2.4} className="flex-shrink-0" />
-            <Globe size={18} strokeWidth={2} className="flex-shrink-0" aria-hidden="true" />
-          </button>,
-          mobileNavLeading,
-        )}
-        {mobileNavSlot && createPortal(
-          // iOS nav title: just the name. The place count is in the list header.
-          <span className="max-w-[42vw] truncate text-headline font-semibold tracking-[-0.02em] text-foreground">
-            {currentCity?.cityName || t('map.places')}
-          </span>,
-          mobileNavSlot,
-        )}
         <PageHeader
-          className={cn('px-5 pb-2 pt-2 sm:pb-3 sm:pt-3', mobileNavSlot && 'hidden')}
+          className="px-5 pb-2 pt-2 sm:pb-3 sm:pt-3"
           // Desktop: a breadcrumb instead of a lone back arrow — "Life Map /
           // New York", where the first part goes back.
           title={
@@ -1699,7 +1677,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
               <span aria-current="page" className="min-w-0 truncate text-foreground">{currentCity?.cityName || t('map.places')}</span>
             </nav>
           }
-          right={
+          // Phones: the place count is already in the "All places (N)" heading below the map.
+          right={isPhone ? undefined : (
             <span
               className="inline-flex items-baseline gap-1 rounded-full px-2.5 py-1 text-footnote font-medium"
               style={{ backgroundColor: 'hsl(var(--primary) / 0.12)', color: ACCENT_CSS }}
@@ -1707,10 +1686,10 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
               <span className="text-footnote font-semibold tabular-nums">{cityPlaces.length}</span>
               <span className="opacity-75">{t('map.places')}</span>
             </span>
-          }
+          )}
         />
         </>
-      ) : (
+      ) : isPhone ? null : (
         <header className="flex-shrink-0 px-5 pb-3 pt-1 sm:pb-4 sm:pt-4">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
@@ -1721,19 +1700,13 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
               variant="ghost"
               onClick={() => setShowDayRoute(true)}
               className={cn(
-                'h-11 flex-shrink-0 gap-1.5 rounded-md px-1 text-footnote font-medium text-muted-foreground hover:bg-transparent hover:text-foreground',
-                mobileNavSlot ? 'w-11 px-0' : 'min-w-11',
+                'h-11 min-w-11 flex-shrink-0 gap-1.5 rounded-md px-1 text-footnote font-medium text-muted-foreground hover:bg-transparent hover:text-foreground',
               )}
               aria-label={lang === 'zh' ? '一天的路线' : 'Day route'}
               title={lang === 'zh' ? '一天的路线' : 'Day route'}
             >
-              <span className="relative inline-flex">
-                <Route size={15} />
-                {routeRecording && (
-                  <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
-                )}
-              </span>
-              {!mobileNavSlot && (lang === 'zh' ? '一天的路线' : 'Day route')}
+              {routeIcon(15)}
+              {lang === 'zh' ? '一天的路线' : 'Day route'}
             </Button>
           </div>
         </header>
@@ -1796,7 +1769,20 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
       )}
 
       {/* Map - hide when detail is open to prevent marker bleed */}
-      <div className="mx-4 sm:mx-5" style={{ display: showPlaceDetail ? 'none' : undefined }}>
+      <div className="relative mx-4 sm:mx-5" style={{ display: showPlaceDetail ? 'none' : undefined }}>
+        {/* Phones: Day route is a small ink icon in the globe's empty top-left corner, not a header row. */}
+        {isPhone && viewMode === 'world' && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setShowDayRoute(true)}
+            className="absolute left-0 top-0 z-10 h-11 w-11 p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+            aria-label={lang === 'zh' ? '一天的路线' : 'Day route'}
+            title={lang === 'zh' ? '一天的路线' : 'Day route'}
+          >
+            {routeIcon(18)}
+          </Button>
+        )}
         {MAP_SAFE_MODE || mapPreviewFailed ? (
           <div
             className={cn(

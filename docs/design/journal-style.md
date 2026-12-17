@@ -438,3 +438,8 @@ Owner was shown three phone timer designs (A quiet ring, B journal page, C big p
 
 ## Choose a place: no truncated rows (owner, 2026-12-17)
 Owner, searching "Columbia university" ("地址有问题"): the fallback row read 'Save "Columbia university" at my current …'. The typed-name row and the "Current address" row now wrap to a second line instead of ending in "…". Search results put the exact name first ("Columbia University" above "Columbia University Bookstore").
+
+## Map: no top row, small globe credits (owner, 2026-12-17)
+Owner: "每一页最上面都有那行, map 上面非得有吗? 去掉, 直接把地球顶在上面" and "地球的 info 你必须要有, 没意见, 但字可以小一点, 顶得整页都是".
+- **No top row on the phone Map:** the menu bar and the "N cities · M countries" line are gone; the globe frame starts at the top edge (under the safe area). Day route is a small ink icon in the globe's empty top-left corner. The count line is dropped on phones (the Visited cities list says the same); desktop keeps its header. A city keeps one breadcrumb line (All › Country › City) as its way back.
+- **Credits stay** (license), collapsed to the (i). Opened, they are a small card-coloured box in the bottom-right corner, at most 11rem wide, in the caption size and the app's serif, wrapping to two lines; never a full-width strip over the globe. The (i) has a 44px tap area and stays open until tapped again.

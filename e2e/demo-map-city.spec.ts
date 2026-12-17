@@ -12,21 +12,19 @@ async function openCityView(page: Page) {
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
   await goViaNav(page, 'Map');
   await expect(page.getByText('Visited cities')).toBeVisible();
-  await expect(page.getByText(/^\d+ cit(y|ies) · \d+ countr(y|ies)$/)).toBeVisible();
   await page.getByText(/^\d+ places?$/).first().click();
   await expect(page.getByTestId('places-heading-row')).toBeVisible();
 }
 
 test.describe('Map world view', () => {
-  test('the top bar above the globe holds the menu button, not a blank band', async ({ page }) => {
+  test('no top row above the globe (owner: the globe sits at the top), and no unnamed cities', async ({ page }) => {
     await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
     await goViaNav(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
-    const bar = page.getByTestId('mobile-top-bar');
-    await expect(bar.getByRole('button', { name: 'Open menu' })).toBeVisible();
-    expect((await bar.boundingBox())!.height).toBeLessThan(56); // one slim row, not a tall band
+    await expect(page.getByTestId('mobile-top-bar')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Day route' })).toBeVisible();
     await expect(page.getByText(/^Unnamed (city|place)$/)).toHaveCount(0);
   });
 });
