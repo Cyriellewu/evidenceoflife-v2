@@ -278,3 +278,7 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - **Map:** "Travel stamps", "Visited cities" and the city view's "All places (N)" all use the Profile section heading. They were handwriting at 70% ink, a muted serif footnote and a muted serif footnote. The stamp strip also lost its extra 4px inner inset so heading and stamps start on the same left edge as the city list. Stamp artwork is unchanged.
 - **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
 - **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
+
+## Landing + demo photos (owner-approved audit pm-35 / pm-36)
+- Landing leads with a real Recap screenshot (`public/landing/recap-day.webp`, regenerate from `/demo-app?embed=1&demoStep=recap`) and the line "Keep a journal of the life you actually lived."; the ADHD/time-blind line is the subtitle. One primary CTA, no nav, no iframe demo, headings in handwriting, body serif, theme tokens only (no cream `--lp-*` palette).
+- Demo moments each show a different original illustration (`src/assets/demo/`, README beside them). Never reuse one painting for every demo photo; no third-party artwork without a public-domain source noted.
