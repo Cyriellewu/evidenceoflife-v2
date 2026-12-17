@@ -15,7 +15,7 @@ test('the drawer shows the doodle icons and handwritten words in order; no botto
   await openDemo(page);
   await expect(page.getByTestId('phone-tab-bar')).toHaveCount(0);
   const opener = page.getByTestId('mobile-menu-button').filter({ visible: true });
-  await expect(opener.getByTestId('doodle-icon-menu')).toBeVisible();
+  await expect(opener.getByTestId('menu-opener-mark')).toBeVisible();
   expect(await page.locator('body').innerText()).not.toContain('☰');
   await openDrawer(page);
   const drawer = page.getByRole('dialog');

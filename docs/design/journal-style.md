@@ -400,3 +400,12 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 
 - Both Day composers (Tasks, Recap) carry the same "+". It opens ONE inline row of ink icons with handwritten words just above the composer, never a grey sheet. The row spans the pane pill's width too (it undoes `--today-pill-w`).
 - Only options that work in that pane. Recap: Photo, Link, Reminder, Place. Tasks: a task has no photo/place of its own, so Photo and Place log a Recap moment through the existing capture sheet; Reminder opens the existing task options (time slot, reminders, repeat). Long-press on send still opens those options too.
+
+- 2026-12-17 — Owner rejected the three-stroke ink menu doodle as the drawer opener ("不保留"), after already rejecting the ☰ glyph and the bottom tab row. The phone drawer now opens from the app's own brand mark (the sun-and-path logo, same art as the drawer header), top-right, in the same 36px footprint; the left-edge swipe still opens it. Don't bring back any line-stack "hamburger" shape, drawn or glyph.
+
+## Map: find a place (pm-20)
+- Finding a place must not need "open the city and scroll": one quiet handwriting search line sits under the globe ("Find a place…" / "找地点…"), bottom rule only. No grey box, no glass pill (the city-view search pill is the older pattern). Typing swaps the stamps + city list for matching places (name · city · country, accent- and case-insensitive); nothing matched → one plain line.
+## Period switchers and the Day route sheet (pm-23 / pm-24)
+- One period set everywhere, one component (`PeriodSwitcher`, ink tabs, set in `src/lib/periods.ts`): Week / Month / Year, plus Day only on Calendar and the Day route. No Quarter. Don't hand-roll a new switcher.
+- Day route sheet: ink tabs, no glass pill, no second week strip (change day from the title's date picker), and stops are written lines on the hand-drawn path, not boxed grey cards.
+- Day header (pm-09): the week strip already circles the day, so the header shows only the month as a quiet handwritten word (year only when not the current year). No big numeral, no weekday. Artwork size is untouched.
