@@ -22,6 +22,7 @@ import { categoriesKey } from '@/lib/noteCategories';
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('app-language', 'en');
+  localStorage.setItem('sticky-notes-v2', '[]'); // no demo sample notes, so no Unsorted chip
   auth.user = { id: 'demo-user-000' };
 });
 
@@ -103,6 +104,6 @@ describe('Notes category chips fit on one row', () => {
     renderView();
     const row = screen.getByTestId('category-chip-row');
     expect(row.className).toContain('flex-wrap');
-    expect(row.className).toContain('gap-1');
+    expect(row.className).toContain('gap-x-2');
   });
 });

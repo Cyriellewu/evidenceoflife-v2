@@ -1,6 +1,5 @@
 import { Composer } from '@/components/composer/Composer';
 import { KeyboardEvent, useEffect, useRef, useState, type ReactNode } from 'react';
-import { DoodleNotepad } from '@/components/DoodleIcons';
 import { FolderInput, GripVertical, Link2, Plus, X } from 'lucide-react';
 import {
   DndContext,
@@ -14,7 +13,7 @@ import {
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
-import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrikeText, DoodleUnderline } from '@/components/DoodleCircle';
 import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useNoteCategories } from '@/hooks/useNoteCategories';
@@ -31,42 +30,37 @@ import { MomentLinkPreview } from '@/types';
 import { validatePhotoFile } from '@/lib/photoValidation';
 import { useProfile } from '@/hooks/useProfile';
 import { showUndoToast } from '@/lib/undoToast';
-import { WashiTape } from '@/components/views/today/RecapScrapbook';
-import { tapeCornerFor, tapeTiltFor } from '@/components/views/today/recapLayout';
-import { noteTiltFor } from '@/lib/noteTilt';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { SheetHeader } from '@/components/sheet/SheetShell';
 
 // Note tones: each entry is a `.note-<hue>` class (index.css) that derives
 // surface / ink / hairline from one existing habit hue token, so light and
-// dark parity is automatic and nothing is hard-coded. Cards are solid tints
-// (no glass-tint): a translucent card over a pure-black canvas only muddied
-// the hue, and solid fills keep text contrast predictable.
+// dark parity is automatic and nothing is hard-coded. Notes are written as ink
+// on the dot-grid page (no card fill); the hue only tints the small category dot.
 const tone = (hue: string) => ({
   tone: `note-tone note-${hue}`,
-  bg: `note-tone note-${hue} bg-[color:var(--note-surface)]`,
-  card: `note-tone note-${hue} bg-[color:var(--note-surface)]`,
-  border: 'border-[color:var(--note-line)]',
-  header: 'bg-[color:var(--note-wash)]',
   dot: 'bg-[color:var(--note-dot)]',
-  text: 'text-[color:var(--note-ink)]',
+  text: 'text-foreground',
 });
+
+/** Grip, move and delete stay out of the way on a hover device until the note is hovered or focused; on touch they are always shown. */
+const NOTE_CONTROLS = 'flex items-start transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/card:opacity-100 focus-within:!opacity-100';
 
 const COLOR_PALETTES = ['peach', 'sage', 'cream', 'rose', 'lavender', 'dusty'].map(tone);
 
 type Tab = NoteCategory;
 
 type StyleConfig = {
-  tone: string; dot: string;
-  bg: string; card: string; border: string; header: string; text: string;
+  tone: string; dot: string; text: string;
   label: string; sublabel: string; notePlaceholder: string; addItem: string; confirmDelete: string;
 };
 
 const STICKY_TYPE = {
-  noteTitle: 'font-serif text-subhead font-semibold',
-  itemBody: 'font-serif text-subhead leading-snug',
+  noteTitle: 'font-handwriting text-title3 font-normal',
+  itemBody: 'font-handwriting text-subhead leading-snug',
   meta: 'text-xs',
-  tabLabel: 'text-xs font-medium',
-  tabCount: 'text-xs font-semibold',
+  tabLabel: 'font-handwriting text-subhead',
+  tabCount: 'font-handwriting text-caption2 tabular-nums',
   composer: 'text-sm font-medium',
 } as const;
 
@@ -301,17 +295,10 @@ function NoteCard({
   return (
     <div
       data-testid="note-card"
-      style={{ transform: `rotate(${noteTiltFor(note.id)}deg)` }}
-      className={cn(
-        'note-paper group/card relative flex flex-col gap-2 rounded-lg p-3 pt-4 focus-within:ring-2 focus-within:ring-current/15',
-        config.card, config.border, 'border',
-      )}
+      className="group/card relative flex flex-col gap-1 py-1 text-foreground"
     >
-      {/* A strip of washi tape holds the note to the board. */}
-      <WashiTape corner={tapeCornerFor(note.id)} tilt={tapeTiltFor(note.id)} />
-      {/* Title */}
+      {/* Title: handwritten; the grip, move and delete controls show on hover or focus (always on touch). */}
       <div className="flex items-start gap-1">
-        {dragHandle}
         {editingTitle ? (
           <input
             autoFocus
@@ -326,29 +313,29 @@ function NoteCard({
           />
         ) : (
           <button
+            data-testid="note-title"
             onClick={() => { setEditingTitle(true); setTitleDraft(note.title); }}
-            className={cn('flex-1 rounded-sm px-0.5 text-left leading-snug', STICKY_TYPE.noteTitle, focusRing, config.text)}
+            className={cn('flex-1 rounded-sm px-0.5 text-left leading-snug', STICKY_TYPE.noteTitle, focusRing)}
           >
             {note.title}
           </button>
         )}
-        {moveMenu}
-        <button
-          onClick={() => onDelete()}
-          aria-label="Delete note"
-          className={cn(
-            'flex-shrink-0 -mr-1 -mt-1 p-2 rounded-full transition-colors',
-            focusRing,
-            'text-current/40 hover:text-current hover:bg-current/10',
-            config.text,
-          )}
-        >
-          <X size={14} />
-        </button>
+        <div className={NOTE_CONTROLS}>
+          {dragHandle}
+          {moveMenu}
+          <button
+            onClick={() => onDelete()}
+            aria-label="Delete note"
+            className={cn(
+              'flex-shrink-0 -mr-1 -mt-1 p-2 rounded-full transition-colors',
+              focusRing,
+              'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <X size={14} />
+          </button>
+        </div>
       </div>
-
-      {/* Divider */}
-      <div className="h-px bg-current/20" />
 
       {/* Active items */}
       <div className="flex flex-col gap-1">
@@ -518,13 +505,13 @@ function NoteCard({
           onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => { if (isEnterSubmit(e)) submitItem(); }}
           onPaste={(e) => { void handleAddItemPaste(e); }}
           placeholder={config.addItem}
-          className={cn('flex-1 bg-transparent font-serif placeholder:text-current/45', STICKY_TYPE.meta, focusField, config.text)}
+          className={cn('flex-1 bg-transparent font-handwriting text-subhead placeholder:text-muted-foreground', focusField, config.text)}
         />
         <button
           onClick={submitItem}
           disabled={!draft.trim()}
           aria-label="Add item"
-          className={cn('h-8 w-8 rounded-full flex items-center justify-center transition-all disabled:opacity-25', focusRing, config.header, config.text)}
+          className={cn('h-8 w-8 flex items-center justify-center text-muted-foreground transition-all hover:text-foreground disabled:opacity-25', focusRing)}
         >
           <Plus size={14} />
         </button>
@@ -538,7 +525,7 @@ const CAT_PREFIX = 'cat:';
 /** Drag id of a category chip itself (the chip is also the `cat:` drop target for notes). */
 const TAB_DRAG_PREFIX = 'tabdrag:';
 const SHELL_FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--surface-soft))]';
-const GRIP_BUTTON = 'flex h-8 w-8 flex-shrink-0 touch-none items-center justify-center rounded-full -ml-1.5 -mt-1 cursor-grab active:cursor-grabbing text-current/40 hover:text-current hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/35';
+const GRIP_BUTTON = 'flex h-8 w-8 flex-shrink-0 touch-none items-center justify-center rounded-full -mt-1 cursor-grab active:cursor-grabbing text-current/40 hover:text-current hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/35';
 
 // Chips win only while the pointer is over one (drop = move to that category);
 // otherwise the nearest note decides where the dragged note lands.
@@ -610,7 +597,8 @@ function CategoryChip({
   // dnd-kit sets aria-disabled while dragging is off (e.g. renaming). On the chip
   // that would mark the rename input inside it as disabled, so leave it out.
   const { 'aria-disabled': _ariaDisabled, ...dragAttributes } = attributes;
-  const iconButton = cn('p-1.5 -m-1.5 rounded transition-[opacity,color] flex-shrink-0 text-current/45 hover:text-current/80', SHELL_FOCUS_RING, isActive ? pal.text : 'text-muted-foreground');
+  // The delete cross is written in ink on the active tab: hidden until the tab is hovered or focused (always shown on touch).
+  const iconButton = cn('p-1.5 -m-1.5 rounded transition-[opacity,color] flex-shrink-0 text-muted-foreground hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/tab:opacity-100 focus-visible:!opacity-100', SHELL_FOCUS_RING);
   return (
     <div
       ref={setNodeRef}
@@ -622,29 +610,27 @@ function CategoryChip({
       role="group"
       style={transform ? { transform: CSS.Translate.toString(transform), zIndex: 20, position: 'relative' } : undefined}
       className={cn(
-        'group/tab flex min-h-9 max-w-full shrink-0 select-none items-center gap-1 whitespace-nowrap rounded-full border transition-all px-1.5 py-1 [-webkit-touch-callout:none]',
+        'group/tab flex min-h-9 max-w-full shrink-0 select-none items-center gap-1 whitespace-nowrap px-1.5 py-1 transition-colors [-webkit-touch-callout:none]',
         // touch-none: otherwise the browser claims the finger as a pan and cancels the
         // long-press drag. The chip row sits in the fixed header, so nothing scrolls under it.
         canEdit && 'cursor-grab touch-none active:cursor-grabbing',
-        isActive
-          ? cn(pal.bg, pal.border, pal.text, 'shadow-sm ring-1 ring-current/15')
-          : 'text-muted-foreground border-border/70 bg-background/70 hover:text-foreground hover:border-border',
-        isOver && 'ring-2 ring-primary/50',
-        isDragging && 'shadow-lg ring-2 ring-primary/40',
+        isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+        isOver && 'text-primary',
+        isDragging && 'opacity-70',
       )}
     >
-      {canEdit ? (
+      {!isActive ? null : canEdit ? (
         <button
           onClick={onCycleColor}
-          className={cn('flex h-6 w-5 flex-shrink-0 items-center justify-center rounded-full hover:bg-current/10 transition-colors', SHELL_FOCUS_RING, pal.text)}
+          className={cn('flex h-6 w-4 flex-shrink-0 items-center justify-center rounded-full', SHELL_FOCUS_RING)}
           title={t('library.category.color')}
           aria-label={t('library.category.color')}
         >
-          <span className={cn('h-2.5 w-2.5 rounded-full', pal.tone, pal.dot)} />
+          <span className={cn('h-2 w-2 rounded-full opacity-60', pal.tone, pal.dot)} />
         </button>
       ) : (
-        <span className="flex h-6 w-5 flex-shrink-0 items-center justify-center" aria-hidden="true">
-          <span className={cn('h-2.5 w-2.5 rounded-full', pal.tone, pal.dot)} />
+        <span className="flex h-6 w-4 flex-shrink-0 items-center justify-center" aria-hidden="true">
+          <span className={cn('h-2 w-2 rounded-full opacity-60', pal.tone, pal.dot)} />
         </span>
       )}
       {isEditing ? (
@@ -659,28 +645,26 @@ function CategoryChip({
             if (e.key === 'Enter' && !isImeEnter(e.nativeEvent)) onCommit();
             if (e.key === 'Escape') onCancel();
           }}
-          className={cn('w-20 border-b border-current/30 bg-transparent focus-visible:outline-none focus-visible:border-current/60', STICKY_TYPE.tabLabel, pal.text)}
+          className={cn('w-24 border-b border-current/30 bg-transparent focus-visible:outline-none focus-visible:border-current/60', STICKY_TYPE.tabLabel, pal.text)}
           onClick={e => e.stopPropagation()}
         />
       ) : (
-        <button
-          onClick={isActive && canEdit ? onStartEdit : onSelect}
-          onDoubleClick={canEdit ? onStartEdit : undefined}
-          aria-pressed={isActive}
-          className={cn('min-w-0 max-w-[11rem] truncate whitespace-nowrap rounded-sm px-0.5', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING, isActive ? pal.text : '')}
-          title={tab.name}
-        >
-          {tab.name}
-        </button>
+        <span className="relative min-w-0">
+          <button
+            onClick={isActive && canEdit ? onStartEdit : onSelect}
+            onDoubleClick={canEdit ? onStartEdit : undefined}
+            aria-pressed={isActive}
+            className={cn('block min-w-0 max-w-[11rem] truncate whitespace-nowrap rounded-sm px-0.5', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING)}
+            title={tab.name}
+          >
+            {tab.name}
+          </button>
+          {/* The current tab is underlined with a short pen stroke. */}
+          {isActive && <DoodleUnderline variant={tab.colorIndex} color="currentColor" className="text-primary" />}
+        </span>
       )}
       {count > 0 && (
-        <span
-          className={cn(
-            'min-w-[18px] rounded-full px-1.5 py-0.5 text-center tabular-nums',
-            STICKY_TYPE.tabCount,
-            isActive ? 'bg-current/12 text-current' : 'bg-muted text-muted-foreground',
-          )}
-        >
+        <span className={cn('text-muted-foreground', STICKY_TYPE.tabCount)}>
           {count}
         </span>
       )}
@@ -706,6 +690,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
   const { t, lang } = useLanguage();
   const cats = useNoteCategories();
   const sensors = useLibrarySensors();
+  const isMobile = useIsMobile();
 
   const handleDeleteNote = (id: string) => {
     const index = notes.findIndex(n => n.id === id);
@@ -872,7 +857,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
           title={titleSlot ?? t('notes.header')}
           subtitle={lang === 'zh' ? '小清单、图片和需要记住的事。' : 'Small lists, images, and things to remember.'}
           secondaryRow={
-            <div data-testid="category-chip-row" className="flex flex-wrap items-center gap-1 rounded-2xl glass-thin px-1 py-1.5">
+            <div data-testid="category-chip-row" className="flex flex-wrap items-center gap-x-2 gap-y-0 px-1 py-1">
               {tabs.map(tab => {
                 const isVirtual = tab.id === UNSORTED_ID;
                 return (
@@ -898,11 +883,11 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
               {/* Add category */}
               <button
                 onClick={handleAddTab}
-                className={cn('flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-dashed border-border/85 px-2 py-1 text-muted-foreground/70 transition-colors hover:text-foreground hover:border-border', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING)}
+                className={cn('flex min-h-9 shrink-0 items-center gap-1 px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING)}
                 aria-label={t('library.category.new')}
                 title={t('library.category.new')}
               >
-                <Plus size={12} />
+                <Plus size={14} />
               </button>
             </div>
           }
@@ -912,10 +897,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-2">
           {/* Cards — masonry columns, each card sizes to its own content */}
           {filtered.length === 0 ? (
-            <div data-testid="notes-empty" className="flex h-full min-h-[50vh] flex-col items-center justify-center gap-3 pb-16 text-center">
-              <DoodleNotepad size={40} strokeWidth={1.6} className="text-foreground/50" />
-              <p className="font-handwriting text-title2 text-foreground/80">{t('notes.empty')}</p>
-            </div>
+            <p data-testid="notes-empty" className="px-1 pt-2 font-handwriting text-subhead text-muted-foreground">{t('notes.empty')}</p>
           ) : (
             <SortableContext items={filtered.map(n => n.id)} strategy={rectSortingStrategy}>
               <div className="[column-gap:1.25rem] [column-width:260px]">
@@ -954,6 +936,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
           onSubmit={handleAddNote}
           placeholder={config.notePlaceholder}
           sendLabel={config.notePlaceholder}
+          ruled={!isMobile}
           className="mx-auto max-w-[720px]"
         />
       </div>
