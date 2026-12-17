@@ -7,6 +7,7 @@ import { useReminders } from '@/hooks/useReminders';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WorkType, WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
+import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 
 export interface CalendarEvent {
   id: string;
@@ -61,10 +62,10 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
   const [customMinutes, setCustomMinutes] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
 
-  const startTime = format(new Date(2000, 0, 1, event.startHour, event.startMinute), 'h:mm a');
+  const startTime = formatClockTime(new Date(2000, 0, 1, event.startHour, event.startMinute));
   const endMin = event.startHour * 60 + event.startMinute + event.durationMinutes;
   const endTime = event.durationMinutes > 0
-    ? format(new Date(2000, 0, 1, Math.floor(endMin / 60) % 24, endMin % 60), 'h:mm a')
+    ? formatClockTime(new Date(2000, 0, 1, Math.floor(endMin / 60) % 24, endMin % 60))
     : null;
 
   const workType = event.type === 'imported'
@@ -246,7 +247,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
                   <div key={r.id} className={cn("flex items-center justify-between gap-2 text-xs", !r.is_active && "opacity-55")}>
                     <div className="flex items-center gap-1.5 text-foreground/70 min-w-0">
                       <Bell size={10} className="flex-shrink-0 text-primary/60" />
-                      <span className="truncate">{format(parseISO(r.next_reminder_at), 'MMM d, h:mm a')}</span>
+                      <span className="truncate">{`${formatShortDate(parseISO(r.next_reminder_at), lang)}, ${formatClockTime(parseISO(r.next_reminder_at))}`}</span>
                       {r.description && <span className="text-muted-foreground/50 truncate">· {r.description}</span>}
                     </div>
                     <button

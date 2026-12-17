@@ -25,6 +25,7 @@ import {
 } from 'date-fns';
 import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, MoreHorizontal } from 'lucide-react';
 import { MonthDayCell } from '@/components/Calendar/MonthDayCell';
+import { focusedMinutes } from '@/lib/dayTime';
 import { MonthDayPage, type DayPageItem } from '@/components/Calendar/MonthDayPage';
 import { DayDetailSheet } from '@/components/DayDetail/DayDetailSheet';
 import { DayRecord, Moment } from '@/types';
@@ -355,6 +356,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   }, [effectiveTodos, dayRecords, importedEvents, isDarkMode, getWorkType, lang, formatDate]);
 
   const monthFocusKey = format(monthFocusDate, 'yyyy-MM-dd');
+  const monthFocusedMin = useMemo(() => {
+    const key = format(monthFocusDate, 'yyyy-MM-dd');
+    return focusedMinutes(effectiveTodos, dayRecords.get(key)?.moments ?? [], key);
+  }, [monthFocusDate, effectiveTodos, dayRecords]);
+
   // Chronological, like a day: timed items by time, untimed ones last.
   const monthFocusEvents = useMemo(
     () => [...(dayEvents.get(monthFocusKey) || [])].sort((a, b) =>
@@ -906,6 +912,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               date={monthFocusDate}
               lang={lang}
               items={monthFocusEvents}
+              focusedMin={monthFocusedMin}
               dues={dueTitlesByDay?.get(format(monthFocusDate, 'yyyy-MM-dd'))}
               slide={daySlide}
               onPrev={() => stepDay(-1)}

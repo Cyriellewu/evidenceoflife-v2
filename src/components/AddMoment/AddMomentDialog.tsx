@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X, MapPin, Camera, PenLine, Search } from 'lucide-react';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -9,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { formatShortDate } from '@/lib/timeFormat';
 
 interface AddMomentDialogProps {
   open: boolean;
@@ -29,6 +31,7 @@ const quickActions = [
 
 export function AddMomentDialog({ open, onOpenChange, onSave }: AddMomentDialogProps) {
   const { formatDate } = useDateLocale();
+  const { lang } = useLanguage();
   const [text, setText] = useState('');
   const [showTextInput, setShowTextInput] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState<string | null>(null);
@@ -93,7 +96,7 @@ export function AddMomentDialog({ open, onOpenChange, onSave }: AddMomentDialogP
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">
-            {formatDate(new Date(), 'EEEE, MMMM d')}
+            {formatShortDate(new Date(), lang)}
           </p>
         </DialogHeader>
 

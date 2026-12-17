@@ -343,6 +343,13 @@ The owner reviewed a preference picker page and said it was far better designed 
   - Only `.glass-capsule` (the phone composer and Today dock, which float over scrolling content) is still translucent.
   - The ambient colour wash under the app is gone: flat paper, like the picker.
 
+## Numbers and labels (owner-approved audit)
+- "focused" = timer time, "recorded" = the day chart total; both come from `src/lib/dayTime.ts`, never recomputed per screen.
+- Clock times are 24-hour (`06:45`), dates are short (`Tue, Apr 7` / `4月7日 周二`), both via `src/lib/timeFormat.ts`.
+- "skipped" only after the planned slot ended and the task was never started; the bar says "% of planned time".
+- A city card names its top two place kinds in words; no unlabelled colour dots.
+- A Day-calendar block shorter than two lines puts its time on the title line.
+
 ## Back and typed dates (2026-12, PM audit)
 
 - **Sub-pages have a back word.** Upcoming, Notes and Travel stamps show "‹ Day" (the page Back returns to, e.g. "‹ Map", "‹ Me") in the phone top bar's leading slot, handwriting, primary ink; the phone Back gesture closes the sub-page, the What to eat card and a Map city instead of leaving the app.

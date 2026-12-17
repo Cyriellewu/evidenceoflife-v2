@@ -13,6 +13,7 @@ import { mapAssistantItem, type SmartInputResult } from '@/lib/assistantActions'
 import { parseVoicePlan, planHasSignal, looksLikeQuestionOrEdit, withDuration, withEnd } from '@/lib/voicePlan';
 import { InkWaveform } from '@/components/InkWaveform';
 import type { AddTodoOptions } from '@/hooks/useTodos';
+import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 
 type Created = { kind: 'moment' | 'todo' | 'due'; id: string; itemId: string };
 type MaybeId = { id: string } | string | null | undefined | void;
@@ -484,7 +485,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
   };
 
   const formatDueDate = (dateStr: string) => {
-    try { return format(parseISO(dateStr), 'MMM d, HH:mm'); } catch { return dateStr; }
+    try { return `${formatShortDate(parseISO(dateStr), lang)}, ${formatClockTime(parseISO(dateStr))}`; } catch { return dateStr; }
   };
 
   return (

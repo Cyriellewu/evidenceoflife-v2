@@ -18,7 +18,7 @@ import { PasswordSetting } from '@/components/PasswordSetting';
 import { StorageImage } from '@/components/StorageImage';
 import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { buildEvidenceExport, serializeEvidenceExport, evidenceExportFilename } from '@/lib/exportEvidence';
-import { fmt12 } from '@/lib/clock12';
+import { formatClockHM } from '@/lib/timeFormat';
 import { Moment } from '@/types';
 
 /* A section: a heading above one paper card of rows (phone: stacked; desktop: two columns). */
@@ -245,10 +245,10 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
             footer={zh ? '计划页的时间轴从起床画到睡觉。' : 'The Plan timeline runs from wake-up to bedtime.'}
           >
             <Row label={zh ? '起床' : 'Wake up'}>
-              <span className="text-subhead tabular-nums text-muted-foreground">{fmt12(wakeHour, wakeMinute)}</span>
+              <span className="text-subhead tabular-nums text-muted-foreground">{formatClockHM(wakeHour, wakeMinute)}</span>
             </Row>
             <Row label={zh ? '睡觉' : 'Bedtime'}>
-              <span className="text-subhead tabular-nums text-muted-foreground">{fmt12(bedtimeHour, bedtimeMinute)}</span>
+              <span className="text-subhead tabular-nums text-muted-foreground">{formatClockHM(bedtimeHour, bedtimeMinute)}</span>
             </Row>
             <DayBar
               zh={zh}
