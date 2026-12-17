@@ -29,6 +29,17 @@ test.describe('desktop', () => {
     // The sidebar animates open after Expand; check once it has finished widening.
     await expect.poll(() => mark.evaluate(el => el.clientWidth - el.scrollWidth), { timeout: 5_000 }).toBeGreaterThanOrEqual(0);
   });
+
+  test('the Profile entry at the foot of the sidebar is fully on screen under the demo strip', async ({ page }) => {
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    const footer = page.getByTestId('sidenav-footer');
+    const box = await footer.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+    await footer.getByRole('button').click();
+    await expect(page.getByTestId('profile-collection')).toBeVisible();
+  });
 });
 
 test.describe('phone', () => {

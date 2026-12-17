@@ -74,7 +74,7 @@ export default function PublicDemo() {
     // The strip and the app shell share one viewport-high column on every width,
     // so the shell (h-screen on its own) does not push the document 1 strip taller.
     // Desktop used to float a fixed pill over the page, which covered page titles.
-    <div className="demo-frame relative flex h-screen flex-col overflow-hidden [&>.nav-shell]:h-auto [&>.nav-shell]:min-h-0 [&>.nav-shell]:flex-1">
+    <div className="demo-frame relative flex h-screen flex-col overflow-hidden [&>.nav-shell]:h-auto [&>.nav-shell]:min-h-0 [&>.nav-shell]:flex-1 [&_.sidenav-rail]:h-full">
       {!isEmbedded && (
         <>
           {/* Thin in-flow strip above the app so it never covers a header,

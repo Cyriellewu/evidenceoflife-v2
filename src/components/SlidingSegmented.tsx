@@ -17,8 +17,10 @@ function reducedMotion(): boolean {
 }
 
 /**
- * THE segmented control: a translucent glass pill (glass-thin token material)
- * with a thumb that slides between options. Every 2+ joined tab group in the
+ * THE segmented control. Default look is ink on the journal page: plain words,
+ * the current one darker with a hand-drawn pen stroke under it that slides
+ * between options. `variant="glass"` keeps the translucent glass pill for
+ * controls that float over scrolling content (the phone Today dock). Every 2+ joined tab group in the
  * app should use this rather than hand-rolling buttons. It scrolls
  * horizontally when it overflows its container.
  *
@@ -38,7 +40,10 @@ export function SlidingSegmented<T extends string>({
   buttonClassName,
   pad = 2,
   progress = null,
+  variant = 'ink',
 }: {
+  /** 'ink' (default): words + sliding pen stroke. 'glass': floating glass pill. */
+  variant?: 'ink' | 'glass';
   options: Array<SlidingSegmentedOption<T>>;
   value: T;
   ariaLabel: string;
@@ -172,8 +177,10 @@ export function SlidingSegmented<T extends string>({
       data-testid="sliding-segmented"
       data-no-pane-swipe
       data-overflowing={overflowing || undefined}
+      data-variant={variant}
       className={cn(
-        'glass-thin relative [scrollbar-width:none] [&::-webkit-scrollbar]:hidden inline-flex w-auto max-w-full select-none items-center overflow-x-auto rounded-full',
+        'relative [scrollbar-width:none] [&::-webkit-scrollbar]:hidden inline-flex w-auto max-w-full select-none items-center overflow-x-auto',
+        variant === 'glass' ? 'glass-thin rounded-full' : 'gap-0.5',
         // Dragging the thumb needs vertical-only touch; once it overflows the browser owns horizontal pans.
         overflowing ? 'touch-pan-x' : 'touch-pan-y',
         className,
@@ -188,9 +195,21 @@ export function SlidingSegmented<T extends string>({
         ref={thumbRef}
         aria-hidden
         data-testid="sliding-thumb"
-        className={cn('pointer-events-none absolute left-0 rounded-full', thumbClassName ?? 'bg-foreground/10 shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] ring-1 ring-inset ring-foreground/10')}
+        className={cn(
+          'pointer-events-none absolute left-0',
+          variant === 'glass'
+            ? cn('rounded-full', thumbClassName ?? 'bg-foreground/10 shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] ring-1 ring-inset ring-foreground/10')
+            : 'flex items-end justify-center',
+        )}
         style={{ top: pad, bottom: pad, width: 0, opacity: measured ? 1 : 0 }}
-      />
+      >
+        {variant === 'ink' && (
+          // A short uneven pen stroke under the current word, not a filled pill.
+          <svg data-testid="sliding-ink" viewBox="0 0 40 4" preserveAspectRatio="none" className="mb-0.5 h-[3px] w-[55%]" fill="none" stroke="hsl(var(--primary))" strokeWidth={1.8} strokeLinecap="round">
+            <path d="M1.5 2.7 C10 1.3 26 1.5 38.5 2.3" vectorEffect="non-scaling-stroke" />
+          </svg>
+        )}
+      </span>
       {options.map((option, i) => {
         const selected = option.value === value;
         return (
@@ -203,8 +222,9 @@ export function SlidingSegmented<T extends string>({
             data-testid={option.testId}
             onClick={() => { if (suppressClick.current) return; if (!selected) option.onSelect(); }}
             className={cn(
-              'relative z-10 shrink-0 whitespace-nowrap rounded-full font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              selected ? 'text-foreground' : 'text-foreground/50 hover:text-foreground/80',
+              'relative z-10 shrink-0 whitespace-nowrap rounded-full tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              variant === 'glass' ? 'font-semibold' : 'font-medium',
+              selected ? 'text-foreground' : variant === 'glass' ? 'text-foreground/50 hover:text-foreground/80' : 'text-muted-foreground hover:text-foreground',
               buttonClassName,
             )}
           >
