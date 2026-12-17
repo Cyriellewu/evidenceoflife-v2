@@ -12,7 +12,8 @@ function renderToggle(mode: 'plan' | 'recap', onChange = vi.fn()) {
 describe('TodayModeToggle', () => {
   it('marks the current mode and switches to the other one', () => {
     const onChange = renderToggle('plan');
-    expect(screen.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
+    // Same words as the phone's Tasks | Timeline | Recap switch (pm-18).
+    expect(screen.getByRole('tab', { name: 'Tasks' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('tab', { name: 'Recap' }));
     expect(onChange).toHaveBeenCalledWith('recap');
   });

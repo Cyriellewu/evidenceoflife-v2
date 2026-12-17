@@ -2,10 +2,12 @@ import { ReactNode, useMemo, useState } from 'react';
 import { focusedMinutes } from '@/lib/dayTime';
 import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 import { DoodleDivider } from '@/components/DoodleDivider';
+import { DoodleSprigDivider } from '@/components/doodles';
 import { LifeCalendar } from '@/components/views/LifeCalendar';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import { getDailyArtwork } from '@/lib/dailyArtwork';
-import { ChevronRight, RefreshCw, Settings, X } from 'lucide-react';
+import { ChevronRight, RefreshCw, X } from 'lucide-react';
+import { DoodleSettings } from '@/components/DoodleIcons';
 import { DoodleUnderline } from '@/components/DoodleCircle';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { pickRecapSticker } from '@/lib/recapSticker';
@@ -233,14 +235,6 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
               onError={(event) => { event.currentTarget.src = monetPainting; }}
             />
             <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background/30" />
-            <button
-              type="button"
-              onClick={() => setPage('settings')}
-              aria-label={zh ? '设置' : 'Settings'}
-              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-background/75 text-foreground backdrop-blur-md"
-            >
-              <Settings size={17} />
-            </button>
           </div>
           <div className="px-1">
             <div className="relative -mt-8 flex items-end gap-3 pl-3">
@@ -465,6 +459,18 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
             </p>
           )}
         </Section>
+
+        {/* Settings is the page's last line, in plain sight (it used to hide as a gear on the cover photo). */}
+        <button
+          type="button"
+          data-testid="profile-settings-row"
+          onClick={() => setPage('settings')}
+          className="flex w-full items-center gap-2.5 border-t border-border/45 pt-4 text-left font-handwriting text-title3 text-foreground/85 transition-colors hover:text-foreground"
+        >
+          <DoodleSettings size={20} strokeWidth={1.8} className="shrink-0" />
+          <span className="flex-1">{zh ? '设置' : 'Settings'}</span>
+          <ChevronRight size={16} className="text-muted-foreground" aria-hidden />
+        </button>
       </div>
 
       {lightboxPhotos && (
@@ -519,7 +525,8 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="min-w-0 border-t border-border/45 pt-4">
+    <section className="min-w-0 pt-1">
+      <DoodleSprigDivider size={15} className="mx-auto mb-4 text-muted-foreground/60" />
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="font-handwriting text-title3 text-foreground">{title}</h2>
         {action}

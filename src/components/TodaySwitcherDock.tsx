@@ -1,18 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { useLanguage } from '@/hooks/useLanguage';
 import { PlanPaneSwitcher, type TodayPane } from '@/components/PlanPaneSwitcher';
-import { DoodleNote } from '@/components/DoodleIcons';
 import type { SwitcherState } from '@/lib/scrollDirection';
 
 /**
  * Phone Today switcher under the composer. Expanded: the full sliding
  * Tasks | Timeline | Recap control sits below the input. Collapsed (the
- * default): ONE small pill with a single fixed icon, on the SAME row as the
- * input, immediately to its left. The input sits at the bottom edge and
- * narrows by `--today-pill-w` (html[data-today-switcher="collapsed"],
- * index.css), so the pill is never below the input. Only tapping the pill
+ * default): ONE small pill naming the current pane (Tasks, Timeline or Recap,
+ * the same words as the desktop switch), on the SAME row as the input,
+ * immediately to its left. The input narrows by `--today-pill-w`, which this
+ * dock sets to the pill's measured width, so the pill is never below the input. Only tapping the pill
  * expands; picking a pane, scrolling down or tapping outside collapses.
  * While typing (`typing`, keyboard open) the whole dock is hidden so only the
  * input shows. Transitions honour prefers-reduced-motion.
@@ -60,6 +59,22 @@ export function TodaySwitcherDock({
     const unsubscribe = subscribeDockMeasure(measure);
     return () => { cancelAnimationFrame(raf); settle.forEach(clearTimeout); unsubscribe(); };
   }, [pane, state]);
+  // The pill's width follows its word; the composer narrows by exactly that much.
+  const chipRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const chip = chipRef.current;
+    if (!collapsed || typing || !chip) return;
+    const sync = () => {
+      const width = chip.offsetWidth;
+      if (width > 0) root.style.setProperty('--today-pill-w', `${width + 10}px`);
+    };
+    sync();
+    // The handwriting font arrives after first paint and widens the word: follow it.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync);
+    observer?.observe(chip);
+    return () => { observer?.disconnect(); root.style.removeProperty('--today-pill-w'); };
+  }, [collapsed, typing, pane, lang]);
   const labels: Record<TodayPane, string> = {
     list: lang === 'zh' ? '任务' : 'Tasks',
     timeline: lang === 'zh' ? '时间轴' : 'Timeline',
@@ -97,6 +112,7 @@ export function TodaySwitcherDock({
         </div>
         <button
           type="button"
+          ref={chipRef}
           data-testid="today-switcher-chip"
           onClick={onExpand}
           tabIndex={collapsed ? 0 : -1}
@@ -104,24 +120,16 @@ export function TodaySwitcherDock({
           aria-label={lang === 'zh' ? `${labels[pane]}，展开切换` : `${labels[pane]}, show view switcher`}
           className={cn(
             motion,
-            'glass-capsule absolute flex h-[46px] w-[46px] items-center justify-center rounded-full text-foreground',
+            'glass-capsule absolute flex h-[46px] min-w-[46px] items-center justify-center rounded-full px-2.5 font-handwriting text-subhead text-foreground',
             collapsed ? 'pointer-events-auto translate-x-0 scale-100 opacity-100' : 'pointer-events-none translate-x-3 scale-90 opacity-0',
           )}
-          // Same baseline as the composer (max(0.75rem, safe inset)), measured from the dock's own bottom.
-          style={{ left: pillLeft ?? 8, bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) - var(--today-dock-bottom))' }}
+          // Same baseline as the composer (max(0.75rem, safe inset) + --today-switcher-h, which the
+          // phone's bottom row raises), measured from the dock's own bottom.
+          style={{ left: pillLeft ?? 8, bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px) - var(--today-dock-bottom))' }}
         >
-          <SwitcherDoodle />
+          <span data-testid="switcher-word" aria-hidden className="whitespace-nowrap leading-none">{labels[pane]}</span>
         </button>
       </div>
     </div>
-  );
-}
-
-/** One unified hand-inked icon for the pill (the Recap note), whatever the current pane. */
-function SwitcherDoodle() {
-  return (
-    <span data-testid="switcher-doodle" className="flex h-5 w-5 items-center justify-center">
-      <DoodleNote size={20} strokeWidth={1.8} />
-    </span>
   );
 }

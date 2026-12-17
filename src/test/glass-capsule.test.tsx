@@ -67,17 +67,19 @@ describe('capsules use the shared glass utility', () => {
     for (const inset of [0, 20, 34]) expect(gap(inset)).toBeGreaterThanOrEqual(16);
   });
 
-  it('collapsed: pill and composer share one bottom row (same baseline, 46px circle, 10px gap)', () => {
+  it('collapsed: pill and composer share one bottom row (same baseline, 46px tall, 10px gap)', () => {
     // Composer wrapper: bottom = max(0.75rem, inset) + switcher-h, and switcher-h is 0px when collapsed.
     expect(css).toMatch(/html\[data-today-switcher="collapsed"\]\s*\{[^}]*--today-switcher-h:\s*0px/);
     render(<TodaySwitcherDock {...props} state="collapsed" />);
     const chip = screen.getByTestId('today-switcher-chip');
     // Chip bottom = composer baseline expressed from the dock's own bottom (dock bottom + chip offset = max(0.75rem, inset)).
-    expect(readFileSync('src/components/TodaySwitcherDock.tsx', 'utf8')).toContain("bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) - var(--today-dock-bottom))'");
+    expect(readFileSync('src/components/TodaySwitcherDock.tsx', 'utf8')).toContain("bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px) - var(--today-dock-bottom))'");
     expect(chip.className).toMatch(/h-\[46px\]/);
-    expect(chip.className).toMatch(/w-\[46px\]/);
-    // Composer narrows by chip width + 10px gap.
+    // At least a circle; it grows to fit the pane's word (pm-18).
+    expect(chip.className).toMatch(/min-w-\[46px\]/);
+    // Composer narrows by chip width + 10px gap: 3.5rem by default, the measured width once laid out.
     expect(css).toMatch(/--today-pill-w:\s*3\.5rem/);
+    expect(readFileSync('src/components/TodaySwitcherDock.tsx', 'utf8')).toContain("root.style.setProperty('--today-pill-w', `${width + 10}px`)");
   });
 });
 

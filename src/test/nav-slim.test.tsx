@@ -17,6 +17,7 @@ vi.mock('@/hooks/useDues', () => ({ useDues: () => ({ dues: [] }) }));
 vi.mock('@/components/views/PlanTimelineView', () => ({ PlanTimelineView: () => <div data-testid="timeline-stub" /> }));
 
 import { MobileNavChrome } from '@/components/MobileNavChrome';
+import { PhoneTabBar } from '@/components/PhoneTabBar';
 import { SideNav } from '@/components/SideNav';
 import { PlanView } from '@/components/views/PlanView';
 import { LanguageProvider } from '@/hooks/useLanguage';
@@ -36,11 +37,18 @@ describe('top-level nav lists exactly Day / Calendar / Map / Notes', () => {
     expect(sheetGroups.flatMap((g) => g.items).map((i) => i.id)).toEqual(['notes']);
   });
 
-  it('the phone drawer shows Day, Calendar, Map, Notes and the profile footer, nothing else', () => {
-    render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} /></LanguageProvider>);
-    const nav = screen.getByRole('dialog').querySelector('nav') as HTMLElement;
-    expect(labels(nav)).toEqual(['Day', 'Calendar', 'Map', 'Notes']);
-    expect(within(screen.getByTestId('drawer-footer')).getAllByRole('button')).toHaveLength(1);
+  it('the phone bottom row shows Day, Calendar, Map, Notes and Me (layout a), nothing else', () => {
+    render(<LanguageProvider><PhoneTabBar activeTab="today" onTabChange={vi.fn()} layout="a" /></LanguageProvider>);
+    const row = screen.getByTestId('phone-tab-bar');
+    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Day', 'Calendar', 'Map', 'Notes', 'Me']);
+  });
+
+  it('layout b keeps the four places as words and puts Me at the end as the avatar', () => {
+    render(<LanguageProvider><PhoneTabBar activeTab="profile" onTabChange={vi.fn()} layout="b" /></LanguageProvider>);
+    const buttons = within(screen.getByTestId('phone-tab-bar')).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Day', 'Calendar', 'Map', 'Notes', '']);
+    expect(buttons[4]).toHaveAccessibleName('Me');
+    expect(buttons[4]).toHaveAttribute('aria-current', 'page');
   });
 
   it('the desktop rail shows Day, Calendar, Map, Notes, in Chinese too', () => {
@@ -55,11 +63,11 @@ describe('top-level nav lists exactly Day / Calendar / Map / Notes', () => {
   it('while a page that left the nav is open, Day (upcoming, habits) or Map (postmarks) stays lit', () => {
     const lit: Record<SheetKey, string> = { notes: 'notes', dues: 'today', habits: 'today', postmarks: 'map' };
     for (const [sheet, tab] of Object.entries(lit)) expect(tabForSheet(sheet as SheetKey)).toBe(tab);
-    render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('postmarks')} activeSheet="postmarks" onTabChange={vi.fn()} /></LanguageProvider>);
-    expect(screen.getByRole('button', { name: 'Map' })).toHaveAttribute('aria-current', 'true');
+    render(<LanguageProvider><PhoneTabBar activeTab={tabForSheet('postmarks')} onTabChange={vi.fn()} /></LanguageProvider>);
+    expect(screen.getByRole('button', { name: 'Map' })).toHaveAttribute('aria-current', 'page');
     cleanup();
-    render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('habits')} activeSheet="habits" onTabChange={vi.fn()} /></LanguageProvider>);
-    expect(screen.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-current', 'true');
+    render(<LanguageProvider><PhoneTabBar activeTab={tabForSheet('habits')} onTabChange={vi.fn()} /></LanguageProvider>);
+    expect(screen.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -107,27 +115,32 @@ describe('Plan carries the Upcoming entry and no What to eat entry', () => {
   });
 });
 
-describe('the phone chrome has a visible menu button', () => {
-  const chrome = (hideBar: boolean, onOpenChange = vi.fn()) =>
-    render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={onOpenChange} activeTab="today" onTabChange={vi.fn()} hideBar={hideBar} /></LanguageProvider>);
-
-  it('with the top bar shown, Open menu is a drawn icon button that opens the drawer', () => {
-    const onOpenChange = vi.fn();
-    chrome(false, onOpenChange);
-    const btn = screen.getByRole('button', { name: 'Open menu' });
-    expect(btn.className).not.toContain('opacity-0');
-    expect(btn.className).toMatch(/\bh-9\b/);
-    expect(btn.querySelector('[data-testid="doodle-icon-menu"]')).not.toBeNull();
-    fireEvent.click(btn);
-    expect(onOpenChange).toHaveBeenCalledWith(true);
+describe('the phone has no ☰ menu (pm-33)', () => {
+  it('the top bar carries no menu button, with or without its bar', () => {
+    const { unmount } = render(<LanguageProvider><MobileNavChrome /></LanguageProvider>);
+    expect(screen.queryByRole('button', { name: 'Open menu' })).toBeNull();
+    expect(document.querySelector('[data-testid="doodle-icon-menu"]')).toBeNull();
+    unmount();
+    render(<LanguageProvider><MobileNavChrome hideBar /></LanguageProvider>);
+    expect(screen.queryByRole('button', { name: 'Open menu' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('on pages without a top bar (Day) the menu button is not drawn beside the date; it stays reachable by keyboard', () => {
-    const onOpenChange = vi.fn();
-    chrome(true, onOpenChange);
-    const btn = screen.getByRole('button', { name: 'Open menu' });
-    expect(btn.parentElement!.className).toContain('[&>button]:sr-only');
-    fireEvent.click(btn);
-    expect(onOpenChange).toHaveBeenCalledWith(true);
+  it('a tap on a word goes there; the row uses handwriting and ink, no glass', () => {
+    const onTabChange = vi.fn();
+    render(<LanguageProvider><PhoneTabBar activeTab="today" onTabChange={onTabChange} /></LanguageProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
+    expect(onTabChange).toHaveBeenCalledWith('notes');
+    const row = screen.getByTestId('phone-tab-bar');
+    expect(row.className).not.toMatch(/glass/);
+    expect(screen.getByRole('button', { name: 'Notes' }).className).toContain('font-handwriting');
+  });
+
+  it('slides away while typing and leaves the tab order', () => {
+    render(<LanguageProvider><PhoneTabBar activeTab="today" onTabChange={vi.fn()} hidden /></LanguageProvider>);
+    const row = screen.getByTestId('phone-tab-bar');
+    expect(row).toHaveAttribute('aria-hidden', 'true');
+    expect(row.hasAttribute('inert')).toBe(true);
+    expect(row.className).toContain('translate-y-full');
   });
 });

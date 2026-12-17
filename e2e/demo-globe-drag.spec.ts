@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { goViaNav } from './support/phone';
 
 // The Map tab's globe must turn when dragged. A stop() call on
 // mousedown/touchstart used to cancel the drag before it began.
@@ -6,10 +7,7 @@ async function openGlobe(page: Page, mobile: boolean) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
   if (mobile) {
-    await page.getByRole('button', { name: 'Open menu' }).focus();
-    await page.keyboard.press('Enter');
-    await page.getByRole('dialog').getByRole('button', { name: /^Map/ }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await goViaNav(page, 'Map');
   } else {
     await page.getByRole('button', { name: /^Map/ }).filter({ visible: true }).first().click();
   }

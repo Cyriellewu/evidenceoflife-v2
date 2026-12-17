@@ -46,8 +46,13 @@ const tone = (hue: string) => ({
 /** Grip, move and delete stay out of the way on a hover device until the note is hovered or focused; on touch they are always shown. */
 const NOTE_CONTROLS = 'flex items-start transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/card:opacity-100 focus-within:!opacity-100';
 
-/** A note lies on the page like a slip of paper (owner, dark mode: bare black looked unfinished). */
-const NOTE_PAPER = 'rounded-xl bg-[hsl(var(--surface-contrast))] px-4 py-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.08),0_8px_20px_-10px_hsl(var(--foreground)/0.3)] ring-1 ring-foreground/[0.07]';
+/**
+ * A note lies on the page like a leaf of a notebook (owner: variant c): one thin
+ * margin line down the left, in the accent so it also shows on the dark paper.
+ * The gutter stays at the old 16px left padding, so the text keeps its width on a phone.
+ */
+const NOTE_MARGIN_LINE = 'bg-[linear-gradient(to_right,transparent_12px,hsl(var(--primary)/0.55)_12px,hsl(var(--primary)/0.55)_13px,transparent_13px)]';
+const NOTE_PAPER = `rounded-xl bg-[hsl(var(--surface-contrast))] ${NOTE_MARGIN_LINE} px-4 py-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.08),0_8px_20px_-10px_hsl(var(--foreground)/0.3)] ring-1 ring-foreground/[0.07]`;
 
 const COLOR_PALETTES = ['peach', 'sage', 'cream', 'rose', 'lavender', 'dusty'].map(tone);
 
@@ -297,6 +302,7 @@ function NoteCard({
   return (
     <div
       data-testid="note-card"
+      data-paper="margin-line"
       className={cn('group/card relative flex flex-col gap-1 text-foreground', NOTE_PAPER)}
     >
       {/* Title: handwritten; the grip, move and delete controls show on hover or focus (always on touch). */}

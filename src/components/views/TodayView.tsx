@@ -48,7 +48,7 @@ import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
 import { DoodleArrow, DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
-import { DoodleBowl } from '@/components/DoodleIcons';
+import { DoodleRiceBall } from '@/components/doodles';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -1128,7 +1128,10 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
     const updateRecapInputDock = () => {
       if (dockMeasureBlocked()) return;
-      const el = recapRightColRef.current ?? recapContentRef.current;
+      // On a phone Recap is one column: measure the pane itself, not the padded
+      // column inside it, so the dock lines up with the Tasks dock and the
+      // Recap/Tasks pill beside it leaves the input room for its placeholder.
+      const el = isMobile ? (recapContentRef.current ?? recapRightColRef.current) : (recapRightColRef.current ?? recapContentRef.current);
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const gutter = 8;
@@ -1144,7 +1147,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     const resizeObserver = typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(() => updateRecapInputDock())
       : null;
-    const observe = recapRightColRef.current ?? recapContentRef.current;
+    const observe = isMobile ? (recapContentRef.current ?? recapRightColRef.current) : (recapRightColRef.current ?? recapContentRef.current);
     if (resizeObserver && observe) resizeObserver.observe(observe);
 
     const unsubscribe = subscribeDockMeasure(updateRecapInputDock);
@@ -1153,7 +1156,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       resizeObserver?.disconnect();
       unsubscribe();
     };
-  }, [todayMode]);
+  }, [todayMode, isMobile]);
 
   const canSend = text.trim() || selectedLocation || selectedEmoji || selectedPhotos.length > 0 || selectedLinks.length > 0 || selectedTags.length > 0;
 
@@ -1544,7 +1547,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
             onClick={onOpenFood}
             className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-2 px-1 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
           >
-            <DoodleBowl size={22} />
+            <DoodleRiceBall size={24} />
             <span>{t('upcoming.food')}</span>
           </button>
         )}

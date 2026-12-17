@@ -31,10 +31,12 @@ const todo = (over: Partial<Todo> = {}): Todo =>
     ...over,
   }) as Todo;
 
+// The classic layout (?timerLayout=c); the default sheet has focus-timer-core-layout.test.tsx.
 function renderOverlay(t: Todo) {
   return render(
     <LanguageProvider>
       <FocusTimerOverlay
+        layout="c"
         todo={t}
         onMinimize={() => {}}
         onComplete={() => {}}
@@ -116,6 +118,7 @@ describe('growth graphic is a doodle, not an emoji', () => {
     rerender(
       <LanguageProvider>
         <FocusTimerOverlay
+          layout="c"
           todo={todo({ timer_started_at: minutesAgo(8) })}
           onMinimize={() => {}}
           onComplete={() => {}}
@@ -131,37 +134,17 @@ describe('growth graphic is a doodle, not an emoji', () => {
 });
 
 describe('FloatingTimer chip', () => {
-  it('compact (phone, other pages) is a small round badge: ring + sapling, no pill text', () => {
+  it('is the same pill on every page: no round phone bubble, elapsed time with a unit (pm-05, pm-15)', () => {
     render(
       <LanguageProvider>
-        <FloatingTimer todo={todo({ timer_started_at: minutesAgo(12) })} isPaused={false} onClick={() => {}} onTogglePause={() => {}} compact />
+        <FloatingTimer todo={todo({ timer_started_at: minutesAgo(12) })} isPaused={false} onClick={() => {}} onTogglePause={() => {}} />
       </LanguageProvider>,
     );
     const chip = document.querySelector('[data-floating-timer]') as HTMLElement;
-    expect(chip).toHaveAttribute('data-compact', 'true');
-    expect(chip.className).toContain('rounded-full');
-    expect(chip.className).toMatch(/\bh-12\b/);
-    expect(chip.className).toMatch(/\bw-12\b/);
-    // Title and clock live in the accessible name, not on screen.
-    expect(chip.getAttribute('aria-label')).toMatch(/^Draft notes · \d{2}:\d{2}/);
-    expect(chip.textContent).toBe('');
-    expect(screen.getByTestId('doodle-tree')).toBeInTheDocument();
-    const ring = screen.getByTestId('floating-timer-ring');
-    expect(ring).toHaveAttribute('pathLength', '100');
-    expect(Number(ring.getAttribute('data-progress'))).toBeGreaterThan(0);
-    // Pause lives in the full timer that the badge opens.
-    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
-  });
-
-  it('compact badge opens the full timer on tap', () => {
-    const onClick = vi.fn();
-    render(
-      <LanguageProvider>
-        <FloatingTimer todo={todo()} isPaused={false} onClick={onClick} compact />
-      </LanguageProvider>,
-    );
-    fireEvent.click(document.querySelector('[data-floating-timer]') as HTMLElement);
-    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(chip).not.toHaveAttribute('data-compact');
+    expect(chip).toHaveTextContent('12m');
+    expect(chip.textContent).not.toMatch(/\d\d:\d\d/);
+    expect(screen.getByText('Draft notes')).toBeInTheDocument();
   });
 
   it('regular chip still shows the title', () => {
@@ -224,7 +207,7 @@ describe('phone focus overlay layout', () => {
     const onMinimize = vi.fn();
     render(
       <LanguageProvider>
-        <FocusTimerOverlay todo={todo()} onMinimize={onMinimize} onComplete={() => {}} onSaveAndContinue={() => {}} onCancel={() => {}} />
+        <FocusTimerOverlay layout="c" todo={todo()} onMinimize={onMinimize} onComplete={() => {}} onSaveAndContinue={() => {}} onCancel={() => {}} />
       </LanguageProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Minimize' }));

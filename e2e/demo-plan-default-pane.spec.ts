@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { pickTodayPane, todayTab } from './support/phone';
+import { pickTodayPane, todayTab, goViaNav } from './support/phone';
 
 // Phones open Plan on the Tasks pane; desktop keeps the Plan | Recap layout.
 test.describe('phone (390x844)', () => {
@@ -17,15 +17,9 @@ test.describe('phone (390x844)', () => {
     await pickTodayPane(page, 'Timeline');
     await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
 
-    // Leave Plan through the drawer and come back: Tasks again.
-    await page.getByRole('button', { name: 'Open menu' }).focus();
-    await page.keyboard.press('Enter');
-    const drawer = page.getByRole('dialog');
-    await drawer.getByRole('button', { name: /^Calendar/ }).click();
-    await expect(drawer).toHaveCount(0);
-    await page.getByRole('button', { name: 'Open menu' }).focus();
-    await page.keyboard.press('Enter');
-    await drawer.getByRole('button', { name: /^Day/ }).click();
+    // Leave Plan through the bottom row and come back: Tasks again.
+    await goViaNav(page, 'Calendar');
+    await goViaNav(page, 'Day');
     await expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
   });
 

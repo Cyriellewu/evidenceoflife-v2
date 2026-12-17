@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { goViaNav } from './support/phone';
 
 // Library > Notes organising on the backend-free /demo-app: user categories,
 // move-to, and keyboard reorder. Order and category persist in localStorage.
@@ -7,14 +8,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function openNotes(page: Page) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  // The menu button is visually hidden on phones (edge swipe opens the drawer)
-  // but stays keyboard-reachable.
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog');
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole('button', { name: /^(Library|Notes)/ }).first().click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await goViaNav(page, 'Notes');
   await expect(page.getByRole('button', { name: 'New category' })).toBeVisible();
 }
 

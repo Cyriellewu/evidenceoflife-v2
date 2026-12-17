@@ -1,6 +1,6 @@
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
 import { expectNoHorizontalOverflow, expectNotClipped, expectTapTarget } from './support/layout';
-import { goViaDrawer } from './support/phone';
+import { goViaNav } from './support/phone';
 
 // Calendar Month on a phone (375 / 390 / 430, plus 375 dark), on the backend-free demo:
 // a photo wall of days, a day page below it, and a swipe that steps the day.
@@ -9,7 +9,7 @@ import { goViaDrawer } from './support/phone';
 async function openMonth(page: Page) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  await goViaDrawer(page, 'Calendar');
+  await goViaNav(page, 'Calendar');
   await page.getByRole('tab', { name: 'Month', exact: true }).click();
   await expect(page.getByTestId('month-grid')).toBeVisible();
 }

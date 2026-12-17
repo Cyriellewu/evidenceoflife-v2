@@ -50,7 +50,7 @@ export function useTabNavigation({
   setActiveTab: (tab: TabType) => void;
   scrollRef: RefObject<HTMLElement>;
   enabled?: boolean;
-  /** The phone's edge-swipe back gesture was swallowed; Index opens the drawer instead. */
+  /** The phone's edge-swipe back gesture was swallowed (Index passes nothing: there is no drawer, so the swipe just does nothing). */
   onEdgeBack?: () => void;
 }) {
   const onEdgeBackRef = useRef(onEdgeBack);

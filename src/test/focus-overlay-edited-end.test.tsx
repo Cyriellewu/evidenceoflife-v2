@@ -28,6 +28,7 @@ function setup() {
   render(
     <FocusTimerOverlay
       todo={todo}
+      layout="c"
       onMinimize={vi.fn()}
       onComplete={onComplete}
       onSaveAndContinue={onSaveAndContinue}

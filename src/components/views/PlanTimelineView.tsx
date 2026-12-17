@@ -97,7 +97,8 @@ import {
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME, BLOCK_OUTLINE_WIDTH, BLOCK_OUTLINE_ALPHA_DARK, BLOCK_OUTLINE_ALPHA_LIGHT } from './planTimeline/planTimelineConstants';
 import { SketchOutline, sketchRadiusCss } from '@/components/doodles/SketchOutline';
-import { DoodleBlockOutline, DoodleHatchOverlay, DoodleNode, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleBlockOutline, DoodleHatchOverlay, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleNowPointer } from '@/components/doodles';
 import { DoodleBar } from '@/components/DoodleProgress';
 
 interface PlanTimelineViewProps {
@@ -3114,7 +3115,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           on huge monitors so it doesn't eat the entire screen. */}
       <div
         className="relative flex flex-1 overflow-y-auto scrollbar-slim"
-        style={{ maxHeight: 'min(820px, calc(100vh - 220px))', minHeight: 360, ...TL_EDGE_FADE }}
+        // The running-timer pill's height stays free below the last block (pm-05).
+        style={{ maxHeight: 'min(820px, calc(100vh - 220px))', minHeight: 360, paddingBottom: 'var(--timer-pill-reserve, 0px)', ...TL_EDGE_FADE }}
         ref={containerRef}
         onDragOver={handleTimelineDragOver}
         onDrop={handleTimelineDrop}
@@ -3855,13 +3857,12 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               )}
               {/* Now line — a wobbly marker stroke, fading to the right, with a hand-inked dot */}
               <TimelineNowLine color={rhythmNowMarkers.dot} top={minToY(nowPreciseMin)} />
-              {/* Anchor dot — left edge, where the line is strongest.
-                  Marks "now begins here" as a structural emphasis. */}
+              {/* "Now" pointer — an inked arrowhead in the left margin, where the line is strongest. */}
               <div
                 className="absolute left-0 z-[53] -translate-y-1/2 pointer-events-none"
                 style={{ top: minToY(nowPreciseMin) }}
               >
-                <DoodleNode color={rhythmNowMarkers.dot} className="h-[9px] w-[9px]" />
+                <DoodleNowPointer size={18} style={{ color: rhythmNowMarkers.dot }} />
               </div>
 
               {/* Timestamp — right edge, away from the hour-label spine on the left.

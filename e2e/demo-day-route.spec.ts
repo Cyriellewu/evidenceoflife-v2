@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { goViaNav } from './support/phone';
 
 // Opening and closing the Day route sheet must leave the app interactive.
 // Runs on the backend-free /demo-app at a phone and a desktop viewport.
@@ -25,11 +26,8 @@ async function openDemo(page: Page) {
 
 async function openMap(page: Page, mobile: boolean) {
   if (mobile) {
-    // Visually hidden on phones (edge swipe opens the drawer); still keyboard-reachable.
-    await page.getByRole('button', { name: 'Open menu' }).focus();
-    await page.keyboard.press('Enter');
-    await page.getByRole('dialog').getByRole('button', { name: /^Map/ }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Phones go through the bottom row.
+    await goViaNav(page, 'Map');
   } else {
     await page.getByRole('button', { name: /^Map/ }).filter({ visible: true }).first().click();
   }

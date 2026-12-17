@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { goViaDrawer, pickTodayPane, switchToRecap } from './support/phone';
+import { goViaNav, pickTodayPane, switchToRecap } from './support/phone';
 
 // The hand-drawn (doodle) marks on the surfaces that used to be plain CSS:
 // progress ring and bars, calendar event outlines, heatmap cells and the
@@ -37,7 +37,7 @@ test.describe('more doodles', () => {
 
   test('Upcoming: fits at 390px; any habit check-in ring is a wobbly doodle ring', async ({ page }) => {
     await openDemo(page);
-    await goViaDrawer(page, 'Upcoming');
+    await goViaNav(page, 'Upcoming');
     // The demo has no habit deadlines, so the ring (CompactHabitCard) is covered
     // by the unit test; here only assert it is the doodle ring if one is shown.
     const ring = page.getByTestId('checkin-ring').first();
@@ -52,7 +52,7 @@ test.describe('more doodles', () => {
     // Phones no longer draw outlined event blocks in seven crushed columns; the desktop
     // grid keeps the doodle outlines (calendar-doodle-blocks unit test).
     await openDemo(page);
-    await goViaDrawer(page, 'Calendar');
+    await goViaNav(page, 'Calendar');
     await page.getByRole('tab', { name: 'Week' }).click();
     await expect(page.getByTestId('week-agenda')).toBeVisible();
     await expect(page.getByTestId('week-agenda-day')).toHaveCount(7);
@@ -61,7 +61,7 @@ test.describe('more doodles', () => {
 
   test('Calendar Year: day blobs are drawn', async ({ page }) => {
     await openDemo(page);
-    await goViaDrawer(page, 'Calendar');
+    await goViaNav(page, 'Calendar');
     await page.getByRole('tab', { name: 'Year' }).click();
     await expect(page.getByTestId('doodle-blob').first()).toBeAttached({ timeout: 10_000 });
     await noHorizontalOverflow(page);
@@ -69,10 +69,7 @@ test.describe('more doodles', () => {
 
   test('Profile: heatmap cells are hand-hatched', async ({ page }) => {
     await openDemo(page);
-    await page.getByRole('button', { name: 'Open menu' }).focus();
-    await page.keyboard.press('Enter');
-    await page.getByRole('dialog').getByRole('button', { name: 'Demo User' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await goViaNav(page, 'Me');
     const cells = page.getByTestId('life-heatmap-cell');
     await cells.first().scrollIntoViewIfNeeded();
     expect(await cells.count()).toBe(26 * 7);
