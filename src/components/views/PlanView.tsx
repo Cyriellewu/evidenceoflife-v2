@@ -37,6 +37,9 @@ import { collectRunningSteps, isTodoTimerRunning as isActivelyRunningTodo, timel
 import { TIMER_AUTO_STOPPED_EVENT } from '@/hooks/useTimerAutoStop';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
+import { parseQuickTask } from '@/lib/quickDue';
+import { anchoredToday } from '@/lib/demoAnchor';
+import { describeQuickTaskWhen, quickTaskPlan } from '@/lib/quickTaskWhen';
 import { supabase } from '@/integrations/supabase/client';
 
 
@@ -1658,6 +1661,16 @@ export function PlanView({
   const taskHistory = useTaskHistory();
   const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
   const taskSuggestions = useTaskSuggestions(taskHistory, suggestionsDismissed ? '' : newTitle);
+  // "Buy milk tomorrow 3pm": the same phrasing the Deadlines composer reads.
+  // Previewed as a small "Thu · 15:00" line before sending.
+  const quickTask = useMemo(() => {
+    const now = anchoredToday(isDemo);
+    const parsed = parseQuickTask(newTitle, now);
+    // "…tonight before bed" with no clock time, or a day that is already the
+    // one being viewed, changes nothing: keep the title exactly as typed.
+    if (parsed && !parsed.time && (parsed.date === todayStr || parsed.date === format(now, 'yyyy-MM-dd'))) return null;
+    return parsed;
+  }, [newTitle, isDemo, todayStr]);
   const taskInputRef = useRef<HTMLTextAreaElement>(null);
   const taskColumnRef = useRef<HTMLDivElement>(null);
   const timelineFrameRef = useRef<HTMLDivElement>(null);
@@ -2350,14 +2363,22 @@ export function PlanView({
 
   const handleAdd = async (startTimer = false) => {
     if (isAddingQuick || !newTitle.trim()) return;
-    const plainTitle = newTitle.trim();
+    const typedWhen = quickTask;
+    const plainTitle = typedWhen ? typedWhen.title : newTitle.trim();
     const emoji = selectedEmoji;
     setNewTitle(''); setSelectedEmoji(null); setIsAddingQuick(true);
     setPlusMenuOpen(false); // collapse the time-slot/options menu on submit
     try {
       const title = emoji ? `${emoji} ${plainTitle}` : plainTitle;
       const wasRecurring = recurringUntilDone;
-      const newTodo = await addTodo(title, effectiveQuickSegment, undefined, { isRecurring: wasRecurring });
+      const whenPlan = typedWhen ? quickTaskPlan(typedWhen, todayStr) : null;
+      const newTodo = await addTodo(title, effectiveQuickSegment, undefined, { isRecurring: wasRecurring, ...whenPlan });
+      if (newTodo && typedWhen?.date && typedWhen.date !== todayStr) {
+        // Filed on another day, so it won't appear in this list: say where it went.
+        toast(lang === 'zh'
+          ? `已加到 ${describeQuickTaskWhen(typedWhen, todayStr, anchoredToday(isDemo), 'zh')}`
+          : `Added to ${describeQuickTaskWhen(typedWhen, todayStr, anchoredToday(isDemo), 'en')}`);
+      }
       if (newTodo && reminderConfig.enabled) {
         await addReminder(title, reminderConfig.intervalDays, `Task reminder (${todayStr})`, reminderConfig.type);
       }
@@ -3434,6 +3455,14 @@ export function PlanView({
                   if (e.key === 'Escape' && taskSuggestions.length > 0) { e.preventDefault(); setSuggestionsDismissed(true); }
                 }}
                 onSendLongPress={() => setPlusMenuOpen(true)}
+                expand={quickTask ? (
+                  <p data-testid="task-when-chip" className="flex items-center gap-1.5 text-footnote text-muted-foreground">
+                    <Clock size={13} className="shrink-0" aria-hidden />
+                    <span className="font-handwriting text-foreground">
+                      {describeQuickTaskWhen(quickTask, todayStr, anchoredToday(isDemo), lang === 'zh' ? 'zh' : 'en')}
+                    </span>
+                  </p>
+                ) : undefined}
                 above={
                   <>
                   <ComposerPlusMenu

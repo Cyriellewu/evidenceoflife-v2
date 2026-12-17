@@ -177,6 +177,8 @@ function buildDemoSteps(targetDate: string): Record<string, TodoStep[]> {
 
 export type AddTodoOptions = {
   isRecurring?: boolean;
+  /** yyyy-MM-dd to file the task on another day than the one this hook shows. */
+  date?: string;
   plan_started_at?: string | null;
   plan_ended_at?: string | null;
   timer_started_at?: string | null;
@@ -627,7 +629,10 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     options?: AddTodoOptions,
   ): Promise<Todo | null> => {
     if (!user) return null;
-    const addKey = JSON.stringify([targetDate, title.trim(), timeSegment, dueDate || null, options || null]);
+    const addDate = options?.date || targetDate;
+    // A task for another day isn't shown in this day's list.
+    const sameDay = addDate === targetDate;
+    const addKey = JSON.stringify([addDate, title.trim(), timeSegment, dueDate || null, options || null]);
     if (pendingAddsRef.current.has(addKey)) return null;
     pendingAddsRef.current.add(addKey);
     try {
@@ -636,7 +641,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     const seedProgress = options?.progress ?? (seedCompleted ? 100 : 0);
     const tempId = crypto.randomUUID();
     const optimistic: Todo = {
-      id: tempId, title, date: targetDate, time_segment: timeSegment,
+      id: tempId, title, date: addDate, time_segment: timeSegment,
       progress: seedProgress, is_completed: seedCompleted, due_date: dueDate || null,
       sort_order: todos.length, created_at: new Date().toISOString(),
       timer_started_at: options?.timer_started_at ?? null,
@@ -647,14 +652,14 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
       plan_ended_at: options?.plan_ended_at ?? null,
       is_recurring: isRecurring,
     };
-    setTodos(prev => [optimistic, ...prev]);
+    if (sameDay) setTodos(prev => [optimistic, ...prev]);
 
     if (isDemo) return optimistic;
 
     const { data, error } = await supabase
       .from('todos')
       .insert({
-        user_id: user.id, title, date: targetDate,
+        user_id: user.id, title, date: addDate,
         time_segment: timeSegment, due_date: dueDate || null,
         sort_order: todos.length,
         ...(isRecurring ? { is_recurring: true } : {}),
@@ -669,7 +674,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
       .single();
     if (!error && data) {
       const todo = data as Todo;
-      setTodos(prev => prev.map(t => t.id === tempId ? todo : t));
+      if (sameDay) setTodos(prev => prev.map(t => t.id === tempId ? todo : t));
       // Every real (non-demo) task; no title or other user text is sent.
       trackEvent('todo_created', {
         has_plan_time: !!(options?.plan_started_at),
@@ -684,7 +689,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
       }
       return todo;
     } else {
-      setTodos(prev => prev.filter(t => t.id !== tempId));
+      if (sameDay) setTodos(prev => prev.filter(t => t.id !== tempId));
       return null;
     }
     } finally {
