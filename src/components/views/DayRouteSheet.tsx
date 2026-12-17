@@ -11,11 +11,12 @@ import { anchoredToday, DEMO_DAY_STR } from '@/lib/demoAnchor';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { Calendar } from '@/components/ui/calendar';
 import { PageHeader } from '@/components/ui/page-header';
-import { WeekDateBar } from '@/components/WeekDateBar';
+import { PeriodSwitcher } from '@/components/PeriodSwitcher';
+import { PERIODS_WITH_DAY, PERIOD_LABEL } from '@/lib/periods';
 import { DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { WashiTape } from '@/components/views/today/RecapScrapbook';
-import { tapeCornerFor, tapeTiltFor, tiltFor } from '@/components/views/today/recapLayout';
+import { tiltFor } from '@/components/views/today/recapLayout';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
 import { StorageImage } from '@/components/StorageImage';
@@ -368,13 +369,7 @@ const EMPTY_PATH: { lat: number; lng: number }[] = [];
 const EMPTY_STOPS: Stop[] = [];
 
 type Mode = 'day' | RangeKind;
-const MODES: Mode[] = ['day', 'month', 'quarter', 'year'];
-const MODE_LABEL: Record<Mode, { en: string; zh: string }> = {
-  day: { en: 'Day', zh: '日' },
-  month: { en: 'Month', zh: '月' },
-  quarter: { en: 'Quarter', zh: '季' },
-  year: { en: 'Year', zh: '年' },
-};
+const MODE_LABEL = PERIOD_LABEL;
 
 const formatKm = (km: number) => (km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString('en-US'));
 
@@ -612,41 +607,17 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
         )}
       />
 
-      {/* Day | Month | Quarter | Year. Ranges come from the moments already loaded. */}
-      <div className="flex justify-center border-b border-border/40 py-1.5">
-        <div role="group" aria-label={zh ? '路线范围' : 'Route range'} className="inline-flex rounded-full bg-secondary/60 p-0.5">
-          {MODES.map(k => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => chooseMode(k)}
-              aria-pressed={mode === k}
-              className={cn(
-                'rounded-full px-3.5 py-1 text-footnote font-medium transition-colors active:opacity-60',
-                mode === k ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground',
-              )}
-            >
-              <span className="relative">
-                {zh ? MODE_LABEL[k].zh : MODE_LABEL[k].en}
-                {mode === k && <DoodleUnderline animate={false} variant={MODES.indexOf(k)} />}
-              </span>
-            </button>
-          ))}
-        </div>
+      {/* Day | Week | Month | Year: the same ink tabs as every other page. Ranges come from the moments already loaded. */}
+      <div className="flex justify-center border-b border-border/40 py-1">
+        <PeriodSwitcher
+          testId="day-route-period"
+          ariaLabel={zh ? '路线范围' : 'Route range'}
+          value={mode}
+          periods={PERIODS_WITH_DAY}
+          onChange={chooseMode}
+          buttonClassName="px-3.5 py-1 text-subhead"
+        />
       </div>
-
-      {/* Same week strip as the Calendar: the selected day is circled, days with a place get a dot. */}
-      {!range && (
-        <div className="border-b border-border/40 py-1" data-testid="day-route-week">
-          <WeekDateBar
-            selectedDate={parseISO(dayKey)}
-            onDateSelect={d => { if (format(d, 'yyyy-MM-dd') <= todayKey) setDayKey(format(d, 'yyyy-MM-dd')); }}
-            recordedDates={routeDayKeys}
-            todayDate={parseISO(todayKey)}
-            circleSelected
-          />
-        </div>
-      )}
 
       <div className={cn('relative shrink-0', range ? 'h-[44vh] lg:h-[54vh]' : 'h-[52vh] lg:h-[60vh]')}>
         <div ref={mapEl} className="absolute inset-0" />
@@ -723,32 +694,31 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
 
         {!range && stops.length > 0 && (
           <ol data-testid="day-route-stops" className="relative mt-3">
-            {/* The day's path, drawn by hand; each stop is a node on it, and every stop is a small paper card. */}
+            {/* The day's path, drawn by hand; each stop is one written line on it, like the Calendar's day. */}
             <DoodleWavyLine
               key={dayKey}
               waves={Math.max(2, stops.length)}
               variant={parseISO(dayKey).getDate()}
-              className="bottom-5 left-[5.5rem] top-5"
+              className="bottom-5 left-[4.6rem] top-5"
             />
             {stops.map((s, i) => (
               <li
                 key={s.id}
                 data-testid="day-route-stop"
                 data-selected={s.id === selectedId ? 'true' : undefined}
-                className="py-1.5"
+                className="min-w-0"
               >
                 <button
                   type="button"
                   onClick={() => selectStop(s.id)}
                   aria-pressed={s.id === selectedId}
                   className={cn(
-                    'relative flex w-full items-start gap-2 rounded-2xl border bg-card px-3 py-2.5 text-left shadow-sm transition-colors active:opacity-60',
-                    s.id === selectedId ? 'border-primary/60 bg-primary/10' : 'border-border/40',
+                    'relative flex min-h-11 w-full min-w-0 items-start gap-2.5 rounded-sm py-2.5 text-left transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                    s.id === selectedId && 'bg-primary/[0.07]',
                   )}
                 >
-                  {i === 0 && <WashiTape corner={tapeCornerFor(s.id)} tilt={tapeTiltFor(s.id)} />}
                   {/* The time is ticked in by hand: a short wobbly stroke under it. */}
-                  <span className="relative w-12 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">
+                  <span className="relative w-14 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">
                     {s.t ? <span className="relative inline-block">{formatDate(new Date(s.t), 'p')}<DoodleUnderline animate={false} variant={i} className="opacity-60" /></span> : ''}
                   </span>
                   <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center">
@@ -756,16 +726,16 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
                     <span className="relative text-caption2 font-semibold leading-none text-primary-foreground">{i + 1}</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-subhead text-foreground">{s.place}</span>
+                    <span className="block break-words text-subhead leading-snug text-foreground">{s.place}</span>
                     {s.text && (
-                      <span className="flex items-center gap-1 text-footnote text-muted-foreground">
+                      <span className="mt-0.5 flex items-start gap-1 text-footnote leading-snug text-muted-foreground">
                         {s.emoji && <span className="flex-shrink-0 leading-none"><DoodleEmoji emoji={s.emoji} /></span>}
-                        <span className="truncate">{s.text}</span>
+                        <span className="line-clamp-3 break-words">{s.text}</span>
                       </span>
                     )}
                   </span>
                   {s.photos[0] && (
-                    <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 border-background bg-secondary/50 shadow-sm">
+                    <span className="h-11 w-11 shrink-0 overflow-hidden rounded-sm">
                       <StorageImage src={s.photos[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     </span>
                   )}
