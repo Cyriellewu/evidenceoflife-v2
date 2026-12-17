@@ -392,6 +392,10 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 - **Opening:** left-edge swipe (push-style drawer, swipe left or tap the card to close) and the ink menu doodle (`DoodleMenu`, never a typed ☰). Pages with a top bar carry it at the bar's right; Day shows it in the empty top-right corner beside the date, clear of the artwork; on Profile it sits on its own slim line above the cover photo, never on the photo.
 - **No reserved bottom space:** `--phone-nav-space` and the row's lift are gone; the Day composer, its pane pill and the timer pill rest at the bottom edge again. Notes gets its top-bar title back (no row says Notes now).
 
+## Day timeline block toolbar (pm-07)
+- Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
+- Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
+
 ## Map: find a place (pm-20)
 
 - Finding a place must not need "open the city and scroll": one quiet handwriting search line sits under the globe ("Find a place…" / "找地点…"), bottom rule only. No grey box, no glass pill (the city-view search pill is the older pattern). Typing swaps the stamps + city list for matching places (name · city · country, accent- and case-insensitive); nothing matched → one plain line.
