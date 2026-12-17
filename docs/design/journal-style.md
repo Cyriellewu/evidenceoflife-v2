@@ -284,3 +284,7 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - Keep the quiet "nothing due this week" line (owner likes it), but no tappable "all ›" link next to it when nothing is due.
 - "what to eat" does not belong on Plan; it lives on the Recap as a draw-lots card.
 - No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
+
+## Landing + demo photos (owner-approved audit pm-35 / pm-36)
+- Landing leads with a real Recap screenshot (`public/landing/recap-day.webp`, regenerate from `/demo-app?embed=1&demoStep=recap`) and the line "Keep a journal of the life you actually lived."; the ADHD/time-blind line is the subtitle. One primary CTA, no nav, no iframe demo, headings in handwriting, body serif, theme tokens only (no cream `--lp-*` palette).
+- Demo moments each show a different original illustration (`src/assets/demo/`, README beside them). Never reuse one painting for every demo photo; no third-party artwork without a public-domain source noted.

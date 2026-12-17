@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600"><defs><filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0.09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter><filter id="w"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="9"/></filter><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4e1c8"/><stop offset="1" stop-color="#ecc9a0"/></linearGradient></defs>
+<rect width="800" height="600" fill="url(#s)"/>
+<g filter="url(#w)">
+<rect y="400" width="800" height="200" fill="#a8452f"/><g stroke="#8c3825" stroke-width="6"><path d="M0 450 H800 M0 510 H800 M0 570 H800"/></g>
+<ellipse cx="400" cy="440" rx="270" ry="64" fill="#fbf4e8"/><ellipse cx="400" cy="430" rx="230" ry="48" fill="#f1e3cc"/>
+<path d="M230 410 q40 -90 110 -60 q40 20 20 60 q-70 30 -130 0z" fill="#d99a48"/><path d="M262 395 q30 -30 66 -20 M268 410 q40 -28 76 -14" stroke="#b97830" stroke-width="7" fill="none" stroke-linecap="round"/>
+<ellipse cx="480" cy="400" rx="80" ry="42" fill="#e3b072"/><ellipse cx="480" cy="388" rx="70" ry="28" fill="#efc890"/><g fill="#fff"><circle cx="450" cy="385" r="5"/><circle cx="485" cy="378" r="5"/><circle cx="510" cy="390" r="5"/></g>
+<circle cx="610" cy="420" r="40" fill="#8f4a3a"/><circle cx="610" cy="420" r="16" fill="#f1e3cc"/><circle cx="610" cy="418" r="32" fill="none" stroke="#c9795c" stroke-width="5"/>
+<path d="M120 90 h560 l30 70 h-620z" fill="#6f9f8f"/><g fill="#fbf4e8"><path d="M150 90 h60 l-8 70 h-60z"/><path d="M270 90 h60 l-8 70 h-60z"/><path d="M390 90 h60 l-8 70 h-60z"/><path d="M510 90 h60 l-8 70 h-60z"/></g>
+<rect x="120" y="170" width="560" height="14" fill="#5d4636"/><rect x="150" y="184" width="500" height="120" fill="#fff1d0" opacity=".7"/>
+<g fill="#6b3f35"><circle cx="300" cy="250" r="26"/><circle cx="500" cy="250" r="26"/></g>
+</g><rect width="800" height="600" filter="url(#g)" fill="#000"/></svg>

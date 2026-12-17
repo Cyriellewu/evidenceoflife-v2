@@ -12,9 +12,11 @@ import { isUniqueViolation } from '@/lib/writeSafety';
 import { STRESS_FIXTURE, buildStressMoments } from '@/lib/demoFixture';
 import { DEMO_KEEPSAKE_IMAGE } from '@/lib/demoKeepsake';
 import { KEEPSAKE_TAG } from '@/lib/momentTags';
-import dailyPaintingImage from '@/assets/daily-painting.jpg';
-import monetPaintingImage from '@/assets/monet-impression-sunrise.jpg';
-import footprintLogoImage from '@/assets/footprint-logo.png';
+import libraryImage from '@/assets/demo/library.webp';
+import coffeeImage from '@/assets/demo/coffee.webp';
+import pastryImage from '@/assets/demo/pastry.webp';
+import riverImage from '@/assets/demo/river.webp';
+import cathedralImage from '@/assets/demo/cathedral.webp';
 
 type MomentUpdates = Partial<Omit<Moment, 'location'>> & {
   location?: Moment['location'] | null;
@@ -39,7 +41,7 @@ function buildDemoMoments(): Moment[] {
       date: demoDayStr,
       text: 'Walked past the library and the light looked unreal.',
       emoji: '🌤️',
-      photos: [dailyPaintingImage],
+      photos: [libraryImage],
       tags: ['life'],
       createdAt: new Date(`${demoDayStr}T09:05:00`).toISOString(),
       timer_started_at: new Date(`${demoDayStr}T09:05:00`).toISOString(),
@@ -57,7 +59,7 @@ function buildDemoMoments(): Moment[] {
       date: demoDayStr,
       text: 'Coffee break that turned into an unexpectedly good conversation.',
       emoji: '☕',
-      photos: [footprintLogoImage],
+      photos: [coffeeImage],
       tags: ['social'],
       createdAt: new Date(`${demoDayStr}T12:10:00`).toISOString(),
       timer_started_at: new Date(`${demoDayStr}T12:10:00`).toISOString(),
@@ -93,7 +95,7 @@ function buildDemoMoments(): Moment[] {
       date: demoDayStr,
       text: 'Sat by the river for ten quiet minutes before heading back to campus.',
       emoji: '🌿',
-      photos: [monetPaintingImage],
+      photos: [riverImage],
       tags: ['reset'],
       createdAt: new Date(`${demoDayStr}T17:40:00`).toISOString(),
       timer_started_at: new Date(`${demoDayStr}T17:40:00`).toISOString(),
@@ -111,7 +113,7 @@ function buildDemoMoments(): Moment[] {
       date: previousDayStr,
       text: 'A pastry stop that accidentally became a long debrief about the week.',
       emoji: '🥐',
-      photos: [dailyPaintingImage],
+      photos: [pastryImage],
       tags: ['food'],
       createdAt: new Date(`${previousDayStr}T10:25:00`).toISOString(),
       timer_started_at: new Date(`${previousDayStr}T10:25:00`).toISOString(),
@@ -129,7 +131,7 @@ function buildDemoMoments(): Moment[] {
       date: demoDayStr,
       text: 'Stopped by the cathedral steps and took a photo before class.',
       emoji: '📸',
-      photos: [monetPaintingImage],
+      photos: [cathedralImage],
       tags: ['photo'],
       createdAt: new Date(`${demoDayStr}T08:22:00`).toISOString(),
       timer_started_at: new Date(`${demoDayStr}T08:22:00`).toISOString(),
