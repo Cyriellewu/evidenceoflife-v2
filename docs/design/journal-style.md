@@ -279,6 +279,12 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
 - **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
 
+## Owner feedback (Plan page)
+
+- Keep the quiet "nothing due this week" line (owner likes it), but no tappable "all ›" link next to it when nothing is due.
+- "what to eat" does not belong on Plan; it lives on the Recap as a draw-lots card.
+- No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
+
 ## Numbers and labels (owner-approved audit)
 - "focused" = timer time, "recorded" = the day chart total; both come from `src/lib/dayTime.ts`, never recomputed per screen.
 - Clock times are 24-hour (`06:45`), dates are short (`Tue, Apr 7` / `4月7日 周二`), both via `src/lib/timeFormat.ts`.
