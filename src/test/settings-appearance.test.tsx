@@ -167,11 +167,11 @@ describe('custom accent', () => {
 });
 
 describe('Settings segmented controls', () => {
-  it('Theme and Language are glass tablists', () => {
+  it('Theme and Language are ink tablists', () => {
     renderSettings();
     for (const name of ['Theme', 'Language']) {
       const list = screen.getByRole('tablist', { name });
-      expect(list.className).toContain('glass-thin');
+      expect(list).toHaveAttribute('data-variant', 'ink');
     }
     expect(screen.getByRole('tab', { name: 'Auto' }).getAttribute('aria-selected')).toBe('true');
   });

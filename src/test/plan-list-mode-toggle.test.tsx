@@ -5,10 +5,10 @@ import { PlanListModeToggle, PLAN_LIST_MODE_KEY, readPlanListMode } from '@/comp
 describe('PlanListModeToggle', () => {
   beforeEach(() => { try { localStorage.removeItem(PLAN_LIST_MODE_KEY); } catch { /* ignore */ } });
 
-  it('is the shared glass segmented control with named tabs', () => {
+  it('is the shared ink segmented control with named tabs', () => {
     render(<PlanListModeToggle />);
     const list = screen.getByRole('tablist', { name: /List layout|列表布局/ });
-    expect(list).toHaveClass('glass-thin');
+    expect(list).toHaveAttribute('data-variant', 'ink');
     const [flat, grouped] = screen.getAllByRole('tab');
     expect(flat).toHaveAccessibleName();
     expect(grouped).toHaveAccessibleName();
