@@ -27,6 +27,8 @@ import { useFollowToday } from '@/hooks/useFollowToday';
 import { markPaneDirection } from '@/lib/todayPaneSwipe';
 import { useAuth } from '@/hooks/useAuth';
 import { useTabNavigation } from '@/hooks/useTabNavigation';
+import { useBackToClose } from '@/hooks/useBackToClose';
+import { SubPageBack } from '@/components/SubPageBack';
 import { dismissFirstRunGuide, getFirstRunFunnelEvents, getFirstRunSteps, isFirstRunAccount, isFirstRunGuideDismissed } from '@/lib/firstRun';
 import { trackEvent, trackOncePerUser } from '@/lib/analytics';
 import { reportClientError } from '@/lib/errorReporting';
@@ -99,6 +101,11 @@ class AppSectionErrorBoundary extends Component<
     return this.props.children;
   }
 }
+
+/** The "‹ Day" word on a sub-page names the page Back returns to. */
+const PARENT_LABEL_KEY: Partial<Record<TabType, string>> = {
+  today: 'nav.today', calendar: 'nav.calendar', map: 'nav.places', profile: 'nav.profile',
+};
 
 const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [searchParams] = useSearchParams();
@@ -213,6 +220,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   );
   const mainScrollRef = useRef<HTMLElement>(null);
   useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo, onEdgeBack: () => setMobileNavOpen(true) });
+  // Back (gesture or button) closes a sub-page instead of leaving the app.
+  const closeSheet = useCallback(() => setActiveSheet(null), []);
+  useBackToClose({ field: 'eolSheet', openKey: activeSheet, close: closeSheet, enabled: !isEmbeddedDemo, holdKey: activeTab });
   const openDues = useCallback(() => setActiveSheet('dues'), []);
   const upcomingSwitcher = (
     <SheetSwitcher<'dues' | 'habits'>
@@ -610,6 +620,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
   // "What to eat" is a card drawn over whatever page opened it (the Recap): no page change, nothing to go back from.
   const [foodOpen, setFoodOpen] = useState(false);
+  const closeFood = useCallback(() => setFoodOpen(false), []);
+  useBackToClose({ field: 'eolFood', openKey: foodOpen ? 'food' : null, close: closeFood, enabled: !isEmbeddedDemo });
 
   // The food wheel's "Eat this today": the meal goes in through the same addTodo
   // every task uses (so demo mode, Today, Recap and Calendar all see it).
@@ -818,6 +830,13 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               like Today / Calendar / Map — same place, same transition on phone
               and desktop — not panels sliding in from the side. */}
           <PageTitleInTopBarContext.Provider value={isMobile}>
+          {activeSheet && (
+            <SubPageBack
+              key={activeSheet}
+              label={t(PARENT_LABEL_KEY[activeTab] ?? 'nav.today')}
+              onBack={closeSheet}
+            />
+          )}
           {activeSheet === 'notes' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
               <StickyNotesView />
