@@ -222,8 +222,8 @@ export function SlidingSegmented<T extends string>({
             data-testid={option.testId}
             onClick={() => { if (suppressClick.current) return; if (!selected) option.onSelect(); }}
             className={cn(
-              'relative z-10 shrink-0 whitespace-nowrap rounded-full tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              variant === 'glass' ? 'font-semibold' : 'font-medium',
+              // Chrome is WenKai at its regular weight, like the picker page's tabs.
+              'relative z-10 shrink-0 whitespace-nowrap rounded-full font-handwriting font-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               selected ? 'text-foreground' : variant === 'glass' ? 'text-foreground/50 hover:text-foreground/80' : 'text-muted-foreground hover:text-foreground',
               buttonClassName,
             )}

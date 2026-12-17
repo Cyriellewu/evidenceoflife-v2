@@ -158,7 +158,7 @@ describe('MobileNavChrome drawer redesign', () => {
     expect(day).toHaveAttribute('aria-current', 'true');
         expect(day.className).not.toContain('bg-foreground/[0.09]');
     expect(day.querySelector('[data-testid="doodle-underline"]')).toBeNull();
-    expect(day.className).toContain('bg-primary/10');
+    expect(day.className).toContain('bg-muted');
     expect(day.querySelector('[data-testid="nav-label"]')!.className).not.toContain('font-semibold');
     expect(day.className).toContain('h-11');
     expect(day.className).not.toMatch(/border|ring-|outline/);
