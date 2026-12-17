@@ -263,7 +263,7 @@
   body {
     @apply bg-background text-foreground antialiased;
     /* Body and long text: serif (picker page: "Source Serif 4", Songti). */
-    font-family: "Source Serif 4", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
+    font-family: "Source Serif 4", "LXGW WenKai TC", "Kaiti SC", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
     letter-spacing: 0;
     font-size: 0.9375rem; /* 15px — iOS Body */
     font-weight: 400;
@@ -331,7 +331,7 @@
   }
   
   .font-month {
-    font-family: "Source Serif 4", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
+    font-family: "Source Serif 4", "LXGW WenKai TC", "Kaiti SC", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
     font-weight: 500;
     letter-spacing: 0.02em;
   }

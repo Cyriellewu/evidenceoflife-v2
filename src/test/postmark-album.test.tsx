@@ -6,7 +6,7 @@ vi.mock('@/hooks/useDues', () => ({ useDues: () => ({ dues: [] }) }));
 
 import { PostmarkAlbumView, postmarkTiltFor } from '@/components/views/PostmarkAlbumView';
 import { SideNav } from '@/components/SideNav';
-import { PhoneTabBar } from '@/components/PhoneTabBar';
+import { MobileNavChrome } from '@/components/MobileNavChrome';
 import { STICKER_LAB_PATH, SHEET_KEYS_BY_TAB, sheetGroups, tabForSheet } from '@/components/navConfig';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import type { Moment } from '@/types';
@@ -110,15 +110,15 @@ describe('Postmarks live inside Map (travel) and Profile (collection), with the 
     expect(screen.queryByRole('button', { name: /Sticker maker/ })).toBeNull();
   });
 
-  it('the phone bottom row has neither Postmarks nor Sticker maker, in Chinese too', () => {
-    const { unmount } = wrap(<PhoneTabBar activeTab="today" onTabChange={vi.fn()} />);
-    let drawer = screen.getByTestId('phone-tab-bar');
+  it('the phone drawer has neither Postmarks nor Sticker maker, in Chinese too', () => {
+    const { unmount } = wrap(<MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} />);
+    let drawer = screen.getByRole('dialog');
     expect(within(drawer).queryByText('Postmarks')).toBeNull();
     expect(within(drawer).queryByText('Sticker maker')).toBeNull();
     unmount();
     localStorage.setItem('app-language', 'zh');
-    wrap(<PhoneTabBar activeTab="today" onTabChange={vi.fn()} />);
-    drawer = screen.getByTestId('phone-tab-bar');
+    wrap(<MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} />);
+    drawer = screen.getByRole('dialog');
     expect(within(drawer).queryByText('邮戳册')).toBeNull();
     expect(within(drawer).queryByText('贴纸工具')).toBeNull();
   });

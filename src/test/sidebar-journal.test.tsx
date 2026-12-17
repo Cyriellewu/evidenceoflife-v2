@@ -50,8 +50,8 @@ describe('journal-style sidebar', () => {
     expect(screen.queryByTestId('sidenav-wordmark')).toBeNull();
   });
 
-  it('the phone has no drawer at all: its top bar opens no dialog', () => {
-    render(<MemoryRouter><MobileNavChrome /></MemoryRouter>);
-    expect(screen.queryByRole('dialog')).toBeNull();
+  it('the phone drawer is on the same dot paper (owner: it was missing on phone)', () => {
+    render(<MemoryRouter><MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole('dialog').className).toContain('nav-paper');
   });
 });
