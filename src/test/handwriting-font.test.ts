@@ -18,8 +18,11 @@ describe('handwriting font stack', () => {
     expect(ff.handwriting.at(-1)).toBe('cursive');
   });
 
-  it('leaves body, serif and logo/title families unchanged', () => {
-    const body = ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'];
+  it('body and serif: Latin in Source Serif 4, Chinese in LXGW WenKai (loaded on every device), logo unchanged', () => {
+    // Owner: Chinese should look like the picker page (WenKai). Songti SC only
+    // exists on Apple devices, so elsewhere Chinese body text fell back to a
+    // system sans; WenKai is a web font and covers the CJK glyphs everywhere.
+    const body = ['"Source Serif 4"', '"LXGW WenKai TC"', 'Kaiti SC', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'];
     expect(ff.sans).toEqual(body);
     expect(ff.serif).toEqual(body);
     expect(css).toContain(

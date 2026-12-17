@@ -46,12 +46,23 @@ export async function openFoodFromRecap(page: Page) {
 
 export type PhoneNavTarget = 'Day' | 'Calendar' | 'Map' | 'Notes' | 'Me' | 'Upcoming';
 
+/** Open the phone's side drawer with the ink menu doodle (top-right; the left-edge swipe opens it too). */
+export async function openDrawer(page: Page) {
+  await page.getByTestId('mobile-menu-button').filter({ visible: true }).first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+}
+
 /**
- * Go somewhere with the phone's bottom row (Day · Calendar · Map · Notes · Me;
- * there is no ☰ drawer). Upcoming is reached from Day, not the row.
+ * Go somewhere through the phone's side drawer (Day · Calendar · Map · Notes,
+ * then Me last). Picking a line closes the drawer. Upcoming is reached from Day.
  */
 export async function goViaNav(page: Page, name: PhoneNavTarget) {
-  const row = page.getByTestId('phone-tab-bar');
-  await row.getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
+  await openDrawer(page);
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The pushed page slides back into place (html[data-nav-active] clears once it
+  // settles); wait, so taps and drags measured next land where the page now is.
+  await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute('data-nav-active'))).toBe(false);
   if (name === 'Upcoming') await openFromPlan(page, 'Upcoming');
 }

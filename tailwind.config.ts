@@ -31,8 +31,8 @@ export default {
         display: ['34px', { lineHeight: '40px', letterSpacing: '0', fontWeight: '700' }],
       },
       fontFamily: {
-        sans: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
-        serif: ['"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
+        sans: ['"Source Serif 4"', '"LXGW WenKai TC"', 'Kaiti SC', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
+        serif: ['"Source Serif 4"', '"LXGW WenKai TC"', 'Kaiti SC', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
         // Photo captions only (the polaroid hand): Caveat for Latin, the app's WenKai for Chinese.
         caption: ['Caveat', '"LXGW WenKai TC"', 'cursive'],
         handwriting: ['"LXGW WenKai TC"', '"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'cursive'],
