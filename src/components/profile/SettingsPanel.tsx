@@ -13,6 +13,7 @@ import { DayBar } from '@/components/profile/DayBar';
 import { PageHeader } from '@/components/ui/page-header';
 import { GoogleCalendarButton } from '@/components/GoogleCalendarButton';
 import { RouteRecordingToggle } from '@/components/RouteRecordingToggle';
+import { WidgetKeyRow } from '@/components/WidgetKeyRow';
 import { PasswordSetting } from '@/components/PasswordSetting';
 import { StorageImage } from '@/components/StorageImage';
 import { SlidingSegmented } from '@/components/SlidingSegmented';
@@ -282,6 +283,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
           <Group id="connections" title={zh ? '连接' : 'Connections'}>
             <GoogleCalendarButton />
             <RouteRecordingToggle />
+            <WidgetKeyRow />
           </Group>
 
           <Group

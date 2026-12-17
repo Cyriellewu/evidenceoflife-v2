@@ -1,14 +1,14 @@
 import { escapeHtml, photoMarkerHtml, MAP_PIN_COLOR } from '@/lib/photoMarker';
 import { useState, useMemo, useEffect, useRef, useCallback, Component, type ErrorInfo, type ReactNode, type CSSProperties } from 'react';
 import { DoodleDivider } from '@/components/DoodleDivider';
+import { DoodleChevron } from '@/components/DoodleIcons';
 import { useDateLocale } from '@/hooks/useDateLocale';
-import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Globe, Search, X, MapPinned, Smartphone, Route } from 'lucide-react';
+import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Globe, Search, X, MapPinned, Route } from 'lucide-react';
 import { DayRouteSheet } from '@/components/views/DayRouteSheet';
 import { isRouteRecordingEnabled } from '@/lib/routeRecorder';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { createPortal } from 'react-dom';
-import { buildWidgetKeyPayload, copyAsync } from '@/lib/widgetExport';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.heat';
@@ -89,7 +89,7 @@ function syncMapPalette(triplet: string) {
 }
 /** Accent as a CSS colour for React inline styles (follows the theme live). */
 const ACCENT_CSS = 'hsl(var(--primary))';
-/** Visited cities: compact cards in a responsive grid (1 / 2 / 3 columns), each sized to its content. */
+/** Visited cities: plain lines on the page in a responsive grid (1 / 2 / 3 columns), each sized to its content. */
 const CITY_GRID = 'grid grid-cols-1 items-start gap-2.5 md:grid-cols-2 xl:grid-cols-3';
 
 // When a place is saved as a generic 'other' (common for geocoded spots like
@@ -1712,46 +1712,20 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
               variant="ghost"
               onClick={() => setShowDayRoute(true)}
               className={cn(
-                'h-8 flex-shrink-0 gap-1.5 rounded-full border border-border/55 text-footnote font-medium text-muted-foreground hover:text-foreground',
-                mobileNavSlot ? 'w-8 px-0' : 'px-3',
+                'h-11 flex-shrink-0 gap-1.5 rounded-md px-1 text-footnote font-medium text-muted-foreground hover:bg-transparent hover:text-foreground',
+                mobileNavSlot ? 'w-11 px-0' : 'min-w-11',
               )}
               aria-label={lang === 'zh' ? '一天的路线' : 'Day route'}
               title={lang === 'zh' ? '一天的路线' : 'Day route'}
             >
               <span className="relative inline-flex">
-                <Route size={13} />
+                <Route size={15} />
                 {routeRecording && (
                   <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
                 )}
               </span>
               {!mobileNavSlot && (lang === 'zh' ? '一天的路线' : 'Day route')}
             </Button>
-            <Button
-                type="button"
-                variant="ghost"
-                onClick={async () => {
-                  try {
-                    await copyAsync(async () => {
-                      const { supabase } = await import('@/integrations/supabase/client');
-                      const { data, error } = await supabase.functions.invoke('widget-api', { body: { action: 'create-token' } });
-                      if (error || !data?.token) throw error ?? new Error('no token');
-                      return buildWidgetKeyPayload(data.token, import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
-                    });
-                    toast.success(lang === 'zh' ? '小组件钥匙已复制。打开 Scriptable 运行一次脚本即可连上。' : 'Widget key copied. Run the script once in Scriptable to connect.');
-                  } catch {
-                    toast.error(lang === 'zh' ? '没能生成钥匙，请再试一次' : 'Could not create a widget key, try again');
-                  }
-                }}
-                className={cn(
-                  'h-8 flex-shrink-0 gap-1.5 rounded-full border border-border/55 text-footnote font-medium text-muted-foreground hover:text-foreground',
-                  mobileNavSlot ? 'w-8 px-0' : 'px-3',
-                )}
-                title={lang === 'zh' ? '连接 iPhone 桌面小组件' : 'Connect the iPhone home-screen widget'}
-                aria-label={lang === 'zh' ? '连接小组件' : 'Connect widget'}
-              >
-                <Smartphone size={13} />
-                {!mobileNavSlot && (lang === 'zh' ? '连接小组件' : 'Connect widget')}
-              </Button>
           </div>
         </header>
       )}
@@ -1932,7 +1906,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); } }}
                     aria-label={`${city.cityName} — ${city.places.length} ${lang === 'zh' ? '个地点' : 'places'}`}
-                    className="group w-full p-3.5 rounded-2xl bg-card shadow-sm border border-border/30 hover:shadow-md hover:border-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-all life-map-card-enter"
+                    className="group w-full min-h-[44px] py-2.5 rounded-md hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-colors life-map-card-enter"
                     style={{ animationDelay: `${i * 60}ms` }}
                   >
                     <div className="flex items-center gap-3">
@@ -1972,15 +1946,13 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
                           ))}
                         </div>
                       </div>
-                      <span
-                        data-testid="city-visit-count"
-                        className="text-caption font-bold tabular-nums px-2 py-1 rounded-lg flex-shrink-0 bg-primary/10 text-primary"
-                      >
-                        {city.totalVisits}
+                      <span data-testid="city-visit-count" className="flex-shrink-0 whitespace-nowrap text-caption tabular-nums text-muted-foreground/70">
+                        {city.totalVisits} {city.totalVisits === 1 ? t('map.visit') : t('map.visits')}
                       </span>
-                      <ChevronRight
+                      <DoodleChevron
                         size={18}
-                        className="text-muted-foreground/30 flex-shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground/55"
+                        strokeWidth={1.6}
+                        className="text-muted-foreground/40 flex-shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground/70"
                       />
                     </div>
                   </div>

@@ -104,9 +104,9 @@ function toFeatures(geojson: GeoJSON.GeoJsonObject, props: GeoJSON.GeoJsonProper
  * OpenFreeMap vector style). Zooming in flattens it into the regular map.
  * Marks are GeoJSON circle layers so they sit correctly on the sphere.
  */
-const GLOBE_CREDITS_CSS = `.life-globe-wrap .maplibregl-ctrl-attrib-button{position:relative;background-image:none !important;filter:none !important}
+const GLOBE_CREDITS_CSS = `.life-globe-wrap .maplibregl-ctrl-attrib-button{position:relative;background-color:transparent !important;background-image:none !important;filter:none !important}
 .life-globe-wrap .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show){background:transparent !important}
-.life-globe-wrap .maplibregl-ctrl-attrib-button::after{content:"i";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 600 0.875rem/1 serif;color:hsl(var(--primary))}`;
+.life-globe-wrap .maplibregl-ctrl-attrib-button::after{content:"i";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 600 0.875rem/1 serif;color:hsl(var(--muted-foreground))}`;
 
 export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin = true, spinDegPerSec = 3, idleMs = 5000, journey }: LifeGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
