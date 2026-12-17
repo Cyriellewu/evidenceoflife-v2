@@ -68,17 +68,16 @@ describe('collapse direction and inline placement', () => {
     expect(nextSwitcherState('collapsed', 40)).toBe('collapsed');
   });
 
-  it('the collapsed pill shows one unified icon (the Recap note) and names the current pane', () => {
-    const svgs: string[] = [];
-    for (const [pane, name] of [['list', /Tasks/], ['timeline', /Timeline/], ['recap', /Recap/]] as const) {
+  it('the collapsed pill shows the current pane\'s word (Tasks, Timeline, Recap), not an icon (pm-18)', () => {
+    for (const [pane, word] of [['list', 'Tasks'], ['timeline', 'Timeline'], ['recap', 'Recap']] as const) {
       const { unmount } = render(<TodaySwitcherDock {...props} pane={pane} state="collapsed" />);
-      const doodle = screen.getByTestId('switcher-doodle');
-      expect(doodle).not.toHaveAttribute('data-pane');
-      svgs.push(doodle.innerHTML);
-      expect(screen.getByTestId('today-switcher-chip')).toHaveAccessibleName(name);
+      const chip = screen.getByTestId('today-switcher-chip');
+      expect(chip.textContent).toBe(word);
+      expect(chip.querySelector('svg')).toBeNull();
+      expect(chip.className).toContain('font-handwriting');
+      expect(chip).toHaveAccessibleName(new RegExp(word));
       unmount();
     }
-    expect(new Set(svgs).size).toBe(1);
   });
 
   it('the pill sits on the composer row: bottom-anchored from the same baseline, not below the input', () => {
@@ -86,7 +85,7 @@ describe('collapse direction and inline placement', () => {
     const chip = screen.getByTestId('today-switcher-chip');
     // Pinned to the composer's baseline (0.75rem / safe inset), at the left edge.
     // (jsdom drops calc() with env(), so read the source for the offset.)
-    expect(readFileSync('src/components/TodaySwitcherDock.tsx', 'utf8')).toContain("bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) - var(--today-dock-bottom))'");
+    expect(readFileSync('src/components/TodaySwitcherDock.tsx', 'utf8')).toContain("bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px) - var(--today-dock-bottom))'");
     // Absolutely positioned inside the dock strip, never in a row beneath the input.
     expect(chip.className).toContain('absolute');
     expect(chip.style.left).toBe('8px'); // falls back to the gutter until a composer wrapper is measured

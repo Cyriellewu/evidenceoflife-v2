@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { goViaNav } from './support/phone';
 
 // Theme coherence on /demo-app at 390x844: the page background, a Plan task's
 // text and the stored choice must flip together, even when the OS prefers dark.
@@ -12,10 +13,7 @@ async function openDemo(page: Page) {
 }
 
 async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('dialog').getByRole('button', { name: 'Demo User' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await goViaNav(page, 'Me');
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 }
@@ -36,9 +34,7 @@ async function planTaskColor(page: Page, title: string) {
 }
 
 async function goPlan(page: Page) {
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('dialog').getByRole('button', { name: /^Day/ }).click();
+  await goViaNav(page, 'Day');
   // Phone shows Tasks | Timeline | Recap; wider screens show Plan | Recap.
   const chip = page.getByTestId('today-switcher-chip');
   if (await chip.isVisible()) { await chip.click(); await page.waitForTimeout(350); } // the phone switcher rests as one pill

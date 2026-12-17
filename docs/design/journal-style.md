@@ -278,3 +278,14 @@ Owner likes the Profile section heading (`font-handwriting text-title3 text-fore
 - **Map:** "Travel stamps", "Visited cities" and the city view's "All places (N)" all use the Profile section heading. They were handwriting at 70% ink, a muted serif footnote and a muted serif footnote. The stamp strip also lost its extra 4px inner inset so heading and stamps start on the same left edge as the city list. Stamp artwork is unchanged.
 - **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
 - **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
+
+## Phone navigation: bottom row, no ☰ (2026-12, pm-33 / pm-17 / pm-18)
+
+Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer is gone from every page, and so is its left-edge swipe (an edge swipe now does nothing in the app).
+
+- **Bottom row (`PhoneTabBar`):** Day · Calendar · Map · Notes · Me, ink doodle icons (`currentColor`) with handwritten words, solid page background with a hairline top rule. No glass pill. Active word is ink with a short hand-drawn underline; others are muted. It hides while a text field has focus.
+- **Layout A (default):** five equal slots, icon over word, Profile is the fifth word "Me". **Layout B (`?navLayout=b`):** one slimmer line, icon beside word for the four places, the avatar at the end. A wins on ease of use: every slot has a word and an equal tap target, and at 375px B's "Calendar" crowds its neighbours.
+- **Space, not overlap:** the row raises `--today-switcher-h` / `--today-dock-bottom` (composers, timer pills and toasts already read them) and shortens `<main>` by `--phone-nav-space`, so nothing sits under it.
+- **Top bar** keeps only a back slot and a title slot, and folds away when both are empty (Map world view). Notes has no top title: the row already says Notes (no duplicate label).
+- **pm-17:** Settings is the last line of Profile (gear doodle + handwritten word), not a gear on the cover photo.
+- **pm-18:** the Day pane pill shows the pane's word (Tasks / Timeline / Recap) instead of a note icon; desktop's first option reads "Tasks · Timeline" so both screens use the same three words.

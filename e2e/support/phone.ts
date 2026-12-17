@@ -29,13 +29,6 @@ export async function switchToRecap(page: Page) {
   await pickTodayPane(page, 'Recap');
 }
 
-/** Open the left drawer from the menu button (visually hidden on Day; keyboard-reachable). */
-export async function openDrawer(page: Page) {
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
-}
-
 /**
  * Upcoming and What to eat are not nav rows: they are entries at the top of the
  * Plan task list on Day. Land on Day (the Tasks pane) and open one of them.
@@ -51,11 +44,14 @@ export async function openFoodFromRecap(page: Page) {
   await expect(page.getByTestId('food-draw-card')).toBeVisible();
 }
 
-/** Open the left drawer and pick a destination. Upcoming is reached from Day, not the drawer. */
-export async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Notes' | 'Upcoming') {
-  await openDrawer(page);
-  const drawer = page.getByRole('dialog');
-  await drawer.getByRole('button', { name: new RegExp(`^${name === 'Upcoming' ? 'Day' : name}`) }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+export type PhoneNavTarget = 'Day' | 'Calendar' | 'Map' | 'Notes' | 'Me' | 'Upcoming';
+
+/**
+ * Go somewhere with the phone's bottom row (Day · Calendar · Map · Notes · Me;
+ * there is no ☰ drawer). Upcoming is reached from Day, not the row.
+ */
+export async function goViaNav(page: Page, name: PhoneNavTarget) {
+  const row = page.getByTestId('phone-tab-bar');
+  await row.getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
   if (name === 'Upcoming') await openFromPlan(page, 'Upcoming');
 }

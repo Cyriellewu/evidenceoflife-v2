@@ -1,11 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { switchToRecap, todayTab } from './support/phone';
-
-// The visible menu button (top right) opens the drawer; the left-edge swipe does too.
-async function openDrawer(page: import('@playwright/test').Page) {
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-}
+import { goViaNav, switchToRecap, todayTab } from './support/phone';
 
 // Core daily flows on the backend-free /demo-app at a phone viewport (390x844).
 // Selectors are roles and visible text; test ids are only the ones the app
@@ -26,42 +20,31 @@ async function openDemo(page: Page) {
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 
-// Upcoming is no drawer row: it is the entry at the top of Plan on Day.
-async function goViaDrawer(page: Page, name: 'Day' | 'Calendar' | 'Map' | 'Upcoming') {
-  await openDrawer(page);
-  const drawer = page.getByRole('dialog');
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole('button', { name: new RegExp(`^${name === 'Upcoming' ? 'Day' : name}`) }).click();
-  // Choosing a destination closes the drawer.
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  if (name === 'Upcoming') await page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' }).click();
-}
-
 test.describe('demo mobile flows (390x844)', () => {
-  test('drawer navigates to Calendar, Places and Upcoming', async ({ page }) => {
+  test('the bottom row goes to Calendar, Map and Upcoming', async ({ page }) => {
     await openDemo(page);
 
-    await goViaDrawer(page, 'Calendar');
+    await goViaNav(page, 'Calendar');
     await expect(page.getByText('Wednesday, Apr 8')).toBeVisible();
     await expect(page.getByText('8 events')).toBeVisible();
 
-    await goViaDrawer(page, 'Map');
+    await goViaNav(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
 
-    await goViaDrawer(page, 'Upcoming');
+    await goViaNav(page, 'Upcoming');
     await expect(page.getByText('Deadlines', { exact: true })).toBeVisible();
     // The demo seeds sample deadlines (buildDemoDues), so the page lists them instead of the empty state.
     await expect(page.getByText('Essay draft').first()).toBeVisible();
     await expect(page.getByText('Nothing due. Type a deadline below')).toHaveCount(0);
 
-    await goViaDrawer(page, 'Day');
+    await goViaNav(page, 'Day');
     // Coming back to Plan on a phone lands on Tasks again.
     await expect(todayTab(page, 'Tasks')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('Upcoming deadline composer is fully on screen and not covered by the top bar', async ({ page }) => {
     await openDemo(page);
-    await goViaDrawer(page, 'Upcoming');
+    await goViaNav(page, 'Upcoming');
 
     const composer = page.getByPlaceholder(/Add a deadline/i);
     await expect(composer).toBeVisible();
@@ -178,11 +161,11 @@ test.describe('demo mobile flows (390x844)', () => {
   });
   test('Calendar: one view switcher, header fits the phone, Back returns to Day', async ({ page }) => {
     await openDemo(page);
-    await goViaDrawer(page, 'Calendar');
+    await goViaNav(page, 'Calendar');
 
     // The switcher is the only place that says Day: no "Day >" jump under the heading.
     await expect(page.getByText('Wednesday, Apr 8')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Day\b/ })).toHaveCount(0);
+    await expect(page.locator('main').getByRole('button', { name: /^Day\b/ })).toHaveCount(0);
     const switcher = page.getByRole('tablist', { name: 'Calendar view' });
     await expect(switcher.getByRole('tab', { name: 'Month' })).toHaveAttribute('aria-selected', 'true');
 
@@ -209,7 +192,7 @@ test.describe('demo mobile flows (390x844)', () => {
 test.describe('calendar view switcher stays reachable (390x844)', () => {
   test('Week and Day keep the Day/Week/Month switcher on screen after scrolling the timeline', async ({ page }) => {
     await openDemo(page);
-    await goViaDrawer(page, 'Calendar');
+    await goViaNav(page, 'Calendar');
 
     const tab = (name: string) => page.getByRole('tab', { name, exact: true });
     const bar = page.getByTestId('mobile-top-bar');
@@ -239,7 +222,7 @@ test('the public demo strip never makes the page itself scrollable', async ({ pa
   await openDemo(page);
   const overflow = () => page.evaluate(() => document.scrollingElement!.scrollHeight - document.scrollingElement!.clientHeight);
   expect(await overflow()).toBeLessThanOrEqual(0);
-  await goViaDrawer(page, 'Calendar');
+  await goViaNav(page, 'Calendar');
   for (const view of ['Month', 'Week', 'Day']) {
     await page.getByRole('tab', { name: view, exact: true }).click();
     await page.waitForTimeout(300);
@@ -249,23 +232,19 @@ test('the public demo strip never makes the page itself scrollable', async ({ pa
 
 test('Profile has no empty top bar strip above its content', async ({ page }) => {
   await openDemo(page);
-  await openDrawer(page);
-  const drawer = page.getByRole('dialog');
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole('button', { name: 'Demo User' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await goViaNav(page, 'Me');
   await expect(page.getByText('Recent', { exact: true }).first()).toBeVisible();
   // The bar has nothing to show on Profile, so it is not rendered at all.
   await expect(page.getByTestId('mobile-top-bar')).toHaveCount(0);
-  // Tabs with something in the bar still get it. (Map's bar holds the menu button; see demo-map-city.spec.ts.)
-  await goViaDrawer(page, 'Calendar');
+  // Tabs with something in the bar still get it (Calendar's view switch).
+  await goViaNav(page, 'Calendar');
   await expect(page.getByTestId('mobile-top-bar')).toBeVisible();
 });
 
 test.describe('calendar switcher hides while reading (390x844)', () => {
   test('Month: scroll down hides it, a little up shows it, switching view shows it', async ({ page }) => {
     await openDemo(page);
-    await goViaDrawer(page, 'Calendar');
+    await goViaNav(page, 'Calendar');
     await page.getByRole('tab', { name: 'Month', exact: true }).click();
     const wrap = page.getByTestId('calendar-switcher-wrap');
     await expect(wrap).toHaveAttribute('data-hidden', 'false');
@@ -302,7 +281,7 @@ test.describe('calendar Day and Week paging (390x844)', () => {
 
   test('Day: no arrows, swipe pages the day, mode stays', async ({ page }) => {
     await openDemo(page);
-    await goViaDrawer(page, 'Calendar');
+    await goViaNav(page, 'Calendar');
     await page.getByRole('tab', { name: 'Day', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Previous', exact: true })).toHaveCount(0);
@@ -315,7 +294,7 @@ test.describe('calendar Day and Week paging (390x844)', () => {
 
   test('Week: swipe pages the week and never switches the view', async ({ page }) => {
     await openDemo(page);
-    await goViaDrawer(page, 'Calendar');
+    await goViaNav(page, 'Calendar');
     await page.getByRole('tab', { name: 'Week', exact: true }).click();
     // Like Day, Week pages by swiping on phones: no arrow buttons on screen.
     await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeHidden();
@@ -330,7 +309,7 @@ test.describe('calendar Day and Week paging (390x844)', () => {
 test.describe('calendar day paging feedback (390x844)', () => {
   test('swiping an empty day changes the date header and plays the slide', async ({ page }) => {
     await openDemo(page);
-    await goViaDrawer(page, 'Calendar');
+    await goViaNav(page, 'Calendar');
     await page.getByRole('tab', { name: 'Day', exact: true }).click();
     // Far in the future: guaranteed empty.
     const title = page.locator('h1').filter({ hasText: /\d{4}/ }).first();

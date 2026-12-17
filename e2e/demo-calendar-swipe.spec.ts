@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
+import { goViaNav } from './support/phone';
 
 // Calendar on the backend-free /demo-app at a phone viewport: a sideways swipe
 // pages Month / Week / Year, and a vertical drag over the body does not.
@@ -19,13 +20,8 @@ async function swipe(cdp: CDPSession, from: [number, number], to: [number, numbe
 async function openCalendar(page: Page) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  const btn = page.getByRole('button', { name: 'Open menu' });
-  await btn.focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('dialog').getByRole('button', { name: /^Calendar/ }).click();
+  await goViaNav(page, 'Calendar');
   await expect(page.getByTestId('calendar-body')).toBeVisible();
-  // The nav drawer slides out for a moment after the tap and still sits over the
-  // calendar; a swipe dispatched meanwhile lands on the drawer, not the body.
   await expect(page.getByRole('dialog')).toBeHidden();
 }
 

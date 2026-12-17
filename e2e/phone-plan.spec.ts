@@ -35,9 +35,9 @@ test.describe('Plan Tasks pane @phone', () => {
     await expect(month).toBeVisible();
     const clipped = await month.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(clipped, 'month truncated').toBe(false);
-    // The drawer opens with the left-edge swipe; no menu button is drawn beside the date.
-    const menu = (await page.getByTestId('mobile-menu-button').boundingBox())!;
-    expect(menu.width * menu.height, 'menu button drawn area').toBeLessThanOrEqual(1);
+    // No ☰ anywhere: places are words in the bottom row (pm-33).
+    await expect(page.getByTestId('mobile-menu-button')).toHaveCount(0);
+    await expect(page.getByTestId('phone-tab-bar')).toBeVisible();
   });
 
   test('rows: nothing overflows or covers a title, and a running step reads Ongoing', async ({ page }, info) => {

@@ -19,14 +19,11 @@ async function startTimerOnLastTask(page: Page) {
 }
 
 // Upcoming is no nav row: it is the entry at the top of Plan on Day. From Day the
-// entry is tapped directly; from anywhere else the drawer goes to Day first.
+// entry is tapped directly; from anywhere else the bottom row goes to Day first.
 async function goTo(page: Page, name: string) {
   const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
   if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('dialog').getByText(name === 'Upcoming' ? 'Day' : name, { exact: true }).first().click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByTestId('phone-tab-bar').getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
   if (name === 'Upcoming') await entry.click();
 }
 

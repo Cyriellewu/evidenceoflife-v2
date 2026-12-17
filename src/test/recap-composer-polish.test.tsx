@@ -203,13 +203,12 @@ describe('TodaySwitcherDock typing and collapse', () => {
     expect(dock.className).toContain('opacity-0');
   });
 
-  it('collapsed on scroll: a small hand-drawn icon button (no text) that expands on tap', () => {
+  it('collapsed on scroll: a small pill with the pane\'s word that expands on tap', () => {
     const onExpand = vi.fn();
     render(<LanguageProvider><TodaySwitcherDock {...props} onExpand={onExpand} state="collapsed" /></LanguageProvider>);
     const chip = screen.getByTestId('today-switcher-chip');
-    expect(chip.querySelector('[data-testid="switcher-doodle"]')).not.toBeNull();
-    expect(chip.querySelector('svg')).not.toBeNull();
-    expect(chip.textContent).toBe('');
+    expect(chip.querySelector('[data-testid="switcher-word"]')).not.toBeNull();
+    expect(chip.textContent).toBe('Timeline');
     expect(chip).toHaveAccessibleName(/show view switcher/);
     fireEvent.click(chip);
     expect(onExpand).toHaveBeenCalled();

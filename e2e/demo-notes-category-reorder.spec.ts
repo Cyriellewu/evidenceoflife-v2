@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { goViaNav } from './support/phone';
 
 // Library > Notes: category chips reorder by long-press + drag on a phone
 // (the old HTML5 draggable never fired on iOS) and with a mouse drag.
@@ -7,12 +8,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 async function openNotes(page: Page) {
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog');
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole('button', { name: /^(Library|Notes)/ }).first().click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await goViaNav(page, 'Notes');
   await expect(page.getByRole('button', { name: 'New category' })).toBeVisible();
 }
 

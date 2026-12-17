@@ -20,20 +20,17 @@ async function expandDock(page: Page) {
 }
 
 // Upcoming is no nav row: it is the entry at the top of Plan on Day. From Day the
-// entry is tapped directly; from anywhere else the drawer goes to Day first.
+// entry is tapped directly; from anywhere else the bottom row goes to Day first.
 async function goTo(page: Page, name: string) {
   const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
   if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('dialog').getByText(name === 'Upcoming' ? 'Day' : name, { exact: true }).first().click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByTestId('phone-tab-bar').getByRole('button', { name: name === 'Upcoming' ? 'Day' : name, exact: true }).click();
   if (name === 'Upcoming') await entry.click();
 }
 
 async function startTimerAndMinimize(page: Page) {
   await expandDock(page);
-  await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
+  await page.getByTestId('today-switcher-dock').getByRole('tab', { name: 'Tasks', exact: true }).click();
   await page.getByTestId('task-timer-button').last().click();
   await expect(page.getByTestId('focus-ring')).toBeVisible();
   await page.mouse.click(195, 800);
@@ -57,11 +54,11 @@ test.describe('global timer chip (390x844)', () => {
     for (const name of ['Upcoming', 'Calendar', 'Notes', 'Map']) {
       await goTo(page, name);
       await expect(chips(page), `chip on ${name}`).toHaveCount(1);
-      // Fully on screen and compact (title dropped) on a phone. Poll: the app
-      // shell slides back from the open nav drawer for a moment after navigating.
+      // Fully on screen, compact (title dropped) and above the bottom nav row on a phone.
       await expect.poll(async () => {
         const box = await chips(page).first().boundingBox();
-        return !!box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
+        const row = await page.getByTestId('phone-tab-bar').boundingBox();
+        return !!box && !!row && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= row.y;
       }, { message: `chip on screen on ${name}` }).toBe(true);
       await expect(chips(page).first()).toHaveAttribute('data-compact', 'true');
     }
@@ -95,7 +92,7 @@ test.describe('global timer chip (390x844)', () => {
   test('a running sub-step timer gets its own capsule in Plan and on other pages', async ({ page }) => {
     await openDemo(page);
     await expandDock(page);
-    await page.getByTestId('today-switcher-dock').getByText('Tasks', { exact: true }).click();
+    await page.getByTestId('today-switcher-dock').getByRole('tab', { name: 'Tasks', exact: true }).click();
     const card = page.getByTestId('plan-task-card').filter({ has: page.locator('p[title]') }).first();
     await card.getByRole('button', { name: 'Expand steps' }).click();
     await card.getByRole('button', { name: 'Start step timer' }).first().click();

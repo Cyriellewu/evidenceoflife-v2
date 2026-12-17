@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { goViaNav } from './support/phone';
 
 // Map tab, city view, on the backend-free /demo-app (390x844).
 test.use({ viewport: { width: 390, height: 844 } });
@@ -9,10 +10,7 @@ async function openCityView(page: Page) {
   await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Open menu' }).focus();
-  await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog');
-  await drawer.getByRole('button', { name: /^Map/ }).click();
+  await goViaNav(page, 'Map');
   await expect(page.getByText('Visited cities')).toBeVisible();
   await expect(page.getByText(/^\d+ cit(y|ies) · \d+ countr(y|ies)$/)).toBeVisible();
   await page.getByText(/^\d+ places?$/).first().click();
@@ -24,13 +22,12 @@ test.describe('Map world view', () => {
     await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Open menu' }).focus();
-    await page.keyboard.press('Enter');
-    await page.getByRole('dialog').getByRole('button', { name: /^Map/ }).click();
+    await goViaNav(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
     const bar = page.getByTestId('mobile-top-bar');
-    await expect(bar.getByRole('button', { name: 'Open menu' })).toBeVisible();
-    expect((await bar.boundingBox())!.height).toBeLessThan(56); // one slim row, not a tall band
+    // Nothing to carry on the world view (no ☰ any more): the bar folds away.
+    await expect(bar.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
+    expect((await bar.boundingBox())!.height).toBeLessThan(4);
     await expect(page.getByText(/^Unnamed (city|place)$/)).toHaveCount(0);
   });
 });
