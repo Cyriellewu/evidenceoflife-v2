@@ -24,7 +24,7 @@ test.describe('Plan Tasks pane @phone', () => {
     await openStress(page);
   });
 
-  test('Day header keeps the full artwork and a whole date, with the menu doodle clear of both', async ({ page }) => {
+  test('Day header keeps the full artwork and a whole date, with the menu mark clear of both', async ({ page }) => {
     const header = page.getByTestId('today-header');
     await expect(header).toBeVisible();
     // The artwork is part of the page's look: the owner rejected the shrunken 54-60px capsule.
@@ -35,7 +35,9 @@ test.describe('Plan Tasks pane @phone', () => {
     await expect(month).toBeVisible();
     const clipped = await month.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(clipped, 'month truncated').toBe(false);
-    // The drawer's ink menu doodle sits in the top-right corner, clear of the
+    // The week strip circles the day: the header carries no numeral or weekday (pm-09).
+    await expect(header).not.toContainText(/Wed|Wednesday|\b8\b/);
+    // The drawer's brand-mark opener sits in the top-right corner, clear of the
     // artwork and the date; there is no bottom row.
     const menu = (await page.getByTestId('mobile-menu-button').boundingBox())!;
     expect(menu.x, 'menu clear of the artwork').toBeGreaterThanOrEqual(art.x + art.width);

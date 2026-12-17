@@ -141,7 +141,7 @@ describe('MobileNavChrome menu button', () => {
     const { screen } = await import('@testing-library/react');
     const btn = screen.getByRole('button', { name: 'Open menu' });
     expect(btn.className).not.toContain('opacity-0');
-    expect(btn.querySelector('[data-testid="doodle-icon-menu"]')).not.toBeNull();
+    expect(btn.querySelector('[data-testid="menu-opener-mark"]')).not.toBeNull();
     expect(screen.getByTestId('mobile-top-bar').contains(btn)).toBe(true);
   });
 });

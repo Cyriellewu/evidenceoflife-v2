@@ -421,6 +421,19 @@ describe('TodayView hero date', () => {
   });
 });
 
+describe('TodayView header date (pm-09)', () => {
+  it('names only the month: no big numeral and no weekday next to the artwork', () => {
+    renderToday();
+    const header = screen.getByTestId('today-header');
+    const month = within(header).getByTestId('today-month');
+    expect(month).toHaveTextContent('June');
+    expect(month.className).toContain('font-handwriting');
+    const text = header.textContent ?? '';
+    expect(text).not.toMatch(/\b10\b/);
+    expect(text).not.toMatch(/Wed(nesday)?/);
+  });
+});
+
 describe('TodayView consecutive same-name entries', () => {
   const timed = (id: string, text: string, from: string, to: string, photos: string[] = []) => moment({
     id, text, photos,
