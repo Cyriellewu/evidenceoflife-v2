@@ -451,3 +451,10 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: month-only header.** Owner: "你这首页怎么把这个 December 这东西给我改成这样了？把我原来的那个日期还有月份放回来". pm-09 (#367) left only the month beside the artwork; the big day numeral, the month and "Wed · 2026" are back exactly as before. The artwork keeps its size.
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
+
+## Calendar day page on a phone: written like Recap (owner, 2026-12-18)
+Owner: "calendar 里面的每一条它也是现在是文字在图片下方…我觉得很不好" and "recap 页面的字体很好，但是 calendar 里面的中文字体跟 recap 页面不是同一个字体".
+- The phone day page under the month wall now uses phone Recap's layout C (`StreamNode journal`): each entry writes its time, then its words, then its prints. Entries without a photo are diary lines (hand-drawn rule, time above the words, sticker at the end). No paper cards, no two-up mini cards, no hour ruler, no clamped text.
+- **Prints span the column** (`mediaFull` + `RecapPhotoCollage fill`): no half-width print beside an empty strip. A single print across the column is 4:3 (4:5 filled the whole screen); several prints fill the width.
+- **Same face as Recap:** titles carry `data-recap-title`, so they are written in LXGW WenKai (`font-handwriting`, regular weight) like Recap, Chinese included; notes stay serif. The emoji prefix is gone (the sticker already says it).
+- The whole time-and-words block is the tap target that opens the entry; the print still opens the photo viewer. Desktop's agenda beside the wall is unchanged.

@@ -57,6 +57,29 @@ test.describe('Calendar month @phone', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('day page entries are written like phone Recap: time and words above, prints across the column', async ({ page }) => {
+    await cell(page, '2026-04-08').click();
+    const dayPage = page.getByTestId('month-day-page');
+    await expect(dayPage).toHaveAttribute('data-date', '2026-04-08');
+    const pageBox = (await page.getByTestId('month-day-recap').boundingBox())!;
+    const entries = dayPage.locator('[data-testid="recap-entry"][data-look="print"]');
+    expect(await entries.count()).toBeGreaterThan(0);
+    for (let i = 0; i < await entries.count(); i++) {
+      const entry = entries.nth(i);
+      const print = entry.getByTestId('recap-print');
+      await entry.getByTestId('recap-words').scrollIntoViewIfNeeded();
+      const words = (await entry.getByTestId('recap-words').boundingBox())!;
+      const p = (await print.boundingBox())!;
+      expect(words.y + words.height, 'the words end above the print').toBeLessThanOrEqual(p.y + 2);
+      expect(p.width, 'the print spans the column').toBeGreaterThanOrEqual(pageBox.width * 0.95);
+      // The whole time-and-words block opens the entry, so the target is never a thin line.
+      expect(words.height).toBeGreaterThanOrEqual(44);
+      const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('button'), [words.x + 8, words.y + 4]);
+      expect(hit, 'the time line is part of the tap target').toBe(true);
+    }
+    await expectNoHorizontalOverflow(page);
+  });
+
   test('a sideways swipe on the day page moves one day, the arrows too, and the month stays', async ({ page }) => {
     await cell(page, '2026-04-07').click();
     const dayPage = page.getByTestId('month-day-page');
