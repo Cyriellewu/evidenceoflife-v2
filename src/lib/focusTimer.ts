@@ -395,6 +395,11 @@ export interface PlanStopInput {
   endedAtISO: string;
   /** the day PlanView is showing (yyyy-MM-dd) */
   viewedDate: string;
+  /**
+   * The start the person set by hand ("I really began at 2"). Wins over the
+   * saved start and over a same-day plan slot; the guard keeps the saved one.
+   */
+  startedAtISO?: string | null;
 }
 
 export interface PlanStopResult {
@@ -430,7 +435,9 @@ export function planStop(input: PlanStopInput): PlanStopResult {
     };
   }
 
-  const range = inheritedPlanRange(todo);
+  const editedStart = input.startedAtISO && toMs(input.startedAtISO) != null ? input.startedAtISO : null;
+  const range = editedStart ? null : inheritedPlanRange(todo);
+  const sessionStart = editedStart ?? range?.startISO ?? todo.timer_started_at;
   const endsOnOtherDay = localDayOf(new Date(endedAtISO).getTime()) !== viewedDate;
   const banked = (todo.timer_seconds || 0) + workingSec;
 
@@ -462,7 +469,7 @@ export function planStop(input: PlanStopInput): PlanStopResult {
     };
   } else {
     todoPatch = {
-      timer_started_at: detach ? null : (range?.startISO ?? todo.timer_started_at),
+      timer_started_at: detach ? null : sessionStart,
       timer_ended_at: detach ? null : endedAtISO,
       timer_seconds: banked,
       ...(kind === 'complete'
@@ -472,10 +479,10 @@ export function planStop(input: PlanStopInput): PlanStopResult {
   }
 
   // logFocusSessionMoment skips a session with no start or no work
-  const momentDraft = detach && todo.timer_started_at && workingSec > 0
+  const momentDraft = detach && sessionStart && workingSec > 0
     ? buildSessionMomentDraft(
         todo,
-        range?.startISO ?? todo.timer_started_at,
+        sessionStart,
         endedAtISO,
         workingSec,
         extractLeadingEmoji(todo.title),
@@ -490,6 +497,51 @@ export function planStop(input: PlanStopInput): PlanStopResult {
       : null,
     analyticsSource: kind === 'save_continue' ? 'save_continue' : 'complete',
   };
+}
+
+export type EditedStartResult =
+  | { ok: true; startMs: number }
+  | { ok: false; reason: 'invalid' | 'too-early' | 'after-end'; earliestMs: number };
+
+/**
+ * The earliest start a running session can be moved back to: not past the
+ * forgotten-timer cap (a start further back would be auto-stopped at once),
+ * and not before the day the session started (its block stays on that day).
+ */
+export function earliestEditableStart(originalStartMs: number, now: number, capHours = AUTO_STOP_TIMER_HOURS): number {
+  const d = new Date(originalStartMs);
+  const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.max(dayStart, now - capHours * 3600_000 + 60_000);
+}
+
+/**
+ * "I started the timer at 4 but really began at 2": the start a typed HH:mm
+ * means. The time is the latest one at or before now (so 23:30 typed just after
+ * midnight is yesterday), bounded by `earliestEditableStart`, and it must leave
+ * room for the paused time before the end (now unless an end was chosen).
+ */
+export function resolveEditedStart(input: {
+  hm: string;
+  originalStartMs: number;
+  now: number;
+  /** paused time inside the session, ms */
+  pausedMs: number;
+  /** the session's end when one was chosen; defaults to now */
+  endMs?: number | null;
+  capHours?: number;
+}): EditedStartResult {
+  const { hm, originalStartMs, now, pausedMs } = input;
+  const earliestMs = earliestEditableStart(originalStartMs, now, input.capHours);
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hm.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return { ok: false, reason: 'invalid', earliestMs };
+  const d = new Date(now);
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  if (d.getTime() > now) d.setDate(d.getDate() - 1);
+  const startMs = d.getTime();
+  if (startMs < earliestMs) return { ok: false, reason: 'too-early', earliestMs };
+  const endMs = input.endMs ?? now;
+  if (startMs + Math.max(0, pausedMs) >= endMs) return { ok: false, reason: 'after-end', earliestMs };
+  return { ok: true, startMs };
 }
 
 /**
