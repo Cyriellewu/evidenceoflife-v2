@@ -719,7 +719,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 setActiveSheet(null);
                 goToTab(tab);
               }}
-              hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile')}
+              // Map has no top row either: the globe starts at the top edge (owner, 2026-12-17).
+              hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile' || activeTab === 'map')}
               centerSlot={
                 activeSheet
                   ? (activeSheet === 'notes' || activeSheet === 'postmarks'

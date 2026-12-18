@@ -107,7 +107,13 @@ function toFeatures(geojson: GeoJSON.GeoJsonObject, props: GeoJSON.GeoJsonProper
  */
 const GLOBE_CREDITS_CSS = `.life-globe-wrap .maplibregl-ctrl-attrib-button{position:relative;background-color:transparent !important;background-image:none !important;filter:none !important}
 .life-globe-wrap .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show){background:transparent !important}
-.life-globe-wrap .maplibregl-ctrl-attrib-button::after{content:"i";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 600 0.875rem/1 serif;color:hsl(var(--muted-foreground))}`;
+.life-globe-wrap .maplibregl-ctrl-attrib-button::after{content:"i";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 600 0.875rem/1 serif;color:hsl(var(--muted-foreground))}
+.life-globe-wrap .maplibregl-ctrl-attrib-button::before{content:"";position:absolute;inset:-10px}
+.life-globe-wrap .maplibregl-ctrl-attrib-button:focus{box-shadow:none}
+.life-globe-wrap .maplibregl-ctrl-attrib-button:focus-visible{box-shadow:0 0 0 2px hsl(var(--primary) / 0.4)}
+.life-globe-wrap .maplibregl-ctrl-attrib.maplibregl-compact-show{max-width:min(11rem,55vw);margin:0 6px 6px 0;padding:2px 8px 6px;background:hsl(var(--card)) !important;color:hsl(var(--muted-foreground))}
+.life-globe-wrap .maplibregl-ctrl-attrib a{color:hsl(var(--foreground) / 0.8)}
+.life-globe-wrap .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button{margin-left:auto}`;
 
 export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterCity, onFail, autoSpin = true, spinDegPerSec = 3, idleMs = 5000, journey }: LifeGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -168,8 +174,12 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       }
       mapRef.current = map;
       map.touchZoomRotate.disableRotation();
-      // MapLibre opens the compact credits by default; keep them collapsed to the (i) button.
+      // MapLibre opens the compact credits by default; keep them collapsed to the (i) button
+      // until the person opens them (a later styledata must not snap them shut again).
+      let creditsTouched = false;
+      container.querySelector('.maplibregl-ctrl-attrib-button')?.addEventListener('click', () => { creditsTouched = true; });
       const collapseAttribution = () => {
+        if (creditsTouched) return;
         const el = container.querySelector('.maplibregl-ctrl-attrib');
         el?.classList.remove('maplibregl-compact-show');
         el?.removeAttribute('open');
@@ -629,7 +639,9 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
     // The globe fills the whole frame, so the sphere fits min(width, height) and
     // is never shortened by the control. Replay is a small icon button pinned in
     // the bottom-left corner, which lies outside the inscribed sphere.
-    <div className="life-globe-wrap relative h-full w-full">
+    // Credits (license) stay, but open as a small box in their corner in the app's
+    // caption size, not a full-width strip over the globe (owner, 2026-12-17).
+    <div className="life-globe-wrap relative h-full w-full [&_.maplibregl-ctrl-attrib-inner]:font-serif [&_.maplibregl-ctrl-attrib-inner]:text-caption2">
       {/* The credits (i) follows the accent instead of maplibre's black icon. */}
       <style>{GLOBE_CREDITS_CSS}</style>
       <div ref={containerRef} data-testid="globe-canvas" className="h-full w-full bg-transparent" role="img" aria-label={zh ? '生活足迹地球' : 'Life Map globe'} />

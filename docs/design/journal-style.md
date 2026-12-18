@@ -451,3 +451,8 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: month-only header.** Owner: "你这首页怎么把这个 December 这东西给我改成这样了？把我原来的那个日期还有月份放回来". pm-09 (#367) left only the month beside the artwork; the big day numeral, the month and "Wed · 2026" are back exactly as before. The artwork keeps its size.
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
+
+## Map: no top row, small globe credits (owner, 2026-12-17)
+Owner: "每一页最上面都有那行, map 上面非得有吗? 去掉, 直接把地球顶在上面" and "地球的 info 你必须要有, 没意见, 但字可以小一点, 顶得整页都是".
+- **No top row on the phone Map:** the menu bar and the "N cities · M countries" line are gone; the globe frame starts at the top edge (under the safe area). Day route is a small ink icon in the globe's empty top-left corner. The count line is dropped on phones (the Visited cities list says the same); desktop keeps its header. A city keeps one breadcrumb line (All › Country › City) as its way back.
+- **Credits stay** (license), collapsed to the (i). Opened, they are a small card-coloured box in the bottom-right corner, at most 11rem wide, in the caption size and the app's serif, wrapping to two lines; never a full-width strip over the globe. The (i) has a 44px tap area and stays open until tapped again.
