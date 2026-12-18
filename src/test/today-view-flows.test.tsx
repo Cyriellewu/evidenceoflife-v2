@@ -143,6 +143,15 @@ describe('TodayView quick capture', () => {
     expect(payload.location?.name).toBe('New York'); // gazetteer city, not '40.8°N 74.0°W'
   });
 
+  it('keeps the lines under the first as the note (they used to be flattened into the title)', async () => {
+    const { onAddMoment } = renderToday();
+    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: '好久没看过日出\n山顶很冷\n但值得' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { text?: string };
+    expect(payload.text).toBe(`好久没看过日出${DETAIL_SEPARATOR}山顶很冷\n但值得`);
+  });
+
   it('does not send an empty draft', () => {
     const { onAddMoment } = renderToday();
     const send = screen.getByRole('button', { name: 'Send' });
@@ -244,13 +253,44 @@ describe('TodayView moment card has one way to edit: the full editor', () => {
     expect(box).toHaveValue('Morning coffee');
   });
 
-  it('tapping the note opens the editor with the note text', async () => {
+  it('tapping the note opens the editor with the note in its own field, caret at its end', async () => {
     renderToday({}, noted);
     fireEvent.click(screen.getByText('Oat milk'));
-    const box = (await screen.findByTestId('moment-edit-text')) as HTMLTextAreaElement;
-    expect(box.value).toContain('Oat milk');
-    // The caret starts at the end, on the note.
-    await waitFor(() => expect(box.selectionStart).toBe(box.value.length));
+    expect(await screen.findByTestId('moment-edit-text')).toHaveValue('Morning coffee');
+    const note = screen.getByTestId('moment-edit-note') as HTMLTextAreaElement;
+    expect(note).toHaveValue('Oat milk');
+    await waitFor(() => expect(document.activeElement).toBe(note));
+    expect(note.selectionStart).toBe(note.value.length);
+  });
+
+  // Owner: "the details of each entry can't be recorded". The note hid on the
+  // lines under the title with nothing on screen saying so.
+  it('a moment without a note shows a visible "Write a note…" line in its editor, and Save keeps the note', async () => {
+    const { onEditMoment } = renderToday({}, plain);
+    fireEvent.click(screen.getByText('Morning coffee'));
+    expect(await screen.findByTestId('moment-edit-text')).toHaveValue('Morning coffee');
+    const note = screen.getByPlaceholderText('Write a note…');
+    expect(note).toHaveAttribute('data-testid', 'moment-edit-note');
+    fireEvent.change(note, { target: { value: 'Oat milk\nSecond line' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const [, updates] = onEditMoment.mock.calls[0] as unknown as [string, { text?: string }];
+    expect(updates.text).toBe(`Morning coffee${DETAIL_SEPARATOR}Oat milk\nSecond line`);
+  });
+
+  it('a multi-line note round-trips untouched, and a new line typed in the title moves to the note', async () => {
+    const multi = [moment({ id: 'm5', text: `Sunrise${DETAIL_SEPARATOR}Cold up top\nWorth it`, timer_seconds: 1800 })];
+    const { onEditMoment } = renderToday({}, multi);
+    fireEvent.click(screen.getByText('Sunrise'));
+    const title = await screen.findByTestId('moment-edit-text');
+    expect(title).toHaveValue('Sunrise');
+    expect(screen.getByTestId('moment-edit-note')).toHaveValue('Cold up top\nWorth it');
+    // Enter on a phone keyboard in the title: the rest goes on to the note, nothing is lost.
+    fireEvent.change(title, { target: { value: 'Sunrise\nFirst in ages' } });
+    expect(title).toHaveValue('Sunrise');
+    expect(screen.getByTestId('moment-edit-note')).toHaveValue('First in ages\nCold up top\nWorth it');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const [, updates] = onEditMoment.mock.calls[0] as unknown as [string, { text?: string }];
+    expect(updates.text).toBe(`Sunrise${DETAIL_SEPARATOR}First in ages\nCold up top\nWorth it`);
   });
 
   it('has no Add note link, Add title placeholder or quick add-photo button', () => {

@@ -110,6 +110,39 @@ export function momentTitle(text?: string | null): string {
   return parseSubtitleDetail(text).subtitle.trim();
 }
 
+/**
+ * The composer's rule for a moment: the first line is the title, any lines
+ * under it are the note (kept as typed, line breaks included).
+ */
+export function splitTitleNote(text: string): { title: string; note: string } {
+  const trimmed = text.trim();
+  const nl = trimmed.indexOf('\n');
+  if (nl === -1) return { title: trimmed, note: '' };
+  return { title: trimmed.slice(0, nl).trim(), note: trimmed.slice(nl + 1).trim() };
+}
+
+/** Stored form of a title and its note (the note may be empty). */
+export function joinTitleNote(title: string, note?: string | null): string {
+  const n = note?.trim();
+  return n ? `${title.trim()}${DETAIL_SEPARATOR}${n}` : title.trim();
+}
+
+/**
+ * What the Recap composer saves for its text. A note written on the lines under
+ * the title is kept as the note; a long single paragraph is summarised as before.
+ */
+export function momentTextFromComposer(text: string): string | undefined {
+  const { title, note } = splitTitleNote(text);
+  if (note) return joinTitleNote(lightlyPolishRecapText(title), note);
+  const raw = lightlyPolishRecapText(title);
+  if (!raw) return undefined;
+  if (shouldSummarize(raw)) {
+    const { title: t, detail } = buildLocalSummary(raw);
+    return joinTitleNote(t, detail);
+  }
+  return raw;
+}
+
 /** Check if text is long enough to warrant auto-summarization */
 export function shouldSummarize(text: string): boolean {
   return text.trim().length > 60;
