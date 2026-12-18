@@ -268,6 +268,8 @@ const translations: Record<string, Record<Lang, string>> = {
   'recap.notes': { zh: '备注', en: 'Notes' },
   'recap.notePlaceholder': { zh: '写点什么…', en: 'Write a note…' },
   'recap.editMoment': { zh: '编辑瞬间', en: 'Edit moment' },
+  'recap.setMainPhoto': { zh: '设为主图', en: 'Set as main photo' },
+  'recap.mainPhoto': { zh: '这是主图', en: 'Main photo' },
   'recap.active': { zh: '专注', en: 'focused' },
   'recap.timeline': { zh: '时间线', en: 'Timeline' },
   'recap.moments': { zh: '个瞬间', en: 'moments' },

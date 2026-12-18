@@ -1,4 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { DndContext, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { photoIds, swapPhotos } from '@/components/composer/photoReorder';
 import { DoodleCircle } from '@/components/DoodleCircle';
 import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
@@ -41,6 +43,10 @@ interface CollageProps {
   postmark?: KeepsakePostmarkInfo;
   /** Photo only: a few handwritten words under the first print, like a polaroid. */
   caption?: string;
+  /** Photo only: saves a new order (a long-press drag swapped two prints). Omit for a read-only collage. */
+  onReorder?: (photos: string[]) => void;
+  /** Phone layout C: a stack of prints spans its column instead of stopping at 300px. */
+  fill?: boolean;
 }
 
 /** A round postmark: one hand-drawn ring around the place and the date. Decorative (the info is in the image alt). */
@@ -58,17 +64,24 @@ export function KeepsakePostmark({ place, date }: KeepsakePostmarkInfo) {
   );
 }
 
+/** A place longer than this is written a size smaller, so it fits in two lines of the polaroid foot. */
+const LONG_CAPTION_CHARS = 24;
+
 /**
- * The handwriting under a print: one line in the caption script, in ink on the
- * paper (white in both themes), laid over the print's wide foot. Decorative
- * (aria-hidden): the place it names is also on the card as text.
+ * The handwriting under a print, in ink on the paper (white in both themes), in
+ * the print's wide foot. It wraps (never an ellipsis: owner, 2026-12-18) and a
+ * long place is written a size smaller. Decorative (aria-hidden): the place it
+ * names is also on the card as text.
  */
 function PolaroidCaption({ text }: { text: string }) {
   return (
     <span
       aria-hidden
       data-testid="photo-caption"
-      className="pointer-events-none absolute inset-x-1 bottom-0 block truncate text-center font-caption text-subhead leading-[1.1]"
+      className={cn(
+        'pointer-events-none block break-words px-0.5 pt-1 text-center font-caption leading-[1.1]',
+        text.length > LONG_CAPTION_CHARS ? 'text-footnote' : 'text-subhead',
+      )}
       style={{ color: PAPER_INK }}
     >
       {text}
@@ -76,12 +89,80 @@ function PolaroidCaption({ text }: { text: string }) {
   );
 }
 
+/* Long-press (touch) or drag (mouse) one print onto another to swap them. A
+   tap still opens the viewer; the delay keeps a scroll or a pane swipe free. */
+const SWAP_TOUCH = { delay: 300, tolerance: 8 };
+const SWAP_MOUSE = { distance: 8 };
+
+interface PrintTileProps {
+  id: string;
+  index: number;
+  photo: string;
+  alt: string;
+  className: string;
+  caption?: string;
+  overlay?: ReactNode;
+  onOpen?: (index: number) => void;
+  swappable: boolean;
+}
+
+/** One print of the collage. With `swappable`, it is both a drag handle and a drop target. */
+function PrintTile({ id, index, photo, alt, className, caption, overlay, onOpen, swappable }: PrintTileProps) {
+  const drag = useDraggable({ id, disabled: !swappable });
+  const drop = useDroppable({ id, disabled: !swappable });
+  const setRef = (el: HTMLElement | null) => { drag.setNodeRef(el); drop.setNodeRef(el); };
+  const t = drag.transform;
+  const target = drop.isOver && !drag.isDragging;
+  return (
+    <div
+      ref={setRef}
+      data-testid="photo-thumb"
+      data-photo-index={index}
+      data-main={index === 0 ? 'true' : undefined}
+      data-captioned={caption ? 'true' : undefined}
+      data-swap-target={target ? 'true' : undefined}
+      style={t ? { transform: `translate3d(${t.x}px, ${t.y}px, 0)` } : undefined}
+      className={cn(
+        TILE,
+        // A captioned print is the photo plus its foot; the foot grows with a second line, the photo gives way.
+        caption && 'grid grid-rows-[minmax(0,1fr)_auto] pb-1.5',
+        className,
+        swappable && 'touch-manipulation select-none [-webkit-touch-callout:none]',
+        drag.isDragging && 'z-30 scale-[1.04] shadow-lg motion-reduce:scale-100',
+        target && 'ring-2 ring-primary/70',
+      )}
+      {...(swappable ? drag.listeners : {})}
+    >
+      <div className={PRINT}>
+        <StorageImage
+          src={photo}
+          alt={alt}
+          draggable={false}
+          onClick={onOpen ? () => onOpen(index) : undefined}
+          onContextMenu={swappable ? (e) => e.preventDefault() : undefined}
+          className={IMG}
+        />
+        {overlay}
+      </div>
+      {caption && <PolaroidCaption text={caption} />}
+    </div>
+  );
+}
+
 /**
  * Photos as one polaroid-sized collage, cropped (object-cover), never upscaled
  * past its card: 1 = a single 4:5 print, 2 = side by side (second one dropped a
- * little), 3+ = one large with two small and a "+N" circle for the rest.
+ * little), 3+ = one large with two small and a "+N" circle for the rest. The
+ * first photo is the main (big) print; with `onReorder`, a long-press drag of
+ * one print onto another swaps them.
  */
-export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'photo', postmark, caption }: CollageProps) {
+export function RecapPhotoCollage({ photos: given, alt, onOpen, className, kind = 'photo', postmark, caption, onReorder, fill = false }: CollageProps) {
+  // The new order shows at once; the saved one replaces it when it comes back.
+  const [pending, setPending] = useState<string[] | null>(null);
+  const givenKey = given.join('\n');
+  useEffect(() => { setPending(null); }, [givenKey]);
+  const photos = pending ?? given;
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: SWAP_MOUSE }), useSensor(TouchSensor, { activationConstraint: SWAP_TOUCH }));
   const variant = collageVariant(photos.length);
   if (variant === 'none') return null;
   if (kind === 'sticker') {
@@ -104,38 +185,44 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
   }
   const { shown, more } = collageShown(photos.length);
   const note = caption?.trim();
+  const swappable = !!onReorder && shown > 1;
+  const ids = photoIds(photos);
+  const onDragStart = () => { if (typeof navigator !== 'undefined') navigator.vibrate?.(10); };
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!onReorder || !over || active.id === over.id) return;
+    const next = swapPhotos(photos, ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
+    if (next === photos) return;
+    setPending(next);
+    onReorder(next);
+  };
   const tile = (i: number, cls: string, overlay?: ReactNode) => (
-    <div key={photos[i]} data-testid="photo-thumb" data-captioned={i === 0 && note ? 'true' : undefined} className={cn(TILE, i === 0 && note && 'pb-6', cls)}>
-      <div className={PRINT}>
-        <StorageImage src={photos[i]} alt={alt} draggable={false} onClick={onOpen ? () => onOpen(i) : undefined} className={IMG} />
-        {overlay}
-      </div>
-      {i === 0 && note && <PolaroidCaption text={note} />}
-    </div>
+    <PrintTile key={ids[i]} id={ids[i]} index={i} photo={photos[i]} alt={alt} className={cls} caption={i === 0 ? note || undefined : undefined} overlay={overlay} onOpen={onOpen} swappable={swappable} />
   );
   return (
-    <div data-testid="recap-collage" data-variant={variant} className={cn('w-full', className)}>
-      {variant === 'single' && <div className="relative w-full">{tile(0, 'aspect-[4/5] w-full')}</div>}
-      {variant === 'pair' && (
-        <div className="flex w-full max-w-[300px] items-start gap-2 lg:max-w-[340px]">
-          {tile(0, 'aspect-[4/5] w-[48%]')}
-          {tile(1, 'mt-3.5 aspect-[4/5] w-[48%]')}
-        </div>
-      )}
-      {variant === 'trio' && (
-        <div className="flex w-full max-w-[300px] items-start gap-2 lg:max-w-[340px]">
-          {tile(0, 'aspect-[4/5] w-[56%]')}
-          <div className="flex w-[40%] min-w-0 flex-col gap-2">
-            {tile(1, 'aspect-square w-full')}
-            {tile(2, 'aspect-square w-full', more > 0 && shown === 3 ? (
-              <span data-testid="recap-collage-more" className="pointer-events-none absolute inset-0 grid place-items-center bg-background/55">
-                <span className="relative px-2 py-1 text-footnote font-medium text-foreground">+{more}<DoodleCircle animate={false} strokeWidth={1.8} variant={1} /></span>
-              </span>
-            ) : undefined)}
+    <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+      <div data-testid="recap-collage" data-variant={variant} className={cn('w-full', className)}>
+        {variant === 'single' && <div className="relative w-full">{tile(0, 'aspect-[4/5] w-full')}</div>}
+        {variant === 'pair' && (
+          <div className={cn('flex w-full items-start gap-2', /* Phone layout C fills its column (owner: no wide empty strip beside a stack). */ !fill && 'max-w-[300px] lg:max-w-[340px]')}>
+            {tile(0, 'aspect-[4/5] w-[48%]')}
+            {tile(1, 'mt-3.5 aspect-[4/5] w-[48%]')}
           </div>
-        </div>
-      )}
-    </div>
+        )}
+        {variant === 'trio' && (
+          <div className={cn('flex w-full items-start gap-2', !fill && 'max-w-[300px] lg:max-w-[340px]')}>
+            {tile(0, 'aspect-[4/5] w-[56%]')}
+            <div className="flex w-[40%] min-w-0 flex-col gap-2">
+              {tile(1, 'aspect-square w-full')}
+              {tile(2, 'aspect-square w-full', more > 0 && shown === 3 ? (
+                <span data-testid="recap-collage-more" className="pointer-events-none absolute inset-0 grid place-items-center bg-background/55">
+                  <span className="relative px-2 py-1 text-footnote font-medium text-foreground">+{more}<DoodleCircle animate={false} strokeWidth={1.8} variant={1} /></span>
+                </span>
+              ) : undefined)}
+            </div>
+          </div>
+        )}
+      </div>
+    </DndContext>
   );
 }
 
@@ -382,7 +469,9 @@ function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick,
       style={{ '--tilt': `${tilt}deg` } as CSSProperties}
       className={cn(
         'relative z-0 flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0',
-        mediaStack ? cn('w-[80%] max-w-[300px]', right && 'self-end') : 'w-[46%] max-w-[190px]',
+        // A stack spans the column, less a little room for its lean and sticker (overflow is clipped);
+        // a single print takes half, the words the other half.
+        mediaStack ? 'mx-auto w-[calc(100%-1.5rem)]' : 'w-1/2 max-w-[220px]',
       )}
     >
       {tape && <WashiTape corner={right ? 'right' : 'left'} tilt={tapeTiltFor(entryId)} color={color} />}

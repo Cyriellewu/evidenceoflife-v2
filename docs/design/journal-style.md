@@ -439,3 +439,11 @@ Owner was shown three phone timer designs (A quiet ring, B journal page, C big p
 
 ## Choose a place: no truncated rows (owner, 2026-12-17)
 Owner, searching "Columbia university" ("地址有问题"): the fallback row read 'Save "Columbia university" at my current …'. The typed-name row and the "Current address" row now wrap to a second line instead of ending in "…". Search results put the exact name first ("Columbia University" above "Columbia University Bookstore").
+
+## Phone Recap photos: use the width, choose the main photo (2026-12-18)
+Owner, from a real-phone screenshot: "a lot of empty space on the left and right; the format can be optimised", "if the user wants to choose the main photo, how? Can they drag it, can two photos swap places? These are basic", and the polaroid caption was cut off ("Truckee River Whitewater P…").
+- **Width:** a stack of two or three prints spans the column (less 12px a side for its lean and sticker), instead of stopping at 300px and leaving ~86px (a quarter of a 390 phone) empty on one side. A single print beside its words is half the column (was 46%). Tilts, tape and stickers unchanged. The time column was already gone (#378); nothing indents the page.
+- **Main photo:** the first photo is the big print. Two ways, both saved as one `moments` update (no visit sync, no refetch): tap a print, then "Set as main photo" in the viewer (the main one shows a quiet "Main photo" line instead); or long-press a print and drop it on another to swap the two (the target gets a primary ring). The long press waits 300ms, so a scroll or a pane swipe that starts on a print still works.
+- **Captions never truncate:** they wrap in the polaroid foot (the foot grows, the photo gives way), and a place longer than 24 characters is written a size smaller.
+- **Rejected:** a separate "reorder" mode with handles or numbered badges (more chrome on the page, and a mode the owner would have to find); swapping by drag only (not discoverable, nothing to find without being told).
+- **Known gap:** the Map visit keeps its photos in the old order until the moment is edited in another way (the reorder skips the visit sync on purpose, to save a geocode call, an upsert and a refetch).

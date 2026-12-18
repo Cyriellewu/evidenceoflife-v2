@@ -66,6 +66,7 @@ import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
 import { useTimerPillReserve } from '@/lib/timerPillReserve';
 import { scrollToTask } from '@/lib/scrollToTask';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { isPhotoReorderOnly } from '@/components/composer/photoReorder';
 
 function safeTimeLabel(value: string | null | undefined) {
   if (!value) return null;
@@ -577,6 +578,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     const textTouched = Object.prototype.hasOwnProperty.call(updates, 'text');
 
     if (!existing || (!photosTouched && !locationTouched && !textTouched)) return;
+    // Choosing the main photo / swapping two prints only reorders: one moments update, no visit sync.
+    if (isPhotoReorderOnly(existing.photos, updates)) return;
 
     const nextLocation = locationTouched ? updates.location : existing.location;
     const nextPhotos = photosTouched ? (updates.photos || []) : existing.photos;
