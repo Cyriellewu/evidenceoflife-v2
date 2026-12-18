@@ -4,6 +4,7 @@ import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
 import { SHORT_NOTE_CHARS } from '@/components/views/today/recapLayout';
 import { isDishSticker, type RecapStickerKind } from '@/lib/recapSticker';
+import { estimateEm, fitPlaceLabel, POSTMARK_RING_LABEL } from '@/lib/placeLabel';
 import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { PAPER_INK, RecapSticker, STICKER_SIZE_MINI } from './RecapSticker';
 import { cascadeTiltFor, collageShown, collageVariant, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
@@ -49,32 +50,47 @@ export function KeepsakePostmark({ place, date }: KeepsakePostmarkInfo) {
     <span
       aria-hidden
       data-testid="keepsake-postmark"
-      className="pointer-events-none absolute bottom-0 right-1.5 z-10 flex h-[88px] w-[88px] -rotate-[8deg] flex-col items-center justify-center px-3.5 text-center motion-reduce:rotate-0"
+      // The ring overlaps the sticker's foot: a soft paper halo keeps the words readable over a white die-cut edge in dark mode.
+      className="pointer-events-none absolute bottom-0 right-1.5 z-10 flex h-[88px] w-[88px] -rotate-[8deg] flex-col items-center justify-center px-2 text-center [text-shadow:0_0_2px_hsl(var(--background)),0_0_4px_hsl(var(--background))] motion-reduce:rotate-0"
     >
       <DoodleCircle animate={false} strokeWidth={1.6} variant={2} className="text-primary/70" color="hsl(var(--primary) / 0.7)" />
-      {place && <span className="line-clamp-2 w-full break-words text-caption2 font-medium leading-[1.1] text-foreground/85">{place}</span>}
+      {/* Never clipped: the place wraps (city on its own line); only a very long name is shortened. */}
+      {place && fitPlaceLabel(place, POSTMARK_RING_LABEL).lines.map((line, i) => (
+        <span key={i} data-testid="postmark-place-line" className="block w-full break-words text-caption2 font-medium leading-[1.1] text-foreground/85">{line}</span>
+      ))}
       <span className={cn('text-caption2 leading-none text-muted-foreground', place && 'mt-0.5')}>{date}</span>
     </span>
   );
 }
 
 /**
- * The handwriting under a print: one line in the caption script, in ink on the
+ * The handwriting under a print: the place (and its city on a second line when
+ * the print is narrow) in the caption script, in ink on the
  * paper (white in both themes), laid over the print's wide foot. Decorative
  * (aria-hidden): the place it names is also on the card as text.
  */
-function PolaroidCaption({ text }: { text: string }) {
+function PolaroidCaption({ lines, step }: { lines: string[]; step: number }) {
   return (
     <span
       aria-hidden
       data-testid="photo-caption"
-      className="pointer-events-none absolute inset-x-1 bottom-0 block truncate text-center font-caption text-subhead leading-[1.1]"
+      className={cn('pointer-events-none absolute inset-x-1 bottom-0 block break-words text-center font-caption leading-[1.1]', CAPTION_SIZES[step] ?? 'text-subhead')}
       style={{ color: PAPER_INK }}
     >
-      {text}
+      {lines.map((line, i) => <span key={i} className="block">{line}</span>)}
     </span>
   );
 }
+
+/**
+ * The narrowest print a caption sits under (a 120px Calendar print, or the
+ * second size of a phone pair): about 104px of Caveat at 15px, which runs
+ * about 0.8 of the serif estimate. Two lines, place then city; never "…" on a
+ * name that fits on two lines.
+ */
+const CAPTION_LABEL = { width: 104 / 15, maxLines: 2, scales: [1, 14 / 15], measure: (s: string) => estimateEm(s) * 0.8 };
+/** The caption steps down one type size (subhead, then footnote) before it wraps. */
+const CAPTION_SIZES = ['text-subhead', 'text-footnote'];
 
 /**
  * Photos as one polaroid-sized collage, cropped (object-cover), never upscaled
@@ -104,13 +120,15 @@ export function RecapPhotoCollage({ photos, alt, onOpen, className, kind = 'phot
   }
   const { shown, more } = collageShown(photos.length);
   const note = caption?.trim();
+  const captionFit = note ? fitPlaceLabel(note, CAPTION_LABEL) : null;
+  const captionLines = captionFit?.lines ?? [];
   const tile = (i: number, cls: string, overlay?: ReactNode) => (
-    <div key={photos[i]} data-testid="photo-thumb" data-captioned={i === 0 && note ? 'true' : undefined} className={cn(TILE, i === 0 && note && 'pb-6', cls)}>
+    <div key={photos[i]} data-testid="photo-thumb" data-captioned={i === 0 && note ? 'true' : undefined} className={cn(TILE, i === 0 && note && (captionLines.length > 1 ? 'pb-10' : 'pb-6'), cls)}>
       <div className={PRINT}>
         <StorageImage src={photos[i]} alt={alt} draggable={false} onClick={onOpen ? () => onOpen(i) : undefined} className={IMG} />
         {overlay}
       </div>
-      {i === 0 && note && <PolaroidCaption text={note} />}
+      {i === 0 && captionFit && <PolaroidCaption lines={captionLines} step={captionFit.step} />}
     </div>
   );
   return (

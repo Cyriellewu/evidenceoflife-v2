@@ -2571,7 +2571,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                             className="min-w-0 max-w-full font-handwriting text-footnote text-muted-foreground/80 underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                             title={lang === 'zh' ? `换个地点·${displayPlaceName(moment.location.name, lang).text}` : `Change place · ${displayPlaceName(moment.location.name, lang).text}`}
                                           >
-                                            <span className={cn('block truncate', displayPlaceName(moment.location.name, lang).unnamed && 'italic text-muted-foreground/55')}>{displayPlaceName(moment.location.name, lang).text}</span>
+                                            <span className={cn('block break-words text-left', displayPlaceName(moment.location.name, lang).unnamed && 'italic text-muted-foreground/55')}>{displayPlaceName(moment.location.name, lang).text}</span>
                                           </button>
                                         </PlaceChipPicker>
                                       )}
