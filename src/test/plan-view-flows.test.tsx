@@ -551,3 +551,39 @@ describe('PlanView task delete on phone (owner report)', () => {
     expect(within(card).queryByPlaceholderText(/Add step or paste a link/)).toBeNull();
   });
 });
+
+describe('PlanView Done fold (owner report)', () => {
+  async function openDone() {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByRole('button', { name: /^Done\s*\d+/ }));
+    return screen.findByText('Call home');
+  }
+
+  it('a done task is one quiet line: tick and title, no Done chip, tag line or action icons', async () => {
+    const title = await openDone();
+    const row = title.closest('[draggable]') as HTMLElement;
+    expect(within(row).queryByText('Done')).toBeNull();
+    expect(within(row).queryByTestId('plan-task-meta')).toBeNull();
+    expect(within(row).queryByRole('button', { name: /Edit completion time|Expand steps|Delete/ })).toBeNull();
+    expect(within(row).queryByTestId('task-timer-button')).toBeNull();
+    // The title wraps; it never ends in an ellipsis.
+    expect(row.querySelector('.truncate, .line-clamp-1, .line-clamp-2')).toBeNull();
+    expect(within(row).getAllByTestId('doodle-strike').length).toBeGreaterThan(0);
+  });
+
+  it('the tick on a done task reopens it', async () => {
+    const title = await openDone();
+    const row = title.closest('[draggable]') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: 'Reopen task' }));
+    await waitFor(() => expect(spies.updateTodo).toHaveBeenCalledWith(expect.stringContaining('demo-todo'), expect.objectContaining({ is_completed: false })));
+  });
+
+  it('the "write it below" hint sits after the Done fold, nearest the composer', async () => {
+    await openDone();
+    const hint = screen.getByTestId('tasks-next-line');
+    const doneHeader = screen.getByRole('button', { name: /^Done\s*\d+/ });
+    expect(doneHeader.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Call home').compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

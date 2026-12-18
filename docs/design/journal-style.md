@@ -446,3 +446,10 @@ Owner, searching "Columbia university" ("地址有问题"): the fallback row rea
 - **The × beside a new step removes only that step.** The phone-only trash that sat on the empty "Add step" line deleted the whole task; it is gone. Desktop deletes from the row's hover trash or the right-click menu.
 - **Demo:** a deleted sample task stays deleted for the visit (the demo used to re-seed it on the refetch that follows every delete, so nothing could be deleted on /demo-app).
 - **Section gaps.** Anytime / Morning / Afternoon / Evening sit further apart (`space-y-7`, was `space-y-4`) so the groups read as separate.
+
+## Done fold is one quiet line per task (owner, 2026-12)
+
+- Owner: "Everything in the Done fold is already done — why does each still need a ticked 'Done'? Why is each one so long?" A done task in the fold is now one line: the ticked ring, the struck title (wraps, never "…"; one hand-drawn stroke per line), and the time spent on the right when there is any. No "✓ Done" chip, no tag/work-type line, no clock / reopen / chevron / timer icons.
+- The tick reopens the task. Long press or right-click: Reopen task, Delete task. Swipe left deletes on a phone. Editing a done task's completion time or continuing its timer now starts with Reopen.
+- "next thing, write it below ↓" moved to the end of the page, after Done and the focus summary, so the arrow points at the composer instead of at the Done header. Rejected: hiding the hint once anything is done (the hint would vanish on most days, and the demo always has done tasks).
+- The round "≡ ▲" button half off the right edge in the owner's screenshot matches the Vercel preview toolbar launcher (injected on vercel.app preview deployments); no element like it exists in the app code.
