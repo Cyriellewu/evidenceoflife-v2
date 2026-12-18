@@ -218,8 +218,10 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             />
           ))}
 
-          {/* One rule, then group 2: sheets (Upcoming holds Deadlines and Habits) */}
-          <DoodleRule variant={1} className={cn('my-2 text-foreground/25', !expanded && 'mx-auto w-6')} />
+          {/* One rule, then group 2: sheet openers, when there are any (Notes is now a sticky on Day). */}
+          {sheetGroups.some((group) => group.items.length > 0) && (
+            <DoodleRule variant={1} className={cn('my-2 text-foreground/25', !expanded && 'mx-auto w-6')} />
+          )}
           {sheetGroups.flatMap((group) => group.items).map((item) => {
             const isOpen = activeSheet != null && !!SHEET_KEYS_BY_TAB[item.id]?.includes(activeSheet);
             return (

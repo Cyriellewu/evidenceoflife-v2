@@ -267,12 +267,10 @@ describe('Plan it on today (timeline)', () => {
 });
 
 describe('SideNav second group', () => {
-  it('holds only Notes: What to eat is a card opened from the Recap, not a rail row', () => {
+  it('is empty: What to eat is a card opened from the Recap and Notes a sticky on Day, not rail rows', () => {
     const onTabChange = vi.fn();
     render(<SideNav activeTab="today" onTabChange={onTabChange} variant="panel" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
-    expect(onTabChange).toHaveBeenCalledWith('notes');
-    for (const name of ['What to eat', 'Upcoming', 'Postmarks']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['What to eat', 'Upcoming', 'Postmarks', 'Notes']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('button', { name: /Sticker maker/ })).toBeNull();
     expect(screen.queryByText('Spin for a meal')).toBeNull();
   });

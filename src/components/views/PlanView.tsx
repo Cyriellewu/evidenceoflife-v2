@@ -8,6 +8,7 @@ import { ComposerOptionRow, ComposerPlusButton, type ComposerOption } from '@/co
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { PlanStickyNote } from '@/components/views/PlanStickyNote';
 import { PlanUpcomingGlance } from '@/components/views/PlanUpcomingGlance';
 import { type GlanceDue } from '@/lib/upcomingGlance';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
@@ -1395,6 +1396,7 @@ export function PlanView({
   onTodosChanged,
   date,
   onViewDues,
+  onOpenNotes,
   upcoming = [],
   upcomingNow,
   onViewFullTimeline,
@@ -1433,6 +1435,8 @@ export function PlanView({
   onTodosChanged?: () => void;
   date?: string;
   onViewDues?: () => void;
+  /** Opens the Notes page (on a category's tab); shows the sticky note under the task list. */
+  onOpenNotes?: (category?: string) => void;
   /** The next open deadlines, already loaded by Index's useDues (no query here). */
   upcoming?: GlanceDue[];
   /** The day "relative due" counts from (the demo is pinned). Defaults to now. */
@@ -3443,6 +3447,8 @@ export function PlanView({
                 {/* Auto plan proposals render here on md+ (portal from the timeline) so they never cover it. */}
                 <div id="auto-plan-slot" className="px-3 pt-2 empty:hidden" />
               </div>
+              {/* Notes, as one small sticky stuck in the page's empty lower third (no nav row of its own). */}
+              {onOpenNotes && <div className="pl-4 pt-6"><PlanStickyNote onOpen={onOpenNotes} /></div>}
 
           </div>
           </div>

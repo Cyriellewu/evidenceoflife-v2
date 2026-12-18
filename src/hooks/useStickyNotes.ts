@@ -99,7 +99,7 @@ function loadLocalNotes(): StickyNote[] {
 }
 
 /** The demo shows a few synthetic notes until the visitor has stored notes of their own (a stored empty list is a blank slate). */
-function loadStartNotes(isDemo: boolean): StickyNote[] {
+export function loadStartNotes(isDemo: boolean): StickyNote[] {
   let untouched = false;
   try { untouched = localStorage.getItem(STORAGE_KEY) === null; } catch { /* storage unavailable: show the sample notes */ untouched = true; }
   return isDemo && untouched ? buildDemoNotes() : loadLocalNotes();

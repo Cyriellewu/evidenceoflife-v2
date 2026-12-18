@@ -452,6 +452,15 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
 
+## Notes is a sticky note on Day, not a nav row (2026-12-17)
+
+Owner: "notes 这种东西……一个小便签儿……加到主页来，这样它就不用单独开一个 tab 了" (Notes as a small sticky note on the home page, so it needs no tab of its own).
+
+- **Decision:** a small hand-made sticky (`PlanStickyNote`) sits under Day's task list, after the focus summary and the list/grid toggle, in the empty lower part of the page: it pushes the tasks down by nothing and never covers the artwork, the due strip, the composer or the timer bubble. Paper is the Life Replay recipe (`note-tone note-cream`, tilted `-rotate-2`, a `bg-primary/30` tape strip, flat under `prefers-reduced-motion`). It shows the note at the top of Notes: its title in handwriting, the first three lines (done ones filled in and faded, no CSS strike), "+N more" instead of cutting text, and a quiet "all notes ›". Empty, it is one small slip that says "write a note".
+- **Tap = the Notes page**, opened on that note's tab, with "‹ Day" back. All of Notes (categories, checklists, images, links, move, delete) still lives there; the sticky is the door, not a second editor. Day stays lit while Notes is open. The Notes rows are gone from the phone drawer and the desktop rail (desktop Day shows the same sticky under its task column).
+- **Data:** signed in, the sticky reads one `sticky_notes` row (`id, category, title`, newest by `sort_order`, `limit 1`) and that note's `sticky_note_items` text lines (`id, text, done`), never images or links; signed out / demo it reads the same local copy as Notes.
+- **Rejected, inline editing on the sticky:** a second editor for checklists, images and categories would duplicate the Notes page in a smaller, harder form. **Rejected, the sticky beside the due strip:** the due lines would have to truncate to make room. **Rejected, in the Day header's top-right corner:** too small for a note, and it would crowd the date the owner just asked to keep.
+
 ## Map: no top row, small globe credits (owner, 2026-12-17)
 Owner: "每一页最上面都有那行, map 上面非得有吗? 去掉, 直接把地球顶在上面" and "地球的 info 你必须要有, 没意见, 但字可以小一点, 顶得整页都是".
 - **No top row on the phone Map:** the menu bar and the "N cities · M countries" line are gone; the globe frame starts at the top edge (under the safe area). Day route is a small ink icon in the globe's empty top-left corner. The count line is dropped on phones (the Visited cities list says the same); desktop keeps its header. A city keeps one breadcrumb line (All › Country › City) as its way back.
