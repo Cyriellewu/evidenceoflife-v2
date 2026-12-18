@@ -46,9 +46,32 @@ export async function openFoodFromRecap(page: Page) {
 
 export type PhoneNavTarget = 'Day' | 'Calendar' | 'Map' | 'Notes' | 'Me' | 'Upcoming';
 
-/** Open the phone's side drawer with the ink menu doodle (top-right; the left-edge swipe opens it too). */
+/**
+ * Open the phone's side drawer the only visible way there is: a swipe right from
+ * the left edge (owner: no ☰, doodle or logo opener). The touches go to the
+ * document listeners, so specs without hasTouch can use it too; real CDP touch
+ * input is covered in demo-mobile-drawer.spec.ts.
+ */
 export async function openDrawer(page: Page) {
-  await page.getByTestId('mobile-menu-button').filter({ visible: true }).first().click();
+  await page.evaluate(() => {
+    const fire = (type: string, x?: number, y?: number) => {
+      const ev = new Event(type, { bubbles: true });
+      Object.defineProperty(ev, 'touches', { value: x === undefined ? [] : [{ clientX: x, clientY: y }] });
+      document.dispatchEvent(ev);
+    };
+    fire('touchstart', 6, 420);
+    fire('touchmove', 40, 422);
+    fire('touchmove', 140, 424);
+    fire('touchend');
+  });
+  await expect(page.getByRole('dialog')).toBeVisible();
+}
+
+/** Keyboard users reach the drawer through a visually hidden "Open menu" button that shows on focus. */
+export async function openDrawerByKeyboard(page: Page) {
+  const btn = page.getByRole('button', { name: 'Open menu' });
+  await btn.focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 

@@ -136,13 +136,19 @@ describe('MobileNavChrome drawer branding and tree', () => {
 });
 
 describe('MobileNavChrome menu button', () => {
-  it('is a visible doodle button in the top bar, not an invisible edge tab', async () => {
-    setup(false);
+  it('shows no opener (no logo, no ☰, no doodle): the left-edge swipe opens the drawer; keyboard users still get a focusable Open menu', async () => {
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+    const onOpenChange = setup(false);
     const { screen } = await import('@testing-library/react');
     const btn = screen.getByRole('button', { name: 'Open menu' });
-    expect(btn.className).not.toContain('opacity-0');
-    expect(btn.querySelector('[data-testid="menu-opener-mark"]')).not.toBeNull();
-    expect(screen.getByTestId('mobile-top-bar').contains(btn)).toBe(true);
+    expect(btn.className).toContain('sr-only');
+    expect(btn.className).toContain('focus-visible:not-sr-only');
+    expect(btn.querySelector('img, svg')).toBeNull();
+    expect(screen.queryByTestId('menu-opener-mark')).toBeNull();
+    expect(btn.textContent).not.toContain('☰');
+    fireEvent.touchStart(document, touch(8, 300));
+    fireEvent.touchMove(document, touch(90, 305));
+    expect(onOpenChange).toHaveBeenCalledWith(true);
   });
 });
 
