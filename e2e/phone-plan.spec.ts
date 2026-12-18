@@ -208,6 +208,61 @@ test.describe('Plan Timeline pane @phone', () => {
   });
 });
 
+test.describe('Plan Timeline pane uses the width @phone', () => {
+  // Owner, real phone: "a lot of empty space on the left and on the right" and
+  // short blocks cut to "好久…". Tight 38px hour rail, ~15px side insets.
+  test('hour rail is tight, labels stay whole, and blocks reach near both edges', async ({ page }) => {
+    await openStress(page);
+    await pickTodayPane(page, 'Timeline');
+    const rail = page.getByTestId('timeline-time-rail').filter({ visible: true });
+    await expect(rail).toBeVisible();
+    const vw = page.viewportSize()!.width;
+    const railBox = (await rail.boundingBox())!;
+    expect(railBox.width, 'hour rail width').toBeLessThanOrEqual(40);
+    expect(railBox.x, 'rail starts near the page edge (was 21px)').toBeLessThanOrEqual(18);
+    // Labels are whole and fit inside the rail.
+    const label = rail.getByText('08:00', { exact: true });
+    const lb = (await label.boundingBox())!;
+    expect(lb.x, 'label not clipped on the left').toBeGreaterThanOrEqual(railBox.x - 0.5);
+    expect(lb.x + lb.width, 'label inside the rail').toBeLessThanOrEqual(railBox.x + railBox.width + 0.5);
+    // Content column starts right after the rail; widest block reaches within 16px of the right edge.
+    const blocks = page.locator('[data-plan-block="true"]');
+    const n = await blocks.count();
+    let minRight = Infinity;
+    for (let i = 0; i < n; i += 1) {
+      const b = await blocks.nth(i).boundingBox();
+      if (b && b.width > 0) minRight = Math.min(minRight, vw - (b.x + b.width));
+    }
+    expect(minRight, 'right inset of the widest block (was 21px)').toBeLessThanOrEqual(18);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('logged blocks wear the crayon grain; done blocks keep the hatch', async ({ page }) => {
+    await openStress(page);
+    await pickTodayPane(page, 'Timeline');
+    await expect(page.locator('[data-testid="timeline-logged-grain"]').first()).toBeAttached();
+    await expect(page.locator('[data-testid="timeline-done-hatch"]').first()).toBeAttached();
+    // A block never wears both textures.
+    const both = await page.locator('[data-plan-block="true"]').evaluateAll((els) =>
+      els.filter((el) => el.querySelector('[data-testid="timeline-logged-grain"]') && el.querySelector('[data-testid="timeline-done-hatch"]')).length);
+    expect(both).toBe(0);
+  });
+
+  test('Day keeps a fixed, opaque status-bar band sized by the top safe area', async ({ page }) => {
+    await openStress(page);
+    const scrim = page.getByTestId('safe-area-top-scrim');
+    await expect(scrim).toBeAttached();
+    const css = await scrim.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { position: cs.position, top: cs.top, bg: cs.backgroundColor, cls: el.className };
+    });
+    expect(css.position).toBe('fixed');
+    expect(css.top).toBe('0px');
+    expect(css.bg).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+    expect(css.cls).toContain('h-[env(safe-area-inset-top)]');
+  });
+});
+
 test.describe('Plan Recap pane @phone', () => {
   test('long moment text, many photos and a long place name stay inside the card', async ({ page }, info) => {
     await openStress(page);

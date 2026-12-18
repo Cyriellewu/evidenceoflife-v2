@@ -438,3 +438,10 @@ Owner was shown three phone timer designs (A quiet ring, B journal page, C big p
 
 ## Choose a place: no truncated rows (owner, 2026-12-17)
 Owner, searching "Columbia university" ("地址有问题"): the fallback row read 'Save "Columbia university" at my current …'. The typed-name row and the "Current address" row now wrap to a second line instead of ending in "…". Search results put the exact name first ("Columbia University" above "Columbia University Bookstore").
+
+## Phone timeline: use the width, every block hand-drawn (owner, 2026-12-18)
+Owner, real-phone Day › Timeline: "a lot of empty space on the left and on the right"; short blocks read "好久…", "吃…". Also: "why are some blocks not filled in the hand-drawn style?" (done blocks had the pencil hatch, logged moments were flat fills).
+- **Width (phone only):** hour rail 48 → 38px (labels keep 13px, 4px from the line instead of 10), the Timeline pane's inner gutter 10 → 6px. Hour labels now start at the task list's page edge (~18px); the content column starts at ~55px (was ~69) and wide blocks end ~17px from the right (was ~21). Desktop unchanged.
+- **Short blocks:** a side-by-side short pill on a phone drops its "5m" (and, when very narrow, the photo thumb) so the title gets the room; a moment pill never shows "5m" on a phone (a moment is a point in time). Taller logged blocks wrap the title over as many lines as fit instead of one line with "…".
+- **Fills:** done = the 135° pencil hatch (unchanged). Logged/solid blocks (moments, focus sessions, calendar events, a started timer) now carry a soft coloured-pencil grain: fine near-vertical strokes in the block's own colour at low alpha over the same solid fill. Planned-only blocks stay a dashed outline. No animation; titles stay readable.
+- **Status bar:** Day has no top bar, so a fixed page-colour band the height of the top safe area keeps a scrolled Day from sliding under the clock.
