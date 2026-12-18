@@ -25,7 +25,6 @@ import {
 } from 'date-fns';
 import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, MoreHorizontal } from 'lucide-react';
 import { MonthDayCell } from '@/components/Calendar/MonthDayCell';
-import { getMonthStyle } from '@/lib/monthStyle';
 import { focusedMinutes } from '@/lib/dayTime';
 import { MonthDayPage, type DayPageItem } from '@/components/Calendar/MonthDayPage';
 import { DayDetailSheet } from '@/components/DayDetail/DayDetailSheet';
@@ -55,7 +54,7 @@ import { autoClassifyTag } from '@/lib/autoTag';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSwipeGesture } from '@/hooks/useSwipeGesture';
 import { stepMonth, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
-import { dayCoverPhoto, stepFocusDay } from '@/lib/calendarMonth';
+import { dayStackPhotos, stepFocusDay } from '@/lib/calendarMonth';
 
 type DayEventChip = DayPageItem;
 
@@ -115,7 +114,6 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const isDarkMode = useIsDarkMode();
   const isMobile = useIsMobile();
-  const monthStyle = getMonthStyle();
   const { getWorkType } = useWorkTypes();
   const { user, isDemo, authReady } = useAuth();
   const [currentDate, setCurrentDate] = useState(initialDate ?? new Date());
@@ -370,17 +368,17 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     [dayEvents, monthFocusKey],
   );
 
-  // One cover photo per day, only for days of the shown month. These are the
+  // Up to three photos per day (cover first), only for days of the shown month. These are the
   // paths already loaded with the moments (no extra query); each tile loads
-  // lazily through StorageImage's signed URLs.
-  const coverPhotos = useMemo(() => {
-    const map = new Map<string, string>();
+  // lazily through StorageImage's signed URLs (at most three images per cell).
+  const stackPhotos = useMemo(() => {
+    const map = new Map<string, string[]>();
     if (viewMode !== 'month') return map;
     for (const day of days) {
       if (!isSameMonth(day, currentDate)) continue;
       const key = format(day, 'yyyy-MM-dd');
-      const cover = dayCoverPhoto(dayRecords.get(key)?.moments);
-      if (cover) map.set(key, cover);
+      const stack = dayStackPhotos(dayRecords.get(key)?.moments);
+      if (stack.length > 0) map.set(key, stack);
     }
     return map;
   }, [viewMode, days, currentDate, dayRecords]);
@@ -876,7 +874,6 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 const dateStr = format(day, 'yyyy-MM-dd');
                 const inMonth = isSameMonth(day, currentDate);
                 const events = dayEvents.get(dateStr) || [];
-                const morePhotos = Math.max(0, (dayRecords.get(dateStr)?.moments ?? []).reduce((n, m) => n + (m.photos?.length ?? 0), 0) - 1);
                 return (
                   <MonthDayCell
                     key={dateStr}
@@ -884,12 +881,10 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                     inMonth={inMonth}
                     isToday={isToday(day)}
                     isSelected={isSameDay(day, monthFocusDate)}
-                    photo={coverPhotos.get(dateStr) ?? null}
-                    morePhotos={inMonth ? morePhotos : 0}
+                    photos={(inMonth && stackPhotos.get(dateStr)) || []}
                     count={events.length}
                     hasDue={inMonth && !!dueTitlesByDay?.has(dateStr)}
                     categories={dayCategories(events)}
-                    look={monthStyle}
                     onSelect={() => {
                       if (!inMonth) return;
                       setDaySlide(undefined);

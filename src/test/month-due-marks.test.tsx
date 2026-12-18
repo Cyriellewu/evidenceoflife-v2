@@ -11,7 +11,7 @@ import { dueTitlesByDay } from '@/lib/upcomingGlance';
 
 const cell = (props: Partial<React.ComponentProps<typeof MonthDayCell>> = {}) =>
   render(
-    <MonthDayCell day={new Date('2026-04-12T12:00:00')} inMonth isToday={false} isSelected={false} photo={null} count={0} onSelect={vi.fn()} onOpenDay={vi.fn()} {...props} />,
+    <MonthDayCell day={new Date('2026-04-12T12:00:00')} inMonth isToday={false} isSelected={false} photos={[]} count={0} onSelect={vi.fn()} onOpenDay={vi.fn()} {...props} />,
   );
 
 describe('month wall deadline marks', () => {
@@ -25,7 +25,7 @@ describe('month wall deadline marks', () => {
   });
 
   it('keeps the photo thumbnail alongside the flag', () => {
-    cell({ hasDue: true, photo: '/p/a.webp', count: 1 });
+    cell({ hasDue: true, photos: ['/p/a.webp'], count: 1 });
     expect(screen.getByTestId('month-day-photo')).toBeInTheDocument();
     expect(screen.getByTestId('doodle-flag')).toBeInTheDocument();
   });

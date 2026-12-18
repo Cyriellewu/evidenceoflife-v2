@@ -86,30 +86,29 @@ describe('dayCoverPhoto / stepFocusDay', () => {
 });
 
 describe('Month photo wall', () => {
-  it('a day with a photo becomes a small tilted print with its date on a paper corner; more photos are print edges, never a "+n"; the kept moment wins', () => {
+  it('a day with photos is a small stack of real prints, cover in front with the date on its paper corner, never a "+n"; the kept moment wins', () => {
     render(<CalendarView {...props} />);
     const c = cell(8);
     expect(c).toHaveAttribute('data-kind', 'photo');
-    expect(c).toHaveAttribute('data-look', 'a');
-    const print = within(c).getByTestId('month-day-photo');
-    const img = print.querySelector('img')!;
+    const front = within(c).getByTestId('month-day-photo');
+    const img = front.querySelector('img')!;
     expect(img.getAttribute('src')).toBe('/p/kept.jpg');
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img.className).toContain('object-cover');
     // The only number in the cell is the date (the old "9+" read like a second date).
     expect(c.textContent).toBe('8');
     expect(within(c).queryByTestId('month-day-more')).toBeNull();
-    expect(within(print).getByTestId('month-day-num')).toHaveTextContent('8');
-    // Inset print: never fills the cell, tilted by at most 2 degrees.
-    expect(print.className).not.toContain('inset-0');
-    const tilt = Number(/rotate\((-?[\d.]+)deg\)/.exec(print.getAttribute('style') ?? '')![1]);
+    expect(within(front).getByTestId('month-day-num')).toHaveTextContent('8');
+    // Three photos on the 8th: three prints, the cover first then the rest in time order; one photo: one print.
+    const srcs = Array.from(within(c).getByTestId('month-day-stack').querySelectorAll('img')).map(i => i.getAttribute('src'));
+    expect(srcs.sort()).toEqual(['/p/early.jpg', '/p/kept.jpg', '/p/kept2.jpg']);
+    expect(within(cell(30)).getAllByTestId('month-day-print')).toHaveLength(1);
+    // Tilted by at most 2 degrees.
+    const tilt = Number(/rotate\((-?[\d.]+)deg\)/.exec(front.getAttribute('style') ?? '')![1]);
     expect(Math.abs(tilt)).toBeGreaterThan(0);
     expect(Math.abs(tilt)).toBeLessThanOrEqual(2);
-    // Three photos: two print edges peek out behind; one photo: none.
-    expect(within(c).getAllByTestId('month-day-edge')).toHaveLength(2);
-    expect(within(cell(30)).queryAllByTestId('month-day-edge')).toHaveLength(0);
     // No thick white polaroid border.
-    expect(print.innerHTML).not.toMatch(/border-white|border-\[3px\]|border-b-\[7px\]|bg-white/);
+    expect(front.outerHTML).not.toMatch(/border-white|border-\[3px\]|border-b-\[7px\]|bg-white/);
   });
 
   it('the numeral is plain text in one type size on days without a photo; on a photo day it is a paper corner, never a filled circle', () => {
@@ -145,7 +144,7 @@ describe('Month photo wall', () => {
   it('loads photos for the shown month only: days of the neighbouring months stay blank', () => {
     render(<CalendarView {...props} />);
     const grid = screen.getByTestId('month-grid');
-    expect(grid.querySelectorAll('img')).toHaveLength(2); // Apr 8 and Apr 30, not Mar 31
+    expect(grid.querySelectorAll('img')).toHaveLength(4); // Apr 8 (three prints) and Apr 30, not Mar 31
     expect(grid.querySelector('img[src="/p/outside.jpg"]')).toBeNull();
     expect(grid.querySelector('img[src="/p/apr30.jpg"]')).not.toBeNull();
   });
@@ -156,7 +155,7 @@ describe('Month photo wall', () => {
     // Today (the 8th, a photo day) is picked at first: one loop round date and photo, no underline.
     const loop = within(cell(8)).getByTestId('month-day-loop');
     expect(stroke(loop)).toContain('--primary');
-    expect(within(cell(8)).getByTestId('month-day-photo').contains(loop)).toBe(true);
+    expect(loop.parentElement).toBe(within(cell(8)).getByTestId('month-day-stack'));
     expect(within(cell(8)).queryByTestId('doodle-underline')).toBeNull();
     fireEvent.click(cell(10));
     expect(stroke(within(cell(10)).getByTestId('doodle-circle'))).toContain('--primary');
@@ -190,7 +189,7 @@ describe('Month wall layout', () => {
     expect(rules.className).toContain('absolute');
     expect(screen.getAllByTestId('month-day-cell')).toHaveLength(35);
     expect(cell(8).className).toContain('items-center');
-    expect(within(cell(8)).getByTestId('month-day-photo').className).not.toContain('absolute');
+    expect(within(cell(8)).getByTestId('month-day-stack').className).not.toContain('absolute');
     const marks = within(cell(10)).getByTestId('month-day-marks');
     expect(marks.className).not.toContain('absolute');
     expect(marks.className).toContain('justify-center');

@@ -456,9 +456,6 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 
 Owner: the month wall "isn't good-looking". The bottom day section is fine and the hand-drawn ring round a date is nice, but the photo under the circled date with its "9+" read as "nine photos" and it was unclear whether the ring meant the date, the photo or both.
 
-- **Rule for every look:** the only number in a day cell is the date. A photo count ("+4", "9+") is gone: next to a date it reads as another date.
-- **Three looks behind a temporary `?monthStyle=a|b|c`** (read once per load, `src/lib/monthStyle.ts`) so the owner can pick:
-  - **A, the photo is the day (default):** the cover fills a small tilted print, the date sits on a paper corner of it, more photos show as one or two print edges peeking out behind, and the picked day is one hand-drawn loop round the whole print, date and photo circled together. Days without photos keep the plain numeral, ring and one mark.
-  - **B, a stack of prints:** the date and ring as before, with one to three tiny paper prints fanned under it (one per photo, only the front one loads an image).
-  - **C, ink only:** dates with small hand-drawn ink dots in the day's activity colours (up to three) and a tiny inked print mark on a photo day. No images on the wall; photos stay in the day section below.
-- Once the owner picks, delete the other two and the param.
+- **Rule:** the only number in a day cell is the date. A photo count ("+4", "9+") is gone: next to a date it reads as another date.
+- **Chosen (owner): A and B together, "a few overlapping prints, circled".** A day with photos is a small stack of up to three real prints fanned on the diagonal (cover in front, then the day's other photos in time order; `dayStackPhotos` in `src/lib/calendarMonth.ts`, from the moments already loaded, so no new query and at most three images per cell). The date is written on the front print's paper corner, and the picked day is one hand-drawn loop round the whole stack, so date and photos are circled together. Today, when not picked, is underlined under the stack. Days without photos keep the plain number, the ring and one mark.
+- **Rejected (compared behind a temporary `?monthStyle=a|b|c`, now removed):** A alone (one photo tile, extra photos only as blank print edges), B alone (stack under the circled date, so the ring still meant only the date), C (ink dots only, no photos on the wall).

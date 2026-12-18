@@ -36,7 +36,7 @@ test.describe('Calendar month @phone', () => {
   test('the wall shows a photo print, small doodles and quiet days; nothing overflows or is clipped; cells are tap-sized', async ({ page }) => {
     await expectNoHorizontalOverflow(page);
     await expect(cell(page, '2026-04-08')).toHaveAttribute('data-kind', 'photo');
-    await expect(cell(page, '2026-04-08').locator('img')).toHaveCount(1);
+    await expect(cell(page, '2026-04-08').getByTestId('month-day-photo')).toHaveCount(1);
     await expect(cell(page, '2026-04-09')).toHaveAttribute('data-kind', 'marks');
     await expect(cell(page, '2026-04-20')).toHaveAttribute('data-kind', 'empty');
     for (const d of ['2026-04-08', '2026-04-09', '2026-04-20', '2026-04-30']) {
@@ -76,25 +76,25 @@ test.describe('Calendar month @phone', () => {
   });
 });
 
-// Temporary `?monthStyle=a|b|c` lets the owner compare three photo looks. The
-// stress fixture puts many photos on Apr 8: no look may write a count beside
-// the date, overflow the page or clip the cell at any phone width.
-test.describe('Calendar month photo looks @phone', () => {
-  for (const look of ['a', 'b', 'c'] as const) {
-    test(`look ${look} with many photos on one day: one number per cell, nothing overflows or is clipped`, async ({ page }) => {
-      await openMonth(page, `?monthStyle=${look}&fixture=stress`);
-      const c = cell(page, '2026-04-08');
-      await expect(c).toHaveAttribute('data-look', look);
-      await expect(c).toHaveAttribute('data-kind', 'photo');
-      await expect(c).toHaveText('8');
-      await expect(c.locator('img')).toHaveCount(look === 'c' ? 0 : 1);
-      await c.click();
-      await expect(c).toHaveAttribute('aria-pressed', 'true');
-      await expectNoHorizontalOverflow(page);
-      for (const d of ['2026-04-07', '2026-04-08', '2026-04-09', '2026-04-11']) {
-        await expectNotClipped(cell(page, d));
-        await expectTapTarget(cell(page, d), 44);
-      }
-    });
-  }
+// The stress fixture puts many photos on Apr 8: the day is a small circled
+// stack of at most three prints, the only number in the cell is the date, and
+// nothing overflows the page or clips the cell at any phone width.
+test.describe('Calendar month photo stack @phone', () => {
+  test('many photos on one day: a stack of at most three prints, one number per cell, nothing overflows or is clipped', async ({ page }) => {
+    await openMonth(page, '?fixture=stress');
+    const c = cell(page, '2026-04-08');
+    await expect(c).toHaveAttribute('data-kind', 'photo');
+    await expect(c).toHaveText('8');
+    const prints = await c.locator('img').count();
+    expect(prints).toBeGreaterThanOrEqual(2);
+    expect(prints).toBeLessThanOrEqual(3);
+    await c.click();
+    await expect(c).toHaveAttribute('aria-pressed', 'true');
+    await expect(c.getByTestId('month-day-loop')).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+    for (const d of ['2026-04-07', '2026-04-08', '2026-04-09', '2026-04-11']) {
+      await expectNotClipped(cell(page, d));
+      await expectTapTarget(cell(page, d), 44);
+    }
+  });
 });
