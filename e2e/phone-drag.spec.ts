@@ -8,7 +8,7 @@ import { openStress, shot, STRESS, taskRow, taskTitle } from './support/stress';
 const segmentHeader = (page: Page, label: string) =>
   page.locator('button').filter({ hasText: new RegExp(`^${label}\\s*\\d*$`) }).first();
 
-// 450ms: past the 300ms drag hold, short of the 700ms still-hold that toggles daily repeat.
+// 450ms: past the 300ms drag hold, short of the 700ms still-hold that opens the task menu.
 async function touchDrag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, holdMs = 450) {
   const cdp = await page.context().newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) =>

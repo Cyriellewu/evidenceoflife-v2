@@ -86,39 +86,39 @@ describe('dayCoverPhoto / stepFocusDay', () => {
 });
 
 describe('Month photo wall', () => {
-  it('a day with a photo shows it as a small tilted thumbnail centred under the date, not edge to edge; the kept moment wins', () => {
+  it('a day with photos is a small stack of real prints, cover in front with the date on its paper corner, never a "+n"; the kept moment wins', () => {
     render(<CalendarView {...props} />);
     const c = cell(8);
     expect(c).toHaveAttribute('data-kind', 'photo');
-    const img = within(c).getByTestId('month-day-photo').querySelector('img')!;
+    const front = within(c).getByTestId('month-day-photo');
+    const img = front.querySelector('img')!;
     expect(img.getAttribute('src')).toBe('/p/kept.jpg');
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img.className).toContain('object-cover');
-    expect(c).toHaveTextContent('8');
-    // Inset print: never fills the cell, tilted by at most 2 degrees, and "+n" counts the other photos.
-    const print = within(c).getByTestId('month-day-photo');
-    expect(print.className).not.toContain('inset-0');
-    const tilt = Number(/rotate\((-?[\d.]+)deg\)/.exec(print.getAttribute('style') ?? '')![1]);
+    // The only number in the cell is the date (the old "9+" read like a second date).
+    expect(c.textContent).toBe('8');
+    expect(within(c).queryByTestId('month-day-more')).toBeNull();
+    expect(within(front).getByTestId('month-day-num')).toHaveTextContent('8');
+    // Three photos on the 8th: three prints, the cover first then the rest in time order; one photo: one print.
+    const srcs = Array.from(within(c).getByTestId('month-day-stack').querySelectorAll('img')).map(i => i.getAttribute('src'));
+    expect(srcs.sort()).toEqual(['/p/early.jpg', '/p/kept.jpg', '/p/kept2.jpg']);
+    expect(within(cell(30)).getAllByTestId('month-day-print')).toHaveLength(1);
+    // Tilted by at most 2 degrees.
+    const tilt = Number(/rotate\((-?[\d.]+)deg\)/.exec(front.getAttribute('style') ?? '')![1]);
     expect(Math.abs(tilt)).toBeGreaterThan(0);
     expect(Math.abs(tilt)).toBeLessThanOrEqual(2);
-    const more = within(c).getByTestId('month-day-more');
-    expect(more).toHaveTextContent('+2');
-    // The count rides on the print's corner instead of standing as its own block beside it.
-    expect(more.parentElement).toBe(print.parentElement);
-    expect(more.className).toContain('absolute');
-    // A thin frame, not the old thick white polaroid border.
-    expect(print.className).not.toMatch(/border-white|border-\[3px\]|border-b-\[7px\]|bg-white/);
-    expect(print.className).toContain('rounded-md');
-    expect(within(cell(30)).queryByTestId('month-day-more')).toBeNull();
+    // No thick white polaroid border.
+    expect(front.outerHTML).not.toMatch(/border-white|border-\[3px\]|border-b-\[7px\]|bg-white/);
   });
 
-  it('the numeral is plain text in one type size, never in a filled circle on a photo day', () => {
+  it('the numeral is plain text in one type size on days without a photo; on a photo day it is a paper corner, never a filled circle', () => {
     render(<CalendarView {...props} />);
-    for (const n of [8, 10, 12]) {
+    for (const n of [10, 12]) {
       const num = Array.from(cell(n).querySelectorAll('span')).find(el => el.textContent === String(n) && el.children.length <= 1)!;
       expect(num.className).toContain('text-subhead');
       expect(num.className).not.toMatch(/rounded-full|bg-/);
     }
+    expect(within(cell(8)).getByTestId('month-day-num').className).not.toContain('rounded-full');
     expect(cell(8).querySelector('.bg-gradient-to-b')).toBeNull();
   });
 
@@ -144,25 +144,28 @@ describe('Month photo wall', () => {
   it('loads photos for the shown month only: days of the neighbouring months stay blank', () => {
     render(<CalendarView {...props} />);
     const grid = screen.getByTestId('month-grid');
-    expect(grid.querySelectorAll('img')).toHaveLength(2); // Apr 8 and Apr 30, not Mar 31
+    expect(grid.querySelectorAll('img')).toHaveLength(4); // Apr 8 (three prints) and Apr 30, not Mar 31
     expect(grid.querySelector('img[src="/p/outside.jpg"]')).toBeNull();
     expect(grid.querySelector('img[src="/p/apr30.jpg"]')).not.toBeNull();
   });
 
-  it('circles the picked day in the primary accent (no filled tint) and underlines today only when it is not picked', () => {
+  it('circles the picked day in the primary accent (no filled tint): a photo day gets one loop around the whole print; today is underlined only when not picked', () => {
     render(<CalendarView {...props} />);
-    const stroke = (c: HTMLElement) => within(c).getByTestId('doodle-circle').querySelector('path')!.getAttribute('stroke');
-    // Today (the 8th) is picked at first: one circle, no underline.
-    expect(stroke(cell(8))).toContain('--primary');
+    const stroke = (el: Element) => el.querySelector('path')!.getAttribute('stroke');
+    // Today (the 8th, a photo day) is picked at first: one loop round date and photo, no underline.
+    const loop = within(cell(8)).getByTestId('month-day-loop');
+    expect(stroke(loop)).toContain('--primary');
+    expect(loop.parentElement).toBe(within(cell(8)).getByTestId('month-day-stack'));
     expect(within(cell(8)).queryByTestId('doodle-underline')).toBeNull();
     fireEvent.click(cell(10));
-    expect(stroke(cell(10))).toContain('--primary');
+    expect(stroke(within(cell(10)).getByTestId('doodle-circle'))).toContain('--primary');
     expect(cell(10).className).not.toContain('bg-primary');
-    expect(within(cell(8)).queryByTestId('doodle-circle')).toBeNull();
+    expect(within(cell(8)).queryByTestId('month-day-loop')).toBeNull();
     expect(within(cell(8)).getByTestId('doodle-underline')).toBeInTheDocument();
     expect(cell(10)).toHaveAttribute('aria-pressed', 'true');
     expect(cell(12).querySelector('[data-testid="doodle-circle"]')).toBeNull();
     expect(screen.getAllByTestId('doodle-circle')).toHaveLength(1);
+    expect(screen.queryAllByTestId('month-day-loop')).toHaveLength(0);
   });
 
   it('keeps tap targets at least 44px tall', () => {
@@ -186,7 +189,7 @@ describe('Month wall layout', () => {
     expect(rules.className).toContain('absolute');
     expect(screen.getAllByTestId('month-day-cell')).toHaveLength(35);
     expect(cell(8).className).toContain('items-center');
-    expect(within(cell(8)).getByTestId('month-day-photo').className).not.toContain('absolute');
+    expect(within(cell(8)).getByTestId('month-day-stack').className).not.toContain('absolute');
     const marks = within(cell(10)).getByTestId('month-day-marks');
     expect(marks.className).not.toContain('absolute');
     expect(marks.className).toContain('justify-center');
@@ -204,15 +207,17 @@ describe('Month day page', () => {
     expect(screen.getByTestId('month-day-page')).toHaveTextContent('2 events');
   });
 
-  it('reuses the Recap journal layout: a collage on a paper card for photos, mini cards for small entries', () => {
+  it('reuses the phone Recap journal layout: prints under their words, small entries as diary lines', () => {
     render(<CalendarView {...props} />);
     const page = screen.getByTestId('month-day-page');
     expect(within(page).getByTestId('month-day-recap')).toBeInTheDocument();
     expect(within(page).getAllByTestId('recap-entry').length).toBeGreaterThanOrEqual(2);
     expect(within(page).getAllByTestId('recap-collage').length).toBeGreaterThanOrEqual(1);
     fireEvent.click(cell(10));
-    expect(within(screen.getByTestId('month-day-page')).getByTestId('recap-mini-run')).toBeInTheDocument();
-    expect(within(screen.getByTestId('month-day-page')).queryByTestId('recap-entry')).toBeNull();
+    const small = within(screen.getByTestId('month-day-page')).getAllByTestId('recap-entry');
+    expect(small.length).toBeGreaterThanOrEqual(1);
+    for (const e of small) expect(e).toHaveAttribute('data-look', 'written');
+    expect(within(screen.getByTestId('month-day-page')).queryByTestId('recap-mini-card')).toBeNull();
   });
 
   it('an empty day is one quiet line and an Add action, not a big empty card', () => {

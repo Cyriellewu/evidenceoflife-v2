@@ -98,7 +98,7 @@ describe('Postmark album', () => {
 describe('Postmarks live inside Map (travel) and Profile (collection), with the sticker tool inside its sheet', () => {
   it('has no nav entry (Map lights on Travel, Profile on Collection) and the lab route stays', () => {
     const items = sheetGroups.flatMap((g) => g.items);
-    expect(items.map((i) => i.id)).toEqual(['notes']);
+    expect(items.map((i) => i.id)).not.toContain('postmarks');
     expect(SHEET_KEYS_BY_TAB.postmarks).toEqual(['postmarks']);
     expect(tabForSheet('postmarks')).toBe('map');
     expect(STICKER_LAB_PATH).toBe('/lab/sticker');

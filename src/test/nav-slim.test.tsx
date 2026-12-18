@@ -31,32 +31,32 @@ afterEach(cleanup);
 
 const labels = (nav: HTMLElement) => within(nav).getAllByRole('button').map((b) => b.getAttribute('title') ?? b.textContent);
 
-describe('top-level nav lists exactly Day / Calendar / Map / Notes', () => {
-  it('the config has the three page tabs and one sheet opener (Notes)', () => {
+describe('top-level nav lists exactly Day / Calendar / Map (Notes is a sticky note on Day)', () => {
+  it('the config has the three page tabs and no sheet opener', () => {
     expect(tabConfig.map((t) => t.id)).toEqual(['today', 'calendar', 'map']);
-    expect(sheetGroups.flatMap((g) => g.items).map((i) => i.id)).toEqual(['notes']);
+    expect(sheetGroups.flatMap((g) => g.items).map((i) => i.id)).toEqual([]);
   });
 
-  it('the phone drawer lists Day, Calendar, Map, Notes, then Me (profile) last in its footer, nothing else', () => {
+  it('the phone drawer lists Day, Calendar, Map, then Me (profile) last in its footer, nothing else', () => {
     render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} /></LanguageProvider>);
     const nav = screen.getByRole('dialog').querySelector('nav') as HTMLElement;
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Day', 'Calendar', 'Map', 'Notes']);
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Day', 'Calendar', 'Map']);
     const footer = within(screen.getByTestId('drawer-footer')).getAllByRole('button');
     expect(footer.map((b) => b.textContent)).toEqual(['Me']);
     expect(footer[0].querySelector('[data-testid="doodle-icon-profile"]')).not.toBeNull();
   });
 
-  it('the desktop rail shows Day, Calendar, Map, Notes, in Chinese too', () => {
+  it('the desktop rail shows Day, Calendar, Map, in Chinese too', () => {
     const { unmount } = render(<LanguageProvider><SideNav activeTab="today" onTabChange={vi.fn()} variant="panel" /></LanguageProvider>);
-    expect(labels(screen.getByRole('navigation'))).toEqual(['Day', 'Calendar', 'Map', 'Notes']);
+    expect(labels(screen.getByRole('navigation'))).toEqual(['Day', 'Calendar', 'Map']);
     unmount();
     localStorage.setItem('app-language', 'zh');
     render(<LanguageProvider><SideNav activeTab="today" onTabChange={vi.fn()} variant="panel" /></LanguageProvider>);
-    expect(screen.getAllByRole('navigation')[0].querySelectorAll('button')).toHaveLength(4);
+    expect(screen.getAllByRole('navigation')[0].querySelectorAll('button')).toHaveLength(3);
   });
 
-  it('while a page that left the nav is open, Day (upcoming, habits) or Map (postmarks) stays lit', () => {
-    const lit: Record<SheetKey, string> = { notes: 'notes', dues: 'today', habits: 'today', postmarks: 'map' };
+  it('while a page that left the nav is open, Day (notes, upcoming, habits) or Map (postmarks) stays lit', () => {
+    const lit: Record<SheetKey, string> = { notes: 'today', dues: 'today', habits: 'today', postmarks: 'map' };
     for (const [sheet, tab] of Object.entries(lit)) expect(tabForSheet(sheet as SheetKey)).toBe(tab);
     render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('postmarks')} onTabChange={vi.fn()} /></LanguageProvider>);
     expect(screen.getByRole('button', { name: 'Map' })).toHaveAttribute('aria-current', 'page');
@@ -140,10 +140,10 @@ describe('the phone opens its side drawer by the left-edge swipe only (owner rej
     const onOpenChange = vi.fn();
     const onTabChange = vi.fn();
     render(<LanguageProvider><MobileNavChrome open onOpenChange={onOpenChange} activeTab="today" onTabChange={onTabChange} /></LanguageProvider>);
-    const notes = screen.getByRole('button', { name: 'Notes' });
-    expect(notes.querySelector('[data-testid="nav-label"]')!.className).toContain('font-handwriting');
-    fireEvent.click(notes);
-    expect(onTabChange).toHaveBeenCalledWith('notes');
+    const map = screen.getByRole('button', { name: 'Map' });
+    expect(map.querySelector('[data-testid="nav-label"]')!.className).toContain('font-handwriting');
+    fireEvent.click(map);
+    expect(onTabChange).toHaveBeenCalledWith('map');
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 

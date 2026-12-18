@@ -20,11 +20,14 @@ async function expandDock(page: Page) {
   await page.waitForTimeout(350);
 }
 
-// Upcoming is no nav row: it is the entry at the top of Plan on Day. From Day the
-// entry is tapped directly; from anywhere else the side drawer goes to Day first.
+// Upcoming and Notes are no nav rows: Upcoming is the entry at the top of Plan
+// on Day, Notes the sticky note under its tasks. From Day they are tapped
+// directly; from anywhere else the side drawer goes to Day first.
 async function goTo(page: Page, name: string) {
   const entry = page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' });
   if (name === 'Upcoming' && await entry.isVisible()) { await entry.click(); return; }
+  const sticky = page.getByTestId('day-sticky-note');
+  if (name === 'Notes' && await sticky.count()) { await sticky.click(); return; }
   await goViaNav(page, name === 'Upcoming' ? 'Day' : name as PhoneNavTarget);
   if (name === 'Upcoming') await entry.click();
 }
@@ -49,28 +52,31 @@ test.describe('global timer chip (390x844)', () => {
     }
   });
 
-  test('one chip follows a running timer to Calendar, Library, Upcoming and Map', async ({ page }) => {
-    await openDemo(page);
-    await startTimerAndMinimize(page);
-    await expect(chips(page)).toHaveCount(1);
-    for (const name of ['Upcoming', 'Calendar', 'Notes', 'Map']) {
-      await goTo(page, name);
-      await expect(chips(page), `chip on ${name}`).toHaveCount(1);
-      // Fully on screen, and the same round journal bubble as on Day.
-      await expect.poll(async () => {
-        const box = await chips(page).first().boundingBox();
-        return !!box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
-      }, { message: `chip on screen on ${name}` }).toBe(true);
-      await expect(chips(page).first()).toHaveAttribute('data-bubble', 'journal');
-      // elapsed time with a unit, not a clock time (pm-15)
-      await expect(chips(page).first()).toContainText(/\d+(s|m)\b/);
-      // The small Finish rides along beside it, on screen too.
-      const finish = page.getByTestId('floating-timer-finish').filter({ visible: true });
-      await expect(finish, `finish on ${name}`).toHaveCount(1);
-      await expect.poll(async () => {
-        const box = await finish.boundingBox();
-        return !!box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
-      }, { message: `finish on screen on ${name}` }).toBe(true);
+  test('one chip follows a running timer to Calendar, Notes, Upcoming and Map', async ({ page }) => {
+    // Upcoming and Notes both open from Day, so each route starts there with the timer running.
+    for (const route of [['Upcoming', 'Calendar', 'Map'], ['Notes']]) {
+      await openDemo(page);
+      await startTimerAndMinimize(page);
+      await expect(chips(page)).toHaveCount(1);
+      for (const name of route) {
+        await goTo(page, name);
+        await expect(chips(page), `chip on ${name}`).toHaveCount(1);
+        // Fully on screen, and the same round journal bubble as on Day.
+        await expect.poll(async () => {
+          const box = await chips(page).first().boundingBox();
+          return !!box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
+        }, { message: `chip on screen on ${name}` }).toBe(true);
+        await expect(chips(page).first()).toHaveAttribute('data-bubble', 'journal');
+        // elapsed time with a unit, not a clock time (pm-15)
+        await expect(chips(page).first()).toContainText(/\d+(s|m)\b/);
+        // The small Finish rides along beside it, on screen too.
+        const finish = page.getByTestId('floating-timer-finish').filter({ visible: true });
+        await expect(finish, `finish on ${name}`).toHaveCount(1);
+        await expect.poll(async () => {
+          const box = await finish.boundingBox();
+          return !!box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
+        }, { message: `finish on screen on ${name}` }).toBe(true);
+      }
     }
   });
 

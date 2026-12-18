@@ -74,16 +74,16 @@ describe('MobileNavChrome swipe-to-close', () => {
 });
 
 describe('MobileNavChrome drawer rows', () => {
-  it('every row (Day / Calendar / Map / Notes) is the same tall (≥48px) handwritten line with the same label size', async () => {
+  it('every row (Day / Calendar / Map) is the same tall (≥48px) handwritten line with the same label size', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
-    for (const name of [/^Day$/, /^Calendar$/, /^Map$/, /^Notes$/]) {
+    for (const name of [/^Day$/, /^Calendar$/, /^Map$/]) {
       const label = screen.getAllByText(name)[0];
       expect(label.className).toContain('text-title3');
       expect(label.closest('button')!.className).toContain('min-h-12');
     }
     expect(screen.queryByText(/Deadlines & habits|Spin for a meal/)).toBeNull();
-    for (const gone of [/^Upcoming$/, /^What to eat$/, /^Postmarks$/]) expect(screen.queryByText(gone)).toBeNull();
+    for (const gone of [/^Upcoming$/, /^What to eat$/, /^Postmarks$/, /^Notes$/]) expect(screen.queryByText(gone)).toBeNull();
   });
 });
 

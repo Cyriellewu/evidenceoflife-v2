@@ -1,6 +1,6 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
-import { DoodleCheckbox, DoodleStrikeText, DoodleArrow, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrike, DoodleStrikeText, DoodleArrow, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
 import { DoodleChevron, DoodleHabit, DoodleTimer } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
@@ -8,6 +8,7 @@ import { ComposerOptionRow, ComposerPlusButton, type ComposerOption } from '@/co
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { PlanStickyNote } from '@/components/views/PlanStickyNote';
 import { PlanUpcomingGlance } from '@/components/views/PlanUpcomingGlance';
 import { type GlanceDue } from '@/lib/upcomingGlance';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
@@ -18,7 +19,8 @@ import { hapticTap, playDoneTick } from '@/lib/feedback';
 import { mergeCarriedTodos, presentCarryOnTimeline } from '@/lib/carryTodos';
 import { buildTodoOrderUpdates, compareTodoListOrder } from '@/lib/todoOrdering';
 import { useTouchTaskDrag } from '@/hooks/useTouchTaskDrag';
-import { RECURRING_HOLD_MS, TOUCH_RECURRING_HOLD_MS } from '@/lib/touchTaskDrag';
+import { TOUCH_DRAG_HOLD_MS } from '@/lib/touchTaskDrag';
+import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
 import { isDailyRepeatTodo } from '@/lib/recurringTodos';
 import { extractLeadingEmoji } from '@/lib/emoji';
@@ -382,6 +384,107 @@ const recentlyChecked = new Map<string, number>();
 const LINGER_MS = DOODLE_TICK_MS + DOODLE_STRIKE_MS + 1000;
 const lingerLeft = (id: string) => LINGER_MS - (Date.now() - (recentlyChecked.get(id) ?? 0));
 
+/**
+ * A hand-drawn strike that follows a wrapping title: one stroke per line box,
+ * so a long done title wraps instead of ending in "…". Without layout (tests,
+ * first paint) it falls back to one stroke over the whole box.
+ */
+function WrappingStrike({ text, variant }: { text: string; variant: number }) {
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const [lines, setLines] = useState<{ left: number; top: number; width: number; height: number }[]>([]);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const span = textRef.current;
+    if (!box || !span) return;
+    const measure = () => {
+      const origin = box.getBoundingClientRect();
+      const rects = Array.from(span.getClientRects()).filter(r => r.width > 0);
+      const next = rects.map(r => ({ left: r.left - origin.left, top: r.top - origin.top, width: r.width, height: r.height }));
+      setLines(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [text]);
+  return (
+    <span ref={boxRef} className="relative block">
+      <span ref={textRef}>{text}</span>
+      {lines.length > 0
+        ? lines.map((l, i) => (
+            <span key={i} aria-hidden className="pointer-events-none absolute" style={l}>
+              <DoodleStrike variant={variant + i} animate={false} />
+            </span>
+          ))
+        : <DoodleStrike variant={variant} animate={false} />}
+    </span>
+  );
+}
+
+/**
+ * A task in the Done fold: one quiet line (tick, struck title, time spent).
+ * Everything in the fold is done, so no "Done" chip, tag line or action icons
+ * (owner). The tick reopens it; long press / right-click offers Reopen and
+ * Delete; swipe left deletes on a phone.
+ */
+function DoneTodoRow({ todo, onReopen, onDelete, onDragStart, onDragEnd }: {
+  todo: Todo;
+  onReopen: () => void;
+  onDelete: () => void;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
+}) {
+  const { lang } = useLanguage();
+  const spent = todo.timer_seconds || 0;
+  const variant = todo.id.charCodeAt(0) || 0;
+  const reopenLabel = lang === 'zh' ? '恢复为未完成' : 'Reopen task';
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div data-testid="plan-done-row" data-task-id={todo.id}>
+          <SwipeToDeleteRow onDelete={onDelete} touchOnly maxHoldMs={TOUCH_DRAG_HOLD_MS}>
+            <div
+              draggable
+              data-task-row={todo.id}
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
+              className="flex min-h-11 select-none items-center gap-3 px-1.5 py-1 opacity-65 transition-opacity hover:opacity-90 dark:opacity-50 dark:hover:opacity-75"
+            >
+              <button
+                type="button"
+                onClick={onReopen}
+                className="-my-1 -ml-3 -mr-3 flex h-11 w-11 flex-shrink-0 items-center justify-center md:m-0 md:h-auto md:w-auto"
+                title={reopenLabel}
+                aria-label={reopenLabel}
+              >
+                <DoodleCheckbox round checked size={17} variant={variant} className="m-px" />
+              </button>
+              <p className="min-w-0 flex-1 break-words font-serif text-subhead leading-snug text-muted-foreground md:text-body" title={todo.title}>
+                <WrappingStrike text={todo.title} variant={variant} />
+              </p>
+              {spent >= 60 && (
+                <span className="flex-shrink-0 font-handwriting text-footnote tabular-nums text-muted-foreground/80">{fmtSec(spent)}</span>
+              )}
+            </div>
+          </SwipeToDeleteRow>
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="z-[90] w-56">
+        <ContextMenuItem onSelect={onReopen}>
+          <CornerDownLeft size={14} className="mr-2 text-muted-foreground" />
+          <span>{reopenLabel}</span>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">
+          <Trash2 size={14} className="mr-2" />
+          <span>{lang === 'zh' ? '删除任务' : 'Delete task'}</span>
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
 function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen, ongoingTaskId }: {
   todo: Todo; onToggle: () => void; onDelete: () => void; onFocus: () => void;
   onUpdateTitle: (title: string) => void; onUpdateTime: (startTime: string, endTime: string) => void;
@@ -517,42 +620,25 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     onToggleRecurring(next);
   };
   const isDark = useIsDarkMode();
-  const holdTimerRef = useRef<number | null>(null);
-  const holdOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const holdFiredRef = useRef(false);
   const suppressTitleClickRef = useRef(false);
   const titleClickTimerRef = useRef<number | null>(null);
-  const [holding, setHolding] = useState(false);
-
-  const clearHold = () => {
-    if (holdTimerRef.current != null) window.clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = null;
-    holdOriginRef.current = null;
-    setHolding(false);
-  };
 
   useEffect(() => () => {
-    if (holdTimerRef.current != null) window.clearTimeout(holdTimerRef.current);
     if (titleClickTimerRef.current != null) window.clearTimeout(titleClickTimerRef.current);
   }, []);
 
-  // Long-press toggles daily repeat both ways: the same hold that sets it
-  // clears it once the row is already recurring. A quick right-click still
-  // opens the menu. Movement (a drag) cancels the hold.
-  const armRecurringHold = (e: React.PointerEvent) => {
-    if (isEditing || e.button !== 0) return;
-    const target = e.target as HTMLElement;
-    if (target.closest('button, input, a, textarea')) return;
-    holdFiredRef.current = false;
-    holdOriginRef.current = { x: e.clientX, y: e.clientY };
-    setHolding(true);
-    holdTimerRef.current = window.setTimeout(() => {
-      holdTimerRef.current = null;
-      holdFiredRef.current = true;
-      suppressTitleClickRef.current = true;
-      setHolding(false);
-      setDaily(!isDaily);
-    }, e.pointerType === 'touch' ? TOUCH_RECURRING_HOLD_MS : RECURRING_HOLD_MS);
+  // A long press (touch) or right-click opens the task menu (repeat daily,
+  // delete). It used to flip daily repeat silently, and the menu popping up at
+  // the same moment made the row flash (owner report). The release that ends
+  // a long press must not also start renaming the title.
+  const onMenuOpenChange = (open: boolean) => {
+    if (!open) return;
+    suppressTitleClickRef.current = true;
+    window.setTimeout(() => { suppressTitleClickRef.current = false; }, 600);
+    if (titleClickTimerRef.current != null) {
+      window.clearTimeout(titleClickTimerRef.current);
+      titleClickTimerRef.current = null;
+    }
   };
 
   // Live colour for a running task = the same colour the timeline block and
@@ -591,17 +677,19 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     : "";
 
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={onMenuOpenChange}>
       <ContextMenuTrigger asChild>
     <div
       data-testid="plan-task-card"
       data-task-id={todo.id}
       className={cn(
         "relative flex w-full max-w-[920px] flex-col transition-colors",
-        holding && "brightness-110",
         containerCls
       )}
     >
+    {/* Phone: swipe the row left to delete (Undo in the toast). A finger that
+        rests first is the press-and-hold drag between sections instead. */}
+    <SwipeToDeleteRow onDelete={onDelete} touchOnly maxHoldMs={TOUCH_DRAG_HOLD_MS}>
     <div
       className={cn(
         "group relative flex w-full select-none items-start gap-3 px-1.5 md:h-[50px] md:items-center",
@@ -609,29 +697,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       )}
       draggable={!isEditing}
       data-task-row={todo.id}
-      onPointerDown={armRecurringHold}
-      onPointerMove={e => {
-        const origin = holdOriginRef.current;
-        if (!origin) return;
-        const dx = e.clientX - origin.x;
-        const dy = e.clientY - origin.y;
-        if (dx * dx + dy * dy > 64) clearHold();
-      }}
-      onPointerUp={clearHold}
-      onPointerCancel={clearHold}
-      onPointerLeave={clearHold}
-      onContextMenu={e => {
-        if (!holdOriginRef.current && !holdFiredRef.current) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (!holdFiredRef.current) {
-          holdFiredRef.current = true;
-          suppressTitleClickRef.current = true;
-          setDaily(!isDaily);
-        }
-        clearHold();
-      }}
-      onDragStart={e => { clearHold(); if (isEditing) { e.preventDefault(); return; } onDragStart(e); }}
+      onDragStart={e => { if (isEditing) { e.preventDefault(); return; } onDragStart(e); }}
       onDragEnd={onDragEnd}
       onDoubleClick={e => {
         e.preventDefault();
@@ -966,6 +1032,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         )}
       </div>
     </div>
+    </SwipeToDeleteRow>
     {isExpanded && !isEditing && (
       <div data-testid="plan-task-steps" className="relative flex flex-col gap-0 py-1 pl-[38px] pr-1.5 before:absolute before:bottom-3 before:left-[16px] before:top-0 before:w-px before:bg-foreground/[0.14] before:content-['']">
         {steps.map(step => {
@@ -1364,24 +1431,39 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               <span>{lang === 'zh' ? '添加步骤' : 'Add step'}</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onDelete}
-            className="mr-[-6px] flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 transition-colors hover:text-destructive md:hidden"
-            title={lang === 'zh' ? '删除任务' : 'Delete task'}
-            aria-label={lang === 'zh' ? '删除任务' : 'Delete task'}
-          >
-            <Trash2 size={14} />
-          </button>
+          {(showAddStepInput || stepCount === 0) && (
+            // Removes only this new step line. (A whole-task trash used to sit
+            // here on phones and deleted the task when the owner meant the step.)
+            <button
+              type="button"
+              // Keep focus in the input so its blur doesn't save a half-typed step first.
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => {
+                setNewStepTitle('');
+                setShowAddStepInput(false);
+                if (stepCount === 0) setIsExpanded(false);
+              }}
+              className="mr-[-6px] flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 transition-colors hover:text-foreground md:h-8"
+              title={lang === 'zh' ? '移除这一步' : 'Remove step'}
+              aria-label={lang === 'zh' ? '移除这一步' : 'Remove step'}
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
       </div>
     )}
     </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-56">
+      {/* Above the docked composer: a long press on a low row opens the menu over it. */}
+      <ContextMenuContent className="z-[90] w-56">
         <ContextMenuItem onSelect={() => setDaily(!isDaily)}>
           <Repeat size={14} className={cn("mr-2", isDaily ? "text-primary" : "text-muted-foreground")} />
           <span>{isDaily ? tLang('plan.stopRepeatDaily') : tLang('plan.repeatDaily')}</span>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">
+          <Trash2 size={14} className="mr-2" />
+          <span>{lang === 'zh' ? '删除任务' : 'Delete task'}</span>
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
@@ -1395,6 +1477,7 @@ export function PlanView({
   onTodosChanged,
   date,
   onViewDues,
+  onOpenNotes,
   upcoming = [],
   upcomingNow,
   onViewFullTimeline,
@@ -1433,6 +1516,8 @@ export function PlanView({
   onTodosChanged?: () => void;
   date?: string;
   onViewDues?: () => void;
+  /** Opens the Notes page (on a category's tab); shows the sticky note under the task list. */
+  onOpenNotes?: (category?: string) => void;
   /** The next open deadlines, already loaded by Index's useDues (no query here). */
   upcoming?: GlanceDue[];
   /** The day "relative due" counts from (the demo is pinned). Defaults to now. */
@@ -2290,17 +2375,6 @@ export function PlanView({
       progress: reopenProgress,
     };
   }, [updateTodo]);
-
-  const handleContinueTimingFromDone = async (todo: Todo) => {
-    if (!todo.is_completed) {
-      handleStartFocus(todo);
-      return;
-    }
-
-    const reopened = await reopenTodoFromDone(todo);
-
-    handleStartFocus(reopened);
-  };
 
   const handleResetTimer = (todoId: string) => {
     const startISO = new Date().toISOString();
@@ -3205,7 +3279,8 @@ export function PlanView({
                   ))}
                 </div>
               ) : (
-                <div className="space-y-4">
+                // Anytime / Morning / Afternoon / Evening read as separate groups (owner: gaps were too tight).
+                <div className="space-y-7">
                 {grouped.map((seg) => (
                   <div key={seg.id} data-drop-segment={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
@@ -3346,12 +3421,6 @@ export function PlanView({
                 </div>
               )}
 
-              {mainListTodos.some(t => !t.is_completed) && (
-                <p data-testid="tasks-next-line" className="mt-6 flex items-center gap-2 px-2 font-handwriting text-subhead text-muted-foreground/55">
-                  <span>{lang === 'zh' ? '下一件事，写在下面' : 'next thing, write it below'}</span>
-                  <DoodleArrow animate={false} color="hsl(var(--muted-foreground) / 0.5)" strokeWidth={1.6} className="h-5 w-4 rotate-[8deg]" />
-                </p>
-              )}
               {/* Archive: completed todos */}
               {doneTodos.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/20">
@@ -3367,23 +3436,11 @@ export function PlanView({
                     <div>
                       <div className="space-y-0.5">
                         {doneTodos.map(todo => (
-                          <TodoItem
+                          <DoneTodoRow
                             key={todo.id}
                             todo={todo}
-                            onToggle={() => toggleComplete(todo.id)}
-                            onToggleRecurring={(next) => handleToggleRecurring(todo.id, next)}
+                            onReopen={() => { void reopenTodoFromDone(todo); }}
                             onDelete={() => deleteTodoWithUndo(todo.id)}
-                            onUpdateTitle={(title) => updateTodo(todo.id, { title })}
-                            onUpdateTime={(startTime, endTime) => {
-                              const span = buildTimerSpanISO(startTime, endTime, { anchorISO: todo.timer_started_at, fallbackDateStr: todayStr });
-                              if (!span) return;
-                              updateTodo(todo.id, { timer_started_at: span.startISO, timer_ended_at: span.endISO, timer_seconds: span.seconds });
-                            }}
-                            onFocus={() => handleContinueTimingFromDone(todo)}
-                            isTiming={activeTimerTodos.some(t => t.id === todo.id)}
-                            ongoingTaskId={ongoingTaskId}
-                            timerElapsed={activeTimerTodos.some(t => t.id === todo.id) ? getElapsed(todo) : 0}
-                            isPaused={pausedTimers.has(todo.id)}
                             onDragStart={(e) => {
                               setDragTodoId(todo.id);
                               e.dataTransfer.setData('text/plain', todo.id);
@@ -3392,28 +3449,6 @@ export function PlanView({
                               window.dispatchEvent(new CustomEvent('plan-task-drag-start', { detail: { taskId: todo.id, taskDate: todo.date } }));
                             }}
                             onDragEnd={() => { setDragTodoId(null); window.dispatchEvent(new Event('plan-task-drag-end')); }}
-                            onToggleWithProgress={() => handleToggleWithProgress(todo)}
-                            onReopen={() => { void reopenTodoFromDone(todo); }}
-                            onUpdateProgress={(progress) => {
-                              updateTodo(todo.id, { progress, is_completed: progress >= 100 });
-                              if (todo.parent_due_id) {
-                                supabase.from('todos').update({ progress, is_completed: progress >= 100 }).eq('id', todo.parent_due_id);
-                              }
-                            }}
-                            steps={stepsByParent[todo.id] || []}
-                            onAddStep={(title, options) => rawAddStep(todo.id, title, options)}
-                            onToggleStep={toggleStep}
-                            onDeleteStep={rawDeleteStep}
-                            onStartStepTimer={rawStartStepTimer}
-                            onStopStepTimer={stopStepTimer}
-                            onUpdateStepPlanTime={(stepId, startTime, endTime) => {
-                              if (!startTime && !endTime) { rawUpdateStepPlanTime(stepId, null, null); return; }
-                              const span = buildTimerSpanISO(startTime, endTime, { fallbackDateStr: todayStr });
-                              if (!span) return;
-                              rawUpdateStepPlanTime(stepId, span.startISO, span.endISO);
-                            }}
-                            onUpdateStepTitle={rawUpdateStepTitle}
-                            onUpdateStepLink={rawUpdateStepLink}
                           />
                         ))}
                       </div>
@@ -3443,6 +3478,15 @@ export function PlanView({
                 {/* Auto plan proposals render here on md+ (portal from the timeline) so they never cover it. */}
                 <div id="auto-plan-slot" className="px-3 pt-2 empty:hidden" />
               </div>
+              {/* Notes, as one small sticky stuck in the page's empty lower third (no nav row of its own). */}
+              {onOpenNotes && <div className="pl-4 pt-6"><PlanStickyNote onOpen={onOpenNotes} /></div>}
+              {/* Last on the page, so the arrow points at the composer below it, not at the Done fold (owner). */}
+              {mainListTodos.some(t => !t.is_completed) && (
+                <p data-testid="tasks-next-line" className="mt-4 flex items-center gap-2 px-2 font-handwriting text-subhead text-muted-foreground/55">
+                  <span>{lang === 'zh' ? '下一件事，写在下面' : 'next thing, write it below'}</span>
+                  <DoodleArrow animate={false} color="hsl(var(--muted-foreground) / 0.5)" strokeWidth={1.6} className="h-5 w-4 rotate-[8deg]" />
+                </p>
+              )}
 
           </div>
           </div>
@@ -3633,7 +3677,9 @@ export function PlanView({
           <div
             ref={timelineFrameRef}
             data-today-pane
-            className="relative flex-1 min-h-0 rounded-3xl glass-thin px-2.5 py-4"
+            // Phone: a slimmer inner gutter so the timeline uses the width (the
+            // hour labels then line up with the task list's 18px page edge).
+            className={cn('relative flex-1 min-h-0 rounded-3xl glass-thin py-4', isMobile ? 'px-1.5' : 'px-2.5')}
           >
             <PlanTimelineView
               todos={timelineTodos}

@@ -67,22 +67,23 @@ test.describe('desktop sheet pages keep the sidebar', () => {
     if (await expand.count()) await expand.first().click();
   }
 
-  test('the rail lists only Day, Calendar, Map and Notes (plus the profile)', async ({ page }) => {
+  test('the rail lists only Day, Calendar and Map (plus the profile)', async ({ page }) => {
     await openDemo(page);
     const rail = page.getByRole('complementary');
-    for (const name of ['Day', 'Calendar', 'Map', 'Notes']) {
+    for (const name of ['Day', 'Calendar', 'Map']) {
       await expect(rail.getByRole('button', { name, exact: true })).toBeVisible();
     }
-    for (const name of ['Upcoming', 'What to eat', 'Postmarks']) {
+    for (const name of ['Upcoming', 'What to eat', 'Postmarks', 'Notes']) {
       await expect(rail.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
   });
 
-  test('Notes opens as a page beside the sidebar, with its row selected', async ({ page }) => {
+  test('Notes opens from the sticky note on Day as a page beside the sidebar, with Day selected', async ({ page }) => {
     await openDemo(page);
     const aside = page.getByRole('complementary');
-    await aside.getByRole('button', { name: 'Notes', exact: true }).click();
-    await expect(aside.getByRole('button', { name: 'Notes', exact: true })).toHaveAttribute('aria-current', 'true');
+    await page.getByTestId('day-sticky-note').click();
+    await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
+    await expect(aside.getByRole('button', { name: 'Day', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 

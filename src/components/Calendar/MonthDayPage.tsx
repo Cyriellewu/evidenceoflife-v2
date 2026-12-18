@@ -1,11 +1,10 @@
-import { forwardRef, useMemo, useState } from 'react';
+import { forwardRef, useState } from 'react';
 import { format } from 'date-fns';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { DoodleFlag } from '@/components/doodles/DoodleFlag';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
-import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type KeepsakePostmarkInfo, type MiniEntry } from '@/components/views/today/RecapScrapbook';
-import { MAX_TAPE_STRIPS, formatMinutes, planRecapBlocks, rulerHours, type RecapLayoutInput } from '@/components/views/today/recapLayout';
-import { cn } from '@/lib/utils';
+import { RecapPhotoCollage, StreamNode, type KeepsakePostmarkInfo } from '@/components/views/today/RecapScrapbook';
+import { MAX_TAPE_STRIPS, formatMinutes } from '@/components/views/today/recapLayout';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { pickRecapSticker } from '@/lib/recapSticker';
 import { resolveWorkType } from '@/lib/workType';
@@ -36,7 +35,7 @@ export interface DayPageItem {
   category?: string;
   /** Minutes logged on a timer, when any. */
   durationMin?: number;
-  /** A kept (special) moment always earns a card. */
+  /** A kept (special) moment. */
   pinned?: boolean;
   /** The place a photo moment was taken at, written under its print; left out when unnamed. */
   place?: string;
@@ -60,8 +59,6 @@ interface MonthDayPageProps {
   onOpenItem: (item: DayPageItem) => void;
   onAddToDay: () => void;
 }
-
-const hourOf = (time?: string) => (time ? Number(time.slice(0, 2)) : NaN);
 
 /**
  * Desktop: the day written as an agenda on the page. One line per entry (time in
@@ -118,10 +115,9 @@ function DayAgenda({ items, zh, onOpenItem, onOpenPhotos }: {
 }
 
 /**
- * The page for one picked day below / beside the month wall: the same journal
- * layout as Today's Recap (paper cards for the entries that matter, photo
- * collages, small hand-drawn mini cards for the rest, an hour ruler in the margin),
- * with arrows to step to the previous or next day. Swipe is wired by the parent
+ * The page for one picked day below / beside the month wall. On a phone it is
+ * written like phone Recap: each entry's time, its words in handwriting, then its
+ * prints across the column; on desktop an agenda (`DayAgenda`). Arrows to step to the previous or next day. Swipe is wired by the parent
  * through the forwarded ref.
  */
 export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function MonthDayPage(
@@ -133,22 +129,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
   const [lightbox, setLightbox] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker' } | null>(null);
   const dateKey = format(date, 'yyyy-MM-dd');
 
-  const blocks = useMemo(() => {
-    const inputs: RecapLayoutInput[] = items.map((it) => ({
-      id: it.id,
-      photoCount: it.photos?.length ?? 0,
-      durationMin: it.durationMin ?? 0,
-      hasNote: !!it.detail?.trim(),
-      pinned: it.pinned,
-      textLength: it.label.length + (it.detail?.length ?? 0),
-    }));
-    return planRecapBlocks(inputs);
-  }, [items]);
-
-  const hours = items.map((it) => hourOf(it.timeLabel)).filter((h) => Number.isFinite(h));
-  const ruler = hours.length > 0 ? rulerHours(Math.min(...hours), Math.max(...hours)) : [];
   let tapeUsed = 0;
-  let cardCounter = 0;
 
   const title = formatShortDate(date, lang);
   const count = items.length;
@@ -206,78 +187,54 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
             onOpenPhotos={(it, index) => setLightbox({ photos: it.photos ?? [], index, kind: it.keepsake ? 'sticker' : 'photo' })}
           />
         ) : (
-          <div className="flex items-stretch gap-1">
-            {ruler.length > 0 && <RecapHourRuler hours={ruler} />}
-            <div data-testid="month-day-recap" className="grid min-w-0 flex-1 grid-cols-2 items-start gap-x-3 gap-y-4 pt-2">
-              {blocks.map((block) => {
-                if (block.kind === 'mini') {
-                  const entries: MiniEntry[] = block.indices.map((i) => {
-                    const it = items[i];
-                    return {
-                      id: it.id,
-                      sticker: stickerFor(it),
-                      color: it.color,
-                      title: it.label,
-                      time: it.timeLabel,
-                      duration: it.durationMin && it.durationMin > 0 ? formatMinutes(it.durationMin) : undefined,
-                      label: `${it.timeLabel ?? ''} ${it.label}`.trim(),
-                    };
-                  });
-                  return (
-                    <RecapMiniRun
-                      key={`mini-${entries[0].id}`}
-                      entries={entries}
-                      twoColumns
-                      onOpen={(id) => { const it = items.find((x) => x.id === id); if (it) onOpenItem(it); }}
+          // Phone: each entry written the way phone Recap writes it (layout C): the time, then the
+          // words in handwriting, then any prints across the whole column (owner, 2026-12-18).
+          <div data-testid="month-day-recap" className="flex min-w-0 flex-col gap-5 pt-2">
+            {items.map((item) => {
+              const photos = item.photos ?? [];
+              const tape = photos.length > 0 && tapeUsed < MAX_TAPE_STRIPS;
+              if (tape) tapeUsed += 1;
+              const duration = item.durationMin && item.durationMin > 0 ? formatMinutes(item.durationMin) : undefined;
+              return (
+                <StreamNode
+                  key={item.id}
+                  journal
+                  entryId={item.id}
+                  textLength={item.label.length + (item.detail?.length ?? 0)}
+                  tape={tape}
+                  timeStr={item.timeLabel}
+                  color={item.color}
+                  sticker={stickerFor(item)}
+                  media={photos.length > 0 ? (
+                    <RecapPhotoCollage
+                      className="w-full"
+                      fill
+                      photos={photos}
+                      alt={item.keepsake
+                        ? `${zh ? '收藏' : 'Keepsake'}: ${[item.label, item.keepsake.place, item.keepsake.date].filter(Boolean).join(', ')}`
+                        : `${item.label} ${item.timeLabel ?? ''}`.trim()}
+                      onOpen={(i) => setLightbox({ photos, index: i, kind: item.keepsake ? 'sticker' : 'photo' })}
+                      kind={item.keepsake ? 'sticker' : 'photo'}
+                      postmark={item.keepsake}
+                      caption={item.keepsake ? undefined : item.place}
                     />
-                  );
-                }
-                const item = items[block.index];
-                const photos = item.photos ?? [];
-                const tape = photos.length > 0 && tapeUsed < MAX_TAPE_STRIPS;
-                if (tape) tapeUsed += 1;
-                const cardIndex = cardCounter++;
-                const caption = (
-                  <button type="button" onClick={() => onOpenItem(item)} className="block min-h-11 min-w-0 flex-1 text-left">
-                    <span className="block text-subhead font-medium leading-snug text-foreground">
-                      {item.emoji && item.emoji !== item.label ? `${item.emoji} ` : ''}{item.label}
-                    </span>
-                    {item.detail && <span className="mt-0.5 line-clamp-3 block text-footnote leading-snug text-muted-foreground">{item.detail}</span>}
-                  </button>
-                );
-                return (
-                  <StreamNode
-                    key={`card-${item.id}`}
-                    entryId={item.id}
-                    textLength={item.label.length + (item.detail?.length ?? 0)}
-                    wide={block.wide}
-                    written={photos.length > 0 ? false : undefined}
-                    tape={tape}
-                    cardIndex={cardIndex}
-                    timeStr={item.timeLabel}
-                    color={item.color}
-                    sticker={stickerFor(item)}
+                  ) : undefined}
+                  mediaStack
+                  mediaFull
+                >
+                  {/* The tap area stretches over the time and the words (the entry's 44px+ block), not the print. */}
+                  <button
+                    type="button"
+                    onClick={() => onOpenItem(item)}
+                    className="block w-full min-w-0 text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-sm focus-visible:after:ring-1 focus-visible:after:ring-ring"
                   >
-                    <div className={cn('flex min-w-0 gap-2.5', photos.length > 1 ? 'flex-col' : 'items-start')}>
-                      {caption}
-                      {photos.length > 0 && (
-                        <RecapPhotoCollage
-                          className={photos.length === 1 ? cn('w-[38%] max-w-[200px] flex-shrink-0', cardIndex % 2 === 1 ? 'order-last' : 'order-first') : 'order-first'}
-                          photos={photos}
-                          alt={item.keepsake
-                            ? `${zh ? '收藏' : 'Keepsake'}: ${[item.label, item.keepsake.place, item.keepsake.date].filter(Boolean).join(', ')}`
-                            : `${item.label} ${item.timeLabel ?? ''}`.trim()}
-                          onOpen={(i) => setLightbox({ photos, index: i, kind: item.keepsake ? 'sticker' : 'photo' })}
-                          kind={item.keepsake ? 'sticker' : 'photo'}
-                          postmark={item.keepsake}
-                          caption={item.keepsake ? undefined : item.place}
-                        />
-                      )}
-                    </div>
-                  </StreamNode>
-                );
-              })}
-            </div>
+                    <span data-recap-title className="break-words text-foreground">{item.label}</span>
+                    {duration && <span className="ml-2 whitespace-nowrap font-handwriting text-footnote tabular-nums text-muted-foreground/70">{duration}</span>}
+                    {item.detail && <span className="mt-1 block whitespace-pre-line break-words font-serif text-subhead leading-relaxed text-muted-foreground">{item.detail}</span>}
+                  </button>
+                </StreamNode>
+              );
+            })}
           </div>
         )}
       </div>

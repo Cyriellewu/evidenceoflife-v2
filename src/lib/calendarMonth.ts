@@ -30,6 +30,26 @@ export function dayCoverPhoto(moments: readonly CoverMoment[] | undefined): stri
   return (best.photos ?? []).find((p) => typeof p === 'string' && p.trim() !== '') ?? null;
 }
 
+/**
+ * The photos for a day's little stack on the month wall: the cover first, then
+ * the day's other photos in time order, without repeats or blanks, at most `max`.
+ */
+export function dayStackPhotos(moments: readonly CoverMoment[] | undefined, max = 3): string[] {
+  const cover = dayCoverPhoto(moments);
+  if (!cover || !moments) return [];
+  const out = [cover];
+  const ordered = moments
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => (a.m.createdAt ?? '').localeCompare(b.m.createdAt ?? '') || a.i - b.i);
+  for (const { m } of ordered) {
+    for (const p of m.photos ?? []) {
+      if (out.length >= max) return out;
+      if (typeof p === 'string' && p.trim() !== '' && !out.includes(p)) out.push(p);
+    }
+  }
+  return out;
+}
+
 /** The focus day after stepping `delta` days, and whether that crosses into another month. */
 export function stepFocusDay(focus: Date, delta: number): { date: Date; crossesMonth: boolean } {
   const date = addDays(focus, delta);
