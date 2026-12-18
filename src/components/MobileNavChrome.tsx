@@ -208,9 +208,19 @@ export function MobileNavChrome({
       {hideBar ? (
         // Day and Profile have no bar: only the safe-area inset, and the
         // keyboard-only opener in the top-right corner, off the Day artwork.
-        <div className="relative h-[env(safe-area-inset-top)] md:hidden">
-          <div className="absolute right-0 top-[env(safe-area-inset-top)] z-[30] pt-0.5">{menuButton}</div>
-        </div>
+        // A fixed, opaque band the height of the status bar sits over the page, so
+        // a scrolled Day (artwork, week strip) never slides under the clock.
+        // Fixed, not sticky: it must not change how the page scrolls.
+        <>
+          <div
+            data-testid="safe-area-top-scrim"
+            aria-hidden
+            className="pointer-events-none fixed inset-x-0 top-0 z-[125] h-[env(safe-area-inset-top)] bg-background md:hidden"
+          />
+          <div className="relative h-[env(safe-area-inset-top)] md:hidden">
+            <div className="absolute right-0 top-[env(safe-area-inset-top)] z-[30] pt-0.5">{menuButton}</div>
+          </div>
+        </>
       ) : (
       <div
         data-testid="mobile-top-bar"

@@ -3639,7 +3639,9 @@ export function PlanView({
           <div
             ref={timelineFrameRef}
             data-today-pane
-            className="relative flex-1 min-h-0 rounded-3xl glass-thin px-2.5 py-4"
+            // Phone: a slimmer inner gutter so the timeline uses the width (the
+            // hour labels then line up with the task list's 18px page edge).
+            className={cn('relative flex-1 min-h-0 rounded-3xl glass-thin py-4', isMobile ? 'px-1.5' : 'px-2.5')}
           >
             <PlanTimelineView
               todos={timelineTodos}
