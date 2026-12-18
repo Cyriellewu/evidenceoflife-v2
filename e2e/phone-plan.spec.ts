@@ -218,8 +218,9 @@ test.describe('Plan Recap pane @phone', () => {
     await expect(page.getByTestId('recap-place-chip').filter({ hasText: 'Truckee River' })).toHaveCount(0);
     const chip = page.getByTestId('photo-caption').filter({ hasText: 'Truckee River' });
     await chip.scrollIntoViewIfNeeded();
-    await expectMaxLines(chip, 1);
-    await expectNotClipped(chip, { allowEllipsis: true });
+    // Owner (2026-12-18): never truncated; it wraps to two lines in the polaroid foot instead.
+    await expectMaxLines(chip, 2);
+    await expectNotClipped(chip);
     // The 14 stress photos fold into a collage: three prints plus a "+11" badge.
     const collage = page.getByTestId('recap-collage').filter({ has: page.getByTestId('recap-collage-more') }).first();
     await collage.scrollIntoViewIfNeeded();

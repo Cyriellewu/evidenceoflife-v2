@@ -452,6 +452,20 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
 
+## Phone Recap photos: use the width, choose the main photo (2026-12-18)
+Owner, from a real-phone screenshot: "a lot of empty space on the left and right; the format can be optimised", "if the user wants to choose the main photo, how? Can they drag it, can two photos swap places? These are basic", and the polaroid caption was cut off ("Truckee River Whitewater P…").
+- **Width:** a stack of two or three prints spans the column (less 12px a side for its lean and sticker), instead of stopping at 300px and leaving ~86px (a quarter of a 390 phone) empty on one side. A single print beside its words is half the column (was 46%). Tilts, tape and stickers unchanged. The time column was already gone (#378); nothing indents the page.
+- **Main photo:** the first photo is the big print. Two ways, both saved as one `moments` update (no visit sync, no refetch): tap a print, then "Set as main photo" in the viewer (the main one shows a quiet "Main photo" line instead); or long-press a print and drop it on another to swap the two (the target gets a primary ring). The long press waits 300ms, so a scroll or a pane swipe that starts on a print still works.
+- **Captions never truncate:** they wrap in the polaroid foot (the foot grows, the photo gives way), and a place longer than 24 characters is written a size smaller.
+- **Rejected:** a separate "reorder" mode with handles or numbered badges (more chrome on the page, and a mode the owner would have to find); swapping by drag only (not discoverable, nothing to find without being told).
+- **Known gap:** the Map visit keeps its photos in the old order until the moment is edited in another way (the reorder skips the visit sync on purpose, to save a geocode call, an upsert and a refetch).
+
+### Recap photos never leave an empty strip (owner, 2026-12-18)
+- "两张图片右边又有很多留白" / "好久没看过日出，也是旁边有好多留白": on phone a photo
+  moment always stacks — words on top, the print(s) spanning the column below.
+  A single print is 4:3 at full column width instead of a half-width 4:5 print
+  beside a short line. Keepsake cut-outs keep their small sticker layout.
+
 ## Notes is a sticky note on Day, not a nav row (2026-12-17)
 
 Owner: "notes 这种东西……一个小便签儿……加到主页来，这样它就不用单独开一个 tab 了" (Notes as a small sticky note on the home page, so it needs no tab of its own).

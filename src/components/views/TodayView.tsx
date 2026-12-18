@@ -104,6 +104,7 @@ import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
 import { StorageImage } from "@/components/StorageImage";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
+import { photoToFront } from "@/components/composer/photoReorder";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
 import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
@@ -242,7 +243,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   // Recap summary line: the categories beyond the biggest one are behind a tap.
   const [statsOpen, setStatsOpen] = useState(false);
   const [postcardReq, setPostcardReq] = useState<PostcardRequest | null>(null);
-  const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker'; postcard?: PostcardRequest } | null>(null);
+  const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker'; postcard?: PostcardRequest; /** Set for a moment's own photos: the viewer can choose the main one. */ momentId?: string } | null>(null);
 
   // Moment timer state
   const [timerMomentId, setTimerMomentId] = useState<string | null>(null);
@@ -1204,7 +1205,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           action={lightboxPhotos.postcard ? {
             label: t('postcard.action'),
             onClick: () => { const req = lightboxPhotos.postcard!; setLightboxPhotos(null); setPostcardReq(req); },
+          } : lightboxPhotos.momentId && onEditMoment && lightboxPhotos.photos.length > 1 && lightboxPhotos.index > 0 ? {
+            // The first photo is the moment's main (big) print: this one moves to the front.
+            label: t('recap.setMainPhoto'),
+            testId: 'lightbox-set-main',
+            onClick: () => {
+              const next = photoToFront(lightboxPhotos.photos, lightboxPhotos.index);
+              onEditMoment(lightboxPhotos.momentId!, { photos: next });
+              setLightboxPhotos({ ...lightboxPhotos, photos: next, index: 0 });
+            },
           } : undefined}
+          note={lightboxPhotos.momentId && lightboxPhotos.photos.length > 1 && lightboxPhotos.index === 0 ? t('recap.mainPhoto') : undefined}
           className="z-[60]"
         />
       )}
@@ -2350,12 +2361,16 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               media={meta?.media ? (
                                 <RecapPhotoCollage
                                   className="w-full"
+                                  fill={isMobile}
                                   photos={moment.photos}
+                                  // Long-press one print onto another to swap them; saved as one moments update.
+                                  onReorder={!keepsakeInfo && onEditMoment ? (next) => onEditMoment(moment.id, { photos: next }) : undefined}
                                   alt={keepsakeInfo ? `${t('recap.keepAlt')}: ${[subtitle, keepsakeInfo.place, keepsakeInfo.date].filter(Boolean).join(', ')}` : `${subtitle || moment.emoji || 'Photo'} ${timeStr}`}
                                   onOpen={(i) => setLightboxPhotos({
                                     photos: moment.photos,
                                     index: i,
                                     kind: keepsakeInfo ? 'sticker' : 'photo',
+                                    momentId: keepsakeInfo ? undefined : moment.id,
                                     postcard: moment.photos.length === 1
                                       ? { id: moment.id, photoSrc: moment.photos[0], isCutout: !!keepsakeInfo, ...postcardTextFor(moment, subtitle, lang, formatDate) }
                                       : undefined,
@@ -2367,7 +2382,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               ) : undefined}
                               mediaSide={meta?.side}
                               mediaBelow
-                              mediaStack={moment.photos.length > 1 || !!meta?.stack}
+                              // Phone: a photo always sits under its words and spans the column, so a short
+                              // line never leaves an empty strip beside a half-width print (owner).
+                              mediaStack={moment.photos.length > 1 || !!meta?.stack || (isMobile && !keepsakeInfo)}
                               collage={!!meta?.collage}
                               written={moment.links && moment.links.length > 0 ? false : undefined}
                               fresh={freshMomentIds.has(moment.id)}

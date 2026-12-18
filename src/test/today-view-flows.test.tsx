@@ -207,6 +207,31 @@ describe('TodayView moment editing', () => {
   });
 });
 
+describe('TodayView: choosing the main photo (owner 2026-12-18)', () => {
+  const three = [moment({ id: 'm7', text: 'Walk', photos: ['user/a.jpg', 'user/b.jpg', 'user/c.jpg'], timer_seconds: 1800 })];
+
+  it('tap a print, then "Set as main photo" saves the new order through onEditMoment (photos only)', async () => {
+    const { onEditMoment } = renderToday({}, three);
+    const thumbs = screen.getAllByTestId('photo-thumb');
+    fireEvent.click(thumbs[2].querySelector('img')!);
+    const viewer = await screen.findByTestId('photo-lightbox');
+    fireEvent.click(within(viewer).getByRole('button', { name: 'Set as main photo' }));
+    expect(onEditMoment).toHaveBeenCalledTimes(1);
+    expect(onEditMoment).toHaveBeenCalledWith('m7', { photos: ['user/c.jpg', 'user/a.jpg', 'user/b.jpg'] });
+    // The viewer stays open on the same photo, now the main one: no button, a quiet note instead.
+    expect(screen.getByTestId('photo-lightbox')).toBeInTheDocument();
+    expect(within(viewer).queryByRole('button', { name: 'Set as main photo' })).toBeNull();
+    expect(within(viewer).getByTestId('lightbox-main-note')).toHaveTextContent('Main photo');
+  });
+
+  it('the main photo itself offers no button', async () => {
+    renderToday({}, three);
+    fireEvent.click(screen.getAllByTestId('photo-thumb')[0].querySelector('img')!);
+    const viewer = await screen.findByTestId('photo-lightbox');
+    expect(within(viewer).queryByRole('button', { name: 'Set as main photo' })).toBeNull();
+  });
+});
+
 describe('TodayView moment card has one way to edit: the full editor', () => {
   // 30 minutes: long enough to be a card (short plain entries fold into the compact line).
   const plain = [moment({ id: 'm1', text: 'Morning coffee', timer_seconds: 1800 })];
