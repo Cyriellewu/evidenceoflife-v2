@@ -127,7 +127,7 @@ test.describe('Plan Tasks pane @phone', () => {
     const row = taskRow(page, STRESS.stepsTask);
     await row.scrollIntoViewIfNeeded();
     await row.getByRole('button', { name: 'Expand steps' }).click();
-    const wrapper = row.locator('xpath=..');
+    const wrapper = row.locator('xpath=ancestor::*[@data-testid="plan-task-card"][1]');
     await expect(wrapper.getByRole('button', { name: STEP_TITLES[0] })).toBeVisible();
     return wrapper;
   }
