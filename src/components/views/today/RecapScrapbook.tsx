@@ -201,7 +201,7 @@ export function RecapPhotoCollage({ photos: given, alt, onOpen, className, kind 
   return (
     <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onDragStart} onDragEnd={onDragEnd}>
       <div data-testid="recap-collage" data-variant={variant} className={cn('w-full', className)}>
-        {variant === 'single' && <div className="relative w-full">{tile(0, 'aspect-[4/5] w-full')}</div>}
+        {variant === 'single' && <div className="relative w-full">{tile(0, fill ? 'aspect-[4/3] w-full' : 'aspect-[4/5] w-full')}</div>}
         {variant === 'pair' && (
           <div className={cn('flex w-full items-start gap-2', /* Phone layout C fills its column (owner: no wide empty strip beside a stack). */ !fill && 'max-w-[300px] lg:max-w-[340px]')}>
             {tile(0, 'aspect-[4/5] w-[48%]')}

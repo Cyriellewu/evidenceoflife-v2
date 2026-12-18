@@ -459,3 +459,9 @@ Owner, from a real-phone screenshot: "a lot of empty space on the left and right
 - **Captions never truncate:** they wrap in the polaroid foot (the foot grows, the photo gives way), and a place longer than 24 characters is written a size smaller.
 - **Rejected:** a separate "reorder" mode with handles or numbered badges (more chrome on the page, and a mode the owner would have to find); swapping by drag only (not discoverable, nothing to find without being told).
 - **Known gap:** the Map visit keeps its photos in the old order until the moment is edited in another way (the reorder skips the visit sync on purpose, to save a geocode call, an upsert and a refetch).
+
+### Recap photos never leave an empty strip (owner, 2026-12-18)
+- "两张图片右边又有很多留白" / "好久没看过日出，也是旁边有好多留白": on phone a photo
+  moment always stacks — words on top, the print(s) spanning the column below.
+  A single print is 4:3 at full column width instead of a half-width 4:5 print
+  beside a short line. Keepsake cut-outs keep their small sticker layout.

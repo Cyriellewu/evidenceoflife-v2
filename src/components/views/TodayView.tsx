@@ -2382,7 +2382,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               ) : undefined}
                               mediaSide={meta?.side}
                               mediaBelow
-                              mediaStack={moment.photos.length > 1 || !!meta?.stack}
+                              // Phone: a photo always sits under its words and spans the column, so a short
+                              // line never leaves an empty strip beside a half-width print (owner).
+                              mediaStack={moment.photos.length > 1 || !!meta?.stack || (isMobile && !keepsakeInfo)}
                               collage={!!meta?.collage}
                               written={moment.links && moment.links.length > 0 ? false : undefined}
                               fresh={freshMomentIds.has(moment.id)}
