@@ -1,6 +1,6 @@
 // The next deadlines, written on the page under the week strip so they are seen
 // without a tap. Data comes from the dues Index already loaded. With nothing due
-// it writes one quiet line and no link: there is no page worth opening.
+// the one quiet line is itself the way in to all the dues (owner: "you can tap it").
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { DoodleThumbtack } from '@/components/doodles';
@@ -46,7 +46,19 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues }: Pr
     <div data-testid="plan-shortcuts" className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 px-1 pb-1 pt-1 font-handwriting text-subhead">
       <DoodleThumbtack size={20} className="mt-0.5 shrink-0 text-muted-foreground" />
       {shown.length === 0 ? (
-        <p data-testid="plan-nothing-due" className="min-w-0 leading-snug text-muted-foreground">{t('upcoming.nothing')}</p>
+        onViewDues ? (
+          <button
+            type="button"
+            data-testid="plan-nothing-due"
+            onClick={onViewDues}
+            className="-my-3 flex min-h-11 min-w-0 items-center gap-1 justify-self-start text-left leading-snug text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <span>{t('upcoming.nothing')}</span>
+            <Chevron />
+          </button>
+        ) : (
+          <p data-testid="plan-nothing-due" className="min-w-0 leading-snug text-muted-foreground">{t('upcoming.nothing')}</p>
+        )
       ) : (
       <ul className="min-w-0">
         {shown.map((d, i) => {

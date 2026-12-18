@@ -18,14 +18,14 @@ async function openCityView(page: Page) {
 }
 
 test.describe('Map world view', () => {
-  test('the top bar above the globe holds the menu button, not a blank band', async ({ page }) => {
+  test('the top bar above the globe stays one slim row (its keyboard-only Open menu is there)', async ({ page }) => {
     await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
     await goViaNav(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
     const bar = page.getByTestId('mobile-top-bar');
-    await expect(bar.getByRole('button', { name: 'Open menu' })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Open menu' })).toHaveCount(1);
     expect((await bar.boundingBox())!.height).toBeLessThan(56); // one slim row, not a tall band
     await expect(page.getByText(/^Unnamed (city|place)$/)).toHaveCount(0);
   });
