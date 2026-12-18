@@ -451,3 +451,14 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: month-only header.** Owner: "你这首页怎么把这个 December 这东西给我改成这样了？把我原来的那个日期还有月份放回来". pm-09 (#367) left only the month beside the artwork; the big day numeral, the month and "Wed · 2026" are back exactly as before. The artwork keeps its size.
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
+
+## Calendar month: a day's photos (2026-12, owner choosing)
+
+Owner: the month wall "isn't good-looking". The bottom day section is fine and the hand-drawn ring round a date is nice, but the photo under the circled date with its "9+" read as "nine photos" and it was unclear whether the ring meant the date, the photo or both.
+
+- **Rule for every look:** the only number in a day cell is the date. A photo count ("+4", "9+") is gone: next to a date it reads as another date.
+- **Three looks behind a temporary `?monthStyle=a|b|c`** (read once per load, `src/lib/monthStyle.ts`) so the owner can pick:
+  - **A, the photo is the day (default):** the cover fills a small tilted print, the date sits on a paper corner of it, more photos show as one or two print edges peeking out behind, and the picked day is one hand-drawn loop round the whole print, date and photo circled together. Days without photos keep the plain numeral, ring and one mark.
+  - **B, a stack of prints:** the date and ring as before, with one to three tiny paper prints fanned under it (one per photo, only the front one loads an image).
+  - **C, ink only:** dates with small hand-drawn ink dots in the day's activity colours (up to three) and a tiny inked print mark on a photo day. No images on the wall; photos stay in the day section below.
+- Once the owner picks, delete the other two and the param.

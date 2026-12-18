@@ -25,6 +25,7 @@ import {
 } from 'date-fns';
 import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, MoreHorizontal } from 'lucide-react';
 import { MonthDayCell } from '@/components/Calendar/MonthDayCell';
+import { getMonthStyle } from '@/lib/monthStyle';
 import { focusedMinutes } from '@/lib/dayTime';
 import { MonthDayPage, type DayPageItem } from '@/components/Calendar/MonthDayPage';
 import { DayDetailSheet } from '@/components/DayDetail/DayDetailSheet';
@@ -114,6 +115,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const isDarkMode = useIsDarkMode();
   const isMobile = useIsMobile();
+  const monthStyle = getMonthStyle();
   const { getWorkType } = useWorkTypes();
   const { user, isDemo, authReady } = useAuth();
   const [currentDate, setCurrentDate] = useState(initialDate ?? new Date());
@@ -887,6 +889,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                     count={events.length}
                     hasDue={inMonth && !!dueTitlesByDay?.has(dateStr)}
                     categories={dayCategories(events)}
+                    look={monthStyle}
                     onSelect={() => {
                       if (!inMonth) return;
                       setDaySlide(undefined);

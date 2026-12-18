@@ -86,39 +86,40 @@ describe('dayCoverPhoto / stepFocusDay', () => {
 });
 
 describe('Month photo wall', () => {
-  it('a day with a photo shows it as a small tilted thumbnail centred under the date, not edge to edge; the kept moment wins', () => {
+  it('a day with a photo becomes a small tilted print with its date on a paper corner; more photos are print edges, never a "+n"; the kept moment wins', () => {
     render(<CalendarView {...props} />);
     const c = cell(8);
     expect(c).toHaveAttribute('data-kind', 'photo');
-    const img = within(c).getByTestId('month-day-photo').querySelector('img')!;
+    expect(c).toHaveAttribute('data-look', 'a');
+    const print = within(c).getByTestId('month-day-photo');
+    const img = print.querySelector('img')!;
     expect(img.getAttribute('src')).toBe('/p/kept.jpg');
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img.className).toContain('object-cover');
-    expect(c).toHaveTextContent('8');
-    // Inset print: never fills the cell, tilted by at most 2 degrees, and "+n" counts the other photos.
-    const print = within(c).getByTestId('month-day-photo');
+    // The only number in the cell is the date (the old "9+" read like a second date).
+    expect(c.textContent).toBe('8');
+    expect(within(c).queryByTestId('month-day-more')).toBeNull();
+    expect(within(print).getByTestId('month-day-num')).toHaveTextContent('8');
+    // Inset print: never fills the cell, tilted by at most 2 degrees.
     expect(print.className).not.toContain('inset-0');
     const tilt = Number(/rotate\((-?[\d.]+)deg\)/.exec(print.getAttribute('style') ?? '')![1]);
     expect(Math.abs(tilt)).toBeGreaterThan(0);
     expect(Math.abs(tilt)).toBeLessThanOrEqual(2);
-    const more = within(c).getByTestId('month-day-more');
-    expect(more).toHaveTextContent('+2');
-    // The count rides on the print's corner instead of standing as its own block beside it.
-    expect(more.parentElement).toBe(print.parentElement);
-    expect(more.className).toContain('absolute');
-    // A thin frame, not the old thick white polaroid border.
-    expect(print.className).not.toMatch(/border-white|border-\[3px\]|border-b-\[7px\]|bg-white/);
-    expect(print.className).toContain('rounded-md');
-    expect(within(cell(30)).queryByTestId('month-day-more')).toBeNull();
+    // Three photos: two print edges peek out behind; one photo: none.
+    expect(within(c).getAllByTestId('month-day-edge')).toHaveLength(2);
+    expect(within(cell(30)).queryAllByTestId('month-day-edge')).toHaveLength(0);
+    // No thick white polaroid border.
+    expect(print.innerHTML).not.toMatch(/border-white|border-\[3px\]|border-b-\[7px\]|bg-white/);
   });
 
-  it('the numeral is plain text in one type size, never in a filled circle on a photo day', () => {
+  it('the numeral is plain text in one type size on days without a photo; on a photo day it is a paper corner, never a filled circle', () => {
     render(<CalendarView {...props} />);
-    for (const n of [8, 10, 12]) {
+    for (const n of [10, 12]) {
       const num = Array.from(cell(n).querySelectorAll('span')).find(el => el.textContent === String(n) && el.children.length <= 1)!;
       expect(num.className).toContain('text-subhead');
       expect(num.className).not.toMatch(/rounded-full|bg-/);
     }
+    expect(within(cell(8)).getByTestId('month-day-num').className).not.toContain('rounded-full');
     expect(cell(8).querySelector('.bg-gradient-to-b')).toBeNull();
   });
 
@@ -149,20 +150,23 @@ describe('Month photo wall', () => {
     expect(grid.querySelector('img[src="/p/apr30.jpg"]')).not.toBeNull();
   });
 
-  it('circles the picked day in the primary accent (no filled tint) and underlines today only when it is not picked', () => {
+  it('circles the picked day in the primary accent (no filled tint): a photo day gets one loop around the whole print; today is underlined only when not picked', () => {
     render(<CalendarView {...props} />);
-    const stroke = (c: HTMLElement) => within(c).getByTestId('doodle-circle').querySelector('path')!.getAttribute('stroke');
-    // Today (the 8th) is picked at first: one circle, no underline.
-    expect(stroke(cell(8))).toContain('--primary');
+    const stroke = (el: Element) => el.querySelector('path')!.getAttribute('stroke');
+    // Today (the 8th, a photo day) is picked at first: one loop round date and photo, no underline.
+    const loop = within(cell(8)).getByTestId('month-day-loop');
+    expect(stroke(loop)).toContain('--primary');
+    expect(within(cell(8)).getByTestId('month-day-photo').contains(loop)).toBe(true);
     expect(within(cell(8)).queryByTestId('doodle-underline')).toBeNull();
     fireEvent.click(cell(10));
-    expect(stroke(cell(10))).toContain('--primary');
+    expect(stroke(within(cell(10)).getByTestId('doodle-circle'))).toContain('--primary');
     expect(cell(10).className).not.toContain('bg-primary');
-    expect(within(cell(8)).queryByTestId('doodle-circle')).toBeNull();
+    expect(within(cell(8)).queryByTestId('month-day-loop')).toBeNull();
     expect(within(cell(8)).getByTestId('doodle-underline')).toBeInTheDocument();
     expect(cell(10)).toHaveAttribute('aria-pressed', 'true');
     expect(cell(12).querySelector('[data-testid="doodle-circle"]')).toBeNull();
     expect(screen.getAllByTestId('doodle-circle')).toHaveLength(1);
+    expect(screen.queryAllByTestId('month-day-loop')).toHaveLength(0);
   });
 
   it('keeps tap targets at least 44px tall', () => {
