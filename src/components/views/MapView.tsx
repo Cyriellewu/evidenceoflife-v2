@@ -1931,7 +1931,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
 
       {viewMode === 'world' && !worldQueryTrimmed && (
         <div className="px-5 mt-4 flex-1 overflow-y-auto">
-          <h2 className="font-handwriting text-title3 text-foreground mb-3">
+          <h2 className="font-handwriting text-headline font-normal text-foreground mb-2">
             {lang === 'zh' ? '到访城市' : 'Visited cities'}
           </h2>
           {cities.length === 0 ? (
@@ -1989,7 +1989,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
                         />
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="truncate font-semibold text-footnote">{city.cityName}</p>
+                        <p className="break-words font-serif text-subhead font-semibold leading-snug text-foreground">{city.cityName}</p>
                         {/* One line always: the country truncates, the count never wraps. */}
                         <p data-testid="city-card-meta" className="mt-0.5 flex min-w-0 items-baseline whitespace-nowrap text-caption text-muted-foreground/60">
                           {countryName && <span className="min-w-0 truncate">{countryName}</span>}
@@ -2027,7 +2027,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
         <div className="px-5 mt-4 flex-1 overflow-y-auto">
           <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="places-heading-row">
             <div className="flex min-w-0 items-center gap-2">
-              <h2 className="flex-shrink-0 font-handwriting text-title3 text-foreground">
+              <h2 className="flex-shrink-0 font-handwriting text-headline font-normal text-foreground">
                 {activeCategory === 'all'
                   ? t('map.allPlaces')
                   : t(categoryKeys.find(k => k.id === activeCategory)?.labelKey ?? 'map.allPlaces')

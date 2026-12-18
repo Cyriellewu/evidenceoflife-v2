@@ -452,6 +452,7 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
 
+
 ## Calendar day page on a phone: written like Recap (owner, 2026-12-18)
 Owner: "calendar 里面的每一条它也是现在是文字在图片下方…我觉得很不好" and "recap 页面的字体很好，但是 calendar 里面的中文字体跟 recap 页面不是同一个字体".
 - The phone day page under the month wall now uses phone Recap's layout C (`StreamNode journal`): each entry writes its time, then its words, then its prints. Entries without a photo are diary lines (hand-drawn rule, time above the words, sticker at the end). No paper cards, no two-up mini cards, no hour ruler, no clamped text.
@@ -519,3 +520,16 @@ Owner: "notes 这种东西……一个小便签儿……加到主页来，这样
 Owner: "每一页最上面都有那行, map 上面非得有吗? 去掉, 直接把地球顶在上面" and "地球的 info 你必须要有, 没意见, 但字可以小一点, 顶得整页都是".
 - **No top row on the phone Map:** the menu bar and the "N cities · M countries" line are gone; the globe frame starts at the top edge (under the safe area). Day route is a small ink icon in the globe's empty top-left corner. The count line is dropped on phones (the Visited cities list says the same); desktop keeps its header. A city keeps one breadcrumb line (All › Country › City) as its way back.
 - **Credits stay** (license), collapsed to the (i). Opened, they are a small card-coloured box in the bottom-right corner, at most 11rem wide, in the caption size and the app's serif, wrapping to two lines; never a full-width strip over the globe. The (i) has a 44px tap area and stays open until tapped again.
+
+## Map travel stamps: a collector's shelf (2026-12)
+
+Owner: "Travel stamps / Visited cities subtitles are very big. The stamps are ugly; nobody would want to collect them. No animation, no effects." Then: "Let me choose the style."
+
+- **Headings:** Map's section headings ("Travel stamps", "Visited cities", the city view's "All places") are `font-handwriting text-headline font-normal` (17px, the Recap journal-title size), not `text-title3`. This supersedes the "Map uses the Profile section heading" line in the headings audit. "Travel stamps" carries a quiet real count ("3 cities"), never an invented total.
+- **City rows:** the city name is a serif `text-subhead` line that wraps (no truncation); places, kinds and visits stay smaller and muted.
+- **Shelf:** the stamps you have (newest first), then faint dashed outlines where the next ones go, four slots to a row (more scroll sideways). Stamps are drawn in SVG from the existing stamp inks, with a slight per-name tilt and paper grain.
+- **Three looks to choose from, `?stampStyle=a|b|c` (temporary, default a):** A classic perforated postage stamp with a round postmark (city on the ring, month and year inside) over the top-right corner; B passport entry marks in uneven rubber-stamp ink pressed onto one ivory passport page; C die-cut luggage labels (ink body, landmark medallion, city across a band, a small month seal). There is no appearance-preferences surface in Settings, so no saved preference yet; the owner's pick becomes the only look.
+- **One moment of motion:** when the Map opens the newest stamp is pressed in (drop, squash, settle, ~420ms) and its postmark ink fades in after it. Tapping a stamp turns it over (city, first–last visit, visit count); tapping its back opens the city on the globe. Transform and opacity only; under prefers-reduced-motion there is no press and the turn is an instant swap.
+- **Not changed:** the Postmarks album (Travel tab) still uses the older `TravelStamp` drawing.
+- **Risk to watch:** B in dark mode is a bright ivory page under the globe; if it reads as a slab, prefer A or C.
+

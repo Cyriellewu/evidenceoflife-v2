@@ -32,6 +32,8 @@ export interface CityStamp {
   lat: number | null;
   lng: number | null;
   firstVisit: string | null;
+  /** Most recent day you were there (null when no dates are known). */
+  lastVisit: string | null;
   visitCount: number;
 }
 
@@ -42,6 +44,7 @@ export interface TravelStamps {
 
 const day = (d: string) => d.slice(0, 10);
 const earlier = (a: string | null, b: string | null) => (a && b ? (a <= b ? a : b) : a ?? b);
+const later = (a: string | null, b: string | null) => (a && b ? (a >= b ? a : b) : a ?? b);
 const byFirstVisit = <T extends { firstVisit: string | null }>(a: T, b: T) =>
   a.firstVisit && b.firstVisit ? a.firstVisit.localeCompare(b.firstVisit) : a.firstVisit ? -1 : b.firstVisit ? 1 : 0;
 
@@ -63,6 +66,7 @@ export function collectTravelStamps(sources: TravelSource[]): TravelStamps {
     const prev = cities.get(key) ?? cities.get(`${name.toLowerCase()}|`);
     if (prev) {
       prev.firstVisit = earlier(prev.firstVisit, dates[0] ?? null);
+      prev.lastVisit = later(prev.lastVisit, dates[dates.length - 1] ?? null);
       prev.visitCount += dates.length;
       if (!prev.countryCode && code) prev.countryCode = code;
       if (!prev.country && rawCountry) prev.country = rawCountry;
@@ -70,7 +74,7 @@ export function collectTravelStamps(sources: TravelSource[]): TravelStamps {
     }
     cities.set(key, {
       id: s.id, city: name, country: rawCountry, countryCode: code,
-      lat: s.lat ?? null, lng: s.lng ?? null, firstVisit: dates[0] ?? null, visitCount: dates.length,
+      lat: s.lat ?? null, lng: s.lng ?? null, firstVisit: dates[0] ?? null, lastVisit: dates[dates.length - 1] ?? null, visitCount: dates.length,
     });
   }
   const cityList = [...cities.values()].sort(byFirstVisit);
