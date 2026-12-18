@@ -451,3 +451,8 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: month-only header.** Owner: "你这首页怎么把这个 December 这东西给我改成这样了？把我原来的那个日期还有月份放回来". pm-09 (#367) left only the month beside the artwork; the big day numeral, the month and "Wed · 2026" are back exactly as before. The artwork keeps its size.
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
+
+## Recap moment note is a visible line (owner, 2026-12-18)
+Owner: "每一条里面的详细信息好像没有办法记录" (there's no way to record an entry's details). The note existed but was hidden: in the editor it lived on the lines under the title with nothing on screen saying so, and in the bottom composer lines under the title were flattened into the title.
+- **Editor:** the title, then a quiet handwritten "Write a note…" / "写点什么…" line under it, always shown (the same line as a task's editor; no box, no button, no label). Enter in the title on a phone moves on to the note. Tapping a note opens the editor with the caret in the note. Saved in the same title + note form as before.
+- **Composer:** lines under the first are kept as the note, line breaks included; one long paragraph is still summarised as before.
