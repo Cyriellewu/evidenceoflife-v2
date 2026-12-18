@@ -27,15 +27,16 @@ const cities = [city('a', 'Alpha', 10, 20), city('b', 'Beta', 30, 40)];
 
 const wrapped = (ui: React.ReactNode) => render(<>{ui}</>);
 
-describe('Map section headings share one style (the Profile section heading)', () => {
-  it('Travel stamps and Visited cities both use the Profile section heading (handwriting text-title3 text-foreground)', async () => {
+describe('Map section headings share one style (handwriting, normal section size)', () => {
+  it('Travel stamps and Visited cities share one heading style (handwriting text-headline, regular weight)', async () => {
     wrapped(<MapView moments={[]} placesData={{ cities, loading: false }} onOpenPostmarks={vi.fn()} />);
     const strip = await screen.findByTestId('travel-strip');
     const stamps = strip.querySelector('h3')!;
     const visited = screen.getByText('Visited cities');
     for (const h of [stamps, visited]) {
       expect(h.className).toContain('font-handwriting');
-      expect(h.className).toContain('text-title3');
+      // Owner (2026-12): text-title3 was too big for these subtitles.
+      expect(h.className).toContain('text-headline');
       expect(h.className).toContain('text-foreground');
       expect(h.className).not.toContain('text-muted-foreground');
       expect(h.className).not.toContain('text-foreground/');
@@ -56,7 +57,8 @@ describe('Map section headings share one style (the Profile section heading)', (
     const row = await screen.findByTestId('places-heading-row');
     const h = row.querySelector('h2')!;
     expect(h.className).toContain('font-handwriting');
-    expect(h.className).toContain('text-title3');
+    expect(h.className).toContain('text-headline');
+    expect(h.className).not.toContain('text-title3');
     expect(h.className).not.toContain('text-muted-foreground');
   });
 });

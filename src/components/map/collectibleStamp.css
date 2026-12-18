@@ -1,0 +1,29 @@
+/* Map travel stamps: one orchestrated moment, transform and opacity only.
+   Everything here is off under prefers-reduced-motion (the stamp is simply there,
+   and turning it over is an instant swap). */
+
+.stamp-flip { perspective: 600px; }
+.stamp-flip-inner { position: relative; display: block; transform-style: preserve-3d; }
+/* The front sets the size; the back lies over it (and may run a little longer for a long name). */
+.stamp-flip-inner > * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.stamp-flip-back { transform: rotateY(180deg); }
+.stamp-flip[aria-pressed='true'] .stamp-flip-inner { transform: rotateY(180deg) translateY(-3px); }
+
+@keyframes stamp-press {
+  0% { transform: translateY(-10px) scale(1.32); opacity: 0; }
+  45% { transform: translateY(0) scale(0.94); opacity: 1; }
+  70% { transform: scale(1.03); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes stamp-ink-in {
+  0% { opacity: 0; transform: scale(1.25); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stamp-flip-inner { transition: transform 420ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+  .stamp-flip:active .stamp-flip-inner { transform: translateY(1px) scale(0.97); }
+  .stamp-flip[aria-pressed='true']:active .stamp-flip-inner { transform: rotateY(180deg) scale(0.97); }
+  .stamp-landing { animation: stamp-press 420ms cubic-bezier(0.3, 0.7, 0.3, 1) 280ms both; }
+  .stamp-landing .stamp-ink { transform-box: fill-box; transform-origin: center; animation: stamp-ink-in 300ms ease-out 560ms both; }
+}

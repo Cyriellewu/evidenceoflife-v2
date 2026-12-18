@@ -111,13 +111,14 @@ describe('TravelStampStrip', () => {
     expect(onSeeAll).toHaveBeenCalled();
   });
 
-  it('is one compact scrollable row of small stamps that keeps up to 8 stamps', () => {
+  it('is one scrollable shelf row: four stamp slots fill the width, more scroll sideways', () => {
     wrap(<TravelStampStrip cities={cities} limit={20} onSeeAll={vi.fn()} />);
     const row = screen.getByTestId('travel-strip-row');
     expect(row.className).toContain('overflow-x-auto');
     expect(row.className).toContain('flex-nowrap');
     const first = screen.getAllByTestId('travel-strip-item')[0].parentElement!;
-    expect(first.className).toContain('w-11');
+    // Owner (2026-12): the 44px thumbnails were too small to want to collect.
+    expect(first.className).toContain('w-[calc((100%-1.875rem)/4)]');
     expect(first.className).toContain('shrink-0');
   });
 

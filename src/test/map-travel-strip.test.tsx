@@ -32,6 +32,9 @@ describe('Map travel stamp strip', () => {
     fireEvent.click(screen.getByTestId('travel-strip-all'));
     expect(onOpenPostmarks).toHaveBeenCalledTimes(1);
 
+    // First tap turns the stamp over; the second (on its back) focuses the city.
+    fireEvent.click(screen.getAllByTestId('travel-strip-item')[0]);
+    expect(onFocusLocation).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByTestId('travel-strip-item')[0]);
     expect(onFocusLocation).toHaveBeenCalledTimes(1);
     expect(onFocusLocation.mock.calls[0][0]).toMatchObject({ lat: expect.any(Number), lng: expect.any(Number) });
