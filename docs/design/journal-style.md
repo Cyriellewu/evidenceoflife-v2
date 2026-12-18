@@ -414,7 +414,7 @@ Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is go
 
 Owner picked layout A; note on A: "不想要贴纸" (no stickers).
 
-- **Cover:** a taller photo print (`recap-card`, -0.8° lean) held by one subtle washi strip (`WashiTape`, `bg-primary/20`; tape is not a sticker). The menu doodle stays on its own line above it.
+- **Cover:** a taller photo print (`recap-card`, -0.8° lean) held by one subtle washi strip (`WashiTape`, `bg-primary/20`; tape is not a sticker). (The opener line above it is gone: the drawer opens by the left-edge swipe only, 2026-12-17.)
 - **Today line:** small handwriting (`text-subhead`, muted); each clause only when it has something to say: no "0m", no "0 logged", no "0 days" (`profileTodayNote`).
 - **Photos:** a few small prints, each taped, tilted by `printTiltFor(url)` (seeded, ±6°), overlapping slightly. Real photos only: keepsake cut-outs (sticker art) are left out of the row, the album and Recent.
 - **Collection:** one plain handwritten "Collection ›" line; no sticker or postmark previews (the keepsakes page itself is unchanged).
@@ -446,3 +446,8 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Before a draw:** just the stick cup (smaller) with "Draw a stick", and the quiet "Edit dishes" foot link.
 - **After a draw:** the cup gives way to one small tilted sticky note (the Life Replay note's `note-tone note-cream` paper with a strip of tape) with only the dish name handwritten on it; long names wrap, never cut. Under it, two compact buttons: "Draw again" (outline) and "Stick on today" (ink, the main action). "Stick on today" behaves as before.
 - **Cut:** the dish doodle and the "Picked for dinner, one of 6" line on the slip (the doodle still appears on the Recap sticker once stuck). The quiet "Or plan it on today's timeline" link stays under the buttons, in footnote size.
+
+## Phone Day header and drawer opener (owner, 2026-12-17)
+- **Rejected: month-only header.** Owner: "你这首页怎么把这个 December 这东西给我改成这样了？把我原来的那个日期还有月份放回来". pm-09 (#367) left only the month beside the artwork; the big day numeral, the month and "Wed · 2026" are back exactly as before. The artwork keeps its size.
+- **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
+- **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
