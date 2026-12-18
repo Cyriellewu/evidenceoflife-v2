@@ -430,6 +430,8 @@ interface JournalEntryProps {
   mediaSide: 'left' | 'right';
   mediaStack: boolean;
   tape: boolean;
+  /** Stacked prints take the column's full width (`StreamNode` `mediaFull`). */
+  mediaFull?: boolean;
   children: ReactNode;
 }
 
@@ -442,7 +444,7 @@ interface JournalEntryProps {
  * - Without: a diary line (`MarginLine`). No box, no fill.
  * Every entry writes its time on a small line right above its words; there is no time column.
  */
-function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick, stickerLabel, headerExtra, media, mediaSide, mediaStack, tape, children }: JournalEntryProps) {
+function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick, stickerLabel, headerExtra, media, mediaSide, mediaStack, tape, mediaFull = false, children }: JournalEntryProps) {
   const art = (size: number) => <RecapSticker kind={sticker} color={color} seed={entryId} size={size} className={cn(fresh && 'doodle-pop')} />;
   const stickerEl = (cls: string, size: number) => onStickerClick ? (
     <button type="button" aria-label={stickerLabel} onClick={onStickerClick} className={cn('flex rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', cls)}>{art(size)}</button>
@@ -459,19 +461,22 @@ function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick,
     );
   }
 
-  const right = mediaSide === 'right';
-  const tilt = cascadeTiltFor(entryId, mediaSide);
+  const full = mediaStack && mediaFull;
+  const right = !full && mediaSide === 'right';
+  // A print across the whole column leans half as far, so its corners stay inside the page.
+  const tilt = cascadeTiltFor(entryId, mediaSide) / (full ? 2 : 1);
   // Tape on the outer corner, the sticker on the inner one (toward the page's middle), as in the mock.
   const print = (
     <div
       data-testid="recap-print"
       data-side={mediaSide}
+      data-full={full ? 'true' : undefined}
       style={{ '--tilt': `${tilt}deg` } as CSSProperties}
       className={cn(
         'relative z-0 flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0',
-        // A stack spans the column, less a little room for its lean and sticker (overflow is clipped);
-        // a single print takes half, the words the other half.
-        mediaStack ? 'mx-auto w-[calc(100%-1.5rem)]' : 'w-1/2 max-w-[220px]',
+        // Calendar day page: the prints fill the column. Recap: a stack spans the column, less a
+        // little room for its lean and sticker (overflow is clipped); a single print takes half.
+        full ? 'w-full' : mediaStack ? 'mx-auto w-[calc(100%-1.5rem)]' : 'w-1/2 max-w-[220px]',
       )}
     >
       {tape && <WashiTape corner={right ? 'right' : 'left'} tilt={tapeTiltFor(entryId)} color={color} />}
@@ -509,7 +514,7 @@ function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick,
  * The tilt (print only) and tape corner derive from the entry id, never random per
  * render. Shared by Today's Recap, the Calendar month day page and the Profile.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, written, fullWidth = false, journal = false, children }: {
+export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, written, fullWidth = false, journal = false, mediaFull = false, children }: {
   fresh?: boolean; /** A dish just stuck on from the food wheel: its sticker presses on once (not under reduced motion). */ stuck?: boolean; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
@@ -535,6 +540,8 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
   fullWidth?: boolean;
   /** Phone Day › Recap only: layout C (`JournalEntry`). Calendar and Profile leave it off and keep their look. */
   journal?: boolean;
+  /** Layout C with `mediaStack`: the prints span the column under the words (phone Calendar day page). */
+  mediaFull?: boolean;
   /** Kept for callers that still pass them; the sticker replaced the dot. */
   nodeVariant?: number; nodeIndex?: number;
 }) {
@@ -606,6 +613,7 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
         media={media}
         mediaSide={mediaSide}
         mediaStack={mediaStack}
+        mediaFull={mediaFull}
         tape={tape}
       >
         {children}

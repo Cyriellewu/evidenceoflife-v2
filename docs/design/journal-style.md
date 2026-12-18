@@ -452,6 +452,13 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
 
+## Calendar day page on a phone: written like Recap (owner, 2026-12-18)
+Owner: "calendar 里面的每一条它也是现在是文字在图片下方…我觉得很不好" and "recap 页面的字体很好，但是 calendar 里面的中文字体跟 recap 页面不是同一个字体".
+- The phone day page under the month wall now uses phone Recap's layout C (`StreamNode journal`): each entry writes its time, then its words, then its prints. Entries without a photo are diary lines (hand-drawn rule, time above the words, sticker at the end). No paper cards, no two-up mini cards, no hour ruler, no clamped text.
+- **Prints span the column** (`mediaFull` + `RecapPhotoCollage fill`): no half-width print beside an empty strip. A single print across the column is 4:3 (4:5 filled the whole screen); several prints fill the width.
+- **Same face as Recap:** titles carry `data-recap-title`, so they are written in LXGW WenKai (`font-handwriting`, regular weight) like Recap, Chinese included; notes stay serif. The emoji prefix is gone (the sticker already says it).
+- The whole time-and-words block is the tap target that opens the entry; the print still opens the photo viewer. Desktop's agenda beside the wall is unchanged.
+
 ## Recap moment note is a visible line (owner, 2026-12-18)
 Owner: "每一条里面的详细信息好像没有办法记录" (there's no way to record an entry's details). The note existed but was hidden: in the editor it lived on the lines under the title with nothing on screen saying so, and in the bottom composer lines under the title were flattened into the title.
 - **Editor:** the title, then a quiet handwritten "Write a note…" / "写点什么…" line under it, always shown (the same line as a task's editor; no box, no button, no label). Enter in the title on a phone moves on to the note. Tapping a note opens the editor with the caret in the note. Saved in the same title + note form as before.
