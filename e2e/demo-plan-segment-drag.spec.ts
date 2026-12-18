@@ -100,12 +100,15 @@ test.describe('phone', () => {
     await expect(page.locator('[data-touch-drag-ghost]')).toHaveCount(0);
   });
 
-  test('holding still without moving still toggles the daily repeat', async ({ page }) => {
+  test('holding still opens the task menu and leaves the daily repeat alone', async ({ page }) => {
+    // Owner report: the hold used to switch on "repeat daily" silently while the menu popped up.
     await openGrouped(page);
     await addTo(page, 'Morning', 'Repeat me');
     const at = await centre(row(page, 'Repeat me'));
     await touchDrag(page, at, at, 900);
-    await expect(page.getByText(/Set to repeat daily/i).first()).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Repeat daily' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Delete task' })).toBeVisible();
+    await expect(page.getByText(/Set to repeat daily/i)).toHaveCount(0);
     expect(await segmentOf(page, 'Repeat me')).toBe('Morning');
   });
 

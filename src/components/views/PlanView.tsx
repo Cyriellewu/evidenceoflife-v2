@@ -18,7 +18,8 @@ import { hapticTap, playDoneTick } from '@/lib/feedback';
 import { mergeCarriedTodos, presentCarryOnTimeline } from '@/lib/carryTodos';
 import { buildTodoOrderUpdates, compareTodoListOrder } from '@/lib/todoOrdering';
 import { useTouchTaskDrag } from '@/hooks/useTouchTaskDrag';
-import { RECURRING_HOLD_MS, TOUCH_RECURRING_HOLD_MS } from '@/lib/touchTaskDrag';
+import { TOUCH_DRAG_HOLD_MS } from '@/lib/touchTaskDrag';
+import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
 import { isDailyRepeatTodo } from '@/lib/recurringTodos';
 import { extractLeadingEmoji } from '@/lib/emoji';
@@ -517,42 +518,25 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     onToggleRecurring(next);
   };
   const isDark = useIsDarkMode();
-  const holdTimerRef = useRef<number | null>(null);
-  const holdOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const holdFiredRef = useRef(false);
   const suppressTitleClickRef = useRef(false);
   const titleClickTimerRef = useRef<number | null>(null);
-  const [holding, setHolding] = useState(false);
-
-  const clearHold = () => {
-    if (holdTimerRef.current != null) window.clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = null;
-    holdOriginRef.current = null;
-    setHolding(false);
-  };
 
   useEffect(() => () => {
-    if (holdTimerRef.current != null) window.clearTimeout(holdTimerRef.current);
     if (titleClickTimerRef.current != null) window.clearTimeout(titleClickTimerRef.current);
   }, []);
 
-  // Long-press toggles daily repeat both ways: the same hold that sets it
-  // clears it once the row is already recurring. A quick right-click still
-  // opens the menu. Movement (a drag) cancels the hold.
-  const armRecurringHold = (e: React.PointerEvent) => {
-    if (isEditing || e.button !== 0) return;
-    const target = e.target as HTMLElement;
-    if (target.closest('button, input, a, textarea')) return;
-    holdFiredRef.current = false;
-    holdOriginRef.current = { x: e.clientX, y: e.clientY };
-    setHolding(true);
-    holdTimerRef.current = window.setTimeout(() => {
-      holdTimerRef.current = null;
-      holdFiredRef.current = true;
-      suppressTitleClickRef.current = true;
-      setHolding(false);
-      setDaily(!isDaily);
-    }, e.pointerType === 'touch' ? TOUCH_RECURRING_HOLD_MS : RECURRING_HOLD_MS);
+  // A long press (touch) or right-click opens the task menu (repeat daily,
+  // delete). It used to flip daily repeat silently, and the menu popping up at
+  // the same moment made the row flash (owner report). The release that ends
+  // a long press must not also start renaming the title.
+  const onMenuOpenChange = (open: boolean) => {
+    if (!open) return;
+    suppressTitleClickRef.current = true;
+    window.setTimeout(() => { suppressTitleClickRef.current = false; }, 600);
+    if (titleClickTimerRef.current != null) {
+      window.clearTimeout(titleClickTimerRef.current);
+      titleClickTimerRef.current = null;
+    }
   };
 
   // Live colour for a running task = the same colour the timeline block and
@@ -591,17 +575,19 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     : "";
 
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={onMenuOpenChange}>
       <ContextMenuTrigger asChild>
     <div
       data-testid="plan-task-card"
       data-task-id={todo.id}
       className={cn(
         "relative flex w-full max-w-[920px] flex-col transition-colors",
-        holding && "brightness-110",
         containerCls
       )}
     >
+    {/* Phone: swipe the row left to delete (Undo in the toast). A finger that
+        rests first is the press-and-hold drag between sections instead. */}
+    <SwipeToDeleteRow onDelete={onDelete} touchOnly maxHoldMs={TOUCH_DRAG_HOLD_MS}>
     <div
       className={cn(
         "group relative flex w-full select-none items-start gap-3 px-1.5 md:h-[50px] md:items-center",
@@ -609,29 +595,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       )}
       draggable={!isEditing}
       data-task-row={todo.id}
-      onPointerDown={armRecurringHold}
-      onPointerMove={e => {
-        const origin = holdOriginRef.current;
-        if (!origin) return;
-        const dx = e.clientX - origin.x;
-        const dy = e.clientY - origin.y;
-        if (dx * dx + dy * dy > 64) clearHold();
-      }}
-      onPointerUp={clearHold}
-      onPointerCancel={clearHold}
-      onPointerLeave={clearHold}
-      onContextMenu={e => {
-        if (!holdOriginRef.current && !holdFiredRef.current) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (!holdFiredRef.current) {
-          holdFiredRef.current = true;
-          suppressTitleClickRef.current = true;
-          setDaily(!isDaily);
-        }
-        clearHold();
-      }}
-      onDragStart={e => { clearHold(); if (isEditing) { e.preventDefault(); return; } onDragStart(e); }}
+      onDragStart={e => { if (isEditing) { e.preventDefault(); return; } onDragStart(e); }}
       onDragEnd={onDragEnd}
       onDoubleClick={e => {
         e.preventDefault();
@@ -966,6 +930,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         )}
       </div>
     </div>
+    </SwipeToDeleteRow>
     {isExpanded && !isEditing && (
       <div data-testid="plan-task-steps" className="relative flex flex-col gap-0 py-1 pl-[38px] pr-1.5 before:absolute before:bottom-3 before:left-[16px] before:top-0 before:w-px before:bg-foreground/[0.14] before:content-['']">
         {steps.map(step => {
@@ -1364,24 +1329,39 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               <span>{lang === 'zh' ? '添加步骤' : 'Add step'}</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onDelete}
-            className="mr-[-6px] flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 transition-colors hover:text-destructive md:hidden"
-            title={lang === 'zh' ? '删除任务' : 'Delete task'}
-            aria-label={lang === 'zh' ? '删除任务' : 'Delete task'}
-          >
-            <Trash2 size={14} />
-          </button>
+          {(showAddStepInput || stepCount === 0) && (
+            // Removes only this new step line. (A whole-task trash used to sit
+            // here on phones and deleted the task when the owner meant the step.)
+            <button
+              type="button"
+              // Keep focus in the input so its blur doesn't save a half-typed step first.
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => {
+                setNewStepTitle('');
+                setShowAddStepInput(false);
+                if (stepCount === 0) setIsExpanded(false);
+              }}
+              className="mr-[-6px] flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 transition-colors hover:text-foreground md:h-8"
+              title={lang === 'zh' ? '移除这一步' : 'Remove step'}
+              aria-label={lang === 'zh' ? '移除这一步' : 'Remove step'}
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
       </div>
     )}
     </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-56">
+      {/* Above the docked composer: a long press on a low row opens the menu over it. */}
+      <ContextMenuContent className="z-[90] w-56">
         <ContextMenuItem onSelect={() => setDaily(!isDaily)}>
           <Repeat size={14} className={cn("mr-2", isDaily ? "text-primary" : "text-muted-foreground")} />
           <span>{isDaily ? tLang('plan.stopRepeatDaily') : tLang('plan.repeatDaily')}</span>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">
+          <Trash2 size={14} className="mr-2" />
+          <span>{lang === 'zh' ? '删除任务' : 'Delete task'}</span>
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
@@ -3202,7 +3182,8 @@ export function PlanView({
                   ))}
                 </div>
               ) : (
-                <div className="space-y-4">
+                // Anytime / Morning / Afternoon / Evening read as separate groups (owner: gaps were too tight).
+                <div className="space-y-7">
                 {grouped.map((seg) => (
                   <div key={seg.id} data-drop-segment={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}

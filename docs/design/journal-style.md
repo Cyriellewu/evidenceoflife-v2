@@ -438,3 +438,11 @@ Owner was shown three phone timer designs (A quiet ring, B journal page, C big p
 
 ## Choose a place: no truncated rows (owner, 2026-12-17)
 Owner, searching "Columbia university" ("地址有问题"): the fallback row read 'Save "Columbia university" at my current …'. The typed-name row and the "Current address" row now wrap to a second line instead of ending in "…". Search results put the exact name first ("Columbia University" above "Columbia University Bookstore").
+
+## Deleting a Plan task on a phone (owner report, 2026-12)
+
+- **Swipe left deletes.** A Plan task row on a phone swipes left to delete, the same red reveal and Undo toast as Notes checklist items (`SwipeToDeleteRow`, touch only). A finger that rests first is still the press-and-hold drag between sections; the left screen edge stays the nav drawer's.
+- **Long press opens the task menu, never toggles repeat.** It used to set "repeat daily" silently while the menu popped up, so the row flashed. Now a long press (or right-click) opens one menu: Repeat daily / Stop repeating daily, and Delete task. Double-click (desktop) still toggles repeat.
+- **The × beside a new step removes only that step.** The phone-only trash that sat on the empty "Add step" line deleted the whole task; it is gone. Desktop deletes from the row's hover trash or the right-click menu.
+- **Demo:** a deleted sample task stays deleted for the visit (the demo used to re-seed it on the refetch that follows every delete, so nothing could be deleted on /demo-app).
+- **Section gaps.** Anytime / Morning / Afternoon / Evening sit further apart (`space-y-7`, was `space-y-4`) so the groups read as separate.
