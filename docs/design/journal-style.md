@@ -452,6 +452,12 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
 
+### Day header date order (owner, 2026-12-18)
+- "我 December 不可能是插在两个日期中间": on phone the month must not sit between
+  the day numeral and its weekday · year. Phone reads, right-aligned:
+  month (bold italic), then the big numeral, then "Thu · 2026" right under it.
+  The month wraps rather than truncates.
+
 ## Deleting a Plan task on a phone (owner report, 2026-12)
 
 - **Swipe left deletes.** A Plan task row on a phone swipes left to delete, the same red reveal and Undo toast as Notes checklist items (`SwipeToDeleteRow`, touch only). A finger that rests first is still the press-and-hold drag between sections; the left screen edge stays the nav drawer's.

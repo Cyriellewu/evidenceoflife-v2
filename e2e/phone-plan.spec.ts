@@ -38,6 +38,13 @@ test.describe('Plan Tasks pane @phone', () => {
     // The owner rejected a month-only header: the day numeral and weekday are back beside the month.
     await expect(header).toContainText(/Wed/);
     await expect(header).toContainText(/(^|\D)8(\D|$)/);
+    // Owner: the month never sits between the day numeral and its weekday.
+    // It reads December, then 17, then Thu · 2026 right under the numeral.
+    const monthBox = (await month.boundingBox())!;
+    const dayBox = (await header.getByText(/^8$/).first().boundingBox())!;
+    const weekdayBox = (await header.getByText(/^Wed$/).first().boundingBox())!;
+    expect(monthBox.y + monthBox.height, 'month above day').toBeLessThanOrEqual(dayBox.y + 2);
+    expect(dayBox.y + dayBox.height, 'weekday under day').toBeLessThanOrEqual(weekdayBox.y + 2);
     // No logo/☰/doodle opener: the drawer opens by a left-edge swipe; the
     // keyboard-only button is clipped to nothing until focused.
     await expect(page.getByTestId('menu-opener-mark')).toHaveCount(0);
