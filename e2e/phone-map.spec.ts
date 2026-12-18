@@ -7,8 +7,8 @@ import { openStress, shot } from './support/stress';
 // South Lake Tahoe-like pair of places), a place with a very long name, and a
 // city whose country is long ("United Arab Emirates").
 
-// City cards are labelled "Name — N places"; the travel stamp strip under the
-// globe has its own "Name, Mon YYYY" buttons, so selectors match the em dash.
+// City cards are labelled "Name — N places" (each one carries its travel stamp),
+// so selectors match the em dash.
 test.describe('Map list @phone', () => {
   test.beforeEach(async ({ page }, info) => {
     await openStress(page);
@@ -71,19 +71,24 @@ test.describe('Map top edge and globe credits @phone', () => {
     await expect(page.getByText('Visited cities')).toBeVisible();
   });
 
-  test('no top row: the globe frame starts right under the demo strip, Day route floats over it', async ({ page }) => {
+  // Map redesign (2026-12, owner: "a search bar normally goes at the very top"): still no app
+  // top bar; the first row is the find-a-place line with Day route beside it, then the globe.
+  test('search line on top with Day route beside it, then the globe', async ({ page }) => {
     await expect(page.getByTestId('mobile-top-bar')).toHaveCount(0);
     await expect(page.getByText(/^\d+ cit(y|ies) · \d+ countr(y|ies)$/)).toHaveCount(0);
     const strip = (await page.locator('.nav-demo-strip').boundingBox())!;
+    const row = (await page.getByTestId('map-top-row').boundingBox())!;
+    const search = (await page.getByTestId('world-place-search').boundingBox())!;
     const frame = (await page.getByTestId('map-frame').boundingBox())!;
     // The demo strip is demo chrome; the test browser has no notch, so the safe area is 0.
-    expect(frame.y - (strip.y + strip.height)).toBeLessThanOrEqual(8);
-    const route = page.getByRole('button', { name: 'Day route' });
+    expect(row.y - (strip.y + strip.height)).toBeLessThanOrEqual(8);
+    expect(search.y + search.height).toBeLessThanOrEqual(frame.y);
+    const route = page.getByTestId('map-top-row').getByRole('button', { name: 'Day route' });
     await expect(route).toBeVisible();
     const r = (await route.boundingBox())!;
-    expect(r.y).toBeGreaterThanOrEqual(frame.y);
-    expect(r.y + r.height).toBeLessThanOrEqual(frame.y + frame.height);
+    expect(r.y + r.height).toBeLessThanOrEqual(frame.y);
     expect(r.height).toBeGreaterThanOrEqual(44);
+    expect(search.height).toBeGreaterThanOrEqual(44);
   });
 
   test('expanded credits are a small box in their corner, links work, the toggle is a 44px target', async ({ page }) => {
@@ -115,33 +120,28 @@ test.describe('Map top edge and globe credits @phone', () => {
   });
 });
 
-// Owner: "Travel stamps / Visited cities headings are very big; the stamps are ugly,
-// nobody would want to collect them, and there is no animation."
-test.describe('Map travel stamps shelf @phone', () => {
+// Map redesign (2026-12, owner: "the stamps are way too crude"; "everything under the globe takes
+// space and doesn't explain itself"): the separate stamp shelf is gone; every city row carries
+// its own engraved stamp and says how often and since when.
+test.describe('Map visited cities with stamps @phone', () => {
   test.beforeEach(async ({ page }) => {
     await openStress(page);
     await goViaNav(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
   });
 
-  test('headings are the normal section size; stamps are perforated with a postmark; tap turns one over', async ({ page }) => {
-    const strip = page.getByTestId('travel-strip');
-    await expect(strip).toBeVisible();
-    for (const h of [strip.locator('h3'), page.getByText('Visited cities')]) {
-      expect(await h.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeLessThanOrEqual(17);
-    }
-    const first = strip.getByTestId('collectible-stamp').first();
-    await expect(first).toHaveAttribute('data-stamp-style', 'a');
-    await expect(first.locator('[data-part="perforation"]')).toHaveCount(1);
-    await expect(first.locator('[data-part="postmark"]')).toHaveCount(1);
-    await expect(strip.getByTestId('travel-strip-slot').first()).toBeAttached();
-    await expectNoHorizontalOverflow(page, { ignore: ['.leaflet-container', '.maplibregl-map', '[data-testid="travel-strip-row"]'] });
-
-    const item = strip.getByTestId('travel-strip-item').first();
-    await item.click();
-    await expect(item).toHaveAttribute('aria-pressed', 'true');
-    await expect(item.getByTestId('stamp-back')).toContainText(/visit/);
-    // Still on the world view: turning a stamp over does not leave the shelf.
-    await expect(page.getByText('Visited cities')).toBeVisible();
+  test('one section, normal heading size; each city row has a perforated stamp with a postmark; tap opens the city', async ({ page }) => {
+    await expect(page.getByTestId('travel-strip')).toHaveCount(0);
+    expect(await page.getByText('Visited cities').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeLessThanOrEqual(17);
+    const row = page.locator('[aria-label^="New York —"]');
+    const stamp = row.getByTestId('collectible-stamp');
+    await expect(stamp).toHaveAttribute('data-stamp-style', 'a');
+    await expect(stamp.locator('[data-part="perforation"]')).toHaveCount(1);
+    await expect(stamp.locator('[data-part="postmark"]')).toHaveCount(1);
+    await expect(stamp.locator('[data-art="new-york"]')).toHaveCount(1);
+    await expect(row.getByTestId('city-first-visit')).toContainText(/Since/);
+    await expectNoHorizontalOverflow(page, { ignore: ['.leaflet-container', '.maplibregl-map'] });
+    await row.click();
+    await expect(page.getByTestId('places-heading-row')).toBeVisible();
   });
 });

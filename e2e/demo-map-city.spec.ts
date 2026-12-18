@@ -17,7 +17,8 @@ async function openCityView(page: Page) {
 }
 
 test.describe('Map world view', () => {
-  test('no top row above the globe (owner: the globe sits at the top), and no unnamed cities', async ({ page }) => {
+  // Map redesign (2026-12): no app top bar; the find-a-place line and Day route are the first row, then the globe.
+  test('no app top bar above the globe, Day route beside the search, and no unnamed cities', async ({ page }) => {
     await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });

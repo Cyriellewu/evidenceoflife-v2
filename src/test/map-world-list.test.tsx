@@ -46,10 +46,12 @@ describe('Visited cities list', () => {
     expect(within(meta).getByText(/· 1 place/).className).toContain('shrink-0');
   });
 
-  it('shows the header as "N cities · M countries" and separates city groups', async () => {
+  // Map redesign (2026-12): the count sits beside "Visited cities" and says only the
+  // countries; the rows themselves are the cities, so "6 cities" would repeat them.
+  it('says "M countries" beside Visited cities and separates city groups', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     await screen.findByRole('button', { name: /^Seattle / });
-    expect(screen.getByText('6 cities \u00b7 4 countries')).toBeTruthy();
+    expect(screen.getByTestId('visited-count').textContent).toBe('4 countries');
     expect(screen.queryByText(/\d+ places? \u00b7/)).toBeNull();
     const seps = screen.getAllByTestId('city-group-separator');
     expect(seps.length).toBeGreaterThanOrEqual(2);
@@ -59,16 +61,14 @@ describe('Visited cities list', () => {
     expect(seps[0].querySelector('[data-testid="doodle-divider"]')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('gives each city a tile: a landmark where drawn, otherwise an accent monogram', async () => {
+  // Map redesign (2026-12): the small landmark tile / monogram became the city's travel stamp.
+  it('leads each city with its stamp: the landmark scene where drawn, otherwise a drawn town', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     const budapest = await screen.findByRole('button', { name: /^Budapest / });
-    expect(budapest.querySelector('svg')).toBeTruthy(); // drawn landmark
-    const seattle = screen.getByRole('button', { name: /^Seattle / });
-    expect(seattle.querySelector('svg')).toBeTruthy(); // Space Needle
-    // A city with no drawing gets the monogram in the accent colour.
-    const mono = screen.getByRole('button', { name: /^Reykjavik / }).querySelector('[data-testid="city-monogram"]');
-    expect(mono?.textContent).toBe('R');
-    expect((mono as HTMLElement).className).toContain('text-primary');
+    expect(budapest.querySelector('[data-art="budapest"]')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Seattle / }).querySelector('[data-art="seattle"]')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Reykjavik / }).querySelector('[data-art="generic"]')).toBeTruthy();
+    expect(screen.queryByTestId('city-monogram')).toBeNull();
   });
 
   it('keeps the continent collapsible and tapping a city still opens it', async () => {

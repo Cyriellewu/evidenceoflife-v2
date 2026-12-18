@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 // a literal drawing. Colours are taken from the landmarks themselves
 // (verdigris Liberty, Temple of Heaven blue and red, Golden Gate orange…).
 
-type LandmarkKey =
+export type LandmarkKey =
   | 'new-york'
   | 'beijing'
   | 'shanghai'

@@ -1,6 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TravelStampStrip } from '@/components/TravelStampStrip';
 import { MapView } from '@/components/views/MapView';
 import { getStampStyle } from '@/lib/stampStyle';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
@@ -29,15 +28,12 @@ const setReduced = (reduce: boolean) => {
 
 afterEach(() => { cleanup(); setReduced(false); window.history.replaceState(null, '', '/'); });
 
-const strip = (props: Partial<React.ComponentProps<typeof TravelStampStrip>> = {}) =>
-  render(<TravelStampStrip cities={cities} onSeeAll={vi.fn()} limit={8} {...props} />);
-
 describe('Map section headings are the normal section size, not oversized', () => {
-  it('Travel stamps and Visited cities use handwriting at text-headline, regular weight', async () => {
+  // Map redesign (2026-12): the stamp shelf merged into Visited cities, one heading left.
+  it('Visited cities uses handwriting at text-headline, regular weight', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} onOpenPostmarks={vi.fn()} />);
-    const stamps = (await screen.findByTestId('travel-strip')).querySelector('h3')!;
-    const visited = screen.getByText('Visited cities');
-    for (const h of [stamps, visited]) {
+    const visited = await screen.findByText('Visited cities');
+    for (const h of [visited]) {
       expect(h.className).toContain('font-handwriting');
       expect(h.className).toContain('text-headline');
       expect(h.className).toContain('font-normal');
@@ -49,7 +45,8 @@ describe('Map section headings are the normal section size, not oversized', () =
   it('city rows: the name is a serif line that wraps (never truncated), the meta is smaller and muted', async () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} onOpenPostmarks={vi.fn()} />);
     const row = await screen.findByRole('button', { name: /^San Francisco de Quito —/ });
-    const name = within(row).getByText('San Francisco de Quito');
+    // The stamp beside it also prints the name (aria-hidden art), so look for the written line.
+    const name = within(row).getByText('San Francisco de Quito', { selector: 'p' });
     expect(name.className).toContain('font-serif');
     expect(name.className).toContain('text-subhead');
     expect(name.className).not.toContain('truncate');
@@ -64,67 +61,6 @@ describe('Collectible travel stamps', () => {
     expect(getStampStyle('?x=1&stampStyle=C')).toBe('c');
     expect(getStampStyle('?stampStyle=zzz')).toBe('a');
   });
-
-  it('style a: a perforated stamp with a postmark ring carrying the city and month', () => {
-    strip();
-    const stamps = screen.getAllByTestId('collectible-stamp');
-    expect(stamps).toHaveLength(2);
-    expect(stamps[0].getAttribute('data-stamp-style')).toBe('a');
-    expect(stamps[0].querySelector('[data-part="perforation"]')).not.toBeNull();
-    const ring = stamps[0].querySelector('[data-part="postmark"]')!;
-    expect(ring).not.toBeNull();
-    // Newest first: Quito; the ring carries its name and the month.
-    expect(ring.textContent).toContain('San Francisco de Quito');
-    expect(ring.textContent).toContain('Apr');
-  });
-
-  it.each(['b', 'c'] as const)('style %s renders its own look with an ink mark', (s) => {
-    window.history.replaceState(null, '', `/?stampStyle=${s}`);
-    strip();
-    const stamp = screen.getAllByTestId('collectible-stamp')[0];
-    expect(stamp.getAttribute('data-stamp-style')).toBe(s);
-    expect(stamp.querySelector('[data-part="postmark"]')).not.toBeNull();
-  });
-
-  it('leaves faint empty slots after the collected stamps, hidden from screen readers', () => {
-    strip();
-    const slots = screen.getAllByTestId('travel-strip-slot');
-    expect(slots.length).toBeGreaterThanOrEqual(1);
-    for (const s of slots) expect(s.getAttribute('aria-hidden')).toBe('true');
-    // A real count next to the heading, no invented total.
-    expect(screen.getByTestId('travel-strip-count').textContent).toBe('travel.cityMany');
-  });
-
-  it('the newest stamp is stamped in when the strip opens', () => {
-    strip();
-    const [first, second] = screen.getAllByTestId('collectible-stamp');
-    expect(first.getAttribute('data-landing')).toBe('true');
-    expect(second.getAttribute('data-landing')).toBeNull();
-  });
-
-  it('prefers-reduced-motion: no stamping animation and no flip transition', () => {
-    setReduced(true);
-    strip();
-    const first = screen.getAllByTestId('collectible-stamp')[0];
-    expect(first.getAttribute('data-landing')).toBeNull();
-    expect(screen.getAllByTestId('travel-strip-item')[0].getAttribute('data-motion')).toBe('off');
-  });
-
-  it('tapping a stamp turns it over to show the city, its dates and visit count; tapping the back opens the city', () => {
-    const onOpenCity = vi.fn();
-    strip({ onOpenCity });
-    const btn = screen.getAllByTestId('travel-strip-item')[0];
-    expect(btn.getAttribute('aria-pressed')).toBe('false');
-    act(() => { fireEvent.click(btn); });
-    expect(btn.getAttribute('aria-pressed')).toBe('true');
-    const back = within(btn.parentElement!).getByTestId('stamp-back');
-    expect(back.textContent).toContain('San Francisco de Quito');
-    expect(back.textContent).toContain('3 map.visits');
-    expect(back.textContent).toMatch(/Apr 2026/);
-    // Turning it over stays on the shelf; the back is the way into the city.
-    expect(onOpenCity).not.toHaveBeenCalled();
-    act(() => { fireEvent.click(btn); });
-    expect(btn.getAttribute('aria-pressed')).toBe('false');
-    expect(onOpenCity).toHaveBeenCalledWith('b', { name: 'San Francisco de Quito', lat: -0.2, lng: -78.5 });
-  });
+  // The stamp looks, press-in and reduced motion are covered in map-redesign.test.tsx
+  // (the shelf, its empty slots and the flip were removed with the redesign).
 });

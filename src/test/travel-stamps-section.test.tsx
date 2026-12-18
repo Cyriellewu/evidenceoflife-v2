@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
-import { TravelStampStrip } from '@/components/TravelStampStrip';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import { emptySlotsFor } from '@/lib/travelStamps';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
@@ -99,31 +98,5 @@ describe('Travel tab of the postmark album', () => {
     openTravel();
     expect(await screen.findAllByTestId('travel-city-item', {}, { timeout: 8000 })).toHaveLength(1);
     expect(screen.getByTestId('travel-country-item')).toHaveAttribute('aria-label', 'United States, Apr 2026');
-  });
-});
-
-describe('TravelStampStrip', () => {
-  it('shows the latest stamps, newest first, and a See all link', () => {
-    const onSeeAll = vi.fn();
-    wrap(<TravelStampStrip cities={cities} limit={2} onSeeAll={onSeeAll} />);
-    expect(screen.getAllByTestId('travel-strip-item').map((b) => b.getAttribute('aria-label'))).toEqual(['Springfield, Aug 2025', 'Kyoto, Mar 2025']);
-    fireEvent.click(within(screen.getByTestId('travel-strip')).getByText('See all'));
-    expect(onSeeAll).toHaveBeenCalled();
-  });
-
-  it('is one scrollable shelf row: four stamp slots fill the width, more scroll sideways', () => {
-    wrap(<TravelStampStrip cities={cities} limit={20} onSeeAll={vi.fn()} />);
-    const row = screen.getByTestId('travel-strip-row');
-    expect(row.className).toContain('overflow-x-auto');
-    expect(row.className).toContain('flex-nowrap');
-    const first = screen.getAllByTestId('travel-strip-item')[0].parentElement!;
-    // Owner (2026-12): the 44px thumbnails were too small to want to collect.
-    expect(first.className).toContain('w-[calc((100%-1.875rem)/4)]');
-    expect(first.className).toContain('shrink-0');
-  });
-
-  it('renders nothing when there is no stamp', () => {
-    wrap(<TravelStampStrip cities={[]} onSeeAll={vi.fn()} />);
-    expect(screen.queryByTestId('travel-strip')).toBeNull();
   });
 });
