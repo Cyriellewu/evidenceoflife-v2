@@ -221,6 +221,8 @@ test.describe('Plan Timeline pane uses the width @phone', () => {
     await pickTodayPane(page, 'Timeline');
     const rail = page.getByTestId('timeline-time-rail').filter({ visible: true });
     await expect(rail).toBeVisible();
+    // The rail shifts ~10px while the pane's first paint and fonts land; measure the settled layout.
+    await settle(rail);
     const vw = page.viewportSize()!.width;
     const railBox = (await rail.boundingBox())!;
     expect(railBox.width, 'hour rail width').toBeLessThanOrEqual(40);

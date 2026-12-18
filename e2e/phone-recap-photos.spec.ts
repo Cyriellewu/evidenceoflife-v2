@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { pickTodayPane } from './support/phone';
 import { openStress } from './support/stress';
-import { expectNoHorizontalOverflow } from './support/layout';
+import { expectNoHorizontalOverflow, settle } from './support/layout';
 
 // Owner (2026-12-18), from a real-phone screenshot of Recap:
 // 1. "a lot of empty space on the left and right": stacked prints must use the column.
@@ -43,9 +43,11 @@ async function longPressDrag(page: Page, from: Locator, to: Locator) {
 test.describe('Recap photos on a phone @phone', () => {
   test('stacked prints use the width of the page: no wide empty strip beside them', async ({ page }) => {
     await openRecapStress(page);
-    const stream = (await page.getByTestId('recap-stream').first().boundingBox())!;
     const collage = bigCollage(page);
     await collage.scrollIntoViewIfNeeded();
+    // Measure once the pane's first layout shift (fonts, images) has finished.
+    await settle(collage);
+    const stream = (await page.getByTestId('recap-stream').first().boundingBox())!;
     const box = (await collage.boundingBox())!;
     const left = box.x - stream.x;
     const right = stream.x + stream.width - (box.x + box.width);
