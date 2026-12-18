@@ -451,3 +451,9 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: month-only header.** Owner: "你这首页怎么把这个 December 这东西给我改成这样了？把我原来的那个日期还有月份放回来". pm-09 (#367) left only the month beside the artwork; the big day numeral, the month and "Wed · 2026" are back exactly as before. The artwork keeps its size.
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
+
+### Day header date order (owner, 2026-12-18)
+- "我 December 不可能是插在两个日期中间": on phone the month must not sit between
+  the day numeral and its weekday · year. Phone reads, right-aligned:
+  month (bold italic), then the big numeral, then "Thu · 2026" right under it.
+  The month wraps rather than truncates.
