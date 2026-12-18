@@ -1,7 +1,10 @@
 // Pure helpers for the widget-api edge function (no network, no Deno env),
 // so they can be unit-tested in isolation.
 
-export const TOKEN_PREFIX = "eolw_";
+export const TOKEN_PREFIXES = { widget: "eolw_", mcp: "eolm_" } as const;
+export type TokenKind = keyof typeof TOKEN_PREFIXES;
+/** Re-write last_used_at at most this often, to avoid a write per request. */
+export const LAST_USED_REFRESH_MS = 60 * 60 * 1000;
 export const MAX_TOKENS_PER_USER = 5;
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 export const MAX_TITLE = 200;
@@ -9,12 +12,16 @@ export const MAX_TEXT = 2000;
 
 const CATEGORIES = new Set(["restaurant", "coffee", "grocery", "park", "museum", "other"]);
 
-export function newRawToken(): string {
+export function isTokenKind(v: unknown): v is TokenKind {
+  return v === "widget" || v === "mcp";
+}
+
+export function newRawToken(kind: TokenKind = "widget"): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
-  return TOKEN_PREFIX + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return TOKEN_PREFIXES[kind] + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 export async function hashToken(raw: string): Promise<string> {
@@ -22,9 +29,25 @@ export async function hashToken(raw: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function looksLikeToken(raw: unknown): raw is string {
-  return typeof raw === "string" && raw.startsWith(TOKEN_PREFIX) && raw.length >= 40 && raw.length <= 80 &&
+/** Prefix is required: each function accepts only its own kind of key. */
+export function looksLikeToken(raw: unknown, prefix: string): raw is string {
+  return typeof raw === "string" && prefix.length > 0 && raw.startsWith(prefix) && raw.length >= 40 && raw.length <= 80 &&
     /^[A-Za-z0-9_-]+$/.test(raw);
+}
+
+/** True when last_used_at is missing, unparseable, or older than the refresh window. */
+export function shouldTouchLastUsed(lastUsedAt: unknown, nowMs: number): boolean {
+  if (typeof lastUsedAt !== "string") return true;
+  const t = Date.parse(lastUsedAt);
+  return Number.isNaN(t) || nowMs - t > LAST_USED_REFRESH_MS;
+}
+
+/** True when expires_at is set and not in the future. */
+export function isExpired(expiresAt: unknown, nowMs: number): boolean {
+  if (expiresAt == null) return false;
+  if (typeof expiresAt !== "string") return true;
+  const t = Date.parse(expiresAt);
+  return Number.isNaN(t) || t <= nowMs;
 }
 
 export function isDateKey(v: unknown): v is string {
