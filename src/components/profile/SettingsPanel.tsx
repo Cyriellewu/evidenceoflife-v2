@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { GoogleCalendarButton } from '@/components/GoogleCalendarButton';
 import { RouteRecordingToggle } from '@/components/RouteRecordingToggle';
 import { WidgetKeyRow } from '@/components/WidgetKeyRow';
+import { ClaudeConnectorRows } from '@/components/profile/ClaudeConnectorRows';
 import { PasswordSetting } from '@/components/PasswordSetting';
 import { StorageImage } from '@/components/StorageImage';
 import { SlidingSegmented } from '@/components/SlidingSegmented';
@@ -284,6 +285,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
             <GoogleCalendarButton />
             <RouteRecordingToggle />
             <WidgetKeyRow />
+            <ClaudeConnectorRows />
           </Group>
 
           <Group
