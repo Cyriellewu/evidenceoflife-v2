@@ -1,12 +1,18 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Slider } from '@/components/ui/slider';
-import { Pause, Play, Square, X, Check, Timer, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Pause, Play, Square, X, Check, Timer, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Todo } from '@/hooks/useTodos';
 import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { useLanguage } from '@/hooks/useLanguage';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
-import { LONG_BREAK_MINUTES, suggestForgottenEnd, togglePause } from '@/lib/focusTimer';
+import { LONG_BREAK_MINUTES, resolveEditedStart, suggestForgottenEnd, togglePause, type EditedStartResult } from '@/lib/focusTimer';
+import { DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleTree } from '@/components/DoodleTree';
+import { wobblyArc } from '@/lib/timeRing';
+import { formatElapsedShort, getTimerLayout, type TimerLayout } from '@/lib/timerLayout';
+import { FocusJournalPage, TimerBubbleFinish, TimerJournalBubble } from '@/components/FocusTimerJournal';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -22,13 +28,8 @@ const TREE_STAGES = [
   { maxPct: 101, emoji: '🌲', label: 'Big Tree', labelZh: '大树' },
 ];
 
-const ACTIVITY_TREES: Record<string, { stages: string[]; color: string }> = {
-  study:  { stages: ['🌱', '🌿', '🌲', '🌲'], color: 'hsl(var(--focus-green))' },
-  event:  { stages: ['🌱', '🌿', '🌲', '🌲'], color: 'hsl(var(--focus-green))' },
-  health: { stages: ['🌱', '🌸', '🌳', '🌳'], color: 'hsl(var(--focus-green))' },
-  life:   { stages: ['🌱', '🌿', '🌸', '🌸'], color: 'hsl(var(--focus-green))' },
-};
-
+const FOCUS_RING_SEED = 5;
+const COMPACT_RING_PATH = wobblyArc(-90, 270, FOCUS_RING_SEED);
 const DEAD_TREE = '🥀';
 
 function colorWithAlpha(color: string, alpha: number): string {
@@ -53,20 +54,19 @@ function getStartedAtMs(startedAtISO: string | null | undefined, fallback: numbe
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function getTreeEmoji(tag: string, pct: number): string {
-  const trees = ACTIVITY_TREES[tag] || ACTIVITY_TREES.study;
-  if (pct < 20) return trees.stages[0];
-  if (pct < 50) return trees.stages[1];
-  if (pct < 80) return trees.stages[2];
-  return trees.stages[3];
-}
-
 function getTreeStageIndex(pct: number): number {
   if (pct < 20) return 0;
   if (pct < 50) return 1;
   if (pct < 80) return 2;
   return 3;
 }
+
+// The end time the user typed survives minimising: PlanView / Index unmount the
+// overlay on "tap outside", which used to throw the edit away, so a re-opened
+// stop panel silently fell back to "now". Keyed per running session.
+interface EndDraft { input: string; edited: boolean; dayOffset: number | null }
+const endDrafts = new Map<string, EndDraft>();
+const endDraftKey = (todo: Pick<Todo, 'id' | 'timer_started_at'>) => `${todo.id}|${todo.timer_started_at ?? ''}`;
 
 // Default session = 25 min (Pomodoro)
 const DEFAULT_SESSION_SEC = 25 * 60;
@@ -76,17 +76,24 @@ const DEFAULT_SESSION_SEC = 25 * 60;
 interface FocusTimerOverlayProps {
   todo: Todo;
   onMinimize: () => void;
-  onComplete: (elapsed: number, progress?: number) => void;
-  onSaveAndContinue: (elapsed: number, progress?: number) => void;
-  onFinishAt?: (elapsed: number, progress: number, completed: boolean, endedAtISO: string) => void;
+  /** `note`: the optional one line typed in the finish step (ring and sheet layouts). */
+  onComplete: (elapsed: number, progress?: number, note?: string) => void;
+  onSaveAndContinue: (elapsed: number, progress?: number, note?: string) => void;
+  /** `startedAtISO`: only when the person corrected the session's start by hand. */
+  onFinishAt?: (elapsed: number, progress: number, completed: boolean, endedAtISO: string, note?: string, startedAtISO?: string) => void;
   onCancel: () => void;
   pauseState?: PauseState;
   onPauseStateChange?: (pauseState: PauseState) => void;
-  onUpdateStartTime?: (newStartedAt: string) => void;
+  /** Saves a corrected start of the running session ("I really began at 2"). */
+  onUpdateStartTime?: (newStartedAt: string) => void | Promise<unknown>;
   onUpdateEndTime?: (newEndedAt: string) => void;
   previewMode?: boolean;
   previewElapsedSec?: number;
   accentColor?: string;
+  /** a = ring, b = sheet, c = classic; defaults to `?timerLayout=` or the default. */
+  layout?: TimerLayout;
+  /** Open straight on "What did you do?" (the pill's Finish button). */
+  initialStep?: 'running' | 'finish';
 }
 
 export function FocusTimerOverlay({
@@ -103,8 +110,21 @@ export function FocusTimerOverlay({
   previewMode = false,
   previewElapsedSec = 0,
   accentColor,
+  layout: layoutProp,
+  initialStep = 'running',
 }: FocusTimerOverlayProps) {
   const { lang, t } = useLanguage();
+  const isPhone = useIsMobile();
+  const layout = layoutProp ?? getTimerLayout();
+  // Ring / sheet: the finish step ("What did you do?" + Save) replaces the running view.
+  const [finishing, setFinishing] = useState(initialStep === 'finish');
+  const [note, setNote] = useState('');
+  const [markDone, setMarkDone] = useState(false);
+  const [discardArmed, setDiscardArmed] = useState(false);
+  const noteRef = useRef('');
+  noteRef.current = layout === 'c' ? '' : note.trim();
+  // The note is passed only when there is one, so the classic callbacks keep their exact arguments.
+  const noteArgs = (): [] | [string] => (noteRef.current ? [noteRef.current] : []);
   const [localPauseState, setLocalPauseState] = useState<PauseState>(externalPauseState ?? { pausedAt: null, totalPausedMs: 0 });
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showStopConfirm, setShowStopConfirm] = useState(false);
@@ -112,12 +132,26 @@ export function FocusTimerOverlay({
   const [stageAnimating, setStageAnimating] = useState(false);
   const [editingStart, setEditingStart] = useState(false);
   const [startTimeInput, setStartTimeInput] = useState('');
-  const [forgottenEndInput, setForgottenEndInput] = useState('');
+  const initialDraft = endDrafts.get(endDraftKey(todo));
+  const [forgottenEndInput, setForgottenEndInput] = useState(initialDraft?.edited ? initialDraft.input : '');
+  // True once the user typed an end time themselves (in the "Ends at" row or the
+  // forgotten-timer card). The end buttons then close the session at THAT time
+  // instead of "now"; an auto-seeded suggestion alone never counts.
+  const [endEditedByUser, setEndEditedByUser] = useState(!!initialDraft?.edited);
   // Which calendar day the forgotten-timer end lands on, expressed as "days
   // ago" (0 = today, 1 = yesterday …). null = follow the default (the day the
   // session started). Lets the user correct the end day when the auto-derived
   // one is wrong, instead of being locked to the session-start day.
-  const [endDayOffset, setEndDayOffset] = useState<number | null>(null);
+  const [endDayOffset, setEndDayOffset] = useState<number | null>(initialDraft?.edited ? initialDraft.dayOffset : null);
+  // A start the person corrected ("I only started the timer at 4 but began at 2").
+  // Shown at once; a running edit is also saved through onUpdateStartTime, one
+  // made on "What did you do?" travels with the stop itself (onFinishAt).
+  const [startOverrideISO, setStartOverrideISO] = useState<string | null>(null);
+  const [startEditorOpen, setStartEditorOpen] = useState(false);
+  const [startDraft, setStartDraft] = useState('');
+  const [startError, setStartError] = useState<Extract<EditedStartResult, { ok: false }> | null>(null);
+  const savedStartRef = useRef<string | null>(null);
+  const startWriteRef = useRef<Promise<unknown> | null>(null);
   const pauseState = externalPauseState ?? localPauseState;
   const isPaused = pauseState.pausedAt !== null;
   const mountTimeRef = useRef(Date.now());
@@ -158,7 +192,7 @@ export function FocusTimerOverlay({
   const accumulatedSec = previewMode ? 0 : Math.max(0, todo.timer_seconds || 0);
   const startedAt = previewMode
     ? fallbackStartedAtRef.current
-    : getStartedAtMs(todo.timer_started_at, fallbackStartedAtRef.current);
+    : getStartedAtMs(startOverrideISO ?? todo.timer_started_at, fallbackStartedAtRef.current);
   const now = nowMs;
   const rawElapsed = previewMode ? 0 : now - startedAt;
   const currentPauseMs = isPaused ? (now - pauseState.pausedAt!) : 0;
@@ -221,7 +255,6 @@ export function FocusTimerOverlay({
   const progressPct = Math.min(100, (sessionDisplaySec / DEFAULT_SESSION_SEC) * 100);
   const currentStage = getTreeStageIndex(progressPct);
   const prevStageRef = useRef(currentStage);
-  const treeEmoji = getTreeEmoji(tag, progressPct);
 
   // Detect stage change for animation
   useEffect(() => {
@@ -249,12 +282,10 @@ export function FocusTimerOverlay({
     return `${aM}m`;
   })();
 
-  // Progress ring geometry
-  const ringR = 88;
-  const ringCx = 96;
-  const ringCy = 96;
-  const circumference = 2 * Math.PI * ringR;
-  const dashOffset = circumference * (1 - progressPct / 100);
+  // Progress ring: a hand-drawn loop (same wobble as the sleep ring) that the
+  // marker stroke fills via pathLength, so any shape fills evenly 0..100.
+  const ringPath = wobblyArc(-90, 270, FOCUS_RING_SEED);
+  const ringOffset = 100 - Math.round(progressPct * 10) / 10;
 
   const handlePauseResume = useCallback(() => {
     updatePauseState(togglePause(pauseState, Date.now()));
@@ -276,10 +307,53 @@ export function FocusTimerOverlay({
     const seeded = seedCompletion(todo.progress);
     setCompletionProgress(seeded.value);
     setProgressTouched(seeded.touched);
-    setForgottenEndInput('');
-    setEndDayOffset(null);
+    const draft = endDrafts.get(endDraftKey(todo));
+    setForgottenEndInput(draft?.edited ? draft.input : '');
+    setEndEditedByUser(!!draft?.edited);
+    setEndDayOffset(draft?.edited ? draft.dayOffset : null);
     setShowStopConfirm(false);
+    setFinishing(initialStep === 'finish');
+    setNote('');
+    setMarkDone(false);
+    setDiscardArmed(false);
+    setStartOverrideISO(null);
+    setStartEditorOpen(false);
+    setStartError(null);
+    savedStartRef.current = null;
+    startWriteRef.current = null;
   }, [todo.id]);
+
+  // The session was restarted elsewhere (another tab, the connector): a start
+  // corrected for the old session no longer applies.
+  const prevTodoStartRef = useRef(todo.timer_started_at);
+  useEffect(() => {
+    const prev = prevTodoStartRef.current;
+    prevTodoStartRef.current = todo.timer_started_at;
+    if (prev === todo.timer_started_at || !startOverrideISO) return;
+    const same = (a: string | null | undefined, b: string | null | undefined) =>
+      !!a && !!b && new Date(a).getTime() === new Date(b).getTime();
+    if (!same(todo.timer_started_at, startOverrideISO)) {
+      setStartOverrideISO(null);
+      savedStartRef.current = null;
+    }
+  }, [todo.timer_started_at, startOverrideISO]);
+
+  // "Don't save" asks twice; the armed state lapses on its own.
+  useEffect(() => {
+    if (!discardArmed) return;
+    const id = setTimeout(() => setDiscardArmed(false), 3000);
+    return () => clearTimeout(id);
+  }, [discardArmed]);
+
+  // Mirror the typed end into the draft store (cleared the moment a stop is sent).
+  useEffect(() => {
+    const key = endDraftKey(todo);
+    if (endEditedByUser && forgottenEndInput) {
+      endDrafts.set(key, { input: forgottenEndInput, edited: true, dayOffset: endDayOffset });
+    } else {
+      endDrafts.delete(key);
+    }
+  }, [todo.id, todo.timer_started_at, endEditedByUser, forgottenEndInput, endDayOffset]);
 
   // Seed the forgotten-timer editor with the suggested HH:mm whenever the
   // suggestion is available and the user hasn't typed their own value yet.
@@ -296,9 +370,39 @@ export function FocusTimerOverlay({
   // completing. At 100% (default), "Complete" still means fully done.
   const isRecordingPartial = progressTouched && completionProgress < 100;
 
+  // The end time typed into either editor, as a real Date, or null when it is
+  // empty / not a valid HH:mm / not after the start / in the future. It is
+  // anchored to the day chosen in the stepper (0 = today, 1 = yesterday …); an
+  // end that isn't after the start rolls forward one day (overnight), and one
+  // that then lands in the future is rejected rather than saved.
+  const parsedTypedEnd: Date | null = (() => {
+    if (!startedDate) return null;
+    const hm = /^(\d{1,2}):(\d{2})$/.exec(forgottenEndInput.trim());
+    if (!hm) return null;
+    const hours = Number(hm[1]);
+    const minutes = Number(hm[2]);
+    if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+    const end = new Date(now);
+    end.setDate(end.getDate() - effectiveEndDayOffset);
+    end.setHours(hours, minutes, 0, 0);
+    if (end.getTime() <= startedAt) end.setDate(end.getDate() + 1);
+    if (end.getTime() <= startedAt || end.getTime() > now + 60_000) return null;
+    return end;
+  })();
+  const hasTypedEnd = endEditedByUser && forgottenEndInput.trim() !== '';
+  // The user typed something that cannot be used: block the End buttons instead
+  // of quietly saving "now".
+  const endInvalid = hasTypedEnd && !parsedTypedEnd;
+  const typedElapsedSec = parsedTypedEnd
+    ? Math.max(60, Math.floor((parsedTypedEnd.getTime() - startedAt - totalPaused) / 1000))
+    : null;
+
+  const clearEndDraft = useCallback(() => { endDrafts.delete(endDraftKey(todo)); }, [todo.id, todo.timer_started_at]);
+
   const handleComplete = useCallback(() => {
-    onComplete(sessionWorkingSec, 100);
-  }, [onComplete, sessionWorkingSec]);
+    clearEndDraft();
+    onComplete(sessionWorkingSec, 100, ...noteArgs());
+  }, [onComplete, sessionWorkingSec, clearEndDraft]);
 
   // 阶段性结束 / Record：保存本段计入历史、结束本轮计时器，任务仍开放。进度封顶 99%
   // （与「完成任务」区分开）。若用户没动滑块，保留任务原有进度，避免凭空抬到 99%。
@@ -306,8 +410,9 @@ export function FocusTimerOverlay({
     const nextProgress = progressTouched
       ? Math.min(99, completionProgress)
       : Math.max(0, Math.min(99, todo.progress || 0));
-    onSaveAndContinue(sessionWorkingSec, nextProgress);
-  }, [completionProgress, progressTouched, todo.progress, onSaveAndContinue, sessionWorkingSec]);
+    clearEndDraft();
+    onSaveAndContinue(sessionWorkingSec, nextProgress, ...noteArgs());
+  }, [completionProgress, progressTouched, todo.progress, onSaveAndContinue, sessionWorkingSec, clearEndDraft]);
 
   const handlePrimaryEndAction = useCallback(() => {
     if (isRecordingPartial) handleContinueLater();
@@ -316,30 +421,9 @@ export function FocusTimerOverlay({
 
   const handleFinishAtSuggestion = useCallback((completed: boolean) => {
     if (!onFinishAt || !startedDate) return;
-    // Resolve the actual end the user committed to. The end date is anchored to
-    // the day the user picked in the stepper (effectiveEndDayOffset: 0 = today,
-    // 1 = yesterday …) at the typed HH:mm. If that lands on/before the start
-    // (e.g. an overnight session where the end clock time is earlier than the
-    // start), roll forward one day. Falls back to the auto-suggestion when the
-    // input is empty or unusable.
-    const trimmed = forgottenEndInput.trim();
-    let chosenEndDate: Date | null = null;
-    const hm = /^(\d{1,2}):(\d{2})$/.exec(trimmed);
-    if (hm) {
-      const hours = Number(hm[1]);
-      const minutes = Number(hm[2]);
-      if (hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60) {
-        const end = new Date();
-        end.setDate(end.getDate() - effectiveEndDayOffset);
-        end.setHours(hours, minutes, 0, 0);
-        // Overnight guard: an end that isn't strictly after the start belongs to
-        // the next calendar day (only rolled once — a further mismatch means the
-        // input is invalid and we fall back to the suggestion).
-        if (end.getTime() <= startedAt) end.setDate(end.getDate() + 1);
-        if (end.getTime() > startedAt) chosenEndDate = end;
-      }
-    }
-    if (!chosenEndDate) chosenEndDate = suggestedEndDate;
+    // The typed end wins; an empty input falls back to the auto-suggestion. A
+    // typed-but-unusable value never reaches here (End buttons are disabled).
+    const chosenEndDate = parsedTypedEnd ?? (forgottenEndInput.trim() ? null : suggestedEndDate);
     if (!chosenEndDate) return;
 
     const chosenElapsedSec = Math.max(
@@ -356,25 +440,44 @@ export function FocusTimerOverlay({
       : progressTouched
         ? Math.min(99, completionProgress)
         : Math.max(0, Math.min(99, todo.progress || 0));
-    onFinishAt(chosenElapsedSec, nextProgress, completed, chosenEndDate.toISOString());
+    clearEndDraft();
+    if (startOverrideISO) {
+      onFinishAt(chosenElapsedSec, nextProgress, completed, chosenEndDate.toISOString(), noteRef.current || undefined, startOverrideISO);
+    } else {
+      onFinishAt(chosenElapsedSec, nextProgress, completed, chosenEndDate.toISOString(), ...noteArgs());
+    }
   }, [
+    startOverrideISO,
     completionProgress,
     progressTouched,
     todo.progress,
     onFinishAt,
     suggestedEndDate,
     forgottenEndInput,
-    effectiveEndDayOffset,
+    parsedTypedEnd,
     startedDate,
     startedAt,
     totalPaused,
+    clearEndDraft,
   ]);
 
+  // The End buttons in the stop panel: with a user-typed end time they close the
+  // session at that time (onFinishAt); otherwise they keep meaning "now".
+  const hasEditedEnd = hasTypedEnd && !!onFinishAt;
+  const handleEndPrimary = useCallback(() => {
+    if (endInvalid) return;
+    if (hasEditedEnd) handleFinishAtSuggestion(!isRecordingPartial);
+    else handlePrimaryEndAction();
+  }, [endInvalid, hasEditedEnd, isRecordingPartial, handleFinishAtSuggestion, handlePrimaryEndAction]);
+  const handleEndPhase = useCallback(() => {
+    if (endInvalid) return;
+    if (hasEditedEnd) handleFinishAtSuggestion(false);
+    else handleContinueLater();
+  }, [endInvalid, hasEditedEnd, handleFinishAtSuggestion, handleContinueLater]);
+
   // Checking the editable "Ends at HH:mm" must actually STOP the timer at that
-  // time — not merely tweak plan_ended_at while the clock keeps running. We end
-  // the session at the chosen moment (logging it via onFinishAt), mirroring the
-  // forgotten-timer flow's end-at logic so an overnight HH:mm rolls forward
-  // instead of jumping to today.
+  // time — not merely tweak plan_ended_at while the clock keeps running. It
+  // ends the session at the typed moment (logging it via onFinishAt).
   const handleStopAtEndTime = useCallback((hm: string) => {
     const trimmed = hm.trim();
     if (!trimmed || !startedDate) return;
@@ -391,6 +494,7 @@ export function FocusTimerOverlay({
       const nextProgress = progressTouched
         ? Math.min(99, completionProgress)
         : Math.max(0, Math.min(99, todo.progress || 0));
+      clearEndDraft();
       onFinishAt(elapsedSec, nextProgress, false, endDate.toISOString());
     } else if (onUpdateEndTime) {
       onUpdateEndTime(endDate.toISOString());
@@ -405,14 +509,16 @@ export function FocusTimerOverlay({
     onUpdateEndTime,
     completionProgress,
     progressTouched,
+    clearEndDraft,
   ]);
 
   const handleCancel = useCallback(() => {
+    clearEndDraft();
     setShowDeath(true);
     setTimeout(() => {
       onCancel();
     }, 1500);
-  }, [onCancel]);
+  }, [onCancel, clearEndDraft]);
 
   // Death screen
   if (showDeath) {
@@ -440,7 +546,7 @@ export function FocusTimerOverlay({
   // When paused, the focus chrome (ring, tree, stop/complete flow) is the wrong
   // mental model — the user is taking a breather, not finishing. Render a calm,
   // breathing rest card instead: big break time, one obvious Resume action.
-  if (isPaused && !previewMode) {
+  if (isPaused && !previewMode && layout === 'c') {
     return (
       <div
         className="fixed inset-0 z-[80] cursor-pointer overflow-hidden animate-fade-in backdrop-blur-md"
@@ -465,7 +571,7 @@ export function FocusTimerOverlay({
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ backgroundColor: treeColor }} />
                 <span className="relative inline-flex h-2 w-2 rounded-full" style={{ backgroundColor: treeColor }} />
               </span>
-              <span className="text-[13px] font-medium text-muted-foreground/70">
+              <span className="text-footnote font-medium text-muted-foreground/70">
                 {lang === 'zh' ? '休息中' : 'On a break'}
               </span>
             </div>
@@ -492,7 +598,7 @@ export function FocusTimerOverlay({
                       ? `${Math.floor(restSec / 3600)}:${pad(Math.floor((restSec % 3600) / 60))}:${pad(restSec % 60)}`
                       : `${pad(Math.floor(restSec / 60))}:${pad(restSec % 60)}`}
                   </span>
-                  <span className="mt-2 text-[12px] text-muted-foreground/60">
+                  <span className="mt-2 text-footnote text-muted-foreground/60">
                     {lang === 'zh'
                       ? `超过 ${LONG_BREAK_MINUTES} 分钟会自动结束`
                       : `Ends on its own after ${LONG_BREAK_MINUTES} min`}
@@ -503,10 +609,10 @@ export function FocusTimerOverlay({
 
             {/* Task context — quiet, the break is the focus now */}
             <div className="mt-6 text-center">
-              <p className="text-[13px] font-medium leading-snug text-foreground/80">
+              <p className="text-footnote font-medium leading-snug text-foreground/80">
                 {todo.title}
               </p>
-              <p className="mt-1.5 text-[11px] tabular-nums text-muted-foreground/45">
+              <p className="mt-1.5 text-caption tabular-nums text-muted-foreground/45">
                 {lang === 'zh' ? `本次已专注 ${workedLabel}` : `${workedLabel} focused so far`}
                 {accumulatedLabel && (lang === 'zh' ? ` · 累计 ${accumulatedLabel}` : ` · ${accumulatedLabel} total`)}
               </p>
@@ -515,7 +621,7 @@ export function FocusTimerOverlay({
             {/* Resume — the one obvious action */}
             <button
               onClick={handlePauseResume}
-              className="mt-7 flex h-14 w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-semibold text-white/95 transition-all hover:brightness-[0.97] active:brightness-[0.93]"
+              className="mt-7 flex h-14 w-full items-center justify-center gap-2.5 rounded-full text-subhead font-semibold text-white/95 transition-all hover:brightness-[0.97] active:brightness-[0.93]"
               style={{
                 backgroundColor: treeColor,
                 boxShadow: `0 6px 20px ${colorWithAlpha(treeColor, 0.32)}`,
@@ -529,14 +635,14 @@ export function FocusTimerOverlay({
             <div className="mt-3 flex items-center justify-center gap-5">
               <button
                 onClick={() => onMinimize()}
-                className="text-[12px] font-medium text-muted-foreground/55 transition-colors hover:text-foreground/75"
+                className="text-footnote font-medium text-muted-foreground/55 transition-colors hover:text-foreground/75"
               >
                 {lang === 'zh' ? '收起' : 'Minimize'}
               </button>
               <span className="h-3 w-px bg-border/60" />
               <button
                 onClick={handleCancel}
-                className="text-[12px] font-medium text-destructive/55 transition-colors hover:text-destructive/80"
+                className="text-footnote font-medium text-destructive/55 transition-colors hover:text-destructive/80"
               >
                 {lang === 'zh' ? '放弃本次' : 'Discard'}
               </button>
@@ -548,69 +654,622 @@ export function FocusTimerOverlay({
   }
 
 
+  const dayStepper = startedDaysAgo > 0 ? (
+    <span className="inline-flex min-w-0 flex-1 items-center justify-between gap-0.5 rounded-full bg-secondary px-1 py-0.5 sm:flex-none sm:justify-center sm:px-1 sm:py-[1px]">
+      <button
+        type="button"
+        onClick={() => setEndDayOffset(Math.min(startedDaysAgo, effectiveEndDayOffset + 1))}
+        disabled={effectiveEndDayOffset >= startedDaysAgo}
+        className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground sm:h-5 sm:w-5"
+        aria-label={lang === 'zh' ? '往前一天' : 'Earlier day'}
+      >
+        <ChevronLeft size={14} />
+      </button>
+      <span className="min-w-0 flex-1 truncate px-1 text-center text-caption font-semibold text-muted-foreground sm:min-w-[46px] sm:flex-none sm:text-caption">
+        {dayLabelForOffset(effectiveEndDayOffset)}
+      </span>
+      <button
+        type="button"
+        onClick={() => setEndDayOffset(Math.max(0, effectiveEndDayOffset - 1))}
+        disabled={effectiveEndDayOffset <= 0}
+        className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground sm:h-5 sm:w-5"
+        aria-label={lang === 'zh' ? '往后一天' : 'Later day'}
+      >
+        <ChevronRight size={14} />
+      </button>
+    </span>
+  ) : null;
+  const nowHM = `${pad(new Date(now).getHours())}:${pad(new Date(now).getMinutes())}`;
+  const resetEndToNow = () => {
+    setEndEditedByUser(false);
+    setForgottenEndInput(crossedDay && suggestedEndLabel ? suggestedEndLabel : '');
+    setEndDayOffset(null);
+    setEditingStart(false);
+  };
+  const startEndEdit = () => {
+    setForgottenEndInput(forgottenEndInput || (crossedDay && suggestedEndLabel ? suggestedEndLabel : nowHM));
+    if (!crossedDay) setEndDayOffset(0);
+    setEndEditedByUser(true);
+  };
+
+  // ── Correcting the start ("I only started the timer at 4 but began at 2") ──
+  const hmOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const originalStartMs = getStartedAtMs(todo.timer_started_at, startedAt);
+  const startedDayOffset = (() => {
+    if (!startedDate) return 0;
+    const s0 = new Date(startedDate.getFullYear(), startedDate.getMonth(), startedDate.getDate()).getTime();
+    const n = new Date(now);
+    return Math.max(0, Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() - s0) / 86400000));
+  })();
+  const startLabel = startedDate
+    ? `${startedDayOffset > 0 ? `${dayLabelForOffset(startedDayOffset)} ` : ''}${hmOf(startedDate)}`
+    : '';
+  const startErrorText = (err: Extract<EditedStartResult, { ok: false }>) => {
+    if (err.reason === 'too-early') {
+      const earliest = hmOf(new Date(err.earliestMs));
+      return lang === 'zh' ? `最早只能调到 ${earliest}` : `Earliest start is ${earliest}`;
+    }
+    if (err.reason === 'after-end') return lang === 'zh' ? '开始时间要早于结束时间。' : 'Start must be before the end.';
+    return lang === 'zh' ? '请选一个时间。' : 'Pick a time.';
+  };
+  const resolveStart = (hm: string, endMs: number | null) => resolveEditedStart({
+    hm,
+    originalStartMs,
+    now,
+    pausedMs: totalPaused,
+    endMs,
+  });
+  const openStartEditor = () => {
+    setStartDraft(startedDate ? hmOf(startedDate) : '');
+    setStartError(null);
+    setStartEditorOpen(true);
+  };
+  const closeStartEditor = () => { setStartEditorOpen(false); setStartError(null); };
+  const saveStart = (iso: string) => {
+    if (!onUpdateStartTime || savedStartRef.current === iso) return;
+    savedStartRef.current = iso;
+    startWriteRef.current = Promise.resolve(onUpdateStartTime(iso)).catch(() => {});
+  };
+  // Running: the corrected start is shown at once and saved to the task.
+  const confirmRunningStart = () => {
+    const r = resolveStart(startDraft, null);
+    if ('reason' in r) { setStartError(r); return; }
+    const iso = new Date(r.startMs).toISOString();
+    setStartOverrideISO(iso);
+    saveStart(iso);
+    closeStartEditor();
+  };
+  // "What did you do?": applied as typed (the duration follows), saved with the stop.
+  const changeFinishStart = (hm: string) => {
+    setStartDraft(hm);
+    const r = resolveStart(hm, parsedTypedEnd ? parsedTypedEnd.getTime() : null);
+    if ('reason' in r) { setStartError(r); return; }
+    setStartError(null);
+    setStartOverrideISO(new Date(r.startMs).toISOString());
+  };
+  const resetFinishStart = () => {
+    setStartOverrideISO(savedStartRef.current);
+    closeStartEditor();
+  };
+  // A running start edit may still be on its way: stop only once it has landed,
+  // or the guarded stop would not find the session it expects.
+  const afterStartWrite = (fn: () => void) => {
+    const pending = startWriteRef.current;
+    if (pending) void pending.then(fn);
+    else fn();
+  };
+
+  // ── Ring (a) and sheet (b) layouts ──
+  // The running view holds only the task, the elapsed time, Pause and Finish.
+  // Finish turns the same card into "What did you do?" + Save; the end time,
+  // "task is done" and discarding live there, after stopping, not before.
+  const renderCoreLayout = () => {
+    const zh = lang === 'zh';
+    // Phones run the timer as a full journal page; Finish opens the card below.
+    const journal = isPhone && !previewMode;
+    const isSheet = layout === 'b' && !journal;
+    const clockFor = (sec: number) => {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s2 = sec % 60;
+      return h > 0 ? `${h}:${pad(m)}:${pad(s2)}` : `${pad(m)}:${pad(s2)}`;
+    };
+    const clock = clockFor(sessionDisplaySec);
+    const shownSec = typedElapsedSec ?? sessionDisplaySec;
+    const canEditEnd = !!onFinishAt && !previewMode;
+    // An overnight timer closes at the suggested end unless the user picks another.
+    const usesSuggestedEnd = crossedDay && canEditEnd && !!suggestedEndDate;
+    const endLabel = (hasTypedEnd || usesSuggestedEnd) && (forgottenEndInput || suggestedEndLabel)
+      ? `${startedDaysAgo > 0 ? `${dayLabelForOffset(effectiveEndDayOffset)} ` : ''}${forgottenEndInput || suggestedEndLabel}`
+      : (zh ? '现在' : 'now');
+    const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
+
+    const startBlocked = finishing && startEditorOpen && !!startError;
+    const save = () => {
+      if (endInvalid || startBlocked || previewMode) return;
+      afterStartWrite(() => {
+        if (hasEditedEnd || usesSuggestedEnd || (startOverrideISO && onFinishAt)) handleFinishAtSuggestion(markDone);
+        else if (markDone) handleComplete();
+        else handleContinueLater();
+      });
+    };
+    const keepGoing = () => {
+      setFinishing(false);
+      setDiscardArmed(false);
+      closeStartEditor();
+      if (startOverrideISO) saveStart(startOverrideISO);
+    };
+    const canEditStartRunning = !!onUpdateStartTime && !previewMode && !!todo.timer_started_at;
+    const canEditStartFinish = !!onFinishAt && !previewMode && !!todo.timer_started_at;
+    const startAlert = startError && (
+      <p role="alert" className={cn('mt-1 text-caption leading-snug text-destructive', !isSheet && !finishing && 'text-center')}>
+        {startErrorText(startError)}
+      </p>
+    );
+    // A quiet "Started 15:30 ›" under the title; tapping it opens a time picker.
+    const startLine = canEditStartRunning ? (
+      <div className={cn('flex flex-col', !isSheet && 'items-center')}>
+        {startEditorOpen ? (
+          <div data-testid="focus-start-editor" className="flex items-center gap-1">
+            <span className="font-handwriting text-footnote text-muted-foreground">{zh ? '开始于' : 'Started at'}</span>
+            <input
+              type="time"
+              aria-label={zh ? '开始时间' : 'Start time'}
+              value={startDraft}
+              autoFocus
+              onChange={e => { setStartDraft(e.target.value); setStartError(null); }}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); confirmRunningStart(); }
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeStartEditor(); }
+              }}
+              className="h-11 min-w-0 appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-1 text-footnote tabular-nums text-foreground outline-none focus:border-primary focus:ring-0"
+            />
+            <button
+              type="button"
+              onClick={confirmRunningStart}
+              className="flex h-11 min-w-[44px] items-center justify-center rounded-full px-3 text-footnote font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {zh ? '好' : 'Set'}
+            </button>
+            <button
+              type="button"
+              onClick={closeStartEditor}
+              className="flex h-11 min-w-[44px] items-center justify-center rounded-full px-2 text-footnote text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {zh ? '取消' : 'Cancel'}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            data-testid="focus-start-line"
+            onClick={openStartEditor}
+            aria-label={zh ? `开始于 ${startLabel}，修改开始时间` : `Started ${startLabel}, change the start time`}
+            className={cn(
+              'flex h-11 items-center gap-0.5 rounded-full font-handwriting text-footnote tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              isSheet ? '-ml-1 px-1' : 'px-3',
+            )}
+          >
+            <span>{zh ? `开始于 ${startLabel}` : `Started ${startLabel}`}</span>
+            <ChevronRight size={14} aria-hidden />
+          </button>
+        )}
+        {startEditorOpen && startAlert}
+      </div>
+    ) : null;
+    const discard = () => {
+      if (previewMode) return;
+      if (!discardArmed) { setDiscardArmed(true); return; }
+      clearEndDraft();
+      onCancel();
+    };
+    const openFinish = () => { setFinishing(true); setDiscardArmed(false); closeStartEditor(); };
+
+    const pausedLine = isPaused
+      ? (zh
+        ? `休息中 · ${formatElapsedShort(restSec, lang)} · 超过 ${LONG_BREAK_MINUTES} 分钟会自动结束`
+        : `On a break · ${formatElapsedShort(restSec, lang)} · ends on its own after ${LONG_BREAK_MINUTES} min`)
+      : null;
+    const forgottenLine = !isPaused && looksForgotten && canEditEnd
+      ? (zh
+        ? (dayOffsetLabel ? `可能从${dayOffsetLabel}起忘了结束？` : '可能忘记结束了？')
+        : (dayOffsetLabel ? `Left running since ${dayOffsetLabel.toLowerCase()}?` : 'Left running?'))
+      : null;
+
+    const ringStroke = isPaused ? 'hsl(var(--muted-foreground))' : treeColor;
+    const miniRing = (size: number) => (
+      <span className="relative flex flex-shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+        <svg viewBox="40 40 184 184" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+          <path d={COMPACT_RING_PATH} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={12} strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            data-testid="focus-ring-progress"
+            data-progress={Math.round(progressPct)}
+            d={COMPACT_RING_PATH}
+            pathLength={100}
+            fill="none"
+            stroke={ringStroke}
+            strokeWidth={12}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={100}
+            strokeDashoffset={ringOffset}
+            className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
+          />
+        </svg>
+        <DoodleTree stage={currentStage} color={isPaused ? 'currentColor' : treeColor} size={Math.round(size * 0.55)} muted={isPaused} wobble={false} />
+      </span>
+    );
+
+    const minimizeButton = (
+      <button
+        type="button"
+        onClick={() => onMinimize()}
+        aria-label={zh ? '收起' : 'Minimize'}
+        className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ChevronDown size={18} />
+      </button>
+    );
+
+    const runningActions = (
+      <div className="mt-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={handlePauseResume}
+          className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full text-footnote font-medium text-foreground/75 transition-colors hover:bg-foreground/5 hover:text-foreground"
+        >
+          {isPaused ? <Play size={15} /> : <Pause size={15} />}
+          <span>{isPaused ? (zh ? '继续' : 'Resume') : (zh ? '暂停' : 'Pause')}</span>
+        </button>
+        <button
+          type="button"
+          data-testid="focus-finish"
+          onClick={openFinish}
+          className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary text-footnote font-semibold text-primary-foreground transition-[filter] hover:brightness-105"
+        >
+          <Square size={12} className="fill-current" />
+          <span>{zh ? '结束' : 'Finish'}</span>
+        </button>
+      </div>
+    );
+
+    const quietLine = (pausedLine || forgottenLine) && (
+      <p className={cn('mt-1 font-handwriting text-footnote text-muted-foreground', !isSheet && 'text-center')}>
+        {pausedLine || forgottenLine}
+      </p>
+    );
+
+    const finishStep = (
+      <div data-testid="focus-finish-step">
+        <p className="font-serif text-footnote font-semibold leading-snug text-foreground/85 break-words">
+          {todo.title}
+          <span className="font-normal tabular-nums text-muted-foreground"> · {formatElapsedShort(shownSec, lang)}</span>
+        </p>
+        <label htmlFor={`focus-note-${todo.id}`} className="mt-2 block font-handwriting text-title3 font-normal text-foreground">
+          {zh ? '做了什么？' : 'What did you do?'}
+        </label>
+        <input
+          id={`focus-note-${todo.id}`}
+          value={note}
+          onChange={e => setNote(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save(); }
+          }}
+          autoFocus={!coarse}
+          maxLength={200}
+          placeholder={zh ? '一句话，可不填' : 'One line, optional'}
+          className="mt-1 h-11 w-full appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-0 font-serif text-body text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-0"
+        />
+        <div className="mt-1 flex flex-wrap items-center gap-x-4">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={markDone}
+            onClick={() => setMarkDone(v => !v)}
+            className="-ml-1 flex h-11 items-center gap-2 px-1 text-footnote text-foreground/80"
+          >
+            <span
+              className={cn(
+                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-colors',
+                markDone ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/35',
+              )}
+            >
+              {markDone && <Check size={12} strokeWidth={2.6} />}
+            </span>
+            {zh ? '任务完成了' : 'Task is done'}
+          </button>
+          {canEditStartFinish && !startEditorOpen && (
+            <button
+              type="button"
+              data-testid="focus-start-change"
+              onClick={() => { setStartDraft(startedDate ? hmOf(startedDate) : ''); setStartError(null); setStartEditorOpen(true); }}
+              className="flex h-11 items-center gap-1 px-1 text-footnote text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span className="tabular-nums">{zh ? `开始于 ${startLabel}` : `Started ${startLabel}`}</span>
+              <span className="text-foreground/70 underline decoration-foreground/25 underline-offset-4">{zh ? '修改' : 'change'}</span>
+            </button>
+          )}
+          {canEditEnd && !endEditedByUser && (
+            <button
+              type="button"
+              onClick={startEndEdit}
+              className="flex h-11 items-center gap-1 px-1 text-footnote text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span className="tabular-nums">{zh ? `结束于 ${endLabel}` : `Ends ${endLabel}`}</span>
+              <span className="text-foreground/70 underline decoration-foreground/25 underline-offset-4">{zh ? '修改' : 'change'}</span>
+            </button>
+          )}
+        </div>
+        {canEditStartFinish && startEditorOpen && (
+          <div data-testid="stop-start-row" className="flex flex-wrap items-center gap-2">
+            <span className="text-footnote text-muted-foreground">{zh ? '开始于' : 'Started at'}</span>
+            <input
+              type="time"
+              aria-label={zh ? '开始时间' : 'Start time'}
+              value={startDraft}
+              onChange={e => changeFinishStart(e.target.value)}
+              className="h-11 min-w-0 appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-1 text-footnote tabular-nums text-foreground outline-none focus:border-primary focus:ring-0"
+            />
+            <button
+              type="button"
+              onClick={resetFinishStart}
+              className="flex h-11 items-center px-2 text-footnote font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {zh ? '还原' : 'Reset'}
+            </button>
+          </div>
+        )}
+        {finishing && startEditorOpen && startAlert}
+        {canEditEnd && endEditedByUser && (
+          <div data-testid="stop-end-row" className="flex flex-wrap items-center gap-2">
+            <span className="text-footnote text-muted-foreground">{zh ? '结束于' : 'Ends at'}</span>
+            {dayStepper}
+            <input
+              type="time"
+              aria-label={zh ? '结束时间' : 'End time'}
+              value={forgottenEndInput}
+              onChange={e => { setForgottenEndInput(e.target.value); setEndEditedByUser(!!e.target.value); }}
+              className="h-11 min-w-0 appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-1 text-footnote tabular-nums text-foreground outline-none focus:border-primary focus:ring-0"
+            />
+            <button
+              type="button"
+              onClick={resetEndToNow}
+              className="flex h-11 items-center px-2 text-footnote font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {zh ? '现在' : 'Now'}
+            </button>
+          </div>
+        )}
+        {endInvalid && (
+          <p role="alert" className="mt-1 text-caption leading-snug text-destructive">
+            {zh ? '结束时间需晚于开始时间，且不能是未来。' : 'End must be after the start and not in the future.'}
+          </p>
+        )}
+        <div className="mt-2 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={discard}
+            className={cn(
+              'flex h-11 items-center rounded-full px-2 text-footnote transition-colors',
+              discardArmed ? 'font-medium text-destructive' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {discardArmed ? (zh ? '再点一次放弃' : 'Tap again to discard') : (zh ? '不保存' : "Don't save")}
+          </button>
+          <button
+            type="button"
+            onClick={keepGoing}
+            className="ml-auto flex h-11 items-center rounded-full px-3 text-footnote text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {zh ? '继续计时' : 'Keep going'}
+          </button>
+          <button
+            type="button"
+            data-testid="focus-save"
+            onClick={save}
+            disabled={endInvalid || startBlocked}
+            className="flex h-11 min-w-[112px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-footnote font-semibold text-primary-foreground transition-[filter] hover:brightness-105 disabled:opacity-40"
+          >
+            <Check size={15} strokeWidth={2.4} />
+            {zh ? '保存' : 'Save'}
+          </button>
+        </div>
+      </div>
+    );
+
+    if (journal && !finishing) {
+      return (
+        <FocusJournalPage
+          title={todo.title}
+          tag={tag}
+          color={treeColor}
+          clock={clock}
+          progressPct={progressPct}
+          stage={currentStage}
+          isPaused={isPaused}
+          quietLine={pausedLine || forgottenLine}
+          startSlot={startLine}
+          zh={zh}
+          onPauseResume={handlePauseResume}
+          onFinish={openFinish}
+          onMinimize={() => onMinimize()}
+        />
+      );
+    }
+
+    if (isSheet) {
+      return (
+        <div className="fixed inset-0 z-[80]" data-testid="focus-backdrop" onClick={() => onMinimize()}>
+          <DoodleWobbleDefs />
+          <section
+            role="dialog"
+            aria-label={todo.title}
+            data-testid="focus-panel"
+            data-layout="b"
+            data-step={finishing ? 'finish' : 'running'}
+            onClick={e => e.stopPropagation()}
+            className="absolute inset-x-3 bottom-[calc(max(4.75rem,calc(4.25rem+env(safe-area-inset-bottom)))+var(--today-switcher-h,0px))] mx-auto max-h-[calc(100dvh-7rem)] max-w-[420px] overflow-y-auto overscroll-contain rounded-2xl bg-[hsl(var(--surface-contrast))] px-4 pb-2 pt-3 shadow-[0_10px_36px_hsl(var(--foreground)/0.18)] animate-in fade-in-0 slide-in-from-bottom-3 duration-200 motion-reduce:animate-none md:bottom-6 md:left-auto md:right-6 md:mx-0 md:w-[380px]"
+          >
+            {finishing ? finishStep : (
+              <>
+                <div className="flex items-start gap-3">
+                  <span className={cn('mt-0.5', isPaused && 'text-muted-foreground')}>{miniRing(44)}</span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-serif text-subhead font-semibold leading-snug text-foreground break-words">{todo.title}</h2>
+                    <p className="flex items-baseline gap-2">
+                      <span data-testid="focus-clock" className={cn('font-serif text-title2 font-normal tabular-nums', isPaused ? 'text-muted-foreground' : 'text-foreground/85')}>{clock}</span>
+                      <span className="font-handwriting text-footnote text-muted-foreground">{zh ? '已专注' : 'focused'}</span>
+                    </p>
+                    {startLine}
+                  </div>
+                  {minimizeButton}
+                </div>
+                {quietLine}
+                {runningActions}
+              </>
+            )}
+          </section>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className="fixed inset-0 z-[80] overflow-hidden animate-fade-in backdrop-blur-md motion-reduce:animate-none"
+        style={{ backgroundColor: 'hsl(var(--overlay-backdrop))' }}
+        data-testid="focus-backdrop"
+        onClick={() => onMinimize()}
+      >
+        <DoodleWobbleDefs />
+        <div className="relative z-10 flex min-h-full items-center justify-center px-4 py-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <section
+            role="dialog"
+            aria-label={todo.title}
+            data-testid="focus-panel"
+            data-layout="a"
+            data-step={finishing ? 'finish' : 'running'}
+            onClick={e => e.stopPropagation()}
+            className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[360px] overflow-y-auto overscroll-contain rounded-2xl bg-[hsl(var(--surface-contrast))] px-5 pb-3 pt-2 shadow-[0_18px_54px_hsl(var(--foreground)/0.15)]"
+          >
+            {finishing ? (
+              <div className="pt-2">
+                <div className="mb-2 flex justify-center">{miniRing(40)}</div>
+                {finishStep}
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-end">{minimizeButton}</div>
+                <h2 className="mx-auto max-w-[300px] text-center font-serif text-body font-semibold leading-snug text-foreground break-words">
+                  {todo.title}
+                </h2>
+                {startLine}
+                <div className="mt-3 flex justify-center">
+                  <div data-testid="focus-ring" className="relative flex h-[208px] w-[208px] items-center justify-center">
+                    <svg viewBox="40 40 184 184" className="absolute inset-0 h-full w-full" aria-hidden>
+                      <path d={ringPath} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
+                      <path
+                        data-testid="focus-ring-progress"
+                        data-progress={Math.round(progressPct)}
+                        d={ringPath}
+                        pathLength={100}
+                        fill="none"
+                        stroke={ringStroke}
+                        strokeWidth={7}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeDasharray={100}
+                        strokeDashoffset={ringOffset}
+                        className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
+                        style={{ opacity: 0.9 }}
+                      />
+                    </svg>
+                    <div className="relative z-10 flex flex-col items-center">
+                      <span className={cn('flex h-12 w-12 items-center justify-center', stageAnimating && 'animate-scale-in motion-reduce:animate-none')}>
+                        <DoodleTree stage={currentStage} color={treeColor} size={48} muted={isPaused} />
+                      </span>
+                      <span data-testid="focus-clock" className={cn('mt-1 font-serif text-title1 font-normal tabular-nums', isPaused ? 'text-muted-foreground' : 'text-foreground/85')}>
+                        {clock}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                {quietLine}
+                {runningActions}
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+    );
+  };
+
+  if (layout !== 'c') {
+    return renderCoreLayout();
+  }
+
   return (
     <div
       className="fixed inset-0 z-[80] cursor-pointer overflow-hidden animate-fade-in backdrop-blur-md"
       style={{ backgroundColor: 'hsl(var(--overlay-backdrop))' }}
       onClick={() => onMinimize()}
     >
-      <div className="absolute inset-0 opacity-35 pointer-events-none">
-        <div className="absolute left-1/2 top-[18%] h-48 w-48 -translate-x-1/2 rounded-full blur-3xl" style={{ backgroundColor: colorWithAlpha(treeColor, 0.09) }} />
-        <div className="absolute left-1/2 top-[54%] h-64 w-64 -translate-x-1/2 rounded-full border border-border/20" />
-      </div>
+      <DoodleWobbleDefs />
 
       <div className="relative z-10 flex min-h-full items-center justify-center px-3 py-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
         <div
-          className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[min(100%,360px)] overflow-y-auto overscroll-contain rounded-[28px] border border-border/70 bg-[hsl(var(--surface-contrast)/0.98)] px-3.5 py-4 shadow-[0_18px_54px_hsl(var(--foreground)/0.13)] backdrop-blur-xl sm:max-h-[calc(100vh-3rem)] sm:max-w-[376px] sm:rounded-[32px] sm:px-5 sm:py-5"
+          className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[min(100%,360px)] overflow-y-auto overscroll-contain rounded-[28px] border border-border/70 bg-[hsl(var(--surface-contrast)/0.98)] px-3.5 py-3.5 shadow-[0_18px_54px_hsl(var(--foreground)/0.13)] backdrop-blur-xl sm:max-h-[calc(100vh-3rem)] sm:max-w-[376px] sm:rounded-[32px] sm:px-5 sm:py-4"
           onClick={e => e.stopPropagation()}
         >
-          <div className="text-center">
-            <p className="text-[11px] text-muted-foreground/52">
-              {isPaused
-                ? (lang === 'zh' ? '已暂停' : 'Paused')
-                : accumulatedSec > 0
-                  ? t('focus.overlayContinuing')
-                  : t('focus.overlayFocusing')}
-            </p>
-
-            <div className="mt-2.5 flex items-center justify-center gap-2 sm:mt-3">
-              <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: treeColor }} />
-              <span className="rounded-full bg-[hsl(var(--surface-soft))] px-3 py-1 text-[11px] font-medium capitalize text-[hsl(var(--text-soft))] shadow-[inset_0_0_0_1px_hsl(var(--border)/0.7)]">
-                {tag}
-              </span>
-            </div>
-
-            <h2 className="mx-auto mt-3 max-w-[280px] text-balance text-[16px] font-semibold leading-snug tracking-[-0.02em] text-foreground line-clamp-2 sm:mt-4 sm:max-w-[300px] sm:text-[20px] sm:leading-[1.2] sm:tracking-[-0.03em] sm:line-clamp-none">
-              {todo.title}
-            </h2>
+          {/* Corner row: what this is (tag) on the left, minimise on the right. */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex min-w-0 max-w-[220px] items-center gap-1.5 rounded-full bg-[hsl(var(--surface-soft))] px-2.5 py-1 text-caption font-medium capitalize text-[hsl(var(--text-soft))] shadow-[inset_0_0_0_1px_hsl(var(--border)/0.7)]">
+              <span className="inline-block h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: treeColor }} />
+              <span className="truncate">{tag}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => onMinimize()}
+              aria-label={lang === 'zh' ? '收起' : 'Minimize'}
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft))] hover:text-foreground"
+            >
+              <ChevronDown size={18} />
+            </button>
           </div>
+
+          <h2 className="mx-auto mt-1.5 max-w-[300px] text-center text-balance text-body font-semibold leading-snug tracking-[-0.02em] text-foreground break-words sm:max-w-[320px] sm:text-[20px] sm:leading-[1.2] sm:tracking-[-0.03em]">
+            {todo.title}
+          </h2>
 
           {/* Compact chrome once the end/progress panel is open — the big ring
               ate the whole phone viewport and hid Complete / Back actions. */}
           {showStopConfirm ? (
             <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-border/45 bg-[hsl(var(--surface-soft))] px-3 py-2">
-              <span className="text-[22px] leading-none">{treeEmoji}</span>
-              <span className="font-mono text-[16px] font-light tabular-nums tracking-[0.02em] text-foreground/80">
-                {pad(hrs)}:{pad(mins)}:{pad(secs)}
+              <DoodleTree stage={currentStage} color={treeColor} size={26} />
+              <span className="text-body font-light tabular-nums tracking-[0.02em] text-foreground/80">
+                {typedElapsedSec !== null
+                  ? `${pad(Math.floor(typedElapsedSec / 3600))}:${pad(Math.floor((typedElapsedSec % 3600) / 60))}:${pad(typedElapsedSec % 60)}`
+                  : `${pad(hrs)}:${pad(mins)}:${pad(secs)}`}
               </span>
-              <span className="text-[10px] text-muted-foreground/55">· {Math.round(progressPct)}%</span>
+              <span className="text-caption2 text-muted-foreground/55">· {Math.round(progressPct)}%</span>
             </div>
           ) : (
-          <div className="mt-3.5 flex justify-center sm:mt-5">
-            <div className="relative flex h-[132px] w-[132px] items-center justify-center rounded-full bg-[hsl(var(--surface-soft))] shadow-[inset_0_0_0_1px_hsl(var(--border)/0.55)] sm:h-[172px] sm:w-[172px]">
-              <svg width={122} height={122} viewBox="4 4 184 184" className="absolute inset-1/2 -translate-x-1/2 -translate-y-1/2 sm:h-[160px] sm:w-[160px]" style={{ transform: 'translate(-50%, -50%) rotate(-90deg)' }}>
-                <circle cx={ringCx} cy={ringCy} r={ringR} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={7} />
-                <circle
-                  cx={ringCx}
-                  cy={ringCy}
-                  r={ringR}
+          <div className="mt-3 flex justify-center">
+            <div data-testid="focus-ring" className="relative flex h-[208px] w-[208px] items-center justify-center sm:h-[224px] sm:w-[224px]">
+              <svg viewBox="40 40 184 184" className="absolute inset-0 h-full w-full">
+                <path d={ringPath} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
+                <path
+                  data-testid="focus-ring-progress"
+                  data-progress={Math.round(progressPct)}
+                  d={ringPath}
+                  pathLength={100}
                   fill="none"
                   stroke={treeColor}
                   strokeWidth={7}
                   strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={dashOffset}
-                  className="transition-all duration-1000"
+                  strokeLinejoin="round"
+                  strokeDasharray={100}
+                  strokeDashoffset={ringOffset}
+                  className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
                   style={{ opacity: 0.9 }}
                 />
               </svg>
@@ -618,48 +1277,39 @@ export function FocusTimerOverlay({
               <div className="relative z-10 flex flex-col items-center">
                 <span
                   className={cn(
-                    "text-[32px] leading-none transition-transform duration-500 sm:text-[44px]",
-                    stageAnimating && "animate-scale-in",
-                    isPaused && "opacity-45 grayscale"
+                    "flex h-[52px] w-[52px] items-center justify-center transition-transform duration-500",
+                    stageAnimating && "animate-scale-in motion-reduce:animate-none",
                   )}
                 >
-                  {treeEmoji}
+                  <DoodleTree stage={currentStage} color={treeColor} size={52} muted={isPaused} />
                 </span>
-                <span className="mt-1.5 font-mono text-[20px] font-light tabular-nums tracking-[0.03em] text-foreground/78 sm:mt-2 sm:text-[24px]">
+                <span className="mt-1.5 text-[28px] font-light leading-none tabular-nums tracking-[0.02em] text-foreground/80">
                   {pad(hrs)}:{pad(mins)}:{pad(secs)}
                 </span>
-                <div className="mt-1 flex items-center gap-2 text-[10px] text-[hsl(var(--text-soft))]">
-                  <span>{lang === 'zh' ? stageInfo.labelZh : stageInfo.label}</span>
+                <div data-testid="focus-ring-caption" className="mt-2 flex items-center justify-center gap-1.5 whitespace-nowrap text-caption2 text-[hsl(var(--text-soft))]">
+                  <span>{isPaused ? (lang === 'zh' ? '已暂停' : 'Paused') : (lang === 'zh' ? stageInfo.labelZh : stageInfo.label)}</span>
                   <span>·</span>
                   <span title={lang === 'zh' ? '本轮专注' : 'This session'}>{Math.round(progressPct)}%</span>
-                  {(todo.progress || 0) > 0 && (todo.progress || 0) < 100 && (
-                    <>
-                      <span>·</span>
-                      <span className="font-medium text-foreground/55" title={lang === 'zh' ? '任务总进度' : 'Task progress'}>
-                        {lang === 'zh' ? '任务' : 'task'} {Math.round(todo.progress || 0)}%
-                      </span>
-                    </>
-                  )}
-                  {isPaused && (
-                    <>
-                      <span>·</span>
-                      <span>{lang === 'zh' ? '暂停' : 'Rest'} {pad(Math.floor(restSec / 60))}:{pad(restSec % 60)}</span>
-                    </>
-                  )}
                 </div>
               </div>
             </div>
           </div>
           )}
 
-          {/* Quiet "previously" hint — surfaces only when this task already has
-              prior focus sessions. Confirms continuity ("you've spent Xh on
-              this before") without inflating the live session timer. */}
-          {!showStopConfirm && accumulatedLabel && (
-            <div className="mt-2 flex items-center justify-center">
-              <span className="font-mono text-[10px] tabular-nums tracking-[0.08em] text-muted-foreground/45">
-                {lang === 'zh' ? `之前累计 ${accumulatedLabel}` : `Previously ${accumulatedLabel}`}
-              </span>
+          {/* Quiet context under the ring: earlier focus time and overall task progress. */}
+          {!showStopConfirm && (accumulatedLabel || ((todo.progress || 0) > 0 && (todo.progress || 0) < 100)) && (
+            <div data-testid="focus-task-line" className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-center text-caption2 text-muted-foreground/60">
+              {accumulatedLabel && (
+                <span className="tabular-nums">
+                  {lang === 'zh' ? `之前累计 ${accumulatedLabel}` : `Previously ${accumulatedLabel}`}
+                </span>
+              )}
+              {accumulatedLabel && (todo.progress || 0) > 0 && (todo.progress || 0) < 100 && <span>·</span>}
+              {(todo.progress || 0) > 0 && (todo.progress || 0) < 100 && (
+                <span className="font-medium" title={lang === 'zh' ? '任务总进度' : 'Task progress'}>
+                  {lang === 'zh' ? '任务' : 'Task'} {Math.round(todo.progress || 0)}%
+                </span>
+              )}
             </div>
           )}
 
@@ -670,12 +1320,15 @@ export function FocusTimerOverlay({
                 const endTime = todo.plan_ended_at
                   ? new Date(todo.plan_ended_at)
                   : null;
-                const endDisplay = endTime
+                const planEndDisplay = endTime
                   ? `${String(endTime.getHours()).padStart(2,'0')}:${String(endTime.getMinutes()).padStart(2,'0')}`
                   : null;
+                // A typed-but-unconfirmed end stays visible here (and wins over the
+                // planned end) so the edit is never invisible.
+                const endDisplay = hasTypedEnd ? forgottenEndInput : planEndDisplay;
                 return editingStart ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-muted-foreground/55">{lang === 'zh' ? '结束于' : 'Ends at'}</span>
+                    <span className="text-caption text-muted-foreground/55">{lang === 'zh' ? '结束于' : 'Ends at'}</span>
                     <input
                       type="time"
                       autoFocus
@@ -683,8 +1336,18 @@ export function FocusTimerOverlay({
                         const d = new Date(todo.timer_started_at as string);
                         return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
                       })()}
-                      onChange={e => setStartTimeInput(e.target.value)}
-                      className="font-mono text-[12px] bg-[hsl(var(--surface-soft))] border border-border rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary/40"
+                      onChange={e => {
+                        setStartTimeInput(e.target.value);
+                        // Share the draft with the End buttons so an edit that was not
+                        // confirmed with the tiny check still decides when the session ends.
+                        setForgottenEndInput(e.target.value);
+                        setEndEditedByUser(!!e.target.value);
+                      }}
+                      onKeyDown={e => {
+                        // Enter keeps the typed time as the pending end and closes the editor.
+                        if (e.key === 'Enter') { e.preventDefault(); setEditingStart(false); }
+                      }}
+                      className="tabular-nums text-footnote bg-[hsl(var(--surface-soft))] border border-border rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary/40"
                     />
                     <button
                       className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/12 text-primary hover:bg-primary/20"
@@ -700,14 +1363,15 @@ export function FocusTimerOverlay({
                     </button>
                     <button
                       className="flex h-6 w-6 items-center justify-center rounded-full bg-muted/60 text-muted-foreground hover:bg-muted"
-                      onClick={() => setEditingStart(false)}
+                      onClick={() => resetEndToNow()}
+                      aria-label={lang === 'zh' ? '放弃修改' : 'Discard edit'}
                     >
                       <X size={11} />
                     </button>
                   </div>
                 ) : (
                   <button
-                    className="flex items-center gap-1.5 text-[11px] text-muted-foreground/45 hover:text-muted-foreground/70 transition-colors"
+                    className="flex items-center gap-1.5 text-caption text-muted-foreground/45 hover:text-muted-foreground/70 transition-colors"
                     onClick={() => setEditingStart(true)}
                   >
                     <Timer size={11} />
@@ -720,7 +1384,7 @@ export function FocusTimerOverlay({
 
           {!showStopConfirm && looksForgotten && suggestedEndLabel && onFinishAt && (
             <div className="mt-3 rounded-2xl border border-border/55 bg-[hsl(var(--surface-soft))] px-3 py-2.5 text-left sm:mt-4 sm:px-3.5 sm:py-3">
-              <p className="flex items-start gap-2 text-[12px] font-semibold leading-snug tracking-[-0.01em] text-foreground/85">
+              <p className="flex items-start gap-2 text-footnote font-semibold leading-snug tracking-[-0.01em] text-foreground/85">
                 <span aria-hidden className="mt-1.5 inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full bg-destructive/70" />
                 <span className="min-w-0">
                   {lang === 'zh'
@@ -737,53 +1401,30 @@ export function FocusTimerOverlay({
                 className="mt-2 flex flex-col gap-2 sm:mt-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"
                 onClick={e => e.stopPropagation()}
               >
-                <span className="text-[11px] text-muted-foreground">{lang === 'zh' ? '结束于' : 'End at'}</span>
+                <span className="text-caption text-muted-foreground">{lang === 'zh' ? '结束于' : 'End at'}</span>
                 <div className="flex min-w-0 items-center gap-2">
-                  {startedDaysAgo > 0 && (
-                    <span className="inline-flex min-w-0 flex-1 items-center justify-between gap-0.5 rounded-full bg-secondary px-1 py-0.5 sm:flex-none sm:justify-center sm:px-1 sm:py-[1px]">
-                      <button
-                        type="button"
-                        onClick={() => setEndDayOffset(Math.min(startedDaysAgo, effectiveEndDayOffset + 1))}
-                        disabled={effectiveEndDayOffset >= startedDaysAgo}
-                        className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground sm:h-5 sm:w-5"
-                        aria-label={lang === 'zh' ? '往前一天' : 'Earlier day'}
-                      >
-                        <ChevronLeft size={14} />
-                      </button>
-                      <span className="min-w-0 flex-1 truncate px-1 text-center text-[11px] font-semibold text-muted-foreground sm:min-w-[46px] sm:flex-none sm:text-[11px]">
-                        {dayLabelForOffset(effectiveEndDayOffset)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setEndDayOffset(Math.max(0, effectiveEndDayOffset - 1))}
-                        disabled={effectiveEndDayOffset <= 0}
-                        className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground sm:h-5 sm:w-5"
-                        aria-label={lang === 'zh' ? '往后一天' : 'Later day'}
-                      >
-                        <ChevronRight size={14} />
-                      </button>
-                    </span>
-                  )}
+                  {dayStepper}
                   <input
                     type="time"
                     value={forgottenEndInput}
-                    onChange={e => setForgottenEndInput(e.target.value)}
-                    className="h-8 min-w-0 flex-[0.9] rounded-lg border border-border/55 bg-[hsl(var(--surface-contrast))] px-2 py-0.5 font-mono text-[13px] tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 sm:h-auto sm:flex-none sm:text-[12px]"
+                    onChange={e => { setForgottenEndInput(e.target.value); setEndEditedByUser(!!e.target.value); }}
+                    className="h-8 min-w-0 flex-[0.9] rounded-lg border border-border/55 bg-[hsl(var(--surface-contrast))] px-2 py-0.5 text-footnote tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 sm:h-auto sm:flex-none sm:text-footnote"
                   />
                 </div>
               </div>
-              <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground/65">
+              <p className="mt-1.5 text-caption leading-5 text-muted-foreground/65">
                 {lang === 'zh' ? '也可以继续计时。' : 'Or keep it running.'}
               </p>
               <div className="mt-2">
                 <button
                   onClick={() => handleFinishAtSuggestion(true)}
-                  className="flex h-10 w-full flex-col items-center justify-center rounded-full bg-primary px-3 text-primary-foreground transition-colors hover:brightness-105 sm:h-8 sm:flex-row sm:gap-1.5"
+                  disabled={endInvalid}
+                  className="flex h-10 w-full flex-col items-center justify-center rounded-full bg-primary px-3 text-primary-foreground transition-colors hover:brightness-105 disabled:opacity-40 sm:h-8 sm:flex-row sm:gap-1.5"
                 >
-                  <span className="text-[12px] font-semibold leading-none sm:text-[11px]">
+                  <span className="text-footnote font-semibold leading-none sm:text-caption">
                     {lang === 'zh' ? '完成于' : 'Complete'}
                   </span>
-                  <span className="mt-0.5 max-w-full truncate text-[11px] font-medium tabular-nums leading-none opacity-90 sm:mt-0">
+                  <span className="mt-0.5 max-w-full truncate text-caption font-medium tabular-nums leading-none opacity-90 sm:mt-0">
                     {startedDaysAgo > 0 ? `${dayLabelForOffset(effectiveEndDayOffset)} ` : ''}
                     {forgottenEndInput || suggestedEndLabel}
                   </span>
@@ -795,29 +1436,29 @@ export function FocusTimerOverlay({
           <div className="mt-3 sm:mt-4" onClick={e => e.stopPropagation()}>
             {!showStopConfirm ? (
               <div className="space-y-3">
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-3">
                   <button
                     onClick={handlePauseResume}
-                    className="flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-border bg-[hsl(var(--surface-contrast))] text-foreground/72 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] sm:h-11 sm:gap-2"
+                    className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-[hsl(var(--surface-contrast))] text-foreground/72 transition-colors hover:bg-[hsl(var(--surface-soft-hover))]"
                   >
                     {isPaused ? <Play size={16} /> : <Pause size={16} />}
-                    <span className="text-[12px] font-medium">{isPaused ? (lang === 'zh' ? '继续' : 'Resume') : (lang === 'zh' ? '暂停' : 'Pause')}</span>
+                    <span className="text-footnote font-medium">{isPaused ? (lang === 'zh' ? '继续' : 'Resume') : (lang === 'zh' ? '暂停' : 'Pause')}</span>
                   </button>
                   <button
                     onClick={() => setShowStopConfirm(true)}
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-white shadow-[0_4px_14px_hsl(var(--foreground)/0.12)] transition-[filter] hover:brightness-[1.06] sm:h-11 sm:w-11"
+                    className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full text-white shadow-[0_4px_14px_hsl(var(--foreground)/0.12)] transition-[filter] hover:brightness-[1.06]"
                     style={{ backgroundColor: treeColor }}
                     title="Stop"
                   >
-                    <Square size={15} className="fill-current" />
+                    <Square size={16} className="fill-current" />
                   </button>
                   <button
                     onClick={handleCancel}
-                    className="flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-destructive/18 bg-[hsl(var(--surface-contrast))] text-destructive/72 transition-colors hover:bg-destructive/8 sm:h-11 sm:gap-2"
+                    className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-destructive/18 bg-[hsl(var(--surface-contrast))] text-destructive/72 transition-colors hover:bg-destructive/8"
                     title="Cancel timer"
+                    aria-label={lang === 'zh' ? '取消' : 'Cancel'}
                   >
-                    <X size={16} />
-                    <span className="text-[12px] font-medium">{lang === 'zh' ? '取消' : 'Cancel'}</span>
+                    <X size={18} />
                   </button>
                 </div>
               </div>
@@ -828,18 +1469,61 @@ export function FocusTimerOverlay({
                 <button
                   type="button"
                   onClick={() => setShowStopConfirm(false)}
-                  className="mb-2 flex items-center gap-1 rounded-full px-1.5 py-1 text-[11px] font-medium text-muted-foreground/60 transition-colors hover:text-foreground/80"
+                  className="mb-2 flex items-center gap-1 rounded-full px-1.5 py-1 text-caption font-medium text-muted-foreground/60 transition-colors hover:text-foreground/80"
                 >
                   <ChevronLeft size={14} />
                   <span>{lang === 'zh' ? '返回计时' : 'Back to timer'}</span>
                 </button>
+                {/* Where the session ends. Untouched = now; editing it here (not only
+                    on the clock face) makes the typed time visibly what End saves. */}
+                {!previewMode && (
+                  <div data-testid="stop-end-row" className="mb-2 rounded-[18px] border border-border/60 bg-[hsl(var(--surface-contrast)/0.78)] px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                      <span className="text-caption text-[hsl(var(--text-soft))]">{lang === 'zh' ? '结束于' : 'Ends at'}</span>
+                      {endEditedByUser ? (
+                        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                          {dayStepper}
+                          <input
+                            type="time"
+                            aria-label={lang === 'zh' ? '结束时间' : 'End time'}
+                            value={forgottenEndInput}
+                            onChange={e => { setForgottenEndInput(e.target.value); setEndEditedByUser(!!e.target.value); }}
+                            className="h-8 min-w-0 rounded-lg border border-border/55 bg-[hsl(var(--surface-contrast))] px-2 py-0.5 text-footnote tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+                          />
+                          <button
+                            type="button"
+                            onClick={resetEndToNow}
+                            className="flex-shrink-0 rounded-full px-2 py-1 text-caption font-medium text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            {lang === 'zh' ? '现在' : 'Now'}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={startEndEdit}
+                          className="flex items-center gap-1.5 rounded-full px-2 py-1 text-caption font-medium text-foreground/75 transition-colors hover:text-foreground"
+                        >
+                          <Timer size={12} />
+                          <span className="tabular-nums">{lang === 'zh' ? '现在' : 'Now'} {nowHM}</span>
+                          <span className="text-muted-foreground/60">{lang === 'zh' ? '修改' : 'Edit'}</span>
+                        </button>
+                      )}
+                    </div>
+                    {endInvalid && (
+                      <p role="alert" className="mt-1.5 text-caption leading-snug text-destructive">
+                        {lang === 'zh' ? '结束时间需晚于开始时间，且不能是未来。' : 'End must be after the start and not in the future.'}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-contrast)/0.78)] px-3.5 py-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-[hsl(var(--text-soft))]">
+                    <span className="text-caption text-[hsl(var(--text-soft))]">
                       {lang === 'zh' ? '完成进度' : 'Progress'}
                     </span>
                     <span className={cn(
-                      'font-mono text-[11px] tabular-nums transition-colors',
+                      'text-caption tabular-nums transition-colors',
                       progressTouched ? 'text-foreground/80' : 'text-muted-foreground/40',
                     )}>
                       {completionProgress}%
@@ -854,23 +1538,25 @@ export function FocusTimerOverlay({
                     className={cn('mt-2 w-full transition-opacity', progressTouched ? 'opacity-100' : 'opacity-45')}
                   />
                 </div>
-                <p className="mt-2 px-0.5 text-center text-[10px] leading-relaxed text-muted-foreground/50">
+                <p className="mt-2 px-0.5 text-center text-caption2 leading-relaxed text-muted-foreground/50">
                   {isRecordingPartial ? t('focus.recordProgressHint') : t('focus.endPhaseHint')}
                 </p>
                 <div className={cn('mt-2.5 gap-2', isRecordingPartial ? 'flex' : 'grid grid-cols-2')}>
                   {!isRecordingPartial && (
                     <button
                       type="button"
-                      onClick={handleContinueLater}
-                      className="flex h-11 w-full items-center justify-center rounded-full border border-border/55 bg-[hsl(var(--surface-contrast)/0.85)] px-3 text-[12.5px] font-medium tracking-[-0.005em] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-contrast))] hover:text-foreground/85"
+                      onClick={handleEndPhase}
+                      disabled={endInvalid}
+                      className="flex h-11 w-full disabled:opacity-40 items-center justify-center rounded-full border border-border/55 bg-[hsl(var(--surface-contrast)/0.85)] px-3 text-footnote font-medium tracking-[-0.005em] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-contrast))] hover:text-foreground/85"
                     >
                       {t('focus.endPhase')}
                     </button>
                   )}
                   <button
                     type="button"
-                    onClick={handlePrimaryEndAction}
-                    className="group flex h-11 w-full items-center justify-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium tracking-[-0.005em] text-white/95 transition-all hover:brightness-[0.96] active:brightness-[0.92]"
+                    onClick={handleEndPrimary}
+                    disabled={endInvalid}
+                    className="group flex h-11 w-full disabled:opacity-40 items-center justify-center gap-1.5 rounded-full px-3 text-footnote font-medium tracking-[-0.005em] text-white/95 transition-all hover:brightness-[0.96] active:brightness-[0.92]"
                     // Soften the raw treeColor: blend ~22% with the warm card
                     // surface so it sits as a CALM affirmative button, not a
                     // saturated CTA shouting at the user. Keeps the tag-color
@@ -881,7 +1567,7 @@ export function FocusTimerOverlay({
                     }}
                   >
                     {isRecordingPartial ? (
-                      <span className="font-mono text-[11px] tabular-nums opacity-90">{completionProgress}%</span>
+                      <span className="text-caption tabular-nums opacity-90">{completionProgress}%</span>
                     ) : (
                       <Check size={14} strokeWidth={2.2} className="opacity-90" />
                     )}
@@ -891,11 +1577,6 @@ export function FocusTimerOverlay({
               </div>
             )}
           </div>
-          {!showStopConfirm && (
-            <p className="mt-3 text-center text-[11px] text-muted-foreground/45 sm:mt-5">
-              {lang === 'zh' ? '轻触空白处最小化' : 'Tap outside to minimize'}
-            </p>
-          )}
         </div>
       </div>
     </div>
@@ -910,11 +1591,21 @@ interface FloatingTimerProps {
   pauseState?: PauseState;
   onClick: () => void;
   onTogglePause?: () => void;
+  /** Ring / sheet layouts: the trailing button opens "What did you do?" + Save instead of pausing. */
+  onFinish?: () => void;
   accentColor?: string;
+  /** Override the accessible name (a step capsule reads "task · step"). */
+  ariaLabel?: string;
+  /** Keep the pill on a phone too (step capsules); otherwise phones show the round journal bubble. */
+  pill?: boolean;
 }
 
-export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, accentColor }: FloatingTimerProps) {
+// One pill on every desktop page; on a phone the owner picked the round journal
+// bubble (timer design B), which opens the journal page on tap. Both show
+// elapsed time with a unit ("12m"), not a bare "07:04" that reads as a clock.
+export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, onFinish, accentColor, ariaLabel, pill }: FloatingTimerProps) {
   const { lang } = useLanguage();
+  const isPhone = useIsMobile();
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const i = setInterval(() => setNowMs(Date.now()), 1000);
@@ -947,33 +1638,64 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
     ? Math.max(0, Math.floor(Math.min(rawWorkingMs, mountElapsed2 + 500) / 1000))
     : Math.max(0, Math.floor(rawWorkingMs / 1000));
   const progressPct = Math.min(100, (sessionSec / DEFAULT_SESSION_SEC) * 100);
-  const treeEmoji = getTreeEmoji(tag, progressPct);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  // While paused, count up rest seconds and swap the display to a rest clock
-  // so the float stays in sync with the full overlay's REST screen.
   const restSec = Math.floor(currentPauseMs / 1000);
-  const restLabel = lang === 'zh' ? '休息中' : 'resting';
-  const restClock = restSec >= 3600
-    ? `${Math.floor(restSec / 3600)}:${pad(Math.floor((restSec % 3600) / 60))}:${pad(restSec % 60)}`
-    : `${pad(Math.floor(restSec / 60))}:${pad(restSec % 60)}`;
-  const sessionClock = sessionSec >= 3600
-    ? `${Math.floor(sessionSec / 3600)}:${pad(Math.floor((sessionSec % 3600) / 60))}:${pad(sessionSec % 60)}`
-    : `${pad(Math.floor(sessionSec / 60))}:${pad(sessionSec % 60)}`;
+  const restLabel = lang === 'zh' ? '休息' : 'break';
+  const restClock = formatElapsedShort(restSec, lang);
+  const sessionClock = formatElapsedShort(sessionSec, lang);
+
+  if (isPhone && !pill) {
+    const bubble = (
+      <div
+        role="button"
+        tabIndex={0}
+        data-floating-timer="true"
+        data-testid="floating-timer"
+        data-bubble="journal"
+        aria-label={`${ariaLabel ?? todo.title} · ${isPaused ? `${restLabel} ${restClock}` : sessionClock}`}
+        onClick={e => { e.stopPropagation(); onClick(); }}
+        onPointerDown={e => { e.stopPropagation(); }}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+        className="cursor-pointer select-none animate-in fade-in-0 zoom-in-95 duration-300 motion-reduce:animate-none"
+      >
+        <DoodleWobbleDefs />
+        <TimerJournalBubble
+          color={treeColor}
+          stage={getTreeStageIndex(progressPct)}
+          progressPct={progressPct}
+          isPaused={isPaused}
+          label={isPaused ? restClock : sessionClock}
+        />
+      </div>
+    );
+    if (!onFinish) return bubble;
+    // A small Finish beside the bubble keeps "end + save" at two taps, as the old pill did.
+    return (
+      <div data-testid="floating-timer-group" className="flex items-center gap-2">
+        <TimerBubbleFinish title={ariaLabel ?? todo.title} zh={lang === 'zh'} onFinish={onFinish} />
+        {bubble}
+      </div>
+    );
+  }
 
   return (
     <div
       role="button"
       tabIndex={0}
       data-floating-timer="true"
+      data-testid="floating-timer"
+      aria-label={`${ariaLabel ?? todo.title} · ${isPaused ? `${restLabel} ${restClock}` : sessionClock}`}
+      title={ariaLabel}
       onClick={e => { e.stopPropagation(); onClick(); }}
       onPointerDown={e => { e.stopPropagation(); }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       className={cn(
-        "flex h-9 w-max max-w-[min(340px,calc(100vw-32px))] items-center gap-1.5 pl-2 pr-2 rounded-2xl border shadow-[0_6px_18px_hsl(var(--foreground)/0.1)] transition-colors text-left cursor-pointer select-none overflow-hidden animate-in slide-in-from-bottom-2 fade-in-0 duration-300",
+        "flex h-11 w-max max-w-[min(340px,calc(100vw-32px))] items-center gap-1.5 pl-2.5 rounded-2xl border shadow-[0_6px_18px_hsl(var(--foreground)/0.1)] transition-colors text-left cursor-pointer select-none overflow-hidden animate-in slide-in-from-bottom-2 fade-in-0 duration-300 motion-reduce:animate-none",
+        onFinish || onTogglePause ? "pr-0" : "pr-2.5",
         isPaused && "bg-[hsl(var(--surface-soft))] border-border text-muted-foreground"
       )}
+      // Same 12% tint as before, laid over the page colour so text under the pill never shows through (pm-05).
       style={!isPaused ? {
-        backgroundColor: colorWithAlpha(treeColor, 0.12),
+        background: `linear-gradient(${colorWithAlpha(treeColor, 0.12)}, ${colorWithAlpha(treeColor, 0.12)}), hsl(var(--background))`,
         borderColor: colorWithAlpha(treeColor, 0.45),
         color: treeColor,
       } : undefined}
@@ -981,7 +1703,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       <span
         className={cn(
           "h-1.5 w-1.5 flex-shrink-0 rounded-full",
-          isPaused ? "bg-muted-foreground/55" : "animate-pulse"
+          isPaused ? "bg-muted-foreground/55" : "animate-pulse motion-reduce:animate-none"
         )}
         style={
           isPaused
@@ -990,10 +1712,11 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
         }
         aria-hidden
       />
-      <span className="text-base leading-none flex-shrink-0">{treeEmoji}</span>
+      <DoodleWobbleDefs />
+      <DoodleTree stage={getTreeStageIndex(progressPct)} color={isPaused ? 'currentColor' : treeColor} size={24} muted={isPaused} wobble={false} />
       <span
         className={cn(
-          "min-w-0 flex-shrink truncate text-[11px] font-medium leading-none",
+          "min-w-0 flex-shrink truncate text-caption font-medium leading-none",
           isPaused ? "max-w-[120px]" : "max-w-[170px]"
         )}
       >
@@ -1001,16 +1724,16 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       </span>
       <span
         className={cn(
-          "flex-shrink-0 rounded-md font-mono tabular-nums leading-none",
+          "flex-shrink-0 rounded-md tabular-nums leading-none",
           isPaused
-            ? "flex items-center gap-1 px-1.5 py-1 text-[11px] font-semibold"
-            : "px-1.5 py-1 text-[12px] font-semibold"
+            ? "flex items-center gap-1 px-1.5 py-1 text-caption font-semibold"
+            : "px-1.5 py-1 text-footnote font-semibold"
         )}
         style={!isPaused ? { backgroundColor: colorWithAlpha(treeColor, 0.16) } : undefined}
       >
         {isPaused ? (
           <>
-            <span className="text-[9.5px] font-medium normal-case tracking-wide opacity-70">
+            <span className="text-caption2 font-medium opacity-70">
               {restLabel}
             </span>
             <span>{restClock}</span>
@@ -1019,7 +1742,26 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
           sessionClock
         )}
       </span>
-      {onTogglePause && (
+      {onFinish ? (
+        <button
+          type="button"
+          data-block-action="true"
+          data-testid="floating-timer-finish"
+          aria-label={lang === 'zh' ? '结束并保存' : 'Finish'}
+          title={lang === 'zh' ? '结束并保存' : 'Finish'}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onFinish();
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center"
+        >
+          <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-border/50 bg-[hsl(var(--surface-contrast)/0.85)] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground">
+            <Square size={11} className="fill-current" />
+          </span>
+        </button>
+      ) : onTogglePause && (
         <button
           type="button"
           data-block-action="true"
@@ -1031,9 +1773,11 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
             onTogglePause();
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-xl border border-border/50 bg-[hsl(var(--surface-contrast)/0.85)] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center"
         >
-          {isPaused ? <Play size={13} className="fill-current" /> : <Pause size={13} />}
+          <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-border/50 bg-[hsl(var(--surface-contrast)/0.85)] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground">
+            {isPaused ? <Play size={13} className="fill-current" /> : <Pause size={13} />}
+          </span>
         </button>
       )}
     </div>

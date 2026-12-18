@@ -4,11 +4,20 @@ import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { useLanguage } from '@/hooks/useLanguage';
+import { DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
+import { swipeHaptic } from '@/lib/haptics';
+import { DoodleFlag } from '@/components/doodles/DoodleFlag';
 
 interface WeekDateBarProps {
   selectedDate: Date;
   onDateSelect: (date: Date) => void;
   recordedDates?: Set<string>;
+  /** Days with an open deadline get a small hand-drawn flag under the date . */
+  dueMarks?: Set<string>;
+  /** Which day counts as today (the demo is pinned to a fixed date). Defaults to the real today. */
+  todayDate?: Date;
+  /** Circle the selected day instead of today (underlined). For pickers where the selection is the point. */
+  circleSelected?: boolean;
   // Drag/drop support
   onTaskMove?: (taskId: string, newDate: string) => Promise<void> | void;
 }
@@ -18,7 +27,13 @@ type TaskMovedDetail = { taskId: string; oldDate: string; newDate: string };
 
 const SWIPE_THRESHOLD = 40;
 
-export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskMove }: WeekDateBarProps) {
+/** Horizontal swipe → week direction; ignores short or mostly-vertical drags. */
+export function weekSwipeDirection(dx: number, dy: number, threshold = 40): 'next' | 'prev' | null {
+  if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.2) return null;
+  return dx < 0 ? 'next' : 'prev';
+}
+
+export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, dueMarks, onTaskMove, todayDate, circleSelected = false }: WeekDateBarProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
   const [animState, setAnimState] = useState<'idle' | 'out-left' | 'out-right' | 'in-left' | 'in-right'>('idle');
@@ -112,10 +127,26 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
     }, 160);
 
     if (Math.abs(accumRef.current) >= SWIPE_THRESHOLD) {
-      if (accumRef.current > 0) {
-        navigate('next');
-      }
+      navigate(accumRef.current > 0 ? 'next' : 'prev');
       accumRef.current = 0;
+    }
+  }, [navigate]);
+
+  // Phone: swipe the strip left/right to change week (the arrows are desktop-only).
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStartRef.current = t ? { x: t.clientX, y: t.clientY } : null;
+  }, []);
+  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const t = e.changedTouches[0];
+    if (!start || !t) return;
+    const dir = weekSwipeDirection(t.clientX - start.x, t.clientY - start.y);
+    if (dir) {
+      swipeHaptic();
+      navigate(dir);
     }
   }, [navigate]);
 
@@ -131,7 +162,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
       <button
         type="button"
         onClick={() => navigate('prev')}
-        className="flex h-3 w-3 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
+        className="hidden h-3 w-3 flex-shrink-0 items-center justify-center rounded-full sm:flex text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
         aria-label="Previous week"
       >
         <ChevronLeft size={15} />
@@ -145,13 +176,16 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
           touchAction: 'pan-y',
         }}
         onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        data-testid="week-date-strip"
       >
         <div
           key={format(weekDays[0], 'yyyy-MM-dd')}
-          className={cn('flex items-center justify-between px-1 py-0.5', animClass)}
+          className={cn('flex items-center justify-between px-1 sm:py-0.5', animClass)}
         >
           {weekDays.map(day => {
-            const isCurrentDay = isToday(day);
+            const isCurrentDay = todayDate ? isSameDay(day, todayDate) : isToday(day);
             const isSelected = isSameDay(day, selectedDate);
             const dateStr = format(day, 'yyyy-MM-dd');
             const hasRecord = recordedDates?.has(dateStr);
@@ -219,10 +253,8 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                   }
                 }}
                 className={cn(
-                  'group relative flex min-w-[38px] flex-col items-center rounded-xl px-1.5 py-1 transition-all',
-                  isCurrentDay
-                    ? 'bg-muted/35'
-                    : 'hover:bg-muted/30',
+                  'group relative flex min-w-[38px] md:min-w-[48px] flex-col items-center rounded-xl px-1.5 py-0.5 transition-all sm:py-1',
+                  'hover:bg-muted/30',
                   isHoverValid ? 'ring-2 ring-primary/50 bg-primary/8' : '',
                   isSuccess ? 'bg-primary/10' : ''
                 )}
@@ -232,7 +264,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                 )}
                 {isSuccess && (
                   <div className="absolute -top-1.5 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary text-primary-foreground shadow-[0_6px_18px_hsl(var(--primary)/0.35)] animate-scale-in px-1.5 py-0.5 pointer-events-none">
-                    <span className="flex items-center gap-1 text-[10px] font-medium">
+                    <span className="flex items-center gap-1 text-caption2 font-medium">
                       <Check size={10} />
                       {lang === 'zh' ? '已移动' : 'Moved'}
                     </span>
@@ -240,10 +272,10 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
                 )}
                 <span
                   className={cn(
-                    'text-[11px] leading-tight transition-colors',
+                    'text-caption md:text-footnote leading-tight transition-colors',
                     isCurrentDay
                       ? 'font-medium text-foreground'
-                      : 'font-medium text-muted-foreground/55 group-hover:text-muted-foreground/80'
+                      : 'font-medium text-muted-foreground/55 md:text-muted-foreground group-hover:text-muted-foreground/80 md:group-hover:text-foreground'
                   )}
                 >
                   {lang === 'zh' ? formatDate(day, 'EEE').replace('周', '') : formatDate(day, 'EEE')}
@@ -251,25 +283,22 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
 
                 <span
                   className={cn(
-                    'mt-0.5 text-[15px] leading-tight tabular-nums transition-colors',
-                    isCurrentDay
+                    'relative mt-0 inline-flex h-7 w-7 items-center justify-center text-subhead sm:mt-0.5 md:h-8 md:w-8 md:text-body leading-tight tabular-nums transition-colors',
+                    isCurrentDay || (circleSelected && isSelected)
                       ? 'font-semibold text-foreground'
                       : isSelected
-                        ? 'font-medium text-foreground/70'
-                        : 'font-normal text-muted-foreground/55 group-hover:text-foreground/70'
+                        ? 'font-medium text-foreground/70 md:text-foreground'
+                        : 'font-normal text-muted-foreground/55 md:text-foreground/80 group-hover:text-foreground/70 md:group-hover:text-foreground'
                   )}
                 >
                   {format(day, 'd')}
+                  {(circleSelected ? isSelected : isCurrentDay) && <DoodleCircle variant={day.getDate()} strokeWidth={1.6} />}
+                  {!circleSelected && isSelected && !isCurrentDay && <DoodleUnderline variant={day.getDate()} />}
                 </span>
 
-                <div className="mt-0.5 h-1.5 flex items-center">
-                  {isCurrentDay ? (
-                    <div className="h-1 w-1 rounded-full bg-primary/50" />
-                  ) : hasRecord ? (
-                    <div className="h-1 w-1 rounded-full bg-primary/35" />
-                  ) : isSelected ? (
-                    <div className="h-1 w-1 rounded-full bg-foreground/30" />
-                  ) : null}
+                <div className={cn('flex items-center gap-0.5 sm:mt-0.5', dueMarks ? 'h-3.5' : 'h-1.5')}>
+                  {hasRecord ? <div className="h-1 w-1 rounded-full bg-primary/35" /> : null}
+                  {dueMarks?.has(dateStr) ? <DoodleFlag className="text-foreground/70" /> : null}
                 </div>
               </button>
             );
@@ -280,7 +309,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, onTaskM
       <button
         type="button"
         onClick={() => navigate('next')}
-        className="flex h-3 w-3 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
+        className="hidden h-3 w-3 flex-shrink-0 items-center justify-center rounded-full sm:flex text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
         aria-label="Next week"
       >
         <ChevronRight size={15} />

@@ -1,6 +1,24 @@
 import { Composer } from '@/components/composer/Composer';
 import { KeyboardEvent, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronUp, Link2, Plus, X } from 'lucide-react';
+import { GripVertical, Link2, MoreHorizontal, Plus, X } from 'lucide-react';
+import {
+  DndContext,
+  closestCenter,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  type CollisionDetection,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { DoodleCheckbox, DoodleStrikeText, DoodleUnderline } from '@/components/DoodleCircle';
+import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useNoteCategories } from '@/hooks/useNoteCategories';
+import { MAX_CATEGORY_NAME, UNSORTED_ID, effectiveCategory, fallbackCategoryId, type NoteCategory } from '@/lib/noteCategories';
+import { libraryAnnouncements, pickUpFeedback, useLibrarySensors } from '@/lib/libraryDnd';
 import { useStickyNotes, StickyCategory, StickyNote } from '@/hooks/useStickyNotes';
 import { useLanguage } from '@/hooks/useLanguage';
 import { cn, isEnterSubmit, isImeEnter } from '@/lib/utils';
@@ -12,91 +30,47 @@ import { MomentLinkPreview } from '@/types';
 import { validatePhotoFile } from '@/lib/photoValidation';
 import { useProfile } from '@/hooks/useProfile';
 import { showUndoToast } from '@/lib/undoToast';
-import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { SheetHeader } from '@/components/sheet/SheetShell';
 
-// Card palettes now reference tokens.css (--surface-<hue>-*), so each hue
-// gets a real light + dark variant instead of the previous light-only hex.
-// The hue itself still gives users a visual filing system (peach vs sage vs
-// cream…), but saturation stays warm-editorial and light/dark parity is
-// automatic — no more cream cards floating on pure-black canvas.
-const COLOR_PALETTES = [
-  {
-    bg: 'bg-[hsl(var(--surface-peach-shell-sticky))] dark:bg-[hsl(var(--surface-peach-shell-dark))]',
-    border: 'border-[hsl(var(--surface-peach-border))] dark:border-[hsl(var(--surface-peach-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-peach-header))] dark:bg-[hsl(var(--surface-peach-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-peach-accent))] dark:text-[hsl(var(--surface-peach-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-sage-shell-sticky))] dark:bg-[hsl(var(--surface-sage-shell-dark))]',
-    border: 'border-[hsl(var(--surface-sage-border))] dark:border-[hsl(var(--surface-sage-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-sage-header))] dark:bg-[hsl(var(--surface-sage-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-sage-accent))] dark:text-[hsl(var(--surface-sage-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-cream-shell-sticky))] dark:bg-[hsl(var(--surface-cream-shell-dark))]',
-    border: 'border-[hsl(var(--surface-cream-border))] dark:border-[hsl(var(--surface-cream-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-cream-header))] dark:bg-[hsl(var(--surface-cream-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-cream-accent))] dark:text-[hsl(var(--surface-cream-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-rose-shell-sticky))] dark:bg-[hsl(var(--surface-rose-shell-dark))]',
-    border: 'border-[hsl(var(--surface-rose-border))] dark:border-[hsl(var(--surface-rose-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-rose-header))] dark:bg-[hsl(var(--surface-rose-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-rose-accent))] dark:text-[hsl(var(--surface-rose-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-lavender-shell-sticky))] dark:bg-[hsl(var(--surface-lavender-shell-dark))]',
-    border: 'border-[hsl(var(--surface-lavender-border))] dark:border-[hsl(var(--surface-lavender-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-lavender-header))] dark:bg-[hsl(var(--surface-lavender-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-lavender-accent))] dark:text-[hsl(var(--surface-lavender-accent-dark))]',
-  },
-  {
-    bg: 'bg-[hsl(var(--surface-dusty-blue-shell))] dark:bg-[hsl(var(--surface-dusty-blue-shell-dark))]',
-    border: 'border-[hsl(var(--surface-dusty-blue-border))] dark:border-[hsl(var(--surface-dusty-blue-accent-dark)/0.22)]',
-    header: 'bg-[hsl(var(--surface-dusty-blue-header))] dark:bg-[hsl(var(--surface-dusty-blue-accent-dark)/0.18)]',
-    text: 'text-[hsl(var(--surface-dusty-blue-accent))] dark:text-[hsl(var(--surface-dusty-blue-accent-dark))]',
-  },
-];
+// Note tones: each entry is a `.note-<hue>` class (index.css) that derives
+// surface / ink / hairline from one existing habit hue token, so light and
+// dark parity is automatic and nothing is hard-coded. Notes are written as ink
+// on the dot-grid page (no card fill); the hue only tints the small category dot.
+const tone = (hue: string) => ({
+  tone: `note-tone note-${hue}`,
+  dot: 'bg-[color:var(--note-dot)]',
+  text: 'text-foreground',
+});
 
-type Tab = { id: string; name: string; colorIndex: number };
+/** Grip, move and delete stay out of the way on a hover device until the note is hovered or focused; on touch they are always shown. */
+const NOTE_CONTROLS = 'flex items-start transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/card:opacity-100 focus-within:!opacity-100';
+
+/**
+ * A note lies on the page like a leaf of a notebook (owner: variant c): one thin
+ * margin line down the left, in the accent so it also shows on the dark paper.
+ * The gutter stays at the old 16px left padding, so the text keeps its width on a phone.
+ */
+const NOTE_MARGIN_LINE = 'bg-[linear-gradient(to_right,transparent_12px,hsl(var(--primary)/0.55)_12px,hsl(var(--primary)/0.55)_13px,transparent_13px)]';
+const NOTE_PAPER = `rounded-xl bg-[hsl(var(--surface-contrast))] ${NOTE_MARGIN_LINE} px-4 py-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.08),0_8px_20px_-10px_hsl(var(--foreground)/0.3)] ring-1 ring-foreground/[0.07]`;
+
+const COLOR_PALETTES = ['peach', 'sage', 'cream', 'rose', 'lavender', 'dusty'].map(tone);
+
+type Tab = NoteCategory;
 
 type StyleConfig = {
-  bg: string; border: string; header: string; text: string;
+  tone: string; dot: string; text: string;
   label: string; sublabel: string; notePlaceholder: string; addItem: string; confirmDelete: string;
 };
 
 const STICKY_TYPE = {
-  noteTitle: 'text-sm font-semibold',
-  itemBody: 'text-[13px] leading-snug',
+  noteTitle: 'font-handwriting text-title3 font-normal',
+  itemBody: 'font-handwriting text-subhead leading-snug',
   meta: 'text-xs',
-  tabLabel: 'text-xs font-medium',
-  tabCount: 'text-xs font-semibold',
+  tabLabel: 'font-handwriting text-subhead',
+  tabCount: 'font-handwriting text-caption2 tabular-nums',
   composer: 'text-sm font-medium',
 } as const;
-
-const DEFAULT_TABS: Tab[] = [
-  { id: 'free-time', name: "When I'm Free", colorIndex: 0 },
-  { id: 'reminder', name: 'Reminders', colorIndex: 1 },
-];
-
-const TABS_KEY = 'sticky-tabs-v1';
-
-function loadTabs(): Tab[] {
-  try {
-    const raw = localStorage.getItem(TABS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed as Tab[];
-    }
-  } catch {
-    return DEFAULT_TABS;
-  }
-  return DEFAULT_TABS;
-}
-
-function saveTabs(tabs: Tab[]) {
-  localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
-}
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -118,6 +92,31 @@ async function getPastedImages(clipboardItems: DataTransferItemList): Promise<st
   return Promise.all(imageFiles.map(fileToDataUrl));
 }
 
+/**
+ * One checklist row: drag left to delete; long-press, right-click or the menu
+ * key opens a menu with the same action in words, plus links & images.
+ */
+function ItemMenu({ children, onDelete, onToggleLinks, linksOpen }: {
+  children: ReactNode;
+  onDelete: () => void;
+  onToggleLinks?: () => void;
+  linksOpen?: boolean;
+}) {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger className="block">
+        <SwipeToDeleteRow onDelete={onDelete}>{children}</SwipeToDeleteRow>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        {onToggleLinks && (
+          <ContextMenuItem onSelect={onToggleLinks}>{linksOpen ? 'Hide links & images' : 'Add link or image'}</ContextMenuItem>
+        )}
+        <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">Delete item</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
 function NoteCard({
   note,
   config,
@@ -129,9 +128,9 @@ function NoteCard({
   onRemoveItemImage,
   onToggleItem,
   onDeleteItem,
-  onDelete,
   onRename,
-  onHandleDragStart,
+  dragHandle,
+  optionsMenu,
 }: {
   note: StickyNote;
   config: StyleConfig;
@@ -143,10 +142,11 @@ function NoteCard({
   onRemoveItemImage: (itemId: string, image: string) => void;
   onToggleItem: (itemId: string) => void;
   onDeleteItem: (itemId: string) => void;
-  onDelete: () => void;
   onRename: (title: string) => void;
-  onHandleDragStart: (e: React.DragEvent<HTMLDivElement>) => void;
+  dragHandle?: ReactNode;
+  optionsMenu?: ReactNode;
 }) {
+  const { lang } = useLanguage();
   const [draft, setDraft] = useState('');
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(note.title);
@@ -301,26 +301,12 @@ function NoteCard({
 
   return (
     <div
-      className={cn(
-        'group/card relative flex flex-col gap-2 rounded-lg shadow-sm p-3 transition-shadow duration-200 hover:shadow-md focus-within:ring-2 focus-within:ring-current/15',
-        config.bg, config.border, 'border',
-      )}
+      data-testid="note-card"
+      data-paper="margin-line"
+      className={cn('group/card relative flex flex-col gap-1 text-foreground', NOTE_PAPER)}
     >
-      {/* Drag handle — a slim strip along the top edge, replaces the
-          skeuomorphic tape. Reads as a UI affordance, not a physical prop. */}
-      <div
-        draggable
-        onDragStart={onHandleDragStart}
-        className={cn(
-          'absolute inset-x-3 top-0 h-1 rounded-full opacity-0 group-hover/card:opacity-60 hover:!opacity-100 cursor-grab active:cursor-grabbing transition-opacity',
-          config.header,
-        )}
-        title="Drag to reorder"
-        aria-label="Drag to reorder"
-      />
-
-      {/* Title */}
-      <div className="flex items-start gap-1 pt-1">
+      {/* Title: handwritten; the grip, move and delete controls show on hover or focus (always on touch). */}
+      <div className="flex items-start gap-1">
         {editingTitle ? (
           <input
             autoFocus
@@ -335,28 +321,19 @@ function NoteCard({
           />
         ) : (
           <button
+            data-testid="note-title"
             onClick={() => { setEditingTitle(true); setTitleDraft(note.title); }}
-            className={cn('flex-1 rounded-sm px-0.5 text-left leading-snug', STICKY_TYPE.noteTitle, focusRing, config.text)}
+            className={cn('flex-1 rounded-sm px-0.5 text-left leading-snug', STICKY_TYPE.noteTitle, focusRing)}
           >
             {note.title}
           </button>
         )}
-        <button
-          onClick={() => onDelete()}
-          aria-label="Delete note"
-          className={cn(
-            'flex-shrink-0 -mr-1 -mt-1 p-2 rounded-full transition-colors',
-            focusRing,
-            'text-current/40 hover:text-current hover:bg-current/10',
-            config.text,
-          )}
-        >
-          <X size={14} />
-        </button>
+        <div className={NOTE_CONTROLS}>
+          {/* The grip is for a mouse; on touch, Move up / Move down in the menu reorder. */}
+          <span className="[@media(hover:none)]:hidden">{dragHandle}</span>
+          {optionsMenu}
+        </div>
       </div>
-
-      {/* Divider */}
-      <div className="h-px bg-current/20" />
 
       {/* Active items */}
       <div className="flex flex-col gap-1">
@@ -371,12 +348,20 @@ function NoteCard({
             : item.text;
           return (
             <div key={item.id} className="group/item">
-              <div className="flex items-start gap-2">
+              <ItemMenu
+                onDelete={() => onDeleteItem(item.id)}
+                onToggleLinks={() => setExpandedItemId(prev => prev === item.id ? null : item.id)}
+                linksOpen={expandedItemId === item.id}
+              >
+              <div className="flex items-start gap-2 py-0.5">
                 <button
                   onClick={() => onToggleItem(item.id)}
                   aria-label="Toggle item"
-                  className={cn('mt-[2px] flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors hover:bg-current/10', focusRing, config.text, 'border-current/60')}
-                />
+                  aria-pressed={false}
+                  className={cn('mt-[1px] -m-[13px] flex-shrink-0 rounded-full p-[13px] text-current/60', focusRing, config.text)}
+                >
+                  <DoodleCheckbox round checked={false} size={17} variant={item.id.charCodeAt(0) || 0} className="m-px" />
+                </button>
                 {editingItemId === item.id ? (
                   <input
                     autoFocus
@@ -392,45 +377,24 @@ function NoteCard({
                 ) : (
                   <button
                     onClick={() => { setEditingItemId(item.id); setItemDraft(item.text); }}
+                    onKeyDown={e => { if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); onDeleteItem(item.id); } }}
                     className={cn('flex-1 rounded-sm px-0.5 text-left', STICKY_TYPE.itemBody, focusRing, config.text)}
                   >
                     {itemDisplayText}
                   </button>
                 )}
-                {/* Expand toggle: always visible if has attachments, hover-only otherwise.
-                    sm: prefix keeps hover-only fade on pointer devices; on touch it stays
-                    at opacity-40 so the affordance is discoverable without hover. */}
-                <button
-                  onClick={() => setExpandedItemId(prev => prev === item.id ? null : item.id)}
-                  aria-label="Links & images"
-                  className={cn(
-                    'flex-shrink-0 p-2 -m-2 rounded transition-[opacity,color] relative',
-                    focusRing,
-                    config.text,
-                    hasAttachments
-                      ? 'text-current/70 hover:text-current'
-                      : 'text-current/45 sm:opacity-0 sm:group-hover/item:opacity-100 sm:group-focus-within/item:opacity-100 hover:!text-current/80'
-                  )}
-                  title="Links & images"
-                >
-                  {expandedItemId === item.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                  {hasAttachments && expandedItemId !== item.id && (
-                    <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-current/80" />
-                  )}
-                </button>
-                <button
-                  onClick={() => onDeleteItem(item.id)}
-                  aria-label="Delete item"
-                  className={cn(
-                    'flex-shrink-0 p-2 -m-2 rounded transition-[opacity,color]',
-                    focusRing,
-                    'text-current/45 sm:opacity-0 sm:group-hover/item:opacity-100 sm:group-focus-within/item:opacity-100 hover:!text-destructive',
-                    config.text,
-                  )}
-                >
-                  <X size={14} />
-                </button>
+                {hasAttachments && (
+                  <button
+                    onClick={() => setExpandedItemId(prev => prev === item.id ? null : item.id)}
+                    aria-label="Links & images"
+                    aria-expanded={expandedItemId === item.id}
+                    className={cn('flex-shrink-0 p-2 -m-2 rounded text-current/70 hover:text-current', focusRing, config.text)}
+                  >
+                    <Link2 size={14} />
+                  </button>
+                )}
               </div>
+              </ItemMenu>
               {expandedItemId === item.id && (
                 <div className="ml-[26px] mt-1.5 space-y-1.5">
                   {hasAttachments && (
@@ -509,28 +473,25 @@ function NoteCard({
         {/* Done items */}
         {doneItems.map(item => (
           <div key={item.id} className="group/item">
-            <div className="flex items-start gap-2">
-              <button
-                onClick={() => onToggleItem(item.id)}
-                aria-label="Toggle item"
-                className={cn('mt-[2px] flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border', focusRing, config.text, 'border-current/50 bg-current/10')}
-              >
-                <Check size={10} className={cn('text-current/75', config.text)} />
-              </button>
-              <button
-                onClick={() => { setEditingItemId(item.id); setItemDraft(item.text); }}
-                className={cn('flex-1 rounded-sm px-0.5 text-left line-through text-current/55 hover:text-current/70', STICKY_TYPE.itemBody, focusRing, config.text)}
-              >
-                {item.text}
-              </button>
-              <button
-                onClick={() => onDeleteItem(item.id)}
-                aria-label="Delete item"
-                className={cn('flex-shrink-0 p-2 -m-2 rounded text-current/45 sm:opacity-0 sm:group-hover/item:opacity-100 sm:group-focus-within/item:opacity-100 transition-[opacity,color] hover:text-destructive', focusRing, config.text)}
-              >
-                <X size={14} />
-              </button>
-            </div>
+            <ItemMenu onDelete={() => onDeleteItem(item.id)}>
+              <div className="flex items-start gap-2 py-0.5">
+                <button
+                  onClick={() => onToggleItem(item.id)}
+                  aria-label="Toggle item"
+                  aria-pressed
+                  className={cn('mt-[1px] -m-[13px] flex-shrink-0 rounded-full p-[13px] text-current/60', focusRing, config.text)}
+                >
+                  <DoodleCheckbox round checked size={17} variant={item.id.charCodeAt(0) || 0} className="m-px" />
+                </button>
+                <button
+                  onClick={() => { setEditingItemId(item.id); setItemDraft(item.text); }}
+                  onKeyDown={e => { if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); onDeleteItem(item.id); } }}
+                  className={cn('flex-1 rounded-sm px-0.5 text-left text-current/55 hover:text-current/70', STICKY_TYPE.itemBody, focusRing, config.text)}
+                >
+                  <DoodleStrikeText done>{item.text}</DoodleStrikeText>
+                </button>
+              </div>
+            </ItemMenu>
           </div>
         ))}
       </div>
@@ -543,14 +504,14 @@ function NoteCard({
           onChange={e => setDraft(e.target.value)}
           onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => { if (isEnterSubmit(e)) submitItem(); }}
           onPaste={(e) => { void handleAddItemPaste(e); }}
-          placeholder={config.addItem}
-          className={cn('flex-1 bg-transparent placeholder:text-current/45', STICKY_TYPE.meta, focusField, config.text)}
+          placeholder={note.title.trim() ? (lang === 'zh' ? `添加到“${note.title.trim()}”…` : `Add item to ${note.title.trim()}…`) : config.addItem}
+          className={cn('flex-1 bg-transparent font-handwriting text-subhead placeholder:text-muted-foreground', focusField, config.text)}
         />
         <button
           onClick={submitItem}
           disabled={!draft.trim()}
           aria-label="Add item"
-          className={cn('h-8 w-8 rounded-full flex items-center justify-center transition-all disabled:opacity-25', focusRing, config.header, config.text)}
+          className={cn('h-8 w-8 flex items-center justify-center text-muted-foreground transition-all hover:text-foreground disabled:opacity-25', focusRing)}
         >
           <Plus size={14} />
         </button>
@@ -559,20 +520,173 @@ function NoteCard({
   );
 }
 
-function loadStickyCategoryOrder(): string[] {
-  try {
-    const raw = localStorage.getItem('sticky-note-category-order');
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[];
-  } catch {
-    return [];
+
+const CAT_PREFIX = 'cat:';
+/** Drag id of a category chip itself (the chip is also the `cat:` drop target for notes). */
+const TAB_DRAG_PREFIX = 'tabdrag:';
+const SHELL_FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--surface-soft))]';
+const GRIP_BUTTON = 'flex h-8 w-8 flex-shrink-0 touch-none items-center justify-center rounded-full -mt-1 cursor-grab active:cursor-grabbing text-current/40 hover:text-current hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/35';
+
+// Chips win only while the pointer is over one (drop = move to that category);
+// otherwise the nearest note decides where the dragged note lands.
+const collisionDetection: CollisionDetection = args => {
+  // Dragging a category chip: only other chips are targets, nearest wins.
+  if (String(args.active.id).startsWith(TAB_DRAG_PREFIX)) {
+    const self = `${CAT_PREFIX}${String(args.active.id).slice(TAB_DRAG_PREFIX.length)}`;
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(c => String(c.id).startsWith(CAT_PREFIX) && c.id !== self),
+    });
   }
-  return [];
+  const chips = pointerWithin(args).filter(c => String(c.id).startsWith(CAT_PREFIX));
+  if (chips.length > 0) return chips;
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter(c => !String(c.id).startsWith(CAT_PREFIX)),
+  });
+};
+
+function SortableNote({ id, children }: {
+  id: string;
+  children: (handle: ReactNode) => ReactNode;
+}) {
+  const { t } = useLanguage();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const handle = (
+    <button
+      type="button"
+      ref={setActivatorNodeRef}
+      {...attributes}
+      {...listeners}
+      aria-label={t('library.dragHandle')}
+      title={t('library.dragHandle')}
+      className={GRIP_BUTTON}
+    >
+      <GripVertical size={14} />
+    </button>
+  );
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn('mb-5 break-inside-avoid', isDragging && 'relative z-10 opacity-80 shadow-lg motion-reduce:transition-none')}
+    >
+      {children(handle)}
+    </div>
+  );
 }
 
-export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
-  const { notes, addNote, deleteNote, restoreNote, renameNote, reorderNote, addItem, renameItem, attachItemLink, removeItemLink, attachItemImage, removeItemImage, toggleItem, deleteItem } = useStickyNotes();
+function CategoryChip({
+  tab, pal, count, isActive, isEditing, draft, canEdit,
+  onSelect, onStartEdit, onDraftChange, onCommit, onCancel, onDelete,
+}: {
+  tab: Tab; pal: StyleConfigPalette; count: number; isActive: boolean; isEditing: boolean; draft: string;
+  canEdit: boolean;
+  onSelect: () => void; onStartEdit: () => void; onDraftChange: (v: string) => void;
+  onCommit: () => void; onCancel: () => void; onDelete: () => void;
+}) {
+  const { t } = useLanguage();
+  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `${CAT_PREFIX}${tab.id}` });
+  // Reorder with dnd-kit (long-press on touch, small move with a mouse). The old
+  // HTML5 draggable never fires on iOS, so chips could not be reordered on a phone.
+  const { setNodeRef: setDragRef, attributes, listeners, transform, isDragging } = useDraggable({
+    id: `${TAB_DRAG_PREFIX}${tab.id}`,
+    disabled: !canEdit || isEditing,
+  });
+  const setNodeRef = (el: HTMLDivElement | null) => { setDropRef(el); setDragRef(el); };
+  // dnd-kit sets aria-disabled while dragging is off (e.g. renaming). On the chip
+  // that would mark the rename input inside it as disabled, so leave it out.
+  const { 'aria-disabled': _ariaDisabled, ...dragAttributes } = attributes;
+  // The delete cross is written in ink on the active tab: hidden until the tab is hovered or focused (always shown on touch).
+  const iconButton = cn('p-1.5 -m-1.5 rounded transition-[opacity,color] flex-shrink-0 text-muted-foreground hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/tab:opacity-100 focus-visible:!opacity-100', SHELL_FOCUS_RING);
+  return (
+    <div
+      ref={setNodeRef}
+      data-testid="category-chip"
+      {...(canEdit ? dragAttributes : {})}
+      {...(canEdit ? listeners : {})}
+      // dnd-kit marks the node role="button"; the chip holds real buttons (name,
+      // colour, delete), so expose it as a group to avoid a button inside a button.
+      role="group"
+      style={transform ? { transform: CSS.Translate.toString(transform), zIndex: 20, position: 'relative' } : undefined}
+      className={cn(
+        'group/tab flex min-h-9 max-w-full shrink-0 select-none items-center gap-1 whitespace-nowrap px-1.5 py-1 transition-colors [-webkit-touch-callout:none]',
+        // touch-none: otherwise the browser claims the finger as a pan and cancels the
+        // long-press drag. The chip row sits in the fixed header, so nothing scrolls under it.
+        canEdit && 'cursor-grab touch-none active:cursor-grabbing',
+        isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+        isOver && 'text-primary',
+        isDragging && 'opacity-70',
+      )}
+    >
+      {isEditing ? (
+        <input
+          autoFocus
+          value={draft}
+          maxLength={MAX_CATEGORY_NAME}
+          aria-label={t('library.category.rename')}
+          onChange={e => onDraftChange(e.target.value)}
+          onBlur={onCommit}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !isImeEnter(e.nativeEvent)) onCommit();
+            if (e.key === 'Escape') onCancel();
+          }}
+          className={cn('w-24 border-b border-current/30 bg-transparent focus-visible:outline-none focus-visible:border-current/60', STICKY_TYPE.tabLabel, pal.text)}
+          onClick={e => e.stopPropagation()}
+        />
+      ) : (
+        <span className="relative min-w-0">
+          <button
+            onClick={isActive && canEdit ? onStartEdit : onSelect}
+            onDoubleClick={canEdit ? onStartEdit : undefined}
+            aria-pressed={isActive}
+            className={cn('block min-w-0 max-w-[11rem] truncate whitespace-nowrap rounded-sm px-0.5', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING)}
+            title={tab.name}
+          >
+            {tab.name}
+          </button>
+          {/* The current tab is underlined with a short pen stroke. */}
+          {isActive && <DoodleUnderline variant={tab.colorIndex} color="currentColor" className="text-primary" />}
+        </span>
+      )}
+      {count > 0 && (
+        <span className={cn('text-muted-foreground', STICKY_TYPE.tabCount)}>
+          {count}
+        </span>
+      )}
+      {/* Rename and delete live in one quiet menu on the selected chip (tapping its name also renames). */}
+      {canEdit && isActive && !isEditing && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              onClick={e => e.stopPropagation()}
+              className={iconButton}
+              title={t('library.category.options')}
+              aria-label={t('library.category.options')}
+            >
+              <MoreHorizontal size={14} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem onSelect={onStartEdit}>{t('library.category.rename')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">{t('library.category.delete')}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
+
+type StyleConfigPalette = (typeof COLOR_PALETTES)[number];
+
+/** `initialCategory`: open on this tab (the Day sticky passes its note's category). */
+export function StickyNotesView({ titleSlot, initialCategory }: { titleSlot?: ReactNode; initialCategory?: string } = {}) {
+  const { notes, addNote, deleteNote, restoreNote, renameNote, moveNote, reassignCategory, addItem, renameItem, attachItemLink, removeItemLink, attachItemImage, removeItemImage, toggleItem, deleteItem, restoreItem } = useStickyNotes();
   const { t, lang } = useLanguage();
+  const cats = useNoteCategories();
+  const sensors = useLibrarySensors();
+  const isMobile = useIsMobile();
 
   const handleDeleteNote = (id: string) => {
     const index = notes.findIndex(n => n.id === id);
@@ -587,51 +701,61 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
     });
   };
 
-  const [tabs, setTabs] = useState<Tab[]>(() => loadTabs());
-  const [activeTabId, setActiveTabId] = useState<string>(() => loadTabs()[0]?.id || 'free-time');
+  const handleDeleteItem = (noteId: string, itemId: string) => {
+    const items = notes.find(n => n.id === noteId)?.items ?? [];
+    const index = items.findIndex(it => it.id === itemId);
+    const snapshot = items[index];
+    deleteItem(noteId, itemId);
+    if (!snapshot) return;
+    showUndoToast({
+      description: lang === 'zh' ? '已删除' : 'Item deleted',
+      undoLabel: lang === 'zh' ? '撤销' : 'Undo',
+      onUndo: () => { restoreItem(noteId, snapshot, index); },
+    });
+  };
+
+  const [activeTabId, setActiveTabId] = useState<string>(() => (initialCategory ? effectiveCategory(initialCategory, cats.categories) : cats.categories[0]?.id ?? UNSORTED_ID));
   const [editingTabId, setEditingTabId] = useState<string | null>(null);
   const [tabDraft, setTabDraft] = useState('');
   const [newNoteTitle, setNewNoteTitle] = useState('');
-  const [draggedNoteId, setDraggedNoteId] = useState<string | null>(null);
-  const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
-  const shellFocusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--surface-soft))]';
 
-  // Migrate from old category order if needed
+  // Notes under a category the list no longer knows (deleted, or created on
+  // another device) are shown under a virtual Unsorted chip, never hidden.
+  const tabOf = (n: StickyNote) => effectiveCategory(n.category, cats.categories);
+  const hasUnsorted = cats.categories.length === 0 || notes.some(n => tabOf(n) === UNSORTED_ID);
+  const tabs: Tab[] = hasUnsorted
+    ? [...cats.categories, { id: UNSORTED_ID, name: t('library.category.unsorted'), colorIndex: 5 }]
+    : cats.categories;
+
+  // The tab the Day sticky asked for can appear only once notes / categories
+  // have loaded (e.g. Unsorted); switch to it the first time it exists.
+  const pendingTabRef = useRef(initialCategory ? effectiveCategory(initialCategory, cats.categories) : undefined);
+  const tabIdsKey = tabs.map(tab => tab.id).join('\n');
   useEffect(() => {
-    const legacyOrder = loadStickyCategoryOrder();
-    if (legacyOrder.length > 0 && localStorage.getItem(TABS_KEY) === null) {
-      const migrated: Tab[] = legacyOrder.map((id, i) => {
-        const existing = DEFAULT_TABS.find(t => t.id === id);
-        return existing || { id, name: id, colorIndex: i % COLOR_PALETTES.length };
-      });
-      setTabs(migrated);
-      setActiveTabId(migrated[0]?.id || 'free-time');
-      saveTabs(migrated);
-    }
-  }, []);
-
-  useEffect(() => { saveTabs(tabs); }, [tabs]);
+    const want = pendingTabRef.current;
+    if (!want || !tabIdsKey.split('\n').includes(want)) return;
+    pendingTabRef.current = undefined;
+    setActiveTabId(want);
+  }, [tabIdsKey]);
 
   // Ensure activeTabId is valid
   useEffect(() => {
-    if (!tabs.find(t => t.id === activeTabId) && tabs.length > 0) {
-      setActiveTabId(tabs[0].id);
-    }
+    if (!tabs.some(tab => tab.id === activeTabId) && tabs.length > 0) setActiveTabId(tabs[0].id);
   }, [tabs, activeTabId]);
 
-  const activeTab = tabs.find(t => t.id === activeTabId) ?? tabs[0];
+  const activeTab = tabs.find(tab => tab.id === activeTabId) ?? tabs[0];
   const palette = activeTab ? COLOR_PALETTES[activeTab.colorIndex % COLOR_PALETTES.length] : COLOR_PALETTES[0];
 
   const config: StyleConfig = {
     ...palette,
     label: activeTab?.name ?? '',
     sublabel: '',
-    notePlaceholder: `New note in ${activeTab?.name ?? 'this tab'}…`,
+    notePlaceholder: lang === 'zh' ? `在“${activeTab?.name ?? ''}”里新建便签…` : `New note in ${activeTab?.name ?? 'this tab'}…`,
     addItem: t('notes.addItem'),
     confirmDelete: t('notes.confirmDelete'),
   };
 
-  const filtered = notes.filter(n => n.category === (activeTab?.id ?? ''));
+  const filtered = notes.filter(n => tabOf(n) === (activeTab?.id ?? ''));
 
   const handleAddNote = () => {
     if (!newNoteTitle.trim() || !activeTab) return;
@@ -640,200 +764,200 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
   };
 
   const handleAddTab = () => {
-    const newTab: Tab = {
-      id: crypto.randomUUID(),
-      name: 'New Tab',
-      colorIndex: tabs.length % COLOR_PALETTES.length,
-    };
-    const next = [...tabs, newTab];
-    setTabs(next);
-    setActiveTabId(newTab.id);
-    setEditingTabId(newTab.id);
-    setTabDraft('New Tab');
+    const id = crypto.randomUUID();
+    const name = t('library.category.defaultName');
+    cats.add(id, name);
+    setActiveTabId(id);
+    setEditingTabId(id);
+    setTabDraft(name);
   };
 
   const handleRenameTab = (id: string) => {
-    if (!tabDraft.trim()) return;
-    setTabs(prev => prev.map(t => t.id === id ? { ...t, name: tabDraft.trim() } : t));
+    if (tabDraft.trim()) cats.rename(id, tabDraft);
     setEditingTabId(null);
   };
 
+  // Deleting a category never deletes notes: they move to the next category
+  // (or Unsorted when none is left).
   const handleDeleteTab = (id: string) => {
-    const next = tabs.filter(t => t.id !== id);
-    setTabs(next);
-    if (activeTabId === id) setActiveTabId(next[0]?.id ?? '');
+    const target = fallbackCategoryId(cats.categories, id);
+    if (notes.some(n => n.category === id)) {
+      reassignCategory(id, target);
+      const targetName = cats.categories.find(c => c.id === target)?.name ?? t('library.category.unsorted');
+      toast(t('library.category.movedNotes').replace('{name}', targetName));
+    }
+    cats.remove(id);
+    if (activeTabId === id) setActiveTabId(target);
   };
 
-  const handleCycleColor = (id: string) => {
-    setTabs(prev => prev.map(t => t.id === id ? { ...t, colorIndex: (t.colorIndex + 1) % COLOR_PALETTES.length } : t));
+  const moveNoteToTab = (noteId: string, tabId: string) => moveNote(noteId, tabId, null);
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over) return;
+    const overId = String(over.id);
+    if (String(active.id).startsWith(TAB_DRAG_PREFIX)) {
+      if (!overId.startsWith(CAT_PREFIX)) return;
+      const from = cats.categories.findIndex(c => c.id === String(active.id).slice(TAB_DRAG_PREFIX.length));
+      const to = cats.categories.findIndex(c => c.id === overId.slice(CAT_PREFIX.length));
+      if (from >= 0 && to >= 0 && from !== to) cats.move(from, to);
+      return;
+    }
+    const noteId = String(active.id);
+    const note = notes.find(n => n.id === noteId);
+    if (!note || overId === noteId) return;
+
+    if (overId.startsWith(CAT_PREFIX)) {
+      const target = overId.slice(CAT_PREFIX.length);
+      if (target !== tabOf(note)) moveNoteToTab(noteId, target);
+      return;
+    }
+    const from = filtered.findIndex(n => n.id === noteId);
+    const to = filtered.findIndex(n => n.id === overId);
+    if (from < 0 || to < 0) return;
+    moveNote(noteId, note.category, from < to ? { after: overId } : { before: overId });
   };
+
+  const nameOf = (id: string) => {
+    if (id.startsWith(TAB_DRAG_PREFIX)) return tabs.find(tab => tab.id === id.slice(TAB_DRAG_PREFIX.length))?.name ?? '';
+    if (id.startsWith(CAT_PREFIX)) return tabs.find(tab => tab.id === id.slice(CAT_PREFIX.length))?.name ?? '';
+    return notes.find(n => n.id === id)?.title || (lang === 'zh' ? '便签' : 'Note');
+  };
+  const a11y = libraryAnnouncements(t, nameOf);
+
+  const renderNoteMenu = (note: StickyNote) => {
+    const here = tabOf(note);
+    const targets = tabs.filter(tab => tab.id !== here);
+    const index = filtered.findIndex(n => n.id === note.id);
+    const prev = filtered[index - 1];
+    const next = filtered[index + 1];
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={t('library.note.options')}
+            title={t('library.note.options')}
+            className={cn('flex-shrink-0 -mt-1 rounded-full p-2 text-current/40 transition-colors hover:bg-current/10 hover:text-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/35', config.text)}
+          >
+            <MoreHorizontal size={16} />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {prev && <DropdownMenuItem onSelect={() => moveNote(note.id, note.category, { before: prev.id })}>{t('library.moveUp')}</DropdownMenuItem>}
+          {next && <DropdownMenuItem onSelect={() => moveNote(note.id, note.category, { after: next.id })}>{t('library.moveDown')}</DropdownMenuItem>}
+          {targets.map(tab => (
+            <DropdownMenuItem key={tab.id} onSelect={() => moveNoteToTab(note.id, tab.id)}>
+              {t('library.moveTo')} {tab.name}
+            </DropdownMenuItem>
+          ))}
+          {(prev || next || targets.length > 0) && <DropdownMenuSeparator />}
+          <DropdownMenuItem onSelect={() => handleDeleteNote(note.id)} className="text-destructive focus:text-destructive">
+            {t('library.note.delete')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
+
+  const addTabButton = (
+    <button
+      onClick={handleAddTab}
+      className={cn('flex min-h-9 shrink-0 items-center gap-1 px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground', STICKY_TYPE.tabLabel, SHELL_FOCUS_RING)}
+      aria-label={t('library.category.new')}
+      title={t('library.category.new')}
+    >
+      <Plus size={14} />
+    </button>
+  );
 
   return (
-    <div className="flex h-full flex-col bg-background">
-      <SheetHeader
-        title={titleSlot ?? t('notes.header')}
-        subtitle={lang === 'zh' ? '小清单、图片和需要记住的事。' : 'Small lists, images, and things to remember.'}
-        secondaryRow={
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/55 bg-card/60 px-2 py-1.5 dark:border-border/60 dark:bg-card/45">
-            {tabs.map(tab => {
-              const pal = COLOR_PALETTES[tab.colorIndex % COLOR_PALETTES.length];
-              const count = notes.filter(n => n.category === tab.id).reduce((s, n) => s + n.items.filter(it => !it.done).length, 0);
-              const isActive = activeTabId === tab.id;
-              return (
-                <div
-                  key={tab.id}
-                  draggable
-                  onDragStart={() => setDraggedTabId(tab.id)}
-                  onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-                  onDrop={e => {
-                    e.preventDefault();
-                    if (!draggedTabId || draggedTabId === tab.id) return;
-                    setTabs(prev => {
-                      const from = prev.findIndex(t => t.id === draggedTabId);
-                      const to = prev.findIndex(t => t.id === tab.id);
-                      if (from < 0 || to < 0) return prev;
-                      const next = [...prev];
-                      const [moved] = next.splice(from, 1);
-                      next.splice(to, 0, moved);
-                      return next;
-                    });
-                    setDraggedTabId(null);
-                  }}
-                  onDragEnd={() => setDraggedTabId(null)}
-                  className={cn(
-                    'group/tab flex min-h-9 items-center gap-1.5 rounded-full border transition-all cursor-grab active:cursor-grabbing px-2.5 py-1',
-                    isActive
-                      ? cn(pal.bg, pal.border, pal.text, 'shadow-sm ring-1 ring-current/15')
-                      : 'text-muted-foreground border-border/70 bg-background/70 hover:text-foreground hover:border-border',
-                    draggedTabId === tab.id && 'opacity-50'
-                  )}
-                >
-                  {/* Color dot — click to cycle color */}
-                  <button
-                    onClick={() => handleCycleColor(tab.id)}
-                    className={cn('flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full hover:bg-current/10 transition-colors', shellFocusRing, pal.text)}
-                    title={lang === 'zh' ? '点击切换颜色' : 'Click to change color'}
-                    aria-label={lang === 'zh' ? '切换颜色' : 'Change color'}
-                  >
-                    <span className={cn('h-2.5 w-2.5 rounded-full', pal.header)} />
-                  </button>
-                  {/* Tab name — click to activate, double-click to rename */}
-                  {editingTabId === tab.id ? (
-                    <input
-                      autoFocus
-                      value={tabDraft}
-                      onChange={e => setTabDraft(e.target.value)}
-                      onBlur={() => handleRenameTab(tab.id)}
-                      onKeyDown={e => {
-                        if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleRenameTab(tab.id);
-                        if (e.key === 'Escape') setEditingTabId(null);
-                      }}
-                      className={cn('w-20 border-b border-current/30 bg-transparent focus-visible:outline-none focus-visible:border-current/60', STICKY_TYPE.tabLabel, pal.text)}
-                      onClick={e => e.stopPropagation()}
-                    />
-                  ) : (
-                    <button
-                      onClick={() => setActiveTabId(tab.id)}
-                      onDoubleClick={() => { setEditingTabId(tab.id); setTabDraft(tab.name); }}
-                      className={cn('rounded-sm px-0.5', STICKY_TYPE.tabLabel, shellFocusRing, isActive ? pal.text : '')}
-                    >
-                      {tab.name}
-                    </button>
-                  )}
-                  {count > 0 && (
-                    <span
-                      className={cn(
-                        'min-w-[18px] rounded-full px-1.5 py-0.5 text-center tabular-nums',
-                        STICKY_TYPE.tabCount,
-                        isActive ? 'bg-current/12 text-current' : 'bg-muted text-muted-foreground',
-                      )}
-                    >
-                      {count}
-                    </span>
-                  )}
-                  {/* Delete tab — show on hover on pointer devices, always visible on touch */}
-                  {tabs.length > 1 && (
-                    <button
-                      onClick={e => { e.stopPropagation(); handleDeleteTab(tab.id); }}
-                      className={cn('p-1.5 -m-1.5 rounded transition-[opacity,color] flex-shrink-0 text-current/45 sm:opacity-0 sm:group-hover/tab:opacity-100 sm:group-focus-within/tab:opacity-100 hover:text-current/80', shellFocusRing, isActive ? pal.text : 'text-muted-foreground')}
-                      title={lang === 'zh' ? '删除标签' : 'Delete tab'}
-                      aria-label={lang === 'zh' ? '删除标签' : 'Delete tab'}
-                    >
-                      <X size={12} />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            {/* Add tab */}
-            <button
-              onClick={handleAddTab}
-              className={cn('flex min-h-9 items-center gap-1 rounded-full border border-dashed border-border/85 px-2.5 py-1 text-muted-foreground/70 transition-colors hover:text-foreground hover:border-border', STICKY_TYPE.tabLabel, shellFocusRing)}
-              aria-label={lang === 'zh' ? '新建标签' : 'New tab'}
-            >
-              <Plus size={12} />
-            </button>
-          </div>
-        }
-      />
-
-      {/* Board — extra bottom padding so last cards clear the composer */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-2">
-        {/* Cards — masonry columns, each card sizes to its own content */}
-        {filtered.length === 0 ? (
-          <SheetEmptyState
-            icon={<Plus size={20} />}
-            title={t('notes.empty')}
-            hint={lang === 'zh' ? '在下方输入便签名,按 Enter 创建。' : 'Type a note name below and press Enter to create one.'}
-          />
-        ) : (
-          <div className="[column-gap:1.25rem] [column-width:260px]">
-            {filtered.map(note => {
-              return (
-                <div
-                  key={note.id}
-                  onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-                  onDrop={e => {
-                    e.preventDefault();
-                    if (draggedNoteId && draggedNoteId !== note.id) reorderNote(draggedNoteId, note.id);
-                    setDraggedNoteId(null);
-                  }}
-                  className={cn('mb-5 break-inside-avoid transition-opacity', draggedNoteId === note.id && 'opacity-60')}
-                >
-                  <NoteCard
-                    note={note}
-                    config={config}
-                    onAddItem={(text, opts) => addItem(note.id, text, opts)}
-                    onRenameItem={(itemId, text) => renameItem(note.id, itemId, text)}
-                    onAttachItemLink={(itemId, link) => attachItemLink(note.id, itemId, link)}
-                    onRemoveItemLink={(itemId, linkUrl) => removeItemLink(note.id, itemId, linkUrl)}
-                    onAttachItemImage={(itemId, image) => attachItemImage(note.id, itemId, image)}
-                    onRemoveItemImage={(itemId, image) => removeItemImage(note.id, itemId, image)}
-                    onToggleItem={itemId => toggleItem(note.id, itemId)}
-                    onDeleteItem={itemId => deleteItem(note.id, itemId)}
-                    onDelete={() => handleDeleteNote(note.id)}
-                    onRename={title => renameNote(note.id, title)}
-                    onHandleDragStart={e => {
-                      setDraggedNoteId(note.id);
-                      e.dataTransfer.effectAllowed = 'move';
-                      e.dataTransfer.setData('text/plain', note.id);
-                    }}
+    <div className="mx-auto flex h-full w-full max-w-[640px] flex-col">
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collisionDetection}
+        accessibility={a11y}
+        onDragStart={pickUpFeedback}
+        onDragEnd={handleDragEnd}
+      >
+        <SheetHeader
+          title={titleSlot ?? t('notes.header')}
+          secondaryRow={
+            <div data-testid="category-chip-row" className="flex flex-wrap items-center gap-x-2 gap-y-0 px-1 py-1">
+              {tabs.map((tab, tabIndex) => {
+                const isVirtual = tab.id === UNSORTED_ID;
+                const chip = (
+                  <CategoryChip
+                    key={tab.id}
+                    tab={tab}
+                    pal={COLOR_PALETTES[tab.colorIndex % COLOR_PALETTES.length]}
+                    count={notes.filter(n => tabOf(n) === tab.id).reduce((sum, n) => sum + n.items.filter(it => !it.done).length, 0)}
+                    isActive={activeTab?.id === tab.id}
+                    isEditing={editingTabId === tab.id}
+                    draft={tabDraft}
+                    canEdit={!isVirtual}
+                    onSelect={() => setActiveTabId(tab.id)}
+                    onStartEdit={() => { setEditingTabId(tab.id); setTabDraft(tab.name); }}
+                    onDraftChange={setTabDraft}
+                    onCommit={() => handleRenameTab(tab.id)}
+                    onCancel={() => setEditingTabId(null)}
+                    onDelete={() => handleDeleteTab(tab.id)}
                   />
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                );
+                // The last tab keeps the + beside it, so a wrapping row never strands it on a line of its own.
+                return tabIndex === tabs.length - 1 ? <div key={tab.id} className="flex shrink-0 items-center">{chip}{addTabButton}</div> : chip;
+              })}
+            </div>
+          }
+        />
 
-      <div className="flex-shrink-0 bg-gradient-to-t from-background via-background/95 to-background/0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
+        {/* Board — extra bottom padding so last cards clear the composer */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-2">
+          {/* Cards — one centred reading column, each card sizes to its own content */}
+          {filtered.length === 0 ? (
+            <p data-testid="notes-empty" className="px-1 pt-2 font-handwriting text-subhead text-muted-foreground">{t('notes.empty')}</p>
+          ) : (
+            <SortableContext items={filtered.map(n => n.id)} strategy={rectSortingStrategy}>
+              <div>
+                {filtered.map(note => (
+                  <SortableNote key={note.id} id={note.id}>
+                    {handle => (
+                      <NoteCard
+                        note={note}
+                        config={config}
+                        onAddItem={(text, opts) => addItem(note.id, text, opts)}
+                        onRenameItem={(itemId, text) => renameItem(note.id, itemId, text)}
+                        onAttachItemLink={(itemId, link) => attachItemLink(note.id, itemId, link)}
+                        onRemoveItemLink={(itemId, linkUrl) => removeItemLink(note.id, itemId, linkUrl)}
+                        onAttachItemImage={(itemId, image) => attachItemImage(note.id, itemId, image)}
+                        onRemoveItemImage={(itemId, image) => removeItemImage(note.id, itemId, image)}
+                        onToggleItem={itemId => toggleItem(note.id, itemId)}
+                        onDeleteItem={itemId => handleDeleteItem(note.id, itemId)}
+                        onRename={title => renameNote(note.id, title)}
+                        dragHandle={handle}
+                        optionsMenu={renderNoteMenu(note)}
+                      />
+                    )}
+                  </SortableNote>
+                ))}
+              </div>
+            </SortableContext>
+          )}
+        </div>
+      </DndContext>
+
+      {/* Sticky so the composer stays on screen even when chrome above the page
+          (the demo strip) makes the page taller than the window. */}
+      <div data-testid="notes-composer-dock" className="sticky bottom-0 z-10 flex-shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
+        {/* Fade, not a slab: text scrolling under the line blurs out, with no tint, so the page background shows through. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-6 bottom-0 backdrop-blur-md [mask-image:linear-gradient(to_top,black_55%,transparent)]" />
         <Composer
           value={newNoteTitle}
           onChange={setNewNoteTitle}
           onSubmit={handleAddNote}
           placeholder={config.notePlaceholder}
           sendLabel={config.notePlaceholder}
-          className="mx-auto max-w-[720px]"
+          ruled={!isMobile}
+          className="relative"
         />
       </div>
     </div>

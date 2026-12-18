@@ -16,6 +16,7 @@ interface RecognitionLike {
   interimResults: boolean;
   onresult: ((e: EventLike) => void) | null;
   onend: (() => void) | null;
+  onspeechstart?: (() => void) | null;
   onerror: ((e: { error?: string }) => void) | null;
   start: () => void;
   stop: () => void;
@@ -74,62 +75,81 @@ export function useDictation(hintLang: string) {
   useEffect(() => { interimRef.current = interim; }, [interim]);
   const keepRef = useRef(false);
 
-  const stopRec = useCallback((abort: boolean) => {
+  /**
+   * Release the current recognizer for good. Always abort() (not stop()): stop()
+   * keeps the mic/service busy while it finalises, and on iOS Safari a new
+   * instance started before the old one fully ends fails with "aborted" or
+   * "not-allowed", which looked like "recognises once, then never again".
+   * Handlers are detached first so a late onend/onerror from the old instance
+   * can never touch the next session.
+   */
+  const stopRec = useCallback(() => {
     keepRef.current = false;
     const rec = recRef.current;
     recRef.current = null;
     if (!rec) return;
     rec.onresult = null;
+    rec.onspeechstart = null;
     rec.onend = null;
     rec.onerror = null;
-    try {
-      if (abort) rec.abort();
-      else rec.stop();
-    } catch {
-      /* already stopped */
-    }
+    try { rec.abort(); } catch { /* already stopped */ }
   }, []);
 
-  const start = useCallback((keepText = false) => {
+  /** Create a FRESH recognizer and start it (Safari cannot restart an ended one). */
+  const spawn = useCallback((): boolean => {
     const C = getCtor();
-    if (!C) return;
-    stopRec(true);
+    if (!C) return false;
     const rec = new C();
     rec.lang = langRef.current;
     rec.continuous = true;
     rec.interimResults = true;
+    const live = () => recRef.current === rec;
     rec.onresult = (e) => {
+      if (!live()) return;
       const { finals: f, interim: i } = readResults(e);
       if (f) setFinals((prev) => joinSpoken(prev, f));
       setInterim(i);
       setPulse((n) => n + 1);
     };
+    rec.onspeechstart = () => { if (live()) setPulse((n) => n + 1); };
     rec.onerror = (e) => {
-      if (e?.error === 'no-speech' || e?.error === 'aborted') return;
+      if (!live()) return;
+      if (e?.error === 'no-speech' || e?.error === 'aborted') return; // onend follows and restarts
+      keepRef.current = false;
+      recRef.current = null;
       setError(e?.error ?? 'error');
       setState('error');
-      keepRef.current = false;
     };
-    // Mobile engines end after a pause even when continuous; keep listening
-    // until the person taps ✓ or ✕.
+    // Engines end after a pause even when continuous; keep listening with a
+    // new instance until the person taps check or cross.
     rec.onend = () => {
-      if (keepRef.current) {
-        try { rec.start(); } catch { setState('idle'); }
-      }
+      if (!live() || !keepRef.current) return;
+      recRef.current = null;
+      if (!spawn()) { keepRef.current = false; setState('idle'); }
     };
     recRef.current = rec;
+    try {
+      rec.start();
+      return true;
+    } catch {
+      recRef.current = null;
+      keepRef.current = false;
+      setState('error');
+      setError('start-failed');
+      return true;
+    }
+  }, []);
+
+  const start = useCallback((keepText = false) => {
+    if (!getCtor()) return;
+    stopRec();
     keepRef.current = true;
     if (!keepText) setFinals('');
     setInterim('');
     setError(null);
     setState('listening');
-    try {
-      rec.start();
-    } catch {
-      setState('error');
-      setError('start-failed');
-    }
-  }, [stopRec]);
+    spawn();
+  }, [stopRec, spawn]);
 
   /** Switch the listening language (remembered); keeps what was heard so far. */
   const setLang = useCallback((next: DictationLang) => {
@@ -145,7 +165,7 @@ export function useDictation(hintLang: string) {
   /** Stop and return the cleaned text. */
   const finish = useCallback((): string => {
     const text = dictationText(finals, interim);
-    stopRec(false);
+    stopRec();
     setState('idle');
     setFinals('');
     setInterim('');
@@ -153,13 +173,13 @@ export function useDictation(hintLang: string) {
   }, [finals, interim, stopRec]);
 
   const cancel = useCallback(() => {
-    stopRec(true);
+    stopRec();
     setState('idle');
     setFinals('');
     setInterim('');
   }, [stopRec]);
 
-  useEffect(() => () => stopRec(true), [stopRec]);
+  useEffect(() => () => stopRec(), [stopRec]);
 
   return {
     state, finals, interim, error, pulse, lang, setLang,

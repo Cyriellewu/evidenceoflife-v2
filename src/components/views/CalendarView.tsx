@@ -1,6 +1,7 @@
-import { useState, useMemo, useCallback, useEffect, type CSSProperties } from 'react';
-import { StorageImage } from '@/components/StorageImage';
+import { useState, useMemo, useCallback, useEffect, useRef, type CSSProperties } from 'react';
+import { useGazetteerReady } from '@/hooks/useGazetteerReady';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
+import { keepsakePostmarkFor, placeCaptionFor } from '@/components/views/today/keepsakePostmark';
 import { createPortal } from 'react-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -13,12 +14,8 @@ import {
   eachDayOfInterval,
   isSameMonth,
   isToday,
-  addMonths,
-  subMonths,
   addWeeks,
-  subWeeks,
   addDays,
-  subDays,
   startOfYear,
   endOfYear,
   eachMonthOfInterval,
@@ -26,13 +23,17 @@ import {
   parseISO,
   isSameDay,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, CalendarDays } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, X, Upload, Trash2, MoreHorizontal } from 'lucide-react';
+import { MonthDayCell } from '@/components/Calendar/MonthDayCell';
+import { focusedMinutes } from '@/lib/dayTime';
+import { MonthDayPage, type DayPageItem } from '@/components/Calendar/MonthDayPage';
 import { DayDetailSheet } from '@/components/DayDetail/DayDetailSheet';
 import { DayRecord, Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
 import { cn } from '@/lib/utils';
 import { useImportedEvents } from '@/hooks/useImportedEvents';
 import { useAuth } from '@/hooks/useAuth';
+import { anchoredToday } from '@/lib/demoAnchor';
 import { ICSImportManager } from '@/components/views/ICSImportManager';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ViewSwitcher } from '@/components/Calendar/ViewSwitcher';
@@ -45,17 +46,17 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { DoodleBlob, DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
+import { EventDetailPopup, type CalendarEvent } from '@/components/Calendar/EventDetailPopup';
+import { useHeaderHideOnScroll } from '@/components/Calendar/useHeaderHideOnScroll';
+import { dayBlobStyle, dayCategories } from '@/components/Calendar/dayBlob';
+import { autoClassifyTag } from '@/lib/autoTag';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useSwipeGesture } from '@/hooks/useSwipeGesture';
+import { stepMonth, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
+import { dayStackPhotos, stepFocusDay } from '@/lib/calendarMonth';
 
-type DayEventChip = {
-  id: string;
-  label: string;
-  color: string;
-  type: 'moment' | 'todo' | 'imported';
-  timeLabel?: string;
-  photos?: string[];
-  /** a moment's notes (text after the detail separator), shown as a second line */
-  detail?: string;
-};
+type DayEventChip = DayPageItem;
 
 interface CalendarViewProps {
   dayRecords: Map<string, DayRecord>;
@@ -74,20 +75,43 @@ interface CalendarViewProps {
   onDeleteTodo?: (id: string) => void;
   todos?: Todo[];
   onViewDues?: () => void;
+  /** Open deadlines from today on, by yyyy-MM-dd (already loaded by the shell; no query here). */
+  dueTitlesByDay?: Map<string, string[]>;
   initialDate?: Date;
   forcedViewMode?: ViewMode;
   onSelectDate?: (date: Date) => void;
+}
+
+/** Faint pencil rules between the week rows and day columns of the desktop month wall (decoration only). */
+function MonthRules({ weeks }: { weeks: number }) {
+  const line = 'pointer-events-none absolute text-foreground/10 overflow-visible';
+  const jitter = ['M0 1 C14 0.2 30 1.8 50 1 S86 0.3 100 1.2', 'M0 1.2 C18 1.9 34 0.2 52 1 S84 1.7 100 0.8', 'M0 0.8 C12 1.6 32 0.3 48 1.1 S88 1.4 100 1'];
+  return (
+    <div data-testid="month-rules" aria-hidden className="pointer-events-none absolute inset-0 hidden lg:block">
+      {Array.from({ length: weeks - 1 }, (_, i) => (
+        <svg key={`h${i}`} viewBox="0 0 100 2" preserveAspectRatio="none" className={`${line} left-0 h-[3px] w-full`} style={{ top: `${((i + 1) / weeks) * 100}%` }}>
+          <path d={jitter[i % 3]} fill="none" stroke="currentColor" strokeWidth={1} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      ))}
+      {Array.from({ length: 6 }, (_, i) => (
+        <svg key={`v${i}`} viewBox="0 0 2 100" preserveAspectRatio="none" className={`${line} top-0 h-full w-[3px]`} style={{ left: `${((i + 1) / 7) * 100}%` }}>
+          <path d={`M1 0 C${i % 2 ? 1.8 : 0.2} 30 ${i % 2 ? 0.2 : 1.8} 62 1 100`} fill="none" stroke="currentColor" strokeWidth={1} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={0.6} />
+        </svg>
+      ))}
+    </div>
+  );
 }
 
 const weekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 const MONTH_NAMES_CN = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
 
-type ViewMode = 'day' | 'week' | 'month' | 'year';
+type ViewMode = CalendarViewMode;
 
-export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onUpdateTodo, onDeleteTodo, todos = [], onViewDues, initialDate, forcedViewMode, onSelectDate }: CalendarViewProps) {
+export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onUpdateTodo, onDeleteTodo, todos = [], onViewDues, dueTitlesByDay, initialDate, forcedViewMode, onSelectDate }: CalendarViewProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
+  useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const isDarkMode = useIsDarkMode();
   const isMobile = useIsMobile();
   const { getWorkType } = useWorkTypes();
@@ -97,6 +121,8 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const [monthFocusDate, setMonthFocusDate] = useState<Date>(() => initialDate ?? new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showDayDetail, setShowDayDetail] = useState(false);
+  /** Month agenda: the one tapped item, shown as a small card. */
+  const [openItem, setOpenItem] = useState<DayEventChip | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     if (forcedViewMode) return forcedViewMode;
     const saved = localStorage.getItem('calendar-default-view');
@@ -104,6 +130,17 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   });
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  /** Which way the content should slide in after the last change (cleared by the next render of the same view). */
+  const [slide, setSlide] = useState<'month-next' | 'month-prev' | 'month-left' | 'month-right' | 'view-next' | 'view-prev' | undefined>();
+  /** Day/Week paging: which way the last swipe went and which page it landed on. */
+  const [pageSlide, setPageSlide] = useState<{ key: string; dir: 'left' | 'right' } | undefined>();
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const switcherHidden = useHeaderHideOnScroll(viewMode);
+  const monthGridRef = useRef<HTMLDivElement>(null);
+  const dayPageRef = useRef<HTMLElement>(null);
+  const dayScrollerRef = useRef<HTMLDivElement>(null);
+  /** Which way the last day step went, for the day page's page-turn. */
+  const [daySlide, setDaySlide] = useState<'left' | 'right' | undefined>();
   // Phones: the month/week title goes in the top bar's empty centre (like Map).
   const [mobileNavSlot, setMobileNavSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -265,6 +302,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         label: t.title,
         color,
         type: 'todo',
+        category: t.tags?.[0] || autoClassifyTag(t.title),
         timeLabel: timeOf(t.plan_started_at) || timeOf(t.timer_started_at),
       });
       map.set(t.date, existing);
@@ -288,8 +326,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           detail: detail?.trim() || undefined,
           color,
           type: 'moment',
+          category: m.tags?.[0] || autoClassifyTag(title),
           timeLabel: timeOf(m.timer_started_at) || timeOf(m.createdAt),
           photos: hasPhotos ? m.photos : undefined,
+          emoji: m.emoji || undefined,
+          durationMin: Math.floor((m.timer_seconds || 0) / 60) || undefined,
+          pinned: !!m.isSpecial,
+          keepsake: hasPhotos ? keepsakePostmarkFor(m, lang, formatDate) ?? undefined : undefined,
+          place: hasPhotos ? placeCaptionFor(m.location, lang) : undefined,
         });
       });
       if (existing.length > 0) map.set(dateStr, existing);
@@ -309,15 +353,35 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     });
 
     return map;
-  }, [effectiveTodos, dayRecords, importedEvents, isDarkMode, getWorkType, lang]);
+  }, [effectiveTodos, dayRecords, importedEvents, isDarkMode, getWorkType, lang, formatDate]);
 
   const monthFocusKey = format(monthFocusDate, 'yyyy-MM-dd');
+  const monthFocusedMin = useMemo(() => {
+    const key = format(monthFocusDate, 'yyyy-MM-dd');
+    return focusedMinutes(effectiveTodos, dayRecords.get(key)?.moments ?? [], key);
+  }, [monthFocusDate, effectiveTodos, dayRecords]);
+
   // Chronological, like a day: timed items by time, untimed ones last.
   const monthFocusEvents = useMemo(
     () => [...(dayEvents.get(monthFocusKey) || [])].sort((a, b) =>
       (a.timeLabel ?? '99:99').localeCompare(b.timeLabel ?? '99:99')),
     [dayEvents, monthFocusKey],
   );
+
+  // Up to three photos per day (cover first), only for days of the shown month. These are the
+  // paths already loaded with the moments (no extra query); each tile loads
+  // lazily through StorageImage's signed URLs (at most three images per cell).
+  const stackPhotos = useMemo(() => {
+    const map = new Map<string, string[]>();
+    if (viewMode !== 'month') return map;
+    for (const day of days) {
+      if (!isSameMonth(day, currentDate)) continue;
+      const key = format(day, 'yyyy-MM-dd');
+      const stack = dayStackPhotos(dayRecords.get(key)?.moments);
+      if (stack.length > 0) map.set(key, stack);
+    }
+    return map;
+  }, [viewMode, days, currentDate, dayRecords]);
 
   // Search — smart, multi-term, fuzzy-ish ranking across text, tags, location, type
   const searchResults = useMemo(() => {
@@ -375,6 +439,79 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     return hits.slice(0, 30);
   }, [searchQuery, dayRecords, effectiveTodos, importedEvents]);
 
+  // The single switch point for Day / Week / Month / Year (switcher and swipes).
+  const changeViewMode = useCallback((next: ViewMode) => {
+    setSlide(`view-${viewSlideDirection(viewMode, next)}`);
+    setPageSlide(undefined);
+    setViewMode(next);
+  }, [viewMode]);
+
+  // `up`/`down` slide vertically (month grid swipe); `sideways` slides horizontally.
+  const goMonth = useCallback((dir: 'up' | 'down', sideways = false) => {
+    setSlide(sideways ? (dir === 'up' ? 'month-left' : 'month-right') : (dir === 'up' ? 'month-next' : 'month-prev'));
+    setCurrentDate(prev => stepMonth(prev, dir));
+  }, []);
+  const goYear = useCallback((step: 1 | -1) => {
+    setSlide(step === 1 ? 'view-next' : 'view-prev');
+    setCurrentDate(prev => new Date(getYear(prev) + step, 0, 1));
+  }, []);
+
+  // Day / Week paging: `left` = forward in time (new page enters from the right).
+  const pageKey = (mode: ViewMode, d: Date) => (mode === 'week' ? `w-${format(startOfWeek(d), 'yyyy-MM-dd')}` : `d-${format(d, 'yyyy-MM-dd')}`);
+  const pageTime = useCallback((dir: 'left' | 'right') => {
+    const step = dir === 'left' ? 1 : -1;
+    const next = viewMode === 'week' ? addWeeks(currentDate, step) : addDays(currentDate, step);
+    setPageSlide({ key: pageKey(viewMode, next), dir });
+    setCurrentDate(next);
+  }, [viewMode, currentDate]);
+  const pageSlideAttr = (mode: ViewMode) =>
+    pageSlide && pageSlide.key === pageKey(mode, currentDate) ? pageSlide.dir : undefined;
+
+  // Sideways swipe anywhere on the calendar pages through time in every view:
+  // a day, a week, a month or a year (left = forward). Views change via the switcher.
+  useSwipeGesture(bodyRef, {
+    axis: 'x',
+    follow: true,
+    // The day page pages through days itself.
+    ignoreSelector: '[data-day-swipe]',
+    onSwipe: (dir) => {
+      if (dir !== 'left' && dir !== 'right') return;
+      if (viewMode === 'day' || viewMode === 'week') pageTime(dir);
+      else if (viewMode === 'month') goMonth(dir === 'left' ? 'up' : 'down', true);
+      else goYear(dir === 'left' ? 1 : -1);
+    },
+  });
+  // Day page: one day back or forward; crossing a month edge moves the grid too.
+  const stepDay = useCallback((delta: 1 | -1) => {
+    const { date, crossesMonth } = stepFocusDay(monthFocusDate, delta);
+    setDaySlide(delta === 1 ? 'left' : 'right');
+    if (crossesMonth) {
+      setSlide(delta === 1 ? 'month-left' : 'month-right');
+      setCurrentDate(date);
+    }
+    setMonthFocusDate(date);
+    onSelectDate?.(date);
+  }, [monthFocusDate, onSelectDate]);
+
+  // The whole day area (not just the page, which can be short) claims sideways
+  // swipes, so a finger there steps the day and never reaches the month swipe.
+  useSwipeGesture(dayScrollerRef, {
+    axis: 'x',
+    enabled: viewMode === 'month',
+    onSwipe: (dir) => {
+      if (dir === 'left') stepDay(1);
+      else if (dir === 'right') stepDay(-1);
+    },
+  });
+
+  const handleMonthKeyDown = (e: React.KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
+    e.preventDefault();
+    stepDay(e.key === 'ArrowRight' ? 1 : -1);
+  };
+
   const handleDateSelect = (date: Date) => {
     setSelectedDate(date);
     setShowDayDetail(true);
@@ -409,16 +546,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
 
   // Navigation helpers
   const navigateBack = () => {
-    if (viewMode === 'day') setCurrentDate(prev => subDays(prev, 1));
-    else if (viewMode === 'week') setCurrentDate(prev => subWeeks(prev, 1));
-    else if (viewMode === 'month') setCurrentDate(prev => subMonths(prev, 1));
+    if (viewMode === 'day' || viewMode === 'week') pageTime('right');
+    else if (viewMode === 'month') goMonth('down');
     else setCurrentDate(new Date(currentYear - 1, 0, 1));
   };
 
   const navigateForward = () => {
-    if (viewMode === 'day') setCurrentDate(prev => addDays(prev, 1));
-    else if (viewMode === 'week') setCurrentDate(prev => addWeeks(prev, 1));
-    else if (viewMode === 'month') setCurrentDate(prev => addMonths(prev, 1));
+    if (viewMode === 'day' || viewMode === 'week') pageTime('left');
+    else if (viewMode === 'month') goMonth('up');
     else setCurrentDate(new Date(currentYear + 1, 0, 1));
   };
 
@@ -437,36 +572,63 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     <div className="relative flex-1 min-h-full flex flex-col pb-0">
       {/* Phones: stick just under the top bar (safe area + 40px bar + 1px border)
           instead of sliding under its translucent backdrop, which ghosted. */}
-      <div className="sticky top-[calc(env(safe-area-inset-top)+41px)] z-20 bg-background md:top-0">
-        {/* Header: title with prev/next, plus import & search */}
+      <div className={cn(
+        'sticky top-[calc(env(safe-area-inset-top)+41px)] z-20 md:top-0',
+        // Month sits on the page itself (its ambient glow), not on a flat slab; a soft blur keeps anything scrolled beneath legible.
+        viewMode === 'month' ? 'bg-transparent backdrop-blur-md' : 'bg-background',
+      )}>
+        {/* Header: title with prev/next, the one view switcher, plus import & search.
+            Phones: the switcher takes the top bar's centre (like Plan), so there is
+            no second bar of controls above the calendar. */}
         {(() => {
-          const titleNav = (compact: boolean) => (
-            <div className="flex min-w-0 items-center gap-1">
-              <button onClick={navigateBack} aria-label="Previous" className={cn('flex-shrink-0 hover:bg-secondary rounded-full transition-colors', compact ? 'p-1' : 'p-1.5')}>
-                <ChevronLeft size={compact ? 18 : 20} />
-              </button>
-              <h1 className={cn(
-                'min-w-0 truncate text-center whitespace-nowrap leading-none font-semibold tracking-tight',
-                compact ? 'text-[17px] tracking-[-0.02em]' : 'text-[20px] font-display',
+          const titleNav = (
+            <div className="flex min-w-0 items-center gap-0.5">
+              <span className="relative min-w-0 pb-1">
+                <h1 className={cn(
+                'min-w-0 truncate whitespace-nowrap font-display font-semibold leading-none tracking-tight',
+                mobileNavSlot ? 'text-title3' : 'text-title3 lg:text-title2',
               )}>
-                {getHeaderTitle()}
-              </h1>
-              <button onClick={navigateForward} aria-label="Next" className={cn('flex-shrink-0 hover:bg-secondary rounded-full transition-colors', compact ? 'p-1' : 'p-1.5')}>
-                <ChevronRight size={compact ? 18 : 20} />
+                  {getHeaderTitle()}
+                </h1>
+                {viewMode === 'month' && <DoodleUnderline variant={currentDate.getMonth()} animate={false} strokeWidth={1.6} />}
+              </span>
+              {/* Quiet chevrons for Month/Year. Day and Week page by swiping, so on
+                  phones they have none; desktop keeps them for mouse and keyboard. */}
+ {viewMode !== 'day' && (<>
+              <button onClick={navigateBack} aria-label="Previous" className={cn('ml-1.5 flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', viewMode === 'week' && 'hidden md:inline-flex')}>
+                <ChevronLeft size={16} />
               </button>
+              <button onClick={navigateForward} aria-label="Next" className={cn('flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', viewMode === 'week' && 'hidden md:inline-flex')}>
+                <ChevronRight size={16} />
+              </button>
+              </>)}
             </div>
           );
-          const tools = (
-            <div className={cn('flex flex-shrink-0 items-center', mobileNavSlot ? 'gap-0' : 'gap-1')}>
+          const toolButton = 'rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground';
+          const tools = mobileNavSlot ? (
+            // Phones: Search and Import share one overflow menu so nothing runs off the screen.
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label="More" className={cn(toolButton, 'flex-shrink-0')}>
+                  <MoreHorizontal size={18} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-[10rem]">
+                <DropdownMenuItem onSelect={() => setShowSearch(true)}>
+                  <Search size={15} className="mr-2" />Search
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setShowICSManager(true)}>
+                  <Upload size={15} className="mr-2" />Import calendar
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div className="flex flex-shrink-0 items-center gap-1">
               {/* Import is occasional; it lives in the header rather than as a
                   primary-colored FAB that covered the event list. */}
               <button
                 onClick={() => setShowICSManager(prev => !prev)}
-                className={cn(
-                  'hover:bg-secondary rounded-full transition-colors text-muted-foreground hover:text-foreground',
-                  mobileNavSlot ? 'p-1.5' : 'p-2',
-                  showICSManager && 'bg-secondary text-foreground',
-                )}
+                className={cn(toolButton, showICSManager && 'bg-secondary text-foreground')}
                 title="Import calendar"
                 aria-label="Import calendar"
               >
@@ -475,21 +637,33 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               <button
                 onClick={() => setShowSearch(prev => !prev)}
                 aria-label="Search"
-                className={cn('hover:bg-secondary rounded-full transition-colors text-muted-foreground hover:text-foreground', mobileNavSlot ? 'p-1.5' : 'p-2')}
+                className={toolButton}
               >
                 <Search size={17} />
               </button>
             </div>
           );
           const switcher = (
-            <ViewSwitcher viewMode={viewMode} onViewModeChange={setViewMode} onSetDefault={(mode) => localStorage.setItem('calendar-default-view', mode)} />
+            <ViewSwitcher viewMode={viewMode} onViewModeChange={changeViewMode} onSetDefault={(mode) => { try { localStorage.setItem('calendar-default-view', mode); } catch { /* private mode */ } }} />
           );
           if (mobileNavSlot) {
             return (
               <>
-                {createPortal(titleNav(true), mobileNavSlot)}
-                <div className="flex items-center justify-between gap-1 px-3 pb-2 pt-1">
-                  {switcher}
+                {createPortal(
+                  <div
+                    data-testid="calendar-switcher-wrap"
+                    data-hidden={switcherHidden ? 'true' : 'false'}
+                    className={cn(
+                      'transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
+                      switcherHidden && 'pointer-events-none -translate-y-2 opacity-0',
+                    )}
+                  >
+                    {switcher}
+                  </div>,
+                  mobileNavSlot,
+                )}
+                <div className="flex items-center justify-between gap-2 px-3 pb-1 pt-2">
+                  {titleNav}
                   {tools}
                 </div>
               </>
@@ -500,7 +674,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               {/* One row: title, view switcher, tools. Two stacked rows ate a
                   sixth of the screen before any calendar showed. */}
               <div className="flex items-center justify-between gap-3 px-4 py-1.5 lg:mx-auto lg:max-w-[1480px] lg:px-8">
-                {titleNav(false)}
+                {titleNav}
                 <div className="flex items-center gap-2">
                   {switcher}
                   {tools}
@@ -511,7 +685,8 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         })()}
 
         {/* Week view day-column header — sticky so it stays visible while time grid scrolls */}
-        {viewMode === 'week' && (() => {
+        {/* Phones write the week as an agenda (WeekAgenda), which carries its own day headings. */}
+        {viewMode === 'week' && !isMobile && (() => {
           const wStart = startOfWeek(currentDate);
           const wDays = Array.from({ length: 7 }, (_, i) => addDays(wStart, i));
           return (
@@ -523,16 +698,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                   <button
                     key={format(day, 'yyyy-MM-dd')}
                     onClick={() => { setCurrentDate(day); setViewMode('day'); }}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-1 hover:bg-secondary/30 transition-colors"
+                    className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1 transition-colors hover:bg-secondary/30 sm:flex-row sm:gap-1.5"
                   >
-                    <span className="text-[13px] font-medium text-muted-foreground">
+                    <span className="text-footnote font-medium text-muted-foreground">
                       {lang === 'zh' ? WEEKDAYS_CN[day.getDay()] : format(day, 'EEE')}
                     </span>
-                    <span className={cn(
-                      'w-7 h-7 rounded-full flex items-center justify-center text-[15px] font-semibold',
-                      dayIsToday && 'bg-primary text-primary-foreground',
-                    )}>
+                    <span className="relative flex h-7 w-7 items-center justify-center rounded-full text-subhead font-semibold">
                       {format(day, 'd')}
+                      {dayIsToday && <DoodleCircle variant={day.getDate()} />}
                     </span>
                   </button>
                 );
@@ -550,7 +723,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search moments & tasks..."
-                className="flex-1 bg-transparent text-[15px] focus:outline-none placeholder:text-muted-foreground"
+                className="flex-1 bg-transparent text-subhead focus:outline-none placeholder:text-muted-foreground"
                 autoFocus
               />
               <button onClick={() => { setShowSearch(false); setSearchQuery(''); }} className="text-muted-foreground hover:text-foreground">
@@ -560,7 +733,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             {searchQuery.trim() && (
               <div className="mt-2 max-h-60 overflow-y-auto space-y-1">
                 {searchResults.length === 0 ? (
-                  <p className="text-[13px] text-muted-foreground/60 text-center py-3">No results</p>
+                  <p className="text-footnote text-muted-foreground/60 text-center py-3">No results</p>
                 ) : (
                   searchResults.map((r, i) => (
                     <div
@@ -576,11 +749,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                           setViewMode('month');
                         }}
                       >
-                        <span className="text-[13px] tabular-nums text-muted-foreground w-24 flex-shrink-0">{r.date}</span>
-                        <span className={cn("text-[13px]", r.type === 'todo' ? 'text-primary' : 'text-foreground')}>
+                        <span className="text-footnote tabular-nums text-muted-foreground w-24 flex-shrink-0">{r.date}</span>
+                        <span className={cn("text-footnote", r.type === 'todo' ? 'text-primary' : 'text-foreground')}>
                           {r.type === 'todo' ? '☑️' : r.type === 'imported' ? '📅' : '📝'}
                         </span>
-                        <span className="text-[15px] truncate">{r.text}</span>
+                        <span className="text-subhead truncate">{r.text}</span>
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); handleDeleteEvent(r.id, r.type); }}
@@ -619,8 +792,16 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         </DialogContent>
       </Dialog>
 
-      {/* View content */}
+      {/* View content. One sideways swipe handler for the whole body; the keyed
+          child replays the slide-in whenever the view changes. */}
+      <div ref={bodyRef} data-testid="calendar-body" className="flex min-h-0 flex-1 touch-pan-y flex-col overflow-x-clip">
+      <div
+        key={viewMode}
+        data-cal-slide={slide?.startsWith('view') ? slide : undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
       {viewMode === 'day' && (
+        <div key={pageKey('day', currentDate)} data-testid="calendar-page" data-slide={pageSlideAttr('day')} className="flex min-h-0 flex-1 flex-col">
         <DayView
           date={currentDate}
           dayRecords={dayRecords}
@@ -635,10 +816,13 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             await addManualEvent({ title: title || (lang === 'zh' ? '新建日程' : 'New Event'), startISO, endISO });
           }}
         />
+        </div>
       )}
 
       {viewMode === 'week' && (
+        <div key={pageKey('week', currentDate)} data-testid="calendar-page" data-slide={pageSlideAttr('week')} className="flex min-h-0 flex-1 flex-col">
         <WeekView
+          agenda={isMobile}
           currentDate={currentDate}
           dayRecords={dayRecords}
           todos={effectiveTodos}
@@ -657,179 +841,83 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             await addManualEvent({ title: title || (lang === 'zh' ? '新建日程' : 'New Event'), startISO, endISO });
           }}
         />
+        </div>
       )}
 
       {viewMode === 'month' && (
-        // Wide screens: grid on the left, the day's list beside it (Apple
-        // Calendar), instead of both stretched edge to edge on a 1900px window.
-        <div className="flex min-h-0 flex-1 flex-col pb-[max(5.5rem,calc(4.25rem+env(safe-area-inset-bottom)))] lg:mx-auto lg:w-full lg:max-w-[1480px] lg:flex-row lg:items-stretch lg:gap-8 lg:px-8 lg:pb-6 lg:pt-2">
-          {/* Compact month grid — Apple-style: dates + dots always fit on screen */}
-          <div className="shrink-0 px-2 sm:px-3 lg:min-w-0 lg:flex-1 lg:px-0">
+        // Wide screens: the wall on the left, the day page beside it, instead of
+        // both stretched edge to edge on a 1900px window.
+        <div
+          onKeyDown={handleMonthKeyDown}
+          className="flex min-h-0 flex-1 flex-col pb-[max(5.5rem,calc(4.25rem+env(safe-area-inset-bottom)),var(--timer-pill-reserve,0px))] lg:mx-auto lg:w-full lg:max-w-[1480px] lg:flex-row lg:items-stretch lg:gap-8 lg:px-8 lg:pb-6 lg:pt-2"
+        >
+          {/* Month wall: each day shows its photo (or a colour patch), the date on top */}
+          <div ref={monthGridRef} data-testid="month-grid" className="shrink-0 touch-none px-2 sm:px-3 lg:min-w-0 lg:flex-1 lg:px-0">
+            <div
+              key={format(currentDate, 'yyyy-MM')}
+              data-cal-slide={slide?.startsWith('month') ? slide : undefined}
+            >
             <div className="grid grid-cols-7 mb-0.5">
               {(lang === 'zh' ? WEEKDAYS_CN : weekDays).map((day, i) => (
-                <div key={i} className="py-1.5 text-center text-[13px] font-medium text-muted-foreground/60">
+                <div key={i} className="px-1.5 py-1.5 text-left text-caption text-muted-foreground lg:px-2">
                   {day}
                 </div>
               ))}
             </div>
 
             <div
-              className="grid grid-cols-7 lg:auto-rows-[minmax(4.5rem,calc((100dvh-9.5rem)/var(--cal-weeks)))]"
+              className="relative grid grid-cols-7 lg:auto-rows-[minmax(4.5rem,calc((100dvh-9.5rem)/var(--cal-weeks)))]"
               style={{ '--cal-weeks': Math.max(1, Math.ceil(days.length / 7)) } as CSSProperties}
             >
+              <MonthRules weeks={Math.max(1, Math.ceil(days.length / 7))} />
               {days.map(day => {
                 const dateStr = format(day, 'yyyy-MM-dd');
-                const isCurrentMonth = isSameMonth(day, currentDate);
-                const dayIsToday = isToday(day);
-                const isFocused = isSameDay(day, monthFocusDate);
+                const inMonth = isSameMonth(day, currentDate);
                 const events = dayEvents.get(dateStr) || [];
-                const dots = events.slice(0, 3);
-
                 return (
-                  <button
+                  <MonthDayCell
                     key={dateStr}
-                    type="button"
-                    onClick={() => {
-                      if (!isCurrentMonth) return;
+                    day={day}
+                    inMonth={inMonth}
+                    isToday={isToday(day)}
+                    isSelected={isSameDay(day, monthFocusDate)}
+                    photos={(inMonth && stackPhotos.get(dateStr)) || []}
+                    count={events.length}
+                    hasDue={inMonth && !!dueTitlesByDay?.has(dateStr)}
+                    categories={dayCategories(events)}
+                    onSelect={() => {
+                      if (!inMonth) return;
+                      setDaySlide(undefined);
                       setMonthFocusDate(day);
                       onSelectDate?.(day);
                     }}
-                    onDoubleClick={() => {
-                      if (!isCurrentMonth) return;
+                    onOpenDay={() => {
+                      if (!inMonth) return;
                       setCurrentDate(day);
                       setViewMode('day');
                     }}
-                    disabled={!isCurrentMonth}
-                    className={cn(
-                      'flex min-h-[3.15rem] flex-col items-center gap-1 py-1 transition-colors sm:min-h-[3.5rem] lg:justify-start lg:border-t lg:border-border/35 lg:pt-2',
-                      !isCurrentMonth && 'pointer-events-none opacity-0',
-                      isFocused && !dayIsToday && 'bg-secondary/45',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'flex h-8 w-8 items-center justify-center rounded-full text-[15px] transition-colors',
-                        dayIsToday && 'bg-primary font-semibold text-primary-foreground',
-                        !dayIsToday && isFocused && 'ring-2 ring-primary/55 ring-offset-1 ring-offset-background',
-                        !dayIsToday && !isFocused && 'text-foreground/90',
-                        !dayIsToday && day.getDay() === 0 && isCurrentMonth && 'text-destructive/80',
-                      )}
-                    >
-                      {format(day, 'd')}
-                    </span>
-                    <span className="flex h-1.5 items-center justify-center gap-[3px]">
-                      {dots.map((ev, i) => (
-                        <span
-                          key={`${ev.id}-${i}`}
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: ev.color }}
-                        />
-                      ))}
-                    </span>
-                  </button>
+                  />
                 );
               })}
             </div>
+            </div>
           </div>
 
-          {/* Selected-day agenda (Apple List) — full titles, no cell truncation */}
-          <div className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-border/35 px-3 pt-3 lg:mt-0 lg:w-[400px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-8 lg:pr-0 lg:pt-1">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[17px] font-semibold tracking-tight text-foreground">
-                  {lang === 'zh'
-                    ? format(monthFocusDate, 'M月d日')
-                    : format(monthFocusDate, 'EEEE, MMM d')}
-                </p>
-                <p className="text-[13px] text-muted-foreground/70">
-                  {monthFocusEvents.length === 0
-                    ? (lang === 'zh' ? '这一天还没有记录' : 'No events')
-                    : lang === 'zh'
-                      ? `${monthFocusEvents.length} 条`
-                      : `${monthFocusEvents.length} event${monthFocusEvents.length === 1 ? '' : 's'}`}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentDate(monthFocusDate);
-                  setViewMode('day');
-                }}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/40 px-3 py-1 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground"
-              >
-                {lang === 'zh' ? '日视图' : 'Day'}
-                <ChevronRight size={12} />
-              </button>
-            </div>
-
-            {monthFocusEvents.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => handleDateSelect(monthFocusDate)}
-                className="flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed border-border/45 bg-secondary/20 px-4 py-8 text-center text-muted-foreground/70 transition-colors hover:bg-secondary/35"
-              >
-                <CalendarDays size={18} className="opacity-60" />
-                <span className="text-[13px]">
-                  {lang === 'zh' ? '点这里添加一条记录' : 'Tap to add something'}
-                </span>
-              </button>
-            ) : (
-              <ul className="space-y-1.5 pb-4">
-                {monthFocusEvents.map((ev) => (
-                  <li key={`${ev.type}-${ev.id}`}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCurrentDate(monthFocusDate);
-                        setViewMode('day');
-                      }}
-                      className="flex w-full items-start gap-2.5 rounded-xl border border-border/30 bg-card/60 px-3 py-2.5 text-left transition-colors hover:bg-secondary/40"
-                    >
-                      <span
-                        className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: ev.color }}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-medium leading-snug text-foreground">
-                          {ev.label}
-                        </span>
-                        {ev.detail && (
-                          <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted-foreground">
-                            {ev.detail}
-                          </span>
-                        )}
-                        <span className="mt-0.5 block text-[13px] text-muted-foreground/65">
-                          {[
-                            ev.timeLabel,
-                            ev.type === 'todo'
-                              ? (lang === 'zh' ? '任务' : 'Task')
-                              : ev.type === 'imported'
-                                ? (lang === 'zh' ? '日程' : 'Event')
-                                : (lang === 'zh' ? '瞬间' : 'Moment'),
-                          ].filter(Boolean).join(' · ')}
-                        </span>
-                        {ev.photos && ev.photos.length > 0 && (
-                          <span className="mt-2 flex gap-1.5">
-                            {ev.photos.slice(0, 4).map((photo, i) => (
-                              <span key={`${photo}-${i}`} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-secondary/50">
-                                <StorageImage src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                                {i === 3 && ev.photos!.length > 4 && (
-                                  <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[12px] font-medium text-white">
-                                    +{ev.photos!.length - 4}
-                                  </span>
-                                )}
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                      </span>
-                      <ChevronRight size={14} className="mt-1 shrink-0 text-muted-foreground/45" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
+          {/* The picked day as a journal page: Recap layout, arrows and swipe step days */}
+          <div ref={dayScrollerRef} data-day-swipe data-testid="month-day-scroller" className="mt-2 min-h-0 flex-1 overflow-y-auto overflow-x-clip border-t border-border/35 px-3 pt-2 lg:mt-0 lg:w-[380px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-8 lg:pr-0 lg:pt-1">
+            <MonthDayPage
+              ref={dayPageRef}
+              date={monthFocusDate}
+              lang={lang}
+              items={monthFocusEvents}
+              focusedMin={monthFocusedMin}
+              dues={dueTitlesByDay?.get(format(monthFocusDate, 'yyyy-MM-dd'))}
+              slide={daySlide}
+              onPrev={() => stepDay(-1)}
+              onNext={() => stepDay(1)}
+              onOpenItem={setOpenItem}
+              onAddToDay={() => handleDateSelect(monthFocusDate)}
+            />
           </div>
         </div>
       )}
@@ -837,13 +925,18 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
       {viewMode === 'year' && (
         <>
           {/* Year grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-7 px-5 overflow-y-auto flex-1 pb-24 pt-2">            {months.map(month => (
+          <div
+            key={currentYear}
+            data-cal-slide={slide?.startsWith('view') ? slide : undefined}
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-7 px-5 overflow-y-auto flex-1 pb-24 pt-2"
+          >            {months.map(month => (
               <YearMiniMonth
                 key={format(month, 'yyyy-MM')}
                 month={month}
                 recordedDates={recordedDates}
                 dayEvents={dayEvents}
                 lang={lang}
+                today={anchoredToday(isDemo)}
                 onMonthClick={() => handleMonthSelect(month)}
                 onDayClick={(day) => {
                   setCurrentDate(day);
@@ -854,6 +947,32 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
           </div>
         </>
       )}
+
+      </div>
+      </div>
+
+      {openItem && (() => {
+        const [h, m] = (openItem.timeLabel ?? '00:00').split(':').map(Number);
+        const ev: CalendarEvent = {
+          id: openItem.id,
+          title: openItem.label,
+          startHour: h || 0,
+          startMinute: m || 0,
+          durationMinutes: 0,
+          type: openItem.type,
+          photos: openItem.photos,
+          description: openItem.detail,
+        };
+        return (
+          <EventDetailPopup
+            event={ev}
+            eventDate={format(monthFocusDate, 'yyyy-MM-dd')}
+            onClose={() => setOpenItem(null)}
+            onDelete={handleDeleteEvent}
+            onRename={handleRenameEvent}
+          />
+        );
+      })()}
 
       <DayDetailSheet
         open={showDayDetail}
@@ -874,34 +993,39 @@ interface YearMiniMonthProps {
   recordedDates: Set<string>;
   dayEvents: Map<string, DayEventChip[]>;
   lang: string;
+  /** Which day counts as today (the public demo is pinned to its data day). */
+  today: Date;
   onMonthClick: () => void;
   onDayClick: (date: Date) => void;
 }
 
-function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, onDayClick }: YearMiniMonthProps) {
+function YearMiniMonth({ month, recordedDates, dayEvents, lang, today, onMonthClick, onDayClick }: YearMiniMonthProps) {
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(month));
     const end = endOfWeek(endOfMonth(month));
     return eachDayOfInterval({ start, end });
   }, [month]);
 
-  const isCurrentMonthCard = isSameMonth(month, new Date());
+  const isCurrentMonthCard = isSameMonth(month, today);
 
   return (
     <div className="flex flex-col">
       <button
         onClick={onMonthClick}
         className={cn(
-          'self-start text-[15px] font-semibold tracking-tight mb-2 transition-colors hover:opacity-60',
+          'self-start text-subhead font-semibold tracking-tight mb-2 transition-colors hover:opacity-60',
           isCurrentMonthCard ? 'text-primary' : 'text-foreground',
         )}
       >
-        {format(month, 'MMMM')}
+        <span className="relative inline-block pb-1">
+          {format(month, 'MMMM')}
+          <DoodleUnderline variant={month.getMonth()} animate={false} strokeWidth={1.6} />
+        </span>
       </button>
 
       <div className="grid grid-cols-7 mb-1">
         {(lang === 'zh' ? WEEKDAYS_CN : ['S','M','T','W','T','F','S']).map((day, i) => (
-          <div key={`${day}-${i}`} className="text-center text-[9px] font-medium text-muted-foreground/40">
+          <div key={`${day}-${i}`} className="text-center text-caption2 font-medium text-muted-foreground/40">
             {day}
           </div>
         ))}
@@ -913,8 +1037,8 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
           const dateStr = format(day, 'yyyy-MM-dd');
           const dayEventItems = dayEvents.get(dateStr) || [];
           const hasEvents = dayEventItems.length > 0;
-          const dotColor = dayEventItems[0]?.color || 'hsl(var(--primary))';
-          const isTodayDate = isToday(day);
+          const blob = dayBlobStyle(dayEventItems);
+          const isTodayDate = isSameDay(day, today);
 
           return (
             <button
@@ -922,7 +1046,7 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
               onClick={() => isCurrentMonth && onDayClick(day)}
               disabled={!isCurrentMonth}
               className={cn(
-                'relative h-5 flex items-center justify-center text-[10px] transition-colors',
+                'relative h-5 flex items-center justify-center text-caption2 transition-colors',
                 !isCurrentMonth && 'opacity-0 pointer-events-none',
                 isCurrentMonth && !hasEvents && day.getDay() === 0 && 'text-destructive/70',
                 isCurrentMonth && !hasEvents && 'text-foreground/80',
@@ -930,17 +1054,15 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, onMonthClick, on
               )}
             >
               <span className={cn(
-                'flex items-center justify-center',
-                isTodayDate && 'w-[18px] h-[18px] rounded-full bg-primary text-primary-foreground font-semibold',
+                'relative flex h-[18px] w-[18px] items-center justify-center',
+                isTodayDate && 'font-semibold text-foreground',
               )}>
-                {format(day, 'd')}
+                {hasEvents && isCurrentMonth && (
+                  <DoodleBlob variant={day.getDate()} level={blob.level} color={blob.color} />
+                )}
+                <span className="relative">{format(day, 'd')}</span>
+                {isTodayDate && <DoodleCircle variant={day.getDate()} strokeWidth={1.6} />}
               </span>
-              {hasEvents && isCurrentMonth && !isTodayDate && (
-                <span
-                  className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full"
-                  style={{ backgroundColor: dotColor }}
-                />
-              )}
             </button>
           );
         })}

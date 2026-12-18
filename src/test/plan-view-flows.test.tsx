@@ -1,0 +1,589 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useRef, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// PlanView (Tasks) with the real useTodos hook in demo mode, so adds, updates,
+// deletes and restores run the app's real state logic without a backend. The
+// action spies wrap the real functions, so we can assert what PlanView called.
+const { authValue } = vi.hoisted(() => ({
+  authValue: { user: { id: 'demo-user' }, isDemo: true, authReady: true },
+}));
+vi.mock('@/integrations/supabase/client', async () => {
+  const { createSupabaseMock } = await import('./helpers/supabaseMock');
+  const mock = createSupabaseMock();
+  return { supabase: { ...mock.supabase, storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: { message: 'offline' } }) }) } } };
+});
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => authValue }));
+// The timeline pane is covered separately; here we only need the Tasks pane.
+vi.mock('@/components/views/PlanTimelineView', () => ({ PlanTimelineView: () => <div data-testid="timeline-stub" /> }));
+
+import { PlanView } from '@/components/views/PlanView';
+import { useTodos } from '@/hooks/useTodos';
+import { LanguageProvider } from '@/hooks/useLanguage';
+import { Toaster } from '@/components/ui/toaster';
+
+const DATE = '2026-06-10';
+type Spies = Record<'addTodo' | 'updateTodo' | 'deleteTodo' | 'restoreTodo', ReturnType<typeof vi.fn>>;
+let spies: Spies;
+
+let carryExtra = false;
+let restingExtra = false;
+let withMoments = false;
+function Harness() {
+  const api = useTodos(DATE, { sideEffects: false });
+  const apiRef = useRef(api);
+  apiRef.current = api;
+  // Created once per render tree so call history survives re-renders.
+  const [stable] = useState(() => {
+    const wrap = <K extends keyof Spies>(key: K) =>
+      vi.fn((...args: unknown[]) => (apiRef.current[key] as (...a: unknown[]) => unknown)(...args));
+    return { addTodo: wrap('addTodo'), updateTodo: wrap('updateTodo'), deleteTodo: wrap('deleteTodo'), restoreTodo: wrap('restoreTodo') };
+  });
+  Object.assign(spies, stable);
+  return (
+    <>
+      <PlanView
+        date={DATE}
+        todos={api.todos}
+        pastDayOpenTodos={carryExtra && api.todos[0]
+          ? [...api.pastDayOpenTodos, { ...api.todos[0], id: 'carry-1', title: 'Carried errand', date: '2026-06-08', is_completed: false, parent_due_id: null }]
+          : restingExtra && api.todos[0]
+            ? [...api.pastDayOpenTodos, {
+              ...api.todos[0], id: 'rest-1', title: 'Reopened errand', date: '2026-06-08', is_completed: false, parent_due_id: null,
+              timer_started_at: new Date(Date.now() - 30 * 60_000).toISOString(),
+              timer_ended_at: new Date(Date.now() - 60_000).toISOString(), timer_seconds: 1200,
+            }]
+            : api.pastDayOpenTodos}
+        onAddMoment={withMoments ? (async () => null) : undefined}
+        stepsByParent={api.stepsByParent}
+        toggleRecurring={api.toggleRecurring}
+        addTodo={spies.addTodo as unknown as typeof api.addTodo}
+        updateTodo={spies.updateTodo as unknown as typeof api.updateTodo}
+        deleteTodo={spies.deleteTodo as unknown as typeof api.deleteTodo}
+        restoreTodo={spies.restoreTodo as unknown as typeof api.restoreTodo}
+        addStep={api.addStep}
+        toggleStep={api.toggleStep}
+        deleteStep={api.deleteStep}
+        startStepTimer={api.startStepTimer}
+        stopStepTimer={api.stopStepTimer}
+        updateStepPlanTime={api.updateStepPlanTime}
+        updateStepTitle={api.updateStepTitle}
+        updateStepLink={api.updateStepLink}
+      />
+      <Toaster />
+    </>
+  );
+}
+
+function renderPlan() {
+  spies = {} as Spies;
+  render(<LanguageProvider><Harness /></LanguageProvider>);
+}
+
+/** The row's leading circle button (the task checkbox). */
+function checkboxFor(title: string) {
+  const row = screen.getByText(title).closest('[draggable]') as HTMLElement;
+  return within(row).getAllByRole('button')[0];
+}
+
+beforeEach(() => {
+  // jsdom has no layout: give the task column a real width so the docked composer renders.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+    { x: 0, y: 0, left: 0, top: 0, right: 600, bottom: 800, width: 600, height: 800, toJSON: () => ({}) } as DOMRect,
+  );
+  localStorage.setItem('app-language', 'en');
+  localStorage.setItem('plan-list-default', 'grouped');
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; restingExtra = false; withMoments = false; });
+
+describe('PlanView tasks', () => {
+  it('the composer has the shared "+" that opens one inline row of options (no sheet)', async () => {
+    withMoments = true;
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    expect(screen.queryByTestId('composer-options')).toBeNull();
+    const plus = screen.getByTestId('composer-plus');
+    expect(plus).toHaveAttribute('aria-label', 'Add');
+    fireEvent.click(plus);
+    const row = screen.getByTestId('composer-options');
+    expect(plus).toHaveAttribute('aria-expanded', 'true');
+    // Only what works for a task: Photo and Place log a Recap moment, Reminder opens the task options.
+    expect(within(row).getAllByRole('button').map(b => b.textContent)).toEqual(['Photo', 'Place', 'Reminder']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('without a moment handler the Tasks row offers only Reminder', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByTestId('composer-plus'));
+    expect(within(screen.getByTestId('composer-options')).getAllByRole('button').map(b => b.textContent)).toEqual(['Reminder']);
+  });
+
+  it('keeps the work-type chip laid out while its popover is open so the popover never drifts to the top-left', async () => {
+    renderPlan();
+    const row = (await screen.findByText('Draft project notes')).closest('[draggable]') as HTMLElement;
+    const chip = within(row).getByTestId('work-type-chip');
+    // Closed and un-hovered: hidden (only shown on row hover), so it cannot anchor a popover.
+    expect(chip.className).toContain('group-hover:inline-flex');
+    fireEvent.click(chip);
+    const heading = await screen.findByText('Work Type');
+    const deep = within(heading.parentElement!.parentElement as HTMLElement).getByRole('button', { name: /^Deep/ });
+    // Open: the anchor must be laid out (not display:none) even though the pointer left the row.
+    expect(chip.className).toContain('inline-flex');
+    expect(chip.className).not.toContain('hidden');
+    // Picking a type (which can make the chip duplicate the tag and hide it) keeps the anchor while open.
+    fireEvent.click(deep);
+    expect(chip.className).not.toContain('hidden');
+  });
+
+  it('lists the day\'s tasks from the shared todos', async () => {
+    renderPlan();
+    expect(await screen.findByText('Draft project notes')).toBeInTheDocument();
+    // Finished tasks ("Morning reset", "Call home") are filed under the collapsed archive.
+    expect(screen.queryByText('Call home')).not.toBeInTheDocument();
+  });
+
+  it('adds a task into a time segment from the segment "+" row', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByTitle('Add to Morning'));
+    const input = await screen.findByRole('textbox', { name: 'Add to Morning' });
+    fireEvent.change(input, { target: { value: 'Stretch for ten minutes' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(spies.addTodo).toHaveBeenCalledTimes(1));
+    expect(spies.addTodo.mock.calls[0].slice(0, 2)).toEqual(['Stretch for ten minutes', 'morning']);
+    const added = await screen.findByText('Stretch for ten minutes');
+    expect(added).toBeInTheDocument();
+    // The new row sits under the Morning header, not Afternoon/Evening.
+    const morningHeader = screen.getByText('Morning');
+    const afternoonHeader = screen.getByText('Afternoon');
+    expect(morningHeader.compareDocumentPosition(added) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(added.compareDocumentPosition(afternoonHeader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('adds a task from the composer into the default segment', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const input = screen.getByPlaceholderText('Add a task...');
+    fireEvent.change(input, { target: { value: 'Water the plants' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(spies.addTodo).toHaveBeenCalledTimes(1));
+    expect(spies.addTodo.mock.calls[0][0]).toBe('Water the plants');
+    expect(await screen.findByText('Water the plants')).toBeInTheDocument();
+    expect(input).toHaveValue('');
+  });
+
+  it('reads "tomorrow 3pm" from the composer: previews the day and time, then files the task there', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const input = screen.getByPlaceholderText('Add a task...');
+    // The demo is pinned to Wed 8 Apr 2026, so "tomorrow" is Thu 9 Apr.
+    fireEvent.change(input, { target: { value: 'Buy milk tomorrow 3pm' } });
+    expect(await screen.findByTestId('task-when-chip')).toHaveTextContent('Thu · 15:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(spies.addTodo).toHaveBeenCalledTimes(1));
+    const [title, , , options] = spies.addTodo.mock.calls[0];
+    expect(title).toBe('Buy milk');
+    expect(options).toMatchObject({ date: '2026-04-09' });
+    expect(new Date(options.plan_started_at).getHours()).toBe(15);
+    expect(new Date(options.plan_ended_at).getTime() - new Date(options.plan_started_at).getTime()).toBe(30 * 60_000);
+    // Not this day's task, so it is not listed here.
+    expect(screen.queryByText('Buy milk')).not.toBeInTheDocument();
+  });
+
+  it('a typed time alone plans the task on the viewed day', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const input = screen.getByPlaceholderText('Add a task...');
+    fireEvent.change(input, { target: { value: 'Call the dentist 9:30 am' } });
+    expect(await screen.findByTestId('task-when-chip')).toHaveTextContent('09:30');
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(spies.addTodo).toHaveBeenCalledTimes(1));
+    const [title, , , options] = spies.addTodo.mock.calls[0];
+    expect(title).toBe('Call the dentist');
+    expect(options.date).toBeUndefined();
+    expect(options.plan_started_at).toBe(new Date('2026-06-10T09:30:00').toISOString());
+    expect(await screen.findByText('Call the dentist')).toBeInTheDocument();
+  });
+
+  it('shows no day/time preview for plain text or a bare "tonight"', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: 'Water the plants' } });
+    expect(screen.queryByTestId('task-when-chip')).not.toBeInTheDocument();
+    // "tonight" with no clock time keeps the task (and its words) where it is.
+    fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: 'Review notes tonight before bed' } });
+    expect(screen.queryByTestId('task-when-chip')).not.toBeInTheDocument();
+  });
+
+  it('does not add a blank task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByTitle('Add to Morning'));
+    const input = await screen.findByRole('textbox', { name: 'Add to Morning' });
+    fireEvent.change(input, { target: { value: '   ' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(spies.addTodo).not.toHaveBeenCalled();
+  });
+
+  it('checking a task complete updates it, shows the undo toast, and Undo restores it', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(checkboxFor('Draft project notes'));
+
+    await waitFor(() => expect(spies.updateTodo).toHaveBeenCalled());
+    const [id, updates] = spies.updateTodo.mock.calls[0];
+    expect(id).toBe(`demo-todo-2-${DATE}`);
+    expect(updates).toMatchObject({ is_completed: true, progress: 100 });
+
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    expect(screen.getByText('Completed "Draft project notes"')).toBeInTheDocument();
+    spies.updateTodo.mockClear();
+    fireEvent.click(undo);
+
+    await waitFor(() => expect(spies.updateTodo).toHaveBeenCalled());
+    const [undoId, undoUpdates] = spies.updateTodo.mock.calls[0];
+    expect(undoId).toBe(`demo-todo-2-${DATE}`);
+    expect(undoUpdates).toMatchObject({ is_completed: false, progress: 65 });
+  });
+
+  it('ticking a task draws the tick then the strike, then files it in an opened Done group', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(checkboxFor('Draft project notes'));
+
+    // While it lingers in the open list: doodle tick (300ms) first, doodle strike (400ms after), no CSS line-through.
+    const row = screen.getByText('Draft project notes').closest('[draggable]') as HTMLElement;
+    await waitFor(() => expect(within(within(row).getByTestId('doodle-checkbox')).getByTestId('doodle-check').querySelector('path')).toHaveClass('doodle-draw', 'doodle-tick'));
+    expect(within(row).getByTestId('doodle-strike')).toHaveClass('doodle-wipe', 'doodle-strike-in');
+    expect(row.querySelector('.line-through')).toBeNull();
+
+    // After the linger it moves to Done, and the Done group opens so the task is seen arriving.
+    // Earlier finished tasks ("Call home") were hidden in the collapsed group; they show once it opens.
+    expect(screen.queryByText('Call home')).not.toBeInTheDocument();
+    await screen.findByText('Call home', {}, { timeout: 4000 });
+    const doneRow = screen.getByText('Draft project notes').closest('[draggable]') as HTMLElement;
+    expect(screen.getByRole('button', { name: /^Done\s*\d+/ })).toBeInTheDocument();
+    // Filed away already done: the strike is drawn, not animated again.
+    expect(within(doneRow).getByTestId('doodle-strike')).not.toHaveClass('doodle-wipe');
+    expect(doneRow.querySelector('.line-through')).toBeNull();
+  });
+
+  it('deleting a task removes it, offers Undo, and Undo restores the same task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const row = screen.getByText('Draft project notes').closest('[draggable]') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(screen.queryByText('Draft project notes')).not.toBeInTheDocument());
+    expect(spies.deleteTodo).toHaveBeenCalledWith(`demo-todo-2-${DATE}`);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Draft project notes')).toBeInTheDocument();
+    expect(spies.restoreTodo).toHaveBeenCalledTimes(1);
+    expect(spies.restoreTodo.mock.calls[0][0]).toMatchObject({ id: `demo-todo-2-${DATE}`, title: 'Draft project notes' });
+  });
+});
+
+describe('PlanView type and carried-over marker', () => {
+  it('segment headings use the headline step (not subhead or footnote)', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const heading = screen.getByText('Morning');
+    expect(heading).toHaveClass('text-headline');
+    expect(heading).not.toHaveClass('text-footnote', 'text-subhead');
+  });
+
+  it('a carried-over task shows its day inline next to the title, bold and not italic, not on its own line', async () => {
+    carryExtra = true;
+    renderPlan();
+    const title = await screen.findByText('Carried errand');
+    const marker = await screen.findByTestId('carried-day-marker');
+    expect(marker).toHaveTextContent('· Jun 8');
+    expect(marker).toHaveClass('font-semibold', 'not-italic', 'text-footnote');
+    // Same flex row as the title, so it adds no line to the card.
+    expect(marker.parentElement).toBe(title.parentElement);
+    expect(marker.parentElement).toHaveClass('flex', 'items-baseline');
+  });
+});
+
+describe('PlanView task row title height', () => {
+  it('clamps the title to 2 lines (wrapping long words) with the full title in the title attribute', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const p = title.closest('p') as HTMLElement;
+    expect(p).toHaveClass('line-clamp-2', 'break-words', 'min-w-0');
+    expect(p.className).not.toMatch(/\btruncate\b/);
+    expect(p).toHaveAttribute('title', 'Draft project notes');
+  });
+
+  it('gives the row actions a 44px phone hit area while keeping the desktop size', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const row = title.closest('[draggable]') as HTMLElement;
+    const expand = within(row).getByRole('button', { name: 'Expand steps' });
+    expect(expand).toHaveClass('h-11', 'w-11', 'md:h-[28px]', 'md:w-[28px]');
+    const timer = within(row).getByTestId('task-timer-button');
+    expect(timer).toHaveClass('h-11', 'w-11', 'md:h-[34px]', 'md:w-[34px]');
+  });
+
+  it('wraps expanded step titles instead of truncating them', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    const step = within(within(card).getByTestId('plan-task-steps')).getByText('Outline the sections').closest('button') as HTMLElement;
+    expect(step).toHaveClass('break-words', 'whitespace-normal');
+    expect(step.className).not.toMatch(/\btruncate\b/);
+  });
+});
+
+describe('PlanView reopened task with logged time', () => {
+  it('shows no "Resume 20m" chip and no "… ago" rest time', async () => {
+    restingExtra = true;
+    renderPlan();
+    const title = await screen.findByText('Reopened errand');
+    const row = title.closest('[draggable]') as HTMLElement;
+    expect(within(row).queryByText(/^Resume$/)).toBeNull();
+    expect(within(row).queryByText(/\bago\b/)).toBeNull();
+    expect(within(row).queryByText('20m')).toBeNull();
+    // The timer button can still pick the work back up.
+    expect(within(row).getByTitle('Resume timer')).toBeInTheDocument();
+  });
+});
+
+describe('PlanView task card with steps', () => {
+  it('keeps steps inside the task card with a single progress signal', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    // Steps count is the one progress mark; the 65% pill and bottom-edge bar are gone.
+    expect(within(card).getAllByTestId('plan-task-progress')).toHaveLength(1);
+    expect(within(card).getByTestId('plan-task-progress')).toHaveTextContent('1/3');
+    expect(within(card).queryByText('65%')).toBeNull();
+    expect(within(card).getByTestId('plan-task-progress')).toHaveAttribute('title', expect.stringContaining('65%'));
+    // Steps render inside the same card once expanded.
+    expect(within(card).queryByText('Outline the sections')).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    const panel = within(card).getByTestId('plan-task-steps');
+    expect(within(panel).getByText('Outline the sections')).toBeInTheDocument();
+    expect(within(panel).getByText('Tidy references')).toBeInTheDocument();
+  });
+
+  it('adds a step from the quiet inline Add step row', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Add step' }));
+    const input = within(card).getByPlaceholderText(/Add step or paste a link/);
+    fireEvent.change(input, { target: { value: 'Send for review' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await within(card).findByText('Send for review')).toBeInTheDocument();
+  });
+
+  it('shows one quiet timer control per idle step and reveals schedule/delete while editing it', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    const step = within(card).getByText('Tidy references').closest('.group\\/step') as HTMLElement;
+    const hiddenMore = within(step).getByRole('button', { name: 'Delete step' }).parentElement as HTMLElement;
+    expect(hiddenMore).toHaveClass('hidden');
+    fireEvent.click(within(step).getByText('Tidy references'));
+    expect(within(step).getByRole('button', { name: 'Delete step' }).parentElement).not.toHaveClass('hidden');
+  });
+
+  it('shows a running indicator on the parent row when a step timer runs, collapsed or expanded', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    expect(within(card).queryByTestId('plan-task-step-running')).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    fireEvent.click(within(card).getAllByRole('button', { name: 'Start step timer' })[0]);
+    const badge = await within(card).findByTestId('plan-task-step-running');
+    // elapsed with a unit, never a bare 07:04 that reads as a clock time (pm-15)
+    expect(badge).toHaveTextContent(/^\d+(s|m)$/);
+    // Still visible once the steps are collapsed again.
+    fireEvent.click(within(card).getByRole('button', { name: 'Collapse steps' }));
+    expect(within(card).getByTestId('plan-task-step-running')).toBeInTheDocument();
+  });
+
+  it('floats a capsule for a running step timer, labelled with the step, with no pause control', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    expect(screen.queryByTestId('step-timer-capsule')).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    fireEvent.click(within(card).getAllByRole('button', { name: 'Start step timer' })[0]);
+    const capsule = await screen.findByTestId('step-timer-capsule');
+    expect(capsule).toHaveTextContent(/\d+(s|m)$/);
+    expect(within(capsule).getByRole('button', { name: /^Draft project notes · / })).toBeInTheDocument();
+    expect(within(capsule).queryByRole('button', { name: 'Pause' })).toBeNull();
+    // Collapsing the steps keeps it: the capsule is the point when the list is scrolled away.
+    fireEvent.click(within(card).getByRole('button', { name: 'Collapse steps' }));
+    expect(screen.getAllByTestId('step-timer-capsule')).toHaveLength(1);
+  });
+
+  it('ticks the parent running badge from 0s to 1s as the clock advances', async () => {
+    renderPlan();
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date() });
+    try {
+      fireEvent.click(within(card).getAllByRole('button', { name: 'Start step timer' })[0]);
+      const badge = within(card).getByTestId('plan-task-step-running');
+      expect(badge).toHaveTextContent('0s');
+      await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(within(card).getByTestId('plan-task-step-running')).toHaveTextContent('1s');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('renders a CJK title clamped to 2 lines with the delete control moved off the collapsed row on phone', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const input = screen.getByPlaceholderText('Add a task...');
+    fireEvent.change(input, { target: { value: '整理逐字稿' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    const cjk = await screen.findByText('整理逐字稿');
+    const p = cjk.closest('p') as HTMLElement;
+    expect(p).toHaveClass('line-clamp-2', 'min-w-0');
+    const card = cjk.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    // Header trash is desktop-only so the title gets the phone row width.
+    expect(within(card).getByRole('button', { name: 'Delete' })).toHaveClass('hidden', 'md:flex');
+    expect(within(card).getByTestId('plan-task-meta')).toBeInTheDocument();
+  });
+});
+
+// jsdom has no PointerEvent: give it one that carries coordinates and a pointer type.
+if (typeof window.PointerEvent === 'undefined') {
+  class PE extends MouseEvent {
+    pointerId: number;
+    pointerType: string;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 1;
+      this.pointerType = init.pointerType ?? 'touch';
+    }
+  }
+  (window as unknown as { PointerEvent: unknown }).PointerEvent = PE;
+}
+
+// Radix context menu positions itself with DOMRect.fromRect, which jsdom lacks.
+if (typeof globalThis.DOMRect === 'undefined') {
+  (globalThis as unknown as { DOMRect: unknown }).DOMRect = {
+    fromRect: (r: DOMRectInit = {}) => {
+      const x = r.x ?? 0, y = r.y ?? 0, width = r.width ?? 0, height = r.height ?? 0;
+      return { x, y, width, height, top: y, left: x, right: x + width, bottom: y + height, toJSON: () => ({}) };
+    },
+  };
+}
+
+describe('PlanView task delete on phone (owner report)', () => {
+  function rowOf(title: string) {
+    return screen.getByText(title).closest('[data-task-row]') as HTMLElement;
+  }
+
+  it('swiping a task row left deletes it through the normal delete, with Undo', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const row = rowOf('Draft project notes');
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 240, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 160, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(row, { clientX: 160, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    await waitFor(() => expect(screen.queryByText('Draft project notes')).not.toBeInTheDocument());
+    expect(spies.deleteTodo).toHaveBeenCalledWith(`demo-todo-2-${DATE}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Draft project notes')).toBeInTheDocument();
+  });
+
+  it('a short or rightward swipe keeps the task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const row = rowOf('Draft project notes');
+    fireEvent.pointerDown(row, { clientX: 100, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 200, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(row, { clientX: 200, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 270, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(row, { clientX: 270, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    expect(spies.deleteTodo).not.toHaveBeenCalled();
+    expect(screen.getByText('Draft project notes')).toBeInTheDocument();
+  });
+
+  it('a long press never turns on repeat daily; it opens the task menu, which can delete', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const row = rowOf('Draft project notes');
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch', button: 0 });
+    await act(async () => { await new Promise(r => setTimeout(r, 900)); });
+    fireEvent.pointerUp(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    // Repeat is unchanged: no daily badge, no "repeat daily" toast, title not recoloured.
+    expect(within(rowOf('Draft project notes')).queryByRole('button', { name: /stop repeating/i })).toBeNull();
+    expect(screen.queryByText(/Set to repeat daily/)).toBeNull();
+    expect(screen.getByText('Draft project notes').closest('p')).not.toHaveClass('text-primary');
+    const menu = await screen.findByRole('menu');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete task' }));
+    await waitFor(() => expect(screen.queryByText('Draft project notes')).not.toBeInTheDocument());
+    expect(spies.deleteTodo).toHaveBeenCalledWith(`demo-todo-2-${DATE}`);
+  });
+
+  it('the × beside a new, empty step removes only that step, never the task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    // A fresh task with no steps: opening steps shows one empty step line.
+    fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: 'Water the plants' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    const card = (await screen.findByText('Water the plants')).closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    const panel = within(card).getByTestId('plan-task-steps');
+    expect(within(panel).getByPlaceholderText(/Add step or paste a link/)).toBeInTheDocument();
+    // The steps panel offers no way to delete the whole task.
+    expect(within(panel).queryByRole('button', { name: 'Delete task' })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Remove step' }));
+    expect(spies.deleteTodo).not.toHaveBeenCalled();
+    expect(screen.getByText('Water the plants')).toBeInTheDocument();
+    expect(within(card).queryByPlaceholderText(/Add step or paste a link/)).toBeNull();
+  });
+});
+
+describe('PlanView Done fold (owner report)', () => {
+  async function openDone() {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByRole('button', { name: /^Done\s*\d+/ }));
+    return screen.findByText('Call home');
+  }
+
+  it('a done task is one quiet line: tick and title, no Done chip, tag line or action icons', async () => {
+    const title = await openDone();
+    const row = title.closest('[draggable]') as HTMLElement;
+    expect(within(row).queryByText('Done')).toBeNull();
+    expect(within(row).queryByTestId('plan-task-meta')).toBeNull();
+    expect(within(row).queryByRole('button', { name: /Edit completion time|Expand steps|Delete/ })).toBeNull();
+    expect(within(row).queryByTestId('task-timer-button')).toBeNull();
+    // The title wraps; it never ends in an ellipsis.
+    expect(row.querySelector('.truncate, .line-clamp-1, .line-clamp-2')).toBeNull();
+    expect(within(row).getAllByTestId('doodle-strike').length).toBeGreaterThan(0);
+  });
+
+  it('the tick on a done task reopens it', async () => {
+    const title = await openDone();
+    const row = title.closest('[draggable]') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: 'Reopen task' }));
+    await waitFor(() => expect(spies.updateTodo).toHaveBeenCalledWith(expect.stringContaining('demo-todo'), expect.objectContaining({ is_completed: false })));
+  });
+
+  it('the "write it below" hint sits after the Done fold, nearest the composer', async () => {
+    await openDone();
+    const hint = screen.getByTestId('tasks-next-line');
+    const doneHeader = screen.getByRole('button', { name: /^Done\s*\d+/ });
+    expect(doneHeader.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Call home').compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

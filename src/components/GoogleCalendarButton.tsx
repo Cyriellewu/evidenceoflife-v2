@@ -1,102 +1,83 @@
+import { useEffect, useState } from 'react';
 import { CalendarDays, Loader2, Unlink } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Switch } from '@/components/ui/switch';
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
-import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useLanguage } from '@/hooks/useLanguage';
 
-/** Compact Google Calendar connect/status button for the top nav */
+const ROW = 'flex min-h-[48px] items-center gap-3 px-4 py-2.5';
+
+/** Google Calendar as Settings rows: connect, or show-in-app / calendar / disconnect. */
 export function GoogleCalendarButton() {
-  const [open, setOpen] = useState(false);
-  const gcal = useGoogleCalendar({ loadCalendars: open });
+  const { lang } = useLanguage();
+  const zh = lang === 'zh';
+  // Calendar metadata refreshes OAuth credentials, so only load it once connected.
+  const [loadCalendars, setLoadCalendars] = useState(false);
+  const gcal = useGoogleCalendar({ loadCalendars });
+  useEffect(() => { if (gcal.connected) setLoadCalendars(true); }, [gcal.connected]);
 
-  if (gcal.loading) return null;
+  if (gcal.loading) {
+    return (
+      <div className={ROW}>
+        <span className="flex-1 text-subhead text-foreground">Google Calendar</span>
+        <Loader2 size={16} className="animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   if (!gcal.connected) {
     return (
-      <Button
+      <button
         type="button"
         onClick={gcal.connect}
-        variant="ghost"
         disabled={gcal.syncing}
-        className="h-11 rounded-full border border-border/70 bg-secondary/35 px-4 text-[14px] font-medium gap-2 text-muted-foreground hover:bg-secondary/55 hover:text-foreground disabled:opacity-60"
+        className={`${ROW} w-full text-left hover:bg-secondary/40 disabled:opacity-60`}
       >
-        {gcal.syncing ? <Loader2 size={15} className="animate-spin" /> : <CalendarDays size={15} />}
-        <span>GCal</span>
-      </Button>
+        <CalendarDays size={17} className="flex-shrink-0 text-muted-foreground" />
+        <span className="flex-1 text-subhead text-foreground">Google Calendar</span>
+        {gcal.syncing
+          ? <Loader2 size={16} className="animate-spin text-muted-foreground" />
+          : <span className="text-subhead text-primary">{zh ? '连接' : 'Connect'}</span>}
+      </button>
     );
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-11 rounded-full border border-border/70 bg-secondary/35 px-4 text-[14px] font-medium gap-2 text-foreground hover:bg-secondary/55"
-        >
-          <CalendarDays size={15} />
-          {gcal.syncing && <Loader2 size={11} className="animate-spin" />}
-          <span>GCal</span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium">Google Calendar</span>
-          <button onClick={gcal.disconnect} className="text-[10px] text-muted-foreground hover:text-destructive flex items-center gap-1">
-            <Unlink size={10} /> Disconnect
-          </button>
-        </div>
-        {/* Toggle: whether to mix GCal events into the app */}
-        <div className="flex items-center justify-between mt-1">
-          <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
-            <input
-              type="checkbox"
-              className="rounded border-border/40"
-              checked={gcal.showInApp}
-              onChange={e => gcal.setShowInApp(e.target.checked)}
-            />
-            <span>Show in app</span>
-          </label>
-        </div>
-
-        {/* Calendar selector */}
-        {gcal.calendars.length > 0 && (
-          <div className="mt-1">
-            <label className="block text-[10px] text-muted-foreground/60 mb-0.5">Calendar</label>
-            <select
-              className="w-full border border-border/40 rounded-md bg-background text-[11px] px-1.5 py-1"
-              value={gcal.selectedCalendarId || ''}
-              onChange={e => gcal.setSelectedCalendarId(e.target.value)}
-            >
-              {gcal.calendars.map(cal => (
-                <option key={cal.id} value={cal.id}>
-                  {cal.summary}{cal.primary ? ' (primary)' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {gcal.events.length > 0 ? (
-          <div className="space-y-1">
-            {gcal.events.slice(0, 5).map(event => (
-              <div key={event.id} className="flex items-center gap-2 py-1">
-                <div className="w-1.5 h-1.5 rounded-full bg-primary/60 flex-shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs truncate">{event.title}</p>
-                  <p className="text-[10px] text-muted-foreground font-mono">
-                    {event.allDay ? 'All day' : `${format(new Date(event.start), 'HH:mm')} – ${format(new Date(event.end), 'HH:mm')}`}
-                  </p>
-                </div>
-              </div>
+    <>
+      <div className={ROW}>
+        <CalendarDays size={17} className="flex-shrink-0 text-muted-foreground" />
+        <span className="flex-1 text-subhead text-foreground">Google Calendar</span>
+        {gcal.syncing
+          ? <Loader2 size={16} className="animate-spin text-muted-foreground" />
+          : <span className="text-subhead text-muted-foreground">{zh ? '已连接' : 'Connected'}</span>}
+      </div>
+      <label className={ROW}>
+        <span className="flex-1 text-subhead text-foreground">{zh ? '在 App 里显示日程' : 'Show events in app'}</span>
+        <Switch checked={gcal.showInApp} onCheckedChange={gcal.setShowInApp} aria-label={zh ? '在 App 里显示日程' : 'Show events in app'} />
+      </label>
+      {gcal.calendars.length > 0 && (
+        <label className={ROW}>
+          <span className="text-subhead text-foreground">{zh ? '日历' : 'Calendar'}</span>
+          <select
+            className="ml-auto min-w-0 max-w-[60%] truncate rounded-lg bg-transparent py-1 text-right text-subhead text-foreground focus:outline-none"
+            value={gcal.selectedCalendarId || ''}
+            onChange={e => gcal.setSelectedCalendarId(e.target.value)}
+          >
+            {gcal.calendars.map(cal => (
+              <option key={cal.id} value={cal.id}>
+                {cal.summary}{cal.primary ? (zh ? '（主日历）' : ' (primary)') : ''}
+              </option>
             ))}
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">No events today</p>
-        )}
-      </PopoverContent>
-    </Popover>
+          </select>
+        </label>
+      )}
+      <button
+        type="button"
+        onClick={gcal.disconnect}
+        className={`${ROW} w-full text-left text-destructive hover:bg-secondary/40`}
+      >
+        <Unlink size={16} className="flex-shrink-0" />
+        <span className="flex-1 text-subhead">{zh ? '断开连接' : 'Disconnect'}</span>
+      </button>
+    </>
   );
 }

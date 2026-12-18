@@ -1,14 +1,26 @@
+import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
+import { DoodleCheckbox, DoodleStrike, DoodleStrikeText, DoodleArrow, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
+import { DoodleChevron, DoodleHabit, DoodleTimer } from '@/components/DoodleIcons';
+import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
+import { ComposerOptionRow, ComposerPlusButton, type ComposerOption } from '@/components/composer/ComposerOptions';
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { PlanStickyNote } from '@/components/views/PlanStickyNote';
+import { PlanUpcomingGlance } from '@/components/views/PlanUpcomingGlance';
+import { type GlanceDue } from '@/lib/upcomingGlance';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
-import { Plus, Trash2, Timer, Circle, CheckCircle2, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, ListTodo, CalendarDays, NotebookPen, Camera, MapPin, List, LayoutGrid, CornerDownLeft, Clock } from 'lucide-react';
+import { Plus, Trash2, Timer, ChevronDown, ChevronRight, Square, Pause, Play, Check, X, Loader2, Mic, ArrowUp, Bell, Repeat, NotebookPen, Camera, MapPin, CornerDownLeft, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
+import { hapticTap, playDoneTick } from '@/lib/feedback';
 import { mergeCarriedTodos, presentCarryOnTimeline } from '@/lib/carryTodos';
 import { buildTodoOrderUpdates, compareTodoListOrder } from '@/lib/todoOrdering';
+import { useTouchTaskDrag } from '@/hooks/useTouchTaskDrag';
+import { TOUCH_DRAG_HOLD_MS } from '@/lib/touchTaskDrag';
+import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
 import { isDailyRepeatTodo } from '@/lib/recurringTodos';
 import { extractLeadingEmoji } from '@/lib/emoji';
@@ -24,10 +36,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
-import { isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause } from '@/lib/focusTimer';
+import { collectRunningSteps, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause } from '@/lib/focusTimer';
 import { TIMER_AUTO_STOPPED_EVENT } from '@/hooks/useTimerAutoStop';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
+import { parseQuickTask } from '@/lib/quickDue';
+import { anchoredToday } from '@/lib/demoAnchor';
+import { describeQuickTaskWhen, quickTaskPlan } from '@/lib/quickTaskWhen';
 import { supabase } from '@/integrations/supabase/client';
 
 
@@ -40,10 +55,16 @@ import { PlanDrift } from '@/components/today/PlanDrift';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { Moment } from '@/types';
 import type { MomentLinkPreview } from '@/types';
+import { CategoryDoodle } from '@/components/doodles/CategoryDoodle';
+import { DoodlePhaseIcon } from '@/components/DoodlePhaseIcon';
+import { DoodleTickLong } from '@/components/doodles';
 import { AnytimeIcon, MorningIcon, AfternoonIcon, EveningIcon } from './segmentIcons';
 import { useAuth } from '@/hooks/useAuth';
 import { LocationPopover } from '@/components/LocationPopover';
+import { displayPlaceName, isPlaceholderPlaceName } from '@/lib/geoPlaceName';
 import { reversePlace } from '@/lib/geoClient';
+import { detectedPlaceName } from '@/lib/capturePlace';
+import { loadGazetteer } from '@/lib/placeGeo';
 import { classifyGeoError, getGeoPosition } from '@/lib/geolocation';
 import { writeCachedGeoCoords } from '@/lib/geoCoords';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
@@ -61,6 +82,7 @@ import { FirstRunChecklist } from '@/components/FirstRunChecklist';
 import type { FirstRunSteps } from '@/lib/firstRun';
 import { trackEvent } from '@/lib/analytics';
 import { useFocusTimer } from '@/hooks/useFocusTimer';
+import type { GuardedStopResult } from '@/lib/guardedTimerWrite';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
 import { createTodoDoneUndoSnapshot, restoreTodoDoneFromUndo } from '@/lib/todoDoneUndo';
 import {
@@ -69,21 +91,21 @@ import {
   type PlanMobilePane,
   writePlanMobilePane,
 } from '@/components/PlanPaneSwitcher';
+import { PLAN_LIST_MODE_EVENT, PlanListModeToggle, readPlanListMode, writePlanListMode } from '@/components/PlanListModeToggle';
 import {
   getPlanTimelineRhythmPreset,
   loadPlanTimelineRhythmPresetId,
   presetToRhythmPalette,
 } from '@/lib/planTimelineRhythmPresets';
 import { StorageImage } from '@/components/StorageImage';
+import { formatElapsedShort, getTimerLayout, timerOpensOnStart } from '@/lib/timerLayout';
+import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
+import { useTimerPillReserve } from '@/lib/timerPillReserve';
+import { scrollToTask } from '@/lib/scrollToTask';
+import { pickOngoingTaskId } from '@/lib/ongoingTask';
 
 
 
-const PLAN_LIST_MODE_KEY = 'plan-list-default';
-
-function readPlanListMode(): 'grouped' | 'flat' {
-  if (typeof window === 'undefined') return 'flat';
-  return localStorage.getItem(PLAN_LIST_MODE_KEY) === 'grouped' ? 'grouped' : 'flat';
-}
 
 /** Above this movement (px, L1) we treat as dock drag and call setPointerCapture — below, leave click to FloatingTimer */
 const TIMER_DOCK_DRAG_COMMIT_PX = 10;
@@ -108,17 +130,6 @@ const CAPTURE_MOOD_EMOJIS: Record<(typeof CAPTURE_MOODS)[number], string> = {
 };
 
 const WORK_TYPE_ORDER: WorkType[] = ['deep', 'shallow', 'admin', 'errand', 'recovery'];
-function getTaskTagPillStyle(tag?: string | null) {
-  if (!tag) return { bg: '#F3F3F3', color: '#707070' };
-  const color = TAG_CATEGORY_COLORS[tag.toLowerCase()] || '#707070';
-  // bg is the same base hex — callers apply their own alpha via hexWithAlpha
-  return { bg: color, color };
-}
-
-function hexWithAlpha(hex: string, alphaHex: string) {
-  return /^#[0-9A-Fa-f]{6}$/.test(hex) ? `${hex}${alphaHex}` : hex;
-}
-
 function autoDetectCaptureType(text: string): (typeof CAPTURE_TYPES)[number] | null {
   const lower = text.toLowerCase();
   if (/\b(win|won|finished|completed|accomplished|nailed|shipped)\b/.test(lower)) return 'win';
@@ -223,7 +234,7 @@ function FocusingOverlay({ taskTitle, elapsed, isPaused, onTogglePause, onStop, 
       <p className="text-base font-medium text-foreground/80">{taskTitle}</p>
       <div className="relative w-56 h-56 flex items-center justify-center">
         <SecondTick elapsed={isPaused ? 0 : elapsed} size={224} />
-        <span className="text-4xl font-mono font-extralight text-foreground/35 tabular-nums">{pad(hrs)}:{pad(mins)}</span>
+        <span className="text-4xl font-extralight text-foreground/35 tabular-nums">{pad(hrs)}:{pad(mins)}</span>
       </div>
       <div className="flex items-center gap-8" onClick={e => e.stopPropagation()}>
         <button onClick={onTogglePause} aria-label={isPaused ? 'Resume timer' : 'Pause timer'} className="w-12 h-12 rounded-full border border-border/50 flex items-center justify-center text-foreground/60 hover:text-foreground transition-colors">
@@ -283,15 +294,15 @@ function TimerCompletionOverlay({ taskTitle, elapsed, startedAt, onConfirm, onCa
           <p className="text-base font-medium text-foreground">{taskTitle}</p>
         </div>
         <div className="text-center">
-          <span className="text-3xl font-mono font-light text-foreground/40 tabular-nums">{hrs > 0 ? `${pad(hrs)}:` : ''}{pad(mins)}:{pad(secs)}</span>
+          <span className="text-3xl font-light text-foreground/40 tabular-nums">{hrs > 0 ? `${pad(hrs)}:` : ''}{pad(mins)}:{pad(secs)}</span>
         </div>
         <div className="flex items-center justify-center gap-3">
-          <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} className="bg-secondary rounded-lg px-2 py-1 text-sm font-mono text-center w-24 focus:outline-none focus:ring-1 focus:ring-primary" />
+          <input type="time"value={startTime} onChange={e => setStartTime(e.target.value)} className="bg-secondary rounded-lg px-2 py-1 text-sm tabular-nums text-center w-24 focus:outline-none focus:ring-1 focus:ring-primary" />
           <span className="text-muted-foreground text-sm">→</span>
-          <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} className="bg-secondary rounded-lg px-2 py-1 text-sm font-mono text-center w-24 focus:outline-none focus:ring-1 focus:ring-primary" />
+          <input type="time"value={endTime} onChange={e => setEndTime(e.target.value)} className="bg-secondary rounded-lg px-2 py-1 text-sm tabular-nums text-center w-24 focus:outline-none focus:ring-1 focus:ring-primary" />
         </div>
         <div className="space-y-2">
-          <div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">Progress</span><span className="text-xs font-mono text-muted-foreground">{progress}%</span></div>
+          <div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">Progress</span><span className="text-xs tabular-nums text-muted-foreground">{progress}%</span></div>
           <Slider value={[progress]} onValueChange={([v]) => setProgress(v)} max={100} step={5} className="w-full" />
         </div>
         <div className="flex items-center gap-3 justify-center pt-1">
@@ -321,7 +332,7 @@ function FloatingTimerWidgets({ timers, onClickTimer }: { timers: { id: string; 
           <Timer size={16} />
           <div className="flex flex-col">
             <span className="text-xs truncate max-w-[120px] leading-tight font-medium">{t.title}</span>
-            <span className="text-base font-mono font-semibold tabular-nums">{pad(Math.floor(t.elapsed / 60))}:{pad(t.elapsed % 60)}</span>
+            <span className="text-base font-semibold tabular-nums">{pad(Math.floor(t.elapsed / 60))}:{pad(t.elapsed % 60)}</span>
           </div>
         </div>
       ))}
@@ -340,7 +351,7 @@ function ProgressDialog({ taskTitle, initialProgress, onConfirm, onCancel }: {
       <div className="w-[300px] bg-card border border-border rounded-2xl p-6 space-y-4 shadow-xl">
         <p className="text-sm font-medium text-foreground text-center">{taskTitle}</p>
         <div className="space-y-2">
-          <div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">How much done?</span><span className="text-xs font-mono text-muted-foreground">{progress}%</span></div>
+          <div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">How much done?</span><span className="text-xs tabular-nums text-muted-foreground">{progress}%</span></div>
           <Slider value={[progress]} onValueChange={([v]) => setProgress(v)} max={100} step={5} className="w-full" />
         </div>
         <div className="flex items-center gap-3 justify-center">
@@ -366,7 +377,115 @@ function fmtSec(sec: number): string {
   return rh > 0 ? `${d}d${rh}h` : `${d}d`;
 }
 
-function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen }: {
+// Rows can remount when a completed task moves lists, so remember (briefly)
+// which ids were just checked off by the user and animate those on arrival.
+const recentlyChecked = new Map<string, number>();
+/** A just-ticked task stays in the open list while its tick and strike draw, then lingers a beat. */
+const LINGER_MS = DOODLE_TICK_MS + DOODLE_STRIKE_MS + 1000;
+const lingerLeft = (id: string) => LINGER_MS - (Date.now() - (recentlyChecked.get(id) ?? 0));
+
+/**
+ * A hand-drawn strike that follows a wrapping title: one stroke per line box,
+ * so a long done title wraps instead of ending in "…". Without layout (tests,
+ * first paint) it falls back to one stroke over the whole box.
+ */
+function WrappingStrike({ text, variant }: { text: string; variant: number }) {
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const [lines, setLines] = useState<{ left: number; top: number; width: number; height: number }[]>([]);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const span = textRef.current;
+    if (!box || !span) return;
+    const measure = () => {
+      const origin = box.getBoundingClientRect();
+      const rects = Array.from(span.getClientRects()).filter(r => r.width > 0);
+      const next = rects.map(r => ({ left: r.left - origin.left, top: r.top - origin.top, width: r.width, height: r.height }));
+      setLines(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [text]);
+  return (
+    <span ref={boxRef} className="relative block">
+      <span ref={textRef}>{text}</span>
+      {lines.length > 0
+        ? lines.map((l, i) => (
+            <span key={i} aria-hidden className="pointer-events-none absolute" style={l}>
+              <DoodleStrike variant={variant + i} animate={false} />
+            </span>
+          ))
+        : <DoodleStrike variant={variant} animate={false} />}
+    </span>
+  );
+}
+
+/**
+ * A task in the Done fold: one quiet line (tick, struck title, time spent).
+ * Everything in the fold is done, so no "Done" chip, tag line or action icons
+ * (owner). The tick reopens it; long press / right-click offers Reopen and
+ * Delete; swipe left deletes on a phone.
+ */
+function DoneTodoRow({ todo, onReopen, onDelete, onDragStart, onDragEnd }: {
+  todo: Todo;
+  onReopen: () => void;
+  onDelete: () => void;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
+}) {
+  const { lang } = useLanguage();
+  const spent = todo.timer_seconds || 0;
+  const variant = todo.id.charCodeAt(0) || 0;
+  const reopenLabel = lang === 'zh' ? '恢复为未完成' : 'Reopen task';
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div data-testid="plan-done-row" data-task-id={todo.id}>
+          <SwipeToDeleteRow onDelete={onDelete} touchOnly maxHoldMs={TOUCH_DRAG_HOLD_MS}>
+            <div
+              draggable
+              data-task-row={todo.id}
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
+              className="flex min-h-11 select-none items-center gap-3 px-1.5 py-1 opacity-65 transition-opacity hover:opacity-90 dark:opacity-50 dark:hover:opacity-75"
+            >
+              <button
+                type="button"
+                onClick={onReopen}
+                className="-my-1 -ml-3 -mr-3 flex h-11 w-11 flex-shrink-0 items-center justify-center md:m-0 md:h-auto md:w-auto"
+                title={reopenLabel}
+                aria-label={reopenLabel}
+              >
+                <DoodleCheckbox round checked size={17} variant={variant} className="m-px" />
+              </button>
+              <p className="min-w-0 flex-1 break-words font-serif text-subhead leading-snug text-muted-foreground md:text-body" title={todo.title}>
+                <WrappingStrike text={todo.title} variant={variant} />
+              </p>
+              {spent >= 60 && (
+                <span className="flex-shrink-0 font-handwriting text-footnote tabular-nums text-muted-foreground/80">{fmtSec(spent)}</span>
+              )}
+            </div>
+          </SwipeToDeleteRow>
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="z-[90] w-56">
+        <ContextMenuItem onSelect={onReopen}>
+          <CornerDownLeft size={14} className="mr-2 text-muted-foreground" />
+          <span>{reopenLabel}</span>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">
+          <Trash2 size={14} className="mr-2" />
+          <span>{lang === 'zh' ? '删除任务' : 'Delete task'}</span>
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen, ongoingTaskId }: {
   todo: Todo; onToggle: () => void; onDelete: () => void; onFocus: () => void;
   onUpdateTitle: (title: string) => void; onUpdateTime: (startTime: string, endTime: string) => void;
   onUpdateProgress: (progress: number) => void;
@@ -383,9 +502,17 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   carriedFromDate?: string | null;
   onToggleRecurring: (next: boolean) => void;
   onReopen?: () => void;
+  /** The single task allowed to read "Ongoing"; undefined = no limit. */
+  ongoingTaskId?: string | null;
 }) {
   const { t: tLang, lang } = useLanguage();
   const { getWorkType, setWorkType, overrides } = useWorkTypes();
+  // The work-type chip is hidden until row hover (or when it duplicates the tag).
+  // Radix anchors the popover to it, so while the popover is open the chip must stay
+  // laid out, otherwise moving the pointer into the portal (row no longer hovered)
+  // or picking a type that matches the tag makes the anchor display:none and the
+  // popover jumps to the top-left corner.
+  const [workTypeOpen, setWorkTypeOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(todo.title);
   const [isEditingTime, setIsEditingTime] = useState(false);
@@ -417,18 +544,18 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const stepCount = steps.length;
   const stepsDone = steps.filter(s => s.is_completed).length;
   const hasSteps = stepCount > 0;
+  // A running step timer is surfaced on the parent row so it is visible while collapsed.
+  const runningStep = steps.find(st => !!st.timer_started_at && !st.is_completed) ?? null;
+  const runningStepSec = runningStep
+    ? (runningStep.timer_seconds || 0) + Math.max(0, Math.floor((Date.now() - new Date(runningStep.timer_started_at!).getTime()) / 1000))
+    : 0;
 
-  // "Resting" = a recorded session ended but the task isn't done. Any prior
-  // work (timer_seconds > 0 with an ended_at) marks the task as resumable, even
-  // when progress is still 0 — "Continue Later" without moving the slider is a
-  // valid path, and the row should still surface the Resume chip so the list
-  // reflects that time was logged on the timeline.
+  // "Resting" = a recorded session ended but the task isn't done. The timer
+  // button still resumes it, but the row shows no "Resume 20m · 0m ago" chip:
+  // the owner found it noise (e.g. after reopening a task ticked by mistake).
   const priorWorkSec = todo.timer_seconds || 0;
   const isResting = !isTiming && !todo.is_completed && priorWorkSec > 0 && !!todo.timer_ended_at;
   const canContinueWhenDone = !!todo.is_completed && priorWorkSec > 0 && !!todo.timer_ended_at;
-  const restSec = isResting
-    ? Math.max(0, Math.floor((Date.now() - new Date(todo.timer_ended_at!).getTime()) / 1000))
-    : 0;
 
   const handleSaveTitle = () => {
     const cleaned = tidyTaskTitle(editTitle);
@@ -452,12 +579,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   // though the parent's own timer was never started — so the row should read
   // as live, not merely "Planned".
   const hasRunningStep = steps.some(s => !!s.timer_started_at);
-  const isOngoing = isDoing || hasRunningStep;
+  // Only one row reads as live at a time (pm-15); other running rows keep their lit timer icon.
+  const isOngoing = (isDoing || hasRunningStep) && (ongoingTaskId === undefined || ongoingTaskId === todo.id);
   const inferredTag = todo.tags?.[0] || autoClassifyTag(todo.title);
   const tagLabel = inferredTag
     ? inferredTag.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
     : null;
-  const tagPillStyle = getTaskTagPillStyle(inferredTag);
   const workType = getWorkType({ entity: 'todo', id: todo.id, title: todo.title, tags: todo.tags });
   const workTypeMeta = WORK_TYPE_META[workType];
   // Only treat the work type as "set" when the user deliberately picked one
@@ -473,11 +600,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     ? 'Done'
     : isDoing
       ? null
-      : hasRunningStep
+      : hasRunningStep && isOngoing
         ? (lang === 'zh' ? '进行中' : 'Ongoing')
-        : isResting
-          ? tLang('focus.resumeChip')
-          : isScheduled
+        : isScheduled
             ? 'Planned'
             : null;
 
@@ -495,42 +620,25 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     onToggleRecurring(next);
   };
   const isDark = useIsDarkMode();
-  const holdTimerRef = useRef<number | null>(null);
-  const holdOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const holdFiredRef = useRef(false);
   const suppressTitleClickRef = useRef(false);
   const titleClickTimerRef = useRef<number | null>(null);
-  const [holding, setHolding] = useState(false);
-
-  const clearHold = () => {
-    if (holdTimerRef.current != null) window.clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = null;
-    holdOriginRef.current = null;
-    setHolding(false);
-  };
 
   useEffect(() => () => {
-    if (holdTimerRef.current != null) window.clearTimeout(holdTimerRef.current);
     if (titleClickTimerRef.current != null) window.clearTimeout(titleClickTimerRef.current);
   }, []);
 
-  // Long-press toggles daily repeat both ways: the same hold that sets it
-  // clears it once the row is already recurring. A quick right-click still
-  // opens the menu. Movement (a drag) cancels the hold.
-  const armRecurringHold = (e: React.PointerEvent) => {
-    if (isEditing || e.button !== 0) return;
-    const target = e.target as HTMLElement;
-    if (target.closest('button, input, a, textarea')) return;
-    holdFiredRef.current = false;
-    holdOriginRef.current = { x: e.clientX, y: e.clientY };
-    setHolding(true);
-    holdTimerRef.current = window.setTimeout(() => {
-      holdTimerRef.current = null;
-      holdFiredRef.current = true;
-      suppressTitleClickRef.current = true;
-      setHolding(false);
-      setDaily(!isDaily);
-    }, 420);
+  // A long press (touch) or right-click opens the task menu (repeat daily,
+  // delete). It used to flip daily repeat silently, and the menu popping up at
+  // the same moment made the row flash (owner report). The release that ends
+  // a long press must not also start renaming the title.
+  const onMenuOpenChange = (open: boolean) => {
+    if (!open) return;
+    suppressTitleClickRef.current = true;
+    window.setTimeout(() => { suppressTitleClickRef.current = false; }, 600);
+    if (titleClickTimerRef.current != null) {
+      window.clearTimeout(titleClickTimerRef.current);
+      titleClickTimerRef.current = null;
+    }
   };
 
   // Live colour for a running task = the same colour the timeline block and
@@ -561,91 +669,35 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   // active row leans hard into its tag color (stronger tint + ring +
   // soft glow halo), and completed rows fade with opacity.
 
-  // A single, quiet tint for each state. One signal, not four.
-  //   Ongoing  → 2px live-colored spine on the left edge (see below), plus a
-  //              whisper of tint. No pulsing dot, no gradient, no ring.
-  //   Planned  → hairline accent border only. No fill. The row still reads as
-  //              "reserved" at rest, but stays out of the way.
-  //   Idle     → nothing. Silence is the strongest baseline.
-  const activeCategoryStyle: React.CSSProperties | undefined = isOngoing
-    ? {
-        background: liveTint(isDark ? 0.09 : 0.05),
-        borderColor: liveTint(isDark ? 0.22 : 0.18),
-        boxShadow: `inset 2px 0 0 0 ${liveTint(isDark ? 0.7 : 0.55)}`,
-      }
-    : isScheduled
-      ? { borderColor: `hsl(var(--accent) / ${isDark ? 0.22 : 0.28})` }
-      : undefined;
-
-  // Recurring rows carry a quiet terracotta wash so they read apart from a
-  // one-off task. Ongoing work keeps its live spine and wins over this tint.
-  const recurringStyle: React.CSSProperties | undefined =
-    isDaily && !todo.is_completed && !isOngoing
-      ? {
-          background: `hsl(var(--primary) / ${isDark ? 0.24 : 0.16})`,
-          borderColor: `hsl(var(--primary) / ${isDark ? 0.55 : 0.4})`,
-          boxShadow: `inset 3px 0 0 0 hsl(var(--primary) / ${isDark ? 0.9 : 0.75})`,
-        }
-      : undefined;
-
+  // Journal look: a task is words written on the dot-grid page, never a box.
+  // Ongoing is marked by a live-colour marker line under the title (below),
+  // recurring by the primary-coloured title and a small hand-drawn loop.
   const containerCls = todo.is_completed
-    // Done: maximally recede in both modes — no surface, no border, faded.
-    ? "bg-transparent border-transparent opacity-65 hover:opacity-90 dark:opacity-45 dark:hover:opacity-75"
-    : isOngoing
-      // Active: surface comes from inline activeCategoryStyle. Hover just
-      // bumps it slightly so the user feels feedback without us fighting
-      // the carefully tuned tint.
-      ? "hover:brightness-[0.985] dark:hover:brightness-[1.06]"
-      : isScheduled
-        ? "hover:brightness-[0.99] dark:hover:brightness-[1.04]"
-      : isResting
-        // Resting = "you have a paused session here". Use a whisper of
-        // amber warmth in dark mode so it reads as "come back to me"
-        // instead of just another inactive row.
-        ? "bg-transparent border-[#F1E6DD] hover:bg-[#FFF6EE] dark:border-amber-500/22 dark:hover:bg-amber-500/[0.04]"
-      // Inactive (default): bright in light (cards on paper) → in dark, a
-      // whisper of raised surface INSTEAD of a hairline border, so a column of
-      // tasks reads as one calm stack rather than a grid of boxes. Borders are
-      // reserved for stateful rows (resting/active); default rows lean on
-      // surface + spacing (quieter, more iOS-like).
-      : "bg-white/75 border-[#EFEFEF] hover:bg-[#F9F9F9] dark:bg-white/[0.02] dark:border-transparent dark:hover:bg-white/[0.05]";
+    ? "opacity-65 hover:opacity-90 dark:opacity-45 dark:hover:opacity-75"
+    : "";
 
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={onMenuOpenChange}>
       <ContextMenuTrigger asChild>
-    <div className="flex w-full max-w-[920px] flex-col">
     <div
+      data-testid="plan-task-card"
+      data-task-id={todo.id}
       className={cn(
-        "group relative flex w-full select-none items-start gap-3 overflow-hidden rounded-[16px] border px-3.5 transition-colors md:h-[50px] md:items-center",
-        "min-h-[50px] py-2.5 md:py-0",
-        holding && "brightness-110",
+        "relative flex w-full max-w-[920px] flex-col transition-colors",
         containerCls
       )}
-      style={isOngoing ? activeCategoryStyle : (recurringStyle ?? activeCategoryStyle)}
+    >
+    {/* Phone: swipe the row left to delete (Undo in the toast). A finger that
+        rests first is the press-and-hold drag between sections instead. */}
+    <SwipeToDeleteRow onDelete={onDelete} touchOnly maxHoldMs={TOUCH_DRAG_HOLD_MS}>
+    <div
+      className={cn(
+        "group relative flex w-full select-none items-start gap-3 px-1.5 md:h-[50px] md:items-center",
+        "min-h-[50px] py-3.5 md:py-0"
+      )}
       draggable={!isEditing}
-      onPointerDown={armRecurringHold}
-      onPointerMove={e => {
-        const origin = holdOriginRef.current;
-        if (!origin) return;
-        const dx = e.clientX - origin.x;
-        const dy = e.clientY - origin.y;
-        if (dx * dx + dy * dy > 64) clearHold();
-      }}
-      onPointerUp={clearHold}
-      onPointerCancel={clearHold}
-      onPointerLeave={clearHold}
-      onContextMenu={e => {
-        if (!holdOriginRef.current && !holdFiredRef.current) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (!holdFiredRef.current) {
-          holdFiredRef.current = true;
-          suppressTitleClickRef.current = true;
-          setDaily(!isDaily);
-        }
-        clearHold();
-      }}
-      onDragStart={e => { clearHold(); if (isEditing) { e.preventDefault(); return; } onDragStart(e); }}
+      data-task-row={todo.id}
+      onDragStart={e => { if (isEditing) { e.preventDefault(); return; } onDragStart(e); }}
       onDragEnd={onDragEnd}
       onDoubleClick={e => {
         e.preventDefault();
@@ -660,8 +712,19 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         setDaily(!isDaily);
       }}
     >
-      <button onClick={onToggleWithProgress} className="mt-0.5 flex-shrink-0 md:mt-0">
-        {todo.is_completed ? <CheckCircle2 size={18} className="text-primary/85" /> : <Circle size={18} className="text-muted-foreground/45" />}
+      <button
+        onClick={() => {
+          if (!todo.is_completed) {
+            recentlyChecked.set(todo.id, Date.now());
+            playDoneTick();
+            hapticTap();
+          }
+          onToggleWithProgress();
+        }}
+        // 44px hit area on phones; negative margins keep the 17px mark where it was.
+        className="-mb-[22px] -ml-3 -mr-3 -mt-[10px] flex h-11 w-11 flex-shrink-0 items-center justify-center md:m-0 md:h-auto md:w-auto"
+      >
+        <DoodleCheckbox round checked={todo.is_completed} size={17} variant={todo.id.charCodeAt(0) || 0} className="m-px" />
       </button>
       {/* Phone: title owns the width; chips move to a second row so long titles
           are not truncated by date/Resume badges in the same flex line. */}
@@ -670,14 +733,23 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           <input value={editTitle} onChange={e => setEditTitle(e.target.value)}
             onBlur={handleSaveTitle}
             onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveTitle(); if (e.key === 'Escape') { setEditTitle(todo.title); setIsEditing(false); } }}
-            className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 text-[15px] font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-[16px] md:leading-tight" autoFocus />
+            className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 font-serif text-subhead font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
         ) : (
-          <div className="min-w-0 w-full md:flex-1">
+          <div className="relative flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
+            {isOngoing && !todo.is_completed && (
+              <DoodleUnderline
+                animate={false}
+                variant={todo.id.charCodeAt(0) || 0}
+                strokeWidth={2.4}
+                color={liveTint(isDark ? 0.7 : 0.6)}
+                className="!-bottom-[5px]"
+              />
+            )}
             <p
               className={cn(
-                "text-[15px] font-semibold leading-snug cursor-pointer transition-colors line-clamp-2 md:text-[16px] md:truncate md:leading-tight",
+                "min-w-0 break-words font-serif text-subhead font-semibold leading-snug cursor-pointer line-clamp-2 transition-colors md:text-body md:leading-tight",
                 todo.is_completed
-                  ? "text-muted-foreground line-through decoration-muted-foreground/40"
+                  ? "text-muted-foreground transition-colors duration-200"
                   : isDaily
                       ? "text-primary"
                     : isOngoing
@@ -698,12 +770,22 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 }, 240);
               }}
             >
-              {todo.title}
+              {/* One line when done (a two-line title would get a strike through the box, not the words). */}
+              <DoodleStrikeText done={todo.is_completed} variant={todo.id.charCodeAt(0) || 0}>{todo.title}</DoodleStrikeText>
             </p>
+            {carriedFromDate && (
+              <span
+                data-testid="carried-day-marker"
+                className="flex-shrink-0 whitespace-nowrap text-footnote font-semibold not-italic text-muted-foreground/80"
+                title={lang === 'zh' ? '从往日延续 · 还没做' : 'Carried over from a past day'}
+              >
+                {`· ${format(new Date(`${carriedFromDate}T00:00:00`), lang === 'zh' ? 'M月d日' : 'MMM d')}`}
+              </span>
+            )}
           </div>
         )}
         {!isEditing && (
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 md:flex-shrink-0 md:flex-nowrap">
+          <div data-testid="plan-task-meta" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:flex-shrink-0 md:flex-nowrap">
             {isDaily && (
               <button
                 type="button"
@@ -711,39 +793,32 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   e.stopPropagation();
                   setDaily(false);
                 }}
-                className="flex-shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/[0.12] px-1.5 py-0.5 text-[11px] font-semibold text-primary/90 transition-colors hover:bg-primary/[0.2]"
+                className="flex-shrink-0 inline-flex items-center gap-1 font-handwriting text-footnote text-primary/85 transition-colors hover:text-primary"
                 title={tLang('plan.dailyBadgeHint')}
                 aria-label={tLang('plan.stopRepeatDaily')}
               >
-                <Repeat size={10} strokeWidth={2.25} />
+                <DoodleHabit size={13} strokeWidth={1.8} />
                 <span>{tLang('plan.dailyBadge')}</span>
               </button>
-            )}
-            {carriedFromDate && (
-              <span
-                className="flex-shrink-0 rounded-full bg-amber-500/[0.14] px-1.5 py-0.5 font-mono text-[11px] text-amber-600/90 dark:text-amber-400/85"
-                title={lang === 'zh' ? '从往日延续 · 还没做' : 'Carried over from a past day'}
-              >
-                {format(new Date(`${carriedFromDate}T00:00:00`), lang === 'zh' ? 'M月d日' : 'MMM d')}
-              </span>
             )}
             {hasSteps && (
               <span
                 className="flex-shrink-0 inline-flex items-center gap-1.5"
-                title={lang === 'zh' ? '完成步骤 / 总步骤' : 'Completed / total steps'}
+                data-testid="plan-task-progress"
+                title={`${lang === 'zh' ? '完成步骤 / 总步骤' : 'Completed / total steps'}${hasProgress ? ` · ${todo.progress}%` : ''}`}
               >
-                <span className="h-1 w-6 overflow-hidden rounded-full bg-foreground/[0.12]">
-                  <span
-                    className="block h-full rounded-full transition-all"
-                    style={{
-                      width: `${stepCount ? (stepsDone / stepCount) * 100 : 0}%`,
-                      backgroundColor: stepsDone === stepCount ? 'hsl(var(--primary))' : 'hsl(var(--primary) / 0.55)',
-                    }}
+                <span className="relative block h-1 w-6">
+                  <DoodleBar
+                    pct={stepCount ? (stepsDone / stepCount) * 100 : 0}
+                    thickness={4}
+                    color={stepsDone === stepCount ? 'hsl(var(--primary))' : 'hsl(var(--primary) / 0.55)'}
+                    trackColor="hsl(var(--foreground) / 0.12)"
+                    seed={stepCount}
                   />
                 </span>
                 <span
                   className={cn(
-                    "font-mono text-[11px] tabular-nums transition-colors",
+                    "text-caption tabular-nums transition-colors",
                     stepsDone === stepCount ? "text-primary/80" : "text-muted-foreground/75"
                   )}
                 >
@@ -751,77 +826,63 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </span>
               </span>
             )}
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground/45 md:flex-nowrap">
+            {runningStep && (
+              <span
+                data-testid="plan-task-step-running"
+                className="flex-shrink-0 inline-flex items-center gap-1 text-footnote tabular-nums text-foreground/70"
+                title={lang === 'zh' ? `步骤计时中：${runningStep.title}` : `Step timer running: ${runningStep.title}`}
+              >
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-primary/80" />
+                <span>{formatElapsedShort(runningStepSec, lang)}</span>
+              </span>
+            )}
+            <div className="contents font-handwriting text-footnote text-muted-foreground/70">
               {statusLabel && (
-                isResting ? (
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); onFocus?.(); }}
-                    className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 -mx-1 text-amber-500/75 transition-colors hover:bg-amber-500/10"
-                    title={tLang('plan.resumeTimer')}
-                  >
-                    <Timer size={11} strokeWidth={2} className="text-amber-500/65" />
-                    <span className="font-medium text-amber-500/75">{statusLabel}</span>
-                  </button>
-                ) : (
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
                   {todo.is_completed
-                    ? <CheckCircle2 size={11} strokeWidth={2} className="text-primary/70" />
+                    ? <DoodleTickLong size={13} className="text-primary/70" />
                   : isOngoing
                       ? null
-                      : isResting
-                        ? <Timer size={11} strokeWidth={2} className="text-amber-500/65" />
-                        : <CalendarDays size={11} strokeWidth={2} className="text-muted-foreground/45" />}
+                      : null}
                   <span className={cn(
-                    "font-medium",
+                    "font-handwriting",
                     todo.is_completed && "text-primary/70",
-                    isResting && "text-amber-500/65",
-                    !todo.is_completed && !isOngoing && !isResting && "text-muted-foreground/55"
+                    !todo.is_completed && !isOngoing && "text-muted-foreground/55"
                   )}
                     style={isOngoing ? { color: liveTint(0.85) } : undefined}
                   >{statusLabel}</span>
                 </span>
-                )
               )}
-              {isResting && (
-                <span className="inline-flex items-center gap-1 text-amber-500/70">
-                  <span>{fmtSec(priorWorkSec)}</span>
-                  {/* A rest gap past a day ("184d4h ago") is noise, not signal. */}
-                  {restSec < 86400 && (
-                    <>
-                      <span className="text-muted-foreground/40">·</span>
-                      <span className="text-muted-foreground/55">{lang === 'zh' ? `休${fmtSec(restSec)}` : `${fmtSec(restSec)} ago`}</span>
-                    </>
-                  )}
-                </span>
-              )}
-              {!isResting && tagLabel && (
+              {/* Tag and work type wrap as one unit, so a lone "Deep"/"Admin" never drops under the title by itself. */}
+              <span data-testid="plan-task-meta-group" className="inline-flex min-w-0 items-center gap-x-2 whitespace-nowrap">
+              {tagLabel && (
                 <span
-                  className="inline-flex max-w-[88px] min-w-0 items-center gap-1 rounded-full px-1.5 py-[2px] text-[12px] font-medium dark:saturate-[0.78] dark:opacity-90"
-                  style={{ backgroundColor: hexWithAlpha(tagPillStyle.bg, '20'), color: tagPillStyle.color }}
+                  className="inline-flex max-w-[110px] min-w-0 items-center gap-1 text-muted-foreground/75"
                 >
-                  <ListTodo size={11} strokeWidth={2} />
+                  <CategoryDoodle category={inferredTag} size={11} decorative />
                   <span className="truncate">{tagLabel}</span>
                 </span>
               )}
-              <Popover>
+              <Popover open={workTypeOpen} onOpenChange={setWorkTypeOpen}>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
+                    data-testid="work-type-chip"
                     className={cn(
-                      "items-center gap-1 rounded-full px-1.5 py-[2px] text-[12px] font-medium transition-colors hover:brightness-95 dark:saturate-[0.85] dark:!text-foreground/80 dark:!bg-white/[0.06]",
-                      workTypeMatchesTag
-                        ? "hidden"
-                        : hasExplicitWorkType ? "inline-flex" : "hidden group-hover:inline-flex"
+                      "items-center gap-1 text-muted-foreground/75 transition-colors hover:text-foreground",
+                      workTypeOpen
+                        ? "inline-flex"
+                        : workTypeMatchesTag
+                          ? "hidden"
+                          : hasExplicitWorkType ? "inline-flex" : "hidden group-hover:inline-flex"
                     )}
-                    style={{ color: hexWithAlpha(workTypeMeta.color, 'B3'), backgroundColor: `${workTypeMeta.bg}73` }}
                     title="Work type"
                   >
                     <span className="truncate">{workTypeMeta.shortLabel}</span>
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-40 rounded-2xl p-1.5">
-                  <div className="mb-1 px-2 py-1 text-[11px] font-semibold text-muted-foreground/70">
+                  <div className="mb-1 px-2 py-1 text-caption font-semibold text-muted-foreground/70">
                     Work Type
                   </div>
                   <div className="space-y-1">
@@ -846,10 +907,11 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   </div>
                 </PopoverContent>
               </Popover>
-              {hasProgress && (
-                <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-primary/8 px-1.5 py-0.5 text-[9px] font-medium text-primary">
-                  <span className="inline-block h-1 w-4 overflow-hidden rounded-full bg-primary/14">
-                    <span className="block h-full rounded-full bg-primary/60" style={{ width: `${todo.progress}%` }} />
+              </span>
+              {hasProgress && !hasSteps && (
+                <span data-testid="plan-task-progress" className="inline-flex flex-shrink-0 items-center gap-1.5 text-footnote text-primary/80">
+                  <span className="relative inline-block h-1 w-4">
+                    <DoodleBar pct={todo.progress ?? 0} thickness={4} color="hsl(var(--primary) / 0.6)" trackColor="hsl(var(--primary) / 0.14)" seed={todo.id.charCodeAt(0) || 1} />
                   </span>
                   <span>{todo.progress}%</span>
                 </span>
@@ -859,15 +921,15 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         )}
         {isEditingTime ? (
           <div className="flex items-center gap-1 mt-1" onClick={e => e.stopPropagation()}>
-            <input type="time" value={editStart} onChange={e => setEditStart(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs font-mono w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
+            <input type="time"value={editStart} onChange={e => setEditStart(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs tabular-nums w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
             <span className="text-muted-foreground text-xs">→</span>
-            <input type="time" value={editEnd} onChange={e => setEditEnd(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs font-mono w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
+            <input type="time"value={editEnd} onChange={e => setEditEnd(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs tabular-nums w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
             <button onClick={handleSaveTime} aria-label="Save time" className="text-primary hover:text-primary/80"><Check size={12} /></button>
             <button onClick={() => setIsEditingTime(false)} aria-label="Cancel editing time" className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
           </div>
         ) : null}
       </div>
-      <div className="flex flex-shrink-0 items-center gap-1.5 self-center">
+      <div className="-ml-3 -mr-2 flex flex-shrink-0 items-center gap-0 self-center md:m-0 md:gap-1.5">
         {todo.is_completed && (
           <button
             type="button"
@@ -875,11 +937,13 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               e.stopPropagation();
               handleStartEditTime();
             }}
-            className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 opacity-100 transition-opacity transition-colors hover:border-primary/25 hover:bg-primary/[0.08] hover:text-primary md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+            className="group/act flex h-11 w-11 items-center justify-center md:h-[34px] md:w-[34px] md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
             title={lang === 'zh' ? '编辑完成时间' : 'Edit completion time'}
             aria-label={lang === 'zh' ? '编辑完成时间' : 'Edit completion time'}
           >
-            <Clock size={14} />
+            <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 transition-colors group-hover/act:border-primary/25 group-hover/act:bg-primary/[0.08] group-hover/act:text-primary">
+              <Clock size={14} />
+            </span>
           </button>
         )}
         {todo.is_completed && onReopen && (
@@ -889,11 +953,13 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               e.stopPropagation();
               onReopen();
             }}
-            className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 opacity-100 transition-opacity transition-colors hover:border-primary/25 hover:bg-primary/[0.08] hover:text-primary md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+            className="group/act flex h-11 w-11 items-center justify-center md:h-[34px] md:w-[34px] md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
             title={lang === 'zh' ? '恢复为未完成' : 'Reopen task'}
             aria-label={lang === 'zh' ? '恢复为未完成' : 'Reopen task'}
           >
-            <CornerDownLeft size={14} />
+            <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 transition-colors group-hover/act:border-primary/25 group-hover/act:bg-primary/[0.08] group-hover/act:text-primary">
+              <CornerDownLeft size={14} />
+            </span>
           </button>
         )}
         {!isEditing && (
@@ -905,7 +971,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               if (!isExpanded && stepCount === 0) setShowAddStepInput(true);
             }}
             className={cn(
-              "flex h-[28px] w-[28px] items-center justify-center rounded-full text-muted-foreground/55 transition-all",
+              // 44px hit area on phones; the 28px circle is the inner span.
+              "flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground/55 transition-all md:h-[28px] md:w-[28px]",
               hasSteps
                 ? "opacity-60 hover:opacity-100 hover:text-foreground"
                 // Desktop: reveal on row hover. Phone has no hover, so the
@@ -919,12 +986,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             aria-label={isExpanded ? 'Collapse steps' : 'Expand steps'}
             aria-expanded={isExpanded}
           >
-            <ChevronRight size={14} />
+            <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full">
+              <DoodleChevron size={20} strokeWidth={1.6} />
+            </span>
           </button>
         )}
         <button
           onClick={onDelete}
-          className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 opacity-100 transition-opacity transition-colors hover:border-destructive/25 hover:bg-destructive/[0.08] hover:text-destructive md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+          className="hidden h-[34px] w-[34px] items-center justify-center rounded-full border border-transparent text-muted-foreground/55 opacity-100 transition-opacity transition-colors hover:border-destructive/25 hover:bg-destructive/[0.08] hover:text-destructive md:flex md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
           title={lang === 'zh' ? '删除' : 'Delete'}
           aria-label={lang === 'zh' ? '删除' : 'Delete'}
         >
@@ -932,17 +1001,11 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
         </button>
         {(!todo.is_completed || canContinueWhenDone) && (
           <button
+            type="button"
+            data-testid="task-timer-button"
             onClick={onFocus}
-            className={cn(
-              "flex h-[34px] w-[34px] items-center justify-center rounded-full border transition-colors",
-              canContinueWhenDone
-                ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/16 dark:border-primary/28 dark:bg-primary/14"
-                : isTiming
-                ? (isPaused ? "border-border bg-secondary text-foreground/55 opacity-70" : "border-border bg-secondary text-foreground/70 shadow-sm")
-                : isResting
-                  ? "border-[#8A6A4F]/45 bg-transparent text-[#8A6A4F] hover:bg-[#FFF4EA] dark:border-foreground/20 dark:text-foreground/72 dark:hover:bg-foreground/[0.06]"
-                  : "border-[#2F2D29]/45 bg-transparent text-[#2F2D29] hover:bg-[#F2F1EF] dark:border-foreground/20 dark:text-foreground/72 dark:hover:bg-foreground/[0.06]"
-            )}
+            // 44px hit area on phones; the 34px circle is the inner span.
+            className="flex h-11 w-11 items-center justify-center rounded-full md:h-[34px] md:w-[34px]"
             title={
               canContinueWhenDone
                 ? (lang === 'zh' ? '继续计时（自动恢复任务）' : 'Continue timing (reopen task)')
@@ -953,24 +1016,25 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   : tLang('plan.startFocusTimer')
             }
           >
-            <Timer size={15} />
+            <span className={cn(
+              "flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors",
+              canContinueWhenDone
+                ? "text-primary hover:text-primary/80"
+                : isTiming
+                ? (isPaused ? "text-foreground/45" : "text-primary")
+                : isResting
+                  ? "text-foreground/70 hover:text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+            )}>
+              <DoodleTimer size={22} strokeWidth={1.6} />
+            </span>
           </button>
         )}
       </div>
-      {hasProgress && (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] overflow-hidden rounded-b-[15px] bg-primary/10"
-          aria-hidden
-        >
-          <div
-            className="h-full rounded-full bg-primary/55 transition-[width] duration-300"
-            style={{ width: `${todo.progress}%` }}
-          />
-        </div>
-      )}
     </div>
+    </SwipeToDeleteRow>
     {isExpanded && !isEditing && (
-      <div className="relative mt-1 flex flex-col gap-0 pl-9 pr-3 pb-3 pt-2 border-t border-foreground/[0.04] before:absolute before:left-4 before:top-3 before:bottom-3 before:w-px before:bg-foreground/[0.1] before:content-['']">
+      <div data-testid="plan-task-steps" className="relative flex flex-col gap-0 py-1 pl-[38px] pr-1.5 before:absolute before:bottom-3 before:left-[16px] before:top-0 before:w-px before:bg-foreground/[0.14] before:content-['']">
         {steps.map(step => {
           const stepRunning = !!step.timer_started_at;
           const stepBaseSec = step.timer_seconds || 0;
@@ -992,6 +1056,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             setPlanTimeStepId(step.id);
           };
 
+          const stepRevealMore = editingStepId === step.id || isEditingPlan || confirmDeleteStepId === step.id;
           const stepTimerActions = (
             <>
               {timerActive ? (
@@ -1014,12 +1079,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   {stepRunning ? (
                     <>
                       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-primary/80" />
-                      <span className="text-[12px] tabular-nums leading-none">{stepLiveLabel}</span>
+                      <span className="text-footnote tabular-nums leading-none">{stepLiveLabel}</span>
                     </>
                   ) : (
                     <>
                       <Timer size={11} strokeWidth={1.75} />
-                      <span className="text-[12px] tabular-nums leading-none">{fmtSec(stepElapsed)}</span>
+                      <span className="text-footnote tabular-nums leading-none">{fmtSec(stepElapsed)}</span>
                     </>
                   )}
                 </button>
@@ -1032,22 +1097,27 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   aria-label={lang === 'zh' ? '编辑计划时间' : 'Edit planned time'}
                 >
                   <Clock size={11} strokeWidth={1.75} />
-                  <span className="text-[12px] tabular-nums leading-none">{planLabel}</span>
+                  <span className="text-footnote tabular-nums leading-none">{planLabel}</span>
                 </button>
               ) : null}
 
-              <div className="flex flex-shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/step:opacity-100">
+              <div className="flex flex-shrink-0 items-center justify-end gap-0.5">
                 {!timerActive && (
                   <button
                     type="button"
                     onClick={() => onStartStepTimer(step.id)}
-                    className="rounded-full p-1 text-muted-foreground/40 transition-colors hover:text-primary"
+                    className="order-2 rounded-full p-1 text-muted-foreground/55 transition-colors hover:text-primary"
                     title={lang === 'zh' ? '开始步骤计时' : 'Start step timer'}
                     aria-label={lang === 'zh' ? '开始步骤计时' : 'Start step timer'}
                   >
                     <Timer size={12} strokeWidth={1.75} />
                   </button>
                 )}
+                {/* Timer stays rightmost (order) so revealing the others never shifts it under the pointer.
+                    Quiet by default: one timer affordance per idle step. Schedule and
+                    delete appear on row hover / keyboard focus, or while the step is
+                    being edited (tap the step text on phone). */}
+                <div className={cn("order-1 items-center gap-0.5", stepRevealMore ? "flex" : "hidden group-hover/step:flex group-focus-within/step:flex")}>
                 {(!timerActive && !planLabel) && (
                   <button
                     type="button"
@@ -1091,7 +1161,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   {confirmDeleteStepId === step.id ? (
                     <>
                       <Trash2 size={11} strokeWidth={1.75} />
-                      <span className="text-[10px] font-medium leading-none">
+                      <span className="text-caption2 font-medium leading-none">
                         {lang === 'zh' ? '确认' : 'Delete'}
                       </span>
                     </>
@@ -1099,6 +1169,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                     <Trash2 size={12} strokeWidth={1.75} />
                   )}
                 </button>
+                </div>
               </div>
             </>
           );
@@ -1106,16 +1177,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           return (
           <div key={step.id} className="group/step">
           {stepLink ? (
-            <div className="flex items-center gap-2.5 py-1.5">
+            <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
               <button
                 type="button"
                 onClick={() => onToggleStep(step.id, !step.is_completed)}
                 className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
                 aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
               >
-                {step.is_completed
-                  ? <CheckCircle2 size={14} className="text-primary/75" />
-                  : <Circle size={14} />}
+                <DoodleCheckbox round checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
               </button>
               {/* Single-line favicon pill — same density as habit/deadline link chips,
                   so a URL step doesn't balloon past a normal text step. */}
@@ -1124,8 +1193,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 target="_blank"
                 rel="noreferrer"
                 className={cn(
-                  "group/lp inline-flex min-w-0 max-w-full flex-1 items-center gap-1.5 rounded-md border border-border/55 bg-[hsl(var(--surface-soft))] px-2 py-1 text-[12px] text-foreground/85 transition-colors hover:border-border hover:text-foreground",
-                  step.is_completed && "opacity-60 line-through decoration-foreground/25"
+                  "group/lp inline-flex min-w-0 max-w-full flex-1 items-center gap-1.5 rounded-md border border-border/55 bg-[hsl(var(--surface-soft))] px-2 py-1 text-footnote text-foreground/85 transition-colors hover:border-border hover:text-foreground",
+                  step.is_completed && "opacity-60"
                 )}
                 title={stepLink.url}
               >
@@ -1140,16 +1209,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               {stepTimerActions}
             </div>
           ) : (
-          <div className="flex items-center gap-2.5 py-1.5">
+          <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
             <button
               type="button"
               onClick={() => onToggleStep(step.id, !step.is_completed)}
               className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
               aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
             >
-              {step.is_completed
-                ? <CheckCircle2 size={14} className="text-primary/75" />
-                : <Circle size={14} />}
+              <DoodleCheckbox round checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
             </button>
             {editingStepId === step.id ? (
               <input
@@ -1174,21 +1241,21 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   }
                   setEditingStepId(null);
                 }}
-                className="flex-1 min-w-0 bg-transparent p-0 text-[13px] leading-relaxed text-foreground caret-primary focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent p-0 font-serif text-subhead md:text-body leading-relaxed text-foreground caret-primary focus:outline-none"
               />
             ) : (
               <button
                 type="button"
                 onClick={() => { setEditingStepId(step.id); setEditingStepTitle(step.title); }}
                 className={cn(
-                  "flex-1 min-w-0 truncate text-left text-[13px] leading-relaxed bg-transparent border-none p-0",
+                  "flex-1 min-w-0 break-words whitespace-normal text-left font-serif text-subhead md:text-body leading-relaxed bg-transparent border-none p-0",
                   "cursor-text hover:text-foreground transition-colors",
                   step.is_completed
                     // Line-through + foreground/45 keeps text ≥4.5:1 on both light
                     // and dark backgrounds (AA), while still reading as "past".
                     // Decoration is muted separately so the strike doesn't add its
                     // own noise on top of the already-faded title.
-                    ? "line-through text-foreground/45 decoration-foreground/25"
+                    ? "text-foreground/45"
                     : stepRunning
                       // The currently-timing step: full foreground, no color fill.
                       // The live time on the right + the parent header's spine are
@@ -1197,7 +1264,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                       : "text-foreground/80"
                 )}
               >
-                {step.title}
+                <DoodleStrikeText done={step.is_completed} variant={step.id.charCodeAt(0) || 0}>{step.title}</DoodleStrikeText>
               </button>
             )}
             {stepTimerActions}
@@ -1205,14 +1272,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           )}
           {isEditingPlan && (
             <div className="flex items-center gap-2 pl-6 pb-1.5" onClick={e => e.stopPropagation()}>
-              <div className="inline-flex h-7 items-center gap-1 rounded-full bg-secondary/40 pl-2.5 pr-2 text-[12px] tabular-nums text-foreground">
+              <div className="inline-flex h-7 items-center gap-1 rounded-full bg-secondary/40 pl-2.5 pr-2 text-footnote tabular-nums text-foreground">
                 <Clock size={12} className="flex-shrink-0 text-muted-foreground" />
                 <input
                   type="time"
                   value={planStart}
                   onChange={e => setPlanStart(e.target.value)}
                   aria-label={lang === 'zh' ? '开始时间' : 'Start time'}
-                  className="min-w-[4.75rem] bg-transparent text-[12px] focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
+                  className="min-w-[4.75rem] bg-transparent text-footnote focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
                 />
                 <span className="text-muted-foreground">–</span>
                 <input
@@ -1220,7 +1287,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   value={planEnd}
                   onChange={e => setPlanEnd(e.target.value)}
                   aria-label={lang === 'zh' ? '结束时间' : 'End time'}
-                  className="min-w-[4.75rem] bg-transparent text-[12px] focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
+                  className="min-w-[4.75rem] bg-transparent text-footnote focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
                 />
               </div>
               <button
@@ -1235,7 +1302,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 <button
                   type="button"
                   onClick={() => { onUpdateStepPlanTime(step.id, '', ''); setPlanTimeStepId(null); }}
-                  className="text-[11px] text-muted-foreground/70 hover:text-destructive"
+                  className="text-caption text-muted-foreground/70 hover:text-destructive"
                 >
                   {lang === 'zh' ? '清除' : 'Clear'}
                 </button>
@@ -1253,124 +1320,150 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           </div>
           );
         })}
-        {(showAddStepInput || stepCount === 0) ? (
-          <div className="flex items-center gap-2.5 py-1.5">
-            <Circle size={14} className="flex-shrink-0 text-muted-foreground/30" />
-            <input
-              type="text"
-              value={newStepTitle}
-              onChange={e => setNewStepTitle(e.target.value)}
-              onKeyDown={e => {
-                if (isEnterSubmit(e) && newStepTitle.trim()) {
-                  const typed = newStepTitle.trim();
-                  if (isUrlLike(typed)) {
-                    e.preventDefault();
-                    const url = normalizeUrl(typed);
-                    if (!url) return;
+        <div className="flex items-center justify-between gap-2">
+          {(showAddStepInput || stepCount === 0) ? (
+            <div className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0">
+              <DoodleCheckbox round checked={false} size={15} />
+              <input
+                type="text"
+                value={newStepTitle}
+                onChange={e => setNewStepTitle(e.target.value)}
+                onKeyDown={e => {
+                  if (isEnterSubmit(e) && newStepTitle.trim()) {
+                    const typed = newStepTitle.trim();
+                    if (isUrlLike(typed)) {
+                      e.preventDefault();
+                      const url = normalizeUrl(typed);
+                      if (!url) return;
+                      setNewStepTitle('');
+                      if (stepCount > 0) setShowAddStepInput(false);
+                      const siteFallback = getDomain(url);
+                      const seedLink: DueLink = {
+                        url,
+                        label: siteFallback,
+                        title: siteFallback,
+                        siteName: siteFallback,
+                      };
+                      void (async () => {
+                        const stepId = await onAddStep(siteFallback, { links: [seedLink] });
+                        try {
+                          const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
+                          if (error) throw error;
+                          const previewTitle = typeof data?.title === 'string' && data.title.trim()
+                            ? data.title.trim()
+                            : siteFallback;
+                          const upgraded: DueLink = {
+                            url,
+                            label: previewTitle,
+                            title: typeof data?.title === 'string' ? data.title : previewTitle,
+                            description: typeof data?.description === 'string' ? data.description : undefined,
+                            image: typeof data?.image === 'string' ? data.image : undefined,
+                            siteName: typeof data?.siteName === 'string' ? data.siteName : siteFallback,
+                          };
+                          if (stepId) onUpdateStepLink(stepId, upgraded, previewTitle);
+                        } catch (err) {
+                          console.error('Plan step link preview failed:', err);
+                        }
+                      })();
+                      return;
+                    }
+                    void onAddStep(typed);
                     setNewStepTitle('');
-                    if (stepCount > 0) setShowAddStepInput(false);
-                    const siteFallback = getDomain(url);
-                    const seedLink: DueLink = {
-                      url,
-                      label: siteFallback,
-                      title: siteFallback,
-                      siteName: siteFallback,
-                    };
-                    void (async () => {
-                      const stepId = await onAddStep(siteFallback, { links: [seedLink] });
-                      try {
-                        const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
-                        if (error) throw error;
-                        const previewTitle = typeof data?.title === 'string' && data.title.trim()
-                          ? data.title.trim()
-                          : siteFallback;
-                        const upgraded: DueLink = {
-                          url,
-                          label: previewTitle,
-                          title: typeof data?.title === 'string' ? data.title : previewTitle,
-                          description: typeof data?.description === 'string' ? data.description : undefined,
-                          image: typeof data?.image === 'string' ? data.image : undefined,
-                          siteName: typeof data?.siteName === 'string' ? data.siteName : siteFallback,
-                        };
-                        if (stepId) onUpdateStepLink(stepId, upgraded, previewTitle);
-                      } catch (err) {
-                        console.error('Plan step link preview failed:', err);
-                      }
-                    })();
-                    return;
+                  } else if (e.key === 'Escape') {
+                    setNewStepTitle('');
+                    setShowAddStepInput(false);
                   }
-                  void onAddStep(typed);
-                  setNewStepTitle('');
-                } else if (e.key === 'Escape') {
-                  setNewStepTitle('');
+                }}
+                onPaste={async e => {
+                  const pasted = e.clipboardData.getData('text/plain').trim();
+                  if (!pasted || !isUrlLike(pasted)) return;
+                  e.preventDefault();
+                  const url = normalizeUrl(pasted);
+                  if (!url) return;
                   setShowAddStepInput(false);
-                }
-              }}
-              onPaste={async e => {
-                const pasted = e.clipboardData.getData('text/plain').trim();
-                if (!pasted || !isUrlLike(pasted)) return;
-                e.preventDefault();
-                const url = normalizeUrl(pasted);
-                if (!url) return;
-                setShowAddStepInput(false);
-                setNewStepTitle('');
-                const siteFallback = getDomain(url);
-                const seedLink: DueLink = {
-                  url,
-                  label: siteFallback,
-                  title: siteFallback,
-                  siteName: siteFallback,
-                };
-                const stepId = await onAddStep(siteFallback, { links: [seedLink] });
-                try {
-                  const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
-                  if (error) throw error;
-                  const previewTitle = typeof data?.title === 'string' && data.title.trim()
-                    ? data.title.trim()
-                    : siteFallback;
-                  const upgraded: DueLink = {
-                    url,
-                    label: previewTitle,
-                    title: typeof data?.title === 'string' ? data.title : previewTitle,
-                    description: typeof data?.description === 'string' ? data.description : undefined,
-                    image: typeof data?.image === 'string' ? data.image : undefined,
-                    siteName: typeof data?.siteName === 'string' ? data.siteName : siteFallback,
-                  };
-                  if (stepId) onUpdateStepLink(stepId, upgraded, previewTitle);
-                } catch (err) {
-                  console.error('Plan step paste link preview failed:', err);
-                }
-              }}
-              onBlur={() => {
-                if (newStepTitle.trim()) {
-                  void onAddStep(newStepTitle);
                   setNewStepTitle('');
-                }
-                if (stepCount > 0) setShowAddStepInput(false);
+                  const siteFallback = getDomain(url);
+                  const seedLink: DueLink = {
+                    url,
+                    label: siteFallback,
+                    title: siteFallback,
+                    siteName: siteFallback,
+                  };
+                  const stepId = await onAddStep(siteFallback, { links: [seedLink] });
+                  try {
+                    const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
+                    if (error) throw error;
+                    const previewTitle = typeof data?.title === 'string' && data.title.trim()
+                      ? data.title.trim()
+                      : siteFallback;
+                    const upgraded: DueLink = {
+                      url,
+                      label: previewTitle,
+                      title: typeof data?.title === 'string' ? data.title : previewTitle,
+                      description: typeof data?.description === 'string' ? data.description : undefined,
+                      image: typeof data?.image === 'string' ? data.image : undefined,
+                      siteName: typeof data?.siteName === 'string' ? data.siteName : siteFallback,
+                    };
+                    if (stepId) onUpdateStepLink(stepId, upgraded, previewTitle);
+                  } catch (err) {
+                    console.error('Plan step paste link preview failed:', err);
+                  }
+                }}
+                onBlur={() => {
+                  if (newStepTitle.trim()) {
+                    void onAddStep(newStepTitle);
+                    setNewStepTitle('');
+                  }
+                  if (stepCount > 0) setShowAddStepInput(false);
+                }}
+                placeholder={lang === 'zh' ? '添加步骤或粘贴链接…' : 'Add step or paste a link…'}
+                className="flex-1 min-w-0 bg-transparent font-serif text-subhead md:text-body placeholder:text-muted-foreground/40 focus:outline-none"
+                autoFocus={showAddStepInput}
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowAddStepInput(true)}
+              className="flex min-h-11 items-center gap-2.5 py-1.5 md:min-h-0 text-subhead text-muted-foreground/60 transition-colors hover:text-foreground/70 self-start"
+            >
+              <Plus size={15} strokeWidth={1.75} className="text-muted-foreground/50" />
+              <span>{lang === 'zh' ? '添加步骤' : 'Add step'}</span>
+            </button>
+          )}
+          {(showAddStepInput || stepCount === 0) && (
+            // Removes only this new step line. (A whole-task trash used to sit
+            // here on phones and deleted the task when the owner meant the step.)
+            <button
+              type="button"
+              // Keep focus in the input so its blur doesn't save a half-typed step first.
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => {
+                setNewStepTitle('');
+                setShowAddStepInput(false);
+                if (stepCount === 0) setIsExpanded(false);
               }}
-              placeholder={lang === 'zh' ? '添加步骤或粘贴链接…' : 'Add step or paste a link…'}
-              className="flex-1 min-w-0 bg-transparent text-[13px] placeholder:text-muted-foreground/40 focus:outline-none"
-              autoFocus={showAddStepInput}
-            />
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowAddStepInput(true)}
-            className="flex items-center gap-2.5 py-1.5 text-[13px] text-muted-foreground/55 transition-colors hover:text-foreground/70 self-start"
-          >
-            <Plus size={14} strokeWidth={1.75} className="text-muted-foreground/40" />
-            <span>{lang === 'zh' ? '添加步骤' : 'Add step'}</span>
-          </button>
-        )}
+              className="mr-[-6px] flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/55 transition-colors hover:text-foreground md:h-8"
+              title={lang === 'zh' ? '移除这一步' : 'Remove step'}
+              aria-label={lang === 'zh' ? '移除这一步' : 'Remove step'}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
       </div>
     )}
     </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-56">
+      {/* Above the docked composer: a long press on a low row opens the menu over it. */}
+      <ContextMenuContent className="z-[90] w-56">
         <ContextMenuItem onSelect={() => setDaily(!isDaily)}>
           <Repeat size={14} className={cn("mr-2", isDaily ? "text-primary" : "text-muted-foreground")} />
           <span>{isDaily ? tLang('plan.stopRepeatDaily') : tLang('plan.repeatDaily')}</span>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">
+          <Trash2 size={14} className="mr-2" />
+          <span>{lang === 'zh' ? '删除任务' : 'Delete task'}</span>
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
@@ -1384,6 +1477,9 @@ export function PlanView({
   onTodosChanged,
   date,
   onViewDues,
+  onOpenNotes,
+  upcoming = [],
+  upcomingNow,
   onViewFullTimeline,
   onOpenVoiceSheet,
   voiceSheetOpen,
@@ -1395,11 +1491,14 @@ export function PlanView({
   pastDayOpenTodos = [],
   stepsByParent,
   importedEvents: importedEventsProp = [],
+  onUpdateGoogleEvent,
+  onDeleteGoogleEvent,
   prevDayTodos = [],
   prevDayMoments = [],
   toggleRecurring,
   addTodo: addTodoProp,
   updateTodo: updateTodoProp,
+  stopTimerGuarded: stopTimerGuardedProp,
   deleteTodo: deleteTodoProp,
   restoreTodo,
   addStep: rawAddStep,
@@ -1417,6 +1516,13 @@ export function PlanView({
   onTodosChanged?: () => void;
   date?: string;
   onViewDues?: () => void;
+  /** Opens the Notes page (on a category's tab); shows the sticky note under the task list. */
+  onOpenNotes?: (category?: string) => void;
+  /** The next open deadlines, already loaded by Index's useDues (no query here). */
+  upcoming?: GlanceDue[];
+  /** The day "relative due" counts from (the demo is pinned). Defaults to now. */
+  upcomingNow?: Date;
+  /** Opens the What to eat page (no longer a nav row). */
   onViewFullTimeline?: () => void;
   onOpenVoiceSheet?: (seedText?: string) => void;
   voiceSheetOpen?: boolean;
@@ -1430,11 +1536,16 @@ export function PlanView({
   pastDayOpenTodos?: Todo[];
   stepsByParent: TodosApi['stepsByParent'];
   importedEvents?: ImportedEvent[];
+  /** Google Calendar write-back for editable timeline blocks (undefined in demo mode). */
+  onUpdateGoogleEvent?: (eventId: string, patch: { title?: string; start?: string; end?: string }) => Promise<boolean>;
+  onDeleteGoogleEvent?: (eventId: string) => Promise<boolean>;
   prevDayTodos?: Todo[];
   prevDayMoments?: Moment[];
   toggleRecurring: TodosApi['toggleRecurring'];
   addTodo: TodosApi['addTodo'];
   updateTodo: (id: string, updates: Partial<Todo>) => void | Promise<void | boolean>;
+  /** conditional stop write (same session only); falls back to updateTodo when absent */
+  stopTimerGuarded?: (id: string, snapStart: string, patch: Partial<Todo>) => Promise<GuardedStopResult>;
   deleteTodo: TodosApi['deleteTodo'];
   restoreTodo: TodosApi['restoreTodo'];
   addStep: TodosApi['addStep'];
@@ -1507,11 +1618,19 @@ export function PlanView({
     if (!isDemo) onTodosChanged?.();
   }, [updateTodoProp, onTodosChanged, isDemo]);
 
+  const stopTimerGuarded = useCallback(async (id: string, snapStart: string, patch: Partial<Todo>) => {
+    if (!stopTimerGuardedProp) return 'applied' as const;
+    const result = await stopTimerGuardedProp(id, snapStart, patch);
+    if (!isDemo && result === 'applied') onTodosChanged?.();
+    return result;
+  }, [stopTimerGuardedProp, onTodosChanged, isDemo]);
+
   const { stop: stopFocus } = useFocusTimer({
     viewedDate: todayStr,
     isDemo,
     userId: user?.id,
     updateTodo,
+    stopTimerGuarded: stopTimerGuardedProp ? stopTimerGuarded : undefined,
     addMoment: async (draft) => (await onAddMoment?.(draft)) as { id: string } | null | undefined,
     onSaveFailed: () => toast.error(lang === 'zh'
       ? '这段计时没有完全保存，请检查网络后再看一下'
@@ -1634,6 +1753,16 @@ export function PlanView({
   const taskHistory = useTaskHistory();
   const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
   const taskSuggestions = useTaskSuggestions(taskHistory, suggestionsDismissed ? '' : newTitle);
+  // "Buy milk tomorrow 3pm": the same phrasing the Deadlines composer reads.
+  // Previewed as a small "Thu · 15:00" line before sending.
+  const quickTask = useMemo(() => {
+    const now = anchoredToday(isDemo);
+    const parsed = parseQuickTask(newTitle, now);
+    // "…tonight before bed" with no clock time, or a day that is already the
+    // one being viewed, changes nothing: keep the title exactly as typed.
+    if (parsed && !parsed.time && (parsed.date === todayStr || parsed.date === format(now, 'yyyy-MM-dd'))) return null;
+    return parsed;
+  }, [newTitle, isDemo, todayStr]);
   const taskInputRef = useRef<HTMLTextAreaElement>(null);
   const taskColumnRef = useRef<HTMLDivElement>(null);
   const timelineFrameRef = useRef<HTMLDivElement>(null);
@@ -1651,10 +1780,7 @@ export function PlanView({
   const [listMode, setListModeState] = useState<'grouped' | 'flat'>(() => readPlanListMode());
   const setListMode = useCallback((mode: 'grouped' | 'flat') => {
     setListModeState(mode);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(PLAN_LIST_MODE_KEY, mode);
-      window.dispatchEvent(new CustomEvent('plan-list-mode-change', { detail: mode }));
-    }
+    writePlanListMode(mode);
   }, []);
   // Phone/tablet: one pane at a time (list ↔ timeline). Side-by-side 50/50
   // squeezes both columns until titles and blocks are unreadable. The switcher
@@ -1685,7 +1811,7 @@ export function PlanView({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(PLAN_LIST_MODE_KEY, listMode);
+    writePlanListMode(listMode);
   }, [listMode]);
 
   useEffect(() => {
@@ -1704,8 +1830,8 @@ export function PlanView({
       const next = (event as CustomEvent<'grouped' | 'flat'>).detail;
       if (next === 'grouped' || next === 'flat') setListModeState(next);
     };
-    window.addEventListener('plan-list-mode-change', handleListModeChange);
-    return () => window.removeEventListener('plan-list-mode-change', handleListModeChange);
+    window.addEventListener(PLAN_LIST_MODE_EVENT, handleListModeChange);
+    return () => window.removeEventListener(PLAN_LIST_MODE_EVENT, handleListModeChange);
   }, []);
 
   // The shared pause store (src/lib/pauseStore.ts) — the same Map the global
@@ -1719,11 +1845,16 @@ export function PlanView({
   });
   const [pauseStateVersion, setPauseStateVersion] = useState(0);
   const [showOverlayForId, setShowOverlayForId] = useState<string | null>(null);
+  // The pill's Finish opens the timer straight on "What did you do?".
+  const [overlayStep, setOverlayStep] = useState<'running' | 'finish'>('running');
+  const timerLayout = getTimerLayout();
+  useEffect(() => { if (showOverlayForId === null) setOverlayStep('running'); }, [showOverlayForId]);
   const startFocusInFlightRef = useRef<Set<string>>(new Set());
   const [pendingStopIds, setPendingStopIds] = useState<Set<string>>(new Set());
   const [freshTimerStarts, setFreshTimerStarts] = useState<Record<string, string>>({});
   const [tick, setTick] = useState(0);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [optionsRowOpen, setOptionsRowOpen] = useState(false);
   const [recurringUntilDone, setRecurringUntilDone] = useState(false);
   const [reminderConfig, setReminderConfig] = useState<{ enabled: boolean; type: 'browser' | 'email'; intervalDays: number }>({ enabled: false, type: 'browser', intervalDays: 1 });
   // User-picked time slot for the next quick-add. null = auto-follow the current
@@ -1790,6 +1921,9 @@ export function PlanView({
     () => [...todayActiveTimerTodos, ...prevDayActiveTimerTodos],
     [todayActiveTimerTodos, prevDayActiveTimerTodos],
   );
+  // Step timers aren't todos, so the dock needs its own list (one capsule per running step).
+  const runningSteps = collectRunningSteps(stepsByParent, todos);
+  const ongoingTaskId = pickOngoingTaskId(activeTimerTodos, runningSteps);
   const restingTodos = todos.filter(t => !t.is_completed && !isActivelyRunningTodo(t) && (t.timer_seconds || 0) > 0 && !!t.timer_ended_at);
   // Tasks whose work is happening via a running STEP timer (not the task's own
   // timer). Maps parentId → the running step's `timer_started_at`. Used to
@@ -1844,16 +1978,11 @@ export function PlanView({
         mood?: (typeof CAPTURE_MOODS)[number] | null;
         photos?: string[];
         links?: MomentLinkPreview[];
-        location?: { name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' } | null;
       };
       setCaptureDraft(parsed.draft || '');
       setCaptureMood(parsed.mood || null);
       setCapturePhotos(Array.isArray(parsed.photos) ? parsed.photos : []);
       setCaptureLinks(Array.isArray(parsed.links) ? parsed.links : []);
-      setCaptureLocation(parsed.location || null);
-      // A location restored from a saved draft is a USER choice, not auto-filled —
-      // it should look like a normal chip, not the muted "auto" variant.
-      if (parsed.location) setCaptureLocationAutoFilled(false);
     } catch {
       localStorage.removeItem(captureDraftStorageKey);
     }
@@ -1874,18 +2003,20 @@ export function PlanView({
         const { lat, lng } = await getGeoPosition({ force: false, allowCache: true });
         if (cancelled) return;
         writeCachedGeoCoords({ lat, lng });
+        let place: Awaited<ReturnType<typeof reversePlace>> | null = null;
         try {
-          const place = await reversePlace({ lat, lng, lang });
-          if (cancelled) return;
-          const name = place.name || 'Current location';
-          const category = (place.category || 'other') as 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
-          setCaptureLocation((prev) => prev ?? { name, lat: place.lat, lng: place.lng, category });
-          setCaptureLocationAutoFilled(true);
+          place = await reversePlace({ lat, lng, lang });
         } catch {
-          if (cancelled) return;
-          setCaptureLocation((prev) => prev ?? { name: 'Current location', lat, lng, category: 'other' });
-          setCaptureLocationAutoFilled(true);
+          place = null;
         }
+        if (cancelled) return;
+        // Real name, else city, else coordinates: never a placeholder, never nothing.
+        await loadGazetteer();
+        if (cancelled) return;
+        const name = detectedPlaceName({ lat, lng }, place, lang);
+        const category = (place?.category || 'other') as 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
+        setCaptureLocation((prev) => prev ?? { name, lat: place?.lat ?? lat, lng: place?.lng ?? lng, category });
+        setCaptureLocationAutoFilled(true);
       } catch (err) {
         if (classifyGeoError(err) === 'permission') {
           try { sessionStorage.setItem('capture-geo-denied', '1'); } catch { /* private mode */ }
@@ -1900,8 +2031,7 @@ export function PlanView({
       captureDraft.trim() ||
       captureMood ||
       capturePhotos.length > 0 ||
-      captureLinks.length > 0 ||
-      captureLocation
+      captureLinks.length > 0
     );
     if (!hasDraft) {
       localStorage.removeItem(captureDraftStorageKey);
@@ -1914,10 +2044,11 @@ export function PlanView({
         mood: captureMood,
         photos: capturePhotos,
         links: captureLinks,
-        location: captureLocation,
+        // No location: coordinates don't belong in plain localStorage, and the
+        // sheet re-detects the place when it reopens.
       })
     );
-  }, [captureDraft, captureDraftStorageKey, captureLocation, captureMood, capturePhotos, captureLinks]);
+  }, [captureDraft, captureDraftStorageKey, captureMood, capturePhotos, captureLinks]);
   void pauseStateVersion;
 
   const getElapsed = (todo: Todo) => {
@@ -2210,7 +2341,9 @@ export function PlanView({
       const hasAnotherActiveTimer =
         activeTimerTodos.some(t => t.id !== todo.id) ||
         (showOverlayForId !== null && showOverlayForId !== todo.id);
-      if (!hasAnotherActiveTimer) {
+      // Sheet layout: starting only lights the row and shows the pill; nothing covers the page.
+      if (!hasAnotherActiveTimer && timerOpensOnStart(timerLayout)) {
+        setOverlayStep('running');
         setShowOverlayForId(todo.id);
       }
       updateTodo(todo.id, { timer_started_at: startISO, timer_ended_at: null });
@@ -2242,17 +2375,6 @@ export function PlanView({
       progress: reopenProgress,
     };
   }, [updateTodo]);
-
-  const handleContinueTimingFromDone = async (todo: Todo) => {
-    if (!todo.is_completed) {
-      handleStartFocus(todo);
-      return;
-    }
-
-    const reopened = await reopenTodoFromDone(todo);
-
-    handleStartFocus(reopened);
-  };
 
   const handleResetTimer = (todoId: string) => {
     const startISO = new Date().toISOString();
@@ -2330,14 +2452,22 @@ export function PlanView({
 
   const handleAdd = async (startTimer = false) => {
     if (isAddingQuick || !newTitle.trim()) return;
-    const plainTitle = newTitle.trim();
+    const typedWhen = quickTask;
+    const plainTitle = typedWhen ? typedWhen.title : newTitle.trim();
     const emoji = selectedEmoji;
     setNewTitle(''); setSelectedEmoji(null); setIsAddingQuick(true);
     setPlusMenuOpen(false); // collapse the time-slot/options menu on submit
     try {
       const title = emoji ? `${emoji} ${plainTitle}` : plainTitle;
       const wasRecurring = recurringUntilDone;
-      const newTodo = await addTodo(title, effectiveQuickSegment, undefined, { isRecurring: wasRecurring });
+      const whenPlan = typedWhen ? quickTaskPlan(typedWhen, todayStr) : null;
+      const newTodo = await addTodo(title, effectiveQuickSegment, undefined, { isRecurring: wasRecurring, ...whenPlan });
+      if (newTodo && typedWhen?.date && typedWhen.date !== todayStr) {
+        // Filed on another day, so it won't appear in this list: say where it went.
+        toast(lang === 'zh'
+          ? `已加到 ${describeQuickTaskWhen(typedWhen, todayStr, anchoredToday(isDemo), 'zh')}`
+          : `Added to ${describeQuickTaskWhen(typedWhen, todayStr, anchoredToday(isDemo), 'en')}`);
+      }
       if (newTodo && reminderConfig.enabled) {
         await addReminder(title, reminderConfig.intervalDays, `Task reminder (${todayStr})`, reminderConfig.type);
       }
@@ -2352,7 +2482,8 @@ export function PlanView({
         setFreshTimerStarts(prev => ({ ...prev, [newTodo.id]: startISO }));
         await updateTodo(newTodo.id, { timer_started_at: startISO });
         if (!isDemo) trackEvent('timer_started', { source: 'add_and_start' });
-        if (activeTimerTodos.length === 0 && showOverlayForId === null) {
+        if (activeTimerTodos.length === 0 && showOverlayForId === null && timerOpensOnStart(timerLayout)) {
+          setOverlayStep('running');
           setShowOverlayForId(newTodo.id);
         }
       }
@@ -2383,6 +2514,7 @@ export function PlanView({
 
   useEffect(() => {
     const updateTaskInputDock = () => {
+      if (dockMeasureBlocked()) return;
       if (!taskColumnRef.current || !showListPane) {
         setTaskInputDock(null);
         return;
@@ -2405,18 +2537,17 @@ export function PlanView({
       : null;
     if (resizeObserver && taskColumnRef.current) resizeObserver.observe(taskColumnRef.current);
 
-    window.addEventListener('resize', updateTaskInputDock);
-    window.addEventListener('scroll', updateTaskInputDock, true);
+    const unsubscribe = subscribeDockMeasure(updateTaskInputDock);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateTaskInputDock);
-      window.removeEventListener('scroll', updateTaskInputDock, true);
+      unsubscribe();
     };
   }, [showListPane]);
 
   useEffect(() => {
     const updateRecapDock = () => {
+      if (dockMeasureBlocked()) return;
       if (!timelineFrameRef.current || !showTimelinePane) {
         setRecapDock(null);
         return;
@@ -2443,13 +2574,11 @@ export function PlanView({
       : null;
     if (resizeObserver && timelineFrameRef.current) resizeObserver.observe(timelineFrameRef.current);
 
-    window.addEventListener('resize', updateRecapDock);
-    window.addEventListener('scroll', updateRecapDock, true);
+    const unsubscribe = subscribeDockMeasure(updateRecapDock);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateRecapDock);
-      window.removeEventListener('scroll', updateRecapDock, true);
+      unsubscribe();
     };
   }, [showTimelinePane]);
 
@@ -2476,6 +2605,19 @@ export function PlanView({
     ));
     setDragTodoId(null);
   };
+
+  // A finger cannot start the rows' HTML5 drag, so touch lifts a row after a hold
+  // (useTouchTaskDrag) and lands here; same ordering rules as the drops above.
+  useTouchTaskDrag(showListPane, (todoId, target) => {
+    if (!mainListTodos.some(todo => todo.id === todoId)) return;
+    const open = mainListTodos.filter(todo => !todo.is_completed);
+    if (target.segment) {
+      const inSegment = open.filter(todo => todo.time_segment === target.segment).length;
+      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index ?? inSegment, target.segment as Todo['time_segment']));
+    } else {
+      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index ?? open.length));
+    }
+  });
 
   const handleFlatDrop = (dropIndex: number) => (e: React.DragEvent) => {
     e.preventDefault();
@@ -2552,8 +2694,21 @@ export function PlanView({
     }
     return t.time_segment;
   };
+  // Re-render once the last just-ticked task's linger runs out, so it moves to Done.
+  const [, setLingerTick] = useState(0);
+  const lingers = (t: { id: string; is_completed: boolean }) => t.is_completed && lingerLeft(t.id) > 0;
+  useEffect(() => {
+    const left = Math.max(0, ...todos.filter(t => t.is_completed).map(t => lingerLeft(t.id)));
+    if (left <= 0) return;
+    const timer = setTimeout(() => {
+      setLingerTick(n => n + 1);
+      // The ticked task moves into Done: open the group so it is seen arriving, not vanishing.
+      setArchiveCollapsed(false);
+    }, left + 20);
+    return () => clearTimeout(timer);
+  }, [todos]);
   const grouped = TIME_SEGMENTS.map(seg => {
-    const segTodos = mainListTodos.filter(t => listSegmentOf(t) === seg.id && !t.is_completed);
+    const segTodos = mainListTodos.filter(t => listSegmentOf(t) === seg.id && (!t.is_completed || lingers(t)));
     segTodos.sort(compareTodoListOrder);
     return { ...seg, todos: segTodos };
   });
@@ -2563,6 +2718,8 @@ export function PlanView({
     done.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     return done;
   }, [todos]);
+  // A just-ticked task is still drawing its tick and strike in the open list; it joins Done afterwards.
+  const doneTodos = archivedTodos.filter(t => !lingers(t));
   const captureMoments = useMemo(() => {
     return [...dateMoments]
       .filter(moment => moment.tags?.includes(CAPTURE_NOTE_TAG))
@@ -2730,6 +2887,14 @@ export function PlanView({
   const overlayTodo = showOverlayForId
     ? (todos.find(t => t.id === showOverlayForId) ?? (prevDayTodos || []).find(t => t.id === showOverlayForId))
     : null;
+  // The focus timer's ink: the tag's colour, else the work type's.
+  const focusAccentFor = (t: Todo): string | undefined => {
+    const inferredTag = t.tags?.[0] || autoClassifyTag(t.title);
+    const tagColor = inferredTag ? TAG_CATEGORY_COLORS[inferredTag.toLowerCase()] : null;
+    if (tagColor) return tagColor;
+    const wt = getPlanWorkType({ entity: 'todo', id: t.id, title: t.title, tags: t.tags });
+    return WORK_TYPE_META[wt]?.color || undefined;
+  };
   const uploadCapturePhoto = useCallback(async (file: File): Promise<string | null> => {
     if (!user || file.size > MAX_PHOTO_PICK_BYTES) return null;
     const { uploadMomentPhotoObject } = await import('@/lib/momentPhotos');
@@ -2814,7 +2979,21 @@ export function PlanView({
     }
   }, [captureDraft, captureMood, capturePhotos, captureLinks, captureLocation, captureDraftStorageKey, isSavingCapture, onAddMoment]);
 
+  // The Tasks "+" row. A task has no photo or place of its own, so Photo and Place
+  // log a Recap moment through the existing capture sheet (it auto-fills the
+  // place); Reminder opens the existing options menu (time slot, reminders, repeat).
+  const taskComposerOptions: ComposerOption[] = [
+    ...(onAddMoment ? [
+      { id: 'photo' as const, label: lang === 'zh' ? '照片' : 'Photo', onSelect: () => { setOptionsRowOpen(false); setCaptureSheetOpen(true); captureFileInputRef.current?.click(); } },
+      { id: 'place' as const, label: lang === 'zh' ? '位置' : 'Place', onSelect: () => { setOptionsRowOpen(false); setCaptureSheetOpen(true); } },
+    ] : []),
+    { id: 'reminder' as const, label: lang === 'zh' ? '提醒' : 'Reminder', active: reminderConfig.enabled || recurringUntilDone, onSelect: () => { setOptionsRowOpen(false); setPlusMenuOpen(true); } },
+  ];
+
   const resetPromptTodo = resetPromptTodoId ? todos.find(t => t.id === resetPromptTodoId) : null;
+  const timerDockVisible = !captureSheetOpen && !overlayOpen && (activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 || runningSteps.length > 0);
+  // Task list and timeline keep the pill's height free at the bottom (pm-05).
+  useTimerPillReserve(timerDockRef, timerDockVisible);
 
   return (
     <>
@@ -2851,20 +3030,17 @@ export function PlanView({
           pauseState={pauseStatesRef.current.get(overlayTodo.id)}
           onPauseStateChange={(pauseState) => handlePauseStateChange(overlayTodo.id, pauseState)}
           onMinimize={() => setShowOverlayForId(null)}
-          accentColor={(() => {
-            const inferredTag = overlayTodo.tags?.[0] || autoClassifyTag(overlayTodo.title);
-            const tagColor = inferredTag ? TAG_CATEGORY_COLORS[inferredTag.toLowerCase()] : null;
-            if (tagColor) return tagColor;
-            const wt = getPlanWorkType({ entity: 'todo', id: overlayTodo.id, title: overlayTodo.title, tags: overlayTodo.tags });
-            return WORK_TYPE_META[wt]?.color || undefined;
-          })()}
-          onComplete={async (workingSec, progress) => {
+          layout={timerLayout}
+          initialStep={overlayStep}
+          accentColor={focusAccentFor(overlayTodo)}
+          onComplete={async (workingSec, progress, note) => {
             const snap = withFreshTimerStart(overlayTodo);
             const previousSnapshot = createTodoDoneUndoSnapshot(snap);
             setPendingStopIds(prev => new Set([...prev, snap.id]));
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
             const r = await stopFocus('complete', snap, { workingSec, progress });
+            await saveFocusNote({ note, title: snap.title, todoId: snap.id, existingNote: snap.note, result: r, editMoment: onEditMoment, updateTodo });
             if (r.completed && !r.detached) {
               showDoneUndo({
                 todo: snap,
@@ -2872,21 +3048,25 @@ export function PlanView({
               });
             }
           }}
-          onSaveAndContinue={async (workingSec, progress) => {
+          onSaveAndContinue={async (workingSec, progress, note) => {
             const snap = withFreshTimerStart(overlayTodo);
             // Close and remove from active timers immediately
             setPendingStopIds(prev => new Set([...prev, snap.id]));
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
-            await stopFocus('save_continue', snap, { workingSec, progress });
+            const r = await stopFocus('save_continue', snap, { workingSec, progress });
+            await saveFocusNote({ note, title: snap.title, todoId: snap.id, existingNote: snap.note, result: r, editMoment: onEditMoment, updateTodo });
+            if (timerLayout !== 'c' && r.saved && !r.stale) toast(focusSavedText(workingSec, lang, false));
           }}
-          onFinishAt={async (workingSec, progress, completed, endedAtISO) => {
+          onFinishAt={async (workingSec, progress, completed, endedAtISO, note, startedAtISO) => {
             const snap = withFreshTimerStart(overlayTodo);
             const previousSnapshot = createTodoDoneUndoSnapshot(snap);
             setPendingStopIds(prev => new Set([...prev, snap.id]));
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
-            const r = await stopFocus('finish_at', snap, { workingSec, progress, completed, endedAtISO });
+            const r = await stopFocus('finish_at', snap, { workingSec, progress, completed, endedAtISO, startedAtISO });
+            await saveFocusNote({ note, title: snap.title, todoId: snap.id, existingNote: snap.note, result: r, editMoment: onEditMoment, updateTodo });
+            if (timerLayout !== 'c' && r.saved && !r.stale && !r.completed) toast(focusSavedText(workingSec, lang, false));
             if (r.completed && !r.detached) {
               showDoneUndo({
                 todo: snap,
@@ -2901,6 +3081,9 @@ export function PlanView({
             await stopFocus('cancel', snap, { workingSec: 0 });
           }}
           onUpdateStartTime={async (newStartedAt) => {
+            // A just-started timer reads its start from freshTimerStarts first;
+            // move that too, or the stop guard would look for the old start.
+            setFreshTimerStarts(prev => (prev[overlayTodo.id] ? { ...prev, [overlayTodo.id]: newStartedAt } : prev));
             await updateTodo(overlayTodo.id, { timer_started_at: newStartedAt });
           }}
           onUpdateEndTime={async (newEndedAt) => {
@@ -2908,7 +3091,7 @@ export function PlanView({
           }}
         />
       )}
-      {!captureSheetOpen && !overlayOpen && activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 && (
+      {timerDockVisible && (
         <div
           ref={timerDockRef}
           className="fixed z-[70] flex cursor-grab touch-none select-none flex-col items-end gap-2 active:cursor-grabbing"
@@ -2922,13 +3105,13 @@ export function PlanView({
                 ? {
                     left: taskInputDock.left,
                     width: taskInputDock.width,
-                    bottom: 'max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom)))',
+                    bottom: 'calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px))',
                     alignItems: 'flex-end',
                   }
                 : {
                     right: recapDock ? recapDock.right : 8,
                     bottom: isMobile
-                      ? 'max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom)))'
+                      ? 'calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px))'
                       : (recapDock ? recapDock.bottom + 48 : 16),
                   }),
           }}
@@ -2948,12 +3131,27 @@ export function PlanView({
               todo={withFreshTimerStart(t)}
               isPaused={pausedTimers.has(t.id)}
               pauseState={pauseStatesRef.current.get(t.id)}
-              onClick={() => setShowOverlayForId(t.id)}
+              onClick={() => { scrollToTask(t.id); setOverlayStep('running'); setShowOverlayForId(t.id); }}
               onTogglePause={() => {
                 handlePauseStateChange(t.id, togglePause(pauseStatesRef.current.get(t.id), Date.now()));
               }}
-              accentColor={getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
+              onFinish={timerLayout === 'c' ? undefined : () => { setOverlayStep('finish'); setShowOverlayForId(t.id); }}
+              // A phone's bubble wears the same ink as the journal page it opens.
+              accentColor={isMobile ? focusAccentFor(t) : getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
             />
+          ))}
+          {runningSteps.map(rs => (
+            <div key={rs.step.id} data-testid="step-timer-capsule" data-step-id={rs.step.id}>
+              <FloatingTimer
+                todo={rs.todo}
+                isPaused={false}
+                ariaLabel={rs.parentTitle ? `${rs.parentTitle} · ${rs.step.title}` : rs.step.title}
+                pill
+                // Tap = jump to the parent task; stopping stays on the step's own button.
+                onClick={() => scrollToTask(rs.parentId)}
+                accentColor={getActivityAccentColor({ title: rs.todo.title, tags: rs.todo.tags, isDarkMode: planViewIsDark })}
+              />
+            </div>
           ))}
         </div>
       )}
@@ -2975,16 +3173,23 @@ export function PlanView({
           )}
           style={{ maxHeight: isMobile ? 'calc(100dvh - 220px)' : desktopSplitHeight }}
         >
-          <div className="flex-1 overflow-y-auto min-h-0">
+          <div data-today-pane className="recap-paper flex-1 overflow-y-auto min-h-0">
           <div
             className={cn(
-              'px-2 space-y-1 md:pb-28',
-              // Extra room when a floating timer sits above the composer.
+              'flex min-h-full flex-col px-2 space-y-1',
+              // Composer room, plus the timer pill's own height while one shows (pm-05).
               isMobile
-                ? (activeTimerTodos.some(t => t.id !== showOverlayForId) ? 'pb-56' : 'pb-40')
-                : 'pb-28',
+                ? 'pb-[max(10rem,var(--timer-pill-reserve,0px))]'
+                : 'pb-[max(7rem,var(--timer-pill-reserve,0px))]',
             )}
           >
+              {/* Upcoming is a page reached from here, not a nav row. With nothing due it is a quiet line, no link. */}
+              <PlanUpcomingGlance
+                items={upcoming}
+                now={upcomingNow ?? new Date()}
+                upcomingLabel={tLang('dues.upcoming')}
+                onViewDues={onViewDues}
+              />
               {/* First-run guide replaces the empty state for new accounts, so a
                   zero-data user never sees two competing onboarding blocks. */}
               {firstRunGuide && (
@@ -3003,23 +3208,18 @@ export function PlanView({
                   onDismiss={firstRunGuide.onDismiss}
                 />
               )}
-              {/* Empty state — when no active tasks, invite the first action rather
-                  than leaving the column a black void next to a busy timeline. */}
-              {!firstRunGuide && mainListTodos.filter(t => !t.is_completed).length === 0 && (
-                <p className="px-1 pb-2 pt-1 text-[13px] text-muted-foreground/70">
-                  {lang === 'zh' ? '今天还没有任务。在下面写一件，或拖到右边的时间轴上。' : 'Nothing planned yet. Type one below, or drag it onto the timeline.'}
-                </p>
-              )}
               {/* Flat list mode */}
               {listMode === 'flat' ? (
                 <div
                   className="space-y-0.5"
+                  data-drop-flat
                   onDragOver={handleDragOver}
                   onDrop={handleFlatDrop(mainListTodos.filter(todo => !todo.is_completed).length)}
                 >
-                  {[...mainListTodos].filter(t => !t.is_completed).sort(compareTodoListOrder).map((todo, todoIdx) => (
+                  {[...mainListTodos].filter(t => !t.is_completed || lingers(t)).sort(compareTodoListOrder).map((todo, todoIdx) => (
                     <div
                       key={todo.id}
+                      data-drop-index={todoIdx}
                       onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); }}
                       onDrop={handleFlatDrop(todoIdx)}
                     >
@@ -3036,6 +3236,7 @@ export function PlanView({
                       }}
                       onFocus={() => handleStartFocus(todo)}
                       isTiming={activeTimerTodos.some(t => t.id === todo.id)}
+                      ongoingTaskId={ongoingTaskId}
                       timerElapsed={activeTimerTodos.some(t => t.id === todo.id) ? getElapsed(todo) : 0}
                       isPaused={pausedTimers.has(todo.id)}
                       onDragStart={(e) => {
@@ -3078,19 +3279,19 @@ export function PlanView({
                   ))}
                 </div>
               ) : (
-                <div className="space-y-2">
-                {grouped.map((seg, segIdx) => (
-                  <div key={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}
-                    className={cn(segIdx > 0 && "pt-2 border-t border-border/20")}>
+                // Anytime / Morning / Afternoon / Evening read as separate groups (owner: gaps were too tight).
+                <div className="space-y-7">
+                {grouped.map((seg) => (
+                  <div key={seg.id} data-drop-segment={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
-                    <div className="flex items-center justify-between px-0.5 py-1.5">
+                    <div className="mb-1 flex items-center justify-between px-0.5 py-1.5">
                       <button
                         onClick={() => toggleSegment(seg.id)}
                         className="flex items-center gap-2 min-w-0"
                       >
-                        <seg.Icon size={14} strokeWidth={1.9} className="opacity-80 text-muted-foreground/80" />
-                        <span className="text-[14px] font-semibold tracking-[-0.01em] text-foreground/70">{seg.label}</span>
-                        {seg.todos.length > 0 && <span className="text-[12px] tabular-nums text-muted-foreground/55 font-normal">{seg.todos.length}</span>}
+                        <DoodlePhaseIcon phase={seg.id} className="text-muted-foreground/80" />
+                        <span className="text-headline text-foreground/70">{seg.label}</span>
+                        {seg.todos.length > 0 && <span className="text-caption tabular-nums text-muted-foreground/55 font-normal">{seg.todos.length}</span>}
                         {collapsedSegments.has(seg.id)
                           ? <ChevronRight size={14} className="text-muted-foreground/55" />
                           : <ChevronDown size={14} className="text-muted-foreground/55" />}
@@ -3116,17 +3317,17 @@ export function PlanView({
                         title={lang === 'zh' ? `添加到${seg.label}` : `Add to ${seg.label}`}
                         className="p-1 text-muted-foreground/40 hover:text-foreground transition-colors rounded-md hover:bg-[hsl(var(--surface-soft-hover))]"
                       >
-                        <Plus size={15} />
+                        <Plus size={14} />
                       </button>
                     </div>
 
                     {!collapsedSegments.has(seg.id) && (
                       <div>
                         {addingSegment === seg.id && (
-                          // Same shape as a task row (hollow circle + text), so a new
+                          // Same shape as a task row (empty box + text), so a new
                           // task looks like the next item in the list, not a form field.
-                          <div className="mb-0.5 flex min-h-[50px] items-center gap-3 rounded-[16px] bg-[hsl(var(--surface-soft))] px-3.5">
-                            <Circle size={18} className="flex-shrink-0 text-muted-foreground/30" aria-hidden />
+                          <div className="mb-0.5 flex min-h-[50px] items-center gap-3 px-1.5">
+                            <DoodleCheckbox round checked={false} size={17} className="m-px" />
                             <input autoFocus value={segmentNewTitle} onChange={e => setSegmentNewTitle(e.target.value)}
                               placeholder={lang === 'zh' ? '新任务' : 'New task'}
                               aria-label={lang === 'zh' ? `添加到${seg.label}` : `Add to ${seg.label}`}
@@ -3148,12 +3349,13 @@ export function PlanView({
                                 setSegmentNewTitle('');
                                 setAddingSegment(null);
                               }}
-                              className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground/50 focus:outline-none" />
+                              className="min-w-0 flex-1 bg-transparent font-serif text-subhead text-foreground placeholder:text-muted-foreground/50 focus:outline-none" />
                           </div>
                         )}
                         <div className="space-y-0.5">
                         {seg.todos.map((todo, todoIdx) => (
                           <div key={todo.id}
+                            data-drop-index={todoIdx}
                             onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
                             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleDrop(seg.id, todoIdx)(e); }}>
                             <TodoItem
@@ -3169,6 +3371,7 @@ export function PlanView({
                               }}
                               onFocus={() => handleStartFocus(todo)}
                               isTiming={activeTimerTodos.some(t => t.id === todo.id)}
+                              ongoingTaskId={ongoingTaskId}
                               timerElapsed={activeTimerTodos.some(t => t.id === todo.id) ? getElapsed(todo) : 0}
                               isPaused={pausedTimers.has(todo.id)}
                               onDragStart={(e) => {
@@ -3219,36 +3422,25 @@ export function PlanView({
               )}
 
               {/* Archive: completed todos */}
-              {archivedTodos.length > 0 && (
+              {doneTodos.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/20">
                   <div className="flex items-center px-0.5 py-1.5">
                     <button onClick={() => setArchiveCollapsed(v => !v)} className="flex items-center gap-1.5 flex-1 min-w-0">
-                      <Check size={11} className="text-muted-foreground/40 shrink-0" />
-                      <span className="text-[12px] font-semibold text-muted-foreground/60">{tLang('plan.done') || 'Done'}</span>
-                      <span className="text-[11px] text-muted-foreground/35">{archivedTodos.length}</span>
+                      <DoodleTickLong size={14} className="text-muted-foreground/60" />
+                      <span className="font-handwriting text-footnote text-muted-foreground">{tLang('plan.done') || 'Done'}</span>
+                      <span className="text-caption text-muted-foreground/35">{doneTodos.length}</span>
                       {archiveCollapsed ? <ChevronRight size={11} className="text-muted-foreground/30" /> : <ChevronDown size={11} className="text-muted-foreground/30" />}
                     </button>
                   </div>
                   {!archiveCollapsed && (
                     <div>
                       <div className="space-y-0.5">
-                        {archivedTodos.map(todo => (
-                          <TodoItem
+                        {doneTodos.map(todo => (
+                          <DoneTodoRow
                             key={todo.id}
                             todo={todo}
-                            onToggle={() => toggleComplete(todo.id)}
-                            onToggleRecurring={(next) => handleToggleRecurring(todo.id, next)}
+                            onReopen={() => { void reopenTodoFromDone(todo); }}
                             onDelete={() => deleteTodoWithUndo(todo.id)}
-                            onUpdateTitle={(title) => updateTodo(todo.id, { title })}
-                            onUpdateTime={(startTime, endTime) => {
-                              const span = buildTimerSpanISO(startTime, endTime, { anchorISO: todo.timer_started_at, fallbackDateStr: todayStr });
-                              if (!span) return;
-                              updateTodo(todo.id, { timer_started_at: span.startISO, timer_ended_at: span.endISO, timer_seconds: span.seconds });
-                            }}
-                            onFocus={() => handleContinueTimingFromDone(todo)}
-                            isTiming={activeTimerTodos.some(t => t.id === todo.id)}
-                            timerElapsed={activeTimerTodos.some(t => t.id === todo.id) ? getElapsed(todo) : 0}
-                            isPaused={pausedTimers.has(todo.id)}
                             onDragStart={(e) => {
                               setDragTodoId(todo.id);
                               e.dataTransfer.setData('text/plain', todo.id);
@@ -3257,28 +3449,6 @@ export function PlanView({
                               window.dispatchEvent(new CustomEvent('plan-task-drag-start', { detail: { taskId: todo.id, taskDate: todo.date } }));
                             }}
                             onDragEnd={() => { setDragTodoId(null); window.dispatchEvent(new Event('plan-task-drag-end')); }}
-                            onToggleWithProgress={() => handleToggleWithProgress(todo)}
-                            onReopen={() => { void reopenTodoFromDone(todo); }}
-                            onUpdateProgress={(progress) => {
-                              updateTodo(todo.id, { progress, is_completed: progress >= 100 });
-                              if (todo.parent_due_id) {
-                                supabase.from('todos').update({ progress, is_completed: progress >= 100 }).eq('id', todo.parent_due_id);
-                              }
-                            }}
-                            steps={stepsByParent[todo.id] || []}
-                            onAddStep={(title, options) => rawAddStep(todo.id, title, options)}
-                            onToggleStep={toggleStep}
-                            onDeleteStep={rawDeleteStep}
-                            onStartStepTimer={rawStartStepTimer}
-                            onStopStepTimer={stopStepTimer}
-                            onUpdateStepPlanTime={(stepId, startTime, endTime) => {
-                              if (!startTime && !endTime) { rawUpdateStepPlanTime(stepId, null, null); return; }
-                              const span = buildTimerSpanISO(startTime, endTime, { fallbackDateStr: todayStr });
-                              if (!span) return;
-                              rawUpdateStepPlanTime(stepId, span.startISO, span.endISO);
-                            }}
-                            onUpdateStepTitle={rawUpdateStepTitle}
-                            onUpdateStepLink={rawUpdateStepLink}
                           />
                         ))}
                       </div>
@@ -3289,64 +3459,46 @@ export function PlanView({
 
               {/* Day footer — a calm two-tier block:
                     1) PlanDrift compact line carries the day's status (the metric)
-                    2) a single quieter row underneath with view-toggle + recap CTA
+                    (the list/grouped toggle lives in the date header)
                   No border-t separators, no shadowed pills — visual hierarchy
                   comes from typography & opacity alone. */}
               <div className="mt-4 space-y-1">
                 <PlanDrift
                   allTodos={todos}
-                  completedTodos={todos.filter(t => t.is_completed)}
+                  completedTodos={todos.filter(t => t.is_completed && !lingers(t))}
                   allMoments={dateMoments}
                   todayDateStr={todayStr}
                   defaultCollapsed
                   rhythmPresetId={timelineRhythmPresetId}
                   rhythmPalette={timelineRhythmPalette}
                 />
-
-                <div className="flex items-center justify-end gap-2 px-3">
-                  <div
-                    role="toolbar"
-                    aria-label={lang === 'zh' ? '列表布局' : 'List layout'}
-                    className="inline-flex items-center gap-px rounded-full border border-border/30 bg-muted/20 p-[3px]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setListMode('flat')}
-                      title={tLang('plan.flat') || 'Flat list'}
-                      className={cn(
-                        'rounded-full p-[5px] transition-colors text-muted-foreground/55 hover:text-foreground/75',
-                        listMode === 'flat' && 'bg-background text-foreground shadow-[0_0_0_1px_hsl(var(--border)/0.22)]',
-                      )}
-                    >
-                      <List size={14} strokeWidth={2} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setListMode('grouped')}
-                      title={tLang('plan.grouped') || 'Grouped by segment'}
-                      className={cn(
-                        'rounded-full p-[5px] transition-colors text-muted-foreground/55 hover:text-foreground/75',
-                        listMode === 'grouped' && 'bg-background text-foreground shadow-[0_0_0_1px_hsl(var(--border)/0.22)]',
-                      )}
-                    >
-                      <LayoutGrid size={14} strokeWidth={2} />
-                    </button>
-                  </div>
-
+                <div className="flex justify-end px-3 pt-1">
+                  <PlanListModeToggle />
                 </div>
+                {/* Auto plan proposals render here on md+ (portal from the timeline) so they never cover it. */}
+                <div id="auto-plan-slot" className="px-3 pt-2 empty:hidden" />
               </div>
+              {/* Notes, as one small sticky stuck in the page's empty lower third (no nav row of its own). */}
+              {onOpenNotes && <div className="pl-4 pt-6"><PlanStickyNote onOpen={onOpenNotes} /></div>}
+              {/* Last on the page, so the arrow points at the composer below it, not at the Done fold (owner). */}
+              {mainListTodos.some(t => !t.is_completed) && (
+                <p data-testid="tasks-next-line" className="mt-4 flex items-center gap-2 px-2 font-handwriting text-subhead text-muted-foreground/55">
+                  <span>{lang === 'zh' ? '下一件事，写在下面' : 'next thing, write it below'}</span>
+                  <DoodleArrow animate={false} color="hsl(var(--muted-foreground) / 0.5)" strokeWidth={1.6} className="h-5 w-4 rotate-[8deg]" />
+                </p>
+              )}
 
           </div>
           </div>
           {/* Fixed task input rendered separately so it stays at the current viewport bottom */}
           {!showOverlayForId && !voiceSheetOpen && showListPane && taskInputDock && (
             <div
-              className="fixed z-[55] pointer-events-none"
+              className="today-dock-shift fixed z-[55] pointer-events-none"
               style={{
                 left: taskInputDock.left,
                 width: taskInputDock.width,
                 bottom: isMobile
-                  ? 'max(0.75rem, env(safe-area-inset-bottom))'
+                  ? 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px))'
                   : 16,
               }}
             >
@@ -3354,25 +3506,28 @@ export function PlanView({
               <div className="relative">
                 {taskSuggestions.length > 0 && (
                   <div className="absolute bottom-full left-0 mb-1.5 w-full max-w-[320px] bg-card border border-border rounded-xl shadow-xl p-1 z-[70] animate-scale-in">
-                    <p className="px-2 pt-1 pb-0.5 text-[13px] text-muted-foreground">
+                    <p className="px-2 pt-1 pb-0.5 text-footnote text-muted-foreground">
                       {lang === 'zh' ? '之前写过' : 'You wrote before'}
                     </p>
                     {taskSuggestions.map(s => (
                       <button
                         key={s.title}
                         onClick={() => acceptSuggestion(s.title)}
-                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[13px] text-foreground text-left hover:bg-secondary transition-colors"
+                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-footnote text-foreground text-left hover:bg-secondary transition-colors"
                       >
                         <CornerDownLeft size={13} className="flex-shrink-0 text-muted-foreground/50" />
                         <span className="truncate">{s.title}</span>
                         {s.count > 1 && (
-                          <span className="ml-auto flex-shrink-0 text-[10px] text-muted-foreground/50">×{s.count}</span>
+                          <span className="ml-auto flex-shrink-0 text-caption2 text-muted-foreground/50">×{s.count}</span>
                         )}
                       </button>
                     ))}
                   </div>
                 )}
               <Composer
+                fade
+                slim
+                ruled={!isMobile}
                 value={newTitle}
                 onChange={(v) => { setNewTitle(v); setSuggestionsDismissed(false); }}
                 onSubmit={() => { if (!isAddingQuick) handleAdd(); }}
@@ -3387,9 +3542,33 @@ export function PlanView({
                   if (e.key === 'Tab' && taskSuggestions.length > 0 && !e.shiftKey) { e.preventDefault(); acceptSuggestion(taskSuggestions[0].title); return; }
                   if (e.key === 'Escape' && taskSuggestions.length > 0) { e.preventDefault(); setSuggestionsDismissed(true); }
                 }}
+                onSendLongPress={() => setPlusMenuOpen(true)}
                 leading={
+                  <ComposerPlusButton
+                    open={optionsRowOpen}
+                    onClick={() => setOptionsRowOpen(o => !o)}
+                    active={reminderConfig.enabled || recurringUntilDone || quickSegmentOverride != null}
+                    label={lang === 'zh' ? '添加' : 'Add'}
+                  />
+                }
+                expand={quickTask ? (
+                  <p data-testid="task-when-chip" className="flex items-center gap-1.5 text-footnote text-muted-foreground">
+                    <Clock size={13} className="shrink-0" aria-hidden />
+                    <span className="font-handwriting text-foreground">
+                      {describeQuickTaskWhen(quickTask, todayStr, anchoredToday(isDemo), lang === 'zh' ? 'zh' : 'en')}
+                    </span>
+                  </p>
+                ) : undefined}
+                above={
                   <>
+                  {optionsRowOpen && (
+                    <ComposerOptionRow
+                      label={lang === 'zh' ? '添加到这个任务' : 'Add to this task'}
+                      options={taskComposerOptions}
+                    />
+                  )}
                   <ComposerPlusMenu
+                    hideTrigger
                     open={plusMenuOpen}
                     onOpenChange={setPlusMenuOpen}
                     active={reminderConfig.enabled || recurringUntilDone || quickSegmentOverride != null}
@@ -3397,7 +3576,7 @@ export function PlanView({
                     width="w-[280px]"
                   >
                     <div className="p-2.5 font-normal" onClick={e => e.stopPropagation()}>
-                        <p className="px-1 pb-1.5 text-[13px] font-medium text-muted-foreground">
+                        <p className="px-1 pb-1.5 text-footnote font-medium text-muted-foreground">
                           {tLang('plan.timeSlot') || 'Time slot'}
                         </p>
                         <div className="grid grid-cols-2 gap-1.5">
@@ -3409,7 +3588,7 @@ export function PlanView({
                                 onClick={() => setQuickSegmentOverride(seg.id)}
                                 aria-pressed={isSelected}
                                 className={cn(
-                                  "flex items-center gap-2 rounded-xl border px-2.5 py-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
+                                  "flex items-center gap-2 rounded-xl border px-2.5 py-2 text-footnote transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
                                   isSelected
                                     ? "border-primary/40 bg-primary/10 text-primary font-medium"
                                     : "border-border/60 bg-transparent text-foreground hover:bg-secondary"
@@ -3424,12 +3603,12 @@ export function PlanView({
                         <div className="border-t border-border/40 my-2.5" />
                         {reminders.length > 0 && (
                           <div className="mb-1.5 max-h-36 space-y-1 overflow-y-auto px-1">
-                            <p className="px-1 text-[13px] font-medium text-muted-foreground">
+                            <p className="px-1 text-footnote font-medium text-muted-foreground">
                               {lang === 'zh' ? '已有提醒' : 'Your reminders'}
                             </p>
                             {reminders.map(r => (
                               <div key={r.id} className="flex items-center gap-2 px-1 py-1">
-                                <span className={cn("min-w-0 flex-1 truncate text-[12px]", r.is_active ? "text-foreground" : "text-muted-foreground/55 line-through")}>
+                                <span className={cn("min-w-0 flex-1 truncate text-footnote", r.is_active ? "text-foreground" : "text-muted-foreground/55 line-through")}>
                                   {r.title}
                                 </span>
                                 <button
@@ -3447,7 +3626,7 @@ export function PlanView({
                           </div>
                         )}
                         <button onClick={() => setReminderConfig(prev => ({ ...prev, enabled: !prev.enabled }))}
-                          className={cn("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
+                          className={cn("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-footnote transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
                             reminderConfig.enabled ? "bg-primary/10 text-primary font-medium" : "hover:bg-secondary text-foreground"
                           )}>
                           <Bell size={15} className={reminderConfig.enabled ? "text-primary" : "text-muted-foreground"} />
@@ -3457,18 +3636,18 @@ export function PlanView({
                         {reminderConfig.enabled && (
                           <div className="px-2.5 pt-1.5 pb-1 space-y-1.5">
                             <div className="flex gap-1.5">
-                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'browser' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-[12px] transition-colors", reminderConfig.type === 'browser' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Web</button>
-                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'email' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-[12px] transition-colors", reminderConfig.type === 'email' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Email</button>
+                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'browser' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.type === 'browser' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Web</button>
+                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'email' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.type === 'email' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Email</button>
                             </div>
                             <div className="flex gap-1.5">
                               {[1, 3, 7, 30].map(d => (
-                                <button key={d} onClick={() => setReminderConfig(prev => ({ ...prev, intervalDays: d }))} className={cn("flex-1 px-2 py-1.5 rounded-lg text-[12px] transition-colors", reminderConfig.intervalDays === d ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>{d}d</button>
+                                <button key={d} onClick={() => setReminderConfig(prev => ({ ...prev, intervalDays: d }))} className={cn("flex-1 px-2 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.intervalDays === d ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>{d}d</button>
                               ))}
                             </div>
                           </div>
                         )}
                         <button onClick={() => { setRecurringUntilDone(prev => !prev); }}
-                          className={cn("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
+                          className={cn("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-footnote transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
                             recurringUntilDone ? "bg-primary/10 text-primary font-medium" : "hover:bg-secondary text-foreground"
                           )}>
                           <Repeat size={15} className={recurringUntilDone ? "text-primary" : "text-muted-foreground"} />
@@ -3477,16 +3656,6 @@ export function PlanView({
                         </button>
                     </div>
                   </ComposerPlusMenu>
-                  </>
-                }
-                trailing={
-                  <>
-                    <ComposerIconButton
-                      onClick={() => { if (!isAddingQuick && newTitle.trim()) handleAdd(true); }}
-                      ariaLabel={tLang('plan.addAndStart') || (lang === 'zh' ? '添加并开始计时' : 'Add & start timer')}
-                    >
-                      <Timer size={16} />
-                    </ComposerIconButton>
                   </>
                 }
               />
@@ -3507,12 +3676,17 @@ export function PlanView({
           >
           <div
             ref={timelineFrameRef}
-            className="relative flex-1 min-h-0 rounded-3xl border border-[rgba(55,55,62,0.07)] bg-[#f9fafc] px-2.5 py-4 dark:border-border/35 dark:bg-transparent"
+            data-today-pane
+            // Phone: a slimmer inner gutter so the timeline uses the width (the
+            // hour labels then line up with the task list's 18px page edge).
+            className={cn('relative flex-1 min-h-0 rounded-3xl glass-thin py-4', isMobile ? 'px-1.5' : 'px-2.5')}
           >
             <PlanTimelineView
               todos={timelineTodos}
               moments={timelineMoments}
               importedEvents={dateImportedEvents}
+              onUpdateGoogleEvent={onUpdateGoogleEvent}
+              onDeleteGoogleEvent={onDeleteGoogleEvent}
               prevDayTodos={prevDayTodos}
               prevDayMoments={prevDayMoments}
               date={todayStr}
@@ -3536,18 +3710,6 @@ export function PlanView({
         </div>
       </div>
 
-      {!showOverlayForId && !voiceSheetOpen && !captureSheetOpen && !overlayOpen && showTimelinePane && recapDock && (
-        <button
-          onClick={() => setCaptureSheetOpen(true)}
-          className="fixed z-[55] inline-flex items-center gap-1.5 rounded-full border border-[#dccfc1]/60 bg-[#fbf8f4]/82 px-3 py-1.5 text-[11.5px] font-medium tracking-[-0.005em] text-[#8a7465]/90 shadow-[0_4px_14px_rgba(94,79,65,0.06)] backdrop-blur-md transition-all hover:border-[#c9b9a8]/85 hover:bg-[#f6efe8]/92 hover:text-[#725d50] dark:border-foreground/[0.14] dark:bg-foreground/[0.06] dark:text-foreground/72 dark:shadow-[0_4px_14px_rgba(0,0,0,0.32)] dark:hover:border-foreground/22 dark:hover:bg-foreground/[0.10] dark:hover:text-foreground/90"
-          style={{ right: recapDock.right, bottom: recapDock.bottom }}
-          title={lang === 'zh' ? '添加到 Recap' : 'Add to recap'}
-        >
-          <NotebookPen size={13} strokeWidth={1.85} className="opacity-80" />
-          {/* Not "Recap": that label already means "switch to the Recap pane". */}
-          <span>{lang === 'zh' ? '记录' : 'Log'}</span>
-        </button>
-      )}
 
       <input ref={captureFileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleCaptureFileChange} />
       <Sheet open={captureSheetOpen} onOpenChange={setCaptureSheetOpen}>
@@ -3567,7 +3729,7 @@ export function PlanView({
           )}
         >
           <SheetHeader className="border-b border-border/60 px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))] sm:pt-4">
-            <SheetTitle className="text-[15px] font-semibold">
+            <SheetTitle className="text-subhead font-semibold">
               {lang === 'zh' ? '记录此刻' : 'Log a moment'}
             </SheetTitle>
           </SheetHeader>
@@ -3609,7 +3771,7 @@ export function PlanView({
                     />
                   ))}
                   {isResolvingCaptureLink && (
-                    <div className="flex items-center gap-2 rounded-xl bg-[hsl(var(--surface-contrast))]/70 px-3 py-2 text-[12px] text-muted-foreground">
+                    <div className="flex items-center gap-2 rounded-xl bg-[hsl(var(--surface-contrast))]/70 px-3 py-2 text-footnote text-muted-foreground">
                       <Loader2 size={13} className="animate-spin" />
                       <span>{lang === 'zh' ? '正在解析链接…' : 'Loading link preview…'}</span>
                     </div>
@@ -3659,7 +3821,7 @@ export function PlanView({
                   }
                 }}
                 placeholder={lang === 'zh' ? '刚刚做了什么？' : 'What just happened?'}
-                className="min-h-[168px] resize-none border-0 bg-transparent px-4 py-3.5 text-[15px] leading-[1.6] placeholder:text-muted-foreground/45 focus-visible:ring-0"
+                className="min-h-[168px] resize-none border-0 bg-transparent px-4 py-3.5 font-serif text-subhead leading-[1.6] placeholder:text-muted-foreground/45 focus-visible:ring-0"
               />
 
               {/* Bottom toolbar: attach actions (left) + send (right).
@@ -3680,7 +3842,7 @@ export function PlanView({
                   onClick={() => setShowCaptureLocationPopover(v => !v)}
                   aria-label={lang === 'zh' ? '选择地点' : 'Choose location'}
                   className={cn(
-                    "inline-flex h-9 min-w-0 max-w-[38%] items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium transition-colors",
+                    "inline-flex h-9 min-w-0 max-w-[38%] items-center gap-1 rounded-full border px-2.5 text-footnote font-medium transition-colors",
                     captureLocation && !captureLocationAutoFilled
                       ? "border-primary/40 bg-primary/10 text-primary"
                       : captureLocation && captureLocationAutoFilled
@@ -3691,7 +3853,7 @@ export function PlanView({
                   <MapPin size={13} className="flex-shrink-0" />
                   <span className="min-w-0 truncate">
                     {captureLocation
-                      ? (captureLocation.name.split(',')[0]?.trim() || captureLocation.name)
+                      ? (displayPlaceName(captureLocation.name, lang).text.split(',')[0]?.trim() || captureLocation.name)
                       : (lang === 'zh' ? '地点' : 'Location')}
                   </span>
                 </button>
@@ -3730,13 +3892,13 @@ export function PlanView({
                   onClick={() => setShowMoodDrawer(v => !v)}
                   aria-expanded={showMoodDrawer}
                   className={cn(
-                    "inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors",
+                    "inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-footnote font-medium transition-colors",
                     captureMood
                       ? "border-primary/40 bg-primary/10 text-primary"
                       : "border-border/55 bg-transparent text-muted-foreground hover:border-border hover:text-foreground"
                   )}
                 >
-                  <span className="text-[14px] leading-none">
+                  <span className="text-subhead leading-none">
                     {captureMood ? CAPTURE_MOOD_EMOJIS[captureMood] : '🙂'}
                   </span>
                   <span>
@@ -3771,13 +3933,13 @@ export function PlanView({
                         if (captureMood !== mood) setShowMoodDrawer(false);
                       }}
                       className={cn(
-                        "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors",
+                        "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-footnote font-medium transition-colors",
                         captureMood === mood
                           ? "border-primary/45 bg-primary/12 text-primary"
                           : "border-border/45 bg-[hsl(var(--surface-contrast))]/40 text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      <span className="text-[13px] leading-none">{CAPTURE_MOOD_EMOJIS[mood]}</span>
+                      <span className="text-footnote leading-none">{CAPTURE_MOOD_EMOJIS[mood]}</span>
                       <span>{mood.charAt(0).toUpperCase() + mood.slice(1)}</span>
                     </button>
                   ))}
@@ -3787,16 +3949,16 @@ export function PlanView({
 
             {/* Keyboard shortcut hint — desktop only; phone has the send button. */}
             {!isMobile && (
-              <p className="px-1 text-center text-[11px] text-muted-foreground/45">
+              <p className="px-1 text-center text-caption text-muted-foreground/45">
                 {lang === 'zh' ? (
                   <>
-                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Enter</kbd> 保存 ·{' '}
-                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Shift</kbd>+<kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Enter</kbd> 换行
+                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Enter</kbd> 保存 ·{' '}
+                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Shift</kbd>+<kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Enter</kbd> 换行
                   </>
                 ) : (
                   <>
-                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Enter</kbd> to save ·{' '}
-                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Shift</kbd>+<kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-[10px]">Enter</kbd> for newline
+                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Enter</kbd> to save ·{' '}
+                    <kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Shift</kbd>+<kbd className="rounded border border-border/50 bg-[hsl(var(--surface-soft))] px-1 py-px font-mono text-caption2">Enter</kbd> for newline
                   </>
                 )}
               </p>

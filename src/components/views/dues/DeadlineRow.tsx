@@ -1,6 +1,9 @@
 import { cn } from '@/lib/utils';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { DEADLINE_TONES, describeDeadline, pickDeadlineIcon } from '@/lib/deadlineDisplay';
 import type { DueWithStats } from '@/hooks/useDues';
+import { useAnchoredNow } from '@/hooks/useAnchoredNow';
+import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
 
 /**
  * Compact deadline row (icon circle, title, time left, check). Tapping the row
@@ -23,7 +26,8 @@ export function DeadlineRow({
   completed?: boolean;
 }) {
   const { emoji, tone } = pickDeadlineIcon(due.title);
-  const info = due.due_date ? describeDeadline(due.due_date, lang) : null;
+  const now = useAnchoredNow();
+  const info = due.due_date ? describeDeadline(due.due_date, lang, now) : null;
   const steps = due.steps?.length ?? 0;
   const stepsDone = due.steps?.filter(s => s.is_completed).length ?? 0;
 
@@ -36,11 +40,11 @@ export function DeadlineRow({
         className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span aria-hidden className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[19px]', DEADLINE_TONES[tone], completed && 'opacity-50')}>
-          {emoji}
+          <DoodleEmoji emoji={emoji} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn('block truncate text-[15px] font-semibold', completed ? 'text-muted-foreground line-through decoration-muted-foreground/50' : 'text-foreground')}>{due.title}</span>
-          <span className={cn('block truncate text-[13px]', !completed && info?.urgent ? 'text-[hsl(var(--deadline))]' : 'text-muted-foreground')}>
+          <span className={cn('block truncate font-serif text-subhead font-semibold', completed ? 'text-muted-foreground' : 'text-foreground')}><DoodleStrikeText done={!!completed} variant={due.id.charCodeAt(0) || 0}>{due.title}</DoodleStrikeText></span>
+          <span className={cn('block truncate text-footnote', !completed && info?.urgent ? 'text-[hsl(var(--deadline))]' : 'text-muted-foreground')}>
             {completed ? (lang === 'zh' ? '已完成' : 'Done') : info ? info.text : (lang === 'zh' ? '没有日期' : 'No date')}
             {steps > 0 && <span className="text-muted-foreground"> · {stepsDone}/{steps}</span>}
           </span>
@@ -54,11 +58,7 @@ export function DeadlineRow({
           : (lang === 'zh' ? `完成「${due.title}」` : `Complete “${due.title}”`)}
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {completed ? (
-          <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[hsl(var(--habit))] text-[12px] font-bold text-background">✓</span>
-        ) : (
-          <span className="h-[22px] w-[22px] rounded-full border-2 border-muted-foreground/35 transition-colors hover:border-[hsl(var(--deadline))]" />
-        )}
+        <DoodleCheckbox checked={completed} size={20} variant={due.id.charCodeAt(0) || 0} className={completed ? undefined : 'hover:border-[hsl(var(--deadline))]'} />
       </button>
     </div>
   );

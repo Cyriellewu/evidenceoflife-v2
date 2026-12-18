@@ -5,6 +5,8 @@ import type { Json } from '@/integrations/supabase/types';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { toCloudImages } from '@/lib/cloudImages';
+import { placeNote, type PlaceAnchor } from '@/lib/reorder';
+import { buildDemoNotes, isDemoNoteId } from '@/lib/demoNotes';
 
 const IMAGE_FOLDER = 'sticky';
 
@@ -96,6 +98,13 @@ function loadLocalNotes(): StickyNote[] {
   }
 }
 
+/** The demo shows a few synthetic notes until the visitor has stored notes of their own (a stored empty list is a blank slate). */
+export function loadStartNotes(isDemo: boolean): StickyNote[] {
+  let untouched = false;
+  try { untouched = localStorage.getItem(STORAGE_KEY) === null; } catch { /* storage unavailable: show the sample notes */ untouched = true; }
+  return isDemo && untouched ? buildDemoNotes() : loadLocalNotes();
+}
+
 function saveLocalNotes(notes: StickyNote[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
 }
@@ -145,7 +154,7 @@ function mapRowsToNotes(
 
 export function useStickyNotes() {
   const { user, isDemo, authReady } = useAuth();
-  const [notes, setNotes] = useState<StickyNote[]>(() => loadLocalNotes());
+  const [notes, setNotes] = useState<StickyNote[]>(() => loadStartNotes(isDemo));
   const [loading, setLoading] = useState(true);
   const migratedLocalRef = useRef(false);
 
@@ -156,7 +165,7 @@ export function useStickyNotes() {
     }
 
     if (!user || isDemo) {
-      setNotes(loadLocalNotes());
+      setNotes(loadStartNotes(isDemo));
       setLoading(false);
       return;
     }
@@ -183,8 +192,11 @@ export function useStickyNotes() {
   }, [fetchNotes]);
 
   useEffect(() => {
+    // The synthetic demo notes are never persisted, so they cannot leak into a real account's local migration.
     if (!user || isDemo) {
-      saveLocalNotes(notes);
+      const own = isDemo ? notes.filter(n => !isDemoNoteId(n.id)) : notes;
+      // Never write the pristine demo: no key means "show the sample notes".
+      if (!(isDemo && own.length === 0 && localStorage.getItem(STORAGE_KEY) === null)) saveLocalNotes(own);
     }
   }, [isDemo, notes, user]);
 
@@ -365,31 +377,55 @@ export function useStickyNotes() {
     }
   }, [isDemo, user]);
 
-  const reorderNote = useCallback(async (noteId: string, targetId: string) => {
-    setNotes(prev => {
-      const sourceIndex = prev.findIndex(n => n.id === noteId);
-      const targetIndex = prev.findIndex(n => n.id === targetId);
-      if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return prev;
+  // Move a note to `category`, next to `anchor` (null = end of that category).
+  // Same-category calls are a plain reorder. Persists only the rows whose
+  // category or sort_order changed.
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
 
-      const next = [...prev];
-      const [moved] = next.splice(sourceIndex, 1);
-      next.splice(targetIndex, 0, moved);
+  const moveNote = useCallback((noteId: string, category: StickyCategory, anchor: PlaceAnchor) => {
+    const prev = notesRef.current;
+    const next = placeNote(prev, noteId, category, anchor);
+    if (next === prev) return;
+    notesRef.current = next;
+    setNotes(next);
 
-      if (user && !isDemo) {
-        void Promise.all(
-          next.map((note, index, all) =>
-            supabase
-              .from('sticky_notes')
-              .update({ sort_order: all.length - index })
-              .eq('id', note.id)
-              .eq('user_id', user.id)
-          )
-        );
+    if (!user || isDemo) return;
+
+    const before = new Map(prev.map((n, i) => [n.id, { category: n.category, sort_order: prev.length - i }]));
+    const changed = next
+      .map((n, i) => ({ id: n.id, category: n.category, sort_order: next.length - i }))
+      .filter(n => {
+        const old = before.get(n.id);
+        return !old || old.category !== n.category || old.sort_order !== n.sort_order;
+      });
+    void Promise.all(
+      changed.map(n =>
+        supabase.from('sticky_notes').update({ sort_order: n.sort_order, category: n.category }).eq('id', n.id).eq('user_id', user.id)
+      )
+    ).then(results => {
+      if (results.some(r => r.error)) {
+        console.error('Failed to save note order');
+        void fetchNotes();
       }
-
-      return next;
     });
-  }, [isDemo, user]);
+  }, [fetchNotes, isDemo, user]);
+
+  // A category was deleted: its notes move to `toCategory` (nothing is lost).
+  const reassignCategory = useCallback(async (fromCategory: StickyCategory, toCategory: StickyCategory) => {
+    if (fromCategory === toCategory) return;
+    setNotes(prev => prev.map(n => (n.category === fromCategory ? { ...n, category: toCategory } : n)));
+    if (!user || isDemo) return;
+    const { error } = await supabase
+      .from('sticky_notes')
+      .update({ category: toCategory })
+      .eq('user_id', user.id)
+      .eq('category', fromCategory);
+    if (error) {
+      console.error('Failed to reassign notes:', error);
+      void fetchNotes();
+    }
+  }, [fetchNotes, isDemo, user]);
 
   const addItem = useCallback(async (noteId: string, text: string, options?: { images?: string[]; links?: MomentLinkPreview[] }) => {
     const trimmed = text.trim();
@@ -608,6 +644,31 @@ export function useStickyNotes() {
     }
   }, [isDemo, user]);
 
+  /** Put a deleted item back at its old position (Undo). */
+  const restoreItem = useCallback(async (noteId: string, item: StickyNoteItem, index: number) => {
+    setNotes(prev => prev.map(n => {
+      if (n.id !== noteId || n.items.some(it => it.id === item.id)) return n;
+      const items = [...n.items];
+      items.splice(Math.min(Math.max(index, 0), items.length), 0, item);
+      return { ...n, items };
+    }));
+    if (!user || isDemo) return;
+    const { error } = await supabase.from('sticky_note_items').insert({
+      id: item.id,
+      note_id: noteId,
+      user_id: user.id,
+      text: item.text,
+      done: item.done,
+      sort_order: index,
+      links: (item.links || []) as unknown as Json,
+      images: item.images || [],
+    });
+    if (error) {
+      console.error('Failed to restore note item:', error);
+      setNotes(prev => prev.map(n => n.id === noteId ? { ...n, items: n.items.filter(it => it.id !== item.id) } : n));
+    }
+  }, [isDemo, user]);
+
   return {
     notes,
     loading,
@@ -615,7 +676,8 @@ export function useStickyNotes() {
     deleteNote,
     restoreNote,
     renameNote,
-    reorderNote,
+    moveNote,
+    reassignCategory,
     addItem,
     renameItem,
     attachItemLink,
@@ -624,6 +686,7 @@ export function useStickyNotes() {
     removeItemImage,
     toggleItem,
     deleteItem,
+    restoreItem,
     refetch: fetchNotes,
   };
 }

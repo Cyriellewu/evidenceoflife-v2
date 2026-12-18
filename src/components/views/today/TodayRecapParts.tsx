@@ -1,9 +1,13 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { format, parseISO } from 'date-fns';
 import { Check, Clock, Clock3, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DoodleCheck } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { Moment } from '@/types';
+import { StorageImage } from '@/components/StorageImage';
+import { ReplayDoodle } from './RecapSticker';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { supabase } from '@/integrations/supabase/client';
 import {
@@ -12,10 +16,18 @@ import {
   getImportedEventEffectiveEnd,
   parseSubtitleDetail,
   buildLocalLifeReplay,
+  buildReplayEvents,
   pickReplayLang,
+  replayStoryMatchesLang,
+  sortReplayEvents,
 } from './todayHelpers';
 
-export const recapTimeInputClassName = "min-h-8 w-[84px] rounded-lg border border-border/35 bg-[hsl(var(--surface-soft))] px-2 py-1 text-center tabular-nums text-[15px] tracking-[-0.03em] text-foreground shadow-[inset_0_1px_0_hsl(var(--surface-contrast)/0.65)] focus:outline-none focus:ring-1 focus:ring-primary/35 [&::-webkit-calendar-picker-indicator]:hidden";
+/** The small hand-drawn tick on a completed task in the Recap stream. */
+export function RecapDoneMark() {
+  return <DoodleCheck animate={false} strokeWidth={2.6} className="h-[10px] w-[10px]" />;
+}
+
+export const recapTimeInputClassName = "min-h-8 w-[84px] rounded-lg border border-border/35 bg-[hsl(var(--surface-soft))] px-2 py-1 text-center tabular-nums text-subhead tracking-[-0.03em] text-foreground shadow-[inset_0_1px_0_hsl(var(--surface-contrast)/0.65)] focus:outline-none focus:ring-1 focus:ring-primary/35 [&::-webkit-calendar-picker-indicator]:hidden";
 
 /* ── Moment Timer Summary ── */
 export function MomentTimerSummary({ title, elapsed, startedAt, onConfirm, onCancel }: {
@@ -101,7 +113,7 @@ export function MomentTimeEditor({ moment, onEditMoment }: { moment: Moment; onE
   if (moment.timer_started_at && moment.timer_ended_at) {
     return (
       <span
-        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/40 px-2.5 text-[12px] tabular-nums text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/40 px-2.5 text-footnote tabular-nums text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
         onClick={handleStartEdit}
       >
         <Clock size={13} className="flex-shrink-0" />
@@ -114,7 +126,7 @@ export function MomentTimeEditor({ moment, onEditMoment }: { moment: Moment; onE
   if (moment.timer_started_at && !moment.timer_ended_at) {
     return (
       <span
-        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/40 px-2.5 text-[12px] tabular-nums text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/40 px-2.5 text-footnote tabular-nums text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
         onClick={handleStartEdit}
       >
         <Clock size={13} className="flex-shrink-0" />
@@ -193,6 +205,8 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
   const [story, setStory] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  // null = automatic (follows the UI language).
+  const [storyLang, setStoryLang] = useState<'zh' | 'en' | null>(null);
   const lastDateKey = useRef(dateKey);
   const autoTriggered = useRef(false);
 
@@ -206,41 +220,30 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     }
   }, [dateKey]);
 
-  const events = useMemo(() => {
-    return items.filter(i => !i.isPlanOutline).map(item => {
-      const title = item.type === 'todo'
-        ? item.data.title
-        : item.type === 'imported'
-          ? item.data.title
-        : (parseSubtitleDetail(item.data.text ?? '').subtitle || item.data.emoji || 'Moment');
-      const timeStr = format(item.time, 'HH:mm');
-      let duration: string | undefined;
-      if (item.endTime) {
-        const durMin = Math.round((item.endTime.getTime() - item.time.getTime()) / 60000);
-        if (durMin > 0) duration = `${durMin}m`;
-      }
-      return { time: timeStr, title, duration };
-    });
-  }, [items]);
-
+  // The story's language: the UI language, unless the person flipped the toggle. Moment titles stay as written.
+  const replayLang = storyLang ?? pickReplayLang([], lang);
+  const events = useMemo(() => buildReplayEvents(items, replayLang), [items, replayLang]);
   const localStory = useMemo(
-    () => (localOnly ? buildLocalLifeReplay(events, lang) : null),
-    [localOnly, events, lang],
+    () => (localOnly ? buildLocalLifeReplay(events, lang, replayLang, dateKey) : null),
+    [localOnly, events, lang, replayLang],
   );
 
-  const generate = useCallback(async () => {
+  const generate = useCallback(async (target: 'zh' | 'en' = replayLang) => {
     if (localOnly || events.length < 3 || loading) return;
+    const targetEvents = target === replayLang ? events : buildReplayEvents(items, target);
     setLoading(true);
     setError(false);
     try {
       const { data, error: fnError } = await supabase.functions.invoke('life-replay', {
-        // Story language follows what the moments are written in.
-        body: { events, lang: pickReplayLang(events.map(e => e.title), lang) },
+        // Story language follows the UI language, unless the person switched
+        // it with the translate toggle. Moment titles stay as written.
+        body: { events: targetEvents, lang: target },
       });
       if (fnError) throw fnError;
-      setStory(data?.story || buildLocalLifeReplay(events, lang));
+      // A story in the other language (the model sometimes drifts) gives way to the one-language template.
+      setStory(data?.story && replayStoryMatchesLang(data.story, target) ? data.story : buildLocalLifeReplay(targetEvents, lang, target, dateKey));
     } catch {
-      const fallbackStory = buildLocalLifeReplay(events, lang);
+      const fallbackStory = buildLocalLifeReplay(targetEvents, lang, target, dateKey);
       if (fallbackStory) {
         setStory(fallbackStory);
         setError(false);
@@ -250,7 +253,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     } finally {
       setLoading(false);
     }
-  }, [events, lang, loading, localOnly]);
+  }, [events, items, lang, loading, localOnly, replayLang]);
 
   // Auto-generate when there are enough events
   useEffect(() => {
@@ -264,38 +267,144 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
   if (events.length < 3) return null;
   if (localOnly && !localStory) return null;
 
+  // The stamp on the note's last line: the day it is about, in the story's language.
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const stamp = y && m && d ? (replayLang === 'zh' ? `${m}月${d}日` : format(new Date(y, m - 1, d), 'MMM d')) : '';
+  const body = localOnly ? localStory : story && !loading ? story : null;
+
   return (
-    <div className={cn(className, 'rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.04] to-primary/[0.08] px-3.5 py-3')}>
-      <div className="mb-2 flex items-center justify-between">
+    <div
+      className={cn(
+        className,
+        'note-tone note-cream note-paper relative -rotate-1 rounded-md bg-[color:var(--note-surface)] px-4 pb-2.5 pt-4 text-[color:var(--note-ink)] motion-reduce:rotate-0',
+      )}
+    >
+      <span
+        aria-hidden
+        data-testid="life-replay-tape"
+        className="pointer-events-none absolute -top-2 left-1/2 h-4 w-11 -translate-x-1/2 rotate-2 rounded-[2px] bg-primary/30 dark:bg-primary/40"
+      />
+      <div className="mb-1.5 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <span className="text-[12px]">✨</span>
-          <p className="text-[11px] font-medium tracking-wide text-primary/70">{t('recap.lifeReplay')}</p>
+          <ReplayDoodle size={16} />
+          <p className="text-caption2 font-medium text-[color:var(--note-ink)] opacity-70">{t('recap.lifeReplay')}</p>
         </div>
-        {story && !loading && !localOnly && (
-          <button onClick={generate} className="rounded px-1 py-0.5 text-[10px] text-muted-foreground/40 transition-colors hover:bg-secondary/50 hover:text-muted-foreground">
-            ↻ {lang === 'zh' ? '重新生成' : 'Regenerate'}
-          </button>
-        )}
+        <div className="flex items-center gap-1">
+          {(localOnly ? localStory : story) && !loading && (
+            <button
+              type="button"
+              data-testid="life-replay-translate"
+              onClick={() => {
+                const next = replayLang === 'zh' ? 'en' : 'zh';
+                setStoryLang(next);
+                if (!localOnly) generate(next);
+              }}
+              aria-label={replayLang === 'zh' ? 'Show in English' : '显示中文'}
+              className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/60 transition-colors hover:bg-secondary/50 hover:text-muted-foreground"
+            >
+              {replayLang === 'zh' ? 'EN' : '中文'}
+            </button>
+          )}
+          {story && !loading && !localOnly && (
+            <button onClick={() => generate()} className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/50 transition-colors hover:bg-secondary/50 hover:text-muted-foreground">
+              ↻ {lang === 'zh' ? '重新生成' : 'Regenerate'}
+            </button>
+          )}
+        </div>
       </div>
       {loading && (
         <div className="flex items-center gap-2 py-1.5">
           <div className="h-3 w-3 rounded-full border-2 border-primary/20 border-t-primary/60 animate-spin" />
-          <span className="text-[11px] italic text-muted-foreground/50">
+          <span className="text-caption italic text-muted-foreground/60">
             {lang === 'zh' ? '正在回放你的一天...' : 'Replaying your day...'}
           </span>
         </div>
       )}
-      {(localOnly ? localStory : story && !loading ? story : null) && (
-        <p className="text-[12px] leading-[1.55] text-foreground/80 font-light">
-          {localOnly ? localStory : story}
+      {body && (
+        <p data-testid="life-replay-story" className="font-handwriting text-subhead leading-relaxed">
+          {body}
         </p>
       )}
       {error && !loading && (
         <div className="flex items-center gap-2">
-          <p className="text-[11px] text-muted-foreground/40">{t('recap.generateFailed')}</p>
-          <button onClick={generate} className="text-[10px] text-primary/60 hover:text-primary">
+          <p className="text-caption text-muted-foreground/60">{t('recap.generateFailed')}</p>
+          <button onClick={() => generate()} className="text-caption2 text-primary/60 hover:text-primary">
             {lang === 'zh' ? '重试' : 'Retry'}
           </button>
+        </div>
+      )}
+      {body && stamp && (
+        <p data-testid="life-replay-date" className="mt-1.5 text-right font-caption text-caption2 opacity-60">{stamp}</p>
+      )}
+    </div>
+  );
+}
+
+/* ── Merged row: back-to-back entries with the same name, shown once ── */
+export function MergedRecapSummary({ title, icon, start, end, count, seconds, tags, notes, photos, expanded, onToggle, onOpenPhoto }: {
+  title: string;
+  icon?: string;
+  start: Date;
+  end?: Date;
+  count: number;
+  seconds: number;
+  tags: string[];
+  notes: string[];
+  photos: string[];
+  expanded: boolean;
+  onToggle: () => void;
+  onOpenPhoto?: (index: number) => void;
+}) {
+  const { lang } = useLanguage();
+  const minutes = Math.floor(seconds / 60);
+  const duration = minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 > 0 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
+  const range = end ? `${format(start, 'HH:mm')} → ${format(end, 'HH:mm')}` : format(start, 'HH:mm');
+  const segmentsLabel = lang === 'zh' ? `${count} 段` : `${count} sessions`;
+  return (
+    <div data-testid="recap-merged-row" className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 items-start gap-2">
+        {icon && <span className="flex-shrink-0 text-subhead leading-[1.4]"><DoodleEmoji emoji={icon} /></span>}
+        <span className="min-w-0 flex-1 break-words font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] text-foreground sm:text-body sm:font-semibold">{title}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-footnote tabular-nums text-muted-foreground/65">
+        <span>{range}</span>
+        {minutes > 0 && <span><DoodleEmoji emoji="⏱" className="mr-1" />{duration}</span>}
+        <button
+          type="button"
+          data-testid="recap-merged-toggle"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          className="rounded-full bg-secondary/40 px-2 py-0.5 text-caption text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {segmentsLabel} {expanded ? '▴' : '▾'}
+        </button>
+      </div>
+      {tags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1">
+          {tags.slice(0, 4).map(tag => (
+            <span key={tag} className="inline-flex items-center rounded-full bg-foreground/[0.04] px-2 py-0.5 text-caption font-medium text-muted-foreground/70"><DoodleTagLabel tag={tag} className="text-caption2" /></span>
+          ))}
+        </div>
+      )}
+      {notes.length > 0 && (
+        <div className="space-y-1">
+          {notes.map((note, i) => (
+            <p key={i} className="line-clamp-3 whitespace-pre-wrap break-words text-footnote text-foreground/70">{note}</p>
+          ))}
+        </div>
+      )}
+      {photos.length > 0 && (
+        <div data-testid="recap-merged-photos" className="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+          {photos.map((photo, i) => (
+            <StorageImage
+              key={photo}
+              src={photo}
+              alt=""
+              draggable={false}
+              onClick={onOpenPhoto ? () => onOpenPhoto(i) : undefined}
+              className="h-14 w-14 flex-shrink-0 cursor-pointer rounded-lg border border-border/25 bg-muted/20 object-cover"
+            />
+          ))}
         </div>
       )}
     </div>

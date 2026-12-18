@@ -13,7 +13,13 @@ type LandmarkKey =
   | 'paris'
   | 'london'
   | 'san-francisco'
-  | 'tokyo';
+  | 'tokyo'
+  | 'seattle'
+  | 'portland'
+  | 'los-angeles';
+
+/** Size of a city stamp (landmark or monogram) on the Visited cities cards. */
+export const CITY_STAMP_CLASS = 'h-8 w-8 flex-shrink-0 transition-transform group-hover:scale-105';
 
 const IVORY = '#F3F0E8';
 
@@ -97,6 +103,36 @@ const ART: Record<LandmarkKey, ReactNode> = {
       <path d="M20 17 H28 L30.5 21 L27 19.8 L24 22 L21 19.8 L17.5 21 Z" fill="#FFFFFF" />
     </>
   ),
+  // Space Needle: slim waisted legs, saucer top, spire.
+  seattle: (
+    <>
+      <path d="M24 5 V13" stroke="#6C6458" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M13 15 Q24 10 35 15 Q35 19 24 19.5 Q13 19 13 15 Z" fill="#7FA79A" />
+      <path d="M21.5 19.5 L22.6 28 L19.5 38 M26.5 19.5 L25.4 28 L28.5 38 M22.6 28 H25.4" stroke="#9E98A2" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M8 40 H40" stroke="#7E9BB3" strokeWidth="1.6" strokeLinecap="round" />
+    </>
+  ),
+  // Mount Hood behind a steel bridge span over the Willamette.
+  portland: (
+    <>
+      <path d="M6 31 L22 12 L38 31 Z" fill="#6F8FA8" />
+      <path d="M22 12 L26.5 17.5 L23.5 16.5 L21 18.5 L18.5 16.5 Z" fill="#FFFFFF" />
+      <path d="M8 31 Q24 20 40 31" stroke="#5E6B78" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+      <path d="M8 31 H40" stroke="#5E6B78" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M14 27.5 V31 M20 25 V31 M26 25 V31 M32 27.5 V31" stroke="#5E6B78" strokeWidth="1" />
+      <path d="M8 36 Q24 34 40 36" stroke="#7E9BB3" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+    </>
+  ),
+  // Palm against a low orange sun.
+  'los-angeles': (
+    <>
+      <circle cx="24" cy="30" r="9" fill="#E0A34A" />
+      <path d="M8 31 H40 V38 H8 Z" fill={IVORY} />
+      <path d="M17 38 Q18 28 19 12" stroke="#8A6A52" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+      <path d="M19 12 Q12 10 8 15 M19 12 Q14 7 9 8 M19 12 Q22 6 28 8 M19 12 Q26 11 30 17" stroke="#6E9262" strokeWidth="2" strokeLinecap="round" fill="none" />
+      <path d="M8 38 H40" stroke="#BCAE97" strokeWidth="1" strokeLinecap="round" />
+    </>
+  ),
 };
 
 const ALIASES: Record<string, LandmarkKey> = {
@@ -123,6 +159,12 @@ const ALIASES: Record<string, LandmarkKey> = {
   tokyo: 'tokyo',
   东京: 'tokyo',
   东京都: 'tokyo',
+  seattle: 'seattle',
+  西雅图: 'seattle',
+  portland: 'portland',
+  波特兰: 'portland',
+  'los angeles': 'los-angeles',
+  洛杉矶: 'los-angeles',
 };
 
 /** Which landmark (if any) we draw for a city name, in English or Chinese. */
@@ -135,12 +177,31 @@ export function landmarkFor(cityName: string | null | undefined): LandmarkKey | 
   return ALIASES[key] ?? null;
 }
 
+// Hand-drawn feel, same family as DoodleCircle: a gentle turbulence displacement
+// makes every edge slightly irregular (like ink on paper), and the stamp border is
+// a wobbly, overshooting loop drawn with a round cap instead of a clean rectangle.
+const WOBBLE_FILTER_ID = 'landmark-wobble';
+const STAMP_BORDER = 'M4 5.5 C14 3.6 30 6 44 4.2 C45.6 14 43.4 30 44.4 43 C32 44.6 16 42.6 3.8 44 C5.2 32 2.8 16 4.6 4';
+
+function WobbleDefs() {
+  return (
+    <defs>
+      <filter id={WOBBLE_FILTER_ID} x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="4" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  );
+}
+
 /** A square ivory postcard; the caller sets its size and corner radius. */
 export function CityLandmark({ landmark, className }: { landmark: LandmarkKey; className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden>
+    <svg viewBox="0 0 48 48" className={className} aria-hidden data-doodle-landmark>
+      <WobbleDefs />
       <rect width="48" height="48" fill={IVORY} />
-      {ART[landmark]}
+      <g filter={`url(#${WOBBLE_FILTER_ID})`} strokeLinecap="round" strokeLinejoin="round">{ART[landmark]}</g>
+      <path d={STAMP_BORDER} fill="none" stroke="#8A7F6E" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
     </svg>
   );
 }
@@ -157,5 +218,21 @@ export function LifeMapMark({ className }: { className?: string }) {
       <path d="M33 11.5a3.6 3.6 0 0 1 3.6 3.6c0 2.7-3.6 6.4-3.6 6.4s-3.6-3.7-3.6-6.4a3.6 3.6 0 0 1 3.6-3.6z" fill="#D97757" />
       <circle cx="33" cy="15.1" r="1.3" fill={IVORY} />
     </svg>
+  );
+}
+
+/** Generic tile for any city without a drawn landmark: its initial in the accent. */
+export function CityMonogram({ name, className }: { name: string | null | undefined; className?: string }) {
+  const initial = Array.from((name ?? '').trim())[0]?.toUpperCase() ?? '·';
+  return (
+    <div
+      data-testid="city-monogram"
+      aria-hidden
+      className={`border-[1.5px] border-dashed border-primary/45 bg-primary/15 text-primary ${className ?? ''}`}
+      // Slightly irregular outline, like a stamp drawn by hand.
+      style={{ borderRadius: '46% 54% 48% 52% / 54% 46% 54% 46%' }}
+    >
+      <span className="text-footnote font-semibold leading-none">{initial}</span>
+    </div>
   );
 }

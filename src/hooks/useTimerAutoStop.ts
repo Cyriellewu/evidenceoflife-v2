@@ -17,6 +17,7 @@ import { AUTO_STOP_TIMER_HOURS, LONG_BREAK_MINUTES, inheritedPlanRange, planAuto
 import { clearPauseState, getPauseState } from '@/lib/pauseStore';
 import { trackTimerCompleted } from '@/lib/coreLoop';
 import { extractLeadingEmoji } from '@/lib/emoji';
+import { focusSessionMomentId } from '@/lib/writeSafety';
 import type { Todo } from '@/hooks/useTodos';
 
 /** Fired on window after a timer is auto-stopped, so a mounted view can drop its local timer UI state. */
@@ -30,6 +31,7 @@ export interface TimerAutoStopDeps {
   lang: string;
   updateTodo: (id: string, patch: Partial<Todo>) => Promise<boolean | void>;
   addMoment: (draft: {
+    id?: string;
     date?: string;
     text?: string;
     emoji?: string;
@@ -56,6 +58,7 @@ export function useTimerAutoStop({ todos, isDemo, userId, lang, updateTodo, addM
       ? format(new Date(sessionStartMs), 'yyyy-MM-dd')
       : undefined;
     await addMoment({
+      ...(isDemo ? {} : { id: await focusSessionMomentId(todo.id, sessionStartISO) }),
       ...(sessionDate ? { date: sessionDate } : {}),
       text: todo.title,
       emoji: extractLeadingEmoji(todo.title),
@@ -65,7 +68,7 @@ export function useTimerAutoStop({ todos, isDemo, userId, lang, updateTodo, addM
       timer_ended_at: endedAtISO,
       timer_seconds: workingSec,
     });
-  }, [addMoment]);
+  }, [addMoment, isDemo]);
 
   useEffect(() => {
     if (isDemo) return;

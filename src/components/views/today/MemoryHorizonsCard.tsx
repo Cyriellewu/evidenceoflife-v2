@@ -1,3 +1,6 @@
+import { DoodleDivider } from '@/components/DoodleDivider';
+import { PeriodSwitcher } from '@/components/PeriodSwitcher';
+import { PERIODS } from '@/lib/periods';
 import { useMemo, useState } from 'react';
 import type { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -9,12 +12,6 @@ interface MemoryHorizonsCardProps {
   // Any day within the period to summarize.
   selectedDate: Date;
 }
-
-const HORIZONS: { id: MemoryHorizon; labelKey: string }[] = [
-  { id: 'week', labelKey: 'horizon.week' },
-  { id: 'month', labelKey: 'horizon.month' },
-  { id: 'year', labelKey: 'horizon.year' },
-];
 
 function formatRange(startKey: string, endKey: string, horizon: MemoryHorizon, lang: string): string {
   const locale = lang === 'zh' ? 'zh-CN' : 'en-US';
@@ -55,34 +52,25 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
   ].filter(Boolean) as { value: number; labelKey: string }[];
 
   return (
-    <section className="rounded-2xl border border-border/40 bg-card p-4">
+    <section data-testid="memory-horizons" className="px-1">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-[17px] font-semibold tracking-tight text-foreground">{t('horizon.title')}</h3>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-footnote text-muted-foreground">
           {formatRange(digest.startKey, digest.endKey, horizon, lang)}
         </span>
       </div>
 
-      {/* Segmented control — progressive disclosure across the three layers. */}
-      <div className="mt-3 flex rounded-lg bg-secondary/60 p-0.5">
-        {HORIZONS.map(({ id, labelKey }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setHorizon(id)}
-            className={`flex-1 rounded-md py-1 text-[13px] font-medium transition-colors ${
-              horizon === id
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {t(labelKey)}
-          </button>
-        ))}
-      </div>
+      <PeriodSwitcher<MemoryHorizon>
+        testId="horizon-tabs"
+        ariaLabel={t('horizon.title')}
+        value={horizon}
+        periods={PERIODS}
+        onChange={setHorizon}
+        className="mt-2 -ml-3"
+      />
 
       {digest.moments === 0 ? (
-        <p className="mt-4 text-[15px] text-muted-foreground">{t('horizon.empty')}</p>
+        <p className="mt-4 text-subhead text-muted-foreground">{t('horizon.empty')}</p>
       ) : (
         <>
           {/* Plain numbers, no tiles: the count of stats varies, so a wrapping
@@ -91,17 +79,18 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
             {stats.map(({ value, labelKey }) => (
               <div key={labelKey}>
                 <dd className="text-[22px] font-semibold leading-none tabular-nums text-foreground">{value}</dd>
-                <dt className="mt-1 text-[13px] text-muted-foreground">{t(labelKey)}</dt>
+                <dt className="mt-1 text-footnote text-muted-foreground">{t(labelKey)}</dt>
               </div>
             ))}
           </dl>
 
           {digest.kept.length > 0 && (
-            <div className="mt-4 border-t border-border/40 pt-3">
-              <p className="text-[13px] text-muted-foreground">{t('horizon.keptLabel')}</p>
+            <div className="relative mt-4 border-t border-transparent pt-3">
+              <DoodleDivider edge="top" className="text-border/40" seed={2} />
+              <p className="text-footnote text-muted-foreground">{t('horizon.keptLabel')}</p>
               <ul className="mt-1.5 space-y-1.5">
                 {digest.kept.slice(-3).map(({ dateStr, text }) => (
-                  <li key={dateStr + text.slice(0, 8)} className="line-clamp-2 text-[15px] leading-snug text-foreground">
+                  <li key={dateStr + text.slice(0, 8)} className="line-clamp-2 text-subhead leading-snug text-foreground">
                     {text}
                   </li>
                 ))}

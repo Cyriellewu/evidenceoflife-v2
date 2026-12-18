@@ -1,3 +1,6 @@
+import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
+import { nowScrollTop } from '@/components/Calendar/nowScroll';
+import { DoodleBlockOutline, DoodleNowLine, DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { format, parseISO, isToday } from 'date-fns';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -8,11 +11,13 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { Image as ImageIcon } from 'lucide-react';
 import { EventDetailPopup } from '@/components/Calendar/EventDetailPopup';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
-import { getActivityAccentColor, getActivityTextColor, getCalendarBlockChrome } from '@/lib/activityColors';
+import { getActivityAccentColor, getActivityTextColor, getCalendarBlockChrome, getCalendarBlockOutline } from '@/lib/activityColors';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
 import { momentTitle } from "@/components/views/today/todayHelpers";
+import { useSlotCreateGuard, defaultSlotRange } from '@/components/Calendar/useSlotCreateGuard';
+import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 
 const getSubtitle = (text?: string | null): string => momentTitle(text);
 
@@ -292,14 +297,11 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
     const applyScroll = () => {
       if (!scrollRef.current || !initialScrollAnchorRef.current) return;
       const now = new Date();
-      const currentHour = now.getHours();
-      const currentMinute = now.getMinutes();
       const viewportHeight = scrollRef.current.clientHeight || 400;
 
       let targetPx: number;
       if (showNowLine) {
-        const nowPx = (currentHour + currentMinute / 60) * HOUR_HEIGHT;
-        targetPx = nowPx - viewportHeight * 0.35;
+        targetPx = nowScrollTop(now, HOUR_HEIGHT, viewportHeight);
       } else {
         const firstEvent = timeEvents.length > 0
           ? timeEvents.reduce((a, b) => (a.startHour * 60 + a.startMinute) < (b.startHour * 60 + b.startMinute) ? a : b)
@@ -308,7 +310,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
       }
 
       initialScrollAnchorRef.current.style.top = `${Math.max(0, targetPx)}px`;
-      initialScrollAnchorRef.current.scrollIntoView({ block: 'start', inline: 'nearest' });
+      scrollAnchorWithinContainers(initialScrollAnchorRef.current);
     };
 
     const timers = [
@@ -337,24 +339,47 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
   // opened this day (or any stray tap) created an event.
   const openedAtRef = useRef(Date.now());
   const dragOriginYRef = useRef<number | null>(null);
+  // Touch/pen never drag-creates (a drag is a scroll): tap shows a ghost chip,
+  // a second tap on it or a ~350ms long-press creates. See useSlotCreateGuard.
+  const touchPressRef = useRef(false);
+  const createDefault = useCallback((_t: null, startMin: number) => {
+    if (!onAddEvent) return;
+    const { startMin: s, endMin: en } = defaultSlotRange(startMin);
+    onAddEvent(date, Math.floor(s / 60), s % 60, Math.floor(en / 60), en % 60);
+  }, [date, onAddEvent]);
+  const guard = useSlotCreateGuard<null>(scrollRef, createDefault);
+  const { ghost, clearGhost } = guard;
+
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (draftRange) return; // Don't start new drag while popover is open
     if (Date.now() - openedAtRef.current < 400) return; // carry-over from the click that opened Day view
+    if (e.pointerType !== 'mouse') {
+      touchPressRef.current = true;
+      if (onAddEvent) guard.onPressStart(e, null, getMinuteFromY(e.clientY));
+      return;
+    }
+    touchPressRef.current = false;
     const min = getMinuteFromY(e.clientY);
     dragOriginYRef.current = e.clientY;
     setDragStart(min);
     setDragEnd(min);
     isDragging.current = true;
-  }, [getMinuteFromY, draftRange]);
+  }, [getMinuteFromY, draftRange, onAddEvent, guard]);
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    if (touchPressRef.current) { guard.onPressMove(e); return; }
     if (!isDragging.current || dragStart === null) return;
     if (dragOriginYRef.current != null && Math.abs(e.clientY - dragOriginYRef.current) < 8) return;
     const min = getMinuteFromY(e.clientY);
     setDragEnd(min);
-  }, [dragStart, getMinuteFromY]);
+  }, [dragStart, getMinuteFromY, guard]);
 
   const handlePointerUp = useCallback(() => {
+    if (touchPressRef.current) {
+      touchPressRef.current = false;
+      guard.onPressEnd();
+      return;
+    }
     if (!isDragging.current || dragStart === null || dragEnd === null) {
       isDragging.current = false;
       setDragStart(null);
@@ -372,7 +397,15 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
     }
     setDragStart(null);
     setDragEnd(null);
-  }, [dragStart, dragEnd, onAddEvent]);
+  }, [dragStart, dragEnd, onAddEvent, guard]);
+
+  const handlePointerCancel = useCallback(() => {
+    touchPressRef.current = false;
+    guard.onPressCancel();
+    isDragging.current = false;
+    setDragStart(null);
+    setDragEnd(null);
+  }, [guard]);
 
   const confirmDraft = useCallback(() => {
     if (!draftRange || !onAddEvent) return;
@@ -396,14 +429,16 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <DoodleWobbleDefs />
       {/* Time grid */}
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto" onScroll={guard.onScroll}>
         <div
           className="relative select-none"
           style={{ height: `${24 * HOUR_HEIGHT}px` }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
         >
           <div
             ref={initialScrollAnchorRef}
@@ -419,8 +454,8 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
               style={{ top: `${hour * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
             >
               <div className="w-14 flex-shrink-0 pr-2 -mt-2 text-right">
-                <span className="text-[12px] tabular-nums text-muted-foreground">
-                  {hour === 0 ? '' : format(new Date(2000, 0, 1, hour), 'h a')}
+                <span className="text-footnote tabular-nums text-muted-foreground">
+                  {hour === 0 ? '' : formatClockHM(hour, 0)}
                 </span>
               </div>
               <div className="flex-1 border-t border-border/20" />
@@ -436,7 +471,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
               const leftPct = col * widthPct;
               const hasPhotos = e.photos && e.photos.length > 0;
               const compactCard = heightPx < 48;
-              const titleClamp = heightPx >= 54;
+              const titleClamp = heightPx >= 66; // two title lines plus the time line
               const canShowPhotoThumb = Boolean(hasPhotos && heightPx >= 44);
               const photoThumbSize = heightPx >= 64 ? 'h-12 w-12' : 'h-8 w-8';
 
@@ -454,10 +489,13 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                     left: `calc(${leftPct}% + 1px)`,
                     width: `calc(${widthPct}% - 2px)`,
                     ...getCalendarBlockChrome(e.color, isDarkMode),
+                          // Hand-drawn outline replaces the hairline; keep its 1px so nothing shifts.
+                          border: '1px solid transparent',
                   }}
                   onClick={(ev) => { ev.stopPropagation(); setSelectedEvent(e); }}
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
+                  <DoodleBlockOutline color={getCalendarBlockOutline(e.color, isDarkMode)} radius={10} />
                   {showPhotoCover && (
                     <>
                       {e.photos?.[0] ? <StorageImage src={e.photos[0]} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" /> : null}
@@ -475,29 +513,54 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                     ) : null}
                     <div className="min-w-0 flex-1">
                       <p
-                        className="min-w-0 leading-[1.15] overflow-hidden"
-                        style={{
-                          fontSize: compactCard ? '13px' : '15px',
-                          fontWeight: 500,
-                          color: getActivityTextColor(e.color, isDarkMode, 'strong'),
-                          display: titleClamp ? '-webkit-box' : 'block',
-                          WebkitLineClamp: titleClamp ? 2 : 'unset',
-                          WebkitBoxOrient: titleClamp ? 'vertical' : 'unset',
-                          whiteSpace: titleClamp ? 'normal' : 'nowrap',
-                          textOverflow: 'ellipsis',
-                        }}
+                        className="flex min-w-0 items-baseline gap-1.5 leading-[1.15]"
                       >
-                        {e.title}
+                        <span
+                          className="min-w-0 overflow-hidden"
+                          style={{
+                            fontSize: compactCard ? '14px' : '15px',
+                            fontWeight: 500,
+                            color: getActivityTextColor(e.color, isDarkMode, 'strong'),
+                            display: titleClamp ? '-webkit-box' : 'block',
+                            WebkitLineClamp: titleClamp ? 2 : 'unset',
+                            WebkitBoxOrient: titleClamp ? 'vertical' : 'unset',
+                            whiteSpace: titleClamp ? 'normal' : 'nowrap',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {e.title}
+                        </span>
+                        {/* A block under two lines tall puts its time beside the title so it is never clipped. */}
+                        {compactCard && (
+                          <span data-testid="day-block-time-inline" className="flex-shrink-0 tabular-nums" style={{ fontSize: '13px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
+                            {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
+                          </span>
+                        )}
                       </p>
-                      <p style={{ fontSize: compactCard ? '12px' : '13px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
-                        {format(new Date(2000, 0, 1, e.startHour, e.startMinute), 'h:mm a')}
-                        {e.durationMinutes > 0 && ` – ${format(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes), 'h:mm a')}`}
-                      </p>
+                      {!compactCard && (
+                        <p data-testid="day-block-time" style={{ fontSize: '14px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
+                          {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
+                          {e.durationMinutes > 0 && ` – ${formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes))}`}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
               );
             })}
+
+            {/* Ghost chip: first tap on an empty slot; tapping it creates */}
+            {ghost && (
+              <button
+                type="button"
+                className="absolute left-0 z-20 h-8 -translate-y-1/2 rounded-full border border-dashed border-primary/50 bg-card px-3 text-footnote font-medium tabular-nums text-primary shadow-sm"
+                style={{ top: `${(ghost.minute / 60) * HOUR_HEIGHT}px` }}
+                onPointerDown={(ev) => ev.stopPropagation()}
+                onClick={(ev) => { ev.stopPropagation(); createDefault(null, ghost.minute); clearGhost(); }}
+              >
+                + {format(new Date(2000, 0, 1, Math.floor(ghost.minute / 60), ghost.minute % 60), 'HH:mm')}
+              </button>
+            )}
 
             {/* Drag preview */}
             {dragStart !== null && dragEnd !== null && Math.abs(dragEnd - dragStart) >= 15 && (
@@ -506,9 +569,9 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                 style={{ top: `${dragTopPx}px`, height: `${Math.max(dragHeightPx, 15)}px` }}
               >
                 <span className="text-xs text-primary font-medium">
-                  {format(new Date(2000, 0, 1, Math.floor(Math.min(dragStart, dragEnd) / 60), Math.min(dragStart, dragEnd) % 60), 'h:mm a')}
+                  {formatClockTime(new Date(2000, 0, 1, Math.floor(Math.min(dragStart, dragEnd) / 60), Math.min(dragStart, dragEnd) % 60))}
                   {' – '}
-                  {format(new Date(2000, 0, 1, Math.floor(Math.max(dragStart, dragEnd) / 60), Math.max(dragStart, dragEnd) % 60), 'h:mm a')}
+                  {formatClockTime(new Date(2000, 0, 1, Math.floor(Math.max(dragStart, dragEnd) / 60), Math.max(dragStart, dragEnd) % 60))}
                 </span>
               </div>
             )}
@@ -517,8 +580,8 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
             {draftRange && (() => {
               const topPx = (draftRange.startMin / 60) * HOUR_HEIGHT;
               const heightPx = Math.max(28, ((draftRange.endMin - draftRange.startMin) / 60) * HOUR_HEIGHT);
-              const startTime = format(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60), 'h:mm a');
-              const endTime = format(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60), 'h:mm a');
+              const startTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60));
+              const endTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60));
               return (
                 <>
                   {/* Highlight block */}
@@ -532,7 +595,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                     style={{ top: `${topPx + heightPx + 4}px` }}
                     onPointerDown={e => e.stopPropagation()}
                   >
-                    <p className="text-[13px] tabular-nums text-muted-foreground">{startTime} – {endTime}</p>
+                    <p className="text-footnote tabular-nums text-muted-foreground">{startTime} – {endTime}</p>
                     <input
                       ref={draftInputRef}
                       value={draftTitle}
@@ -542,14 +605,14 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                         if (e.key === 'Escape') cancelDraft();
                       }}
                       placeholder={lang === 'zh' ? '输入日程标题...' : 'Event title...'}
-                      className="w-full bg-secondary/50 rounded-lg px-3 py-2 text-[15px] focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/50"
+                      className="w-full bg-secondary/50 rounded-lg px-3 py-2 text-subhead focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/50"
                       autoFocus
                     />
                     <div className="flex items-center gap-2 justify-end">
-                      <button onClick={cancelDraft} className="text-[13px] px-3 py-1.5 rounded-lg text-muted-foreground hover:bg-secondary transition-colors">
+                      <button onClick={cancelDraft} className="text-footnote px-3 py-1.5 rounded-lg text-muted-foreground hover:bg-secondary transition-colors">
                         {lang === 'zh' ? '取消' : 'Cancel'}
                       </button>
-                      <button onClick={confirmDraft} className="text-[13px] px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium">
+                      <button onClick={confirmDraft} className="text-footnote px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium">
                         {lang === 'zh' ? '创建' : 'Create'}
                       </button>
                     </div>
@@ -561,13 +624,10 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
 
           {/* Now indicator */}
           {showNowLine && (
-            <div
-              className="absolute left-14 right-0 flex items-center z-20 pointer-events-none"
+            <DoodleNowLine
+              className="absolute left-14 right-0 z-20"
               style={{ top: `${(nowHour * 60 + nowMinute) / (24 * 60) * 24 * HOUR_HEIGHT}px` }}
-            >
-              <div className="w-2.5 h-2.5 rounded-full bg-destructive -ml-1.5" />
-              <div className="flex-1 h-[2px] bg-destructive" />
-            </div>
+            />
           )}
         </div>
       </div>

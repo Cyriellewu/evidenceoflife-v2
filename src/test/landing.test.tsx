@@ -34,25 +34,35 @@ beforeEach(() => {
 });
 
 describe('Landing page positioning', () => {
-  it('names ADHD and time blindness in the hero (en)', () => {
+  it('leads with the journal, shows a real Recap screenshot, keeps ADHD as the subtitle (en)', () => {
     localStorage.setItem('app-language', 'en');
     renderLanding();
-    expect(screen.getByText('For ADHD and time-blind days')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Where did the day go?');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Keep a journal of the life you actually lived.');
+    expect(screen.getByText(/For ADHD and time-blind days/)).toBeInTheDocument();
+    const shot = screen.getByRole('img', { name: /polaroid photos, stickers and handwritten notes/i });
+    expect(shot).toHaveAttribute('src', '/landing/recap-day.webp');
   });
 
-  it('names ADHD in the hero (zh)', () => {
+  it('leads with the journal and keeps ADHD as the subtitle (zh)', () => {
     localStorage.setItem('app-language', 'zh');
     renderLanding();
-    expect(screen.getByText('给 ADHD 和“时间盲”的你')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('这一天去哪了？');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('把你真正活过的日子，记下来。');
+    expect(screen.getByText(/给 ADHD 和“时间盲”的你/)).toBeInTheDocument();
+  });
+
+  it('has one primary call to action above the fold and no nav distractions', () => {
+    localStorage.setItem('app-language', 'en');
+    renderLanding();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Create free account/ })[0]).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).toBeNull();
   });
 
   it('says plainly it is not a medical tool and discloses analytics', () => {
     localStorage.setItem('app-language', 'en');
     renderLanding();
     expect(screen.getByText(/not a medical or diagnostic tool/)).toBeInTheDocument();
-    expect(screen.getByText(/session replay covers public pages only/i)).toBeInTheDocument();
+    expect(screen.getByText(/run on this public page only/i)).toBeInTheDocument();
   });
 
   it('makes no claims the product contradicts', () => {

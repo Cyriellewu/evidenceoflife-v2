@@ -114,3 +114,27 @@ export function parseQuickDue(raw: string, now: Date = new Date()): QuickDue {
   const title = cleanup(text.replace(/\b(?:by|due|on|at)\s*$/i, '').replace(/^(?:要|得|记得)?在?\s*/, ''));
   return { title: title || cleanup(input), date: date ? ymd(date) : null, time: explicitTime ?? defaultTime };
 }
+
+/** A new task's day and time read out of what was typed ("buy milk tomorrow 3pm"). */
+export interface QuickTask {
+  title: string;
+  /** yyyy-MM-dd, or null to keep the day being viewed. */
+  date: string | null;
+  /** HH:mm when a clock time was typed, else null (no planned time). */
+  time: string | null;
+}
+
+/**
+ * Same phrasing as the Deadlines composer (`parseQuickDue`), for the task
+ * composer. Returns null when the text names no day and no time, so the task
+ * is added exactly as typed.
+ */
+export function parseQuickTask(raw: string, now: Date = new Date()): QuickTask | null {
+  if (!raw.trim()) return null;
+  const explicitTime = takeTime(raw.trim()).time;
+  const parsed = parseQuickDue(raw, now);
+  if (!parsed.date && !explicitTime) return null;
+  // Nothing left but the date words ("tomorrow"): keep the text as the title.
+  if (!parsed.title || parsed.title === raw.trim()) return null;
+  return { title: parsed.title, date: parsed.date, time: explicitTime };
+}

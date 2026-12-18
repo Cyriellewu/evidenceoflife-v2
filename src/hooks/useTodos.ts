@@ -18,6 +18,8 @@ import {
 } from '@/lib/recurringTodos';
 import { type DueLink, parseDueLinks, serializeDueLinks } from '@/lib/dueLinks';
 import { stableWriteUuid } from '@/lib/writeSafety';
+import { STRESS_FIXTURE, buildStressTodos, buildStressSteps } from '@/lib/demoFixture';
+import { guardedTimerWrite, type GuardedStopResult } from '@/lib/guardedTimerWrite';
 
 export interface Todo {
   id: string;
@@ -29,6 +31,9 @@ export interface Todo {
   due_date: string | null;
   sort_order: number;
   created_at: string;
+  /** Last write to the row. For a completed task it is the best available
+   *  completion time (there is no completed_at column); set locally on tick. */
+  updated_at?: string;
   timer_started_at: string | null;
   timer_ended_at: string | null;
   timer_seconds: number;
@@ -172,6 +177,8 @@ function buildDemoSteps(targetDate: string): Record<string, TodoStep[]> {
 
 export type AddTodoOptions = {
   isRecurring?: boolean;
+  /** yyyy-MM-dd to file the task on another day than the one this hook shows. */
+  date?: string;
   plan_started_at?: string | null;
   plan_ended_at?: string | null;
   timer_started_at?: string | null;
@@ -193,6 +200,8 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
   const [stepsByParent, setStepsByParent] = useState<Record<string, TodoStep[]>>({});
   const [loading, setLoading] = useState(true);
   const fetchGen = useRef(0);
+  /** Demo only: sample task ids deleted this visit, so a refetch does not re-seed them. */
+  const demoDeletedIds = useRef(new Set<string>());
   const pendingAddsRef = useRef(new Set<string>());
 
   const rollOverYesterdayTodos = useCallback(async () => {
@@ -436,9 +445,18 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     }
 
     if (!user || isDemo) {
-      setTodos(isDemo ? buildDemoTodos(targetDate) : []);
+      setTodos(prev => {
+        if (!isDemo) return [];
+        // Sample tasks deleted this visit stay deleted (PlanView refetches after every delete).
+        const seeded = [...buildDemoTodos(targetDate), ...(STRESS_FIXTURE ? buildStressTodos(targetDate) : [])]
+          .filter(t => !demoDeletedIds.current.has(t.id));
+        // Demo has no database: tasks added this visit (e.g. a meal from the food wheel) survive a refetch.
+        const seededIds = new Set(seeded.map(t => t.id));
+        const added = prev.filter(t => t.date === targetDate && !seededIds.has(t.id));
+        return [...added, ...seeded];
+      });
       setPastDayOpenTodos([]);
-      setStepsByParent(isDemo ? buildDemoSteps(targetDate) : {});
+      setStepsByParent(isDemo ? { ...buildDemoSteps(targetDate), ...(STRESS_FIXTURE ? buildStressSteps(targetDate) : {}) } : {});
       setLoading(false);
       return;
     }
@@ -615,7 +633,10 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     options?: AddTodoOptions,
   ): Promise<Todo | null> => {
     if (!user) return null;
-    const addKey = JSON.stringify([targetDate, title.trim(), timeSegment, dueDate || null, options || null]);
+    const addDate = options?.date || targetDate;
+    // A task for another day isn't shown in this day's list.
+    const sameDay = addDate === targetDate;
+    const addKey = JSON.stringify([addDate, title.trim(), timeSegment, dueDate || null, options || null]);
     if (pendingAddsRef.current.has(addKey)) return null;
     pendingAddsRef.current.add(addKey);
     try {
@@ -624,7 +645,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     const seedProgress = options?.progress ?? (seedCompleted ? 100 : 0);
     const tempId = crypto.randomUUID();
     const optimistic: Todo = {
-      id: tempId, title, date: targetDate, time_segment: timeSegment,
+      id: tempId, title, date: addDate, time_segment: timeSegment,
       progress: seedProgress, is_completed: seedCompleted, due_date: dueDate || null,
       sort_order: todos.length, created_at: new Date().toISOString(),
       timer_started_at: options?.timer_started_at ?? null,
@@ -635,14 +656,14 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
       plan_ended_at: options?.plan_ended_at ?? null,
       is_recurring: isRecurring,
     };
-    setTodos(prev => [optimistic, ...prev]);
+    if (sameDay) setTodos(prev => [optimistic, ...prev]);
 
     if (isDemo) return optimistic;
 
     const { data, error } = await supabase
       .from('todos')
       .insert({
-        user_id: user.id, title, date: targetDate,
+        user_id: user.id, title, date: addDate,
         time_segment: timeSegment, due_date: dueDate || null,
         sort_order: todos.length,
         ...(isRecurring ? { is_recurring: true } : {}),
@@ -657,7 +678,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
       .single();
     if (!error && data) {
       const todo = data as Todo;
-      setTodos(prev => prev.map(t => t.id === tempId ? todo : t));
+      if (sameDay) setTodos(prev => prev.map(t => t.id === tempId ? todo : t));
       // Every real (non-demo) task; no title or other user text is sent.
       trackEvent('todo_created', {
         has_plan_time: !!(options?.plan_started_at),
@@ -672,7 +693,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
       }
       return todo;
     } else {
-      setTodos(prev => prev.filter(t => t.id !== tempId));
+      if (sameDay) setTodos(prev => prev.filter(t => t.id !== tempId));
       return null;
     }
     } finally {
@@ -681,30 +702,35 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
   }, [user, targetDate, todos.length, isDemo]);
 
   const updateTodo = useCallback(async (id: string, updates: Partial<Todo>) => {
+    // Local-only: stamp the completion moment so the timeline can place a
+    // completed task that has no plan/timer. Never sent to the database.
+    const localUpdates: Partial<Todo> = updates.is_completed === true
+      ? { ...updates, updated_at: new Date().toISOString() }
+      : updates;
     if (isDemo) {
       setTodos(prev => {
-        const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
+        const next = prev.map(t => t.id === id ? { ...t, ...localUpdates } : t);
         if (updates.date && updates.date !== targetDate) {
           return next.filter(t => t.id !== id);
         }
         return next;
       });
       setPastDayOpenTodos(prev => {
-        const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
+        const next = prev.map(t => t.id === id ? { ...t, ...localUpdates } : t);
         return next.filter(t => !t.is_completed);
       });
       return true;
     }
     // Optimistic update — apply immediately so UI reflects changes without DB round-trip delay
     setTodos(prev => {
-      const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
+      const next = prev.map(t => t.id === id ? { ...t, ...localUpdates } : t);
       if (updates.date && updates.date !== targetDate) {
         return next.filter(t => t.id !== id);
       }
       return next;
     });
     setPastDayOpenTodos(prev => {
-      const next = prev.map(t => t.id === id ? { ...t, ...updates } : t);
+      const next = prev.map(t => t.id === id ? { ...t, ...localUpdates } : t);
       return next.filter(t => !t.is_completed);
     });
     // A task placed on the timeline: a patch that sets only the plan range.
@@ -720,8 +746,30 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     return !error;
   }, [isDemo, targetDate, user?.id]);
 
+  /**
+   * Stop or complete a running timer only if the row is still the session this
+   * tab saw (same timer_started_at, not ended). On 'stale' (another tab, device
+   * or the Claude connector already stopped or restarted it) nothing is written
+   * and the todos are refetched silently. Demo mode never touches supabase.
+   */
+  const stopTimerGuarded = useCallback(async (id: string, snapStart: string, patch: Partial<Todo>): Promise<GuardedStopResult> => {
+    const applyLocal = () => {
+      setTodos(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t));
+      setPastDayOpenTodos(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t).filter(t => !t.is_completed));
+    };
+    if (isDemo) {
+      applyLocal();
+      return 'applied';
+    }
+    const result = await guardedTimerWrite(supabase, id, snapStart, patch as Record<string, unknown>);
+    if (result === 'applied') applyLocal();
+    else if (result === 'stale') void fetchTodos();
+    return result;
+  }, [isDemo, fetchTodos]);
+
   const deleteTodo = useCallback(async (id: string) => {
     if (isDemo) {
+      demoDeletedIds.current.add(id);
       setTodos(prev => prev.filter(t => t.id !== id));
       setPastDayOpenTodos(prev => prev.filter(t => t.id !== id));
       setStepsByParent(prev => {
@@ -755,6 +803,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
 
   const restoreTodo = useCallback(async (todo: Todo) => {
     // Re-insert a just-deleted todo (undo). Preserve original fields & order.
+    demoDeletedIds.current.delete(todo.id);
     setTodos(prev => {
       if (prev.some(t => t.id === todo.id)) return prev;
       const next = [...prev, todo];
@@ -783,14 +832,23 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     // Carried-over tasks from previous days live in pastDayOpenTodos (they are
     // surfaced in today's main list too), so look there as well — otherwise
     // ticking a carried task's checkbox would silently no-op.
-    const todo = todos.find(t => t.id === id) ?? pastDayOpenTodos.find(t => t.id === id);
+    const own = todos.find(t => t.id === id);
+    const todo = own ?? pastDayOpenTodos.find(t => t.id === id);
     if (!todo) return;
     const newCompleted = !todo.is_completed;
+    // A task carried over from an earlier day is finished *today*: move it onto
+    // the day being viewed (only today surfaces carried tasks) so it lands in
+    // today's Done. Otherwise it would be neither open nor today's and vanish.
+    if (!own && newCompleted && todo.date !== targetDate) {
+      setTodos(prev => (prev.some(t => t.id === id) ? prev : [...prev, { ...todo, date: targetDate }]));
+      await updateTodo(id, { is_completed: true, progress: 100, date: targetDate });
+      return;
+    }
     await updateTodo(id, {
       is_completed: newCompleted,
       progress: newCompleted ? 100 : todo.progress,
     });
-  }, [todos, pastDayOpenTodos, updateTodo]);
+  }, [todos, pastDayOpenTodos, updateTodo, targetDate]);
 
   const addStep = useCallback(async (
     parentId: string,
@@ -1048,5 +1106,5 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
   }, [user, isDemo, todos, pastDayOpenTodos]);
 
 
-  return { todos, pastDayOpenTodos, loading, stepsByParent, addTodo, updateTodo, deleteTodo, restoreTodo, toggleComplete, addStep, toggleStep, deleteStep, updateStepPlanTime, updateStepTitle, updateStepLink, startStepTimer, stopStepTimer, toggleRecurring, refetch: fetchTodos };
+  return { todos, pastDayOpenTodos, loading, stepsByParent, addTodo, updateTodo, stopTimerGuarded, deleteTodo, restoreTodo, toggleComplete, addStep, toggleStep, deleteStep, updateStepPlanTime, updateStepTitle, updateStepLink, startStepTimer, stopStepTimer, toggleRecurring, refetch: fetchTodos };
 }

@@ -1,7 +1,10 @@
 import { useMemo } from 'react';
-import { Clock3, MapPin, ArrowRight } from 'lucide-react';
+import { useGazetteerReady } from '@/hooks/useGazetteerReady';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
+import { MapPin, ArrowRight } from 'lucide-react';
 import type { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
+import { displayPlaceName } from '@/lib/geoPlaceName';
 import { StorageImage } from '@/components/StorageImage';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 
@@ -107,7 +110,8 @@ export function pickOnThisDayMemory(moments: Moment[], selectedDate: Date): Memo
 // "On This Day / Life Replay" — proactively brings a past day back into view so
 // the act of planning today is grounded in evidence of who you've already been.
 export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCardProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
 
   const memory = useMemo<Memory | null>(
     () => pickOnThisDayMemory(moments, selectedDate),
@@ -129,37 +133,38 @@ export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCar
   const { moment } = memory;
   const thumb = moment.photos && moment.photos.length > 0 ? moment.photos[0] : null;
   const text = momentTitle(moment.text);
-  const place = moment.location?.name;
+  const place = moment.location ? displayPlaceName(moment.location.name, lang).text : undefined;
 
   return (
     <button
       type="button"
+      data-testid="on-this-day-card"
       onClick={() => onRevisit(memory.dateStr)}
-      className="group w-full rounded-2xl border border-[#e8ddc4]/70 bg-gradient-to-b from-[#fbf6ea] to-[#f6efdf] p-4 text-left shadow-[0_8px_24px_rgba(120,100,60,0.06)] transition-shadow hover:shadow-[0_10px_28px_rgba(120,100,60,0.12)] dark:border-foreground/[0.12] dark:from-foreground/[0.05] dark:to-foreground/[0.02]"
+      className="group block min-h-[44px] w-full px-1 text-left"
     >
-      <div className="flex items-center gap-2">
-        <Clock3 size={15} className="text-[#b59a5e] dark:text-foreground/55" />
-        <h3 className="text-sm font-semibold text-[#6e5b38] dark:text-foreground/85">{t('onThisDay.title')}</h3>
-        <span className="ml-auto text-[11px] font-medium text-[#9a8a66] dark:text-foreground/45">{label}</span>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-headline text-foreground">{t('onThisDay.title')}</h3>
+        <span className="text-footnote text-muted-foreground">{label}</span>
       </div>
 
       <div className="mt-3 flex gap-3">
         {thumb && (
+          // A photo is a picture: it stays a small print.
           <StorageImage
             src={thumb}
             alt=""
-            className="h-16 w-16 flex-shrink-0 rounded-xl object-cover ring-1 ring-[#e8ddc4]/70 dark:ring-foreground/[0.1]"
+            className="h-16 w-16 flex-shrink-0 rounded-md object-cover shadow-sm"
           />
         )}
         <div className="min-w-0 flex-1">
-          {moment.emoji && <span className="mr-1.5 text-base">{moment.emoji}</span>}
+          {moment.emoji && <span className="mr-1.5 text-base"><DoodleEmoji emoji={moment.emoji} /></span>}
           {text ? (
-            <span className="text-[13px] leading-6 text-[#544832] dark:text-foreground/85">{text}</span>
+            <span className="text-subhead leading-snug text-foreground">{text}</span>
           ) : (
-            <span className="text-[13px] leading-6 text-[#9a8a66] dark:text-foreground/50">{t('onThisDay.noText')}</span>
+            <span className="text-subhead leading-snug text-muted-foreground">{t('onThisDay.noText')}</span>
           )}
           {place && (
-            <span className="mt-1 flex items-center gap-1 text-[11px] text-[#9a8a66] dark:text-foreground/50">
+            <span className="mt-1 flex items-center gap-1 text-footnote text-muted-foreground">
               <MapPin size={11} />
               {place}
             </span>
@@ -167,7 +172,7 @@ export function OnThisDayCard({ moments, selectedDate, onRevisit }: OnThisDayCar
         </div>
       </div>
 
-      <span className="mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-[#9a7c3e] group-hover:gap-1.5 dark:text-foreground/70">
+      <span className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-footnote font-semibold text-foreground/80 group-hover:gap-1.5">
         {t('onThisDay.revisit')}
         <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
       </span>

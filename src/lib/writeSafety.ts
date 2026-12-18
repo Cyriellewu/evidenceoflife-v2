@@ -44,3 +44,14 @@ export async function stableWriteUuid(...parts: string[]): Promise<string> {
 export function isUniqueViolation(error: unknown): boolean {
   return String((error as { code?: unknown } | null)?.code || '') === '23505';
 }
+
+/**
+ * Deterministic id of the moment that records one focus session. The same id is
+ * derived by the eol-mcp server, so whichever side stops the timer, one session
+ * is one row. The start is normalised to canonical ISO (`Date#toISOString`) so
+ * `+00:00` and `Z` spellings of the same instant agree.
+ */
+export function focusSessionMomentId(todoId: string, startISO: string): Promise<string> {
+  const ms = new Date(startISO).getTime();
+  return stableWriteUuid('focus-session', todoId, Number.isFinite(ms) ? new Date(ms).toISOString() : startISO);
+}

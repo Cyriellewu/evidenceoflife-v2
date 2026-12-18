@@ -18,6 +18,7 @@
  */
 
 import { extractLeadingEmoji } from '@/lib/emoji';
+import type { Todo, TodoStep } from '@/hooks/useTodos';
 
 export interface PauseState {
   /** epoch ms when the current pause began, or null if not paused */
@@ -46,6 +47,81 @@ const toMs = (iso: string | null | undefined): number | null => {
 export function isTimerRunning(t: TimerFields, now = Date.now()): boolean {
   const start = toMs(t.timer_started_at);
   return start != null && !t.timer_ended_at && start <= now;
+}
+
+/**
+ * Every timer the shell chip should show: this day's running todos plus one
+ * carried over from yesterday that is still going (a cross-midnight session),
+ * each once. The predicate is wrapped on purpose: handing it straight to
+ * `filter` feeds the array index in as `now`, and every timer then reads as
+ * "starts in the future", so no chip ever showed outside the Plan view.
+ */
+export function collectRunningTodos<T extends { id: string; timer_started_at: string | null; timer_ended_at: string | null }>(
+  todos: readonly T[],
+  prevDayTodos: readonly T[] | undefined,
+  now = Date.now(),
+): T[] {
+  const running = todos.filter(t => isTodoTimerRunning(t, now));
+  const carried = (prevDayTodos ?? []).filter(
+    t => isTodoTimerRunning(t, now) && !todos.some(td => td.id === t.id),
+  );
+  return [...running, ...carried];
+}
+
+export interface RunningStep {
+  step: TodoStep;
+  parentId: string;
+  parentTitle: string;
+  /** Todo-shaped view of the step so the shared FloatingTimer can render it.
+   *  Its start is back-dated by the banked seconds, so the capsule reads
+   *  timer_seconds + (now - timer_started_at), the step's lifetime time. */
+  todo: Todo;
+}
+
+/**
+ * Steps whose own timer is running, each once, skipping steps of a completed
+ * parent (a forgotten step must not float forever). Step timers live only in
+ * `stepsByParent`, so the todo-level scan above never sees them.
+ */
+export function collectRunningSteps(
+  stepsByParent: Readonly<Record<string, readonly TodoStep[]>>,
+  todos: readonly Todo[],
+  now = Date.now(),
+): RunningStep[] {
+  const out: RunningStep[] = [];
+  const seen = new Set<string>();
+  for (const [parentId, steps] of Object.entries(stepsByParent)) {
+    const parent = todos.find(t => t.id === parentId);
+    if (parent?.is_completed) continue;
+    for (const step of steps) {
+      if (seen.has(step.id) || !isTimerRunning({ timer_started_at: step.timer_started_at ?? null, timer_ended_at: null }, now)) continue;
+      seen.add(step.id);
+      const banked = Math.max(0, step.timer_seconds ?? 0);
+      out.push({
+        step,
+        parentId,
+        parentTitle: parent?.title ?? '',
+        todo: {
+          id: step.id,
+          title: step.title,
+          date: parent?.date ?? '',
+          time_segment: parent?.time_segment ?? 'anytime',
+          progress: 0,
+          is_completed: false,
+          due_date: null,
+          sort_order: step.sort_order,
+          created_at: parent?.created_at ?? '',
+          timer_started_at: new Date(new Date(step.timer_started_at as string).getTime() - banked * 1000).toISOString(),
+          timer_ended_at: null,
+          timer_seconds: 0,
+          tags: parent?.tags ?? [],
+          plan_started_at: null,
+          plan_ended_at: null,
+        },
+      });
+    }
+  }
+  return out;
 }
 
 /**
@@ -98,11 +174,24 @@ export function timelineDropPatch(o: {
   return { plan_started_at: o.startISO, plan_ended_at: o.endISO };
 }
 
+/**
+ * The pause that applies to the session starting at `startMs`. A pause that
+ * began BEFORE the session started belongs to an earlier session (the timer was
+ * stopped and restarted elsewhere, e.g. by the Claude connector, leaving this
+ * device's stored pause behind), so it is ignored. A pause at exactly the start
+ * still counts.
+ */
+export function livePausedAt(pause: PauseState | undefined, startMs: number): number | null {
+  const at = pause?.pausedAt;
+  return at != null && at >= startMs ? at : null;
+}
+
 /** Seconds of real work in the current session (pauses excluded, never negative). */
 export function sessionElapsedSec(startISO: string | null | undefined, pause: PauseState | undefined, now: number): number {
   const start = toMs(startISO);
   if (start == null) return 0;
-  const ongoingPause = pause?.pausedAt != null ? Math.max(0, now - pause.pausedAt) : 0;
+  const pausedAt = livePausedAt(pause, start);
+  const ongoingPause = pausedAt != null ? Math.max(0, now - pausedAt) : 0;
   const paused = Math.max(0, pause?.totalPausedMs ?? 0) + ongoingPause;
   return Math.max(0, Math.floor((now - start - paused) / 1000));
 }
@@ -145,11 +234,12 @@ export function planAutoStop(
   if (!isTimerRunning(t, now)) return null;
   const start = toMs(t.timer_started_at)!;
   const capMs = capHours * 3600 * 1000;
-  const longBreak = pause?.pausedAt != null && now - pause.pausedAt >= breakMinutes * 60_000;
+  const pausedAt = livePausedAt(pause, start);
+  const longBreak = pausedAt != null && now - pausedAt >= breakMinutes * 60_000;
   if (now - start < capMs && !longBreak) return null;
 
   const finishedPauses = Math.max(0, pause?.totalPausedMs ?? 0);
-  const lastWork = pause?.pausedAt != null ? Math.min(pause.pausedAt, now) : now;
+  const lastWork = pausedAt != null ? Math.min(pausedAt, now) : now;
   const workedMs = Math.max(0, lastWork - start - finishedPauses);
   const cappedWorkMs = Math.min(workedMs, capMs);
   const endMs = Math.min(lastWork, start + finishedPauses + cappedWorkMs);
@@ -305,6 +395,11 @@ export interface PlanStopInput {
   endedAtISO: string;
   /** the day PlanView is showing (yyyy-MM-dd) */
   viewedDate: string;
+  /**
+   * The start the person set by hand ("I really began at 2"). Wins over the
+   * saved start and over a same-day plan slot; the guard keeps the saved one.
+   */
+  startedAtISO?: string | null;
 }
 
 export interface PlanStopResult {
@@ -340,7 +435,9 @@ export function planStop(input: PlanStopInput): PlanStopResult {
     };
   }
 
-  const range = inheritedPlanRange(todo);
+  const editedStart = input.startedAtISO && toMs(input.startedAtISO) != null ? input.startedAtISO : null;
+  const range = editedStart ? null : inheritedPlanRange(todo);
+  const sessionStart = editedStart ?? range?.startISO ?? todo.timer_started_at;
   const endsOnOtherDay = localDayOf(new Date(endedAtISO).getTime()) !== viewedDate;
   const banked = (todo.timer_seconds || 0) + workingSec;
 
@@ -372,7 +469,7 @@ export function planStop(input: PlanStopInput): PlanStopResult {
     };
   } else {
     todoPatch = {
-      timer_started_at: detach ? null : (range?.startISO ?? todo.timer_started_at),
+      timer_started_at: detach ? null : sessionStart,
       timer_ended_at: detach ? null : endedAtISO,
       timer_seconds: banked,
       ...(kind === 'complete'
@@ -382,10 +479,10 @@ export function planStop(input: PlanStopInput): PlanStopResult {
   }
 
   // logFocusSessionMoment skips a session with no start or no work
-  const momentDraft = detach && todo.timer_started_at && workingSec > 0
+  const momentDraft = detach && sessionStart && workingSec > 0
     ? buildSessionMomentDraft(
         todo,
-        range?.startISO ?? todo.timer_started_at,
+        sessionStart,
         endedAtISO,
         workingSec,
         extractLeadingEmoji(todo.title),
@@ -400,6 +497,51 @@ export function planStop(input: PlanStopInput): PlanStopResult {
       : null,
     analyticsSource: kind === 'save_continue' ? 'save_continue' : 'complete',
   };
+}
+
+export type EditedStartResult =
+  | { ok: true; startMs: number }
+  | { ok: false; reason: 'invalid' | 'too-early' | 'after-end'; earliestMs: number };
+
+/**
+ * The earliest start a running session can be moved back to: not past the
+ * forgotten-timer cap (a start further back would be auto-stopped at once),
+ * and not before the day the session started (its block stays on that day).
+ */
+export function earliestEditableStart(originalStartMs: number, now: number, capHours = AUTO_STOP_TIMER_HOURS): number {
+  const d = new Date(originalStartMs);
+  const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.max(dayStart, now - capHours * 3600_000 + 60_000);
+}
+
+/**
+ * "I started the timer at 4 but really began at 2": the start a typed HH:mm
+ * means. The time is the latest one at or before now (so 23:30 typed just after
+ * midnight is yesterday), bounded by `earliestEditableStart`, and it must leave
+ * room for the paused time before the end (now unless an end was chosen).
+ */
+export function resolveEditedStart(input: {
+  hm: string;
+  originalStartMs: number;
+  now: number;
+  /** paused time inside the session, ms */
+  pausedMs: number;
+  /** the session's end when one was chosen; defaults to now */
+  endMs?: number | null;
+  capHours?: number;
+}): EditedStartResult {
+  const { hm, originalStartMs, now, pausedMs } = input;
+  const earliestMs = earliestEditableStart(originalStartMs, now, input.capHours);
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hm.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return { ok: false, reason: 'invalid', earliestMs };
+  const d = new Date(now);
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  if (d.getTime() > now) d.setDate(d.getDate() - 1);
+  const startMs = d.getTime();
+  if (startMs < earliestMs) return { ok: false, reason: 'too-early', earliestMs };
+  const endMs = input.endMs ?? now;
+  if (startMs + Math.max(0, pausedMs) >= endMs) return { ok: false, reason: 'after-end', earliestMs };
+  return { ok: true, startMs };
 }
 
 /**

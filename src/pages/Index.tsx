@@ -1,10 +1,15 @@
 import { PageTitleInTopBarContext } from '@/components/sheet/SheetShell';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { isRouteRecordingEnabled, startRouteRecorder } from '@/lib/routeRecorder';
+import { stickOnToday as stickDishOnToday } from '@/lib/stickOnToday';
 import { useState, useCallback, useEffect, useMemo, useRef, Component, type ErrorInfo, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { STICKER_LAB_PATH, tabForSheet, type SheetKey } from '@/components/navConfig';
 import { toast } from 'sonner';
+import { anchoredTodayStr } from '@/lib/demoAnchor';
+import { addMealToDay, type MealSlot } from '@/lib/foodWheel';
 import { useDues } from '@/hooks/useDues';
+import { pickUpcoming, dueDayKeys, dueTitlesByDay } from '@/lib/upcomingGlance';
 import { DueNotifications } from '@/components/DueNotifications';
 import { usePlaces } from '@/hooks/usePlaces';
 import { cn } from '@/lib/utils';
@@ -13,8 +18,18 @@ import { format, isSameDay, parseISO, subDays } from 'date-fns';
 import { SideNav } from '@/components/SideNav';
 import { SheetSwitcher } from '@/components/sheet/SheetSwitcher';
 import { MobileNavChrome } from '@/components/MobileNavChrome';
-import { PlanPaneSwitcher, writePlanMobilePane } from '@/components/PlanPaneSwitcher';
+import { PlanPaneSwitcher, writePlanMobilePane, readPlanMobilePane, PLAN_MOBILE_PANE_EVENT, type PlanMobilePane, type TodayPane } from '@/components/PlanPaneSwitcher';
+import { TodaySwitcherDock } from '@/components/TodaySwitcherDock';
+import { useTextEntryFocus } from '@/hooks/useTextEntryFocus';
+import { useScrollDirectionState } from '@/hooks/useScrollDirectionState';
+import { useTodayPaneSwipe } from '@/hooks/useTodayPaneSwipe';
+import { useFollowToday } from '@/hooks/useFollowToday';
+import { useLongAwayReturn } from '@/hooks/useLongAwayReturn';
+import { markPaneDirection } from '@/lib/todayPaneSwipe';
 import { useAuth } from '@/hooks/useAuth';
+import { useTabNavigation } from '@/hooks/useTabNavigation';
+import { useBackToClose } from '@/hooks/useBackToClose';
+import { SubPageBack } from '@/components/SubPageBack';
 import { dismissFirstRunGuide, getFirstRunFunnelEvents, getFirstRunSteps, isFirstRunAccount, isFirstRunGuideDismissed } from '@/lib/firstRun';
 import { trackEvent, trackOncePerUser } from '@/lib/analytics';
 import { reportClientError } from '@/lib/errorReporting';
@@ -26,16 +41,19 @@ import { CalendarView } from '@/components/views/CalendarView';
 import { MapView } from '@/components/views/MapView';
 import { DuesView } from '@/components/views/DuesView';
 import { HabitsView } from '@/components/views/HabitsView';
+import { FoodDrawSheet } from '@/components/views/FoodDrawSheet';
+import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
 import { ProfileView } from '@/components/views/ProfileView';
 import { StickyNotesView } from '@/components/views/StickyNotesView';
-import { LinksView } from '@/components/views/LinksView';
 import { VoiceInputSheet } from '@/components/VoiceInputSheet';
 import { useMoments } from '@/hooks/useMoments';
 import { useTodos, type Todo } from '@/hooks/useTodos';
-import { isTodoTimerRunning as isActivelyRunningTodo } from '@/lib/focusTimer';
+import { collectRunningSteps, collectRunningTodos } from '@/lib/focusTimer';
 import { onPauseChange, pauseStates as sharedPauseStates } from '@/lib/pauseStore';
 import { usePrevDayTodos } from '@/hooks/usePrevDayTodos';
 import { useImportedEvents } from '@/hooks/useImportedEvents';
+import { useGoogleCalendarEvents } from '@/hooks/useGoogleCalendarEvents';
+import { mergeGoogleWithImported } from '@/lib/googleCalendarTimeline';
 import { useProfile } from '@/hooks/useProfile';
 import { Moment, TabType, TodayMode } from '@/types';
 import { showUndoToast } from '@/lib/undoToast';
@@ -43,7 +61,12 @@ import { useFocusTimer } from '@/hooks/useFocusTimer';
 import { useTimerAutoStop } from '@/hooks/useTimerAutoStop';
 import { FocusTimerOverlay, FloatingTimer } from '@/components/FocusTimerOverlay';
 import { FocusRecapPrompt, type FocusRecapDraft } from '@/components/FocusRecapPrompt';
+import { getTimerLayout } from '@/lib/timerLayout';
+import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
+import { useTimerPillReserve } from '@/lib/timerPillReserve';
+import { scrollToTask } from '@/lib/scrollToTask';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { isPhotoReorderOnly } from '@/components/composer/photoReorder';
 
 function safeTimeLabel(value: string | null | undefined) {
   if (!value) return null;
@@ -85,8 +108,14 @@ class AppSectionErrorBoundary extends Component<
   }
 }
 
+/** The "‹ Day" word on a sub-page names the page Back returns to. */
+const PARENT_LABEL_KEY: Partial<Record<TabType, string>> = {
+  today: 'nav.today', calendar: 'nav.calendar', map: 'nav.places', profile: 'nav.profile',
+};
+
 const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { t, lang } = useLanguage();
   const isEmbeddedDemo = searchParams.get('embed') === '1';
   const forcedDemoStep = searchParams.get('demoStep');
@@ -135,11 +164,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     !landingDemoMode && !isEmbeddedDemo && isFirstRunAccount({ isDemo, createdAt: user?.created_at })
   ));
   const [guideDismissed, setGuideDismissed] = useState(() => isFirstRunGuideDismissed(user?.id));
-  const [todayMode, setTodayMode] = useState<TodayMode>(() => {
-    if (typeof window === 'undefined') return 'plan';
-    if (isFirstRun && !guideDismissed) return 'plan';
-    return window.matchMedia('(max-width: 767px)').matches ? 'recap' : 'plan';
-  });
+  // Plan (Tasks pane on a phone) is the default on every screen size. Phones
+  // used to open on Recap; Recap is one swipe/tap away on the switcher.
+  const [todayMode, setTodayMode] = useState<TodayMode>('plan');
   const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
   // Words already dictated in a composer, handed to the smart sorter.
   const [voiceSeed, setVoiceSeed] = useState<string | null>(null);
@@ -147,22 +174,66 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setVoiceSeed(seedText?.trim() ? seedText.trim() : null);
     setVoiceSheetOpen(true);
   }, []);
+  // Phone navigation is a side drawer (MobileNavChrome): opened by the left-edge swipe (keyboard: a hidden Open menu button).
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Phone Today panes (Tasks | Timeline | Recap): the plan sub-pane lives in
+  // localStorage + an event (PlanPaneSwitcher); mirror it here for swipes.
+  const [planPane, setPlanPane] = useState<PlanMobilePane>(() => readPlanMobilePane());
+  useEffect(() => {
+    const onChange = (event: Event) => {
+      const next = (event as CustomEvent<PlanMobilePane>).detail;
+      if (next === 'list' || next === 'timeline') setPlanPane(next);
+    };
+    window.addEventListener(PLAN_MOBILE_PANE_EVENT, onChange);
+    return () => window.removeEventListener(PLAN_MOBILE_PANE_EVENT, onChange);
+  }, []);
   // Pending "focus this place on the map" request, carried into MapView when we jump there.
   const [mapFocus, setMapFocus] = useState<{ name: string; lat: number; lng: number; token: number } | null>(null);
   // Only one side sheet can be open at a time.
-  const [activeSheet, setActiveSheet] = useState<'notes' | 'dues' | 'habits' | 'links' | null>(null);
-  const openDues = useCallback(() => setActiveSheet('dues'), []);
-  const librarySwitcher = (
-    <SheetSwitcher<'notes' | 'links'>
-      options={[
-        { key: 'notes', label: lang === 'zh' ? '笔记' : 'Notes' },
-        { key: 'links', label: lang === 'zh' ? '链接' : 'Links' },
-      ]}
-      value={activeSheet === 'links' ? 'links' : 'notes'}
-      onChange={setActiveSheet}
-    />
+  const [activeSheet, setActiveSheet] = useState<SheetKey | null>(null);
+  // Phone Today: the Tasks | Timeline | Recap switcher rests as a pill left of the composer (collapsed); tapping it expands the full control under the composer.
+  // html[data-today-switcher] reserves its height for the fixed docks (index.css).
+  const showTodaySwitcher = isMobile && activeTab === 'today' && !activeSheet && (publicDemo || !landingDemoMode);
+  // While typing (keyboard open) the switcher is hidden so only the input shows,
+  // and its reserved height is released.
+  const typing = useTextEntryFocus(showTodaySwitcher);
+  const currentTodayPane: TodayPane = todayMode === 'recap' ? 'recap' : planPane;
+  // Collapsed by default (one pill left of the composer); only a tap on the pill expands it.
+  const { state: switcherState, expand: expandSwitcher, collapse: collapseSwitcher } = useScrollDirectionState(showTodaySwitcher && !mobileNavOpen, currentTodayPane);
+  // Reserves the dock's height (expanded) or the pill's width (collapsed) for the fixed composers (index.css).
+  useEffect(() => {
+    if (!showTodaySwitcher || typing) return;
+    const root = document.documentElement;
+    root.setAttribute('data-today-switcher', switcherState);
+    return () => root.removeAttribute('data-today-switcher');
+  }, [showTodaySwitcher, typing, switcherState]);
+  // The composer's slide (index.css) only runs once the dock has rested: on first mount it
+  // would otherwise slide out from under the pill and overlap it for ~250ms.
+  useEffect(() => {
+    if (!showTodaySwitcher || typing) return;
+    const root = document.documentElement;
+    const id = window.setTimeout(() => root.setAttribute('data-today-switcher-live', ''), 400);
+    return () => { window.clearTimeout(id); root.removeAttribute('data-today-switcher-live'); };
+  }, [showTodaySwitcher, typing]);
+  useTodayPaneSwipe(
+    isMobile && activeTab === 'today' && !activeSheet && !mobileNavOpen && !voiceSheetOpen,
+    currentTodayPane,
+    (pane) => {
+      markPaneDirection(currentTodayPane, pane);
+      if (pane === 'recap') { setTodayMode('recap'); return; }
+      writePlanMobilePane(pane);
+      setTodayMode('plan');
+    },
   );
+  const mainScrollRef = useRef<HTMLElement>(null);
+  useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo, onEdgeBack: () => setMobileNavOpen(true) });
+  // Back (gesture or button) closes a sub-page instead of leaving the app.
+  const closeSheet = useCallback(() => setActiveSheet(null), []);
+  useBackToClose({ field: 'eolSheet', openKey: activeSheet, close: closeSheet, enabled: !isEmbeddedDemo, holdKey: activeTab });
+  const openDues = useCallback(() => setActiveSheet('dues'), []);
+  // Notes has no nav row: the sticky note on Day opens it, on that note's tab.
+  const [notesCategory, setNotesCategory] = useState<string | undefined>(undefined);
+  const openNotes = useCallback((category?: string) => { setNotesCategory(category); setActiveSheet('notes'); }, []);
   const upcomingSwitcher = (
     <SheetSwitcher<'dues' | 'habits'>
       options={[
@@ -177,10 +248,13 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [selectedDate, setSelectedDate] = useState<Date>(() => (landingDemoMode ? demoFixedDate : new Date()));
   const [autoFollowToday, setAutoFollowToday] = useState(() => !landingDemoMode);
   const [timerTick, setTimerTick] = useState(0);
-  const [timeOverrideTick, setTimeOverrideTick] = useState(0);
 
   // Global focus overlay state
   const [globalFocusId, setGlobalFocusId] = useState<string | null>(null);
+  // The pill's Finish opens the timer straight on "What did you do?".
+  const [globalFocusStep, setGlobalFocusStep] = useState<'running' | 'finish'>('running');
+  const timerLayout = getTimerLayout();
+  const shellTimerRef = useRef<HTMLDivElement>(null);
   // Recap prompt shown right after a focus session ends (natural capture trigger)
   const [focusRecap, setFocusRecap] = useState<{ momentId: string | null; title: string; workingSec: number; completed: boolean } | null>(null);
   // Same Map PlanView uses (src/lib/pauseStore.ts): one pause store, persisted.
@@ -202,7 +276,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
   const prevDateStr = format(subDays(selectedDate, 1), 'yyyy-MM-dd');
   const {
-    todos, pastDayOpenTodos, stepsByParent, updateTodo: updateTodoBase, addTodo, deleteTodo, restoreTodo, toggleRecurring,
+    todos, pastDayOpenTodos, stepsByParent, updateTodo: updateTodoBase, stopTimerGuarded: stopTimerGuardedBase, addTodo, deleteTodo, restoreTodo, toggleRecurring,
     addStep, toggleStep, deleteStep, startStepTimer, stopStepTimer, updateStepPlanTime, updateStepTitle, updateStepLink,
     refetch: refetchTodos,
   } = useTodos(selectedDateStr);
@@ -215,9 +289,19 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     patchPrevDayTodo(id, updates);
     return saved;
   }, [updateTodoBase, patchPrevDayTodo]);
+  const stopTimerGuarded = useCallback(async (id: string, snapStart: string, patch: Partial<Todo>) => {
+    const result = await stopTimerGuardedBase(id, snapStart, patch);
+    if (result === 'applied') patchPrevDayTodo(id, patch);
+    return result;
+  }, [stopTimerGuardedBase, patchPrevDayTodo]);
   const { events: importedEvents, updateEvent: updateImportedEvent } = useImportedEvents();
   const { profile } = useProfile();
-  const { addDue, dues } = useDues();
+  const { addDue, deleteDue, dues } = useDues();
+  // Plan shows the next deadlines from the dues already loaded here (no extra query).
+  const upcomingGlance = useMemo(() => pickUpcoming(dues), [dues]);
+  const glanceNow = useMemo(() => (isDemo ? demoFixedDate : new Date()), [isDemo, demoFixedDate]);
+  const dueMarks = useMemo(() => dueDayKeys(upcomingGlance), [upcomingGlance]);
+  const monthDues = useMemo(() => dueTitlesByDay(upcomingGlance, glanceNow), [upcomingGlance, glanceNow]);
   const placesData = usePlaces();
   const momentStats = useMemo(() => getStats(), [getStats]);
   const showFirstRunGuide = isFirstRun && !guideDismissed;
@@ -244,6 +328,14 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     if (user?.id && !isDemo && !landingDemoMode && activeTab === 'today' && todayMode === 'recap') trackRecapViewed(user.id);
   }, [user?.id, isDemo, landingDemoMode, activeTab, todayMode]);
 
+  // Coming back to Plan from another page starts on Tasks again (phone default);
+  // switching panes while on Plan is kept.
+  useEffect(() => {
+    if (activeTab === 'today') return;
+    writePlanMobilePane('list');
+    if (isMobile) setTodayMode('plan');
+  }, [activeTab, isMobile]);
+
   // A first-run phone user must see the list pane (where the guide lives), even
   // if this device last used the timeline pane for another account.
   useEffect(() => {
@@ -254,12 +346,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const embedTourEnabled = isEmbeddedDemo && searchParams.get('tour') === '1';
 
   useEffect(() => {
-    const onOverrideUpdated = () => setTimeOverrideTick(v => v + 1);
     const onNavigateToDues = () => setActiveSheet('dues');
-    window.addEventListener('day-time-override-updated', onOverrideUpdated);
     window.addEventListener('navigate-to-dues', onNavigateToDues);
     return () => {
-      window.removeEventListener('day-time-override-updated', onOverrideUpdated);
       window.removeEventListener('navigate-to-dues', onNavigateToDues);
     };
   }, []);
@@ -269,54 +358,17 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setSelectedDate(demoFixedDate);
   }, [landingDemoMode, demoFixedDate]);
 
-  useEffect(() => {
-    if (landingDemoMode) return;
-
-    const syncSelectedDateToToday = () => {
-      const now = new Date();
-      setSelectedDate(prev => (isSameDay(prev, now) ? prev : now));
-      setAutoFollowToday(true);
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') syncSelectedDateToToday();
-    };
-
-    const handleWindowFocus = () => {
-      syncSelectedDateToToday();
-    };
-
-    if (autoFollowToday) {
-      syncSelectedDateToToday();
-    }
-
-    const intervalId = autoFollowToday
-      ? window.setInterval(syncSelectedDateToToday, 60_000)
-      : null;
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleWindowFocus);
-
-    return () => {
-      if (intervalId != null) window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleWindowFocus);
-    };
-  }, [autoFollowToday, landingDemoMode]);
+  const syncSelectedDateToToday = useCallback(() => {
+    const now = new Date();
+    setSelectedDate(prev => (isSameDay(prev, now) ? prev : now));
+    setAutoFollowToday(true);
+  }, []);
+  useFollowToday({ enabled: !landingDemoMode, following: autoFollowToday, onSync: syncSelectedDateToToday });
 
   const handleSelectedDateChange = useCallback((date: Date) => {
     setSelectedDate(date);
     setAutoFollowToday(isSameDay(date, new Date()));
   }, []);
-
-  const dayTimeOverride = useMemo(() => {
-    if (publicDemo) return null;
-    try {
-      const raw = localStorage.getItem(`day-time-override-${selectedDateStr}`);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }, [selectedDateStr, timeOverrideTick, publicDemo]);
 
   // Enhanced stats including todos
   const profileStats = useMemo(() => {
@@ -427,18 +479,34 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       return localDate === selectedDateStr;
     });
   }, [importedEvents, selectedDateStr]);
-  const activeTimerTodos = useMemo(() => todos.filter(isActivelyRunningTodo), [todos]);
+  // Google Calendar events feed the Plan timeline; editable ones write back to Google.
+  const {
+    events: googleDayEvents,
+    updateEvent: updateGoogleEvent,
+    deleteEvent: deleteGoogleEvent,
+  } = useGoogleCalendarEvents(selectedDateStr);
+  const planImportedEvents = useMemo(
+    () => mergeGoogleWithImported(dateImportedEvents, googleDayEvents),
+    [dateImportedEvents, googleDayEvents],
+  );
+  // Running timers for the shell chip + overlay: this day's, plus one that
+  // started yesterday and is still going (same rule the Plan view uses).
+  const activeTimerTodos = useMemo(() => collectRunningTodos(todos, prevDayTodos), [todos, prevDayTodos]);
+  // Step timers aren't todos; give them a capsule too (tap opens Plan).
+  const runningSteps = useMemo(() => collectRunningSteps(stepsByParent, todos), [stepsByParent, todos]);
+  // /demo-app (publicDemo) runs real timers; only the scripted landing embeds don't.
+  const showShellTimer = !landingDemoMode || publicDemo;
   const landingDemoFocusTodo = useMemo(() => {
     if (!landingDemoMode || forcedDemoStep !== 'focus') return null;
     return todos.find((todo) => todo.tags?.includes('focus')) || todos[0] || null;
   }, [forcedDemoStep, landingDemoMode, todos]);
 
   useEffect(() => {
-    if (landingDemoMode) return;
+    if (!showShellTimer) return;
     if (activeTimerTodos.length === 0) return;
     const interval = setInterval(() => setTimerTick(t => t + 1), 1000);
     return () => clearInterval(interval);
-  }, [activeTimerTodos.length, landingDemoMode]);
+  }, [activeTimerTodos.length, showShellTimer]);
 
   // Force re-render every second when timers are active
   void timerTick;
@@ -456,6 +524,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     timer_ended_at?: string | null;
     timer_seconds?: number | null;
     date?: string;
+    /** deterministic id (focus-session moments) so a retry hits one row */
+    id?: string;
   }) => {
     const newMoment = await addMoment({
       date: selectedDateStr,
@@ -473,6 +543,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     isDemo,
     userId: user?.id,
     updateTodo,
+    stopTimerGuarded,
     addMoment: handleAddMoment,
     onSaveFailed: () => toast.error(lang === 'zh'
       ? '这段计时没有完全保存，请检查网络后再看一下'
@@ -510,6 +581,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     const textTouched = Object.prototype.hasOwnProperty.call(updates, 'text');
 
     if (!existing || (!photosTouched && !locationTouched && !textTouched)) return;
+    // Choosing the main photo / swapping two prints only reorders: one moments update, no visit sync.
+    if (isPhotoReorderOnly(existing.photos, updates)) return;
 
     const nextLocation = locationTouched ? updates.location : existing.location;
     const nextPhotos = photosTouched ? (updates.photos || []) : existing.photos;
@@ -536,6 +609,13 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     });
   }, [moments, deleteMoment, restoreMoment, lang]);
 
+  // Postmarks sheet, one home each: Profile's Collection opens Keepsakes only, the Map's stamp strip "See all" opens Travel only.
+  const [postmarksTab, setPostmarksTab] = useState<'keepsakes' | 'travel'>('keepsakes');
+  const openPostmarks = useCallback((tab: 'keepsakes' | 'travel') => {
+    setPostmarksTab(tab);
+    setActiveSheet('postmarks');
+  }, []);
+
   // Jump to the Map and focus the place behind a moment's location.
   const handleFocusLocationOnMap = useCallback((location: { name: string; lat: number; lng: number }) => {
     setMapFocus({ ...location, token: Date.now() });
@@ -554,6 +634,56 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setActiveTab(tab);
   }, [landingDemoMode]);
 
+  // "What to eat" is a card drawn over whatever page opened it (the Recap): no page change, nothing to go back from.
+  const [foodOpen, setFoodOpen] = useState(false);
+  const closeFood = useCallback(() => setFoodOpen(false), []);
+
+  // Reopening the app on a phone resumes the page as it was left (the JS state
+  // survives), so a Recap left open came back as the "default". After a long
+  // time away it is a fresh open: Day, Plan, Tasks pane. A sub-page, the voice
+  // sheet or the food card left open is kept (it may hold unsaved input).
+  useLongAwayReturn({
+    enabled: isMobile && !isEmbeddedDemo,
+    onReturn: () => {
+      if (activeSheet || voiceSheetOpen || foodOpen) return;
+      setMobileNavOpen(false);
+      writePlanMobilePane('list');
+      setTodayMode('plan');
+      goToTab('today');
+    },
+  });
+  useBackToClose({ field: 'eolFood', openKey: foodOpen ? 'food' : null, close: closeFood, enabled: !isEmbeddedDemo });
+
+  // The food wheel's "Eat this today": the meal goes in through the same addTodo
+  // every task uses (so demo mode, Today, Recap and Calendar all see it).
+  const eatThisToday = useCallback(
+    (title: string, slot: MealSlot) => addMealToDay({ addTodo, updateTodo }, title, selectedDate, slot),
+    [addTodo, updateTodo, selectedDate],
+  );
+  // "Stick on today" always lands on today's page (the real date, or the demo's pinned day),
+  // even while another day is being viewed, and then jumps straight to that Recap page.
+  const [stuckMomentId, setStuckMomentId] = useState<string | null>(null);
+  const showStuckInRecap = useCallback((id: string) => {
+    setFoodOpen(false);
+    setActiveSheet(null);
+    goToTab('today');
+    setTodayMode('recap');
+    setStuckMomentId(id);
+  }, [goToTab]);
+  // The sticking-on animation and the scroll are one shot: forget the id once they have run.
+  useEffect(() => {
+    if (!stuckMomentId) return;
+    const timer = window.setTimeout(() => setStuckMomentId(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [stuckMomentId]);
+  const stickOnToday = useCallback(
+    (draft: Parameters<typeof handleAddMoment>[0]) => stickDishOnToday(
+      { text: draft.text ?? '', photos: draft.photos, tags: draft.tags ?? [] },
+      { addMoment: handleAddMoment, landingDemoMode, showInRecap: showStuckInRecap },
+    ),
+    [handleAddMoment, landingDemoMode, showStuckInRecap],
+  );
+
   // Jump from a map visit back to the day it happened (Today recap).
   const handleOpenDate = useCallback((dateStr: string) => {
     const parsed = parseISO(dateStr);
@@ -564,56 +694,63 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setActiveTab('today');
   }, []);
 
+  const shellTimerVisible = showShellTimer && (activeTimerTodos.length > 0 || runningSteps.length > 0) && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet);
+  // Scroll areas keep the pill's height free at the bottom (pm-05).
+  useTimerPillReserve(shellTimerRef, shellTimerVisible);
+
   return (
-    <div className="h-screen bg-background flex overflow-hidden">
+    <div className="nav-shell relative h-screen flex overflow-hidden" data-nav-open={mobileNavOpen ? 'true' : 'false'}>
+      <div aria-hidden className="app-ambient" />
       <div className="flex min-w-0 flex-1 h-full min-h-0">
         <AppSectionErrorBoundary label="SideNav">
           <SideNav
-            activeTab={activeSheet ? (activeSheet === 'notes' || activeSheet === 'links' ? 'notes' : 'dues') : activeTab}
+            activeTab={activeSheet ? tabForSheet(activeSheet, postmarksTab) : activeTab}
             activeSheet={activeSheet}
             onTabChange={(tab) => {
               if (tab === 'notes') { setActiveSheet('notes'); return; }
-              if (tab === 'dues') { setActiveSheet('dues'); return; }
-              if (tab === 'habits') { setActiveSheet('habits'); return; }
-              if (tab === 'linkup') { setActiveSheet('links'); return; }
               setActiveSheet(null);
               goToTab(tab);
             }}
           />
         </AppSectionErrorBoundary>
-        <main className="flex-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 md:pb-0 lg:px-4">
+        <main ref={mainScrollRef} className="flex-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 md:pb-0 lg:px-4">
           <AppSectionErrorBoundary label="MainContent">
           {(publicDemo || !landingDemoMode) && (
             <MobileNavChrome
               open={mobileNavOpen}
               onOpenChange={setMobileNavOpen}
-              activeTab={activeSheet ? (activeSheet === 'notes' || activeSheet === 'links' ? 'notes' : 'dues') : activeTab}
-              activeSheet={activeSheet}
+              activeTab={activeSheet ? tabForSheet(activeSheet, postmarksTab) : activeTab}
               onTabChange={(tab) => {
                 if (tab === 'notes') { setActiveSheet('notes'); return; }
-                if (tab === 'dues') { setActiveSheet('dues'); return; }
-                if (tab === 'habits') { setActiveSheet('habits'); return; }
-                if (tab === 'linkup') { setActiveSheet('links'); return; }
                 setActiveSheet(null);
                 goToTab(tab);
               }}
+              // Map has no top row either: the globe starts at the top edge (owner, 2026-12-17).
+              hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile' || activeTab === 'map')}
               centerSlot={
                 activeSheet
-                  ? (activeSheet === 'notes' || activeSheet === 'links' ? librarySwitcher : upcomingSwitcher)
-                  : activeTab === 'today'
-                  ? (
-                    <PlanPaneSwitcher
-                      todayMode={todayMode}
-                      onTodayModeChange={setTodayMode}
-                    />
-                  )
+                  ? (activeSheet === 'notes' || activeSheet === 'postmarks'
+                    ? <span className="max-w-[42vw] truncate font-display text-headline text-foreground">{activeSheet === 'postmarks' ? t(postmarksTab === 'keepsakes' ? 'collection.title' : 'travel.title') : lang === 'zh' ? '笔记' : 'Notes'}</span>
+                    : upcomingSwitcher)
                   : undefined
               }
+            />
+          )}
+          {showTodaySwitcher && !voiceSheetOpen && (
+            <TodaySwitcherDock
+              state={switcherState}
+              pane={currentTodayPane}
+              todayMode={todayMode}
+              onTodayModeChange={setTodayMode}
+              onExpand={expandSwitcher}
+              onCollapse={collapseSwitcher}
+              typing={typing}
             />
           )}
           {!activeSheet && activeTab === 'today' && (
           <>
             <TodayView
+              dueMarks={dueMarks}
               selectedDate={selectedDate}
               onSelectedDateChange={handleSelectedDateChange}
               recordedDates={recordedDates}
@@ -622,10 +759,13 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               onEditMoment={handleEditMoment}
               onDeleteMoment={handleDeleteMoment}
               onFocusLocationOnMap={handleFocusLocationOnMap}
+              savedPlaces={placesData.cities}
               todayMode={todayMode}
               onTodayModeChange={(mode) => {
                 setTodayMode(mode);
               }}
+              stuckMomentId={stuckMomentId}
+              onOpenFood={() => setFoodOpen(true)}
               todosDone={todosDone}
               todosTotal={todosTotal}
               completedTodos={completedTodos}
@@ -635,10 +775,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               importedEvents={dateImportedEvents}
               onUpdateTodo={updateTodo}
               onUpdateImportedEvent={updateImportedEvent}
-              wakeHour={dayTimeOverride?.wake_hour ?? profile?.wake_hour ?? 8}
-              wakeMinute={dayTimeOverride?.wake_minute ?? profile?.wake_minute ?? 0}
-              bedtimeHour={dayTimeOverride?.bedtime_hour ?? profile?.bedtime_hour ?? 23}
-              bedtimeMinute={dayTimeOverride?.bedtime_minute ?? profile?.bedtime_minute ?? 30}
+              wakeHour={profile?.wake_hour ?? 8}
+              wakeMinute={profile?.wake_minute ?? 0}
+              bedtimeHour={profile?.bedtime_hour ?? 23}
+              bedtimeMinute={profile?.bedtime_minute ?? 30}
               homepageImageUrl={profile?.homepage_image_url ?? undefined}
               onOpenVoiceSheet={openVoiceSheet}
               voiceSheetOpen={voiceSheetOpen}
@@ -653,6 +793,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 toggleRecurring={toggleRecurring}
                 addTodo={addTodo}
                 updateTodo={updateTodo}
+                stopTimerGuarded={stopTimerGuarded}
                 deleteTodo={deleteTodo}
                 restoreTodo={restoreTodo}
                 addStep={addStep}
@@ -663,10 +804,15 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 updateStepPlanTime={updateStepPlanTime}
                 updateStepTitle={updateStepTitle}
                 updateStepLink={updateStepLink}
-                importedEvents={dateImportedEvents}
+                importedEvents={planImportedEvents}
+                onUpdateGoogleEvent={updateGoogleEvent}
+                onDeleteGoogleEvent={deleteGoogleEvent}
                 prevDayTodos={prevDayTodos}
                 prevDayMoments={prevDayMoments}
                 onViewDues={openDues}
+                onOpenNotes={openNotes}
+                upcoming={upcomingGlance}
+                upcomingNow={glanceNow}
                 onOpenVoiceSheet={openVoiceSheet}
                 voiceSheetOpen={voiceSheetOpen}
                 overlayOpen={!!activeSheet}
@@ -693,6 +839,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             onDeleteTodo={deleteTodo}
             todos={todos}
             onViewDues={openDues}
+            dueTitlesByDay={monthDues}
             initialDate={selectedDate}
             forcedViewMode={landingDemoMode && forcedDemoStep === 'calendar' ? 'week' : undefined}
           />
@@ -702,19 +849,53 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
           {!activeSheet && activeTab === 'map' && (
           <AppSectionErrorBoundary label="MapView">
-            <MapView moments={allLocations} placesData={placesData} focusPlace={mapFocus} onOpenDate={handleOpenDate} />
+            <MapView
+              moments={allLocations}
+              placesData={placesData}
+              focusPlace={mapFocus}
+              onOpenDate={handleOpenDate}
+              isDemo={isDemo}
+              onOpenPostmarks={() => openPostmarks('travel')}
+              onFocusLocation={handleFocusLocationOnMap}
+            />
           </AppSectionErrorBoundary>
           )}
 
-          {/* Library (Notes · Links) and Upcoming (Deadlines · Habits) are pages
+          {/* Notes and Upcoming (Deadlines · Habits) are pages
               like Today / Calendar / Map — same place, same transition on phone
               and desktop — not panels sliding in from the side. */}
           <PageTitleInTopBarContext.Provider value={isMobile}>
-          {(activeSheet === 'notes' || activeSheet === 'links') && (
+          {activeSheet && (
+            <SubPageBack
+              key={activeSheet}
+              label={t(PARENT_LABEL_KEY[activeTab] ?? 'nav.today')}
+              onBack={closeSheet}
+            />
+          )}
+          {activeSheet === 'notes' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
-              {activeSheet === 'links'
-                ? <LinksView titleSlot={librarySwitcher} />
-                : <StickyNotesView titleSlot={librarySwitcher} />}
+              <StickyNotesView initialCategory={notesCategory} />
+            </div>
+          )}
+          {activeSheet === 'postmarks' && (
+            <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
+              <PostmarkAlbumView
+                key={postmarksTab}
+                initialTab={postmarksTab}
+                lockTab
+                moments={moments}
+                onOpenDate={(day) => { setActiveSheet(null); handleOpenDate(day); }}
+                onMakeSticker={() => navigate(STICKER_LAB_PATH)}
+                cities={placesData.cities}
+                momentFallback={isDemo}
+                onOpenCity={(cityId, center) => {
+                  const saved = placesData.cities.find((c) => c.id === cityId);
+                  const target = center ?? (saved ? { name: saved.name, lat: saved.lat, lng: saved.lng } : null);
+                  if (!target) return;
+                  setActiveSheet(null);
+                  handleFocusLocationOnMap(target);
+                }}
+              />
             </div>
           )}
           {(activeSheet === 'dues' || activeSheet === 'habits') && (
@@ -743,11 +924,14 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             getMomentsForDate={getMomentsForDate}
             todos={todos}
             importedEvents={importedEvents}
+            onOpenCollection={() => openPostmarks('keepsakes')}
           />
           )}
           </AppSectionErrorBoundary>
         </main>
       </div>
+
+      <FoodDrawSheet open={foodOpen} onOpenChange={setFoodOpen} onStickToday={stickOnToday} onEatToday={eatThisToday} />
 
       {/* Global Focus Overlay */}
       {globalFocusId && (() => {
@@ -759,24 +943,35 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             pauseState={pauseStatesRef.current.get(focusTodo.id)}
             onPauseStateChange={(pauseState) => setFocusPause(focusTodo.id, pauseState)}
             onMinimize={() => setGlobalFocusId(null)}
-            onComplete={async (workingSec, progress) => {
+            layout={timerLayout}
+            initialStep={globalFocusStep}
+            onComplete={async (workingSec, progress, note) => {
               setGlobalFocusId(null);
               const r = await stopFocus('complete', focusTodo, { workingSec, progress });
-              if (workingSec > 0) {
+              await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
+              // The ring and sheet layouts ask "What did you do?" before saving; only classic asks after.
+              if (timerLayout === 'c' && workingSec > 0 && !r.stale) {
                 setFocusRecap({ momentId: r.momentId, title: focusTodo.title, workingSec, completed: r.completed });
+              } else if (r.saved && !r.stale) {
+                toast(focusSavedText(workingSec, lang, r.completed));
               }
             }}
-            onSaveAndContinue={async (workingSec, progress) => {
+            onSaveAndContinue={async (workingSec, progress, note) => {
               // Close immediately — don't wait for the DB round-trip
               setGlobalFocusId(null);
               const r = await stopFocus('save_continue', focusTodo, { workingSec, progress });
-              if (workingSec > 0) {
+              await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
+              if (timerLayout === 'c' && workingSec > 0 && !r.stale) {
                 setFocusRecap({ momentId: r.momentId, title: focusTodo.title, workingSec, completed: false });
+              } else if (r.saved && !r.stale) {
+                toast(focusSavedText(workingSec, lang, false));
               }
             }}
-            onFinishAt={async (workingSec, progress, completed, endedAtISO) => {
+            onFinishAt={async (workingSec, progress, completed, endedAtISO, note, startedAtISO) => {
               setGlobalFocusId(null);
-              await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO });
+              const r = await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO, startedAtISO });
+              await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
+              if (timerLayout !== 'c' && r.saved && !r.stale) toast(focusSavedText(workingSec, lang, r.completed));
             }}
             onCancel={async () => {
               setGlobalFocusId(null);
@@ -833,6 +1028,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       {landingDemoFocusTodo && !globalFocusId && (
         <FocusTimerOverlay
           todo={landingDemoFocusTodo}
+          layout="a"
           previewMode
           previewElapsedSec={24 * 60}
           onMinimize={() => {}}
@@ -842,18 +1038,43 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
         />
       )}
 
-      {/* Global floating timer widgets — hidden when PlanView is active (it has its own) */}
-      {!landingDemoMode && activeTimerTodos.length > 0 && !globalFocusId && !activeSheet && !(activeTab === 'today' && todayMode === 'plan') && (
-        <div className="fixed bottom-28 right-4 z-[60] flex flex-col gap-2 max-w-[calc(100vw-2rem)]" style={{ pointerEvents: 'auto' }}>
+      {/* Shell timer chip: the one floating timer for every page. The Plan view
+          keeps its own draggable dock, so this steps aside only while that dock is visible
+          (it hides itself while a side sheet is open). */}
+      {shellTimerVisible && (
+        <div
+          ref={shellTimerRef}
+          data-testid="shell-timer-chips"
+          className="fixed right-4 z-[60] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-6"
+          style={{
+            pointerEvents: 'auto',
+            // Phone: float just above the bottom dock / composer so neither is covered.
+            ...(isMobile
+              ? { bottom: 'calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px) + 0.5rem)' }
+              : {}),
+          }}
+        >
           {activeTimerTodos.map(t => (
             <FloatingTimer
               key={t.id}
               todo={t}
               isPaused={pauseStatesRef.current.get(t.id)?.pausedAt != null}
               pauseState={pauseStatesRef.current.get(t.id)}
-              onClick={() => setGlobalFocusId(t.id)}
+              onClick={() => { scrollToTask(t.id); setGlobalFocusStep('running'); setGlobalFocusId(t.id); }}
               onTogglePause={() => toggleFocusPause(t.id)}
+              onFinish={timerLayout === 'c' ? undefined : () => { setGlobalFocusStep('finish'); setGlobalFocusId(t.id); }}
             />
+          ))}
+          {runningSteps.map(rs => (
+            <div key={rs.step.id} data-testid="step-timer-capsule" data-step-id={rs.step.id}>
+              <FloatingTimer
+                todo={rs.todo}
+                isPaused={false}
+                ariaLabel={rs.parentTitle ? `${rs.parentTitle} · ${rs.step.title}` : rs.step.title}
+                pill
+                onClick={() => { setActiveTab('today'); setTodayMode('plan'); }}
+              />
+            </div>
           ))}
         </div>
       )}
@@ -870,8 +1091,11 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           onOpenChange={setVoiceSheetOpen}
           seedText={voiceSeed}
           onAddMoment={handleAddMoment}
-          onAddTodo={(title, seg) => addTodo(title, seg as Parameters<typeof addTodo>[1])}
+          onAddTodo={(title, seg, options) => addTodo(title, seg as Parameters<typeof addTodo>[1], undefined, options)}
           onAddDue={(title, dueDate, _isHabit) => addDue(title, _isHabit ? undefined : dueDate)}
+          onDeleteMoment={deleteMoment}
+          onDeleteTodo={deleteTodo}
+          onDeleteDue={deleteDue}
           selectedDate={selectedDateStr}
           todayEvents={[
             ...completedTodos

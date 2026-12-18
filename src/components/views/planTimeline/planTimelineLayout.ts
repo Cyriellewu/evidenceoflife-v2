@@ -1,5 +1,5 @@
 import { computeFreeRegions } from '@/lib/freeRegions';
-import { autoSchedule, type Suggestion, type ScheduleLane } from '@/lib/autoSchedule';
+import { planAutoSchedule, type AutoScheduleResult, type ScheduleLane } from '@/lib/autoSchedule';
 import type { SchedulingHistory } from '@/hooks/useSchedulingHistory';
 import type { Todo } from '@/hooks/useTodos';
 import { todoIdFromBlockId, type TimeBlock } from './planTimelinePrimitives';
@@ -141,13 +141,16 @@ export interface BuildSuggestionsInput {
   isViewingToday: boolean;
   nowMin: number;
   schedulingHistory: SchedulingHistory;
+  /** Today as yyyy-MM-dd (due-date ranking) and the UI language for reasons. */
+  today?: string;
+  lang?: string;
 }
 
 /** Ghost auto-plan suggestions for unscheduled todos in the day's free regions. */
-export function computeSuggestions(input: BuildSuggestionsInput): Suggestion[] {
+export function computeSuggestions(input: BuildSuggestionsInput): AutoScheduleResult {
   const {
     sortedPlanBlocks, unscheduledTodos, overrides, dayStartMin, dayEndMin,
-    isViewingToday, nowMin, schedulingHistory,
+    isViewingToday, nowMin, schedulingHistory, today, lang,
   } = input;
   const free = computeFreeRegions(
     sortedPlanBlocks.map(b => ({ startMin: b.startMin, endMin: b.endMin })),
@@ -158,12 +161,13 @@ export function computeSuggestions(input: BuildSuggestionsInput): Suggestion[] {
       nowMin: isViewingToday ? nowMin : undefined,
     },
   );
-  return autoSchedule(
+  return planAutoSchedule(
     unscheduledTodos.map(t => ({
       id: t.id,
       title: t.title,
       tags: t.tags,
       time_segment: t.time_segment,
+      due_date: t.due_date,
     })),
     free,
     {
@@ -172,6 +176,9 @@ export function computeSuggestions(input: BuildSuggestionsInput): Suggestion[] {
       laneOverrides: overrides,
       history: schedulingHistory.durations,
       profile: schedulingHistory.profile,
+      nowMin: isViewingToday ? nowMin : undefined,
+      today,
+      lang,
     },
   );
 }

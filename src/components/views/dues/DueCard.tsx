@@ -12,8 +12,11 @@ import { DueWithStats, DueLink } from '@/hooks/useDues';
 import { DueReminder } from '@/hooks/useDueReminders';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useAnchoredNow } from '@/hooks/useAnchoredNow';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
+import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DoodleTick } from '@/components/DoodleCircle';
+import { DoodleDivider } from '@/components/DoodleDivider';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { hasRichPreview } from '@/components/views/dues/DueLinkItems';
 import { getTimeLeft, formatDuration, HabitPunchCard } from '@/components/views/dues/DueCards';
@@ -90,7 +93,8 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
   ];
 
   const hasDeadline = !!due.due_date;
-  const timeLeft = hasDeadline ? getTimeLeft(due.due_date!, t, due.is_completed) : null;
+  const now = useAnchoredNow();
+  const timeLeft = hasDeadline ? getTimeLeft(due.due_date!, t, due.is_completed, now) : null;
   const timeStr = formatDuration(due.totalSeconds);
   const parsedDueDate = hasDeadline ? parseISO(due.due_date!) : null;
 
@@ -272,30 +276,30 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 }
                 if (e.key === 'Escape') { setEditTitle(due.title); setIsEditingTitle(false); }
               }}
-              className="text-[15px] font-semibold w-full bg-transparent border-b focus:outline-none" style={{ borderColor: accentColor }} autoFocus />
+              className="font-serif text-subhead font-semibold w-full bg-transparent border-b focus:outline-none" style={{ borderColor: accentColor }} autoFocus />
           ) : (
-            <h3 className={cn("text-[15px] font-semibold text-foreground cursor-pointer line-clamp-2 leading-snug hover:opacity-70 transition-opacity", due.is_completed && "line-through")}
+            <h3 className={cn("font-serif text-subhead font-semibold text-foreground cursor-pointer line-clamp-2 leading-snug hover:opacity-70 transition-opacity")}
               onClick={() => { setEditTitle(due.title); setIsEditingTitle(true); }}>
-              {due.title}
+              <DoodleStrikeText done={due.is_completed} variant={due.id.charCodeAt(0) || 0}>{due.title}</DoodleStrikeText>
             </h3>
           )}
             </div>
             {!isHabit && due.steps.length > 0 && (
               <span className={cn(
-                "inline-flex flex-shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
+                "inline-flex flex-shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold leading-none tabular-nums",
                 due.steps.every(s => s.is_completed)
                   ? "bg-primary/10 text-primary"
                   : "bg-secondary/70 text-muted-foreground"
               )}>
                 {due.steps.filter(s => s.is_completed).length}/{due.steps.length}
-                <span className="text-[10px] font-medium opacity-60">steps</span>
+                <span className="text-caption2 font-medium opacity-60">steps</span>
               </span>
             )}
           </div>
 
           {/* Due time / Habit label */}
           {hasDeadline && !isEditingDate ? (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground">
               <button
                 type="button"
                 className="inline-flex items-center gap-1.5 rounded-full border border-border/45 bg-secondary/25 px-2.5 py-1 text-left transition-colors hover:text-foreground"
@@ -304,7 +308,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 <Calendar size={11} className="text-muted-foreground/45" />
                 <span className="leading-none">{parsedDueDate ? formatDate(parsedDueDate, 'MMM d') : ''}</span>
                 <span className="text-muted-foreground/35">·</span>
-                <span className="font-mono leading-none">{parsedDueDate ? formatDate(parsedDueDate, 'HH:mm') : ''}</span>
+                <span className="tabular-nums leading-none">{parsedDueDate ? formatDate(parsedDueDate, 'HH:mm') : ''}</span>
               </button>
 
               <div className="inline-flex items-center gap-1.5 px-1 py-1 text-left">
@@ -326,9 +330,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
               </div>
             </div>
           ) : (
-            <div className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
+            <div className="mt-2 flex items-center gap-2 text-footnote text-muted-foreground">
               {isHabit && (
-                <span className="text-[12px] tabular-nums text-muted-foreground/75">
+                <span className="text-footnote tabular-nums text-muted-foreground/75">
                   {due.habit_category || 'Habit'}
                 </span>
               )}
@@ -336,7 +340,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 <button
                   onClick={() => onUpdate(due.id, { show_in_recap_daily: !due.show_in_recap_daily })}
                   className={cn(
-                    "text-[12px] underline-offset-2 transition-colors",
+                    "text-footnote underline-offset-2 transition-colors",
                     due.show_in_recap_daily
                       ? "text-primary underline"
                       : "text-muted-foreground/65 hover:text-foreground"
@@ -354,7 +358,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
               {timeStr && <span>· {timeStr}</span>}
               {!isHabit && due.steps.length > 0 && (
                 <span className={cn(
-                  "px-1.5 py-0.5 rounded-md text-[11px] font-medium",
+                  "px-1.5 py-0.5 rounded-md text-caption font-medium",
                   due.steps.every(s => s.is_completed)
                     ? "bg-primary/10 text-primary"
                     : "bg-secondary text-muted-foreground"
@@ -383,9 +387,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
             <Calendar size={14} />
           </button>
           <input ref={editDateInputRef} type="datetime-local" value={editDate} onChange={e => setEditDate(e.target.value)}
-            className="datetime-input-iconless bg-secondary rounded-lg px-2 py-1 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary flex-1" autoFocus />
+            className="datetime-input-iconless bg-secondary rounded-lg px-2 py-1 text-footnote tabular-nums focus:outline-none focus:ring-1 focus:ring-primary flex-1"autoFocus />
           <button onClick={handleSaveDate} aria-label="Save deadline" className="text-primary"><Check size={14} /></button>
-          {hasDeadline && <button onClick={() => { onUpdate(due.id, { due_date: null }); setIsEditingDate(false); }} className="text-[12px] text-muted-foreground hover:text-destructive">{t('dues.remove')}</button>}
+          {hasDeadline && <button onClick={() => { onUpdate(due.id, { due_date: null }); setIsEditingDate(false); }} className="text-footnote text-muted-foreground hover:text-destructive">{t('dues.remove')}</button>}
           <button onClick={() => setIsEditingDate(false)} aria-label="Cancel editing deadline" className="text-muted-foreground"><X size={14} /></button>
         </div>
       )}
@@ -414,7 +418,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                       border: `2px solid ${isCompleted ? accentColor : 'hsl(var(--border))'}`,
                     }}
                   >
-                    {isCompleted && <Check size={9} strokeWidth={3} className="text-white" />}
+                    <DoodleTick done={isCompleted} variant={step.id.charCodeAt(0) || 0} strokeWidth={3} color="white" className="h-[11px] w-[11px]" />
                   </button>
                   {!isLast && (
                     <div className="w-[2px] flex-1 min-h-[14px] my-0.5 rounded-full"
@@ -424,17 +428,17 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 {/* Right: label */}
                 <div className={cn("flex items-center gap-2.5 flex-1 min-w-0", !isLast && "pb-2")}>
                   <span className={cn(
-                    "min-w-0 flex-1 truncate text-[13px] leading-snug",
-                    isCompleted ? "text-muted-foreground/40 line-through" : "text-foreground/75"
+                    "min-w-0 flex-1 truncate text-footnote leading-snug",
+                    isCompleted ? "text-muted-foreground/40" : "text-foreground/75"
                   )}>
-                    {step.title}
+                    <DoodleStrikeText done={isCompleted} variant={step.id.charCodeAt(0) || 0}>{step.title}</DoodleStrikeText>
                   </span>
                   {/* Completion date — only when the step is done.
                       Useful for tasks without a deadline so you still
                       get a "when did this happen" anchor on the card. */}
                   {isCompleted && step.completed_at && (
                     <span
-                      className="flex-shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50"
+                      className="flex-shrink-0 text-caption2 tabular-nums text-muted-foreground/50"
                       title={formatDate(parseISO(step.completed_at), 'PPpp')}
                     >
                       {formatDate(parseISO(step.completed_at), 'MMM d')}
@@ -457,11 +461,11 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                     </PopoverTrigger>
                     <PopoverContent className="w-56 p-3 space-y-2" align="end">
                       <div>
-                        <p className="text-[13px] font-medium text-foreground">Step reminder</p>
-                        <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground/65">{step.title}</p>
+                        <p className="text-footnote font-medium text-foreground">Step reminder</p>
+                        <p className="mt-0.5 line-clamp-2 text-caption text-muted-foreground/65">{step.title}</p>
                       </div>
                       {stepReminders.map(r => (
-                        <div key={r.id} className={cn("flex items-center justify-between gap-2 rounded-lg bg-secondary/45 px-2 py-1.5 text-[12px]", !r.is_active && "opacity-60")}>
+                        <div key={r.id} className={cn("flex items-center justify-between gap-2 rounded-lg bg-secondary/45 px-2 py-1.5 text-footnote", !r.is_active && "opacity-60")}>
                           <span className="flex min-w-0 items-center gap-1.5">
                             {r.reminder_type === 'email' ? <Mail size={11} /> : <Bell size={11} />}
                             <span className="truncate">{formatReminderText(r)}</span>
@@ -478,25 +482,25 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                       ))}
                       {hasDeadline ? (
                         <>
-                          <p className="text-[11px] font-medium text-muted-foreground/70">Browser</p>
+                          <p className="text-caption font-medium text-muted-foreground/70">Browser</p>
                           <div className="flex flex-wrap gap-1.5">
                             {REMINDER_PRESETS.map(p => (
                               <button
                                 key={p.minutes}
                                 onClick={() => onUpsertReminder(step.id, 'browser', p.minutes)}
-                                className="rounded-lg bg-secondary px-2 py-1 text-[12px] transition-colors hover:bg-secondary/80"
+                                className="rounded-lg bg-secondary px-2 py-1 text-footnote transition-colors hover:bg-secondary/80"
                               >
                                 {p.label}
                               </button>
                             ))}
                           </div>
-                          <p className="text-[11px] font-medium text-muted-foreground/70">Email</p>
+                          <p className="text-caption font-medium text-muted-foreground/70">Email</p>
                           <div className="flex flex-wrap gap-1.5">
                             {REMINDER_PRESETS.map(p => (
                               <button
                                 key={p.minutes}
                                 onClick={() => onUpsertReminder(step.id, 'email', p.minutes)}
-                                className="rounded-lg bg-secondary px-2 py-1 text-[12px] transition-colors hover:bg-secondary/80"
+                                className="rounded-lg bg-secondary px-2 py-1 text-footnote transition-colors hover:bg-secondary/80"
                               >
                                 {p.label}
                               </button>
@@ -504,7 +508,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                           </div>
                         </>
                       ) : (
-                        <p className="rounded-lg bg-secondary/45 px-2 py-1.5 text-[12px] text-muted-foreground">
+                        <p className="rounded-lg bg-secondary/45 px-2 py-1.5 text-footnote text-muted-foreground">
                           Add a deadline to this item first.
                         </p>
                       )}
@@ -530,7 +534,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 value={newStepTitle}
                 onChange={e => setNewStepTitle(e.target.value)}
                 placeholder={due.steps.length === 0 ? "First stage..." : "Next stage..."}
-                className="flex-1 text-[13px] bg-transparent focus:outline-none text-foreground placeholder:text-muted-foreground/35 pt-0.5"
+                className="flex-1 text-footnote bg-transparent focus:outline-none text-foreground placeholder:text-muted-foreground/35 pt-0.5"
                 autoFocus
                 onKeyDown={e => {
                   const ne = e.nativeEvent as KeyboardEvent;
@@ -606,7 +610,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
           ) : (
             <button
               onClick={() => setShowAddStep(true)}
-              className="flex items-center gap-1.5 mt-1.5 text-[12px] font-medium text-muted-foreground/60 hover:text-foreground transition-colors group/addstep"
+              className="flex items-center gap-1.5 mt-1.5 text-footnote font-medium text-muted-foreground/60 hover:text-foreground transition-colors group/addstep"
             >
               <div
                 className="w-5 h-5 rounded-full border-[1.5px] border-dashed flex items-center justify-center flex-shrink-0 transition-colors group-hover/addstep:border-solid"
@@ -650,7 +654,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                   window.open(link.url, '_blank', 'noreferrer');
                 }
               }}
-              className="group/lp inline-flex max-w-[200px] items-center gap-1.5 rounded-md border border-border/55 bg-[hsl(var(--surface-soft))] px-2 py-1 text-[12px] text-foreground/85 transition-colors hover:border-border hover:text-foreground"
+              className="group/lp inline-flex max-w-[200px] items-center gap-1.5 rounded-md border border-border/55 bg-[hsl(var(--surface-soft))] px-2 py-1 text-footnote text-foreground/85 transition-colors hover:border-border hover:text-foreground"
             >
               <img
                 src={`https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(link.url)}`}
@@ -660,7 +664,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
               />
               <span className="truncate">{link.label || link.title || getSiteFallback(link.url)}</span>
               {isHabit && (
-                <span className="text-[11px] tabular-nums text-muted-foreground/65">{link.count || 0}</span>
+                <span className="text-caption tabular-nums text-muted-foreground/65">{link.count || 0}</span>
               )}
               <button
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleRemoveLink(i); }}
@@ -674,7 +678,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
           {(due.links || []).length > 5 && (
             <button
               onClick={() => setLinksCollapsed(c => !c)}
-              className="text-[12px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              className="text-footnote text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             >
               {linksCollapsed ? `+${due.links.length - 5} more` : 'Show less'}
             </button>
@@ -693,7 +697,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
               onClick={(e) => { e.stopPropagation(); setPreviewImage(photo); }}
             >
               <StorageImage src={photo} alt="" className="w-full h-full object-cover" onClick={(e) => { e.stopPropagation(); setPreviewImage(photo); }} />
-              <span className="absolute left-1 bottom-1 text-[11px] px-1 py-0.5 rounded-full bg-black/45 text-white opacity-0 group-hover/photo:opacity-100 transition-opacity">
+              <span className="absolute left-1 bottom-1 text-caption px-1 py-0.5 rounded-full bg-black/45 text-white opacity-0 group-hover/photo:opacity-100 transition-opacity">
                 View
               </span>
               <button
@@ -736,10 +740,10 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
       {showAddLink && (
         <div className="mt-2.5 space-y-1.5">
           <input value={newLinkUrl} onChange={e => setNewLinkUrl(e.target.value)} placeholder="https://..."
-            className="w-full bg-secondary rounded-lg px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary" autoFocus
+            className="w-full bg-secondary rounded-lg px-3 py-1.5 text-footnote focus:outline-none focus:ring-1 focus:ring-primary" autoFocus
             onKeyDown={e => { const ne = e.nativeEvent as KeyboardEvent; if (e.key === 'Enter' && !isImeEnter(ne)) void handleAddLink(); if (e.key === 'Escape') setShowAddLink(false); }} />
           <input value={newLinkLabel} onChange={e => setNewLinkLabel(e.target.value)} placeholder="Label (optional)"
-            className="w-full bg-secondary rounded-lg px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full bg-secondary rounded-lg px-3 py-1.5 text-footnote focus:outline-none focus:ring-1 focus:ring-primary"
             onKeyDown={e => { const ne = e.nativeEvent as KeyboardEvent; if (e.key === 'Enter' && !isImeEnter(ne)) void handleAddLink(); if (e.key === 'Escape') setShowAddLink(false); }} />
           <div className="flex gap-1.5">
             <button onClick={() => void handleAddLink()} className="text-primary" disabled={addingLink}><Check size={14} /></button>
@@ -752,7 +756,8 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
           live as quiet ghost icons that only fade in on hover/focus. The goal
           is to STOP the card from looking like a button salad and let the
           title + primary CTA carry the visual weight. */}
-      <div className="mt-3 pt-2.5 border-t border-border/30">
+      <div className="relative mt-3 pt-2.5 border-t border-transparent">
+        <DoodleDivider edge="top" className="text-border/30" seed={6} />
         <div className="flex items-center justify-between gap-2">
           {/* Left: primary CTA (Today / habit count) — the one thing the eye
               should land on. For non-habit dues this is the bright accent
@@ -784,7 +789,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                         setIsEditingCount(false);
                       }
                     }}
-                    className="h-8 w-16 rounded-full bg-secondary px-3 text-[13px] font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="h-8 w-16 rounded-full bg-secondary px-3 text-footnote font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                     autoFocus
                   />
                 ) : (
@@ -795,7 +800,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                           setOptimisticHabitCount((optimisticHabitCount ?? due.totalCount) + 1);
                           void onIncrementHabitCount(due.id);
                         }}
-                        className="h-8 px-3.5 rounded-full text-[13px] font-semibold text-white shrink-0 transition-all hover:brightness-105 active:scale-[0.97]"
+                        className="h-8 px-3.5 rounded-full text-footnote font-semibold text-white shrink-0 transition-all hover:brightness-105 active:scale-[0.97]"
                         style={{
                           backgroundColor: accentColor,
                           boxShadow: `0 2px 8px ${accentColor}30`,
@@ -817,14 +822,14 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
             ) : due.is_completed ? (
               <button
                 onClick={() => onUpdate(due.id, { is_completed: false })}
-                className="h-8 px-3.5 rounded-full text-[13px] font-medium bg-primary/12 text-primary flex items-center gap-1.5 shrink-0 transition-colors hover:bg-primary/18"
+                className="h-8 px-3.5 rounded-full text-footnote font-medium bg-primary/12 text-primary flex items-center gap-1.5 shrink-0 transition-colors hover:bg-primary/18"
               >
-                <Check size={13} strokeWidth={2.5} />
+                <DoodleCheck animate={false} strokeWidth={2.6} className="h-[13px] w-[13px]" />
                 {t('dues.completedLabel')}
               </button>
             ) : justAdded ? (
               <span
-                className="h-8 px-3.5 rounded-full text-[13px] font-semibold text-white shrink-0 flex items-center gap-1.5"
+                className="h-8 px-3.5 rounded-full text-footnote font-semibold text-white shrink-0 flex items-center gap-1.5"
                 style={{ backgroundColor: accentColor }}
               >
                 <Check size={13} strokeWidth={2.5} />
@@ -834,7 +839,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
               <Popover>
                 <PopoverTrigger asChild>
                   <button
-                    className="h-8 px-3.5 rounded-full text-[13px] font-semibold text-white flex items-center gap-1.5 shrink-0 transition-all hover:brightness-105 active:scale-[0.97]"
+                    className="h-8 px-3.5 rounded-full text-footnote font-semibold text-white flex items-center gap-1.5 shrink-0 transition-all hover:brightness-105 active:scale-[0.97]"
                     style={{
                       backgroundColor: accentColor,
                       boxShadow: `0 2px 8px ${accentColor}38`,
@@ -846,14 +851,14 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 </PopoverTrigger>
                 <PopoverContent className="w-60 p-2 space-y-1" align="start">
                   <button onClick={() => onAddToToday(due.id)}
-                    className="w-full flex items-center gap-2 px-2 py-2 rounded-lg text-[13px] hover:bg-secondary transition-colors text-foreground font-medium">
+                    className="w-full flex items-center gap-2 px-2 py-2 rounded-lg text-footnote hover:bg-secondary transition-colors text-foreground font-medium">
                     <Target size={13} className="text-muted-foreground" />{due.title}
                   </button>
                   <div className="border-t border-border/50 my-1" />
-                  <p className="text-[11px] text-muted-foreground/50 px-2 py-0.5">Steps</p>
+                  <p className="text-caption text-muted-foreground/50 px-2 py-0.5">Steps</p>
                   {due.steps.filter(s => !s.is_completed).map(step => (
                     <button key={step.id} onClick={() => onAddToToday(due.id, step.title)}
-                      className="w-full flex items-center gap-2 px-2 py-2 rounded-lg text-[13px] hover:bg-secondary transition-colors text-muted-foreground">
+                      className="w-full flex items-center gap-2 px-2 py-2 rounded-lg text-footnote hover:bg-secondary transition-colors text-muted-foreground">
                       <div className="w-2.5 h-2.5 rounded-full border-2 flex-shrink-0" style={{ borderColor: accentColor }} />
                       {step.title}
                     </button>
@@ -863,7 +868,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
             ) : (
               <button
                 onClick={() => onAddToToday(due.id)}
-                className="h-8 px-3.5 rounded-full text-[13px] font-semibold text-white flex items-center gap-1.5 shrink-0 transition-all hover:brightness-105 active:scale-[0.97]"
+                className="h-8 px-3.5 rounded-full text-footnote font-semibold text-white flex items-center gap-1.5 shrink-0 transition-all hover:brightness-105 active:scale-[0.97]"
                 style={{
                   backgroundColor: accentColor,
                   boxShadow: `0 2px 8px ${accentColor}38`,
@@ -883,9 +888,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 onClick={() => onUpdate(due.id, { is_completed: true })}
                 aria-label="Mark done"
                 title="Mark done"
-                className="h-7 w-7 rounded-full border border-border/55 text-muted-foreground/55 hover:border-primary/55 hover:text-primary hover:bg-primary/8 flex items-center justify-center transition-colors shrink-0"
+                className="h-7 w-7 rounded-full text-muted-foreground/55 hover:text-primary hover:bg-primary/8 flex items-center justify-center transition-colors shrink-0"
               >
-                <Check size={13} strokeWidth={2.4} />
+                <DoodleCheckbox checked={false} size={18} />
               </button>
             )}
 
@@ -902,9 +907,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
           <div className="flex shrink-0 items-center gap-1">
             {confirmDelete ? (
               <div className="flex items-center gap-1.5 opacity-100">
-                <span className="text-[12px] text-destructive/70">Delete?</span>
-                <button onClick={() => onDelete(due.id)} className="text-[12px] font-semibold text-destructive hover:underline">Yes</button>
-                <button onClick={() => setConfirmDelete(false)} className="text-[12px] text-muted-foreground hover:text-foreground">No</button>
+                <span className="text-footnote text-destructive/70">Delete?</span>
+                <button onClick={() => onDelete(due.id)} className="text-footnote font-semibold text-destructive hover:underline">Yes</button>
+                <button onClick={() => setConfirmDelete(false)} className="text-footnote text-muted-foreground hover:text-foreground">No</button>
               </div>
             ) : (
               <>
@@ -927,9 +932,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className="w-56 p-3 space-y-2" align="end">
-                    <p className="text-[13px] font-medium text-foreground mb-1">Reminders</p>
+                    <p className="text-footnote font-medium text-foreground mb-1">Reminders</p>
                     {cardReminders.map(r => (
-                      <div key={r.id} className={cn("flex items-center justify-between gap-2 text-[13px]", !r.is_active && "opacity-60")}>
+                      <div key={r.id} className={cn("flex items-center justify-between gap-2 text-footnote", !r.is_active && "opacity-60")}>
                         <span className="flex min-w-0 items-center gap-1.5">
                           {r.reminder_type === 'email' ? <Mail size={12} /> : <Bell size={12} />}
                           <span className="truncate">{formatReminderText(r)}</span>
@@ -944,28 +949,28 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                     ))}
                     {hasDeadline ? (
                       <>
-                        <p className="text-[12px] text-muted-foreground">Browser notification</p>
+                        <p className="text-footnote text-muted-foreground">Browser notification</p>
                         <div className="flex flex-wrap gap-1.5">
                           {REMINDER_PRESETS.map(p => (
                             <button key={p.minutes} onClick={() => { onUpsertReminder(due.id, 'browser', p.minutes); }}
-                              className="px-2.5 py-1 rounded-lg text-[12px] bg-secondary hover:bg-secondary/80 transition-colors">{p.label}</button>
+                              className="px-2.5 py-1 rounded-lg text-footnote bg-secondary hover:bg-secondary/80 transition-colors">{p.label}</button>
                           ))}
                         </div>
-                        <p className="text-[12px] text-muted-foreground">Email</p>
+                        <p className="text-footnote text-muted-foreground">Email</p>
                         <div className="flex flex-wrap gap-1.5">
                           {REMINDER_PRESETS.map(p => (
                             <button key={p.minutes} onClick={() => { onUpsertReminder(due.id, 'email', p.minutes); }}
-                              className="px-2.5 py-1 rounded-lg text-[12px] bg-secondary hover:bg-secondary/80 transition-colors">{p.label}</button>
+                              className="px-2.5 py-1 rounded-lg text-footnote bg-secondary hover:bg-secondary/80 transition-colors">{p.label}</button>
                           ))}
                         </div>
                       </>
                     ) : (
                       <>
-                        <p className="text-[12px] text-muted-foreground">Recurring reminder</p>
+                        <p className="text-footnote text-muted-foreground">Recurring reminder</p>
                         <div className="flex flex-wrap gap-1.5">
                           {HABIT_PRESETS.map(p => (
                             <button key={p.days} onClick={() => { onUpsertReminder(due.id, 'browser', 0, true, p.days); }}
-                              className="px-2.5 py-1 rounded-lg text-[12px] bg-secondary hover:bg-secondary/80 transition-colors">{p.label}</button>
+                              className="px-2.5 py-1 rounded-lg text-footnote bg-secondary hover:bg-secondary/80 transition-colors">{p.label}</button>
                           ))}
                         </div>
                       </>
@@ -990,14 +995,14 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                   <PopoverContent className="w-52 p-1.5" align="end">
                     <button
                       onClick={() => setShowAddLink(true)}
-                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground hover:bg-secondary transition-colors"
+                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-footnote text-foreground hover:bg-secondary transition-colors"
                     >
                       <Link size={14} className="text-muted-foreground" />
                       <span>{t('dues.link')}</span>
                     </button>
                     <button
                       onClick={() => photoInputRef.current?.click()}
-                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground hover:bg-secondary transition-colors"
+                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-footnote text-foreground hover:bg-secondary transition-colors"
                     >
                       <Camera size={14} className="text-muted-foreground" />
                       <span>{t('dues.photo')}</span>
@@ -1005,7 +1010,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                     {!hasDeadline && !isEditingDate && (
                       <button
                         onClick={() => { setEditDate(''); setIsEditingDate(true); }}
-                        className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground hover:bg-secondary transition-colors"
+                        className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-footnote text-foreground hover:bg-secondary transition-colors"
                       >
                         <Calendar size={14} className="text-muted-foreground" />
                         <span>{t('dues.addDeadline')}</span>

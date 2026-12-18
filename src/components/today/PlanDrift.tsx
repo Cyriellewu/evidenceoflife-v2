@@ -8,7 +8,7 @@ import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { TimeTexture, TextureSlot } from '@/components/today/TimeTexture';
-import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
+import { focusedMinutes } from '@/lib/dayTime';
 import {
   partitionUnionMinutesByTag,
   type TaggedMinuteSlot,
@@ -93,6 +93,9 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
   const missedScheduled = scheduledTodos.filter(t => {
     if (t.is_completed) return false;
     if (!t.timer_ended_at) return false;
+    // Skipped = its planned slot is over and it was never started. A task with any
+    // recorded time or progress is still open, not skipped.
+    if ((t.timer_seconds ?? 0) > 0 || (t.progress ?? 0) > 0) return false;
     const endTime = parseISO(t.timer_ended_at).getTime();
     if (endTime > now) return false;
     const createdAt = parseISO(t.created_at).getTime();
@@ -102,9 +105,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
 
   const catPlanned = new Map<string, { min: number; items: string[] }>();
   const catActual = new Map<string, { min: number; items: string[] }>();
-
-  /** All timed spans — merged for headline totalActiveMin (overlap / duplicate aware). */
-  const focusIntervalsMs: { start: number; end: number }[] = [];
 
   const wallPlannedSlots: TaggedMinuteSlot[] = [];
   const wallActualSlots: TaggedMinuteSlot[] = [];
@@ -143,9 +143,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
   for (const t of completedScheduled) {
     if (t.timer_started_at && t.timer_ended_at) {
       const tag = normalizeDriftTag(t, t.title);
-      const startMs = parseISO(t.timer_started_at).getTime();
-      const endMs = parseISO(t.timer_ended_at).getTime();
-      focusIntervalsMs.push({ start: startMs, end: endMs });
       const s = parseISO(t.timer_started_at);
       const e = parseISO(t.timer_ended_at);
       const sm = s.getHours() * 60 + s.getMinutes();
@@ -164,7 +161,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
       const tag = normalizeDriftTag(t, t.title);
       const startMs = Math.max(parseISO(t.timer_started_at).getTime(), dayStartMs);
       if (startMs < now) {
-        focusIntervalsMs.push({ start: startMs, end: now });
         const s = new Date(startMs);
         const e = new Date(now);
         const sm = s.getHours() * 60 + s.getMinutes();
@@ -191,7 +187,6 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
       // Stopped timer uses its recorded end; a still-running one counts up to "now".
       const endMs = m.timer_ended_at ? parseISO(m.timer_ended_at).getTime() : now;
       if (endMs <= startMs) continue;
-      focusIntervalsMs.push({ start: startMs, end: endMs });
       const s = new Date(startMs);
       const e = new Date(endMs);
       const sm = s.getHours() * 60 + s.getMinutes();
@@ -215,7 +210,8 @@ export function computeDrift(allTodos: Todo[], completedTodos: Todo[], moments: 
     if (cur) cur.min = actualMinByTag.get(tag) ?? 0;
   }
 
-  const totalActiveMin = Math.round(mergedWallClockFocusMinutes(focusIntervalsMs));
+  // "Focused" is defined once in lib/dayTime so every screen shows the same number.
+  const totalActiveMin = focusedMinutes(allTodos, moments, todayDateStr, now);
 
   const allTags = new Set([...catPlanned.keys(), ...catActual.keys()]);
   const categories: CategoryData[] = [...allTags].map(tag => ({
@@ -247,7 +243,7 @@ function fmtDur(min: number): string {
   if (min < 60) return `${Math.round(min)}m`;
   const h = Math.floor(min / 60);
   const m = Math.round(min % 60);
-  return m > 0 ? `${h}h${m}m` : `${h}h`;
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
 function fmtClock(mins: number): string {
@@ -442,6 +438,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
   const coveredPlannedMin = drift.categories.reduce((s, c) => s + Math.min(c.plannedMin, c.actualMin), 0);
   const planRatio = totalPlannedMin > 0 ? Math.round((coveredPlannedMin / totalPlannedMin) * 100) : null;
   const focusWord = lang === 'zh' ? '专注' : 'focused';
+  const planRatioLabel = planRatio == null ? '' : lang === 'zh' ? `计划时间的 ${planRatio}%` : `${planRatio}% of planned time`;
   const missedLabel = lang === 'zh' ? '项没赶上' : 'skipped';
   const leftWord = lang === 'zh' ? '剩余' : 'left';
 
@@ -480,12 +477,12 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
             />
           )}
           <span
-            className="text-[15px] leading-none tabular-nums text-foreground"
+            className="text-subhead leading-none tabular-nums text-foreground"
             style={{ fontWeight: 600, letterSpacing: '-0.01em' }}
           >
             {focusedDur ?? '0m'}
           </span>
-          <span className={cn('text-[13px] leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
+          <span className={cn('text-footnote leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
             {focusWord}
           </span>
         </span>
@@ -498,8 +495,8 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                 style={{ width: `${Math.min(100, Math.max(2, planRatio ?? 0))}%` }}
               />
             </span>
-            <span className="tabular-nums text-[13px] leading-none text-muted-foreground">
-              {planRatio}%
+            <span className="flex-shrink-0 tabular-nums text-footnote leading-none text-muted-foreground">
+              {planRatioLabel}
             </span>
           </span>
         )}
@@ -507,7 +504,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
         {!hasPlan && <span className="flex-1" />}
 
         {drift.totalMissed > 0 && (
-          <span className="inline-flex flex-shrink-0 items-center text-[13px] leading-none tabular-nums text-muted-foreground">
+          <span className="inline-flex flex-shrink-0 items-center text-footnote leading-none tabular-nums text-muted-foreground">
             {drift.totalMissed} {missedLabel}
           </span>
         )}
@@ -556,7 +553,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                 size={13}
                 className="flex-shrink-0 text-muted-foreground/42 transition-transform duration-200 group-hover:-translate-y-px"
               />
-              <span className="truncate text-[13px] font-medium leading-none text-muted-foreground">
+              <span className="truncate text-footnote font-medium leading-none text-muted-foreground">
                 {lang === 'zh' ? '执行情况' : 'Execution'}
               </span>
             </div>
@@ -568,10 +565,10 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
                   title={lang === 'zh' ? '计时进行中' : 'Timer running'}
                 />
               )}
-              <span className="text-[13px] font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground/85">
+              <span className="text-footnote font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground/85">
                 {focusedDur ?? '0m'}
               </span>
-              <span className={cn('text-[13px] leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
+              <span className={cn('text-footnote leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
                 {focusWord}
               </span>
             </div>
@@ -581,13 +578,13 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
               {planRatio != null && totalPlannedMin > 0 && (
                 <span
                   title={lang === 'zh' ? '计划的事情里实际做了多少' : 'How much of your plan you actually did'}
-                  className="inline-flex items-center rounded-full border border-border/35 bg-background/45 px-2 py-0.5 tabular-nums text-[10px] font-medium text-muted-foreground/58"
+                  className="inline-flex items-center rounded-full border border-border/35 bg-background/45 px-2 py-0.5 tabular-nums text-caption2 font-medium text-muted-foreground/58"
                 >
-                  {lang === 'zh' ? `计划完成 ${planRatio}%` : `${planRatio}% of plan`}
+                  {planRatioLabel}
                 </span>
               )}
               {remainingStr && (
-                <span className="inline-flex items-center rounded-full border border-border/30 bg-background/32 px-2 py-0.5 tabular-nums text-[10px] font-medium text-muted-foreground/50">
+                <span className="inline-flex items-center rounded-full border border-border/30 bg-background/32 px-2 py-0.5 tabular-nums text-caption2 font-medium text-muted-foreground/50">
                   {remainingStr} {leftWord}
                 </span>
               )}
@@ -616,7 +613,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
             rhythmPalette={rhythmPalette}
           />
           {bestStretchLabel && (
-            <p className="mt-1.5 border-t border-border/15 pt-1.5 text-center text-[11px] font-medium leading-snug text-foreground/70">
+            <p className="mt-1.5 border-t border-border/15 pt-1.5 text-center text-caption font-medium leading-snug text-foreground/70">
               {lang === 'zh' ? <>最佳时段 {bestStretchLabel}</> : <>Best stretch {bestStretchLabel}</>}
             </p>
           )}
@@ -626,11 +623,11 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
       {/* Missed tasks — kept; the histogram only shows what happened, not what didn't */}
       {drift.missedTasks.length > 0 && (
         <div className="mt-2 space-y-0.5">
-          <p className="text-[11px] text-muted-foreground/40 mb-0.5">{t('drift.missed')}</p>
+          <p className="text-caption text-muted-foreground/40 mb-0.5">{t('drift.missed')}</p>
           {drift.missedTasks.slice(0, 3).map((task, i) => (
             <div key={i} className="flex items-center gap-1.5">
               <span className="w-[4px] h-[4px] rounded-full flex-shrink-0" style={{ backgroundColor: task.tag ? TAG_CATEGORY_COLORS[task.tag] || '#8E8E93' : '#8E8E93' }} />
-              <span className="text-[11px] text-muted-foreground/50 truncate">{task.title}</span>
+              <span className="text-caption text-muted-foreground/50 truncate">{task.title}</span>
             </div>
           ))}
         </div>

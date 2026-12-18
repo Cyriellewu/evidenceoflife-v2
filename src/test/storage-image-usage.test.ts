@@ -11,11 +11,10 @@ const RAW_IMG_ALLOWED: Record<string, number> = {
   'src/components/StorageImage.tsx': 2, // the wrapper itself
   'src/components/LinkPreviewCard.tsx': 1,
   'src/components/views/StickyNotesView.tsx': 1, // favicon
-  'src/components/views/LinksView.tsx': 1, // favicon
   'src/components/views/PlanView.tsx': 1, // favicon
-  'src/components/views/MapView.tsx': 1, // pin HTML, fed pre-signed URLs
   'src/components/views/dues/DueCard.tsx': 1, // favicon
   'src/components/views/dues/DueLinkItems.tsx': 2, // favicon + preview
+  'src/pages/Landing.tsx': 1, // static bundled product screenshot (public/landing), not a user photo
 };
 
 function tsxFiles(dir: string): string[] {

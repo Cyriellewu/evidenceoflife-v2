@@ -8,9 +8,15 @@ import { toast } from 'sonner';
 import { fetchAllMoments, isMissingMomentLinksColumn, uploadPhotos } from '@/hooks/moments/data';
 import { hasTrackedFirstAction, markFirstActionTracked, trackEvent } from '@/lib/analytics';
 import { markCoreLoopSignal } from '@/lib/coreLoop';
-import dailyPaintingImage from '@/assets/daily-painting.jpg';
-import monetPaintingImage from '@/assets/monet-impression-sunrise.jpg';
-import footprintLogoImage from '@/assets/footprint-logo.png';
+import { isUniqueViolation } from '@/lib/writeSafety';
+import { STRESS_FIXTURE, buildStressMoments } from '@/lib/demoFixture';
+import { DEMO_KEEPSAKE_IMAGE } from '@/lib/demoKeepsake';
+import { KEEPSAKE_TAG } from '@/lib/momentTags';
+import libraryImage from '@/assets/demo/library.webp';
+import coffeeImage from '@/assets/demo/coffee.webp';
+import pastryImage from '@/assets/demo/pastry.webp';
+import riverImage from '@/assets/demo/river.webp';
+import cathedralImage from '@/assets/demo/cathedral.webp';
 
 type MomentUpdates = Partial<Omit<Moment, 'location'>> & {
   location?: Moment['location'] | null;
@@ -25,6 +31,7 @@ function uniquePhotos(photos?: string[]): string[] {
 
 function buildDemoMoments(): Moment[] {
   const demoDayStr = '2026-04-08';
+  const earlierDayStr = '2026-04-06';
   const previousDayStr = '2026-04-07';
   const nextDayStr = '2026-04-09';
 
@@ -34,7 +41,7 @@ function buildDemoMoments(): Moment[] {
       date: demoDayStr,
       text: 'Walked past the library and the light looked unreal.',
       emoji: '🌤️',
-      photos: [dailyPaintingImage],
+      photos: [libraryImage],
       tags: ['life'],
       createdAt: new Date(`${demoDayStr}T09:05:00`).toISOString(),
       timer_started_at: new Date(`${demoDayStr}T09:05:00`).toISOString(),
@@ -52,7 +59,7 @@ function buildDemoMoments(): Moment[] {
       date: demoDayStr,
       text: 'Coffee break that turned into an unexpectedly good conversation.',
       emoji: '☕',
-      photos: [footprintLogoImage],
+      photos: [coffeeImage],
       tags: ['social'],
       createdAt: new Date(`${demoDayStr}T12:10:00`).toISOString(),
       timer_started_at: new Date(`${demoDayStr}T12:10:00`).toISOString(),
@@ -69,7 +76,7 @@ function buildDemoMoments(): Moment[] {
       id: 'demo-moment-3',
       date: previousDayStr,
       text: 'Finished the rough draft and felt the day click into place.',
-      emoji: '✨',
+      emoji: '📝',
       photos: [],
       tags: ['work'],
       createdAt: new Date(`${previousDayStr}T18:20:00`).toISOString(),
@@ -88,7 +95,7 @@ function buildDemoMoments(): Moment[] {
       date: demoDayStr,
       text: 'Sat by the river for ten quiet minutes before heading back to campus.',
       emoji: '🌿',
-      photos: [monetPaintingImage],
+      photos: [riverImage],
       tags: ['reset'],
       createdAt: new Date(`${demoDayStr}T17:40:00`).toISOString(),
       timer_started_at: new Date(`${demoDayStr}T17:40:00`).toISOString(),
@@ -106,7 +113,7 @@ function buildDemoMoments(): Moment[] {
       date: previousDayStr,
       text: 'A pastry stop that accidentally became a long debrief about the week.',
       emoji: '🥐',
-      photos: [dailyPaintingImage],
+      photos: [pastryImage],
       tags: ['food'],
       createdAt: new Date(`${previousDayStr}T10:25:00`).toISOString(),
       timer_started_at: new Date(`${previousDayStr}T10:25:00`).toISOString(),
@@ -124,7 +131,7 @@ function buildDemoMoments(): Moment[] {
       date: demoDayStr,
       text: 'Stopped by the cathedral steps and took a photo before class.',
       emoji: '📸',
-      photos: [monetPaintingImage],
+      photos: [cathedralImage],
       tags: ['photo'],
       createdAt: new Date(`${demoDayStr}T08:22:00`).toISOString(),
       timer_started_at: new Date(`${demoDayStr}T08:22:00`).toISOString(),
@@ -155,6 +162,48 @@ function buildDemoMoments(): Moment[] {
         category: 'coffee',
       },
     },
+    // Two more campus stops, so the Map groups the demo's Columbia places under one venue.
+    {
+      id: 'demo-moment-8',
+      date: earlierDayStr,
+      text: 'Picked up the reading list at Lerner Hall.',
+      emoji: '📚',
+      photos: [],
+      tags: ['life'],
+      createdAt: new Date(`${earlierDayStr}T10:15:00`).toISOString(),
+      timer_started_at: new Date(`${earlierDayStr}T10:15:00`).toISOString(),
+      timer_ended_at: null,
+      timer_seconds: 0,
+      location: { name: 'Lerner Hall', lat: 40.8070, lng: -73.9641, category: 'other' },
+    },
+    {
+      id: 'demo-moment-9',
+      date: earlierDayStr,
+      text: 'Sat on the Low Library steps between lectures.',
+      emoji: '🏛️',
+      photos: [],
+      tags: ['life'],
+      createdAt: new Date(`${earlierDayStr}T14:40:00`).toISOString(),
+      timer_started_at: new Date(`${earlierDayStr}T14:40:00`).toISOString(),
+      timer_ended_at: null,
+      timer_seconds: 0,
+      location: { name: 'Low Library', lat: 40.8082, lng: -73.9627, category: 'other' },
+    },
+    // One keepsake (a cut-out sticker with a postmark) so the plain demo shows the feature.
+    // Not in the dense stress fixture, and later in its day than the day's first photo.
+    ...(STRESS_FIXTURE ? [] : [{
+      id: 'demo-keepsake-1',
+      date: demoDayStr,
+      text: 'Kept the cup from the corner cafe.',
+      emoji: '☕',
+      photos: [DEMO_KEEPSAKE_IMAGE],
+      tags: [KEEPSAKE_TAG],
+      createdAt: new Date(`${demoDayStr}T15:20:00`).toISOString(),
+      timer_started_at: new Date(`${demoDayStr}T15:20:00`).toISOString(),
+      timer_ended_at: null,
+      timer_seconds: 0,
+      location: { name: 'Joe Coffee', lat: 40.8057, lng: -73.9655, category: 'coffee' as const },
+    }]),
   ];
 }
 
@@ -174,7 +223,7 @@ export function useMoments() {
     }
 
     if (!user || isDemo) {
-      setMoments(isDemo ? buildDemoMoments() : []);
+      setMoments(isDemo ? [...buildDemoMoments(), ...(STRESS_FIXTURE ? buildStressMoments() : [])] : []);
       setLoading(false);
       return;
     }
@@ -213,7 +262,7 @@ export function useMoments() {
   }, [user, isDemo, authReady]);
 
 
-  const addMoment = useCallback(async (moment: Omit<Moment, 'id' | 'createdAt'>) => {
+  const addMoment = useCallback(async (moment: Omit<Moment, 'id' | 'createdAt'> & { id?: string }) => {
     if (!user) return;
     // One focus session = one moment (see src/lib/focusTimer.ts). Several stop
     // paths can log the same session, so reuse the saved one.
@@ -259,6 +308,9 @@ export function useMoments() {
       }
     }
     const baseInsert = {
+      // Caller-supplied deterministic id (focus-session moments): a retry or a
+      // second writer hits the same row instead of adding a duplicate.
+      ...(moment.id ? { id: moment.id } : {}),
       user_id: user.id,
       date: moment.date,
       text: moment.text || null,
@@ -295,6 +347,21 @@ export function useMoments() {
         .single());
     }
 
+    if (error && moment.id && isUniqueViolation(error)) {
+      // Already written (this session was logged by another tab or the connector).
+      const known = momentsRef.current.find(m => m.id === moment.id);
+      if (known) return known;
+      const stored: Moment = {
+        id: moment.id, date: moment.date, text: moment.text, emoji: moment.emoji,
+        photos: [], links: [], tags: moment.tags || [], isSpecial: false,
+        createdAt: new Date().toISOString(),
+        timer_started_at: moment.timer_started_at || null,
+        timer_ended_at: moment.timer_ended_at || null,
+        timer_seconds: moment.timer_seconds ?? 0,
+      };
+      setMoments(prev => (prev.some(m => m.id === stored.id) ? prev : [stored, ...prev]));
+      return stored;
+    }
     if (error) { console.error('Failed to add moment:', error); toast.error('Failed to save moment'); return; }
     const row = data as {
       id: string; date: string; text: string | null; emoji: string | null;

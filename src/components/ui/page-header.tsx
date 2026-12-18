@@ -32,10 +32,9 @@ export function PageHeader({
       className={cn(
         'flex-shrink-0',
         isSheet
-          ? // Reserve right padding so radix Sheet's absolute close/expand buttons
-            // (top-right, ~88px) never overlap the title or `right` slot content.
-            // Safe-area so iPhone notch / Dynamic Island doesn't clip the header.
-            'px-5 pb-2 pr-[7.5rem] pt-[max(1rem,env(safe-area-inset-top))]'
+          ? // Sheet pages (Notes, Upcoming, Postmarks) are rendered in the main area like
+            // Calendar and Map: no close button to reserve room for, same type as their title.
+            'px-5 pb-2 pt-[max(1rem,env(safe-area-inset-top))] md:pt-5'
           : 'px-5 pt-5 pb-4',
         className,
       )}
@@ -45,16 +44,16 @@ export function PageHeader({
           {leading && <div className="flex-shrink-0">{leading}</div>}
           <div className="min-w-0">
             {eyebrow && (
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/45">
+              <p className="font-handwriting text-subhead text-muted-foreground">
                 {eyebrow}
               </p>
             )}
             <TitleTag
               className={cn(
-                'truncate font-semibold tracking-tight text-foreground',
+                'truncate text-foreground',
                 isSheet
-                  ? 'text-[19px] tracking-[-0.03em]'
-                  : 'mt-0.5 text-[26px] font-bold font-display leading-none',
+                  ? 'font-display text-title3 leading-none lg:text-title2'
+                  : 'mt-0.5 font-display text-title1 leading-none',
               )}
             >
               {title}
@@ -62,8 +61,8 @@ export function PageHeader({
             {subtitle && (
               <p
                 className={cn(
-                  'font-medium text-muted-foreground/60',
-                  isSheet ? 'mt-1 text-[12px]' : 'mt-1.5 text-[13px]',
+                  'text-muted-foreground',
+                  isSheet ? 'mt-1 text-footnote' : 'mt-1.5 text-footnote',
                 )}
               >
                 {subtitle}

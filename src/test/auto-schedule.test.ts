@@ -29,9 +29,9 @@ describe('segmentWindow', () => {
 describe('estimateDurationMin', () => {
   const todo: SchedulableTodo = { id: 't', title: 'Leetcode', tags: ['study'] };
 
-  it('falls back to getSmartDuration when there is no history', () => {
-    // study → 60 per getSmartDuration
-    expect(estimateDurationMin(todo, [])).toBe(60);
+  it('falls back to 25 minutes when there is no history', () => {
+    // no estimate, no history → 25
+    expect(estimateDurationMin(todo, [])).toBe(25);
   });
 
   it('uses the median of real durations for the same tag+title', () => {
@@ -81,7 +81,7 @@ describe('autoSchedule', () => {
     ];
     const s = autoSchedule(todos, free, DAY);
     expect(s).toHaveLength(1);
-    expect(s[0]).toMatchObject({ todoId: 'a', startMin: 360, endMin: 420, lane: 'focus' });
+    expect(s[0]).toMatchObject({ todoId: 'a', startMin: 360, endMin: 385, lane: 'focus' });
   });
 
   it('does not let two focus tasks overlap — the second consumes remaining space', () => {

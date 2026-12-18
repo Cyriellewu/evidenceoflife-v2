@@ -325,21 +325,21 @@ export function TimeTexture({
         className={cn(
           'fixed z-[240] pointer-events-none w-[272px] max-w-[min(272px,calc(100vw-20px))]',
           'rounded-xl border border-border/55 bg-popover/95 px-3 py-2.5 shadow-lg backdrop-blur-md',
-          'text-[11px] leading-snug text-foreground',
+          'text-caption leading-snug text-foreground',
         )}
         style={{ left: tooltipPos.left, top: tooltipPos.top }}
       >
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 border-b border-border/30 pb-1.5">
-          <span className="tabular-nums text-[10px] text-muted-foreground">
+          <span className="tabular-nums text-caption2 text-muted-foreground">
             {fmtTime(hTime)}–{fmtTime(Math.min(hTime + BUCKET_AGG_MIN, rangeEndMin))}
           </span>
-          <span className="text-[10px] text-muted-foreground tabular-nums">{formatHoverDetail(plannedUnionMin, actualUnionMin)}</span>
+          <span className="text-caption2 text-muted-foreground tabular-nums">{formatHoverDetail(plannedUnionMin, actualUnionMin)}</span>
         </div>
         {plannedRows.length > 0 && (
           <div className="mb-2">
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground/70">{t('drift.execPlanned')}</p>
+            <p className="mb-1 text-caption font-medium text-muted-foreground/70">{t('drift.execPlanned')}</p>
             {showPlannedParallel && (
-              <p className="mb-1 text-[9px] text-muted-foreground/75">{t('drift.execParallel')}</p>
+              <p className="mb-1 text-caption2 text-muted-foreground/75">{t('drift.execParallel')}</p>
             )}
             <ul className="space-y-0.5">
               {plannedRows.slice(0, MAX_TOOLTIP_TASKS).map((row) => (
@@ -356,7 +356,7 @@ export function TimeTexture({
               ))}
             </ul>
             {plannedRows.length > MAX_TOOLTIP_TASKS && (
-              <p className="mt-1 text-[9px] text-muted-foreground/65">
+              <p className="mt-1 text-caption2 text-muted-foreground/65">
                 {lang === 'zh' ? `还有 ${plannedRows.length - MAX_TOOLTIP_TASKS} 项…` : `${plannedRows.length - MAX_TOOLTIP_TASKS} more…`}
               </p>
             )}
@@ -364,9 +364,9 @@ export function TimeTexture({
         )}
         {!hoverFutureBucket && actualRowsForTip.length > 0 && (
           <div>
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground/70">{t('drift.execFocused')}</p>
+            <p className="mb-1 text-caption font-medium text-muted-foreground/70">{t('drift.execFocused')}</p>
             {showActualParallel && (
-              <p className="mb-1 text-[9px] text-muted-foreground/75">{t('drift.execParallel')}</p>
+              <p className="mb-1 text-caption2 text-muted-foreground/75">{t('drift.execParallel')}</p>
             )}
             <ul className="space-y-0.5">
               {actualRowsForTip.slice(0, MAX_TOOLTIP_TASKS).map((row) => (
@@ -383,14 +383,14 @@ export function TimeTexture({
               ))}
             </ul>
             {actualRowsForTip.length > MAX_TOOLTIP_TASKS && (
-              <p className="mt-1 text-[9px] text-muted-foreground/65">
+              <p className="mt-1 text-caption2 text-muted-foreground/65">
                 {lang === 'zh' ? `还有 ${actualRowsForTip.length - MAX_TOOLTIP_TASKS} 项…` : `${actualRowsForTip.length - MAX_TOOLTIP_TASKS} more…`}
               </p>
             )}
           </div>
         )}
         {showTooltipEmpty && (
-          <p className="text-[9px] text-muted-foreground/65">{t('drift.execSliceEmpty')}</p>
+          <p className="text-caption2 text-muted-foreground/65">{t('drift.execSliceEmpty')}</p>
         )}
       </div>,
       document.body,
@@ -506,7 +506,7 @@ export function TimeTexture({
             textAnchor="middle"
             fill="currentColor"
             opacity={0.32}
-            style={{ fontSize: 9, fontVariantNumeric: 'tabular-nums' }}
+            style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}
           >
             {fmtTime(tickA)}
           </text>
@@ -518,7 +518,7 @@ export function TimeTexture({
             textAnchor="middle"
             fill="currentColor"
             opacity={0.32}
-            style={{ fontSize: 9, fontVariantNumeric: 'tabular-nums' }}
+            style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}
           >
             {fmtTime(tickB)}
           </text>
@@ -556,16 +556,16 @@ export function TimeTexture({
 
       {tooltipNode}
 
-      <div className="mt-0.5 flex min-h-[14px] items-center justify-center text-[9.5px] tabular-nums text-muted-foreground/45">
+      <div className="mt-0.5 flex min-h-[14px] items-center justify-center text-caption2 tabular-nums text-muted-foreground/45">
         {hover && hTime != null ? (
-          <span className="tabular-nums text-[9px] text-muted-foreground/55">
+          <span className="tabular-nums text-caption2 text-muted-foreground/55">
             {fmtTime(hTime)}–{fmtTime(Math.min(hTime + BUCKET_AGG_MIN, rangeEndMin))}
-            <span className="ml-1.5 text-[8.5px] font-sans font-normal text-muted-foreground/40">
+            <span className="ml-1.5 text-caption2 font-sans font-normal text-muted-foreground/40">
               {lang === 'zh' ? '悬停查看任务' : 'Hover for tasks'}
             </span>
           </span>
         ) : (
-          <span className="w-full text-center text-[9px] font-medium tracking-[0.04em] text-muted-foreground/35">
+          <span className="w-full text-center text-caption2 font-medium tracking-[0.04em] text-muted-foreground/35">
             {legendHint}
           </span>
         )}

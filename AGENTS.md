@@ -31,7 +31,8 @@ Also run when touching the relevant area:
 
 ```sh
 npm run lint
-npm run test:e2e          # demo route / Playwright config
+npm run test:e2e          # demo route / Playwright config (desktop chromium project)
+npm run test:e2e:phone    # phone layout matrix (375/390/430 + dark) on /demo-app?fixture=stress; E2E_PREVIEW=1 serves the build
 npm run test:security     # Deno edge auth (if Deno available)
 npm run build
 ```
@@ -101,6 +102,9 @@ See `.github/copilot-instructions.md` for timeline block color rules. Summary:
 
 - Dark-mode timeline blocks are solid, restrained fills — not muddy washes
 - Use `activityColors` / work-type helpers; don't invent a new palette ad hoc
+- Journal look (Recap, notes, stickers, postmarks, postcard templates): read
+  `docs/design/journal-style.md` first — owner's taste, rejected designs, layout
+  rules. Append new owner references and rejections there.
 
 ## Where to look
 

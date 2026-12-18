@@ -1,0 +1,551 @@
+# Journal style guide (owner's taste, collected)
+
+This file records the owner's visual preferences, the reference material they shared, and the designs they rejected. Read it before any visual work on Recap, notes, the map, stickers, postmarks or the postcard/poster templates. Append to it whenever the owner shares new references or rejects a design. Do not let material they send get lost in chat.
+
+Ready-to-use image prompts (rewritten in our own words) are in [journal-prompts.md](journal-prompts.md).
+
+## What the owner likes
+
+- A quiet, restrained magazine or independent-press feel with lots of white space. Not commercial and not glossy.
+- Real photographs paired with a hand-made touch: naive hand-drawn lines, small doodles, paper texture, torn edges, stamps, washi tape and die-cut stickers.
+- Few colours, all taken from the photo and desaturated. As a rule, 1 colour plus 2 neutrals.
+- "A small subject surrounded by a lot of white space."
+- One language per surface. Never mix zh and en in one sentence or label (e.g. no "地点 · PLACE").
+- Free or near-free over paid APIs. Prefer client-side drawing to generative models.
+
+## What the owner rejected ("太 AI")
+
+- Four-point sparkle or star glyphs (✨). Replaced with a daisy or doodles.
+- Generic card kits, gradients and glossy shadows. The first food-wheel design was rejected for this.
+- Tiny content stranded in an empty page. The first postmark album put one small ring in the top-left corner.
+- Shopping stickers on Deep or Admin work items. Stickers must follow the work type.
+- Mixed-language daily summaries.
+- A Notes icon that looked like a map or a book. Notes is now a spiral notepad.
+- Globe replay that turned into a square map or clipped the sphere.
+- Decoration that means nothing. Three paint-chip swatches under a plain-photo postcard ("这三个色块是在干啥") were replaced with ruled postcard lines that carry the note. Every element must say what it is for at a glance.
+
+## Journal layout principles (from the owner's tutorials)
+
+- Set the frame before the content: choose the main colour, then the title, text and decoration zones, then add material.
+- Three-colour rule: at most 3 main colours per page.
+- Keep at least 1/3 of the page empty.
+- Every page has one visual centre: a large photo, a key line or a title.
+- Roughly 70% content, 20% images, 10% decoration.
+- Vary the size of material and layer it front to back. Do not lay everything out flat.
+- Desktop (wide):
+  - two columns, with photos and stickers in the left 1/3 and text in the right 2/3; or
+  - a diagonal, with the main material top-left, small accents bottom-right and text in the middle.
+- Phone (narrow): stack top to bottom, with one visual centre on top, content zones below, and stamps or small stickers as the final accents.
+- The point of a journal is to record life. Decoration always yields to content.
+
+## Collage page structures (owner reference: TatianaWoo, "9 journal collage layouts")
+
+Wireframes, redrawn in our own simple blocks: [collage-layouts.svg](collage-layouts.svg) (grey = text, blue = photo, pink = title/label, yellow = tape/sticker).
+
+The source is a maximalist, densely filled journal. We take the **structures** only and keep our restraint: white space of at least 1/3 and few colours.
+
+| # | Structure | How it works | Fits |
+|---|---|---|---|
+| 1 | Left–right (pattern band + text) | A wide sticker or pattern band covers 1/4–1/3 of the page as a base. Photos and stickers overlap on top of it. The other side holds the title and text, with long text split by tape or rules. | Desktop day page; Recap on wide screens |
+| 2 | Left–right (staggered) | The page is split at the centre line. Images and text alternate side to side, so the eye moves diagonally. A light geometric base sits underneath. | Desktop; a two-photo Recap |
+| 3 | Three bands (horizontal) | Top band: a picture with a title label. Middle: plain, regular text. Bottom band: a picture with weight equal to the top. Same-colour tape on the edges. | Phone Recap (stacks naturally) |
+| 4 | Surround (frame) | Solid or multi-colour blocks around the edges set the page's colour tone. The centre holds images and text densely, with subtitles and stickers layered over the frame. | Postcard and poster templates; month cover |
+| 5 | Three bands (title on top) | A centred title at the very top, then a grid of several photos with tape and stickers at the seams. | Many-photo days; postmark album month header |
+| 6 | Diagonal symmetry (title in middle) | Images and text sit on a diagonal with equal visual weight and a consistent tone. The title is centred in the page. | Desktop week or month spread |
+| 7 | Surround (side strips) | Colour blocks or lines run down both sides; the centre is a column of portraits or items, each with a short note. | People, food or places lists (e.g. a food log) |
+| 8 | Top–bottom | A title band on top, a row of small pictures, a colour band, then two large blocks. It combines elements from the other structures. | Phone; daily summary |
+
+Tips from the same source:
+- Keep a page to few colours, using contrasting or neighbouring hues. Take colours from the theme itself (a trip's tickets, buildings, the photo).
+- If the page is already busy or has a large pattern, use grey or black text to calm it.
+- A neat title also works as a divider and fills awkward gaps.
+- Keep long text on even line spacing; ruled guides help.
+- Maps suit travel pages, either cut neatly or torn to show a rough edge.
+
+How to use this in the product:
+- Phone = top-to-bottom: structures 3, 5 and 8.
+- Desktop = left–right or diagonal: structures 1, 2 and 6.
+- The surround structures (4 and 7) suit exported posters and list pages.
+- Pick one structure per surface; do not mix several on one screen.
+
+## Material and layering tips (owner reference)
+
+- **Same hue, light to dark**: a pale base, a deeper note in the same family, plus one small neighbouring accent (e.g. pale blue, deep blue, a little mint).
+- **Colours from the photo**: pick 2–3 main colours from the day's photo before choosing any material.
+- **Layering ladder**: base paper is the largest, notes are smaller, figure stickers are the smallest. Never invert the order.
+- **Calm a busy page** with grey or black text.
+- **Shaped frames**: ovals, bursts and speech bubbles instead of plain boxes, used sparingly.
+- **Write while placing**: size each sticker to the amount of text so nothing gets crowded out.
+- **Centre focus**: one large photo or illustration in the centre, surrounded by text and small stickers.
+
+## Style directions the owner collected
+
+| Direction | Recipe | Fits |
+|---|---|---|
+| Vintage brown | kraft torn edges, dark red and forest green accents, typewriter tape, old-newspaper borders | travel, reading notes |
+| Sweet-cool contrast | black with pink, or white with blue; the main colour fills large areas, the accent goes on frames and highlights | moods, fandom |
+| Monochrome | black, white and grey plus a metallic accent, aligned to the millimetre, wide date boxes | planning pages |
+| Japanese salt / forest | chalky fonts and naturally worn edges | holiday titles, notes to self |
+
+Default when unsure: one main colour plus script titles is enough.
+
+Fonts the owner bookmarked: 随峰体 Plus, 小赖字体, 日系豆豆体, 851 力弱体, and English script fonts. Their "free for commercial use" claims are **unverified**. Check each font's own licence file before bundling it. The app currently ships LXGW WenKai (OFL) and Caveat (OFL).
+
+## Layout rule by photo orientation (from a gouache-poster prompt)
+
+- Landscape photo: the photo on top and the graphic below, split 50:50.
+- Portrait photo: an asymmetric split, with the photo on the left at 40% and the graphic on the right at 60%.
+- Never crop or enlarge the subject to fill a zone. Only extend the background.
+
+Use this for the postcard and poster templates and for desktop Recap cards.
+
+## Photo-to-poster templates (planned)
+
+All templates are drawn client-side on canvas from data the page already has: the photo, the keepsake cut-out, the title, the place and the date. They use no model and no new Supabase query. Text comes only from real moment data, in the UI language, and is never invented.
+
+| Template | Gist | Status |
+|---|---|---|
+| Postcard | Top ~55% photo, torn fibrous edge, worn blue-black postmark on the seam, place and date footer. Plain photo: the ivory back is ruled like a real postcard and the note is typed on the lines (blank lines stay blank). Keepsake: one centred title under the sticker | shipped |
+| Enamel badge | Cut-out simplified into flat enamel colours with a gold rim and thin bevel, on full-card linen | shipped |
+| Abstract memory panel | Photo above a flat ivory panel; 3–6 soft colour masses, a horizon line and figure dots taken from the photo's layout; one serif title | later (the abstraction will be rough without a model) |
+| Geometric window poster | Strict 50/50; the subject crosses one pale geometric band | later |
+| Small-subject cover | Strict 50/50; a tiny hand-painted subject (10–20% of the lower half) on rough paper | later |
+| Doodle companions | Cut-out photo subject on cream; a few naive black-line stick figures interact with it (climb, carry, peek); one short handwritten caption | later. Draw the figures from our own small SVG pose library; the caption comes from the moment text, since a witty line needs a model |
+| Gouache print | Orientation rule above; the subject repainted as flat matte gouache planes (4–12 colours from the photo) at 50–55%, a tiny typewriter title plus the year | later. A posterised cut-out plus a dry-brush texture gets close |
+
+Cut-out rule (owner request, done: `looksLikeScene` in `src/lib/sticker/mask.ts`): if the cut-out covers almost the whole frame (85% or more) and runs off all four edges, or is only scattered fragments with no main piece (typical of landscapes), keep the original photo and say it looks like a scene. A close-up that leaves a margin (a plate, a cup) is still a subject. Measured with the real model (isnet-general-use) on 16 photos: landscapes and wide city views mostly come back as a speck under 2% of the frame, so a main piece under 2% also keeps the photo (`tooSmallForSubject`); real subjects measured 15%+.
+
+## Next journal batch (agreed direction, plan first)
+
+From a review of the live site with the owner's main chat. Each item gets a plan reviewed by the critic agents and the owner before any code.
+
+1. Moment cards as paper: small radius, off-white paper base, a very faint paper grain, one soft shadow. No big radius, gradients or double outlines.
+2. Washi tape with colours taken from the photo, torn ends, a light texture, at most two strips a day (the existing limit).
+3. Time-of-day headings in the handwriting faces (LXGW WenKai / Caveat) with a hand-drawn underline.
+4. A very faint dot-grid paper texture on the **Recap** page. The owner was explicit: Recap, not Notes. Notes gets no dot grid. Keep at least a third of the page empty.
+5. Life Replay as a slightly tilted sticky note: tape on top, handwritten body, its last line as a small date stamp.
+
+## Navigation: Postmarks, What to eat and Upcoming leave the sidebar
+
+Owner asked to sort Postmarks / What to eat / Upcoming out of the sidebar. The top level is now Day / Calendar / Map / Notes (Profile in the footer).
+
+- **Decision:** the three stay pages (same screens, same `activeSheet` machinery) but live inside the page they belong to. Upcoming and What to eat are small entries at the top of Plan's task list on Day; Postmarks stays reached from the Map stamp strip's "See all". While one of them is open the nav keeps Day lit (What to eat, Upcoming, Habits) or Map lit (Postmarks).
+- **Phone menu button:** the drawer used to open only by an edge swipe or an invisible 2px target. A visible doodle menu button now sits at the top right (inside the top bar; at the top of the page on Day, where the bar is hidden, so it scrolls away with the content).
+- **Rejected, Option B:** a merged "Look back" tab. It rewrites tab history and most e2e selectors for little gain over moving three entry points.
+
+## What to eat is a draw-lots card on the Recap (owner: the page was a dead end and "plain text is ugly")
+
+- **Decision:** the full page is gone. A margin-note line at the top of today's Recap ("what to eat?", with the doodle bowl) opens a **popup card** (bottom drawer on phones, dialog on desktop). In it you draw lots (抽签): tap the hand-inked stick cup, it rattles three times, one stick comes out and becomes a paper slip taped on, with the dish doodle and its name in handwriting. Primary action "Stick on today" closes the card onto the Recap where the dish has landed; "Draw again" and a quiet "Or plan it on today's timeline" sit beside it. Editing the dish list is a quiet foot link that swaps the card body (per-row doodle checkbox for leaving a dish out, rename, remove, add); never a nested dialog. The entry shows on today only, empty or full Recap; Plan no longer carries the link.
+- **Look:** one cup as the visual centre (it stands for the whole list, so 12 dishes are never shown at once); paper from `--surface-contrast`, tape `bg-primary/30`, one language per surface, no sparkles, confetti, gradients or gloss. Motion is transform and opacity only and is off under prefers-reduced-motion (the slip just appears).
+- **Rejected, D2 folded slips:** a heap of folded paper slips to pick from. Crowded on a phone, has no visual centre, and the dish names are hidden until you pick, which makes the list hard to edit.
+- **Rejected, D3 keep the sticker grid inside a sheet:** it moves the old design into a popup without answering the complaint. It is still a grid of twelve small things, with nothing to do that feels like drawing lots, and the card would have to scroll.
+
+## Notes page (owner: Notes looked unlike the rest of the product)
+
+- Notes is written ink on the plain page background (no dot grid: that stays Recap-only). No boxes, cards, tilt, washi tape, glass pills or fills.
+- Category tabs are handwriting (`font-handwriting`). The current tab is `text-foreground` with a short pen stroke (`DoodleUnderline`, `text-primary`) under it; the others are `text-muted-foreground`. The colour dot shows on the current tab only. "+" is a plain muted ink plus. Delete "×" appears on hover or focus of the current tab (always on touch).
+- A note is a handwritten title and checklist lines. Grip, move and delete stay hidden on hover devices until the note is hovered or focused.
+- The composer is the `ruled` single line on desktop (as in Plan); the empty state is one quiet handwritten line at the top-left, no icon.
+- The public demo seeds two synthetic notes (`src/lib/demoNotes.ts`), never written to storage.
+- **Notes finish (2026-12, desktop).** Checklist ticks are the same hand-inked ring as Plan (`DoodleCheckbox round`, per-item variant); the toggle keeps its 44px target and now reports `aria-pressed`. The composer dock has no fill: a tint-free, masked backdrop blur fades scrolled text out above the ruled line, and the dock is exactly the column's width (a flat `bg-background` slab read as a box against the page glow). The title stays in the shared page-title type (as Calendar's) but the subtitle is gone: it said nothing the tabs do not.
+  - **Chosen (A), one centred 640px reading column** for title, tabs, notes and composer, notes stacked. With one or two notes per category (the normal case) a left-aligned multi-column board stranded the content in a corner, which the owner already rejected ("tiny content stranded in an empty page").
+  - **Rejected (B), the 880px frame with two masonry columns:** a lone note still sits in the left half and the right half stays empty; columns only help once a category holds several notes, which is rare.
+- **Owner override (2026-12): notes lie on paper.** In dark mode bare notes floated on black "with nothing under them". The "no boxes, cards or fills" line above no longer applies to the note itself: each note sits on a slip of `--surface-contrast` (`rounded-xl`, a soft one-pixel foreground ring, a short low shadow). Still no dot grid, no tilt, no tape on Notes unless asked. Everything else on the page (tabs, composer, ruled line) stays written on the page.
+  - **Chosen (a), plain paper slip.** Reads in dark (warm grey on black) and light (white on warm white, edge carried by the shadow).
+  - **Rejected (b), tilted sheet with a tape strip:** the tape and 0.6deg tilt rotate the text and the checkbox rows against the tab row's straight baseline, and tape is the washi look the owner removed from Notes earlier.
+  - **Rejected (c), notebook margin rule:** a vertical rule 1.5rem in costs a third of a phone-width line and the ring checkboxes already carry the hand-drawn voice.
+- **Quiet controls on phone (2026-12).** The owner's phone screenshot showed three always-visible icons on a note header, a delete cross on the tab, a colour dot with no meaning, and the + alone on a third row. Now: one "…" per note (Move up, Move down, Move to each other tab, Delete note; the grip stays for a mouse only) and one "…" on the selected tab (Rename, Delete category); the colour dot is gone (it only recoloured the dot); the + sits with the last tab so it never wraps alone. Two add lines, two jobs: the row inside a list says "Add item to <list>…", the composer says "New note in <tab>…".
+
+## Sources and licences
+
+We borrow ideas, never text. Write our own prompts, code and copy.
+
+- `iiArius/liminal-editorial-posters`: no licence file, so all rights are reserved by default. Ideas only.
+- `Zeejay0/gathered-scenes-zine-skill`: Personal Non-Commercial License. It forbids bundling it into any app or monetised product. Never copy its files or text into this repo.
+- Xiaohongshu prompt posts (@Vaeen Ai Design postcard, @顾翠西 enamel badge, AM.老师 photo-abstract-editorial, the small-subject cover prompt): no stated licence. Ideas only.
+
+## Reference images
+
+The repo is public. Owner-shared screenshots of other people's work (journals, prompt posts, creators' photos) are **not** committed here. We commit only our own redrawn diagrams and written descriptions. The originals stay in the owner's private storage. A working copy is kept in `docs/design/references-local/`, which is git-excluded through `.git/info/exclude` and must never be pushed. It exists only on the machine that has it.
+
+## Calendar month: deadline flags
+
+The month wall flags days with an open deadline with the same hand-drawn pennant as Plan's week strip (`DoodleFlag`), fed by the dues Index already loads (`dueTitlesByDay`), no extra query.
+
+- **Placement, chosen (A):** a tiny flag in the cell's top-right corner. It never touches the date numeral, the selected circle or the photo thumbnail, so the one-mark-per-day look stays intact.
+- **Rejected (B):** flag right after the date number. On two-digit dates it crowds the numeral and collides with the selected circle.
+- **Overdue:** skipped. Only deadlines from today on are flagged. The month wall mostly looks back at memories, and an old flag on a past day reads as clutter; overdue items are already surfaced by Plan and the due notifications. Moving them onto today would put a flag on a day that never had that deadline.
+- **Day page:** the picked day lists its deadlines as handwritten "Due: ..." lines with a small flag, no boxes or pills.
+
+## Keepsakes move to Profile (Collection)
+
+IA rule: each item has one home, decided by time. Day = today, Calendar = by date, Map = places, Notes = undated, Profile = me / settings / collection.
+
+- **Decision (owner):** everyday keepsakes (the postmarks of ordinary days, the old "Keepsakes" tab of the Postmarks sheet) leave the Map. Profile gets one "Collection / 收藏" entry that opens them. Travel stamps (places) stay in Map, opened from the stamp strip's "See all".
+- **How:** the same sheet opens locked to one tab (`lockTab`): Profile shows keepsakes only, Map shows travel only, no tab switcher. The nav lights Profile on the Collection page and Map on the travel page.
+- **Rejected:** keeping the Keepsakes / Travel switcher in both entries (two homes for one item).
+
+## Globe pins are gold, never the accent
+
+Owner rule (restored after #319 swapped them to the accent): pins and stamps on the globe are **gold** (`--globe-pin`), never the account accent colour. That covers the LifeGlobe pins, boundary wash and journey arc, the Leaflet Map and Day route pins/dots, the visited-area wash and the route ramp. Do not re-point `--globe-pin` at `--primary` on any container. The accent still colours chrome (buttons, links, list nodes). The Postmarks travel stamps were new in #319 (never gold) and keep their own deterministic ink.
+
+## Profile Collection row (keepsake postmarks)
+
+Profile's Collection section shows up to 5 of the user's real keepsake postmarks (the same round stamps as the Collection page), newest first, as a horizontally scrolling row at the Photos thumbnail size (96px). No boxes or cards. The hint line is only the empty state. It reads the `moments` Profile already has, so it adds no query. Two variants were screenshotted on /demo-app at 390x844: A, a straight row of 96px stamps (kept), and B, 64px stamps overlapping and staggered. B was rejected: at 64px the curved place names and dates become unreadable and the overlap looked messy next to the tidy Photos row.
+
+## Calendar Week on a phone: an agenda, not seven columns
+
+Seven time columns at 390px leave about 46px per day, so every event block read as "Fi…". Desktop keeps the 7-column time grid unchanged; phones (`useIsMobile`) now get `WeekAgenda`: the same Sun–Sat week written down the page. Screenshotted three variants on /demo-app at 390x844 (dark, light, `?fixture=stress`).
+
+- **Chosen (B), agenda lines:** each day is a handwritten heading ("Wed 8", `font-handwriting`) and its events are lines under it: a category doodle (or a small ink dot when the event has no category), the time, and the title in the activity colour, wrapping to two lines. No boxes, no pills. A day with nothing is just a faint heading. If the week holds today it opens on today (heading underlined); otherwise at its top. Tapping a heading opens that day; tapping a line opens the same event popup. It reads the data the Week view already has, no new query. Swipe still pages by week and the Day/Week/Month/Year switcher is untouched.
+- **Rejected, A (3 days per screen):** columns grow to ~114px but titles still cut at 6–8 characters ("Kept th…"), the blocks are still boxes, a busy day still splits into slivers, and swipe/arrows would have to step 3 days across the Sun–Sat week boundary (the todo range had to widen too).
+- **Rejected, C (date margin plus a pencil time line per day):** the margin and the tiny colour strokes ate ~60px, so titles wrapped sooner than in B, and the strokes repeat the time already written on each line. Decoration that says nothing the line does not.
+- **Cost of the choice:** the phone Week no longer has tap-to-create on empty slots. Creating an event stays in Day (and Month's day page).
+
+## Plan › Tasks pane is dot-grid paper (rows written on the page)
+
+Owner complaints: each task was a boxed card around a few words, meta were pills, a big black void sat under the list, and "+ Add note" repeated on every card.
+
+- **Void, root cause:** the task pane reserves `min-height: calc(100dvh - 220px)` plus `pb-40` for the docked composer, but the pane itself drew nothing, so the unused reserve read as an empty black area. Fix: the scroll pane is `.recap-paper` (the same faint dot grid), so empty space is page, and the list ends with one handwritten line and a hand-drawn arrow toward the composer ("next thing, write it below").
+- **Rows:** no border, fill or radius. Hand-inked ring checkbox (`DoodleCheckbox round`), serif title, meta as handwriting-face text, hand-drawn timer and expand marks (`DoodleTimer`, `DoodleChevron`). Ongoing = a live-colour marker line under the title (no tinted box, no spine). Daily repeat = primary-coloured title + `DoodleHabit` loop (no wash).
+- **"+ Add note":** it lived on Recap task cards, not in the Tasks pane. Removed. Tapping a task's title in Recap now opens one editor: the title plus (when it has no note) a borderless note line, saved together when focus leaves both. An existing note still shows under the task and is tapped to edit.
+- **Chosen, C:** words-only meta, no dividers, generous rhythm, handwritten closing line.
+- **Rejected, A (hand-drawn dividers between rows):** reads as a ruled table, adds structure the page does not need, and a lone row got a stray rule under it.
+- **Rejected, B (doodle calendar/clock marks in meta, no dividers):** the extra marks widened the meta line so one word wrapped alone onto a second line on 390px; a mark per fact was noisier than the words.
+
+## Day > Plan > Timeline: written on the page, not boxed
+
+Owner: the Timeline pane still read as a hard rectangle sitting on the page; it should feel like a journal, written on the dot-grid paper.
+
+- **What drew the rectangle:** the PlanView `glass-thin rounded-3xl` frame (only removed on phones by #324, still there on desktop); three opaque canvas fills (scroll container, hour rail, content column); a `border-r` on the hour rail; full-width hour and half-hour grid lines that ran to the right edge; and the scroller cutting blocks off hard at its top and bottom edge.
+- **Chosen (variant C):** no frame, fill or border at any width, and the same faint dot grid as Recap underneath. One hand-drawn vertical margin rule with a tick at each hour replaces the straight spine. Hour and half-hour lines stay pencilled but fade out to the right before the edge. The scroller's top and bottom fade into the paper. Blocks, drag, resize and the now line are unchanged.
+- **Rejected A (dashed hour lines across the full width, no spine):** reads as ruled planner paper, but the dashes run the full width and become a grid again, and with the spine gone the block branch hooks float. Busier than the dot grid.
+- **Rejected B (margin rule only, no horizontal lines):** the calmest, but with no hour structure the long empty stretches (10:00 to 12:00) lose their scale, and drag-to-pick-a-range has nothing to aim at.
+
+- **Desktop task composer is a ruled line (2026-12).** The owner called out the boxed
+  "Add a task…" pill at the bottom of the desktop Tasks pane as off-style. On the
+  dot-grid page it is now one ruled line (foreground at 0.22, primary when focused),
+  with no pill, no blur, no fade strip, and an ink arrow instead of a filled send disc.
+  Phone keeps the floating glass composer, because it sits over scrolling content.
+
+## Desktop Recap: written on the page, not boxed (2026-12)
+
+Owner: the Recap still looked like several apps stitched together next to the journal-style Plan page.
+
+- **Route and Revisit:** no border, fill or big radius. The title is written on the page (same serif heading face), Revisit's numbers stay inline with their labels, and the map keeps a small radius (`rounded-md`) because it is a picture. Life Replay (the sticky note) is unchanged.
+- **Revisit Week / Month / Year:** plain ink tabs (`role=tab`): the current word is `text-foreground` with a short pen stroke (`DoodleUnderline`), the rest `text-muted-foreground`. No pill, no thumb. `SlidingSegmented` was not used: on main it is still the glass pill, which is exactly what was rejected.
+- **Composer:** desktop Recap uses `<Composer ruled>` like the Plan task composer. The Recap dock floats over scrolling photos, so `.recap-dock .composer-ruled` carries the page colour behind the line; otherwise the picture bleeds through the text. Phone keeps the glass pill.
+- **Time-of-day headings:** handwriting face (`font-handwriting text-title3`) with a short hand-drawn underline; the full-width rule is gone (journal batch item 3).
+- **Moment cards (`.recap-card`):** 3px radius, one soft shadow, no border or gradient. Screenshotted two variants in dark and light on /demo-app at 1440x900:
+  - **Chosen, A, warm paper from tokens** (`--surface-contrast`): in dark it is a barely lifted warm grey that sits calmly on the black dot grid; in light it is white paper with a soft shadow.
+  - **Rejected, B, off-white sheet (warm 93% lightness, ink flipped dark):** legible, but in dark mode four bright slabs on a black page dominate the photos and the Life Replay note, so the page stopped reading as calm. Also needed local `--foreground` overrides inside every card (fragile). Revisit if the owner wants literal "off-white paper" in dark.
+- Not done: the "very faint paper grain" of batch item 1 (kept the diff small). Washi tape colours (item 2) and OnThisDayCard (still a boxed gradient card, not in this brief) are untouched.
+
+- **Segmented controls are ink, not glass (2026-12).** Every tab group made with
+  `SlidingSegmented` (Plan|Recap, Calendar Day/Week/Month/Year, Map sort, Settings,
+  Deadlines/Habits, postcard templates, list layout) is plain words. The current
+  one is darker, with a short hand-drawn pen stroke in primary that slides under
+  it. There is no pill background or border. Only controls that float over
+  scrolling content (the phone Today dock) use `variant="glass"`.
+
+- **Plan shortcuts are a margin note, not a toolbar (2026-12).** The pin (deadlines)
+  and bowl (what to eat) share one icon column, and their text starts at the same x.
+  "all ›" closes the last deadline line instead of floating at the far right of the
+  pane. No dot between a title and its date. The flat/grouped list switch is two ink
+  icons with a short pen stroke under the current one, not a glass segmented pill.
+
+- **Calendar desktop is a journal page too (2026-12).** The month day pane beside the wall (`lg` and up, `MonthDayPage` `DayAgenda`) is an agenda written on the page, not Recap paper cards: one line per entry (time in muted tabular figures, a small dot in the entry's activity colour, the title, a muted note or length under it), a photo as a plain 120px print under its line, and no border, fill or shadow; each line is still a 44px button that opens the same event popup. **Chosen (B), spacing only:** a hairline between lines (A) made the pane read as a ruled table, the same reason Plan's row dividers were rejected. Phones keep the Recap layout below the wall. The pencil rules of the month wall dropped from 15% to 10% ink; header tabs and tools were already ink, so nothing else changed.
+
+## Map world view: ink on the page, no pills or cards
+
+The desktop/phone Map world view follows the Day page: no bordered pills, boxed cards or filled badges. "Day route" is an icon plus muted text (icon only on phone), "Visited cities" are plain lines (name, "N places" meta, a muted visit count and a hand-drawn chevron; the landmark stamp stays), and the globe's credits "i" is a bare muted glyph with no disc. "Connect widget" (the Scriptable key) is a setup action, so it moved to Settings → Connections and is disabled in the public demo. Pins stay gold.
+
+## Day leftovers: On this day, phone header (2026-12)
+
+- **On this day is written on the page.** Last boxed card in desktop Recap's left column. No border, fill, gradient, shadow or radius; title in the same `text-headline` as Route/Revisit, the "One year ago" label in muted footnote on the same baseline (like Route's "5 places"). The photo stays a small print (`rounded-md` and a soft shadow, because it is a picture). Whole card is one 44px tap target; the "Revisit this day" line keeps `min-h-[44px]`. The clock icon is gone (the title does not need an emblem). Desktop only, as before.
+- **The demo never shows On this day.** All demo moments sit on 8 April 2026 (plus 6-7 April and 9 April), nothing on a past-year date or 14+ days back. The card is covered by `src/test/day-leftovers.test.tsx`; screenshots used a throwaway local seed that is not committed.
+- **Phone Day header is compact (variant A, chosen).** Capsule `clamp(54px,14vw,60px)` tall and 54% wide (was ~94px tall, 64%), "8 April" on one row with the weekday and year under it (the number and month used to take two rows), header padding trimmed, and the phone week strip loses ~12px of padding (names/circles/flags and their sizes unchanged). Header plus strip end ~62px higher at 390x844. Desktop and tablet (>= 640px) are untouched.
+  - **Rejected B (spacing only):** with the same trims but the old capsule and three-line date column the header is still ~98px; only ~25px gained, the capsule and date column set the height.
+  - Month is `text-headline` on phone so a long month ("September") still fits next to the number without running under the menu button.
+
+- **Rejected (owner, phone Day header):** shrinking the artwork capsule to 54–60px to raise the week strip. The artwork is part of the page's look; keep it full size (`clamp(88px,24vw,112px)`). Also rejected: a menu (☰) button beside the date. The drawer opens with the left-edge swipe, and the button crowded the date until the month was cut off. Do not trade the artwork or the date for vertical space.
+
+## Headings audit: one pairing rule (2026-12)
+
+Owner likes the Profile section heading (`font-handwriting text-title3 text-foreground`, LXGW WenKai, the `Section` h2 in `ProfileView`) and the serif used for names. This replaces an earlier pick of `text-headline` serif for Map.
+
+- **Pairing rule:** serif = names and page titles ("Demo User", "Notes", "April 2026"); handwriting = section headings and notes. Handwriting body text is never larger than the heading above it, and never larger than the name (the owner complained that Profile's "Today: ..." line looked bigger than the name).
+- **Map:** "Travel stamps", "Visited cities" and the city view's "All places (N)" all use the Profile section heading. They were handwriting at 70% ink, a muted serif footnote and a muted serif footnote. The stamp strip also lost its extra 4px inner inset so heading and stamps start on the same left edge as the city list. Stamp artwork is unchanged.
+- **Rejected:** `text-headline` serif for Map sections (matches Recap's left column but not the Profile style the owner prefers).
+- **Not yet applied:** Day, Calendar, Notes section headings (owned by other work); Profile phone top inset (the menu button sits on the cover photo; Profile is being redone).
+
+## Owner feedback (Plan page)
+
+- Keep the quiet "nothing due this week" line (owner likes it), but no tappable "all ›" link next to it when nothing is due.
+- "what to eat" does not belong on Plan; it lives on the Recap as a draw-lots card.
+- No dead gaps under task rows: sections sit at a normal rhythm (the grouped Plan list uses `space-y-4`, not a wide gutter).
+
+## Landing + demo photos (owner-approved audit pm-35 / pm-36)
+- Landing leads with a real Recap screenshot (`public/landing/recap-day.webp`, regenerate from `/demo-app?embed=1&demoStep=recap`) and the line "Keep a journal of the life you actually lived."; the ADHD/time-blind line is the subtitle. One primary CTA, no nav, no iframe demo, headings in handwriting, body serif, theme tokens only (no cream `--lp-*` palette).
+- Demo moments each show a different original illustration (`src/assets/demo/`, README beside them). Never reuse one painting for every demo photo; no third-party artwork without a public-domain source noted.
+
+## Design system (from the owner-approved picker page, 2026-12)
+
+The owner reviewed a preference picker page and said it was far better designed than the app: "一致性非常强" (very consistent), including its fonts, colours, buttons and chips. That page is now the app's design system. It lives in the tokens and the shared primitives, so every page inherits it. Do not restyle per page. Change the token or the primitive instead. `src/test/design-system.test.tsx` pins the rules below.
+
+**Palette** (light / dark). All of these are HSL tokens in `src/index.css`. Never use hex in components.
+
+| Picker colour | Light | Dark | Tokens |
+|---|---|---|---|
+| paper | #F6F1E6 | #1B1916 | `--background`, `--sidebar-background`, `--toolbar-background`, `--primary-foreground` (light) |
+| ink | #2B2620 | #ECE5D6 | `--foreground`, `--card/popover/secondary/accent-foreground` |
+| soft | #6F665A | #A69E8F | `--muted-foreground`, `--text-soft`, `--text-secondary` |
+| faint | #D9D0BF | #3A352E | `--border`, `--input`, `--sidebar-border` |
+| between paper and faint | #E8E0D2-ish | #2A2722-ish | `--muted`, `--secondary`, `--accent` (the shadcn hover/selected fill), `--surface-soft-hover`, `--surface-inset`, `--chip-background` |
+| note | #FBF6EA | #24211C | `--card`, `--popover`, `--surface-soft/contrast/elevated` |
+| hi | #B66A47 (L42% for text) / #E2A07F | | `--primary`, `--ring`, `--dot-recorded` (ring and dot keep the exact light #B66A47) |
+| yes | #3F7A5A | #86C3A0 | `--success` (new) |
+| no | #A8503A | #E39A83 | `--destructive` |
+| dot | ink 13% | ink 9% | `--dot-grid` (new; use `hsl(var(--dot-grid))`, 1px dots every 18px) |
+
+- Light `--primary` is #B66A47 deepened to L42%. At the picker's L50% it is only 3.55:1 as text on paper; at L42% it is 4.75:1. Every text token passes WCAG AA in both themes.
+- Unchanged: the timeline `activityColors` and work-type palette, the habit hues, the gold globe pins (`--globe-pin`), and the Landing `--lp-*` palette.
+- `--accent` is no longer sage green. In this app it was only the shadcn hover fill.
+
+**Type roles**
+
+- Chrome is LXGW WenKai TC (`font-handwriting`). That covers headings, section titles, page titles (`font-display`), buttons, chips, tabs, segmented controls, nav labels and small labels.
+- Body and long text use the serif (Source Serif 4 / Songti).
+- Names stay serif by opting in with `font-serif` (the Profile name, a Map place name).
+- This replaces two earlier rules:
+  - "serif = page titles": the picker sets its page title in WenKai.
+  - "nav labels in the body font": the picker sets its nav in WenKai.
+- Headings: WenKai, base weight 400, no tracking. There is no `body.lang-zh` bold rule any more.
+- The type scale has no negative tracking.
+- Bold Songti on zh chrome is a regression. Use `font-handwriting` at regular weight.
+
+**Components**
+
+- **Button** (`ui/button`):
+  - One full pill with a WenKai label at regular weight.
+  - Heights: 44px default, 36px `sm`.
+  - `default`: ink fill with paper text (the picker's pressed chip). `outline` and `secondary`: a 1.5px faint hairline. `ghost`: no border, faint fill on hover.
+  - No caps and no bold.
+- **Chips and tabs** (`ui/badge`, `ui/tabs`, `ui/toggle`):
+  - WenKai full pills.
+  - Selected is an ink fill with paper text. Unselected is a 1px faint hairline.
+- **Segmented control** (`SlidingSegmented`): still ink words with a pen stroke (owner decision above), now in WenKai at regular weight.
+- **Page header** (`ui/page-header`): title in `font-display` (WenKai). The eyebrow is WenKai `text-subhead text-muted-foreground`, never all caps.
+- **Section heading**: `font-handwriting text-title3 text-foreground`, like the Profile `Section`.
+- **Inputs**: a note-tone fill, a faint 1px border and a 10px radius (`--radius: 10px`).
+- **Surfaces**:
+  - `.glass-thin`, `.glass` and `.glass-thick` are opaque note paper with a faint hairline and no backdrop blur.
+  - Only `.glass-capsule` (the phone composer and Today dock, which float over scrolling content) is still translucent.
+  - The ambient colour wash under the app is gone: flat paper, like the picker.
+
+## Numbers and labels (owner-approved audit)
+- "focused" = timer time, "recorded" = the day chart total; both come from `src/lib/dayTime.ts`, never recomputed per screen.
+- Clock times are 24-hour (`06:45`), dates are short (`Tue, Apr 7` / `4月7日 周二`), both via `src/lib/timeFormat.ts`.
+- "skipped" only after the planned slot ended and the task was never started; the bar says "% of planned time".
+- A city card names its top two place kinds in words; no unlabelled colour dots.
+- A Day-calendar block shorter than two lines puts its time on the title line.
+
+## Hand-drawn doodle set (2026-12)
+
+Owner approved dd-01..dd-39 ("just add these little icons, they're all good") and **rejected dd-40, the daisy**. All 39 live in `src/components/doodles/index.tsx` (`<Doodle id="dd-13" />` or the named components); the daisy is not shipped.
+
+- **Wired where an existing spot already asked for them** (replacing a generic icon or a plain rule, no new chrome): thumbtack (Plan must-dos), rice ball (what to eat, Day and Plan), long-tail tick (Done headers), inked "now" arrowhead on the timeline, sunrise / zzz as the wake and bedtime handles, sleeping cat on an empty calendar day, flame on a habit streak (no pill behind it), paper plane on the globe's journey replay, short wavy divider between days of the week agenda, leafy sprig between Profile sections.
+- **Not swapped:** the date circle in the week strip and month wall (the existing `DoodleCircle` is already a loose ring and draws on when the day changes; the static dd-01 would lose that). Postmark and ticket stub wait for a place that needs them (Map already has travel stamps; there is no transport moment yet).
+- **Notes backing (variant c):** a note is a notebook leaf, one thin margin line in the accent 12px from the left edge, with the old 16px left padding kept so text keeps its width on a phone (the earlier mock lost about a third of the row).
+
+## Focus timer: cut down to its core (2026-12)
+
+Owner: "When I tap into the timer there is too much in it; it is hard to use. Not just the wording: the whole interaction." `?timerLayout=a|b|c` switches layouts (read once per load).
+
+- **Chosen, B (sheet, the default):** starting a timer covers nothing: the row gets its live underline and the pill appears. Tapping the pill scrolls to the task and expands it in place into a small paper sheet at the bottom: mini ring + sapling, the title, the elapsed time ("24:03 focused"), Pause and Finish. Finish turns the same sheet into "What did you do?" (handwriting label, one ruled line, optional), "Task is done", "Ends now · change", and Don't save / Keep going / Save. The pill's own square button is Finish, so stop + save is two taps from anywhere. A quiet "Saved 24 min" toast confirms.
+- **Rejected, A (ring card):** the same core in a centred card with the big ring. Calm, but it is still a full-screen mode: starting needs a second tap to get back to the list, and the big ring plus big clock is "big text with empty space".
+- **Kept as C (classic):** the earlier overlay, only for comparison and for its tests.
+- **Cut from the running view:** tag chip, tree stage words (Seed, Sprout, Big Tree), "Previously 30m · Task 65%", the "Ends at" row (often already past), the separate × discard, the progress slider and its hint paragraph, and the second "how did it feel" sheet with mood emoji. Discard now asks twice in the finish step.
+- **Pill (pm-05, pm-15):** one pill on every page (the round phone bubble is gone). It shows elapsed time with a unit ("12m", not "07:04"), sits on the page colour so text never shows through, and its height is kept free at the bottom of the task list, timeline and calendar (`--timer-pill-reserve`). Only one task row reads as Ongoing: the timer started last.
+
+## Phone navigation: bottom row, no ☰ (2026-12, pm-33 / pm-17 / pm-18)
+
+Owner, repeatedly: "把那狗屎的三个横线给我删掉" — the ☰ drawer is gone from every page, and so is its left-edge swipe (an edge swipe now does nothing in the app).
+
+- **Bottom row (`PhoneTabBar`):** Day · Calendar · Map · Notes · Me, ink doodle icons (`currentColor`) with handwritten words, solid page background with a hairline top rule. No glass pill. Active word is ink with a short hand-drawn underline; others are muted. It hides while a text field has focus.
+- **Layout A (default):** five equal slots, icon over word, Profile is the fifth word "Me". **Layout B (`?navLayout=b`):** one slimmer line, icon beside word for the four places, the avatar at the end. A wins on ease of use: every slot has a word and an equal tap target, and at 375px B's "Calendar" crowds its neighbours.
+- **Space, not overlap:** the row raises `--today-switcher-h` / `--today-dock-bottom` (composers, timer pills and toasts already read them) and shortens `<main>` by `--phone-nav-space`, so nothing sits under it.
+- **Top bar** keeps only a back slot and a title slot, and folds away when both are empty (Map world view). Notes has no top title: the row already says Notes (no duplicate label).
+- **pm-17:** Settings is the last line of Profile (gear doodle + handwritten word), not a gear on the cover photo.
+- **pm-18:** the Day pane pill shows the pane's word (Tasks / Timeline / Recap) instead of a note icon; desktop's first option reads "Tasks · Timeline" so both screens use the same three words.
+
+## Back and typed dates (2026-12, PM audit)
+
+- **Sub-pages have a back word.** Upcoming, Notes and Travel stamps show "‹ Day" (the page Back returns to, e.g. "‹ Map", "‹ Me") in the phone top bar's leading slot, handwriting, primary ink; the phone Back gesture closes the sub-page, the What to eat card and a Map city instead of leaving the app.
+- **Typed day/time preview.** "Buy milk tomorrow 3pm" in the task composer shows one quiet line under the text, clock icon + "Thu · 15:00" in handwriting (no pill). A bare "today/tonight" without a time changes nothing.
+
+## Phone navigation back in a side drawer (2026-12-17, owner reverted the bottom row)
+
+Owner: "我还是希望下面那一堆在侧边栏" — the bottom tab row is gone again; the places live in the side drawer. This supersedes the "bottom row" section above; pm-17 (Settings is Profile's last line) and pm-18 (pane word on the Day pill) stay.
+
+- **Drawer lines:** Day · Calendar · Map · Notes, then Me (profile, avatar if set) last in the footer. Each line is the bottom row's ink doodle + handwritten word; the current one is ink with a hand-drawn underline, no grey fill. No Settings line (Settings is on Profile).
+- **Opening:** left-edge swipe (push-style drawer, swipe left or tap the card to close) and the ink menu doodle (`DoodleMenu`, never a typed ☰). Pages with a top bar carry it at the bar's right; Day shows it in the empty top-right corner beside the date, clear of the artwork; on Profile it sits on its own slim line above the cover photo, never on the photo.
+- **No reserved bottom space:** `--phone-nav-space` and the row's lift are gone; the Day composer, its pane pill and the timer pill rest at the bottom edge again. Notes gets its top-bar title back (no row says Notes now).
+
+## Day timeline block toolbar (pm-07)
+- Owner rejected: every planned block showing its note / ← / ↺ toolbar at once (they covered neighbours and "Log actual"), and the Rest chip sitting on the 00:00 hour label.
+- Rule: only the tapped block shows its toolbar; tapping elsewhere or another block moves/clears it. Hover reveal is desktop-only (`hover: hover`). Rest chip sits at the top-right, never over the hour rail.
+
+## Composer "+" (pm-19)
+
+- Both Day composers (Tasks, Recap) carry the same "+". It opens ONE inline row of ink icons with handwritten words just above the composer, never a grey sheet. The row spans the pane pill's width too (it undoes `--today-pill-w`).
+- Only options that work in that pane. Recap: Photo, Link, Reminder, Place. Tasks: a task has no photo/place of its own, so Photo and Place log a Recap moment through the existing capture sheet; Reminder opens the existing task options (time slot, reminders, repeat). Long-press on send still opens those options too.
+
+- 2026-12-17 — Owner rejected the three-stroke ink menu doodle as the drawer opener ("不保留"), after already rejecting the ☰ glyph and the bottom tab row. The phone drawer now opens from the app's own brand mark (the sun-and-path logo, same art as the drawer header), top-right, in the same 36px footprint; the left-edge swipe still opens it. Don't bring back any line-stack "hamburger" shape, drawn or glyph.
+
+## Map: find a place (pm-20)
+- Finding a place must not need "open the city and scroll": one quiet handwriting search line sits under the globe ("Find a place…" / "找地点…"), bottom rule only. No grey box, no glass pill (the city-view search pill is the older pattern). Typing swaps the stamps + city list for matching places (name · city · country, accent- and case-insensitive); nothing matched → one plain line.
+## Period switchers and the Day route sheet (pm-23 / pm-24)
+- One period set everywhere, one component (`PeriodSwitcher`, ink tabs, set in `src/lib/periods.ts`): Week / Month / Year, plus Day only on Calendar and the Day route. No Quarter. Don't hand-roll a new switcher.
+- Day route sheet: ink tabs, no glass pill, no second week strip (change day from the title's date picker), and stops are written lines on the hand-drawn path, not boxed grey cards.
+- Day header (pm-09): the week strip already circles the day, so the header shows only the month as a quiet handwritten word (year only when not the current year). No big numeral, no weekday. Artwork size is untouched.
+
+## Profile A adopted without stickers (owner, 2026-12-17)
+
+Owner picked layout A; note on A: "不想要贴纸" (no stickers).
+
+- **Cover:** a taller photo print (`recap-card`, -0.8° lean) held by one subtle washi strip (`WashiTape`, `bg-primary/20`; tape is not a sticker). (The opener line above it is gone: the drawer opens by the left-edge swipe only, 2026-12-17.)
+- **Today line:** small handwriting (`text-subhead`, muted); each clause only when it has something to say: no "0m", no "0 logged", no "0 days" (`profileTodayNote`).
+- **Photos:** a few small prints, each taped, tilted by `printTiltFor(url)` (seeded, ±6°), overlapping slightly. Real photos only: keepsake cut-outs (sticker art) are left out of the row, the album and Recent.
+- **Collection:** one plain handwritten "Collection ›" line; no sticker or postmark previews (the keepsakes page itself is unchanged).
+- **No dividers:** no sprig, wavy rule or hairline between sections (supersedes "leafy sprig between Profile sections" above). Coming up and Recent are written straight on the page; Recent days no longer use the boxed Recap card or its sticker.
+- **Kept from pm-17:** Settings stays the page's last line, not on the name row as A's mockup showed (pm-17 was picked later).
+- Activity heatmap: weekday letters sit outside the sideways scroller and month names that would collide or be cut by the edge are left out.
+
+## Phone Recap: layout C adopted (2026-12-17)
+Owner was shown three mocks (A scrapbook overlap, B flowing column, C diagonal cascade) and ticked none; C was the recommended one ("斜着往下叠 + 页边小字") and the owner asked to go ahead with the Recap redo. It is now the only phone Day › Recap layout (no switch); desktop, Calendar and Profile keep theirs.
+- **Prints** alternate left/right down the whole day (`planCascade`), each leaning 0.8 to 2 degrees, fixed by id (`cascadeTiltFor`, level under reduced motion). A single print tucks slightly under the single print before it; a stack of several prints never tucks (it would cover the caption above). Tape on the outer corner, the sticker on the inner one; the words are written beside the print.
+- **Entries without a photo** are diary margin lines: the time (and done mark) in the margin, one hand-drawn vertical rule, the words in handwriting, the sticker at the end of the line. No boxes, no mini cards, no two-up rows, no hour ruler (the margin times replace it). Text never clamps.
+- Words carry a soft page-colour halo and sit above prints; an e2e check asserts no title, time or sticker is covered.
+- **Time above the words, no time column** (owner, 2026-12-17: "我希望文字还有它的时间要在图片的上方，如果他们是上下排布的话…时间可以在文字的上方。这样的话，它就不会时间占出来一溜儿了"). Stacked prints: time, then words, then the prints. Print beside the words: kept, but the time is a small line directly above the words in the same column. Entries without a photo: the time (and done mark) on a small line above the words, beside the hand-drawn rule. Supersedes "time in the margin" above.
+
+## Phone focus timer: design B adopted (owner, 2026-12-17)
+Owner was shown three phone timer designs (A quiet ring, B journal page, C big plant in a thin ink circle) and picked B. A and C are rejected and deleted. B is now the only phone timer (no URL param); desktop keeps the sheet and pill, and `?timerLayout` is desktop-only.
+- **Running:** a dot-grid page, a pencil circle drawn twice whose marker stroke fills with progress, the time handwritten with the plant beside it, the task written underneath. Work type in the top-left corner, Minimize top-right. No "tap to minimise" text, no blurred backdrop.
+- **Pause / Finish:** owner: "下面 finish 啥的要稍微 button 点" (bare handwritten words did not read as buttons). Each word now sits in a pencilled oval (`SketchOutline`, drawn twice), 48px tall; Finish is the primary one (primary ink outline + soft primary fill), Pause a quiet grey pencil line. Still handwriting, no glass pill, no grey box, no icons.
+- **Minimised:** a small round dot-grid bubble with the same ring, plant and elapsed time ("12m"), wearing the same ink as the page. Tap opens the page. Step timers keep their pill.
+- **Finish beside the bubble:** owner approved "可以加 finish": a small Finish sits left of the phone bubble (the primary pencilled oval, smaller, 44px tap), going straight to "What did you do?" + Save so ending stays two taps. Step capsules and desktop unchanged.
+
+
+## Choose a place: no truncated rows (owner, 2026-12-17)
+Owner, searching "Columbia university" ("地址有问题"): the fallback row read 'Save "Columbia university" at my current …'. The typed-name row and the "Current address" row now wrap to a second line instead of ending in "…". Search results put the exact name first ("Columbia University" above "Columbia University Bookstore").
+
+## What to eat: the pick is a small sticky note (owner, 2026-12-17)
+Owner: the draw is fine, but "What to eat today" and the big "Draw again" took too much room, and tapping outside already closes the card, so the ✕ is not needed.
+- **No heading, no ✕.** The dialog keeps its name for screen readers only (sr-only title + `aria-label`); a tap outside, Esc, or a swipe down on a phone closes it.
+- **Before a draw:** just the stick cup (smaller) with "Draw a stick", and the quiet "Edit dishes" foot link.
+- **After a draw:** the cup gives way to one small tilted sticky note (the Life Replay note's `note-tone note-cream` paper with a strip of tape) with only the dish name handwritten on it; long names wrap, never cut. Under it, two compact buttons: "Draw again" (outline) and "Stick on today" (ink, the main action). "Stick on today" behaves as before.
+- **Cut:** the dish doodle and the "Picked for dinner, one of 6" line on the slip (the doodle still appears on the Recap sticker once stuck). The quiet "Or plan it on today's timeline" link stays under the buttons, in footnote size.
+
+## Phone Day header and drawer opener (owner, 2026-12-17)
+- **Rejected: month-only header.** Owner: "你这首页怎么把这个 December 这东西给我改成这样了？把我原来的那个日期还有月份放回来". pm-09 (#367) left only the month beside the artwork; the big day numeral, the month and "Wed · 2026" are back exactly as before. The artwork keeps its size.
+- **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
+- **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
+
+## Calendar month: a day's photos (2026-12, owner choosing)
+
+Owner: the month wall "isn't good-looking". The bottom day section is fine and the hand-drawn ring round a date is nice, but the photo under the circled date with its "9+" read as "nine photos" and it was unclear whether the ring meant the date, the photo or both.
+
+- **Rule:** the only number in a day cell is the date. A photo count ("+4", "9+") is gone: next to a date it reads as another date.
+- **Chosen (owner): A and B together, "a few overlapping prints, circled".** A day with photos is a small stack of up to three real prints fanned on the diagonal (cover in front, then the day's other photos in time order; `dayStackPhotos` in `src/lib/calendarMonth.ts`, from the moments already loaded, so no new query and at most three images per cell). The date is written on the front print's paper corner, and the picked day is one hand-drawn loop round the whole stack, so date and photos are circled together. Today, when not picked, is underlined under the stack. Days without photos keep the plain number, the ring and one mark.
+- **Rejected (compared behind a temporary `?monthStyle=a|b|c`, now removed):** A alone (one photo tile, extra photos only as blank print edges), B alone (stack under the circled date, so the ring still meant only the date), C (ink dots only, no photos on the wall).
+
+
+## Calendar day page on a phone: written like Recap (owner, 2026-12-18)
+Owner: "calendar 里面的每一条它也是现在是文字在图片下方…我觉得很不好" and "recap 页面的字体很好，但是 calendar 里面的中文字体跟 recap 页面不是同一个字体".
+- The phone day page under the month wall now uses phone Recap's layout C (`StreamNode journal`): each entry writes its time, then its words, then its prints. Entries without a photo are diary lines (hand-drawn rule, time above the words, sticker at the end). No paper cards, no two-up mini cards, no hour ruler, no clamped text.
+- **Prints span the column** (`mediaFull` + `RecapPhotoCollage fill`): no half-width print beside an empty strip. A single print across the column is 4:3 (4:5 filled the whole screen); several prints fill the width.
+- **Same face as Recap:** titles carry `data-recap-title`, so they are written in LXGW WenKai (`font-handwriting`, regular weight) like Recap, Chinese included; notes stay serif. The emoji prefix is gone (the sticker already says it).
+- The whole time-and-words block is the tap target that opens the entry; the print still opens the photo viewer. Desktop's agenda beside the wall is unchanged.
+
+## Recap moment note is a visible line (owner, 2026-12-18)
+Owner: "每一条里面的详细信息好像没有办法记录" (there's no way to record an entry's details). The note existed but was hidden: in the editor it lived on the lines under the title with nothing on screen saying so, and in the bottom composer lines under the title were flattened into the title.
+- **Editor:** the title, then a quiet handwritten "Write a note…" / "写点什么…" line under it, always shown (the same line as a task's editor; no box, no button, no label). Enter in the title on a phone moves on to the note. Tapping a note opens the editor with the caret in the note. Saved in the same title + note form as before.
+- **Composer:** lines under the first are kept as the note, line breaks included; one long paragraph is still summarised as before.
+
+### Day header date order (owner, 2026-12-18)
+- "我 December 不可能是插在两个日期中间": on phone the month must not sit between
+  the day numeral and its weekday · year. Phone reads, right-aligned:
+  month (bold italic), then the big numeral, then "Thu · 2026" right under it.
+  The month wraps rather than truncates.
+
+## Deleting a Plan task on a phone (owner report, 2026-12)
+
+- **Swipe left deletes.** A Plan task row on a phone swipes left to delete, the same red reveal and Undo toast as Notes checklist items (`SwipeToDeleteRow`, touch only). A finger that rests first is still the press-and-hold drag between sections; the left screen edge stays the nav drawer's.
+- **Long press opens the task menu, never toggles repeat.** It used to set "repeat daily" silently while the menu popped up, so the row flashed. Now a long press (or right-click) opens one menu: Repeat daily / Stop repeating daily, and Delete task. Double-click (desktop) still toggles repeat.
+- **The × beside a new step removes only that step.** The phone-only trash that sat on the empty "Add step" line deleted the whole task; it is gone. Desktop deletes from the row's hover trash or the right-click menu.
+- **Demo:** a deleted sample task stays deleted for the visit (the demo used to re-seed it on the refetch that follows every delete, so nothing could be deleted on /demo-app).
+- **Section gaps.** Anytime / Morning / Afternoon / Evening sit further apart (`space-y-7`, was `space-y-4`) so the groups read as separate.
+
+## Done fold is one quiet line per task (owner, 2026-12)
+
+- Owner: "Everything in the Done fold is already done — why does each still need a ticked 'Done'? Why is each one so long?" A done task in the fold is now one line: the ticked ring, the struck title (wraps, never "…"; one hand-drawn stroke per line), and the time spent on the right when there is any. No "✓ Done" chip, no tag/work-type line, no clock / reopen / chevron / timer icons.
+- The tick reopens the task. Long press or right-click: Reopen task, Delete task. Swipe left deletes on a phone. Editing a done task's completion time or continuing its timer now starts with Reopen.
+- "next thing, write it below ↓" moved to the end of the page, after Done and the focus summary, so the arrow points at the composer instead of at the Done header. Rejected: hiding the hint once anything is done (the hint would vanish on most days, and the demo always has done tasks).
+- The round "≡ ▲" button half off the right edge in the owner's screenshot matches the Vercel preview toolbar launcher (injected on vercel.app preview deployments); no element like it exists in the app code.
+
+## Phone timeline: use the width, every block hand-drawn (owner, 2026-12-18)
+Owner, real-phone Day › Timeline: "a lot of empty space on the left and on the right"; short blocks read "好久…", "吃…". Also: "why are some blocks not filled in the hand-drawn style?" (done blocks had the pencil hatch, logged moments were flat fills).
+- **Width (phone only):** hour rail 48 → 38px (labels keep 13px, 4px from the line instead of 10), the Timeline pane's inner gutter 10 → 6px. Hour labels now start at the task list's page edge (~18px); the content column starts at ~55px (was ~69) and wide blocks end ~17px from the right (was ~21). Desktop unchanged.
+- **Short blocks:** a side-by-side short pill on a phone drops its "5m" (and, when very narrow, the photo thumb) so the title gets the room; a moment pill never shows "5m" on a phone (a moment is a point in time). Taller logged blocks wrap the title over as many lines as fit instead of one line with "…".
+- **Fills:** done = the 135° pencil hatch (unchanged). Logged/solid blocks (moments, focus sessions, calendar events, a started timer) now carry a soft coloured-pencil grain: fine near-vertical strokes in the block's own colour at low alpha over the same solid fill. Planned-only blocks stay a dashed outline. No animation; titles stay readable.
+- **Status bar:** Day has no top bar, so a fixed page-colour band the height of the top safe area keeps a scrolled Day from sliding under the clock.
+
+## Phone Recap photos: use the width, choose the main photo (2026-12-18)
+Owner, from a real-phone screenshot: "a lot of empty space on the left and right; the format can be optimised", "if the user wants to choose the main photo, how? Can they drag it, can two photos swap places? These are basic", and the polaroid caption was cut off ("Truckee River Whitewater P…").
+- **Width:** a stack of two or three prints spans the column (less 12px a side for its lean and sticker), instead of stopping at 300px and leaving ~86px (a quarter of a 390 phone) empty on one side. A single print beside its words is half the column (was 46%). Tilts, tape and stickers unchanged. The time column was already gone (#378); nothing indents the page.
+- **Main photo:** the first photo is the big print. Two ways, both saved as one `moments` update (no visit sync, no refetch): tap a print, then "Set as main photo" in the viewer (the main one shows a quiet "Main photo" line instead); or long-press a print and drop it on another to swap the two (the target gets a primary ring). The long press waits 300ms, so a scroll or a pane swipe that starts on a print still works.
+- **Captions never truncate:** they wrap in the polaroid foot (the foot grows, the photo gives way), and a place longer than 24 characters is written a size smaller.
+- **Rejected:** a separate "reorder" mode with handles or numbered badges (more chrome on the page, and a mode the owner would have to find); swapping by drag only (not discoverable, nothing to find without being told).
+- **Known gap:** the Map visit keeps its photos in the old order until the moment is edited in another way (the reorder skips the visit sync on purpose, to save a geocode call, an upsert and a refetch).
+
+### Recap photos never leave an empty strip (owner, 2026-12-18)
+- "两张图片右边又有很多留白" / "好久没看过日出，也是旁边有好多留白": on phone a photo
+  moment always stacks — words on top, the print(s) spanning the column below.
+  A single print is 4:3 at full column width instead of a half-width 4:5 print
+  beside a short line. Keepsake cut-outs keep their small sticker layout.
+
+## Notes is a sticky note on Day, not a nav row (2026-12-17)
+
+Owner: "notes 这种东西……一个小便签儿……加到主页来，这样它就不用单独开一个 tab 了" (Notes as a small sticky note on the home page, so it needs no tab of its own).
+
+- **Decision:** a small hand-made sticky (`PlanStickyNote`) sits under Day's task list, after the focus summary and the list/grid toggle, in the empty lower part of the page: it pushes the tasks down by nothing and never covers the artwork, the due strip, the composer or the timer bubble. Paper is the Life Replay recipe (`note-tone note-cream`, tilted `-rotate-2`, a `bg-primary/30` tape strip, flat under `prefers-reduced-motion`). It shows the note at the top of Notes: its title in handwriting, the first three lines (done ones filled in and faded, no CSS strike), "+N more" instead of cutting text, and a quiet "all notes ›". Empty, it is one small slip that says "write a note".
+- **Tap = the Notes page**, opened on that note's tab, with "‹ Day" back. All of Notes (categories, checklists, images, links, move, delete) still lives there; the sticky is the door, not a second editor. Day stays lit while Notes is open. The Notes rows are gone from the phone drawer and the desktop rail (desktop Day shows the same sticky under its task column).
+- **Data:** signed in, the sticky reads one `sticky_notes` row (`id, category, title`, newest by `sort_order`, `limit 1`) and that note's `sticky_note_items` text lines (`id, text, done`), never images or links; signed out / demo it reads the same local copy as Notes.
+- **Rejected, inline editing on the sticky:** a second editor for checklists, images and categories would duplicate the Notes page in a smaller, harder form. **Rejected, the sticky beside the due strip:** the due lines would have to truncate to make room. **Rejected, in the Day header's top-right corner:** too small for a note, and it would crowd the date the owner just asked to keep.
+
+## Map: no top row, small globe credits (owner, 2026-12-17)
+Owner: "每一页最上面都有那行, map 上面非得有吗? 去掉, 直接把地球顶在上面" and "地球的 info 你必须要有, 没意见, 但字可以小一点, 顶得整页都是".
+- **No top row on the phone Map:** the menu bar and the "N cities · M countries" line are gone; the globe frame starts at the top edge (under the safe area). Day route is a small ink icon in the globe's empty top-left corner. The count line is dropped on phones (the Visited cities list says the same); desktop keeps its header. A city keeps one breadcrumb line (All › Country › City) as its way back.
+- **Credits stay** (license), collapsed to the (i). Opened, they are a small card-coloured box in the bottom-right corner, at most 11rem wide, in the caption size and the app's serif, wrapping to two lines; never a full-width strip over the globe. The (i) has a 44px tap area and stays open until tapped again.
+
+## Map travel stamps: a collector's shelf (2026-12)
+
+Owner: "Travel stamps / Visited cities subtitles are very big. The stamps are ugly; nobody would want to collect them. No animation, no effects." Then: "Let me choose the style."
+
+- **Headings:** Map's section headings ("Travel stamps", "Visited cities", the city view's "All places") are `font-handwriting text-headline font-normal` (17px, the Recap journal-title size), not `text-title3`. This supersedes the "Map uses the Profile section heading" line in the headings audit. "Travel stamps" carries a quiet real count ("3 cities"), never an invented total.
+- **City rows:** the city name is a serif `text-subhead` line that wraps (no truncation); places, kinds and visits stay smaller and muted.
+- **Shelf:** the stamps you have (newest first), then faint dashed outlines where the next ones go, four slots to a row (more scroll sideways). Stamps are drawn in SVG from the existing stamp inks, with a slight per-name tilt and paper grain.
+- **Three looks to choose from, `?stampStyle=a|b|c` (temporary, default a):** A classic perforated postage stamp with a round postmark (city on the ring, month and year inside) over the top-right corner; B passport entry marks in uneven rubber-stamp ink pressed onto one ivory passport page; C die-cut luggage labels (ink body, landmark medallion, city across a band, a small month seal). There is no appearance-preferences surface in Settings, so no saved preference yet; the owner's pick becomes the only look.
+- **One moment of motion:** when the Map opens the newest stamp is pressed in (drop, squash, settle, ~420ms) and its postmark ink fades in after it. Tapping a stamp turns it over (city, first–last visit, visit count); tapping its back opens the city on the globe. Transform and opacity only; under prefers-reduced-motion there is no press and the turn is an instant swap.
+- **Not changed:** the Postmarks album (Travel tab) still uses the older `TravelStamp` drawing.
+- **Risk to watch:** B in dark mode is a bright ivory page under the globe; if it reads as a slab, prefer A or C.
+
+
+## Long place names on postmarks and captions (owner, 2026-12-18)
+Owner, after picking "Columbia University": "New York 又显示不全了… 有些地理位置如果长的话，你怎么在你的 postcard 上面显示？" The saved name is "Columbia University, New York"; the polaroid caption truncated it ("…, New Yo…"), the Recap keepsake ring clamped it to two lines and split words ("Columbi / a…", "San / Franci…"), and the album stamp clipped it at 14 characters ("Columbia Univ…").
+- **Rule (`src/lib/placeLabel.ts`, one helper for every small surface):** one line at the largest size that fits; else two lines, place first and city second ("Columbia University" / "New York"), stepping the type down first where a smaller token exists; only a very long name gets a short form: the city is dropped, then the first whole words are kept, with no dangling "at"/"of" and no "…" ("Sand Harbor Beach at Lake Tahoe…" → "Sand Harbor Beach"). Only Chinese cut between characters ends in "…". No CSS truncate or line-clamp on a place.
+- **Album stamp:** the place curves along the top of the ring and the city along the bottom, the date in the middle, like a real postmark ("Truckee River" / "Whitewater Park").
+- **Recap keepsake ring (88px):** two lines at most; a place too long for one line keeps the whole place and leaves the city out. The words get a soft paper halo so they read over the sticker's white edge in dark mode.
+- **Polaroid caption:** up to two lines (place, then city); the print's foot grows for the second line instead of cutting the words. The Recap place line under an entry wraps instead of truncating.
+- Canvas postcard footer is unchanged: it already shrinks to fit and never cuts.

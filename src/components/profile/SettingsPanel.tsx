@@ -1,5 +1,5 @@
 import { ChangeEvent, ReactNode, useEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, Download, LogOut, Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
+import { Camera, ChevronLeft, Download, LogOut, Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -8,59 +8,60 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme, ThemeMode } from '@/hooks/useTheme';
 import { useAccentColor } from '@/hooks/useAccentColor';
-import { CircularTimeRing } from '@/components/CircularTimeRing';
+import { AccentPicker } from '@/components/profile/AccentPicker';
+import { DayBar } from '@/components/profile/DayBar';
+import { PageHeader } from '@/components/ui/page-header';
 import { GoogleCalendarButton } from '@/components/GoogleCalendarButton';
+import { RouteRecordingToggle } from '@/components/RouteRecordingToggle';
+import { WidgetKeyRow } from '@/components/WidgetKeyRow';
 import { ClaudeConnectorRows } from '@/components/profile/ClaudeConnectorRows';
 import { PasswordSetting } from '@/components/PasswordSetting';
 import { StorageImage } from '@/components/StorageImage';
+import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { buildEvidenceExport, serializeEvidenceExport, evidenceExportFilename } from '@/lib/exportEvidence';
+import { formatClockHM } from '@/lib/timeFormat';
 import { Moment } from '@/types';
 
-/* iOS-style grouped list: a small heading above a rounded card of rows. */
-function Group({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
+/* A section: a heading above one paper card of rows (phone: stacked; desktop: two columns). */
+function Group({ id, title, footer, children }: { id: string; title: string; footer?: string; children: ReactNode }) {
   return (
-    <section>
-      {title && <h2 className="px-4 pb-1.5 text-[13px] text-muted-foreground">{title}</h2>}
-      <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/50 bg-card">
+    <section aria-labelledby={`settings-${id}`} data-testid={`settings-section-${id}`}>
+      <h2 id={`settings-${id}`} className="px-1 pb-2 text-headline text-foreground">{title}</h2>
+      <div className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border/60 bg-card">
         {children}
       </div>
-      {footer && <p className="px-4 pt-1.5 text-[12px] leading-relaxed text-muted-foreground/75">{footer}</p>}
+      {footer && <p className="px-1 pt-2 text-footnote leading-relaxed text-muted-foreground">{footer}</p>}
     </section>
   );
 }
 
+/** One row: the label on the left, its current value or control on the right. */
 function Row({ label, children, className }: { label: string; children?: ReactNode; className?: string }) {
   return (
     <div className={cn('flex min-h-[48px] items-center gap-3 px-4 py-2.5', className)}>
-      <span className="flex-1 text-[15px] text-foreground">{label}</span>
+      <span className="flex-1 text-subhead text-foreground">{label}</span>
       {children}
     </div>
   );
 }
 
-function Segmented<T extends string>({ value, options, onChange }: {
+function Segmented<T extends string>({ value, options, onChange, ariaLabel }: {
   value: T;
   options: { id: T; label: string; icon?: ReactNode }[];
   onChange: (v: T) => void;
+  ariaLabel: string;
 }) {
   return (
-    <div className="inline-flex rounded-full bg-secondary/60 p-0.5">
-      {options.map(o => (
-        <button
-          key={o.id}
-          type="button"
-          onClick={() => onChange(o.id)}
-          aria-pressed={value === o.id}
-          className={cn(
-            'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors',
-            value === o.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground',
-          )}
-        >
-          {o.icon}
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <SlidingSegmented<T>
+      ariaLabel={ariaLabel}
+      value={value}
+      buttonClassName="inline-flex items-center gap-1 px-3 py-1.5 text-footnote font-medium"
+      options={options.map(o => ({
+        value: o.id,
+        onSelect: () => onChange(o.id),
+        label: <>{o.icon}{o.label}</>,
+      }))}
+    />
   );
 }
 
@@ -69,7 +70,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   const { lang, setLang } = useLanguage();
   const { user, isDemo, signOut } = useAuth();
   const { mode, setMode } = useTheme();
-  const { accentId, setAccentId, options: accentOptions } = useAccentColor();
+  const { saved: savedAccent, setAccent, previewAccent, options: accentOptions } = useAccentColor();
   const navigate = useNavigate();
   const zh = lang === 'zh';
 
@@ -86,10 +87,10 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   useEffect(() => {
     if (!profile) return;
     setName(profile.display_name || '');
-    setWakeHour(profile.wake_hour);
-    setWakeMinute(profile.wake_minute);
-    setBedtimeHour(profile.bedtime_hour);
-    setBedtimeMinute(profile.bedtime_minute);
+    setRhythm({
+      wakeHour: profile.wake_hour, wakeMinute: profile.wake_minute,
+      bedtimeHour: profile.bedtime_hour, bedtimeMinute: profile.bedtime_minute,
+    });
   }, [profile]);
 
   const saveName = async () => {
@@ -116,19 +117,19 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
     setBusy(false);
   };
 
-  const saveRhythm = async (todayOnly: boolean) => {
-    if (todayOnly) {
-      const now = new Date();
-      const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      localStorage.setItem(`day-time-override-${dateKey}`, JSON.stringify({
-        wake_hour: wakeHour, wake_minute: wakeMinute, bedtime_hour: bedtimeHour, bedtime_minute: bedtimeMinute,
-      }));
-      window.dispatchEvent(new CustomEvent('day-time-override-updated'));
-      toast.success(zh ? '只改了今天' : 'Applied only to today');
-      return;
-    }
-    await updateProfile({ wake_hour: wakeHour, wake_minute: wakeMinute, bedtime_hour: bedtimeHour, bedtime_minute: bedtimeMinute });
-    toast.success(zh ? '以后每天都按这个' : 'Applied to every day');
+  // The ring commits once per drag; read the latest values from a ref so the
+  // save never sees a stale render.
+  const rhythmRef = useRef({ wakeHour, wakeMinute, bedtimeHour, bedtimeMinute });
+  const setRhythm = (patch: Partial<typeof rhythmRef.current>) => {
+    rhythmRef.current = { ...rhythmRef.current, ...patch };
+    setWakeHour(rhythmRef.current.wakeHour);
+    setWakeMinute(rhythmRef.current.wakeMinute);
+    setBedtimeHour(rhythmRef.current.bedtimeHour);
+    setBedtimeMinute(rhythmRef.current.bedtimeMinute);
+  };
+  const commitRhythm = () => {
+    const r = rhythmRef.current;
+    void updateProfile({ wake_hour: r.wakeHour, wake_minute: r.wakeMinute, bedtime_hour: r.bedtimeHour, bedtime_minute: r.bedtimeMinute });
   };
 
   const exportEvidence = () => {
@@ -164,162 +165,147 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   ];
 
   return (
-    <div className="flex-1 w-full overflow-y-auto bg-[hsl(var(--surface-soft))] px-4 pb-16 pt-2 sm:px-5">
-      <div className="mx-auto max-w-[620px] space-y-6">
-        <div className="flex items-center gap-1 pt-2">
+    <div className="flex-1 w-full overflow-y-auto pb-28">
+      <PageHeader
+        className="mx-auto max-w-[920px]"
+        leading={
           <button
             type="button"
             onClick={onBack}
-            className="-ml-2 inline-flex h-9 items-center gap-0.5 rounded-full pl-1 pr-3 text-[15px] text-primary hover:bg-secondary/50"
+            aria-label={zh ? '返回' : 'Back'}
+            className="-ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-secondary/50"
           >
-            <ChevronLeft size={20} />
-            {zh ? '我的' : 'Profile'}
+            <ChevronLeft size={22} />
           </button>
-        </div>
-        <h1 className="-mt-3 px-1 text-[28px] font-semibold tracking-[-0.03em] text-foreground">{zh ? '设置' : 'Settings'}</h1>
-
-        <Group>
-          <div className="flex items-center gap-3.5 px-4 py-3.5">
-            <button
-              type="button"
-              onClick={() => avatarInputRef.current?.click()}
-              aria-label={zh ? '更换头像' : 'Change photo'}
-              className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-full bg-secondary"
-            >
-              {profile?.avatar_url ? (
-                <StorageImage src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="flex h-full w-full items-center justify-center text-[26px]">🌱</span>
-              )}
-              <span className="absolute inset-x-0 bottom-0 flex h-4 items-center justify-center bg-black/45">
-                <Camera size={10} className="text-white" />
-              </span>
-              {uploadingAvatar && <span className="absolute inset-0 bg-black/40" />}
-            </button>
-            <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={e => upload(e, 'avatar_url', setUploadingAvatar)} />
-            <div className="min-w-0 flex-1">
-              <input
-                value={name}
-                onChange={e => setName(e.target.value)}
-                onBlur={saveName}
-                onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) (e.target as HTMLInputElement).blur(); }}
-                placeholder={zh ? '你的名字' : 'Your name'}
-                aria-label={zh ? '名字' : 'Name'}
-                className="w-full bg-transparent text-[17px] font-semibold text-foreground placeholder:text-muted-foreground/50 focus:outline-none"
-              />
-              {user?.email && !isDemo && <p className="truncate text-[13px] text-muted-foreground">{user.email}</p>}
-            </div>
-          </div>
-          {!isDemo && user && <PasswordSetting lang={lang} email={user.email} variant="row" />}
-        </Group>
-
-        <Group title={zh ? '外观' : 'Appearance'}>
-          <Row label={zh ? '主题' : 'Theme'}>
-            <Segmented value={mode} options={themeOptions} onChange={setMode} />
-          </Row>
-          <div className="px-4 py-3">
-            <p className="mb-2.5 text-[15px] text-foreground">{zh ? '强调色' : 'Accent color'}</p>
-            <div className="flex flex-wrap gap-3">
-              {accentOptions.map(opt => {
-                const selected = opt.id === accentId;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setAccentId(opt.id)}
-                    title={zh ? opt.labelZh : opt.labelEn}
-                    aria-label={`${opt.labelEn} accent`}
-                    aria-pressed={selected}
-                    className="relative h-8 w-8 rounded-full"
-                    style={{
-                      backgroundColor: `hsl(${opt.hsl})`,
-                      ...(selected ? { boxShadow: `0 0 0 2px hsl(var(--card)), 0 0 0 4px hsl(${opt.hsl})` } : {}),
-                    }}
-                  >
-                    {selected && <Check size={14} strokeWidth={2.6} className="absolute inset-0 m-auto text-white" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <Row label={zh ? '封面图' : 'Cover image'}>
-            <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={e => upload(e, 'homepage_image_url', setUploadingCover)} />
-            {profile?.homepage_image_url && (
+        }
+        title={zh ? '设置' : 'Settings'}
+      />
+      <div className="mx-auto grid max-w-[920px] items-start gap-6 px-4 sm:px-5 lg:grid-cols-2 lg:gap-x-8">
+        <div className="space-y-6">
+          <Group id="profile" title={zh ? '个人资料' : 'Profile'}>
+            <div className="flex items-center gap-3.5 px-4 py-3.5">
               <button
                 type="button"
-                onClick={() => updateProfile({ homepage_image_url: null })}
-                aria-label={zh ? '恢复默认' : 'Reset'}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"
+                onClick={() => avatarInputRef.current?.click()}
+                aria-label={zh ? '更换头像' : 'Change photo'}
+                className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-full bg-secondary"
               >
-                <RotateCcw size={15} />
+                {profile?.avatar_url ? (
+                  <StorageImage src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-title1">🌱</span>
+                )}
+                <span className="absolute inset-x-0 bottom-0 flex h-4 items-center justify-center bg-foreground/45">
+                  <Camera size={10} className="text-background" />
+                </span>
+                {uploadingAvatar && <span className="absolute inset-0 bg-foreground/40" />}
+              </button>
+              <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={e => upload(e, 'avatar_url', setUploadingAvatar)} />
+              <div className="min-w-0 flex-1">
+                <input
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  onBlur={saveName}
+                  onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) (e.target as HTMLInputElement).blur(); }}
+                  placeholder={zh ? '你的名字' : 'Your name'}
+                  aria-label={zh ? '名字' : 'Name'}
+                  className="w-full bg-transparent text-headline text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
+                />
+                {user?.email && !isDemo && <p className="truncate text-footnote text-muted-foreground">{user.email}</p>}
+              </div>
+            </div>
+            <Row label={zh ? '首页图片' : 'Home image'}>
+              <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={e => upload(e, 'homepage_image_url', setUploadingCover)} />
+              <span className="text-subhead text-muted-foreground">
+                {profile?.homepage_image_url ? (zh ? '自选' : 'Your own') : (zh ? '每日画作' : 'Daily artwork')}
+              </span>
+              {profile?.homepage_image_url && (
+                <button
+                  type="button"
+                  onClick={() => updateProfile({ homepage_image_url: null })}
+                  aria-label={zh ? '恢复默认' : 'Reset'}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"
+                >
+                  <RotateCcw size={15} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => coverInputRef.current?.click()}
+                disabled={uploadingCover}
+                className="rounded-full bg-secondary/70 px-3 py-1 text-footnote font-medium text-foreground hover:bg-secondary disabled:opacity-50"
+              >
+                {uploadingCover ? '…' : zh ? '更换' : 'Change'}
+              </button>
+            </Row>
+          </Group>
+
+          <Group
+            id="day"
+            title={zh ? '你的一天' : 'Your day'}
+            footer={zh ? '计划页的时间轴从起床画到睡觉。' : 'The Plan timeline runs from wake-up to bedtime.'}
+          >
+            <Row label={zh ? '起床' : 'Wake up'}>
+              <span className="text-subhead tabular-nums text-muted-foreground">{formatClockHM(wakeHour, wakeMinute)}</span>
+            </Row>
+            <Row label={zh ? '睡觉' : 'Bedtime'}>
+              <span className="text-subhead tabular-nums text-muted-foreground">{formatClockHM(bedtimeHour, bedtimeMinute)}</span>
+            </Row>
+            <DayBar
+              zh={zh}
+              wake={{ hour: wakeHour, minute: wakeMinute }}
+              bedtime={{ hour: bedtimeHour, minute: bedtimeMinute }}
+              onWakeChange={t => setRhythm({ wakeHour: t.hour, wakeMinute: t.minute })}
+              onBedtimeChange={t => setRhythm({ bedtimeHour: t.hour, bedtimeMinute: t.minute })}
+              onCommit={commitRhythm}
+            />
+          </Group>
+        </div>
+
+        <div className="space-y-6">
+          <Group id="look" title={zh ? '外观' : 'Look'}>
+            <Row label={zh ? '主题' : 'Theme'}>
+              <Segmented ariaLabel={zh ? '主题' : 'Theme'} value={mode} options={themeOptions} onChange={setMode} />
+            </Row>
+            <div className="px-4 py-3">
+              <p className="mb-3 text-subhead text-foreground">{zh ? '强调色' : 'Accent color'}</p>
+              <AccentPicker value={savedAccent} options={accentOptions} onChange={setAccent} onPreview={previewAccent} zh={zh} />
+            </div>
+            <Row label={zh ? '语言' : 'Language'}>
+              <Segmented
+                ariaLabel={zh ? '语言' : 'Language'}
+                value={zh ? 'zh' : 'en'}
+                options={[{ id: 'zh', label: '中文' }, { id: 'en', label: 'English' }]}
+                onChange={v => setLang(v)}
+              />
+            </Row>
+          </Group>
+
+          <Group id="connections" title={zh ? '连接' : 'Connections'}>
+            <GoogleCalendarButton />
+            <RouteRecordingToggle />
+            <WidgetKeyRow />
+            <ClaudeConnectorRows />
+          </Group>
+
+          <Group
+            id="data"
+            title={zh ? '账号与数据' : 'Data & account'}
+            footer={zh ? '你的记录默认私密。导出是一份 JSON，随时可以带走。' : 'Your records are private. The export is one JSON file you can keep.'}
+          >
+            {!isDemo && user && <PasswordSetting lang={lang} email={user.email} variant="row" />}
+            <button type="button" onClick={exportEvidence} className="flex min-h-[48px] w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-secondary/40">
+              <Download size={17} className="text-muted-foreground" />
+              <span className="flex-1 text-subhead text-foreground">{zh ? '导出全部记录' : 'Export all records'}</span>
+            </button>
+            {!isDemo && user && (
+              <button type="button" onClick={() => void logOut()} className="flex min-h-[48px] w-full items-center gap-3 px-4 py-2.5 text-left text-subhead text-destructive hover:bg-secondary/40">
+                <LogOut size={17} />
+                {zh ? '退出登录' : 'Log out'}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => coverInputRef.current?.click()}
-              disabled={uploadingCover}
-              className="text-[15px] text-primary disabled:opacity-50"
-            >
-              {uploadingCover ? '…' : zh ? '更换' : 'Change'}
-            </button>
-          </Row>
-        </Group>
-
-        <Group
-          title={zh ? '作息' : 'Day rhythm'}
-          footer={zh ? '计划页的时间轴从起床画到睡觉。' : 'The Plan timeline runs from wake-up to bedtime.'}
-        >
-          <div className="px-4 py-4">
-            <CircularTimeRing
-              wakeHour={wakeHour} wakeMinute={wakeMinute}
-              bedtimeHour={bedtimeHour} bedtimeMinute={bedtimeMinute}
-              lang={lang}
-              onWakeChange={(h, m) => { setWakeHour(h); setWakeMinute(m); }}
-              onBedtimeChange={(h, m) => { setBedtimeHour(h); setBedtimeMinute(m); }}
-            />
-            <div className="mt-4 flex gap-2">
-              <button type="button" onClick={() => saveRhythm(true)} className="h-10 flex-1 rounded-full bg-secondary/70 text-[14px] font-medium text-foreground">
-                {zh ? '只改今天' : 'Today only'}
-              </button>
-              <button type="button" onClick={() => saveRhythm(false)} className="h-10 flex-1 rounded-full bg-primary text-[14px] font-medium text-primary-foreground">
-                {zh ? '每天都用' : 'Every day'}
-              </button>
-            </div>
-          </div>
-        </Group>
-
-        <Group title={zh ? '通用' : 'General'}>
-          <Row label={zh ? '语言' : 'Language'}>
-            <Segmented
-              value={zh ? 'zh' : 'en'}
-              options={[{ id: 'zh', label: '中文' }, { id: 'en', label: 'English' }]}
-              onChange={v => setLang(v)}
-            />
-          </Row>
-          <Row label="Google Calendar">
-            <GoogleCalendarButton />
-          </Row>
-          <ClaudeConnectorRows />
-        </Group>
-
-        <Group
-          title={zh ? '数据' : 'Data'}
-          footer={zh ? '你的记录默认私密。导出是一份 JSON，随时可以带走。' : 'Your records are private. The export is one JSON file you can keep.'}
-        >
-          <button type="button" onClick={exportEvidence} className="flex min-h-[48px] w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-secondary/40">
-            <Download size={17} className="text-muted-foreground" />
-            <span className="flex-1 text-[15px] text-foreground">{zh ? '导出全部记录' : 'Export all records'}</span>
-          </button>
-        </Group>
-
-        {!isDemo && user && (
-          <Group>
-            <button type="button" onClick={() => void logOut()} className="flex min-h-[48px] w-full items-center justify-center gap-2 px-4 py-2.5 text-[15px] text-destructive hover:bg-secondary/40">
-              <LogOut size={16} />
-              {zh ? '退出登录' : 'Log out'}
-            </button>
           </Group>
-        )}
+        </div>
       </div>
     </div>
   );
