@@ -652,3 +652,28 @@ export function DoodleHatchOverlay({ color, radius = 8, className }: { color: st
     />
   );
 }
+
+/**
+ * Logged timeline blocks (moments, focus sessions, calendar events, a started
+ * timer): a soft coloured-pencil grain instead of a flat fill, so every block
+ * reads hand-drawn (owner, 2026-12-18). Fine near-vertical strokes at two
+ * uneven spacings and angles, so it never looks like the 135° "done" hatch.
+ * Plain CSS, no filter or animation; pass the block's own colour at a low alpha.
+ */
+export const doodleCrayonBackground = (color: string) =>
+  `repeating-linear-gradient(78deg, ${color} 0, ${color} 0.8px, transparent 0.8px, transparent 3.2px), ` +
+  `repeating-linear-gradient(98deg, ${color} 0, ${color} 0.6px, transparent 0.6px, transparent 5.4px)`;
+
+export function DoodleCrayonOverlay({ color, radius = 8, className }: { color: string; radius?: number | string; className?: string }) {
+  return (
+    <div
+      data-testid="timeline-logged-grain"
+      aria-hidden
+      className={cn('pointer-events-none absolute inset-0 z-0', className)}
+      style={{
+        backgroundImage: doodleCrayonBackground(color),
+        borderRadius: typeof radius === 'number' ? `${radius}px` : radius,
+      }}
+    />
+  );
+}

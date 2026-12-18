@@ -12,6 +12,8 @@ export const REST_COLOR = 'hsl(195, 50%, 55%)';
 export const SHOW_FREE_TIME_LABELS = true;
 /** Left time column — matches timeline grid proportions in light mode */
 export const TIME_RAIL_WIDTH_PX = 48;
+/** Phone: a tighter rail (labels keep their 13px size, just less air on the right) so blocks get the width (owner, 2026-12-18). */
+export const PHONE_TIME_RAIL_WIDTH_PX = 38;
 /** Calm planner canvas (light only — warm paper, not a blue-gray dashboard) */
 export const TIMELINE_CANVAS_LIGHT = '#fbfbfa';
 /** X-offset of the spine inside the timeline content column, in px.

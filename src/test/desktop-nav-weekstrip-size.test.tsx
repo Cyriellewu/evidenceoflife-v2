@@ -16,10 +16,10 @@ function renderExpanded(variant?: 'panel') {
 }
 
 describe('expanded desktop sidebar', () => {
-  it('every row is one size: 44px tall, same label size, same 22px icon, in both groups', () => {
+  it('every row is one size: 44px tall, same label size, same 22px icon', () => {
     renderExpanded();
     const labels = screen.getAllByTestId('nav-label');
-    expect(labels.length).toBeGreaterThanOrEqual(5); // 3 tabs + Notes + profile
+    expect(labels.length).toBeGreaterThanOrEqual(4); // 3 tabs + profile (Notes is a sticky on Day)
     for (const l of labels) {
       expect(l.className).toContain('text-title3');
       const b = l.closest('button')!;
@@ -27,16 +27,16 @@ describe('expanded desktop sidebar', () => {
       expect(b.querySelector('svg, img')).not.toBeNull();
     }
     const icons = Array.from(document.querySelectorAll('nav [data-testid^="doodle-icon-"]'));
-    expect(icons.length).toBe(4);
+    expect(icons.length).toBe(3);
     for (const s of icons) expect(s.getAttribute('width')).toBe('22');
   });
 
-  it('has no hint lines, no group headings and exactly one rule between the two groups', () => {
+  it('has no hint lines, no group headings and no rule under the page tabs now the second group is empty', () => {
     renderExpanded();
     expect(screen.queryByText('Lists & things to remember')).toBeNull();
     expect(screen.queryByText('sidenav.dailyLoop')).toBeNull();
     expect(screen.queryByText('sidenav.more')).toBeNull();
-    expect(document.querySelectorAll('nav [data-testid="doodle-rule"]')).toHaveLength(1);
+    expect(document.querySelectorAll('nav [data-testid="doodle-rule"]')).toHaveLength(0);
   });
 
   it('icons share one muted colour; only the selected one is primary', () => {

@@ -15,3 +15,31 @@ export function photoIds(photos: string[]): string[] {
     return n === 0 ? photo : `${photo}#${n}`;
   });
 }
+
+/** Makes the photo at `index` the main (first) one; the others keep their order. Out of range returns the input. */
+export function photoToFront(photos: string[], index: number): string[] {
+  return reorderPhotos(photos, index, 0);
+}
+
+/** Swaps two photos (a long-press drop of one print on another). Out of range or same slot returns the input. */
+export function swapPhotos(photos: string[], a: number, b: number): string[] {
+  if (a === b || a < 0 || b < 0 || a >= photos.length || b >= photos.length) return photos;
+  const next = photos.slice();
+  [next[a], next[b]] = [next[b], next[a]];
+  return next;
+}
+
+/**
+ * True when an edit only changes the order of the same photos. Such a save is a
+ * single `moments` update: the place/visit sync (a geocode call, a visit upsert
+ * and a refetch) is skipped, since nothing it stores changed but the order.
+ */
+export function isPhotoReorderOnly(existing: string[], updates: { photos?: string[] } & Record<string, unknown>): boolean {
+  const keys = Object.keys(updates);
+  if (keys.length !== 1 || keys[0] !== 'photos' || !updates.photos) return false;
+  const next = updates.photos;
+  if (next.length !== existing.length || next.every((p, i) => p === existing[i])) return false;
+  const a = [...existing].sort();
+  const b = [...next].sort();
+  return a.every((p, i) => p === b[i]);
+}

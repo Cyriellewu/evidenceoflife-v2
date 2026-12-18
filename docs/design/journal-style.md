@@ -452,7 +452,92 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
 
+## Calendar month: a day's photos (2026-12, owner choosing)
+
+Owner: the month wall "isn't good-looking". The bottom day section is fine and the hand-drawn ring round a date is nice, but the photo under the circled date with its "9+" read as "nine photos" and it was unclear whether the ring meant the date, the photo or both.
+
+- **Rule:** the only number in a day cell is the date. A photo count ("+4", "9+") is gone: next to a date it reads as another date.
+- **Chosen (owner): A and B together, "a few overlapping prints, circled".** A day with photos is a small stack of up to three real prints fanned on the diagonal (cover in front, then the day's other photos in time order; `dayStackPhotos` in `src/lib/calendarMonth.ts`, from the moments already loaded, so no new query and at most three images per cell). The date is written on the front print's paper corner, and the picked day is one hand-drawn loop round the whole stack, so date and photos are circled together. Today, when not picked, is underlined under the stack. Days without photos keep the plain number, the ring and one mark.
+- **Rejected (compared behind a temporary `?monthStyle=a|b|c`, now removed):** A alone (one photo tile, extra photos only as blank print edges), B alone (stack under the circled date, so the ring still meant only the date), C (ink dots only, no photos on the wall).
+
+
+## Calendar day page on a phone: written like Recap (owner, 2026-12-18)
+Owner: "calendar 里面的每一条它也是现在是文字在图片下方…我觉得很不好" and "recap 页面的字体很好，但是 calendar 里面的中文字体跟 recap 页面不是同一个字体".
+- The phone day page under the month wall now uses phone Recap's layout C (`StreamNode journal`): each entry writes its time, then its words, then its prints. Entries without a photo are diary lines (hand-drawn rule, time above the words, sticker at the end). No paper cards, no two-up mini cards, no hour ruler, no clamped text.
+- **Prints span the column** (`mediaFull` + `RecapPhotoCollage fill`): no half-width print beside an empty strip. A single print across the column is 4:3 (4:5 filled the whole screen); several prints fill the width.
+- **Same face as Recap:** titles carry `data-recap-title`, so they are written in LXGW WenKai (`font-handwriting`, regular weight) like Recap, Chinese included; notes stay serif. The emoji prefix is gone (the sticker already says it).
+- The whole time-and-words block is the tap target that opens the entry; the print still opens the photo viewer. Desktop's agenda beside the wall is unchanged.
+
+## Recap moment note is a visible line (owner, 2026-12-18)
+Owner: "每一条里面的详细信息好像没有办法记录" (there's no way to record an entry's details). The note existed but was hidden: in the editor it lived on the lines under the title with nothing on screen saying so, and in the bottom composer lines under the title were flattened into the title.
+- **Editor:** the title, then a quiet handwritten "Write a note…" / "写点什么…" line under it, always shown (the same line as a task's editor; no box, no button, no label). Enter in the title on a phone moves on to the note. Tapping a note opens the editor with the caret in the note. Saved in the same title + note form as before.
+- **Composer:** lines under the first are kept as the note, line breaks included; one long paragraph is still summarised as before.
+
+### Day header date order (owner, 2026-12-18)
+- "我 December 不可能是插在两个日期中间": on phone the month must not sit between
+  the day numeral and its weekday · year. Phone reads, right-aligned:
+  month (bold italic), then the big numeral, then "Thu · 2026" right under it.
+  The month wraps rather than truncates.
+
+## Deleting a Plan task on a phone (owner report, 2026-12)
+
+- **Swipe left deletes.** A Plan task row on a phone swipes left to delete, the same red reveal and Undo toast as Notes checklist items (`SwipeToDeleteRow`, touch only). A finger that rests first is still the press-and-hold drag between sections; the left screen edge stays the nav drawer's.
+- **Long press opens the task menu, never toggles repeat.** It used to set "repeat daily" silently while the menu popped up, so the row flashed. Now a long press (or right-click) opens one menu: Repeat daily / Stop repeating daily, and Delete task. Double-click (desktop) still toggles repeat.
+- **The × beside a new step removes only that step.** The phone-only trash that sat on the empty "Add step" line deleted the whole task; it is gone. Desktop deletes from the row's hover trash or the right-click menu.
+- **Demo:** a deleted sample task stays deleted for the visit (the demo used to re-seed it on the refetch that follows every delete, so nothing could be deleted on /demo-app).
+- **Section gaps.** Anytime / Morning / Afternoon / Evening sit further apart (`space-y-7`, was `space-y-4`) so the groups read as separate.
+
+## Done fold is one quiet line per task (owner, 2026-12)
+
+- Owner: "Everything in the Done fold is already done — why does each still need a ticked 'Done'? Why is each one so long?" A done task in the fold is now one line: the ticked ring, the struck title (wraps, never "…"; one hand-drawn stroke per line), and the time spent on the right when there is any. No "✓ Done" chip, no tag/work-type line, no clock / reopen / chevron / timer icons.
+- The tick reopens the task. Long press or right-click: Reopen task, Delete task. Swipe left deletes on a phone. Editing a done task's completion time or continuing its timer now starts with Reopen.
+- "next thing, write it below ↓" moved to the end of the page, after Done and the focus summary, so the arrow points at the composer instead of at the Done header. Rejected: hiding the hint once anything is done (the hint would vanish on most days, and the demo always has done tasks).
+- The round "≡ ▲" button half off the right edge in the owner's screenshot matches the Vercel preview toolbar launcher (injected on vercel.app preview deployments); no element like it exists in the app code.
+
+## Phone timeline: use the width, every block hand-drawn (owner, 2026-12-18)
+Owner, real-phone Day › Timeline: "a lot of empty space on the left and on the right"; short blocks read "好久…", "吃…". Also: "why are some blocks not filled in the hand-drawn style?" (done blocks had the pencil hatch, logged moments were flat fills).
+- **Width (phone only):** hour rail 48 → 38px (labels keep 13px, 4px from the line instead of 10), the Timeline pane's inner gutter 10 → 6px. Hour labels now start at the task list's page edge (~18px); the content column starts at ~55px (was ~69) and wide blocks end ~17px from the right (was ~21). Desktop unchanged.
+- **Short blocks:** a side-by-side short pill on a phone drops its "5m" (and, when very narrow, the photo thumb) so the title gets the room; a moment pill never shows "5m" on a phone (a moment is a point in time). Taller logged blocks wrap the title over as many lines as fit instead of one line with "…".
+- **Fills:** done = the 135° pencil hatch (unchanged). Logged/solid blocks (moments, focus sessions, calendar events, a started timer) now carry a soft coloured-pencil grain: fine near-vertical strokes in the block's own colour at low alpha over the same solid fill. Planned-only blocks stay a dashed outline. No animation; titles stay readable.
+- **Status bar:** Day has no top bar, so a fixed page-colour band the height of the top safe area keeps a scrolled Day from sliding under the clock.
+
+## Phone Recap photos: use the width, choose the main photo (2026-12-18)
+Owner, from a real-phone screenshot: "a lot of empty space on the left and right; the format can be optimised", "if the user wants to choose the main photo, how? Can they drag it, can two photos swap places? These are basic", and the polaroid caption was cut off ("Truckee River Whitewater P…").
+- **Width:** a stack of two or three prints spans the column (less 12px a side for its lean and sticker), instead of stopping at 300px and leaving ~86px (a quarter of a 390 phone) empty on one side. A single print beside its words is half the column (was 46%). Tilts, tape and stickers unchanged. The time column was already gone (#378); nothing indents the page.
+- **Main photo:** the first photo is the big print. Two ways, both saved as one `moments` update (no visit sync, no refetch): tap a print, then "Set as main photo" in the viewer (the main one shows a quiet "Main photo" line instead); or long-press a print and drop it on another to swap the two (the target gets a primary ring). The long press waits 300ms, so a scroll or a pane swipe that starts on a print still works.
+- **Captions never truncate:** they wrap in the polaroid foot (the foot grows, the photo gives way), and a place longer than 24 characters is written a size smaller.
+- **Rejected:** a separate "reorder" mode with handles or numbered badges (more chrome on the page, and a mode the owner would have to find); swapping by drag only (not discoverable, nothing to find without being told).
+- **Known gap:** the Map visit keeps its photos in the old order until the moment is edited in another way (the reorder skips the visit sync on purpose, to save a geocode call, an upsert and a refetch).
+
+### Recap photos never leave an empty strip (owner, 2026-12-18)
+- "两张图片右边又有很多留白" / "好久没看过日出，也是旁边有好多留白": on phone a photo
+  moment always stacks — words on top, the print(s) spanning the column below.
+  A single print is 4:3 at full column width instead of a half-width 4:5 print
+  beside a short line. Keepsake cut-outs keep their small sticker layout.
+
+## Notes is a sticky note on Day, not a nav row (2026-12-17)
+
+Owner: "notes 这种东西……一个小便签儿……加到主页来，这样它就不用单独开一个 tab 了" (Notes as a small sticky note on the home page, so it needs no tab of its own).
+
+- **Decision:** a small hand-made sticky (`PlanStickyNote`) sits under Day's task list, after the focus summary and the list/grid toggle, in the empty lower part of the page: it pushes the tasks down by nothing and never covers the artwork, the due strip, the composer or the timer bubble. Paper is the Life Replay recipe (`note-tone note-cream`, tilted `-rotate-2`, a `bg-primary/30` tape strip, flat under `prefers-reduced-motion`). It shows the note at the top of Notes: its title in handwriting, the first three lines (done ones filled in and faded, no CSS strike), "+N more" instead of cutting text, and a quiet "all notes ›". Empty, it is one small slip that says "write a note".
+- **Tap = the Notes page**, opened on that note's tab, with "‹ Day" back. All of Notes (categories, checklists, images, links, move, delete) still lives there; the sticky is the door, not a second editor. Day stays lit while Notes is open. The Notes rows are gone from the phone drawer and the desktop rail (desktop Day shows the same sticky under its task column).
+- **Data:** signed in, the sticky reads one `sticky_notes` row (`id, category, title`, newest by `sort_order`, `limit 1`) and that note's `sticky_note_items` text lines (`id, text, done`), never images or links; signed out / demo it reads the same local copy as Notes.
+- **Rejected, inline editing on the sticky:** a second editor for checklists, images and categories would duplicate the Notes page in a smaller, harder form. **Rejected, the sticky beside the due strip:** the due lines would have to truncate to make room. **Rejected, in the Day header's top-right corner:** too small for a note, and it would crowd the date the owner just asked to keep.
+
 ## Map: no top row, small globe credits (owner, 2026-12-17)
 Owner: "每一页最上面都有那行, map 上面非得有吗? 去掉, 直接把地球顶在上面" and "地球的 info 你必须要有, 没意见, 但字可以小一点, 顶得整页都是".
 - **No top row on the phone Map:** the menu bar and the "N cities · M countries" line are gone; the globe frame starts at the top edge (under the safe area). Day route is a small ink icon in the globe's empty top-left corner. The count line is dropped on phones (the Visited cities list says the same); desktop keeps its header. A city keeps one breadcrumb line (All › Country › City) as its way back.
 - **Credits stay** (license), collapsed to the (i). Opened, they are a small card-coloured box in the bottom-right corner, at most 11rem wide, in the caption size and the app's serif, wrapping to two lines; never a full-width strip over the globe. The (i) has a 44px tap area and stays open until tapped again.
+
+## Map travel stamps: a collector's shelf (2026-12)
+
+Owner: "Travel stamps / Visited cities subtitles are very big. The stamps are ugly; nobody would want to collect them. No animation, no effects." Then: "Let me choose the style."
+
+- **Headings:** Map's section headings ("Travel stamps", "Visited cities", the city view's "All places") are `font-handwriting text-headline font-normal` (17px, the Recap journal-title size), not `text-title3`. This supersedes the "Map uses the Profile section heading" line in the headings audit. "Travel stamps" carries a quiet real count ("3 cities"), never an invented total.
+- **City rows:** the city name is a serif `text-subhead` line that wraps (no truncation); places, kinds and visits stay smaller and muted.
+- **Shelf:** the stamps you have (newest first), then faint dashed outlines where the next ones go, four slots to a row (more scroll sideways). Stamps are drawn in SVG from the existing stamp inks, with a slight per-name tilt and paper grain.
+- **Three looks to choose from, `?stampStyle=a|b|c` (temporary, default a):** A classic perforated postage stamp with a round postmark (city on the ring, month and year inside) over the top-right corner; B passport entry marks in uneven rubber-stamp ink pressed onto one ivory passport page; C die-cut luggage labels (ink body, landmark medallion, city across a band, a small month seal). There is no appearance-preferences surface in Settings, so no saved preference yet; the owner's pick becomes the only look.
+- **One moment of motion:** when the Map opens the newest stamp is pressed in (drop, squash, settle, ~420ms) and its postmark ink fades in after it. Tapping a stamp turns it over (city, first–last visit, visit count); tapping its back opens the city on the globe. Transform and opacity only; under prefers-reduced-motion there is no press and the turn is an instant swap.
+- **Not changed:** the Postmarks album (Travel tab) still uses the older `TravelStamp` drawing.
+- **Risk to watch:** B in dark mode is a bright ivory page under the globe; if it reads as a slab, prefer A or C.
+

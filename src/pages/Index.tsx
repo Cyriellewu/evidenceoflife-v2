@@ -66,6 +66,7 @@ import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
 import { useTimerPillReserve } from '@/lib/timerPillReserve';
 import { scrollToTask } from '@/lib/scrollToTask';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { isPhotoReorderOnly } from '@/components/composer/photoReorder';
 
 function safeTimeLabel(value: string | null | undefined) {
   if (!value) return null;
@@ -230,6 +231,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const closeSheet = useCallback(() => setActiveSheet(null), []);
   useBackToClose({ field: 'eolSheet', openKey: activeSheet, close: closeSheet, enabled: !isEmbeddedDemo, holdKey: activeTab });
   const openDues = useCallback(() => setActiveSheet('dues'), []);
+  // Notes has no nav row: the sticky note on Day opens it, on that note's tab.
+  const [notesCategory, setNotesCategory] = useState<string | undefined>(undefined);
+  const openNotes = useCallback((category?: string) => { setNotesCategory(category); setActiveSheet('notes'); }, []);
   const upcomingSwitcher = (
     <SheetSwitcher<'dues' | 'habits'>
       options={[
@@ -577,6 +581,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     const textTouched = Object.prototype.hasOwnProperty.call(updates, 'text');
 
     if (!existing || (!photosTouched && !locationTouched && !textTouched)) return;
+    // Choosing the main photo / swapping two prints only reorders: one moments update, no visit sync.
+    if (isPhotoReorderOnly(existing.photos, updates)) return;
 
     const nextLocation = locationTouched ? updates.location : existing.location;
     const nextPhotos = photosTouched ? (updates.photos || []) : existing.photos;
@@ -804,6 +810,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 prevDayTodos={prevDayTodos}
                 prevDayMoments={prevDayMoments}
                 onViewDues={openDues}
+                onOpenNotes={openNotes}
                 upcoming={upcomingGlance}
                 upcomingNow={glanceNow}
                 onOpenVoiceSheet={openVoiceSheet}
@@ -867,7 +874,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           )}
           {activeSheet === 'notes' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
-              <StickyNotesView />
+              <StickyNotesView initialCategory={notesCategory} />
             </div>
           )}
           {activeSheet === 'postmarks' && (

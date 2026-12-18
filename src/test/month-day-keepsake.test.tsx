@@ -36,14 +36,12 @@ describe('MonthDayPage keepsake', () => {
 });
 
 describe('MonthDayPage short entries', () => {
-  it('writes a short plain entry on the page (no paper box); photo and long entries keep paper', () => {
+  it('writes every entry on the page, as phone Recap does: no paper box, photo or not', () => {
     const short = { id: 's1', label: 'Check the ddl from gmail', durationMin: 60, color: 'hsl(var(--primary))', type: 'moment', timeLabel: '09:00' } as DayPageItem;
     const long = { id: 'l1', label: 'Draft the whole quarterly report and send it round', detail: 'with the figures', color: 'hsl(var(--primary))', type: 'moment', timeLabel: '10:00' } as DayPageItem;
     renderPage([short, long, base]);
     const looks = screen.getAllByTestId('recap-entry').map(e => e.getAttribute('data-look'));
-    expect(looks).toEqual(['written', 'note', 'note']);
-    const entries = screen.getAllByTestId('recap-entry');
-    expect(entries[0].innerHTML).toContain('max-lg:!bg-transparent');
-    expect(entries[1].innerHTML).not.toContain('max-lg:!bg-transparent');
+    expect(looks).toEqual(['written', 'written', 'print']);
+    for (const e of screen.getAllByTestId('recap-entry')) expect(e.querySelector('.recap-card')).toBeNull();
   });
 });

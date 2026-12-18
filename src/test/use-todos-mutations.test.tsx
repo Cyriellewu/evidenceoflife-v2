@@ -170,3 +170,22 @@ describe('useTodos.deleteTodo + restoreTodo (undo)', () => {
     expect(result.current.todos).toHaveLength(1);
   });
 });
+
+describe('useTodos demo delete', () => {
+  it('a deleted sample task stays deleted after a refetch, and Undo (restore) brings it back', async () => {
+    authValue.isDemo = true;
+    authValue.user = { id: 'demo-user' };
+    const { result } = renderHook(() => useTodos(DATE, { sideEffects: false }));
+    await waitFor(() => expect(result.current.todos.length).toBeGreaterThan(0));
+    const victim = result.current.todos[0];
+    await act(async () => { await result.current.deleteTodo(victim.id); });
+    // PlanView refetches after every delete (onTodosChanged); the demo used to re-seed the task.
+    await act(async () => { await result.current.refetch(); });
+    expect(result.current.todos.some(t => t.id === victim.id)).toBe(false);
+    await act(async () => { await result.current.restoreTodo(victim); });
+    await act(async () => { await result.current.refetch(); });
+    expect(result.current.todos.filter(t => t.id === victim.id)).toHaveLength(1);
+    // Demo mode stays local.
+    expect(mock.current.callsWith('todos', 'delete')).toHaveLength(0);
+  });
+});

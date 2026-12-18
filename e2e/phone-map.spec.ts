@@ -114,3 +114,34 @@ test.describe('Map top edge and globe credits @phone', () => {
     expect(fontPx).toBeLessThanOrEqual(13);
   });
 });
+
+// Owner: "Travel stamps / Visited cities headings are very big; the stamps are ugly,
+// nobody would want to collect them, and there is no animation."
+test.describe('Map travel stamps shelf @phone', () => {
+  test.beforeEach(async ({ page }) => {
+    await openStress(page);
+    await goViaNav(page, 'Map');
+    await expect(page.getByText('Visited cities')).toBeVisible();
+  });
+
+  test('headings are the normal section size; stamps are perforated with a postmark; tap turns one over', async ({ page }) => {
+    const strip = page.getByTestId('travel-strip');
+    await expect(strip).toBeVisible();
+    for (const h of [strip.locator('h3'), page.getByText('Visited cities')]) {
+      expect(await h.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeLessThanOrEqual(17);
+    }
+    const first = strip.getByTestId('collectible-stamp').first();
+    await expect(first).toHaveAttribute('data-stamp-style', 'a');
+    await expect(first.locator('[data-part="perforation"]')).toHaveCount(1);
+    await expect(first.locator('[data-part="postmark"]')).toHaveCount(1);
+    await expect(strip.getByTestId('travel-strip-slot').first()).toBeAttached();
+    await expectNoHorizontalOverflow(page, { ignore: ['.leaflet-container', '.maplibregl-map', '[data-testid="travel-strip-row"]'] });
+
+    const item = strip.getByTestId('travel-strip-item').first();
+    await item.click();
+    await expect(item).toHaveAttribute('aria-pressed', 'true');
+    await expect(item.getByTestId('stamp-back')).toContainText(/visit/);
+    // Still on the world view: turning a stamp over does not leave the shelf.
+    await expect(page.getByText('Visited cities')).toBeVisible();
+  });
+});

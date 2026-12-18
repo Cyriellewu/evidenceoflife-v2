@@ -143,6 +143,15 @@ describe('TodayView quick capture', () => {
     expect(payload.location?.name).toBe('New York'); // gazetteer city, not '40.8°N 74.0°W'
   });
 
+  it('keeps the lines under the first as the note (they used to be flattened into the title)', async () => {
+    const { onAddMoment } = renderToday();
+    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: '好久没看过日出\n山顶很冷\n但值得' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { text?: string };
+    expect(payload.text).toBe(`好久没看过日出${DETAIL_SEPARATOR}山顶很冷\n但值得`);
+  });
+
   it('does not send an empty draft', () => {
     const { onAddMoment } = renderToday();
     const send = screen.getByRole('button', { name: 'Send' });
@@ -207,6 +216,31 @@ describe('TodayView moment editing', () => {
   });
 });
 
+describe('TodayView: choosing the main photo (owner 2026-12-18)', () => {
+  const three = [moment({ id: 'm7', text: 'Walk', photos: ['user/a.jpg', 'user/b.jpg', 'user/c.jpg'], timer_seconds: 1800 })];
+
+  it('tap a print, then "Set as main photo" saves the new order through onEditMoment (photos only)', async () => {
+    const { onEditMoment } = renderToday({}, three);
+    const thumbs = screen.getAllByTestId('photo-thumb');
+    fireEvent.click(thumbs[2].querySelector('img')!);
+    const viewer = await screen.findByTestId('photo-lightbox');
+    fireEvent.click(within(viewer).getByRole('button', { name: 'Set as main photo' }));
+    expect(onEditMoment).toHaveBeenCalledTimes(1);
+    expect(onEditMoment).toHaveBeenCalledWith('m7', { photos: ['user/c.jpg', 'user/a.jpg', 'user/b.jpg'] });
+    // The viewer stays open on the same photo, now the main one: no button, a quiet note instead.
+    expect(screen.getByTestId('photo-lightbox')).toBeInTheDocument();
+    expect(within(viewer).queryByRole('button', { name: 'Set as main photo' })).toBeNull();
+    expect(within(viewer).getByTestId('lightbox-main-note')).toHaveTextContent('Main photo');
+  });
+
+  it('the main photo itself offers no button', async () => {
+    renderToday({}, three);
+    fireEvent.click(screen.getAllByTestId('photo-thumb')[0].querySelector('img')!);
+    const viewer = await screen.findByTestId('photo-lightbox');
+    expect(within(viewer).queryByRole('button', { name: 'Set as main photo' })).toBeNull();
+  });
+});
+
 describe('TodayView moment card has one way to edit: the full editor', () => {
   // 30 minutes: long enough to be a card (short plain entries fold into the compact line).
   const plain = [moment({ id: 'm1', text: 'Morning coffee', timer_seconds: 1800 })];
@@ -219,13 +253,44 @@ describe('TodayView moment card has one way to edit: the full editor', () => {
     expect(box).toHaveValue('Morning coffee');
   });
 
-  it('tapping the note opens the editor with the note text', async () => {
+  it('tapping the note opens the editor with the note in its own field, caret at its end', async () => {
     renderToday({}, noted);
     fireEvent.click(screen.getByText('Oat milk'));
-    const box = (await screen.findByTestId('moment-edit-text')) as HTMLTextAreaElement;
-    expect(box.value).toContain('Oat milk');
-    // The caret starts at the end, on the note.
-    await waitFor(() => expect(box.selectionStart).toBe(box.value.length));
+    expect(await screen.findByTestId('moment-edit-text')).toHaveValue('Morning coffee');
+    const note = screen.getByTestId('moment-edit-note') as HTMLTextAreaElement;
+    expect(note).toHaveValue('Oat milk');
+    await waitFor(() => expect(document.activeElement).toBe(note));
+    expect(note.selectionStart).toBe(note.value.length);
+  });
+
+  // Owner: "the details of each entry can't be recorded". The note hid on the
+  // lines under the title with nothing on screen saying so.
+  it('a moment without a note shows a visible "Write a note…" line in its editor, and Save keeps the note', async () => {
+    const { onEditMoment } = renderToday({}, plain);
+    fireEvent.click(screen.getByText('Morning coffee'));
+    expect(await screen.findByTestId('moment-edit-text')).toHaveValue('Morning coffee');
+    const note = screen.getByPlaceholderText('Write a note…');
+    expect(note).toHaveAttribute('data-testid', 'moment-edit-note');
+    fireEvent.change(note, { target: { value: 'Oat milk\nSecond line' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const [, updates] = onEditMoment.mock.calls[0] as unknown as [string, { text?: string }];
+    expect(updates.text).toBe(`Morning coffee${DETAIL_SEPARATOR}Oat milk\nSecond line`);
+  });
+
+  it('a multi-line note round-trips untouched, and a new line typed in the title moves to the note', async () => {
+    const multi = [moment({ id: 'm5', text: `Sunrise${DETAIL_SEPARATOR}Cold up top\nWorth it`, timer_seconds: 1800 })];
+    const { onEditMoment } = renderToday({}, multi);
+    fireEvent.click(screen.getByText('Sunrise'));
+    const title = await screen.findByTestId('moment-edit-text');
+    expect(title).toHaveValue('Sunrise');
+    expect(screen.getByTestId('moment-edit-note')).toHaveValue('Cold up top\nWorth it');
+    // Enter on a phone keyboard in the title: the rest goes on to the note, nothing is lost.
+    fireEvent.change(title, { target: { value: 'Sunrise\nFirst in ages' } });
+    expect(title).toHaveValue('Sunrise');
+    expect(screen.getByTestId('moment-edit-note')).toHaveValue('First in ages\nCold up top\nWorth it');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const [, updates] = onEditMoment.mock.calls[0] as unknown as [string, { text?: string }];
+    expect(updates.text).toBe(`Sunrise${DETAIL_SEPARATOR}First in ages\nCold up top\nWorth it`);
   });
 
   it('has no Add note link, Add title placeholder or quick add-photo button', () => {

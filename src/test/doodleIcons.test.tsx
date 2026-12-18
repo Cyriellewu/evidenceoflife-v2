@@ -29,11 +29,11 @@ describe('DoodleIcons', () => {
   });
 });
 
-describe('Notes nav icon', () => {
-  it('uses the spiral notepad, not the library books', () => {
-    const notes = sheetGroups.flatMap((g) => g.items).find((i) => i.id === 'notes')!;
-    expect(notes.icon).toBe(Icons.DoodleNotepad);
-    const { getByTestId, container } = render(<notes.icon size={22} />);
+describe('Notes icon', () => {
+  // Notes left the nav (it is a sticky note on Day); the notepad doodle itself stays a spiral notepad.
+  it('is the spiral notepad, not the library books', () => {
+    const Notepad = Icons.DoodleNotepad;
+    const { getByTestId, container } = render(<Notepad size={22} />);
     expect(getByTestId('doodle-icon-notepad')).toBeTruthy();
     expect(container.querySelector('[data-testid="doodle-icon-library"]')).toBeNull();
   });
