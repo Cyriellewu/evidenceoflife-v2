@@ -10,6 +10,7 @@ import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { useLanguage } from '@/hooks/useLanguage';
 import { isKeepsakeMoment } from '@/lib/momentTags';
+import { fitPlaceLabel, POSTMARK_ARC_FONT, POSTMARK_ARC_LABEL } from '@/lib/placeLabel';
 import type { Moment } from '@/types';
 
 export type KeepsakeEntry = { id: string; day: string; mark: KeepsakePostmarkInfo };
@@ -39,15 +40,18 @@ export function buildKeepsakeEntries(
     });
 }
 
-const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
-
 /**
- * One inked postmark: a double ring, the place curved along the top and the date in
- * the middle. Drawn in the app's accent ink, slightly rotated. Decorative: the
- * button around it carries the words.
+ * One inked postmark: a double ring, the place curved along the top, its city
+ * (or the rest of a long name) curved along the bottom, and the date in the
+ * middle. A name steps down in size before it wraps to the bottom arc; only a
+ * very long one is shortened (see `fitPlaceLabel`). Drawn in the app's accent
+ * ink, slightly rotated. Decorative: the button around it carries the words.
  */
 export function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { tilt: number }) {
   const arc = useId();
+  const fit = place ? fitPlaceLabel(place, POSTMARK_ARC_LABEL) : null;
+  const [top, bottom] = fit?.lines ?? [];
+  const fontSize = POSTMARK_ARC_FONT[fit?.step ?? 0];
   return (
     <svg
       aria-hidden
@@ -59,15 +63,24 @@ export function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { ti
     >
       <circle cx="50" cy="50" r="47" stroke="currentColor" strokeWidth="2" strokeOpacity="0.85" />
       <circle cx="50" cy="50" r="41" stroke="currentColor" strokeWidth="0.9" strokeOpacity="0.75" strokeDasharray="none" />
-      {place && (
+      {top && (
         <>
-          <path id={arc} d="M 17 50 A 33 33 0 0 1 83 50" />
-          <text fill="hsl(var(--foreground))" fillOpacity="0.9" fontSize="11.5" fontWeight="600" textAnchor="middle" className="font-serif">
-            <textPath href={`#${arc}`} startOffset="50%">{clip(place, 14)}</textPath>
+          <path id={`${arc}-top`} d="M 17 50 A 33 33 0 0 1 83 50" />
+          <text fill="hsl(var(--foreground))" fillOpacity="0.9" fontSize={fontSize} fontWeight="600" textAnchor="middle" className="font-serif">
+            <textPath href={`#${arc}-top`} startOffset="50%">{top}</textPath>
           </text>
         </>
       )}
-      <text x="50" y={place ? 71 : 56} fill="hsl(var(--foreground))" fillOpacity="0.85" fontSize="11.5" textAnchor="middle" className="font-serif">{date}</text>
+      {bottom && (
+        <>
+          {/* Left to right under the centre, so the letters stand upright inside the ring. */}
+          <path id={`${arc}-bottom`} d="M 14 50 A 36 36 0 0 0 86 50" />
+          <text fill="hsl(var(--foreground))" fillOpacity="0.9" fontSize={fontSize} fontWeight="600" textAnchor="middle" className="font-serif">
+            <textPath href={`#${arc}-bottom`} startOffset="50%">{bottom}</textPath>
+          </text>
+        </>
+      )}
+      <text x="50" y={bottom ? 58 : top ? 71 : 56} fill="hsl(var(--foreground))" fillOpacity="0.85" fontSize="11.5" textAnchor="middle" className="font-serif">{date}</text>
     </svg>
   );
 }
