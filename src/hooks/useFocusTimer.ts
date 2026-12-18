@@ -47,6 +47,8 @@ export interface StopArgs {
   completed?: boolean;
   /** defaults to now */
   endedAtISO?: string;
+  /** a start the person corrected by hand; the guard still matches the saved start */
+  startedAtISO?: string | null;
 }
 
 export interface StopResult {
@@ -75,6 +77,7 @@ export function useFocusTimer(deps: FocusTimerDeps) {
       completed: args.completed,
       endedAtISO,
       viewedDate,
+      startedAtISO: args.startedAtISO,
     });
 
     clearPauseState(todo.id);

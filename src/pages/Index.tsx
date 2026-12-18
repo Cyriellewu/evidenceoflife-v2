@@ -960,9 +960,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 toast(focusSavedText(workingSec, lang, false));
               }
             }}
-            onFinishAt={async (workingSec, progress, completed, endedAtISO, note) => {
+            onFinishAt={async (workingSec, progress, completed, endedAtISO, note, startedAtISO) => {
               setGlobalFocusId(null);
-              const r = await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO });
+              const r = await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO, startedAtISO });
               await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
               if (timerLayout !== 'c' && r.saved && !r.stale) toast(focusSavedText(workingSec, lang, r.completed));
             }}
