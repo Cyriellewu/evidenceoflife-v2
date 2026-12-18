@@ -452,6 +452,14 @@ Owner: the draw is fine, but "What to eat today" and the big "Draw again" took t
 - **Rejected: the logo as the drawer opener** ("你怎么把 logo 在这放一个干啥？没必要"). Also still rejected: ☰ and the three-stroke doodle. The phone drawer opens **only by the left-edge swipe**; nothing visible sits in the corner. A visually hidden "Open menu" button stays for keyboard and screen readers and shows only on keyboard focus.
 - **"nothing due this week" is tappable** (owner: "你可以点，点完之后可以进去看所有的 dues"): the quiet line with a small hand-drawn "›" opens the same due list as "all ›" (44px tap target, same muted handwriting).
 
+## Calendar month: a day's photos (2026-12, owner choosing)
+
+Owner: the month wall "isn't good-looking". The bottom day section is fine and the hand-drawn ring round a date is nice, but the photo under the circled date with its "9+" read as "nine photos" and it was unclear whether the ring meant the date, the photo or both.
+
+- **Rule:** the only number in a day cell is the date. A photo count ("+4", "9+") is gone: next to a date it reads as another date.
+- **Chosen (owner): A and B together, "a few overlapping prints, circled".** A day with photos is a small stack of up to three real prints fanned on the diagonal (cover in front, then the day's other photos in time order; `dayStackPhotos` in `src/lib/calendarMonth.ts`, from the moments already loaded, so no new query and at most three images per cell). The date is written on the front print's paper corner, and the picked day is one hand-drawn loop round the whole stack, so date and photos are circled together. Today, when not picked, is underlined under the stack. Days without photos keep the plain number, the ring and one mark.
+- **Rejected (compared behind a temporary `?monthStyle=a|b|c`, now removed):** A alone (one photo tile, extra photos only as blank print edges), B alone (stack under the circled date, so the ring still meant only the date), C (ink dots only, no photos on the wall).
+
 
 ## Calendar day page on a phone: written like Recap (owner, 2026-12-18)
 Owner: "calendar 里面的每一条它也是现在是文字在图片下方…我觉得很不好" and "recap 页面的字体很好，但是 calendar 里面的中文字体跟 recap 页面不是同一个字体".
