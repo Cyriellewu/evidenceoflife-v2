@@ -1,30 +1,31 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { DishDoodle } from '@/components/doodles/DishDoodles';
 import { hashSeed } from '@/components/doodles/SketchOutline';
 import { DoodleCheckbox } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { Button } from '@/components/ui/button';
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { swipeHaptic } from '@/lib/haptics';
 import {
-  MAX_DISHES, addDish, loadDishes, nextMealSlot, pickIndex, pickLine, removeDish, renameDish, saveDishes, slotClock, stickDraft,
+  MAX_DISHES, addDish, loadDishes, nextMealSlot, pickIndex, removeDish, renameDish, saveDishes, slotClock, stickDraft,
   type Dish, type MealSlot,
 } from '@/lib/foodWheel';
 
 // "What to eat" is a small card you open from the Recap and draw lots in (抽签):
-// shake the stick cup, one stick comes out and turns into a paper slip with the
-// dish on it. The cup stands for the whole list (the list is edited behind a quiet
-// foot link). Stick the dish on today and the card closes onto the Recap, where it
-// has landed. The accent is --primary only; the doodles keep their own ink.
+// shake the stick cup and the pick comes out as a small sticky note with only the
+// dish name written on it, with "Draw again" and "Stick on today" under it. No
+// heading and no close cross: the dialog is named for screen readers, and a tap
+// outside, Esc or (on a phone) a swipe down closes it. The cup stands for the
+// whole list (edited behind a quiet foot link). Stick the dish on today and the
+// card closes onto the Recap, where it has landed.
 
-/** The cup rattles three times, then a stick comes out. Matches `.food-cup-rattle` in index.css. */
+/** The cup rattles three times, then the note comes out. Matches `.food-cup-rattle` in index.css. */
 const RATTLE_MS = 600;
-const STICKS = 5;
 
 /** A small hand-placed tilt, from the dish id. */
 const slipTilt = (id: string) => ((hashSeed(`food:${id}`) % 7) - 3);
@@ -38,10 +39,9 @@ const Tape = ({ className = '' }: { className?: string }) => (
 
 /**
  * The stick cup: a hand-inked bamboo cup with five sticks. Strokes wobble through
- * a small turbulence filter so no line is quite straight. `drawn` is the stick that
- * rises out when a draw lands.
+ * a small turbulence filter so no line is quite straight.
  */
-function StickCup({ drawn, className }: { drawn: number | null; className?: string }) {
+function StickCup({ className }: { className?: string }) {
   const uid = useId().replace(/:/g, '');
   const sticks = [
     { x: 54, y: 20, r: -11, h: 74 },
@@ -60,7 +60,7 @@ function StickCup({ drawn, className }: { drawn: number | null; className?: stri
       </defs>
       <g filter={`url(#${uid}-wobble)`}>
         {sticks.map((s, i) => (
-          <g key={i} data-stick={i} className={drawn === i ? 'food-stick-rise' : undefined} style={{ transformBox: 'fill-box' }}>
+          <g key={i} data-stick={i} style={{ transformBox: 'fill-box' }}>
             <g transform={`rotate(${s.r} ${s.x} 100)`}>
               <rect x={s.x - 5} y={s.y} width="10" height={s.h} rx="2" fill="hsl(var(--foreground) / 0.16)" stroke="currentColor" strokeOpacity="0.8" />
               {/* a dab of the accent on the tip, like a painted number */}
@@ -81,14 +81,6 @@ function StickCup({ drawn, className }: { drawn: number | null; className?: stri
         {/* the little knot of string round the neck */}
         <path d="M44 124 C42 130 47 134 50 130 M50 130 C54 136 60 132 57 127" strokeWidth="1.6" strokeOpacity="0.6" />
       </g>
-    </svg>
-  );
-}
-
-function Underline() {
-  return (
-    <svg aria-hidden viewBox="0 0 120 8" className="mt-1 h-2 w-28 text-foreground/45" fill="none">
-      <path d="M1 5 C 14 1.5 26 7 42 4 S 70 2 84 5 S 108 3 119 4.5" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" />
     </svg>
   );
 }
@@ -115,6 +107,7 @@ export function FoodDrawSheet({ open, onOpenChange, ...rest }: FoodDrawSheetProp
       <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
         <DrawerContent
           data-testid="food-draw-card"
+          aria-label={title}
           className="z-[200] max-h-[85dvh] rounded-t-[22px] border-border/60 bg-[hsl(var(--toolbar-background))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           overlayClassName="z-[190] bg-black/50"
         >
@@ -126,9 +119,10 @@ export function FoodDrawSheet({ open, onOpenChange, ...rest }: FoodDrawSheetProp
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
-        <DialogOverlay className="z-[190] bg-black/50 backdrop-blur-none" />
+        <DialogOverlay data-testid="food-draw-backdrop" className="z-[190] bg-black/50 backdrop-blur-none" />
         <DialogPrimitive.Content
           data-testid="food-draw-card"
+          aria-label={title}
           aria-describedby={undefined}
           className="fixed left-1/2 top-1/2 z-[200] flex max-h-[85dvh] w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border/60 bg-[hsl(var(--toolbar-background))] outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
         >
@@ -152,7 +146,7 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
   const [out, setOut] = useState<ReadonlySet<string>>(new Set());
   const [phase, setPhase] = useState<Phase>('idle');
   const [mode, setMode] = useState<'draw' | 'edit'>('draw');
-  const [landed, setLanded] = useState<{ id: string; slot: MealSlot; n: number; pool: number; repeat: boolean } | null>(null);
+  const [landed, setLanded] = useState<{ id: string; slot: MealSlot; n: number } | null>(null);
   const [stuckN, setStuckN] = useState<number | null>(null);
   const [plannedKey, setPlannedKey] = useState<string | null>(null);
   const [busyKind, setBusyKind] = useState<'stick' | 'plan' | null>(null);
@@ -160,7 +154,6 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
   const [editingId, setEditingId] = useState<string | null>(null);
   const timer = useRef<number | undefined>();
   const spins = useRef(0);
-  const lastId = useRef<string | null>(null);
   const busy = useRef(false);
   /** Picks already stuck / planned this visit: a second tap never adds one twice. */
   const stuckDone = useRef(new Set<number>());
@@ -202,32 +195,29 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
     });
   };
 
-  const land = (winner: Dish, pool: number) => {
+  const land = (winner: Dish) => {
     spins.current += 1;
-    setLanded({ id: winner.id, slot: nextMealSlot(new Date()), n: spins.current, pool, repeat: lastId.current === winner.id });
-    lastId.current = winner.id;
+    setLanded({ id: winner.id, slot: nextMealSlot(new Date()), n: spins.current });
     setPhase('done');
   };
 
   const draw = () => {
     if (rattling || !canPick) return;
-    const m = candidates.length;
     // The stick you "pick" does not matter: the list is drawn at random.
-    const winner = candidates[pickIndex(m, random)];
+    const winner = candidates[pickIndex(candidates.length, random)];
     setLanded(null);
     setStuckN(null);
     setPlannedKey(null);
     if (prefersReducedMotion()) {
-      land(winner, m);
+      land(winner);
       return;
     }
     swipeHaptic();
     setPhase('rattle');
-    timer.current = window.setTimeout(() => land(winner, m), RATTLE_MS);
+    timer.current = window.setTimeout(() => land(winner), RATTLE_MS);
   };
 
   const text = {
-    close: zh ? '关上' : 'Close',
     cup: zh ? '抽一支' : 'Draw a stick',
     again: zh ? '再抽一次' : 'Draw again',
     drawing: zh ? '摇着呢…' : 'Shaking…',
@@ -314,33 +304,15 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
   };
 
   const clock = landed ? slotClock(landed.slot.startMin) : '';
-  const line = landed ? pickLine({ lang: zh ? 'zh' : 'en', kind: landed.slot.kind, pool: landed.pool, repeat: landed.repeat }) : '';
-  const drawnStick = landed ? landed.n % STICKS : null;
   const editing = mode === 'edit';
-
-  const closeButton: ReactNode = (
-    <button
-      type="button"
-      onClick={onClose}
-      aria-label={text.close}
-      className="-mr-2 -mt-1 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-    >
-      <X size={20} aria-hidden />
-    </button>
-  );
+  const showNote = !!result && !!landed && phase === 'done';
 
   return (
     <div data-testid="food-wheel" className="flex min-h-0 flex-1 flex-col">
-      {/* The title and the close button stay put; only the body below scrolls. */}
-      <div className="flex flex-shrink-0 items-start justify-between gap-3 px-5 pb-2 pt-4">
-        <div>
-          <Title className="font-handwriting text-title1 font-normal leading-tight tracking-normal text-foreground">{title}</Title>
-          <Underline />
-        </div>
-        {closeButton}
-      </div>
+      {/* The name is for screen readers; nothing big is written across the top of the card. */}
+      <Title className="sr-only">{title}</Title>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 pt-4">
         {editing ? (
           <div data-testid="food-edit">
             <p className="text-footnote text-muted-foreground">{text.editHint}</p>
@@ -422,63 +394,56 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
           </div>
         ) : (
           <div className="flex flex-col items-center">
-            {/* The cup is the one button: it shakes, then a stick comes out. */}
-            <button
-              type="button"
-              data-testid="food-cup-button"
-              onClick={draw}
-              disabled={rattling || !canPick}
-              className="group flex min-h-11 flex-col items-center rounded-2xl px-6 pb-1 pt-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:cursor-default"
-            >
-              <span className={`block origin-bottom ${rattling ? 'food-cup-rattle' : 'transition-transform group-active:scale-95'}`}>
-                <StickCup drawn={phase === 'done' ? drawnStick : null} className={landed ? 'h-28 w-auto' : 'h-44 w-auto'} />
-              </span>
-              <span className="mt-1 font-handwriting text-headline">{rattling ? text.drawing : landed ? text.again : text.cup}</span>
-            </button>
+            {!showNote && (
+              // Before the first draw (and while it shakes) the cup is the one button.
+              <button
+                type="button"
+                data-testid="food-cup-button"
+                onClick={draw}
+                disabled={rattling || !canPick}
+                className="group flex min-h-11 flex-col items-center rounded-2xl px-6 pb-1 pt-1 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:cursor-default"
+              >
+                <span className={`block origin-bottom ${rattling ? 'food-cup-rattle' : 'transition-transform group-active:scale-95'}`}>
+                  <StickCup className="h-32 w-auto" />
+                </span>
+                <span className="mt-1 font-handwriting text-headline">{rattling ? text.drawing : text.cup}</span>
+              </button>
+            )}
             {!canPick && <p className="text-footnote text-muted-foreground">{text.few}</p>}
 
             <div aria-live="polite" className="min-h-[1px] w-full">
-              {result && landed && (
-                <div data-testid="food-wheel-result" className="mt-2 flex flex-col gap-3">
-                  {/* The slip: a strip of paper taped on, the dish drawn on it and its name in handwriting. */}
+              {showNote && result && landed && (
+                <div data-testid="food-wheel-result" className="flex flex-col items-center gap-5 pt-3">
+                  {/* A small sticky note, taped on, with only the dish name written on it. */}
                   <div
                     key={landed.n}
                     data-testid="food-wheel-result-sticker"
-                    className="food-stick relative mx-auto flex w-full max-w-[340px] items-center gap-4 border border-foreground/15 px-4 pb-4 pt-6"
-                    style={{
-                      ['--food-tilt' as string]: `${slipTilt(result.id)}deg`,
-                      animationDelay: prefersReducedMotion() ? undefined : '240ms',
-                      background: 'hsl(var(--surface-contrast))',
-                      clipPath: 'polygon(0 1.5%, 4% 0, 9% 1.4%, 100% 0, 99% 40%, 100% 100%, 8% 98.6%, 3% 100%, 0 97%, 1% 50%)',
-                    }}
+                    className="food-stick note-tone note-cream relative min-w-[9rem] max-w-[15rem] rounded-md bg-[color:var(--note-surface)] px-6 pb-5 pt-7 text-center text-[color:var(--note-ink)] shadow-sm ring-1 ring-foreground/10"
+                    style={{ ['--food-tilt' as string]: `${slipTilt(result.id)}deg` }}
                   >
-                    <Tape className="-top-1 left-1/2 -translate-x-1/2 rotate-3" />
-                    <div className="flex-shrink-0 drop-shadow-[0_0_0.6px_hsl(var(--foreground)/0.5)]">
-                      <DishDoodle art={result.art} size={124} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p data-testid="food-wheel-result-name" className="break-words font-handwriting text-title2 leading-tight text-foreground">{label(result, zh)}</p>
-                      <p data-testid="food-wheel-line" className="mt-1 font-handwriting text-subhead text-muted-foreground">{line}</p>
-                    </div>
+                    <Tape className="-top-2 left-1/2 -translate-x-1/2 rotate-3" />
+                    <p data-testid="food-wheel-result-name" className="break-words font-handwriting text-title2 leading-snug">{label(result, zh)}</p>
                   </div>
 
-                  {onStickToday && (stuck ? (
-                    <div data-testid="food-wheel-stuck" className="flex items-center">
-                      <span className="inline-block -rotate-2 rounded-sm border-2 border-primary/70 px-3 py-1 font-handwriting text-headline text-primary motion-reduce:rotate-0">
+                  <div data-testid="food-wheel-actions" className="flex flex-wrap items-center justify-center gap-3">
+                    <Button type="button" variant="outline" onClick={draw} disabled={rattling || !canPick || busyKind !== null}>
+                      {text.again}
+                    </Button>
+                    {onStickToday && (stuck ? (
+                      <span data-testid="food-wheel-stuck" className="inline-block -rotate-2 rounded-sm border-2 border-primary/70 px-3 py-1 font-handwriting text-headline text-primary motion-reduce:rotate-0">
                         {text.stuckStamp}
                       </span>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      data-testid="food-wheel-stick"
-                      onClick={stickToday}
-                      disabled={busyKind !== null || rattling}
-                      className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary px-6 text-headline text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-70"
-                    >
-                      {busyKind === 'stick' ? text.sticking : text.stick}
-                    </button>
-                  ))}
+                    ) : (
+                      <Button
+                        type="button"
+                        data-testid="food-wheel-stick"
+                        onClick={stickToday}
+                        disabled={busyKind !== null || rattling}
+                      >
+                        {busyKind === 'stick' ? text.sticking : text.stick}
+                      </Button>
+                    ))}
+                  </div>
 
                   {onEatToday && (planned ? (
                     <p data-testid="food-wheel-added" className="text-footnote text-muted-foreground">{text.planned(clock)}</p>
@@ -488,7 +453,7 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
                       data-testid="food-wheel-eat"
                       onClick={planToday}
                       disabled={busyKind !== null || rattling}
-                      className="inline-flex min-h-11 items-center justify-center self-center text-subhead text-muted-foreground underline underline-offset-4 disabled:opacity-60"
+                      className="inline-flex min-h-11 items-center justify-center text-footnote text-muted-foreground underline underline-offset-4 disabled:opacity-60"
                     >
                       {text.plan} · {text.meal(landed.slot.kind)} {clock}
                     </button>
