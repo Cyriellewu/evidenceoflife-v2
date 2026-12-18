@@ -173,7 +173,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setVoiceSeed(seedText?.trim() ? seedText.trim() : null);
     setVoiceSheetOpen(true);
   }, []);
-  // Phone navigation is a side drawer (MobileNavChrome): left-edge swipe or the ink menu doodle.
+  // Phone navigation is a side drawer (MobileNavChrome): opened by the left-edge swipe (keyboard: a hidden Open menu button).
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   // Phone Today panes (Tasks | Timeline | Recap): the plan sub-pane lives in
   // localStorage + an event (PlanPaneSwitcher); mirror it here for swipes.
@@ -721,7 +721,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               }}
               // Map has no top row either: the globe starts at the top edge (owner, 2026-12-17).
               hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile' || activeTab === 'map')}
-              openerOnOwnLine={!activeSheet && activeTab === 'profile'}
               centerSlot={
                 activeSheet
                   ? (activeSheet === 'notes' || activeSheet === 'postmarks'
@@ -961,9 +960,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 toast(focusSavedText(workingSec, lang, false));
               }
             }}
-            onFinishAt={async (workingSec, progress, completed, endedAtISO, note) => {
+            onFinishAt={async (workingSec, progress, completed, endedAtISO, note, startedAtISO) => {
               setGlobalFocusId(null);
-              const r = await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO });
+              const r = await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO, startedAtISO });
               await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
               if (timerLayout !== 'c' && r.saved && !r.stale) toast(focusSavedText(workingSec, lang, r.completed));
             }}

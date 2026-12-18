@@ -18,10 +18,10 @@ const bar = (tab: 'map' | 'today' | 'calendar', center?: React.ReactNode) => {
 };
 
 describe('Map top bar', () => {
-  it('keeps the bar on the Map: it carries the visible menu button, so it never collapses', () => {
+  it('keeps the bar on the Map: it carries the keyboard menu button, and its fixed row never collapses', () => {
     const el = bar('map')!;
     expect(el.className).not.toContain('mobile-nav-center:empty');
-    expect(el.querySelector('button[aria-label="Open menu"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="mobile-menu-button"]')?.textContent).toBe('Open menu');
     expect(el.className).toContain('pt-[env(safe-area-inset-top)]');
   });
   it('is untouched on other tabs', () => {

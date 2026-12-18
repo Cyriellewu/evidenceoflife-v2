@@ -92,7 +92,7 @@ test.describe('synthetic demo', () => {
     expect(layout.right).toBeLessThanOrEqual(layout.viewportWidth);
     expect(layout.pageWidth).toBe(layout.viewportWidth);
 
-    // Phone layout C: no hour ruler (no spine); every line writes its own time in the margin and carries a sticker.
+    // Phone layout C: no hour ruler (no spine); every line writes its own time above its words and carries a sticker.
     await expect(page.getByTestId('recap-ruler')).toHaveCount(0);
     // (The sidebar's pen-line edge is a wavy line too; only the recap page itself must have none.)
     await expect(page.locator('[data-testid="doodle-wavy-line"]:not(aside *)')).toHaveCount(0);
