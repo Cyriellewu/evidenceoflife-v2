@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Nunito:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,57 +7,69 @@
 /* Evidence of Life - A warm, intimate memory system */
 @layer base {
   :root {
-    /* Clean white palette */
-    --background: 0 0% 100%;
-    --foreground: 30 8% 14%;
+    /* Picker-page paper palette (light): paper #F6F1E6, ink #2B2620,
+       note #FBF6EA for cards, faint #D9D0BF hairlines. */
+    --background: 41 47% 93%;
+    --foreground: 33 15% 15%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 30 8% 14%;
+    --card: 42 68% 95%;
+    --card-foreground: 33 15% 15%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 30 8% 14%;
+    --popover: 42 68% 95%;
+    --popover-foreground: 33 15% 15%;
 
-    /* Terracotta - warm, grounding */
-    --primary: 18 45% 55%;
-    --primary-foreground: 36 33% 97%;
+    /* Accent "hi" #B66A47, deepened to L42% so it passes AA as text on paper. */
+    --primary: 19 44% 42%;
+    --primary-foreground: 41 47% 93%;
+
+    /* Globe pins: warm gold that reads on the blue-green globe (deeper in light mode). */
+    --globe-pin: 38 92% 46%;
+    /* Map photo frames / stop badges: warm paper, with dark ink for text on gold. */
+    --map-frame: 40 33% 97%;
+    --map-ink: 30 30% 14%;
 
     /* Soft neutral */
-    --secondary: 30 12% 95%;
-    --secondary-foreground: 30 8% 24%;
+    --secondary: 39 32% 89%;
+    --secondary-foreground: 33 15% 15%;
 
-    --muted: 30 10% 96%;
-    --muted-foreground: 30 8% 45%;
+    --muted: 39 32% 89%;
+    --muted-foreground: 34 10% 39%;
 
-    /* Sage green for map/nature */
-    --accent: 120 20% 55%;
-    --accent-foreground: 36 33% 97%;
+    /* shadcn hover/selected surface: halfway between paper and faint. */
+    --accent: 39 32% 89%;
+    --accent-foreground: 33 15% 15%;
 
-    --destructive: 0 65% 55%;
-    --destructive-foreground: 36 33% 97%;
+    --destructive: 12 49% 44%;
+    --destructive-foreground: 41 47% 93%;
 
-    --border: 30 10% 90%;
-    --input: 30 10% 90%;
-    --ring: 18 45% 55%;
+    /* Picker-page palette (docs/design/journal-style.md, "Design system"). */
+    --success: 147 32% 36%;          /* yes  #3F7A5A */
+    --success-foreground: 41 47% 93%;
+    --dot-grid: 33 15% 15% / 0.13;   /* dot  rgba(43,38,32,.13) */
 
-    --radius: 0.625rem;
+    --border: 39 25% 80%;
+    --input: 39 25% 80%;
+    --ring: 19 44% 50%;
+
+    --radius: 10px; /* picker page: textareas and photo cards */
 
     /* Custom tokens */
-    --dot-recorded: 18 45% 55%;
+    --dot-recorded: 19 44% 50%;
     --dot-photo: 35 80% 60%;
-    --surface-elevated: 0 0% 100%;
-    --text-secondary: 30 8% 50%;
+    --surface-elevated: 42 68% 95%;
+    --text-secondary: 34 10% 39%;
     --shadow-soft: 0 4px 20px -4px hsl(30 20% 20% / 0.08);
     --shadow-elevated: 0 8px 32px -8px hsl(30 20% 20% / 0.12);
 
     /* Unified app surfaces */
-    --surface-soft: 30 20% 98%;
-    --surface-soft-hover: 30 18% 95%;
-    --surface-contrast: 0 0% 100%;
-    --surface-inset: 30 16% 94%;
-    --text-soft: 30 9% 42%;
-    --chip-background: 216 100% 96%;
-    --chip-foreground: 216 84% 56%;
-    --toolbar-background: 30 22% 97%;
+    --surface-soft: 42 68% 95%;
+    --surface-soft-hover: 39 32% 89%;
+    --surface-contrast: 42 68% 95%;
+    --surface-inset: 39 32% 89%;
+    --text-soft: 34 10% 39%;
+    --chip-background: 39 32% 89%;
+    --chip-foreground: 33 15% 15%;
+    --toolbar-background: 41 47% 93%;
     --overlay-backdrop: 30 20% 12% / 0.52;
     --focus-green: 145 63% 49%;
     --focus-track: 240 10% 91%;
@@ -70,75 +82,75 @@
     --deadline-foreground: 36 33% 97%;
 
     /* Sidebar tokens */
-    --sidebar-background: 0 0% 99%;
-    --sidebar-foreground: 30 10% 25%;
-    --sidebar-primary: 18 45% 55%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 30 12% 96%;
-    --sidebar-accent-foreground: 30 10% 25%;
-    --sidebar-border: 30 10% 91%;
-    --sidebar-ring: 18 45% 55%;
+    --sidebar-background: 41 47% 93%;
+    --sidebar-foreground: 33 15% 15%;
+    --sidebar-primary: 19 44% 42%;
+    --sidebar-primary-foreground: 41 47% 93%;
+    --sidebar-accent: 39 32% 89%;
+    --sidebar-accent-foreground: 33 15% 15%;
+    --sidebar-border: 39 25% 80%;
+    --sidebar-ring: 19 44% 50%;
   }
 
   /* ── Dark palette ──────────────────────────────────────────────
-     Goal: a TRUE black-on-white reading experience (OLED-friendly),
-     not "warm dark" cream-on-brown. The previous dark theme tinted
-     every surface with hue 30 (warm brown) which made the UI read as
-     muddy / sepia at night. We now use a near-neutral grayscale ramp
-     with a *whisper* of warmth (sat 2%) so it inherits brand identity
-     without competing with the foreground.
-
-       background  =  near-black canvas
-       card / surfaces = subtly elevated grays (5–18% L)
-       foreground  =  near-white text (97% L)
-       border      =  18% L  → visible but quiet
-       primary / accent  unchanged → stay as branded color accents
+     The owner-approved picker page's dark paper: warm near-black paper
+     (#1B1916), cream ink (#ECE5D6), soft (#A69E8F) and faint (#3A352E)
+     hairlines, accent #E2A07F. Light and dark come from the same nine
+     picker colours; see "Design system" in docs/design/journal-style.md.
   ───────────────────────────────────────────────────────────────── */
   @media (prefers-color-scheme: dark) {
-    :root {
-      --background: 0 0% 0%;
-      --foreground: 0 0% 97%;
+    :root:not(.light) {
+      --background: 36 10% 10%;
+      --foreground: 41 37% 88%;
 
-      --card: 0 0% 6%;
-      --card-foreground: 0 0% 97%;
+      --card: 38 12% 13%;
+      --card-foreground: 41 37% 88%;
 
-      --popover: 0 0% 8%;
-      --popover-foreground: 0 0% 97%;
+      --popover: 38 12% 13%;
+      --popover-foreground: 41 37% 88%;
 
-      --primary: 18 45% 57%;
-      --primary-foreground: 0 0% 7%;
+      --primary: 20 63% 69%;
+      --primary-foreground: 36 10% 10%;
 
-      --secondary: 0 0% 12%;
-      --secondary-foreground: 0 0% 92%;
+      --globe-pin: 40 90% 58%;
+      --map-frame: 40 25% 92%;
+      --map-ink: 30 30% 14%;
 
-      --muted: 0 0% 10%;
-      --muted-foreground: 0 0% 64%;
+      --secondary: 38 11% 15%;
+      --secondary-foreground: 41 37% 88%;
 
-      --accent: 120 22% 50%;
-      --accent-foreground: 0 0% 97%;
+      --muted: 38 11% 15%;
+      --muted-foreground: 39 11% 61%;
 
-      --destructive: 10 52% 53%;
-      --destructive-foreground: 0 0% 97%;
+      --accent: 38 11% 15%;
+      --accent-foreground: 41 37% 88%;
 
-      --border: 0 0% 14%;
-      --input: 0 0% 14%;
-      --ring: 18 45% 57%;
+      --destructive: 14 63% 70%;
+      --destructive-foreground: 36 10% 10%;
 
-      --dot-recorded: 18 45% 57%;
+      --success: 146 34% 65%;
+      --success-foreground: 36 10% 10%;
+      --dot-grid: 41 37% 88% / 0.09;
+
+      --border: 35 12% 20%;
+      --input: 35 12% 20%;
+      --ring: 20 63% 69%;
+
+      --dot-recorded: 20 63% 69%;
       --dot-photo: 35 70% 55%;
-      --surface-elevated: 24 6% 12%;
-      --text-secondary: 0 0% 62%;
+      --surface-elevated: 38 12% 13%;
+      --text-secondary: 39 11% 61%;
       --shadow-soft: 0 4px 20px -4px hsl(0 0% 0% / 0.45);
       --shadow-elevated: 0 8px 32px -8px hsl(0 0% 0% / 0.55);
 
-      --surface-soft: 24 6% 11%;
-      --surface-soft-hover: 24 5% 16%;
-      --surface-contrast: 24 6% 13%;
-      --surface-inset: 24 6% 9%;
-      --text-soft: 0 0% 72%;
-      --chip-background: 216 20% 20%;
-      --chip-foreground: 216 38% 72%;
-      --toolbar-background: 24 6% 12%;
+      --surface-soft: 38 12% 13%;
+      --surface-soft-hover: 38 11% 15%;
+      --surface-contrast: 38 12% 13%;
+      --surface-inset: 38 11% 15%;
+      --text-soft: 39 11% 61%;
+      --chip-background: 38 11% 15%;
+      --chip-foreground: 41 37% 88%;
+      --toolbar-background: 36 10% 10%;
       --overlay-backdrop: 0 0% 0% / 0.7;
       --focus-green: 145 55% 49%;
       --focus-track: 0 0% 22%;
@@ -148,61 +160,69 @@
       --deadline: 18 58% 60%;
       --deadline-foreground: 24 7% 7%;
 
-      --sidebar-background: 24 7% 8%;
-      --sidebar-foreground: 0 0% 90%;
-      --sidebar-primary: 18 45% 57%;
-      --sidebar-primary-foreground: 24 7% 7%;
-      --sidebar-accent: 24 5% 14%;
-      --sidebar-accent-foreground: 0 0% 90%;
-      --sidebar-border: 24 4% 16%;
-      --sidebar-ring: 18 50% 60%;
+      --sidebar-background: 36 10% 10%;
+      --sidebar-foreground: 41 37% 88%;
+      --sidebar-primary: 20 63% 69%;
+      --sidebar-primary-foreground: 36 10% 10%;
+      --sidebar-accent: 38 11% 15%;
+      --sidebar-accent-foreground: 41 37% 88%;
+      --sidebar-border: 35 12% 20%;
+      --sidebar-ring: 20 63% 69%;
     }
   }
 
   .dark {
-    --background: 0 0% 0%;
-    --foreground: 0 0% 97%;
+    --background: 36 10% 10%;
+    --foreground: 41 37% 88%;
 
-    --card: 0 0% 6%;
-    --card-foreground: 0 0% 97%;
+    --card: 38 12% 13%;
+    --card-foreground: 41 37% 88%;
 
-    --popover: 0 0% 8%;
-    --popover-foreground: 0 0% 97%;
+    --popover: 38 12% 13%;
+    --popover-foreground: 41 37% 88%;
 
-    --primary: 18 45% 57%;
-    --primary-foreground: 0 0% 7%;
+    --primary: 20 63% 69%;
+    --primary-foreground: 36 10% 10%;
 
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 0 0% 92%;
+    --globe-pin: 40 90% 58%;
+    --map-frame: 40 25% 92%;
+    --map-ink: 30 30% 14%;
 
-    --muted: 0 0% 10%;
-    --muted-foreground: 0 0% 64%;
+    --secondary: 38 11% 15%;
+    --secondary-foreground: 41 37% 88%;
 
-    --accent: 120 22% 50%;
-    --accent-foreground: 0 0% 97%;
+    --muted: 38 11% 15%;
+    --muted-foreground: 39 11% 61%;
 
-    --destructive: 10 52% 53%;
-    --destructive-foreground: 0 0% 97%;
+    --accent: 38 11% 15%;
+    --accent-foreground: 41 37% 88%;
 
-    --border: 0 0% 14%;
-    --input: 0 0% 14%;
-    --ring: 18 45% 57%;
+    --destructive: 14 63% 70%;
+    --destructive-foreground: 36 10% 10%;
 
-    --dot-recorded: 18 45% 57%;
+    --success: 146 34% 65%;          /* yes  #86C3A0 */
+    --success-foreground: 36 10% 10%;
+    --dot-grid: 41 37% 88% / 0.09;   /* dot  rgba(236,229,214,.09) */
+
+    --border: 35 12% 20%;
+    --input: 35 12% 20%;
+    --ring: 20 63% 69%;
+
+    --dot-recorded: 20 63% 69%;
     --dot-photo: 35 70% 55%;
-    --surface-elevated: 24 6% 12%;
-    --text-secondary: 0 0% 62%;
+    --surface-elevated: 38 12% 13%;
+    --text-secondary: 39 11% 61%;
     --shadow-soft: 0 4px 20px -4px hsl(0 0% 0% / 0.45);
     --shadow-elevated: 0 8px 32px -8px hsl(0 0% 0% / 0.55);
 
-    --surface-soft: 24 6% 11%;
-    --surface-soft-hover: 24 5% 16%;
-    --surface-contrast: 24 6% 13%;
-    --surface-inset: 24 6% 9%;
-    --text-soft: 0 0% 72%;
-    --chip-background: 216 20% 20%;
-    --chip-foreground: 216 38% 72%;
-    --toolbar-background: 24 6% 12%;
+    --surface-soft: 38 12% 13%;
+    --surface-soft-hover: 38 11% 15%;
+    --surface-contrast: 38 12% 13%;
+    --surface-inset: 38 11% 15%;
+    --text-soft: 39 11% 61%;
+    --chip-background: 38 11% 15%;
+    --chip-foreground: 41 37% 88%;
+    --toolbar-background: 36 10% 10%;
     --overlay-backdrop: 0 0% 0% / 0.7;
     --focus-green: 145 55% 49%;
     --focus-track: 0 0% 22%;
@@ -212,14 +232,14 @@
     --deadline: 18 58% 60%;
     --deadline-foreground: 24 7% 7%;
 
-    --sidebar-background: 24 7% 8%;
-    --sidebar-foreground: 0 0% 90%;
-    --sidebar-primary: 18 45% 57%;
-    --sidebar-primary-foreground: 24 7% 7%;
-    --sidebar-accent: 24 5% 14%;
-    --sidebar-accent-foreground: 0 0% 90%;
-    --sidebar-border: 24 4% 16%;
-    --sidebar-ring: 18 50% 60%;
+    --sidebar-background: 36 10% 10%;
+    --sidebar-foreground: 41 37% 88%;
+    --sidebar-primary: 20 63% 69%;
+    --sidebar-primary-foreground: 36 10% 10%;
+    --sidebar-accent: 38 11% 15%;
+    --sidebar-accent-foreground: 41 37% 88%;
+    --sidebar-border: 35 12% 20%;
+    --sidebar-ring: 20 63% 69%;
   }
 }
 
@@ -231,6 +251,9 @@
      reading without the "everything is shouting" effect. */
   html {
     font-size: 18px;
+    /* No sideways rubber-band or swipe-back navigation: horizontal swipes belong
+       to the nav drawer and the Today pane switcher. */
+    overscroll-behavior-x: none;
   }
 
   * {
@@ -239,8 +262,9 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
-    letter-spacing: -0.01em;
+    /* Body and long text: serif (picker page: "Source Serif 4", Songti). */
+    font-family: "Source Serif 4", "LXGW WenKai TC", "Kaiti SC", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
+    letter-spacing: 0;
     font-size: 0.9375rem; /* 15px — iOS Body */
     font-weight: 400;
   }
@@ -279,34 +303,35 @@
     font-size: 1rem; /* 16px — Chinese needs +1px over Latin body */
   }
 
-  body.lang-zh h1, body.lang-zh h2, body.lang-zh h3,
-  body.lang-zh h4, body.lang-zh h5, body.lang-zh h6 {
-    font-weight: 700;
-  }
-
   /* ZH: no size overrides — arbitrary text-[Xpx] renders at literal px.
      Only keep font-display bump for true display-size headings. */
-  body.lang-zh .font-display { font-size: 1.5rem; font-weight: 700; }
+  body.lang-zh .font-display { font-size: 1.5rem; }
 
+  /* Type roles (picker page). Chrome — headings, section titles, buttons,
+     chips, nav, small labels — is written in LXGW WenKai TC
+     (`font-handwriting`); body text stays serif. Headings are WenKai at its
+     regular pen weight with no negative tracking: no bold Songti, in zh or en.
+     Names keep the serif by opting in with `font-serif`. */
   h1, h2, h3, h4, h5, h6 {
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
-    font-weight: 700;
-    letter-spacing: -0.03em;
+    font-family: "LXGW WenKai TC", "Kaiti SC", "Source Serif 4", "Songti SC", serif;
+    font-weight: 400;
+    letter-spacing: 0;
   }
 
   .font-display {
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
-    font-weight: 800;
+    font-family: "LXGW WenKai TC", "Kaiti SC", "Source Serif 4", "Songti SC", serif;
+    font-weight: 400;
+    letter-spacing: 0;
   }
 
   .font-brand {
-    font-family: "Nanum Pen Script", "Nunito", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", cursive;
+    font-family: "Nanum Pen Script", "Source Serif 4", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", cursive;
     font-weight: 400;
     letter-spacing: 0;
   }
   
   .font-month {
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Source Serif 4", "LXGW WenKai TC", "Kaiti SC", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
     font-weight: 500;
     letter-spacing: 0.02em;
   }
@@ -339,6 +364,80 @@
   .surface-elevated {
     background: hsl(var(--surface-elevated));
     box-shadow: var(--shadow-soft);
+  }
+
+  /* Surface material. These used to be frosted glass; the owner rejected
+     glass pills, so the shared classes are now the picker page's paper: an
+     opaque note-tone sheet with a faint hairline and no backdrop blur. Only
+     .glass-capsule (the phone composer and Today dock, which float over
+     scrolling content) stays translucent. --glass-* tokens remain defined. */
+  .glass-thin {
+    background: hsl(var(--popover));
+    border: 1px solid hsl(var(--border));
+  }
+
+  .glass {
+    background: hsl(var(--popover));
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-soft);
+  }
+
+  .glass-thick {
+    background: hsl(var(--popover));
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-elevated);
+  }
+
+  /* Highlight-only variant (no blur) for list items inside scrollers. */
+  .glass-sheen {
+    background: hsl(var(--glass-base-bg));
+    border: 1px solid hsl(var(--glass-base-border));
+    box-shadow: var(--glass-base-hi), var(--shadow-soft);
+  }
+
+  /* Blur + highlight only, for surfaces that bring their own translucent
+     tint (note cards, link group cards) so the colour identity survives. */
+  .glass-tint {
+    box-shadow: var(--glass-base-hi);
+    -webkit-backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
+    backdrop-filter: blur(var(--glass-base-blur)) saturate(var(--glass-base-sat));
+  }
+
+  /* Fallbacks: no backdrop-filter support, reduced transparency, or opt-out. */
+  @supports not ((backdrop-filter: none) or (-webkit-backdrop-filter: none)) {
+    .glass-thin, .glass, .glass-thick { background: hsl(var(--popover)); }
+    .glass-sheen { background: hsl(var(--card)); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-thin, .glass, .glass-thick {
+      background: hsl(var(--popover));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .glass-sheen { background: hsl(var(--card)); }
+    .glass-tint { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  html[data-glass="off"] .glass-thin,
+  html[data-glass="off"] .glass,
+  html[data-glass="off"] .glass-thick {
+    background: hsl(var(--popover));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-glass="off"] .glass-tint {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-glass="off"] .glass-sheen { background: hsl(var(--card)); }
+
+  /* The app sits on flat paper, like the picker page: no ambient colour
+     washes. Kept as a mounted, non-interactive layer so the shell is unchanged. */
+  .app-ambient {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: none;
   }
 
   .surface-soft {
@@ -638,6 +737,49 @@
     100% { transform: scale(1);      box-shadow: 0 0 0 12px hsl(var(--primary) / 0); }
   }
 
+  /* The food wheel's result lands like a sticker pressed onto the page: a short
+     press-down, one settle, no loop. */
+  .food-stick {
+    animation: foodStick 520ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+
+  @keyframes foodStick {
+    0%   { opacity: 0; transform: translateY(-14px) scale(1.3) rotate(-14deg); }
+    55%  { opacity: 1; transform: translateY(1px) scale(0.96) rotate(-1deg); }
+    100% { opacity: 1; transform: translateY(0) scale(1) rotate(var(--food-tilt, -4deg)); }
+  }
+
+  /* The stick cup shakes three times (about 600ms), then one stick lifts out and
+     fades as the paper slip takes its place. Transform and opacity only. */
+  .food-cup-rattle {
+    animation: foodCupRattle 600ms ease-in-out both;
+  }
+
+  @keyframes foodCupRattle {
+    0%, 100% { transform: rotate(0deg); }
+    8%   { transform: rotate(-6deg); }
+    25%  { transform: rotate(6deg); }
+    42%  { transform: rotate(-6deg); }
+    58%  { transform: rotate(6deg); }
+    75%  { transform: rotate(-4deg); }
+    90%  { transform: rotate(2deg); }
+  }
+
+  .food-stick-rise {
+    animation: foodStickRise 520ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+
+  @keyframes foodStickRise {
+    0%   { opacity: 1; transform: translateY(0); }
+    60%  { opacity: 1; transform: translateY(-34px); }
+    100% { opacity: 0; transform: translateY(-48px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .food-stick { animation: none; transform: rotate(var(--food-tilt, -4deg)); }
+    .food-cup-rattle, .food-stick-rise { animation: none; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .plan-drop-sparkle-burst > i,
     .plan-block-fresh-drop {
@@ -654,7 +796,9 @@
     .animate-keep-rise,
     .animate-fade-in,
     .animate-slide-up,
-    .animate-scale-in {
+    .animate-scale-in,
+    .animate-today-rule-breathe,
+    .animate-today-label-breathe {
       animation: none !important;
     }
   }
@@ -722,6 +866,51 @@
     border-top-color: hsl(var(--card)) !important;
   }
 
+  /* Life map globe hover card (MapLibre popup) */
+  .life-globe-popup .maplibregl-popup-content {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border) / 0.4);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    color: hsl(var(--foreground));
+    font-family: inherit;
+    padding: 6px 10px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .life-globe-popup .maplibregl-popup-tip { border-top-color: hsl(var(--card)) !important; border-bottom-color: hsl(var(--card)) !important; }
+  /* Globe credits: collapsed (i) button, translucent in both themes. */
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    background: hsl(var(--card) / 0.7) !important;
+    color: hsl(var(--muted-foreground));
+    border-radius: 999px;
+  }
+  .maplibregl-ctrl-attrib.maplibregl-compact-show { border-radius: 14px; }
+  .maplibregl-ctrl-attrib a { color: hsl(var(--foreground) / 0.8); }
+  .dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
+
+  /* Journey arrival label: a small handwritten journal note over the city. */
+  .life-globe-journey-label {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border) / 0.5);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.14);
+    color: hsl(var(--foreground));
+    font-family: "LXGW WenKai TC", "Source Serif 4", "Songti SC", "Noto Serif SC", cursive;
+    font-size: 14px;
+    line-height: 20px;
+    padding: 3px 9px;
+    white-space: nowrap;
+    pointer-events: none;
+    transform-origin: bottom center;
+    animation: life-journey-label-in 220ms ease-out both;
+  }
+  @keyframes life-journey-label-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .life-globe-journey-label { animation: none; } }
+
+  .life-globe-popup-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .life-globe-popup-sub { color: hsl(var(--muted-foreground)); font-size: 13px; margin: 2px 0 0; }
+
   .neighborhood-label {
     background: hsl(var(--background) / 0.76) !important;
     border: 1px solid hsl(var(--primary) / 0.18) !important;
@@ -729,7 +918,7 @@
     box-shadow: 0 2px 8px hsl(var(--foreground) / 0.08) !important;
     color: hsl(var(--foreground) / 0.72) !important;
     font-family: inherit !important;
-    font-size: 10px !important;
+    font-size: 12px !important;
     font-weight: 650 !important;
     letter-spacing: 0.01em;
     padding: 2px 6px !important;
@@ -743,13 +932,24 @@
 
   /* Tile credits stay legible but don't shout over the map. */
   .leaflet-container .leaflet-control-attribution {
-    font-size: 9px;
+    font-size: 12px;
     line-height: 1.4;
-    max-width: 70%;
+    max-width: 55%;
     padding: 1px 6px;
-    background: hsl(var(--background) / 0.7);
+    background: hsl(var(--background) / 0.55);
     color: hsl(var(--muted-foreground));
     border-top-left-radius: 6px;
+    /* One quiet line; the full credit shows on hover / focus. */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0.75;
+  }
+  .leaflet-container .leaflet-control-attribution:hover,
+  .leaflet-container .leaflet-control-attribution:focus-within {
+    max-width: 100%;
+    white-space: normal;
+    opacity: 1;
   }
 
   /* Everyday area names ("Upper West Side") drawn as quiet map type. */
@@ -763,7 +963,7 @@
     transform: translate(-50%, -50%);
     white-space: nowrap;
     color: hsl(var(--foreground) / 0.62);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.01em;
     text-shadow: 0 0 2px hsl(var(--background)), 0 0 4px hsl(var(--background));
@@ -929,6 +1129,31 @@
   isolation: isolate;
 }
 
+/* Day route line: a highlighter stroke (wide, round, see-through) so overlapping stretches read as
+   one marked path instead of a pile. Unlayered so it beats Leaflet's stroke attributes. */
+.leaflet-container path.day-route-line {
+  stroke: hsl(var(--globe-pin));
+  stroke-width: 9px;
+  stroke-opacity: 0.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+/* Month / quarter / year route: one thin ink line per day. The ramp is the line's own
+   stroke-opacity (set per day), so earlier days fade and later days read first. */
+.leaflet-container path.range-route-line {
+  stroke: hsl(var(--globe-pin));
+  stroke-width: 2.2px;
+  fill: none;
+}
+
+/* Start / end dot of a recorded track: gold fill in a paper ring (tokens, not Leaflet's colour attributes). */
+.leaflet-container path.day-route-dot {
+  fill: hsl(var(--globe-pin));
+  stroke: hsl(var(--map-frame));
+}
+
 /* Discoverability for hover-revealed actions.
    The codebase reveals secondary controls (delete, edit handles, drag grips)
    with `opacity-0 group-hover/...:opacity-100`. That hides them entirely on
@@ -1027,6 +1252,90 @@
   .spotlight::after { transition: none; opacity: 0 !important; }
 }
 
+/* Calendar: month/view slides and the hand-drawn date circle. All of it is
+   skipped under prefers-reduced-motion (the doodle simply appears drawn). */
+@keyframes cal-in-from-below { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes cal-in-from-above { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes cal-in-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-in-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-from-right { from { opacity: 0; transform: translateX(40%); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-from-left { from { opacity: 0; transform: translateX(-40%); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Day / Week paging: data-slide is the swipe direction; the new page enters from the opposite side. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-slide="left"] { animation: cal-page-from-right 200ms ease-out backwards; }
+  [data-slide="right"] { animation: cal-page-from-left 200ms ease-out backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slide="left"], [data-slide="right"] { animation: cal-page-fade 120ms ease-out backwards; }
+}
+@keyframes doodle-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .doodle-nudge { animation: doodle-nudge 1.6s ease-in-out 900ms 3; }
+}
+@keyframes doodle-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* Stretched doodles (underline, strike) wipe in left to right; the negative
+   insets keep round caps and wobble that spill past the box visible. */
+@keyframes doodle-wipe { from { clip-path: inset(-100% 100% -100% -10%); } to { clip-path: inset(-100% -10% -100% -10%); } }
+@keyframes doodle-wipe-y { from { clip-path: inset(-10% -100% 100% -100%); } to { clip-path: inset(-10% -100% -10% -100%); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-cal-slide="month-next"] { animation: cal-in-from-below 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="month-prev"] { animation: cal-in-from-above 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="month-left"] { animation: cal-in-from-right 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="month-right"] { animation: cal-in-from-left 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="view-next"] { animation: cal-in-from-right 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-cal-slide="view-prev"] { animation: cal-in-from-left 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  .doodle-draw { animation: doodle-draw 650ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
+  .doodle-wipe { animation: doodle-wipe 650ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
+  .doodle-wipe-y { animation: doodle-wipe-y 900ms cubic-bezier(0.45, 0, 0.2, 1) 120ms both; }
+  /* Completing a task: the tick draws first (300ms), then the strike (400ms). */
+  .doodle-draw.doodle-tick { animation-duration: 300ms; animation-delay: 0ms; }
+  .doodle-wipe.doodle-strike-in { animation-duration: 400ms; animation-delay: 300ms; }
+}
+
+/* Playful micro-effects, each only where the user just did the thing (see
+   useJustTurnedOn) or on first mount. transform / opacity / dash offset only. */
+@keyframes doodle-pop { 0% { transform: scale(1); } 30% { transform: scale(0.88); } 65% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes doodle-settle { from { opacity: 1; } to { opacity: 0.72; } }
+@keyframes doodle-lightbox-in { from { transform: scale(0.97); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .doodle-pop { animation: doodle-pop 260ms ease-out both; }
+  .doodle-settle { animation: doodle-settle 300ms ease-out 700ms both; }
+  .doodle-lightbox-photo { animation: doodle-lightbox-in 220ms ease-out both; }
+  .doodle-x-in path { animation-duration: 250ms; animation-delay: 0ms; }
+  .doodle-underline-once { animation-duration: 500ms; animation-delay: 150ms; }
+}
+
+/* A dish stuck on from the food wheel presses onto the Recap page once: a slightly
+   big, tilted sticker settles to rest while its shadow tightens. transform / filter only. */
+@keyframes dishStickOn {
+  0%   { opacity: 0.6; transform: scale(1.28) rotate(-9deg); filter: drop-shadow(0 12px 10px hsl(var(--foreground) / 0.32)); }
+  60%  { opacity: 1; transform: scale(0.97) rotate(1deg); }
+  100% { opacity: 1; transform: none; filter: drop-shadow(0 0 0.6px hsl(var(--foreground) / 0.5)) drop-shadow(0 2px 3px hsl(var(--foreground) / 0.3)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dish-stick-on { animation: dishStickOn 400ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+}
+
+/* Micro-effects, batch 2. Nav icon: redraw once when it becomes the active
+   route, and tilt 4deg on hover (hover-capable pointers only). City stamp:
+   a quick press. */
+/* Notebook paper for the sidebar: a faint dot grid in the foreground token. */
+.nav-paper {
+  background-image: radial-gradient(hsl(var(--dot-grid)) 0.8px, transparent 1px);
+  background-size: 14px 14px;
+  background-position: 7px 7px;
+}
+@keyframes doodle-stamp-press { 0% { transform: scale(0.94); } 55% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .doodle-icon-draw path { stroke-dasharray: 1; animation: doodle-draw 360ms cubic-bezier(0.45, 0, 0.2, 1) both; }
+  .doodle-nav-icon { transition: transform 150ms ease-out; }
+  .doodle-stamp-press { transform-box: fill-box; transform-origin: center; animation: doodle-stamp-press 220ms ease-out both; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  button:hover > .doodle-nav-icon { transform: rotate(4deg); }
+}
+
 
 /* iOS Safari zooms the whole page when a focused field is under 16px, which
    made editing jumpy and threw sheets off screen. Keep phone inputs at 16px. */
@@ -1038,4 +1347,255 @@
       font-size: 16px !important;
     }
   }
+}
+
+
+/* ── Toast capsule + task-done feel ─────────────────────────────────────
+   Keyframes only; usage lives in ui/toast.tsx. */
+@keyframes eol-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes eol-toast-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* Push-style mobile nav drawer (MobileNavChrome + Index shell).
+   The app shell (.nav-shell) slides right and scales into a rounded card while
+   the nav sits underneath on a warm surface painted on <body>.
+   html[data-nav-active] stays on for the close animation; the shell's own
+   data-nav-open flips immediately. --nav-p (1 open .. 0 closed) is written by
+   the swipe-to-close gesture while data-nav-dragging is set. --nav-w must match
+   NAV_WIDTH_RATIO in MobileNavChrome. The card moves purely horizontally (no
+   scale/translateY): scaling about left-center left a strip of body showing
+   above it and pushed the page diagonally down. */
+:root { --nav-w: 80vw; }
+@media (max-width: 767px) {
+  .nav-shell {
+    transform-origin: left center;
+    transition:
+      transform 340ms cubic-bezier(0.32, 0.72, 0, 1),
+      border-radius 340ms cubic-bezier(0.32, 0.72, 0, 1),
+      box-shadow 340ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .nav-shell[data-nav-open="true"] {
+    transform: translateX(calc(var(--nav-w) * var(--nav-p, 1)));
+    border-radius: calc(32px * var(--nav-p, 1));
+    background: hsl(var(--background));
+    box-shadow: -18px 0 48px -12px hsl(var(--foreground) / 0.3);
+  }
+  /* Dim the pushed card with the shared overlay scrim (dark in both themes). */
+  .nav-shell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    border-radius: inherit;
+    background: hsl(var(--overlay-backdrop));
+    opacity: 0;
+    transition: opacity 340ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .nav-shell[data-nav-open="true"]::after { opacity: var(--nav-p, 1); }
+  html[data-nav-dragging] .nav-shell,
+  html[data-nav-dragging] .nav-shell::after { transition: none; }
+  html[data-nav-active] body { background: hsl(var(--surface-inset)); overflow: hidden; }
+  /* The demo strip sits above the shell in normal flow; hiding it with opacity
+     alone left an empty band above the pushed card. Collapse it instead so the
+     card is flush with the top edge. */
+  .nav-demo-strip {
+    max-height: 6rem;
+    overflow: hidden;
+    transition: max-height 340ms cubic-bezier(0.32, 0.72, 0, 1), padding 340ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease;
+  }
+  .demo-frame > .nav-demo-strip { flex-shrink: 0; }
+  .demo-frame > .nav-shell { flex: 1 1 0%; min-height: 0; height: auto; }
+  html[data-nav-active] .nav-demo-strip { max-height: 0; padding-top: 0; padding-bottom: 0; border-bottom-width: 0; opacity: 0; }
+}
+@keyframes nav-content-in { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes nav-content-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-14px); } }
+.nav-drawer-content[data-state="open"] { animation: nav-content-in 340ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+.nav-drawer-content[data-state="closed"] { animation: nav-content-out 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-shell, .nav-shell::after { transition: none !important; }
+  .nav-drawer-content[data-state="open"] { animation: nav-fade-in 150ms linear both; }
+  .nav-drawer-content[data-state="closed"] { animation: nav-fade-out 120ms linear both; }
+}
+@keyframes nav-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nav-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Sticky-note tones: one --note-hue (an existing habit hue, which already
+   flips for dark mode) mixed into paper/ink so the six note colours stay
+   calm and low-chroma. Light: near-white paper, deep same-hue ink. Dark:
+   lifted neutral surface with a gentle hue cast, pale same-hue ink. */
+.note-peach { --note-hue: var(--habit-hue-peach); }
+.note-sage { --note-hue: var(--habit-hue-sage); }
+.note-cream { --note-hue: var(--habit-hue-cream); }
+.note-rose { --note-hue: var(--habit-hue-rose); }
+.note-lavender { --note-hue: var(--habit-hue-lavender); }
+.note-dusty { --note-hue: var(--habit-hue-dusty); }
+.note-tone {
+  --note-surface: color-mix(in oklab, hsl(var(--note-hue)) 8%, white);
+  --note-ink: color-mix(in oklab, hsl(var(--note-hue)) 58%, black);
+  --note-line: hsl(var(--note-hue) / 0.22);
+  --note-wash: hsl(var(--note-hue) / 0.16);
+  --note-dot: hsl(var(--note-hue) / 0.8);
+}
+.dark .note-tone {
+  --note-surface: color-mix(in oklab, hsl(var(--note-hue)) 9%, hsl(0 0% 12%));
+  --note-ink: color-mix(in oklab, hsl(var(--note-hue)) 26%, white);
+  --note-line: hsl(var(--note-hue) / 0.2);
+  --note-wash: hsl(var(--note-hue) / 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .note-tone {
+    --note-surface: color-mix(in oklab, hsl(var(--note-hue)) 9%, hsl(0 0% 12%));
+    --note-ink: color-mix(in oklab, hsl(var(--note-hue)) 26%, white);
+    --note-line: hsl(var(--note-hue) / 0.2);
+    --note-wash: hsl(var(--note-hue) / 0.18);
+  }
+}
+
+/* The Recap page is dot-grid paper, like a bullet journal: a faint foreground
+   dot every 16px, light and dark alike (the token flips with the theme). */
+.recap-paper {
+  background-image: radial-gradient(hsl(var(--dot-grid)) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+  background-position: 9px 9px;
+}
+
+/* Recap moment cards as paper: small radius, one soft shadow, no border or gradient.
+   A warm paper tone from the surface tokens (chosen over an off-white sheet, which
+   glared on the dark page; see docs/design/journal-style.md). */
+.recap-card {
+  background: hsl(var(--surface-contrast));
+  border-radius: 3px;
+  box-shadow: 0 1px 1px hsl(0 0% 0% / 0.12), 0 6px 12px -8px hsl(0 0% 0% / 0.5);
+}
+
+/* Postmark album page: a quiet sheet of dot paper in the card tone. */
+.postmark-page {
+  background-color: hsl(var(--card));
+  background-image: radial-gradient(circle at 1px 1px, hsl(var(--foreground) / 0.14) 1px, transparent 1.3px);
+  background-size: 16px 16px;
+  box-shadow: 0 8px 14px -12px hsl(0 0% 0% / 0.5);
+}
+
+/* Phone Today panes: the incoming pane slides in from the swipe direction.
+   html[data-pane-dir] is set briefly by markPaneDirection (todayPaneSwipe.ts). */
+@keyframes pane-in-from-right {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes pane-in-from-left {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  html[data-pane-dir="next"] [data-today-pane] { animation: pane-in-from-right 250ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  html[data-pane-dir="prev"] [data-today-pane] { animation: pane-in-from-left 250ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+}
+
+/* Phone Today: height the bottom Tasks | Timeline | Recap switcher takes, so
+   the fixed composers and timer dock sit above it. Set by Index (data-today-switcher). */
+html[data-today-switcher] { --today-switcher-h: 3.25rem; --today-pill-w: 0px; }
+/* The dock hugs the bottom edge: just the home-indicator inset minus 0.75rem (the indicator sits in the
+   inset's lower part), never below 0.25rem. The composer stays above it with a clear 1rem+ gap. */
+:root { --today-dock-bottom: max(calc(env(safe-area-inset-bottom) - 0.75rem), 0.25rem); }
+/* Collapsed (reading down): the tabs fold into a pill on the input's row. The
+   composer drops to the bottom edge and narrows by the pill's width + gap. */
+html[data-today-switcher="collapsed"] { --today-switcher-h: 0px; --today-pill-w: 3.5rem; }
+/* Fixed composer wrappers follow those vars; smooth, and instant for reduced motion. */
+.today-dock-shift {
+  padding-left: var(--today-pill-w, 0px);
+}
+/* Animate only once the dock has rested (Index sets data-today-switcher-live), never on first mount. */
+html[data-today-switcher-live] .today-dock-shift {
+  transition: bottom 250ms cubic-bezier(0.32, 0.72, 0, 1), padding-left 250ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) { .today-dock-shift { transition: none; } html[data-today-switcher-live] .today-dock-shift { transition: none; } }
+
+/* Composer glass. The pill itself is .glass-capsule (below); .composer-fade is
+   a feathered blur strip above it so content softens before it meets the edge. */
+.composer-fade {
+  background: linear-gradient(to top, hsl(var(--background) / 0.35), hsl(var(--background) / 0));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to top, black, transparent);
+  mask-image: linear-gradient(to top, black, transparent);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* No blur available: a plain semi-opaque dim keeps text legible. */
+  .composer-fade { background: linear-gradient(to top, hsl(var(--background) / 0.85), hsl(var(--background) / 0)); }
+  .glass { background: hsl(var(--background) / 0.9); }
+}
+
+/* Real glassmorphism for the composer and the view-switcher dock: a thin
+   translucent tint (the old --glass-base was 72% white, which reads as an
+   opaque bar), strong blur + saturation, hairline border, inner top highlight. */
+/* Journal composer: just a ruled line on the page, no pill and no blur, so
+   the dot grid runs straight through it. */
+.composer-ruled {
+  background: transparent;
+  border-bottom: 1px solid hsl(var(--foreground) / 0.22);
+  transition: border-color 160ms ease;
+}
+/* Recap's dock floats over scrolling photos: the ruled line gets the page colour behind it so nothing bleeds through the text. */
+.recap-dock-backdrop { background: linear-gradient(to top, hsl(var(--background)) calc(100% - 2rem), hsl(var(--background) / 0)); }
+.recap-dock .composer-ruled { background: hsl(var(--background)); }
+.composer-ruled:focus-within { border-bottom-color: hsl(var(--primary) / 0.7); }
+
+.glass-capsule {
+  --glass-capsule-bg: var(--background) / 0.38;
+  --glass-capsule-border: var(--foreground) / 0.1;
+  background: hsl(var(--glass-capsule-bg));
+  border: 1px solid hsl(var(--glass-capsule-border));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 24px hsl(var(--foreground) / 0.08);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+.dark .glass-capsule, html[data-theme="dark"] .glass-capsule {
+  --glass-capsule-bg: var(--background) / 0.32;
+  --glass-capsule-border: 0 0% 100% / 0.12;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 8px 24px hsl(0 0% 0% / 0.35);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-capsule { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer-fade { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(to top, hsl(var(--background) / 0.85), hsl(var(--background) / 0)); }
+}
+/* Brighter variant: the selected segment thumb and idle send button sit on top of a capsule. */
+.glass-capsule-strong {
+  --glass-capsule-bg: var(--background) / 0.55;
+  --glass-capsule-border: var(--foreground) / 0.14;
+  background: hsl(var(--glass-capsule-bg));
+  border: 1px solid hsl(var(--glass-capsule-border));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 2px 8px hsl(var(--foreground) / 0.1);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+.dark .glass-capsule-strong, html[data-theme="dark"] .glass-capsule-strong {
+  --glass-capsule-bg: 0 0% 100% / 0.16;
+  --glass-capsule-border: 0 0% 100% / 0.2;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 8px hsl(0 0% 0% / 0.35);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-capsule-strong { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+html[data-glass="off"] .glass-capsule-strong { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-glass="off"] .glass-capsule { background: hsl(var(--popover)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Day > Timeline is written straight on the dot-grid page, like a journal
+   spread: no glass frame, no rounded panel, no fill. PlanView wraps the timeline
+   in a `glass-thin` frame; this removes the chrome only (layout, padding and
+   scroll stay) and lays the same faint dot grid as Recap underneath. */
+[data-today-pane]:has(> [data-plan-timeline]) {
+  background-color: transparent;
+  background-image: radial-gradient(hsl(var(--dot-grid)) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+  background-position: 9px 9px;
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

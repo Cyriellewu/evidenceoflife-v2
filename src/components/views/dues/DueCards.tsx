@@ -4,11 +4,11 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import type { DueWithStats } from '@/hooks/useDues';
+import { DoodleRing } from '@/components/DoodleProgress';
 
-export function getTimeLeft(due: string, t: (key: string) => string, isCompleted?: boolean) {
+export function getTimeLeft(due: string, t: (key: string) => string, isCompleted?: boolean, now: Date = new Date()) {
   const dueDate = parseISO(due);
   if (isCompleted) return { text: t('dues.completedLabel'), urgent: false, overdue: false };
-  const now = new Date();
   const totalMins = differenceInMinutes(dueDate, now);
   if (totalMins < 0) {
     const absMins = Math.abs(totalMins);
@@ -74,7 +74,7 @@ export function HabitPunchCard({ dueId, totalCount }: { dueId: string; totalCoun
           )} style={{ width: 8, height: 8, gap: 6 }} />
         ))}
       </div>
-      {doneCount > 0 && <span className="text-[12px] font-medium text-muted-foreground">{doneCount} / 28 days</span>}
+      {doneCount > 0 && <span className="text-footnote font-medium text-muted-foreground">{doneCount} / 28 days</span>}
     </div>
   );
 }
@@ -148,8 +148,6 @@ function CheckinRing({
   ariaLabel?: string;
 }) {
   const stroke = 3;
-  const radius = (size - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
   const ratio = Math.min(1, count / Math.max(1, target));
   const met = count >= target;
 
@@ -165,31 +163,18 @@ function CheckinRing({
       )}
       style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} className="-rotate-90">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          strokeWidth={stroke}
-          stroke="hsl(var(--surface-soft-hover))"
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          strokeWidth={stroke}
-          stroke="hsl(var(--habit))"
-          strokeLinecap="round"
-          strokeDasharray={circ}
-          strokeDashoffset={circ * (1 - ratio)}
-          className="transition-[stroke-dashoffset] duration-300 ease-out"
-        />
-      </svg>
+      <DoodleRing
+        ratio={ratio}
+        size={size}
+        strokeWidth={stroke}
+        color="hsl(var(--habit))"
+        trackColor="hsl(var(--surface-soft-hover))"
+        seed={target}
+        testId="checkin-ring"
+      />
       <span
         className={cn(
-          'absolute inset-0 flex items-center justify-center text-[12px] font-semibold tabular-nums leading-none transition-colors',
+          'absolute inset-0 flex items-center justify-center text-footnote font-semibold tabular-nums leading-none transition-colors',
           met ? 'text-[hsl(var(--habit))]' : 'text-foreground/80',
         )}
       >
@@ -238,12 +223,12 @@ export function CompactHabitCard({
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate text-[14px] font-semibold leading-tight text-foreground">{due.title}</p>
+            <p className="truncate font-serif text-subhead font-semibold leading-tight text-foreground">{due.title}</p>
             {hasLinks && (
               <span
                 aria-label={`${links.length} linked actions`}
                 title={`${links.length} linked actions`}
-                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--habit)/0.14)] px-1 text-[10px] font-semibold leading-none text-[hsl(var(--habit))]"
+                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--habit)/0.14)] px-1 text-caption2 font-semibold leading-none text-[hsl(var(--habit))]"
               >
                 {links.length}
               </span>

@@ -47,15 +47,15 @@ export function LinkPreviewCard({ preview, onRemove, onCardClick, compact = fals
         className={cn("flex min-w-0 items-stretch", compact ? "min-h-[88px]" : "min-h-[104px]")}
       >
         <div className="flex min-w-0 flex-1 flex-col justify-center px-4 py-3">
-          <div className={cn("line-clamp-2 text-foreground", compact ? "text-[13px] font-medium" : "text-[14px] font-medium")}>
+          <div className={cn("line-clamp-2 text-foreground", compact ? "text-footnote font-medium" : "text-subhead font-medium")}>
             {title}
           </div>
-          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground/65">
+          <div className="mt-1 flex items-center gap-1.5 text-caption text-muted-foreground/65">
             <Globe size={10} />
             <span className="truncate">{siteName}</span>
           </div>
           {description && (
-            <div className={cn("mt-1 line-clamp-2 text-muted-foreground/80", compact ? "text-[11px]" : "text-[12px]")}>
+            <div className={cn("mt-1 line-clamp-2 text-muted-foreground/80", compact ? "text-caption" : "text-footnote")}>
               {description}
             </div>
           )}

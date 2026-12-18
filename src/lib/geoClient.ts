@@ -55,7 +55,9 @@ export function placeMatchScore(place: { name: string; alias?: string }, q: stri
   const qC = compactFold(q);
   if (!text || !qC) return 0;
   const words = queryWords(q).filter(w => text.includes(compactFold(w))).length;
-  return words + (text.includes(qC) ? 2 : 0);
+  // "Columbia University" itself beats "Columbia University Bookstore".
+  const exact = compactFold(place.name.split(',')[0]) === qC ? 1 : 0;
+  return words + (text.includes(qC) ? 2 : 0) + exact;
 }
 
 export function placeMatchesQuery(name: string, q: string, alias?: string): boolean {
@@ -108,6 +110,11 @@ type PhotonProps = {
   city?: string;
   town?: string;
   village?: string;
+  suburb?: string;
+  district?: string;
+  locality?: string;
+  county?: string;
+  postcode?: string;
   state?: string;
   country?: string;
   osm_value?: string;
@@ -122,7 +129,35 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
 ] as const;
 
-const NEARBY_RADIUS_M = 1_500;
+/** Nearby search: walking distance first, widen once if the first pass is thin. */
+const NEARBY_RADIUS_M = 150;
+const NEARBY_WIDE_RADIUS_M = 600;
+const NEARBY_MIN_NAMED = 5;
+const NEARBY_MIRROR_MS = 2_500;
+const NEARBY_BUDGET_MS = 6_000;
+const NAME_SEARCH_RADIUS_M = 4_000;
+/** Per-mirror wait for a by-name lookup, and when to also ask the next mirror. */
+const NAME_SEARCH_MIRROR_MS = 4_000;
+const NAME_SEARCH_HEDGE_MS = 1_200;
+
+/**
+ * Photon only accepts lang = default | en | de | fr; anything else (zh) is an
+ * HTTP 400. Chinese falls back to "default" (the place's local-language name).
+ */
+export function photonLang(lang?: string): 'default' | 'en' | 'de' | 'fr' {
+  const l = (lang ?? '').slice(0, 2).toLowerCase();
+  if (l === 'de' || l === 'fr') return l;
+  if (l === 'zh' || l === 'ja' || l === 'ko') return 'default';
+  return 'en';
+}
+
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+
+/** Street / neighbourhood / postcode text of a Photon hit, so "3333 Broadway" matches a building named otherwise. */
+function photonAddressAlias(props: PhotonProps, label: string): string {
+  const street = [props.housenumber, props.street].filter(Boolean).join(' ').trim();
+  return [...new Set([street, props.suburb, props.district, props.postcode].map(v => (v ?? '').trim()).filter(v => v && !label.toLowerCase().includes(v.toLowerCase())))].join(' · ');
+}
 
 function photonLabel(props: PhotonProps): string {
   const primary =
@@ -155,9 +190,10 @@ export function overpassCategory(tags: Record<string, string | undefined>): stri
   const leisure = (tags.leisure || '').toLowerCase();
   const shop = (tags.shop || '').toLowerCase();
   const tourism = (tags.tourism || '').toLowerCase();
-  if (/restaurant|fast_food|food_court/.test(amenity)) return 'restaurant';
+  if (/restaurant|fast_food|food_court|ice_cream/.test(amenity)) return 'restaurant';
   if (/cafe|coffee|bar|pub|biergarten/.test(amenity)) return 'coffee';
-  if (/supermarket|convenience|mall|grocery/.test(shop)) return 'grocery';
+  if (/bakery|pastry|ice_cream|confectionery/.test(shop)) return 'restaurant';
+  if (/supermarket|convenience|mall|grocery|greengrocer|department_store/.test(shop)) return 'grocery';
   if (/park|garden|nature_reserve/.test(leisure)) return 'park';
   if (/museum|gallery/.test(tourism) || amenity === 'library' || amenity === 'theatre' || amenity === 'cinema') {
     return 'museum';
@@ -233,7 +269,7 @@ async function photonSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
   const params = new URLSearchParams({
     q: opts.q,
     limit: String(limit),
-    lang: 'en',
+    lang: CJK.test(opts.q) ? 'default' : 'en',
   });
   if (opts.coords) {
     params.set('lat', String(opts.coords.lat));
@@ -259,12 +295,14 @@ async function photonSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
       const distance_m = origin
         ? Math.round(haversineMeters(origin, { lat, lng }))
         : undefined;
+      const alias = photonAddressAlias(props, name);
       return {
         name,
         lat,
         lng,
         category: photonCategory(props),
         ...(distance_m !== undefined ? { distance_m } : {}),
+        ...(alias ? { alias } : {}),
         city: props.city || props.town || props.village || '',
       } as GeoPlaceResult;
     })
@@ -276,12 +314,31 @@ async function photonSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
   return mapped.slice(0, limit);
 }
 
+/** Neighbourhood / city-level name from Photon props; '' when none. */
+function photonArea(props: PhotonProps): string {
+  return [props.suburb, props.district, props.locality, props.city, props.town, props.village, props.county]
+    .map(v => sanitizePlaceName((v ?? '').trim(), ''))
+    .find(Boolean) ?? '';
+}
+
+/** City-level name only (for the `city` field). */
+function photonCity(props: PhotonProps): string {
+  return [props.city, props.town, props.village, props.county]
+    .map(v => sanitizePlaceName((v ?? '').trim(), ''))
+    .find(Boolean) ?? '';
+}
+
+/** Reverse-geocode name: POI/street label, else neighbourhood/city, else ''. Never a placeholder. */
+export function photonReverseName(props: PhotonProps): string {
+  const hasPoiOrStreet = Boolean(props.name || props.street);
+  return (hasPoiOrStreet ? photonLabel(props) : '') || photonArea(props) || photonLabel(props);
+}
+
 async function photonReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
-  const fallback = opts.lang?.startsWith('zh') ? '当前位置' : 'Current location';
   const params = new URLSearchParams({
     lat: String(opts.lat),
     lon: String(opts.lng),
-    lang: opts.lang?.startsWith('zh') ? 'zh' : 'en',
+    lang: photonLang(opts.lang),
   });
   const json = (await fetchJson(`https://photon.komoot.io/reverse?${params.toString()}`)) as {
     features?: Array<{
@@ -292,18 +349,17 @@ async function photonReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
   const feature = json.features?.[0];
   const props = feature?.properties ?? {};
   const [lng, lat] = feature?.geometry?.coordinates ?? [opts.lng, opts.lat];
-  const name = photonLabel(props) || fallback;
   return {
-    name,
+    name: photonReverseName(props),
     lat: Number.isFinite(lat) ? lat : opts.lat,
     lng: Number.isFinite(lng) ? lng : opts.lng,
     category: photonCategory(props),
-    city: props.city || props.town || props.village || '',
+    city: photonCity(props),
     distance_m: 0,
   };
 }
 
-async function edgeSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
+export async function edgeSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
   const body: Record<string, unknown> = {
     type: 'search',
     q: opts.q,
@@ -327,7 +383,6 @@ async function edgeSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
 }
 
 async function edgeReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
-  const fallback = opts.lang?.startsWith('zh') ? '当前位置' : 'Current location';
   const { data, error } = await supabase.functions.invoke('geo', {
     body: { type: 'reverse', lat: opts.lat, lng: opts.lng, lang: opts.lang },
   });
@@ -335,7 +390,7 @@ async function edgeReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
   const name = sanitizePlaceName(String(data?.name ?? ''), '');
   const city = sanitizePlaceName(String(data?.city ?? ''), '');
   return {
-    name: name || city || fallback,
+    name: name || city,
     lat: opts.lat,
     lng: opts.lng,
     category: String(data?.category || 'other'),
@@ -344,30 +399,26 @@ async function edgeReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
   };
 }
 
-function buildNearbyOverpassQuery(coords: GeoCoords, radiusM = NEARBY_RADIUS_M): string {
+export function buildNearbyOverpassQuery(coords: GeoCoords, radiusM = NEARBY_RADIUS_M): string {
   const { lat, lng } = coords;
-  // Named POIs only — cafe / restaurant / park within walking distance.
+  const r = Math.min(Math.max(1, Math.round(radiusM)), NEARBY_WIDE_RADIUS_M);
+  // One clause: any named amenity / shop / tourism / leisure feature (node,
+  // way or relation) around the person.
   return `
-[out:json][timeout:8];
-(
-  node["name"]["amenity"="cafe"](around:${radiusM},${lat},${lng});
-  node["name"]["amenity"="restaurant"](around:${radiusM},${lat},${lng});
-  node["name"]["amenity"="fast_food"](around:${radiusM},${lat},${lng});
-  node["name"]["leisure"="park"](around:${radiusM},${lat},${lng});
-  way["name"]["leisure"="park"](around:${radiusM},${lat},${lng});
-  node["name"]["shop"~"supermarket|convenience"](around:${radiusM},${lat},${lng});
-);
-out center 24;
+[out:json][timeout:6];
+nwr["name"][~"^(amenity|shop|tourism|leisure)$"~"."](around:${r},${lat},${lng});
+out center 80;
 `.trim();
 }
 
-async function overpassNearby(coords: GeoCoords, limit = 8): Promise<GeoPlaceResult[]> {
+async function overpassQuery(query: string, coords: GeoCoords, limit: number): Promise<GeoPlaceResult[]> {
   // Simple urlencoded POST (no custom headers) so browsers skip CORS preflight.
-  const body = new URLSearchParams({ data: buildNearbyOverpassQuery(coords) });
+  const body = new URLSearchParams({ data: query });
   let lastErr: unknown;
-  for (const endpoint of OVERPASS_ENDPOINTS) {
+  // ~2.5 s per mirror so two mirrors fit inside the caller's 6 s budget.
+  for (const endpoint of OVERPASS_ENDPOINTS.slice(0, 2)) {
     try {
-      const json = (await fetchJson(endpoint, { method: 'POST', body }, 8_000)) as {
+      const json = (await fetchJson(endpoint, { method: 'POST', body }, NEARBY_MIRROR_MS)) as {
         elements?: OverpassElement[];
       };
       return mapOverpassElements(json.elements ?? [], coords, limit);
@@ -376,6 +427,17 @@ async function overpassNearby(coords: GeoCoords, limit = 8): Promise<GeoPlaceRes
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error('Overpass nearby failed');
+}
+
+async function overpassNearby(coords: GeoCoords, limit = 12): Promise<GeoPlaceResult[]> {
+  const near = await overpassQuery(buildNearbyOverpassQuery(coords, NEARBY_RADIUS_M), coords, limit);
+  if (near.length >= NEARBY_MIN_NAMED) return near;
+  // Thin area: widen once. Keep what we had if the retry fails.
+  try {
+    return await overpassQuery(buildNearbyOverpassQuery(coords, NEARBY_WIDE_RADIUS_M), coords, limit);
+  } catch {
+    return near;
+  }
 }
 
 async function photonNearby(coords: GeoCoords, lang?: string): Promise<GeoPlaceResult[]> {
@@ -396,13 +458,13 @@ async function photonNearby(coords: GeoCoords, lang?: string): Promise<GeoPlaceR
  * Prefer free no-key Photon; fall back to the Nominatim edge proxy.
  * Neither path requires a paid API key.
  */
-/** Named places matching the query within ~30 km, from OSM directly (catches hotels/clubs Photon misses). */
+/** Named places matching the query within ~4 km, from OSM directly (catches hotels/clubs Photon misses). */
 async function overpassNameSearch(q: string, coords: GeoCoords, limit = 10): Promise<GeoPlaceResult[]> {
   // Only letters, digits, spaces, ' and - reach the Overpass query: nothing
   // that could end the string or act as a regex operator, so no escaping needed.
   const safe = q.replace(/[^\p{L}\p{N}\s'-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   if (safe.length < 2) return [];
-  const r = 30_000;
+  const r = NAME_SEARCH_RADIUS_M;
   // Match each real word of the query against the name AND the brand /
   // operator / other-name tags, then rank by how many words matched.
   const words = queryWords(safe).slice(0, 3);
@@ -413,18 +475,109 @@ async function overpassNameSearch(q: string, coords: GeoCoords, limit = 10): Pro
     .join('');
   const query = `[out:json][timeout:6];(${filters});out center tags 60;`;
   const body = new URLSearchParams({ data: query });
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    try {
-      const json = (await fetchJson(endpoint, { method: 'POST', body }, 6_000)) as { elements?: OverpassElement[] };
-      return mapOverpassElements(json.elements ?? [], coords, 60)
-        .filter(p => placeMatchScore(p, q) > 0)
-        .sort((a, b) => placeMatchScore(b, q) - placeMatchScore(a, q) || (a.distance_m ?? 0) - (b.distance_m ?? 0))
-        .slice(0, limit);
-    } catch {
-      /* next mirror */
-    }
+  // Hedged mirrors: the caller gives this ~4.5 s, so waiting 6 s on the first
+  // mirror (as before) meant a slow mirror always won and the others were
+  // never asked. Start the next mirror when the previous one is slow or fails;
+  // the first good answer wins.
+  const elements = await new Promise<OverpassElement[] | null>((resolve) => {
+    let next = 0;
+    let pending = 0;
+    let done = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const launch = () => {
+      if (done || next >= OVERPASS_ENDPOINTS.length) return;
+      const endpoint = OVERPASS_ENDPOINTS[next++];
+      pending += 1;
+      timers.push(setTimeout(launch, NAME_SEARCH_HEDGE_MS));
+      fetchJson(endpoint, { method: 'POST', body }, NAME_SEARCH_MIRROR_MS)
+        .then((json) => {
+          if (done) return;
+          done = true;
+          timers.forEach(clearTimeout);
+          resolve((json as { elements?: OverpassElement[] }).elements ?? []);
+        })
+        .catch(() => {
+          pending -= 1;
+          if (done) return;
+          if (next < OVERPASS_ENDPOINTS.length) launch();
+          else if (pending === 0) { done = true; resolve(null); }
+        });
+    };
+    launch();
+  });
+  if (!elements) return [];
+  return mapOverpassElements(elements, coords, 60)
+    .filter(p => placeMatchScore(p, q) > 0)
+    .sort((a, b) => placeMatchScore(b, q) - placeMatchScore(a, q) || (a.distance_m ?? 0) - (b.distance_m ?? 0))
+    .slice(0, limit);
+}
+
+type NominatimHit = {
+  lat?: string;
+  lon?: string;
+  name?: string;
+  display_name?: string;
+  category?: string;
+  type?: string;
+  address?: Record<string, string | undefined>;
+};
+
+/** Pure mapper for Nominatim jsonv2 search hits. */
+export function mapNominatimHits(hits: NominatimHit[], origin: GeoCoords | null): GeoPlaceResult[] {
+  const out: GeoPlaceResult[] = [];
+  for (const h of hits) {
+    const lat = Number(h.lat);
+    const lng = Number(h.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const a = h.address ?? {};
+    const street = [a.house_number, a.road].filter(Boolean).join(' ').trim();
+    const primary = (h.name || '').trim() || street || (h.display_name || '').split(',')[0].trim();
+    const city = (a.city || a.town || a.village || '').trim();
+    const name = city && primary && !primary.includes(city)
+      ? sanitizePlaceName(`${primary}, ${city}`, primary)
+      : sanitizePlaceName(primary, '');
+    if (!name) continue;
+    const alias = [...new Set([street, a.neighbourhood || a.suburb].map(v => (v ?? '').trim()))]
+      .filter(v => v && !name.toLowerCase().includes(v.toLowerCase()))
+      .join(' · ');
+    out.push({
+      name,
+      lat,
+      lng,
+      category: overpassCategory({ [h.category ?? '']: h.type }),
+      ...(origin ? { distance_m: Math.round(haversineMeters(origin, { lat, lng })) } : {}),
+      ...(city ? { city } : {}),
+      ...(alias ? { alias } : {}),
+    });
   }
-  return [];
+  return out;
+}
+
+let nominatimNextAt = 0;
+
+/**
+ * OSM Nominatim straight from the browser — a second free, keyless geocoder
+ * for when Photon (a best-effort demo server) is down or throttling, and the
+ * edge proxy's shared server IP is refused. Only used as a fallback, at most
+ * one request a second, per Nominatim's usage policy.
+ */
+export async function nominatimSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
+  const wait = nominatimNextAt - Date.now();
+  nominatimNextAt = Math.max(Date.now(), nominatimNextAt) + 1_000;
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  const params = new URLSearchParams({
+    q: opts.q,
+    format: 'jsonv2',
+    addressdetails: '1',
+    limit: String(Math.max(1, Math.min(opts.limit ?? 8, 10))),
+  });
+  if (!CJK.test(opts.q)) params.set('accept-language', 'en');
+  if (opts.coords) {
+    const [minLon, minLat, maxLon, maxLat] = bboxAround(opts.coords);
+    params.set('viewbox', [minLon, maxLat, maxLon, minLat].map(n => n.toFixed(5)).join(','));
+  }
+  const json = await fetchJson(`https://nominatim.openstreetmap.org/search?${params.toString()}`, undefined, 6_000);
+  return mapNominatimHits(Array.isArray(json) ? (json as NominatimHit[]) : [], opts.coords ?? null);
 }
 
 const within = <T,>(p: Promise<T>, ms: number, fallback: T): Promise<T> =>
@@ -443,10 +596,16 @@ export async function searchPlaces(opts: SearchOpts): Promise<GeoPlaceResult[]> 
       within(overpassNameSearch(q, opts.coords), 4_500, [] as GeoPlaceResult[]),
       within(photonSearch({ ...opts, q, limit: 8 }), 5_000, [] as GeoPlaceResult[]),
     ]);
+    // Photon hits carry their street / neighbourhood in `alias`, so an address
+    // query ("3333 Broadway") still matches a building named something else.
     const relevant = (list: GeoPlaceResult[]) => list.filter(r => placeMatchesQuery(r.name, q, r.alias));
     // OSM-by-name first so its brand/operator alias survives de-duplication.
     const merged = mergeSearchResults([relevant(nameNear), relevant(local), relevant(global)], opts.coords, limit, LOCAL_SEARCH_RADIUS_M, q);
     if (merged.length > 0) return merged;
+    // Photon and Overpass found nothing (or are down): ask Nominatim directly,
+    // then the edge proxy.
+    const nomi = relevant(await within(nominatimSearch({ ...opts, q }), 6_500, [] as GeoPlaceResult[]));
+    if (nomi.length > 0) return mergeSearchResults([nomi], opts.coords, limit, LOCAL_SEARCH_RADIUS_M, q);
     return relevant(await edgeSearch(opts).catch(() => [] as GeoPlaceResult[]));
   }
   try {
@@ -455,15 +614,19 @@ export async function searchPlaces(opts: SearchOpts): Promise<GeoPlaceResult[]> 
   } catch {
     /* fall through */
   }
+  const nomi = await within(nominatimSearch({ ...opts, q }), 6_500, [] as GeoPlaceResult[]);
+  if (nomi.length > 0) return [...nomi].sort((a, b) => placeMatchScore(b, q) - placeMatchScore(a, q)).slice(0, limit);
   return edgeSearch(opts);
 }
 
 export async function reversePlace(opts: ReverseOpts): Promise<GeoPlaceResult> {
   try {
-    return await photonReverse(opts);
+    const r = await photonReverse(opts);
+    if (r.name || r.city) return r;
   } catch {
-    return edgeReverse(opts);
+    /* fall through to the edge proxy */
   }
+  return edgeReverse(opts);
 }
 
 /**
@@ -475,21 +638,28 @@ export async function nearbyRecommendations(
   coords: GeoCoords,
   lang?: string,
 ): Promise<GeoPlaceResult[]> {
-  const here = await reversePlace({ ...coords, lang });
-
+  // Reverse and the nearby lookups run in parallel; a failing reverse must not
+  // hide the places around the person.
+  const herePromise = reversePlace({ ...coords, lang });
   const photonPromise = photonNearby(coords, lang);
-  const overpassPromise = overpassNearby(coords, 8).catch(() => [] as GeoPlaceResult[]);
+  const overpassPromise = within(
+    overpassNearby(coords, 12),
+    NEARBY_BUDGET_MS,
+    [] as GeoPlaceResult[],
+  );
 
-  // Don't wait forever on Overpass — Photon alone is enough for a good first paint.
-  const overpassRace = Promise.race([
+  const [hereRes, photonRes, overpassRes] = await Promise.allSettled([
+    herePromise,
+    photonPromise,
     overpassPromise,
-    new Promise<GeoPlaceResult[]>((resolve) => {
-      setTimeout(() => resolve([]), 6_000);
-    }),
   ]);
-
-  const [photonHits, overpassHits] = await Promise.all([photonPromise, overpassRace]);
-  const nearby = [...overpassHits, ...photonHits];
+  const here = hereRes.status === 'fulfilled' ? hereRes.value : null;
+  const photonHits = photonRes.status === 'fulfilled' ? photonRes.value : [];
+  const overpassHits = overpassRes.status === 'fulfilled' ? overpassRes.value : [];
+  if (!here && photonHits.length === 0 && overpassHits.length === 0) {
+    if (hereRes.status === 'rejected') throw hereRes.reason;
+    throw new Error('Nearby lookup failed');
+  }
 
   const seen = new Set<string>();
   const out: GeoPlaceResult[] = [];
@@ -500,10 +670,11 @@ export async function nearbyRecommendations(
     out.push(r);
   };
 
-  push({ ...here, distance_m: 0 });
-  for (const r of nearby) push(r);
+  // A reverse result with no real name is not a place to offer.
+  if (here && (here.name || here.city)) push({ ...here, name: here.name || here.city || '', distance_m: 0 });
+  for (const r of [...overpassHits, ...photonHits]) push(r);
 
   return out
     .sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0))
-    .slice(0, 8);
+    .slice(0, 12);
 }

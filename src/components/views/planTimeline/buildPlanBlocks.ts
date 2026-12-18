@@ -5,6 +5,7 @@ import { Moment } from '@/types';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { PLAN_TIMELINE_WAKE_TOTAL_MIN as WAKE_TOTAL_MIN } from '@/lib/planTimelineDayBounds';
 import { TimeBlock, getTagIcon } from './planTimelinePrimitives';
+import { isGoogleImportedEvent } from '@/lib/googleCalendarTimeline';
 import { buildStepSegmentsByParent } from '@/lib/stepTimelineSegments';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 
@@ -135,6 +136,27 @@ export function isPlanLoggedByMoment(
     if (min < planStartMin - 30 || min > planEndMin + 30) return false;
     return normalizeForMatch(m.text).includes(name);
   });
+}
+
+/** Tolerance (minutes) when deciding a moment lies inside its parent's actual span. */
+const COVER_SLACK_MIN = 2;
+
+/** True when a todo block for `todoId` already paints [startMin, endMin] as actual work. */
+function actualSpanCovers(blocks: TimeBlock[], todoId: string, startMin: number, endMin: number): boolean {
+  return blocks.some(b => {
+    if (b.source !== 'todo') return false;
+    if ((b.id.startsWith('plan-') ? b.id.slice(5) : b.id) !== todoId) return false;
+    if (!b.hasActual || b.actualStartMin == null || b.actualEndMin == null) return false;
+    return startMin >= b.actualStartMin - COVER_SLACK_MIN && endMin <= b.actualEndMin + COVER_SLACK_MIN;
+  });
+}
+
+/** Legacy focus-session moments are titled `<task title>` or `<task title> · <note>`; match one todo uniquely. */
+function parentTodoIdByMomentTitle(text: string | undefined, todos: Todo[]): string | null {
+  const head = (text || '').split(' · ')[0].trim();
+  if (!head) return null;
+  const hits = todos.filter(t => t.title.trim() === head);
+  return hits.length === 1 ? hits[0].id : null;
 }
 
 export function buildPlanBlocks(
@@ -430,6 +452,50 @@ function buildRawBlocks(
       });
     });
 
+  // Completed todos with NO block above: never planned/timed (just ticked off),
+  // or carried over — plan/timer stamped on an earlier day, then completed here
+  // (date moved to this day). The passes above only paint a completed task when
+  // its plan/timer anchor lands on this day, so these vanished from the
+  // timeline. Show a short "done" block at the completion time (the row's
+  // updated_at; there is no completed_at column), else at its time segment.
+  if (dayKey) {
+    const SEGMENT_START_MIN: Record<Todo['time_segment'], number> = {
+      morning: 9 * 60,
+      afternoon: 14 * 60,
+      evening: 19 * 60,
+      anytime: 12 * 60,
+    };
+    const done = new Set(blocks.map(b => (b.id.startsWith('plan-') ? b.id.slice(5) : b.id)));
+    todos
+      .filter(t => t.is_completed && !t.parent_due_id && t.date === dayKey && !done.has(t.id))
+      .forEach(t => {
+        let startMin = SEGMENT_START_MIN[t.time_segment] ?? SEGMENT_START_MIN.anytime;
+        if (t.updated_at && isoDayKey(t.updated_at) === dayKey) {
+          const d = parseISO(t.updated_at);
+          startMin = d.getHours() * 60 + d.getMinutes();
+        }
+        startMin = Math.min(startMin, DAY_MIN - 15);
+        const endMin = startMin + 15;
+        blocks.push({
+          id: t.id,
+          title: t.title,
+          startMin,
+          endMin,
+          type: 'plan',
+          source: 'todo',
+          isCompleted: true,
+          tags: t.tags,
+          photos: t.photos,
+          emoji: extractLeadingEmoji(t.title),
+          progress: t.progress,
+          actualStartMin: startMin,
+          actualEndMin: endMin,
+          hasActual: true,
+          sessionGroupKey: `todo-session:${t.id}`,
+        });
+      });
+  }
+
   // Imported events
   (importedEvents || []).forEach(ev => {
     const d = new Date(ev.start_time);
@@ -449,6 +515,14 @@ function buildRawBlocks(
       source: 'imported',
       emoji: '📅',
       isCompleted: ev.is_completed,
+      // Google Calendar events are read-only unless they are safe to PATCH
+      // (single, non-all-day, and not someone else's invite); see
+      // isGoogleEventEditable. Editable ones carry their upstream id.
+      ...(isGoogleImportedEvent(ev)
+        ? ev.gcal?.editable
+          ? { gcalEventId: ev.gcal.eventId }
+          : { readOnly: true }
+        : {}),
     });
   });
 
@@ -497,6 +571,18 @@ function buildRawBlocks(
     if (isFocusSession && sessionGroupKey) {
       const parentId = sessionGroupKey.slice('todo-session:'.length);
       if (todoIdsWithBlock.has(parentId) && !todoIdsWithPriorSessions.has(parentId)) return;
+    }
+    // A focus-session moment whose span already sits inside its parent's actual
+    // span is the SAME work, not an earlier banked stretch: the parent's timer
+    // fields (timer_seconds > 0 once the task has run) would otherwise keep it
+    // visible as a second "title 5m" chip next to the task's own block. Older
+    // moments carry only `focus-session` (no `todo-session:` tag), so fall back
+    // to matching the parent by title.
+    if (isFocusSession) {
+      const parentId = sessionGroupKey
+        ? sessionGroupKey.slice('todo-session:'.length)
+        : parentTodoIdByMomentTitle(m.text, todos);
+      if (parentId && actualSpanCovers(blocks, parentId, startMin, Math.max(endMin, startMin + 5))) return;
     }
 
     // Focus-session moments belong to the SAME work as their parent todo —

@@ -1,6 +1,7 @@
 import { forwardRef, useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { MapPin, Navigation, Search, Loader2, X } from 'lucide-react';
+import { MapPin, Navigation, Search, Loader2, X, Map as MapIcon } from 'lucide-react';
+import { LocationMapPicker } from '@/components/LocationMapPicker';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -11,6 +12,7 @@ import {
   splitPlaceLabel,
 } from '@/lib/geoPlaceName';
 import {
+  edgeSearch,
   nearbyRecommendations,
   reversePlace,
   searchPlaces,
@@ -22,6 +24,8 @@ import {
   getGeoPosition,
 } from '@/lib/geolocation';
 import { toast } from 'sonner';
+import { detectedPlaceName } from '@/lib/capturePlace';
+import { loadGazetteer } from '@/lib/placeGeo';
 
 type LocationCategory = 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
 
@@ -30,6 +34,8 @@ interface LocationPopoverProps {
   onClose: () => void;
   autoLocateToken?: number;
   className?: string;
+  /** Where "Choose on map" opens: the moment's current place. Defaults to the last GPS fix. */
+  mapCenter?: { lat: number; lng: number } | null;
   /** Force sheet/popover. Default: sheet on phone, popover on desktop. */
   presentation?: 'auto' | 'sheet' | 'popover';
 }
@@ -71,24 +77,24 @@ function PlaceRow({
         {emphasize ? <Navigation size={15} /> : <MapPin size={15} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-medium leading-snug text-foreground/90 line-clamp-2">
+        <span className="block text-subhead font-medium leading-snug text-foreground/90 line-clamp-2">
           {title || place.name}
         </span>
         {meta && (
-          <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground/70 line-clamp-1">
+          <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground/70 line-clamp-1">
             {meta}
           </span>
         )}
       </span>
       {dist && !subtitle && !place.city && (
-        <span className="mt-1 flex-shrink-0 text-[12px] tabular-nums text-muted-foreground/55">{dist}</span>
+        <span className="mt-1 flex-shrink-0 text-footnote tabular-nums text-muted-foreground/55">{dist}</span>
       )}
     </button>
   );
 }
 
 export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
-  function LocationPopover({ onSelect, onClose, autoLocateToken, className, presentation = 'auto' }, ref) {
+  function LocationPopover({ onSelect, onClose, autoLocateToken, className, mapCenter, presentation = 'auto' }, ref) {
     const { lang } = useLanguage();
     const isMobile = useIsMobile();
     const asSheet = presentation === 'sheet' || (presentation === 'auto' && isMobile);
@@ -98,10 +104,16 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     const [isSearching, setIsSearching] = useState(false);
     const [isGettingLocation, setIsGettingLocation] = useState(false);
     const [geoHint, setGeoHint] = useState<string | null>(null);
+    // Nearby came back empty: say so instead of dressing the reverse-geocoded
+    // street address up as a result.
+    const [nearbyEmpty, setNearbyEmpty] = useState(false);
+    const [currentAddress, setCurrentAddress] = useState<GeoPlaceResult | null>(null);
     const [coordsEpoch, setCoordsEpoch] = useState(0);
+    const [mapOpen, setMapOpen] = useState(false);
     const composingRef = useRef(false);
     const coordsRef = useRef<{ lat: number; lng: number } | null>(readCachedGeoCoords());
     const searchRef = useRef(search);
+    const inputRef = useRef<HTMLInputElement>(null);
     const didAutoNearby = useRef(false);
     searchRef.current = search;
 
@@ -138,7 +150,12 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       }
       try {
         setIsSearching(true);
-        const next = await searchPlaces({ q: trimmed, limit: 10, coords });
+        setNearbyEmpty(false);
+        let next = await searchPlaces({ q: trimmed, limit: 10, coords });
+        // Zero hits: ask the server geocoder once so street addresses resolve.
+        if (next.length === 0) {
+          next = await edgeSearch({ q: trimmed, limit: 10, coords }).catch(() => [] as GeoPlaceResult[]);
+        }
         if (searchRef.current.trim() !== trimmed) return;
         setResults(next);
       } catch {
@@ -171,10 +188,17 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
           return;
         }
         const nearby = await nearbyRecommendations(coords, lang);
+        // The person started typing while nearby was loading: their search
+        // results own the list now; don't replace them with nearby places.
+        if (searchRef.current.trim().length >= 2) return;
         setResults(nearby);
+        setNearbyEmpty(nearby.length === 0);
+        setCurrentAddress(null);
         if (nearby.length === 0) {
-          const alone = await reversePlace({ ...coords, lang });
-          setResults([{ ...alone, distance_m: 0 }]);
+          const alone = await reversePlace({ ...coords, lang }).catch(() => null);
+          await loadGazetteer();
+          const aloneName = detectedPlaceName(coords, alone, lang);
+          setCurrentAddress({ ...(alone ?? { ...coords, category: 'other' }), name: aloneName, distance_m: 0 });
         }
         setGeoHint(null);
       } catch {
@@ -182,7 +206,8 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         setGeoHint(msg);
       } finally {
         setIsGettingLocation(false);
-        setIsSearching(false);
+        // A typed search running meanwhile clears its own spinner.
+        if (searchRef.current.trim().length < 2) setIsSearching(false);
       }
     }, [ensureCoords, lang]);
 
@@ -230,8 +255,11 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     }, [asSheet, onClose]);
 
     const handleSelectResult = useCallback((r: GeoPlaceResult) => {
+      // Real name, else the city, else the gazetteer fallback, else coordinates.
+      void loadGazetteer();
+      const name = detectedPlaceName({ lat: r.lat, lng: r.lng }, r, lang);
       onSelect({
-        name: sanitizePlaceName(r.name, lang === 'zh' ? '当前位置' : 'Current location'),
+        name,
         lat: r.lat,
         lng: r.lng,
         category: (r.category || 'other') as LocationCategory,
@@ -239,42 +267,39 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       onClose();
     }, [onSelect, onClose, lang]);
 
-    const handleAddManual = useCallback(async () => {
-      if (!search.trim()) return;
-      try {
-        const resolved = coordsRef.current ?? (await ensureCoords(false)).coords;
-        const found = await searchPlaces({ q: search.trim(), limit: 1, coords: resolved });
-        const first = found[0];
-        if (first) {
-          onSelect({
-            name: first.name,
-            lat: first.lat,
-            lng: first.lng,
-            category: (first.category || 'other') as LocationCategory,
-          });
-          onClose();
-          return;
-        }
-      } catch { /* fall through */ }
-      const coords = coordsRef.current;
-      onSelect({
-        name: search.trim(),
-        lat: coords?.lat ?? 0,
-        lng: coords?.lng ?? 0,
-        category: 'other',
-      });
-      onClose();
-    }, [search, onSelect, onClose, ensureCoords]);
-
     // Save exactly what was typed, at the current position — for the places
     // the free map data doesn't know (a new restaurant, a friend's flat).
-    const handleUseTyped = useCallback(async () => {
+    // Never invent coordinates: without a real fix there is nothing to save.
+    const handleUseTyped = useCallback(() => {
       const name = search.trim();
-      if (!name) return;
-      const coords = coordsRef.current ?? (await ensureCoords(false)).coords;
-      onSelect({ name, lat: coords?.lat ?? 0, lng: coords?.lng ?? 0, category: 'other' });
+      const coords = coordsRef.current;
+      if (!name || !coords) return;
+      onSelect({ name, lat: coords.lat, lng: coords.lng, category: 'other' });
       onClose();
-    }, [search, onSelect, onClose, ensureCoords]);
+    }, [search, onSelect, onClose]);
+
+    const chooseOnMapRow = (
+      <button
+        type="button"
+        onClick={() => setMapOpen(true)}
+        data-testid="place-choose-on-map"
+        className="flex w-full items-center justify-center gap-2 rounded-full border border-border/55 bg-[hsl(var(--surface-contrast))] px-3 py-3 text-subhead font-medium text-foreground/85 transition-colors hover:bg-[hsl(var(--surface-soft))] active:scale-[0.99]"
+      >
+        <MapIcon size={15} className="text-primary" />
+        {lang === 'zh' ? '在地图上选择' : 'Choose on map'}
+      </button>
+    );
+    const mapPicker = mapOpen ? (
+      <LocationMapPicker
+        initialCenter={mapCenter ?? coordsRef.current}
+        onCancel={() => setMapOpen(false)}
+        onConfirm={(p) => {
+          onSelect({ name: p.name, lat: p.lat, lng: p.lng, category: 'other' });
+          setMapOpen(false);
+          onClose();
+        }}
+      />
+    ) : null;
 
     const hasQuery = search.trim().length >= 2;
     const headerTitle = lang === 'zh' ? '选择地点' : 'Choose a place';
@@ -287,6 +312,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         {/* One loading indicator only: the results area shows progress. */}
         <Search size={15} className="flex-shrink-0 text-muted-foreground/50" />
         <input
+          ref={inputRef}
           type="search"
           inputMode="search"
           enterKeyHint="search"
@@ -301,34 +327,46 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
             if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) {
               e.preventDefault();
               if (composingRef.current || isImeComposing(e.nativeEvent as KeyboardEvent)) return;
-              void handleAddManual();
+              // Enter never commits a result; it just dismisses the keyboard.
+              e.currentTarget.blur();
             }
             e.stopPropagation();
           }}
           placeholder={lang === 'zh' ? '搜索附近地点…' : 'Search nearby…'}
-          className="min-w-0 flex-1 bg-transparent text-[16px] text-foreground placeholder:text-muted-foreground/40 focus:outline-none sm:text-[15px]"
+          className="min-w-0 flex-1 bg-transparent text-body text-foreground placeholder:text-muted-foreground/40 focus:outline-none sm:text-subhead"
           autoFocus={!asSheet}
         />
       </div>
     );
 
+    const typedName = search.trim();
+    const canSaveHere = coordsRef.current !== null;
+    const typedRow = hasQuery && !isSearching ? (
+      <button
+        type="button"
+        onClick={handleUseTyped}
+        disabled={!canSaveHere}
+        data-testid="place-use-typed"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft))] disabled:opacity-60"
+      >
+        <MapPin size={15} className="flex-shrink-0 text-muted-foreground/55" />
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-subhead leading-snug text-muted-foreground/80">
+            {lang === 'zh' ? `把「${typedName}」存在我现在的位置` : `Save “${typedName}” at my current location`}
+          </span>
+          <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground/60">
+            {canSaveHere
+              ? (lang === 'zh' ? '地图上没找到时用' : "Use when it's not on the map")
+              : (lang === 'zh' ? '需要先定位，点下方「使用我的位置」' : 'Needs your location first — tap “Use my location” below')}
+          </span>
+        </span>
+      </button>
+    ) : null;
+
     const resultsList = (
       <div className={cn('overflow-y-auto overscroll-contain', asSheet ? 'min-h-0 flex-1' : 'max-h-[min(280px,42vh)]')}>
-        {results.length > 0 ? (
+        {results.length > 0 || (hasQuery && !isSearching && !isGettingLocation) ? (
           <div className="divide-y divide-border/35 py-1">
-            {hasQuery && !isSearching && (
-              <button
-                type="button"
-                onClick={() => { void handleUseTyped(); }}
-                data-testid="place-use-typed"
-                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft))]"
-              >
-                <MapPin size={15} className="flex-shrink-0 text-primary/70" />
-                <span className="min-w-0 truncate text-[14px] text-primary/85">
-                  {lang === 'zh' ? `用「${search.trim()}」（就在这里）` : `Use “${search.trim()}” (here)`}
-                </span>
-              </button>
-            )}
             {results.map((r, i) => (
               <PlaceRow
                 key={`${r.lat}-${r.lng}-${r.name}`}
@@ -338,27 +376,35 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
                 onPick={() => handleSelectResult(r)}
               />
             ))}
+            {typedRow}
           </div>
         ) : isSearching || isGettingLocation ? (
           <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-muted-foreground/60">
             <Loader2 size={20} className="animate-spin" />
-            <span className="text-[13px]">{lang === 'zh' ? '正在查找附近地点…' : 'Finding places near you…'}</span>
+            <span className="text-footnote">{lang === 'zh' ? '正在查找附近地点…' : 'Finding places near you…'}</span>
           </div>
-        ) : search.trim().length >= 2 ? (
-          <button
-            type="button"
-            onClick={() => { void handleUseTyped(); }}
-            data-testid="place-use-typed"
-            className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[hsl(var(--surface-soft))]"
-          >
-            <MapPin size={15} className="flex-shrink-0 text-primary/70" />
-            <span className="text-[14px] text-primary/85">
-              {lang === 'zh' ? `添加「${search.trim()}」` : `Add “${search.trim()}”`}
-            </span>
-          </button>
+        ) : nearbyEmpty ? (
+          <div className="flex flex-col gap-1 py-2" data-testid="place-nearby-empty">
+            <p className="px-4 py-2 text-footnote leading-relaxed text-muted-foreground/60">
+              {lang === 'zh' ? '附近没找到地点，可以按名字或地址搜索' : 'No places found nearby. Search by name or address.'}
+            </p>
+            {currentAddress && (
+              <button
+                type="button"
+                onClick={() => handleSelectResult(currentAddress)}
+                data-testid="place-current-address"
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft))]"
+              >
+                <MapPin size={15} className="flex-shrink-0 text-muted-foreground/55" />
+                <span className="min-w-0 break-words text-subhead leading-snug text-muted-foreground/80">
+                  {lang === 'zh' ? `当前地址：${currentAddress.name}` : `Current address: ${currentAddress.name}`}
+                </span>
+              </button>
+            )}
+          </div>
         ) : (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-            <p className="text-[13px] leading-relaxed text-muted-foreground/60">
+            <p className="text-footnote leading-relaxed text-muted-foreground/60">
               {geoHint
                 || (lang === 'zh'
                   ? '点下方「使用我的位置」，或直接搜索地点名称'
@@ -368,7 +414,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
               <button
                 type="button"
                 onClick={() => { void loadNearby({ forceGps: true }); }}
-                className="text-[13px] font-medium text-primary"
+                className="text-footnote font-medium text-primary"
               >
                 {lang === 'zh' ? '再试一次' : 'Try again'}
               </button>
@@ -383,7 +429,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         type="button"
         onClick={() => { void handleUseCurrentLocation(); }}
         disabled={isGettingLocation}
-        className="flex w-full items-center justify-center gap-2 rounded-full border border-border/55 bg-[hsl(var(--surface-contrast))] px-3 py-3 text-[15px] font-medium text-foreground/85 transition-colors hover:bg-[hsl(var(--surface-soft))] disabled:opacity-60 active:scale-[0.99]"
+        className="flex w-full items-center justify-center gap-2 rounded-full border border-border/55 bg-[hsl(var(--surface-contrast))] px-3 py-3 text-subhead font-medium text-foreground/85 transition-colors hover:bg-[hsl(var(--surface-soft))] disabled:opacity-60 active:scale-[0.99]"
       >
         <Navigation size={15} className="text-primary" />
         {isGettingLocation ? (lang === 'zh' ? '正在定位…' : 'Locating…') : useCurrentLabel}
@@ -414,7 +460,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
               <span className="h-1 w-10 rounded-full bg-border/70" />
             </div>
             <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-2">
-              <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-foreground">{headerTitle}</h2>
+              <h2 className="text-body font-semibold tracking-[-0.02em] text-foreground">{headerTitle}</h2>
               <button
                 type="button"
                 onClick={onClose}
@@ -426,8 +472,9 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
             </div>
             <div className="px-4 pb-2">{searchField}</div>
             {resultsList}
-            <div className="border-t border-border/40 px-4 pt-2.5">{nearMeButton}</div>
+            <div className="flex flex-col gap-2 border-t border-border/40 px-4 pt-2.5">{nearMeButton}{chooseOnMapRow}</div>
           </div>
+          {mapPicker}
         </div>,
         document.body,
       );
@@ -444,7 +491,8 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       >
         <div className="px-3 pt-3">{searchField}</div>
         <div className="px-1 pt-1">{resultsList}</div>
-        <div className="border-t border-border/35 p-2.5">{nearMeButton}</div>
+        <div className="flex flex-col gap-2 border-t border-border/35 p-2.5">{nearMeButton}{chooseOnMapRow}</div>
+        {mapPicker}
       </div>
     );
   }

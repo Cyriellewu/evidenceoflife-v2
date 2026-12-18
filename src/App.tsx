@@ -2,13 +2,13 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { LanguageProvider } from "@/hooks/useLanguage";
 import { AccentColorProvider } from "@/hooks/useAccentColor";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
-import { identifyUser, setAnalyticsPrivacyShield, trackDayReturned } from "@/lib/analytics";
+import { identifyUser, setAnalyticsPrivacyShield, syncAnalyticsRoute, trackDayReturned } from "@/lib/analytics";
 import { setErrorReportingEnabled } from "@/lib/errorReporting";
 
 const Index = lazy(() => import("./pages/Index"));
@@ -17,6 +17,9 @@ const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Landing = lazy(() => import("./pages/Landing"));
 const PublicDemo = lazy(() => import("./pages/PublicDemo"));
+// Local-only prototype, unlinked from navigation.
+const StickerLab = lazy(() => import("./pages/StickerLab"));
+const HapticsLab = lazy(() => import("./pages/HapticsLab"));
 
 const queryClient = new QueryClient();
 
@@ -81,6 +84,16 @@ function AnalyticsIdentity() {
   return null;
 }
 
+/** Third-party analytics run on the landing page only; see syncAnalyticsRoute. */
+function AnalyticsRoute() {
+  const { pathname } = useLocation();
+  // Layout effect so replay is stopped before the next route paints.
+  useLayoutEffect(() => {
+    syncAnalyticsRoute(pathname);
+  }, [pathname]);
+  return null;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
@@ -92,10 +105,13 @@ const App = () => (
               <Toaster />
               <Sonner />
               <BrowserRouter>
+                <AnalyticsRoute />
                 <Suspense fallback={<LoadingScreen />}>
                   <Routes>
                     <Route path="/" element={<HomeRoute />} />
                     <Route path="/demo-app" element={<PublicDemo />} />
+                    <Route path="/lab/sticker" element={<StickerLab />} />
+                    <Route path="/lab/haptics" element={<HapticsLab />} />
                     <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />
                     <Route path="/auth/callback" element={<AuthCallback />} />
                     <Route path="/app" element={<ProtectedRoute><Index /></ProtectedRoute>} />

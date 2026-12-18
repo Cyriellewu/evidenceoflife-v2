@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { DoodleBlob } from '@/components/DoodleCircle';
 
 interface EmptyStateProps {
   icon?: ReactNode;
@@ -26,9 +27,9 @@ export function EmptyState({
           className,
         )}
       >
-        <p className="text-[13px] font-medium text-muted-foreground/65">{title}</p>
+        <p className="text-footnote font-medium text-muted-foreground/65">{title}</p>
         {hint && (
-          <p className="mt-1 text-[12px] leading-5 text-muted-foreground/55">{hint}</p>
+          <p className="mt-1 text-footnote leading-5 text-muted-foreground/55">{hint}</p>
         )}
         {action && <div className="mt-3 flex justify-center">{action}</div>}
       </div>
@@ -43,15 +44,16 @@ export function EmptyState({
       )}
     >
       {icon && (
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[hsl(var(--surface-soft))] text-muted-foreground/55">
+        <div className="relative mb-3 flex h-12 w-12 items-center justify-center text-muted-foreground/55">
+          <DoodleBlob level={0} />
           {icon}
         </div>
       )}
-      <p className="text-[15px] font-semibold tracking-[-0.02em] text-foreground/85">
+      <p className="text-subhead font-semibold tracking-[-0.02em] text-foreground/85">
         {title}
       </p>
       {hint && (
-        <p className="mt-1.5 text-[12.5px] leading-5 text-muted-foreground/60">{hint}</p>
+        <p className="mt-1.5 text-footnote leading-5 text-muted-foreground/60">{hint}</p>
       )}
       {action && <div className="mt-4">{action}</div>}
     </div>

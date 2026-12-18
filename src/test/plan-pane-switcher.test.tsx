@@ -36,7 +36,7 @@ describe('PlanPaneSwitcher', () => {
     expect(onTodayModeChange).toHaveBeenCalledWith('recap');
   });
 
-  it('keeps a visible route from Recap back to Plan', () => {
+  it('keeps a visible route from Recap back to Tasks', () => {
     const onTodayModeChange = vi.fn();
     render(
       <PlanPaneSwitcher
@@ -46,7 +46,7 @@ describe('PlanPaneSwitcher', () => {
     );
 
     expect(screen.getByRole('tab', { name: 'Recap' })).toHaveAttribute('aria-selected', 'true');
-    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Tasks' }));
     expect(onTodayModeChange).toHaveBeenCalledWith('plan');
   });
 });

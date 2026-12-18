@@ -30,4 +30,12 @@ describe('capturePlaceOptions', () => {
     expect(capturePlaceOptions(here, [joe], null).chosen?.name).toBe('Joe Coffee');
     expect(capturePlaceOptions(here, [], null).chosen).toBeNull();
   });
+
+  it('snaps to the most-visited place in range, not a one-off pin that is closer', () => {
+    const home = { name: 'Home', lat: 40.80777, lng: -73.9626, category: 'other', visits: 9 };
+    const oneOff = { name: 'Sushi Bar', lat: 40.8075, lng: -73.9626, category: 'restaurant', visits: 1 };
+    const { chosen, options } = capturePlaceOptions(here, [oneOff, home], reverse);
+    expect(chosen?.name).toBe('Home');
+    expect(options.map(o => o.name)).toEqual(['Home', 'Sushi Bar', '3333 Broadway']);
+  });
 });

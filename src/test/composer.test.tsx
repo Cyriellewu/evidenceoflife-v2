@@ -50,4 +50,15 @@ describe('Composer keys', () => {
     rerender(<Composer value="x" canSubmit={false} onChange={() => {}} onSubmit={onSubmit} sendLabel="Send" />);
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
   });
+
+  it('renders `below` after the textarea and before the toolbar; absent by default', () => {
+    const { rerender } = render(<Composer value="x" onChange={() => {}} onSubmit={() => {}} placeholder="Write" sendLabel="Send" />);
+    expect(screen.queryByTestId('composer-below')).toBeNull();
+    rerender(<Composer value="x" onChange={() => {}} onSubmit={() => {}} placeholder="Write" sendLabel="Send" below={<span data-testid="b">time</span>} />);
+    const ta = screen.getByPlaceholderText('Write');
+    const below = screen.getByTestId('composer-below');
+    const send = screen.getByRole('button', { name: 'Send' });
+    expect(ta.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(below.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

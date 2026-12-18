@@ -1,14 +1,19 @@
+import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
+import { useGazetteerReady } from '@/hooks/useGazetteerReady';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DayRouteCard } from '@/components/views/DayRouteSheet';
 import { useAuth } from '@/hooks/useAuth';
 import { trackEvent } from '@/lib/analytics';
-import { useMemo, useState, useRef, useCallback, useEffect, ChangeEvent } from 'react';
-import { autoClassifyTag, TAG_CATEGORY_ICONS } from '@/lib/autoTag';
+import { Fragment, Suspense, lazy, useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect, ChangeEvent } from 'react';
+import type { PostcardRequest } from '@/components/PostcardSheet';
+import { postcardTextFor } from '@/lib/postcard/input';
+import { autoClassifyTag } from '@/lib/autoTag';
 import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { classifyMood } from '@/lib/moodClassifier';
-import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Sparkles, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
-import { InputPlusMenu, detectAutoTags } from '@/components/InputPlusMenu';
+import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
+import { RecapOptionRow, detectAutoTags } from '@/components/InputPlusMenu';
+import { ComposerPlusButton } from '@/components/composer/ComposerOptions';
 import { useReminders } from '@/hooks/useReminders';
 import { Button } from '@/components/ui/button';
 import { Moment, MomentLinkPreview, TodayMode } from '@/types';
@@ -18,9 +23,12 @@ import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { normalizeUrl, extractFirstUrl } from '@/lib/linkUtils';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { LocationPopover } from '@/components/LocationPopover';
+import { PlaceChipPicker, buildPlaceOptions } from '@/components/PlaceChipPicker';
+import type { CityWithPlaces } from '@/hooks/usePlaces';
 import { EmojiGrid } from '@/components/today/EmojiGrid';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
 
+import { displayPlaceName } from '@/lib/geoPlaceName';
 import { supabase } from '@/integrations/supabase/client';
 // MiniTimeline removed from recap sidebar
 import {
@@ -36,33 +44,50 @@ import {
 } from '@/components/ui/dialog';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
-import { getDailyArtwork } from '@/lib/dailyArtwork';
+import { getDailyArtwork, headerImageAlt } from '@/lib/dailyArtwork';
 import { WeekDateBar } from '@/components/WeekDateBar';
+import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
+import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
+import { DoodleArrow, DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleRiceBall } from '@/components/doodles';
+import { DoodleBar } from '@/components/DoodleProgress';
+import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
-import { getMomentDisplayTags } from '@/lib/momentTags';
+import { focusedMinutes } from '@/lib/dayTime';
+import { KEEPSAKE_TAG, getMomentDisplayTags, withoutKeepsakeTag } from '@/lib/momentTags';
+import { useKeepsakeCapture, type KeptPhoto } from '@/hooks/useKeepsakeCapture';
+import { registerKeepsakeLander } from '@/lib/keepsakeJobs';
+import { dataUrlToBlob, getAutoKeepsake, rememberKeepsakeConsent, setAutoKeepsake } from '@/lib/keepsakeCapture';
+import { resolveCutoutMode } from '@/lib/sticker/cutoutMode';
+import { keepsakePostmarkFor, placeCaptionFor } from '@/components/views/today/keepsakePostmark';
+import { KeepsakeAutoSwitch, KeepsakeCutButton, KeepsakeStatus } from '@/components/views/today/KeepsakeControls';
+import { cutOutAvailable } from '@/lib/sticker/segment';
 import { useCustomOptions } from '@/hooks/useCustomOptions';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { getActivityAccentColor, getActivityTagIcon } from '@/lib/activityColors';
+import { prefersReducedMotion } from '@/lib/reducedMotion';
+import { isDishSticker, pickRecapSticker, type RecapStickerKind } from '@/lib/recapSticker';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
-import { buildTodayWorkTypeBreakdown } from '@/lib/todayTimeBreakdown';
 import { toast } from 'sonner';
 
 import {
-  DETAIL_SEPARATOR,
   uniquePhotoList,
   moveIsoToDateKeepingLocalTime,
   buildTimerSpanISO,
   getImportedEventEffectiveStart,
   getImportedEventEffectiveEnd,
   parseSubtitleDetail,
-  shouldSummarize,
   lightlyPolishRecapText,
-  buildLocalSummary,
+  momentTextFromComposer,
+  splitTitleNote,
+  joinTitleNote,
   isStandaloneUrl,
   buildLocalLifeReplay,
+  isDuplicateFocusSession,
+  groupConsecutiveSameTitle,
+  summarizeRecapSegments,
   buildRecapClosing,
   buildYesterdayNudge,
 } from './today/todayHelpers';
@@ -70,23 +95,30 @@ import {
   MomentTimerSummary,
   ImportedEventTimeEditor,
   LifeReplay,
+  RecapDoneMark,
+  MergedRecapSummary,
 } from './today/TodayRecapParts';
 import { OnThisDayCard } from './today/OnThisDayCard';
 import { TodayModeToggle } from '@/components/TodayModeToggle';
 import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
-import { PlanDrift } from '@/components/today/PlanDrift';
 import { StorageImage } from "@/components/StorageImage";
+import { PhotoLightbox } from "@/components/PhotoLightbox";
+import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
+import { photoToFront } from "@/components/composer/photoReorder";
+import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
+import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
+import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
+import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planCascade, planRecapBlocks, planRecapRows, planSectionGroups, rulerHours, type CascadeCell, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
-type TimeBreakdownRange = 'today' | 'week' | 'month';
 
 /** Mobile Recap type grid: 34px time + 12px axis, then the content column. */
 const STREAM_TIME_RAIL = 'w-[34px] flex-shrink-0 sm:w-14';
 const STREAM_TIME_RAIL_PAD = 'pt-1 text-right pr-0.5 sm:pt-[3px] sm:pr-3';
 /** Interactive Recap copy never drops below the 12px mobile readability floor. */
-// One way to reach notes on every item: an existing note is always shown
-// under it (tap to edit); an item without one gets this quiet "Add note",
-// shown on hover with a mouse and always on touch screens.
-const RECAP_ADD_NOTE_CLASS = 'ml-auto flex items-center gap-1 text-[13px] font-normal leading-5 text-muted-foreground/60 transition-[color,opacity] hover:text-foreground opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
+// Notes are written in one place: an existing note shows under its item (tap to edit); a task
+// without one gets a note line inside its editor (tap the title). No per-card "Add note" link.
+const PostcardSheet = lazy(() => import('@/components/PostcardSheet'));
+
 
 type MomentEditUpdates = Partial<Omit<Moment, 'location'>> & {
   location?: Moment['location'] | null;
@@ -98,6 +130,8 @@ interface TodayViewProps {
   recordedDates?: Set<string>;
   getMomentsForDate: (date: string) => Moment[];
   onAddMoment: (data: {
+    /** Deterministic id (keepsakes), so a retry or double tap is one row. */
+    id?: string;
     text?: string;
     emoji?: string;
     photos: string[];
@@ -109,7 +143,11 @@ interface TodayViewProps {
   onEditMoment?: (id: string, data: MomentEditUpdates) => void;
   onDeleteMoment?: (id: string) => void;
   onFocusLocationOnMap?: (location: { name: string; lat: number; lng: number }) => void;
+  /** Saved places already loaded by the app shell; feeds the inline place picker. */
+  savedPlaces?: CityWithPlaces[];
   todayMode?: TodayMode;
+  /** yyyy-MM-dd days with an open deadline: the week strip flags them. */
+  dueMarks?: Set<string>;
   onTodayModeChange?: (mode: TodayMode) => void;
   todosDone?: number;
   todosTotal?: number;
@@ -128,23 +166,30 @@ interface TodayViewProps {
   homepageImageUrl?: string;
   onOpenVoiceSheet?: (seedText?: string) => void;
   voiceSheetOpen?: boolean;
+  /** A moment just stuck on from the food wheel: Recap scrolls to it and its sticker presses on once. */
+  stuckMomentId?: string | null;
+  /** Opens the "What to eat" draw card. The Recap shows its margin-note entry only on today. */
+  onOpenFood?: () => void;
 }
 
 // Default emojis - will be overridden by useCustomOptions
 
 // Default values - will be overridden by props
+// The demo is pinned to 2026-04-08 (Index.tsx demoFixedDate).
+const DEMO_TODAY = new Date('2026-04-08T12:00:00');
 const DEFAULT_BEDTIME_HOUR = 23;
 const DEFAULT_BEDTIME_MINUTE = 30;
 const DEFAULT_WAKE_HOUR = 8;
 const DEFAULT_WAKE_MINUTE = 0;
 
-export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen }: TodayViewProps) {
+export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen, stuckMomentId, onOpenFood }: TodayViewProps) {
   const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
+  useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const isMobile = useIsMobile();
   const isDarkMode = useIsDarkMode();
   const { getWorkType } = useWorkTypes();
-  const { isDemo } = useAuth();
+  const { isDemo, user } = useAuth();
   const { defaultRecapTags, customRecapTags, allEmojis, orderedRecapTags } = useCustomOptions();
   const emojis = allEmojis;
   const quickTags = orderedRecapTags.map(key => {
@@ -174,6 +219,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const [inlineInsertText, setInlineInsertText] = useState('');
   const [inlineInsertSubmitting, setInlineInsertSubmitting] = useState(false);
   const inlineInsertRef = useRef<HTMLInputElement>(null);
+  // Photos attached to the inline "Fill in" composer: data URLs, same shape as the main composer's selectedPhotos.
+  const [inlineInsertPhotos, setInlineInsertPhotos] = useState<string[]>([]);
+  const inlineInsertFileRef = useRef<HTMLInputElement>(null);
   const [reminderConfig, setReminderConfig] = useState<{ enabled: boolean; intervalDays: number }>({ enabled: false, intervalDays: 30 });
   const { addReminder } = useReminders();
 
@@ -192,7 +240,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
 
   // Photo lightbox state
-  const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number } | null>(null);
+  // Recap summary line: the categories beyond the biggest one are behind a tap.
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [postcardReq, setPostcardReq] = useState<PostcardRequest | null>(null);
+  const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker'; postcard?: PostcardRequest; /** Set for a moment's own photos: the viewer can choose the main one. */ momentId?: string } | null>(null);
 
   // Moment timer state
   const [timerMomentId, setTimerMomentId] = useState<string | null>(null);
@@ -305,21 +356,36 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const [editingMoment, setEditingMoment] = useState<string | null>(null);
   const [editingTodoId, setEditingTodoId] = useState<string | null>(null);
   const [editingTodoTitle, setEditingTodoTitle] = useState('');
+  const [editingTodoNote, setEditingTodoNote] = useState('');
   const [editingImportedEventId, setEditingImportedEventId] = useState<string | null>(null);
   const [editingImportedEventTitle, setEditingImportedEventTitle] = useState('');
   const [expandedStreamIds, setExpandedStreamIds] = useState<Set<string>>(new Set());
+  // Merged same-name rows start collapsed; the key is the first segment's id.
+  const [expandedMergeIds, setExpandedMergeIds] = useState<Set<string>>(new Set());
+  // Small entries are folded into one line; opening one lifts it into a full card, "+N" opens a whole run.
+  const [liftedMiniIds, setLiftedMiniIds] = useState<Set<string>>(new Set());
+  const toggleMergeExpand = (id: string) => setExpandedMergeIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleStreamExpand = (id: string) => setExpandedStreamIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [editText, setEditText] = useState('');
-  // The editor is one text box like the composer: first line = title, the rest = note.
-  const [editBody, setEditBody] = useState('');
+  // The editor shows the title and, under it, a visible "Write a note…" line
+  // (the note used to hide on the lines under the title, with nothing saying so).
   const editTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const setEditBodyText = useCallback((v: string) => {
-    setEditBody(v);
-    const nl = v.indexOf('\n');
-    setEditText(nl === -1 ? v : v.slice(0, nl));
-    setEditDetailText(nl === -1 ? '' : v.slice(nl + 1));
-  }, []);
+  const editNoteRef = useRef<HTMLTextAreaElement | null>(null);
   const [editDetailText, setEditDetailText] = useState<string | null>(null);
+  // A new line in the title (Enter on a phone, or pasted lines) moves on to the note.
+  const setEditTitleText = useCallback((v: string) => {
+    const nl = v.indexOf('\n');
+    if (nl === -1) { setEditText(v); return; }
+    setEditText(v.slice(0, nl));
+    const moved = v.slice(nl + 1);
+    setEditDetailText(prev => [moved, prev ?? ''].filter(Boolean).join('\n'));
+    requestAnimationFrame(() => {
+      const el = editNoteRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(moved.length, moved.length);
+    });
+  }, []);
   const [editEmoji, setEditEmoji] = useState<string | null>(null);
   const [editLocation, setEditLocation] = useState<{ name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' } | null>(null);
   const [editPhotos, setEditPhotos] = useState<string[]>([]);
@@ -332,18 +398,74 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   // Which field the one moment editor opens on: title (tap title / pencil) or notes ("Add note" / tap note).
   const [editFocus, setEditFocus] = useState<'title' | 'notes'>('title');
   const [editLocationOpen, setEditLocationOpen] = useState(false);
+  // Recap (read) card: which moment is searching for a brand-new place.
+  const [placeSearchMomentId, setPlaceSearchMomentId] = useState<string | null>(null);
+  const placeOptions = useMemo(
+    () => buildPlaceOptions(savedPlaces, historyMoments ?? allMoments),
+    [savedPlaces, historyMoments, allMoments],
+  );
   const [editEmojiOpen, setEditEmojiOpen] = useState(false);
   const editFileInputRef = useRef<HTMLInputElement>(null);
   
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const editRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // "Cut out" on the draft's one photo turns it into a keepsake sticker (see useKeepsakeCapture).
+  const [keptPhoto, setKeptPhoto] = useState<KeptPhoto | null>(null);
+  const serverCutout = resolveCutoutMode() === 'server';
+  const [autoKeep, setAutoKeep] = useState(() => getAutoKeepsake());
+  const autoTriedRef = useRef<string | null>(null);
+  const selectedPhotosRef = useRef<string[]>([]);
+  selectedPhotosRef.current = selectedPhotos;
+  const keep = useKeepsakeCapture({
+    userId: user?.id ?? 'demo',
+    onReady: (kept) => {
+      // Only while the draft still holds the photo it was cut from (it may have been sent or swapped meanwhile).
+      if (selectedPhotosRef.current.length !== 1 || selectedPhotosRef.current[0] !== kept.sourceUrl) return;
+      setKeptPhoto(kept);
+      setSelectedPhotos([kept.dataUrl]);
+    },
+  });
+  /** The keepsake this draft sends: only while it is the one photo in the composer. */
+  const toggleAutoKeep = useCallback((on: boolean) => {
+    setAutoKeep(on);
+    setAutoKeepsake(on);
+    if (on) rememberKeepsakeConsent('server'); // the switch says the photo is sent to the server: that is the consent
+  }, []);
+  const draftKeepsake = keptPhoto && selectedPhotos.length === 1 && selectedPhotos[0] === keptPhoto.dataUrl ? keptPhoto : null;
+  // A cut-out that finishes after the draft was sent updates that saved moment in place (existing edit path).
+  const landRefs = useRef({ allMoments, getMomentsForDate, onEditMoment, t });
+  landRefs.current = { allMoments, getMomentsForDate, onEditMoment, t };
+  useEffect(() => registerKeepsakeLander({
+    land: ({ momentId, dateStr }, kept) => {
+      const { allMoments: all, getMomentsForDate: forDate, onEditMoment: edit, t: tr } = landRefs.current;
+      const moment = (all ?? []).find((m) => m.id === momentId) ?? forDate(dateStr).find((m) => m.id === momentId);
+      // Deleted meanwhile, or its photo was changed: leave it alone.
+      if (!moment || !edit || moment.photos.length !== 1) return false;
+      const tags = moment.tags ?? [];
+      edit(momentId, { photos: [kept.dataUrl], tags: tags.includes(KEEPSAKE_TAG) ? tags : [...tags, KEEPSAKE_TAG] });
+      toast.success(tr('recap.keepReady'));
+      return true;
+    },
+    failed: () => { toast(landRefs.current.t('recap.keepLateFailed')); },
+  }), []);
   const recapContentRef = useRef<HTMLDivElement>(null);
   const recapRightColRef = useRef<HTMLDivElement>(null);
+  const [recapMenuOpen, setRecapMenuOpen] = useState(false);
+  // The floating composer grows with its draft and attachments: publish its height so the Recap's end padding always clears it.
+  const dockObserver = useRef<ResizeObserver | null>(null);
+  const measureRecapDock = useCallback((el: HTMLDivElement | null) => {
+    dockObserver.current?.disconnect();
+    dockObserver.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const publish = () => recapContentRef.current?.style.setProperty('--recap-dock-h', `${el.offsetHeight}px`);
+    publish();
+    dockObserver.current = new ResizeObserver(publish);
+    dockObserver.current.observe(el);
+  }, []);
   const [recapInputDock, setRecapInputDock] = useState<{ left: number; width: number } | null>(null);
   const dailyArtwork = useMemo(() => getDailyArtwork(selectedDate), [selectedDate]);
   const [headerImageSrc, setHeaderImageSrc] = useState(homepageImageUrl || dailyArtwork.imageUrl);
-  const [timeBreakdownRange, setTimeBreakdownRange] = useState<TimeBreakdownRange>('today');
   
   
   const today = selectedDate;
@@ -359,6 +481,21 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   const autoLocDismissedRef = useRef(false);
   const autoLocBusyRef = useRef(false);
   const [locationAutoFilled, setLocationAutoFilled] = useState(false);
+  // Auto cut-out (opt-in, server only): exactly one attached photo starts a background cut-out, once per photo.
+  useEffect(() => {
+    if (selectedPhotos.length === 0) { autoTriedRef.current = null; return; }
+    if (!autoKeep || !serverCutout || selectedPhotos.length !== 1 || draftKeepsake || keep.busy || keep.pending) return;
+    if (autoTriedRef.current === selectedPhotos[0]) return;
+    const photo = selectedPhotos[0];
+    // A short pause, so picking several photos at once is seen as several and never starts a cut-out.
+    const timer = setTimeout(() => {
+      if (selectedPhotosRef.current.length !== 1 || selectedPhotosRef.current[0] !== photo) return;
+      autoTriedRef.current = photo;
+      const blob = dataUrlToBlob(photo);
+      if (blob) keep.start(blob, photo);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [autoKeep, serverCutout, selectedPhotos, draftKeepsake, keep.busy, keep.pending, keep.start]);
   const composing = Boolean(text.trim() || selectedPhotos.length > 0);
   useEffect(() => {
     if (!composing || !isSelectedToday || selectedLocation || autoLocDismissedRef.current || autoLocBusyRef.current) return;
@@ -368,8 +505,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     let cancelled = false;
     void (async () => {
       try {
-        const [{ getGeoPosition, classifyGeoError }, { reversePlace }, { capturePlaceOptions }] = await Promise.all([
-          import('@/lib/geolocation'), import('@/lib/geoClient'), import('@/lib/capturePlace'),
+        const [{ getGeoPosition, classifyGeoError }, { reversePlace }, { autoFillCapturePlace }, { loadGazetteer }] = await Promise.all([
+          import('@/lib/geolocation'), import('@/lib/geoClient'), import('@/lib/capturePlace'), import('@/lib/placeGeo'),
         ]);
         let here: { lat: number; lng: number };
         try {
@@ -380,17 +517,18 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           }
           return;
         }
-        let reverse: { name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' } | null = null;
+        let place: Awaited<ReturnType<typeof reversePlace>> | null = null;
         try {
-          const place = await reversePlace({ lat: here.lat, lng: here.lng, lang });
-          reverse = { name: place.name || (lang === 'zh' ? '当前位置' : 'Current location'), lat: place.lat, lng: place.lng, category: (place.category || 'other') as 'other' };
+          place = await reversePlace({ lat: here.lat, lng: here.lng, lang });
         } catch {
-          reverse = { name: lang === 'zh' ? '当前位置' : 'Current location', lat: here.lat, lng: here.lng, category: 'other' };
+          place = null;
         }
         const known = (historyMoments ?? [])
           .filter(m => m.location && Number.isFinite(m.location.lat) && Number.isFinite(m.location.lng))
           .map(m => ({ name: m.location!.name, lat: m.location!.lat, lng: m.location!.lng, category: m.location!.category }));
-        const { chosen } = capturePlaceOptions(here, known, reverse);
+        // No real name from reverse geocoding: leave the place empty (a known place in range may still match).
+        await loadGazetteer(); // local chunk: lets a remote spot be named "Near X" instead of coordinates
+        const chosen = autoFillCapturePlace(here, known, place, lang);
         if (cancelled || !chosen || autoLocDismissedRef.current) return;
         setSelectedLocation(prev => prev ?? chosen);
         setLocationAutoFilled(true);
@@ -485,6 +623,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     return !(moment.text || '').includes('(sample)');
   };
 
+  // Moments that appeared after the day was first shown get the doodle entrance
+  // (the same pop + draw-in as a new task); rows present on load stay still.
+  const freshTrack = useRef<{ date: string; seen: Set<string>; fresh: Set<string>; primed: boolean } | null>(null);
+
   const timelineItems = useMemo(() => {
     type TimelineItem =
       | { type: 'todo'; data: Todo; time: Date; endTime?: Date; isPlanOutline?: boolean }
@@ -521,7 +663,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       items.push({ type: 'todo', data: todo, time, endTime, isPlanOutline: true });
     });
 
+    const shownTodos = items.filter(it => it.type === 'todo' && !it.isPlanOutline).map(it => it.data as Todo);
     sortedMoments.forEach(moment => {
+      if (isDuplicateFocusSession(moment, shownTodos)) return;
       const time = moment.timer_started_at ? parseISO(moment.timer_started_at) : parseISO(moment.createdAt);
       const endTime = moment.timer_ended_at ? parseISO(moment.timer_ended_at) : undefined;
       items.push({ type: 'moment', data: moment, time, endTime });
@@ -541,136 +685,39 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     return items;
   }, [completedTodos, allTodos, sortedMoments, importedEvents]);
 
-  const todayTimeBreakdownRows = useMemo(() => {
-    return timelineItems
-      .filter((item) => !item.isPlanOutline && !!item.endTime)
-      .map((item) => {
-        const title = item.type === 'todo'
-          ? item.data.title
-          : item.type === 'moment'
-            ? item.data.text
-            : item.data.title;
-        const tags = item.type === 'todo' ? item.data.tags : item.type === 'moment' ? item.data.tags : undefined;
-        const workType = item.type === 'todo'
-          ? getWorkType({ entity: 'todo', id: item.data.id, title, tags })
-          : item.type === 'moment'
-            ? getWorkType({ entity: 'moment', id: item.data.id, title, text: title, tags })
-            : 'shallow';
-        const startMs = item.time.getTime();
-        const endMs = item.endTime ? item.endTime.getTime() : startMs;
-        const durationMin = Math.max(0, Math.round((endMs - startMs) / 60000));
-        return { workType, durationMin };
-      });
-  }, [timelineItems, getWorkType]);
+  const freshMomentIds = (() => {
+    const ids = timelineItems.filter(it => it.type === 'moment').map(it => (it.data as Moment).id);
+    let tr = freshTrack.current;
+    if (!tr || tr.date !== selectedDateStr) tr = freshTrack.current = { date: selectedDateStr, seen: new Set(), fresh: new Set(), primed: false };
+    if (!tr.primed) {
+      // Baseline: whatever is there when the day first has content is not "new".
+      if (ids.length > 0) { ids.forEach(id => tr!.seen.add(id)); tr.primed = true; }
+    } else {
+      for (const id of ids) if (!tr.seen.has(id)) { tr.seen.add(id); tr.fresh.add(id); }
+    }
+    return tr.fresh;
+  })();
 
-  const todayTimeBreakdown = useMemo(() => {
-    return buildTodayWorkTypeBreakdown(todayTimeBreakdownRows);
-  }, [todayTimeBreakdownRows]);
 
-  const rangedMomentTimeBreakdown = useMemo(() => {
-    if (!historyMoments?.length) return [];
-    const selectedDateKey = format(selectedDate, 'yyyy-MM-dd');
-    const rangeStart = timeBreakdownRange === 'week'
-      ? startOfWeek(selectedDate, { weekStartsOn: 1 })
-      : new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
-    const rangeEnd = timeBreakdownRange === 'week'
-      ? addDays(rangeStart, 6)
-      : new Date(selectedDate.getFullYear(), selectedDate.getMonth() + 1, 0);
-    const startKey = format(rangeStart, 'yyyy-MM-dd');
-    const endKey = format(rangeEnd, 'yyyy-MM-dd');
-
-    const historicalRows = historyMoments
-        .filter((moment) => {
-          if (moment.date < startKey || moment.date > endKey) return false;
-          if (moment.date === selectedDateKey) return false;
-          return true;
-        })
-        .map((moment) => {
-          const title = parseSubtitleDetail(moment.text).subtitle || '';
-          const workType = getWorkType({
-            entity: 'moment',
-            id: moment.id,
-            title,
-            text: title,
-            tags: moment.tags,
-          });
-          let durationMin = 0;
-          if (moment.timer_started_at && moment.timer_ended_at) {
-            const startMs = parseISO(moment.timer_started_at).getTime();
-            const endMs = parseISO(moment.timer_ended_at).getTime();
-            if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
-              durationMin = Math.max(0, Math.round((endMs - startMs) / 60000));
-            }
-          } else if ((moment.timer_seconds || 0) > 0) {
-            durationMin = Math.max(0, Math.round((moment.timer_seconds || 0) / 60));
-          }
-          return { workType, durationMin };
-        });
-
-    return buildTodayWorkTypeBreakdown([
-      ...todayTimeBreakdownRows,
-      ...historicalRows,
-    ]);
-  }, [historyMoments, selectedDate, timeBreakdownRange, getWorkType, todayTimeBreakdownRows]);
-
-  const activeTimeBreakdown = timeBreakdownRange === 'today' ? todayTimeBreakdown : rangedMomentTimeBreakdown;
-  // Don't keep a tall empty "Time Breakdown" card on mobile days with no timed
-  // aggregates — it pushes Timeline off-screen for almost no information.
-  const shouldShowTimeBreakdownCard = activeTimeBreakdown.length > 0;
-  const priorityAlignment = useMemo(() => {
-    const rankedTodos = [...(allTodos ?? [])]
-      .filter((todo) => !todo.parent_due_id && todo.date === selectedDateStr)
-      .sort((a, b) => a.sort_order - b.sort_order);
-
-    if (rankedTodos.length === 0) return null;
-
-    const topTodos = rankedTodos.slice(0, Math.min(2, rankedTodos.length));
-    if (topTodos.length === 0) return null;
-
-    const actualMinutesForTodo = (todo: Todo) => {
-      if ((todo.timer_seconds || 0) > 0) {
-        return Math.max(0, Math.round((todo.timer_seconds || 0) / 60));
+  // A dish just stuck on from the food wheel: bring its sticker to the middle of the page.
+  // Waits a couple of frames: arriving from another tab, the shell scrolls the page back to the top first.
+  const momentCount = timelineItems.length;
+  useEffect(() => {
+    if (!stuckMomentId || todayMode !== 'recap') return;
+    let frames = 0;
+    let raf = 0;
+    const tick = () => {
+      frames += 1;
+      const el = Array.from(document.querySelectorAll<HTMLElement>('[data-entry-id]')).find(n => n.dataset.entryId === stuckMomentId);
+      if (el && frames >= 3) {
+        el.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        return;
       }
-      if (!todo.timer_started_at || !todo.timer_ended_at) return 0;
-      const startMs = parseISO(todo.timer_started_at).getTime();
-      const endMs = parseISO(todo.timer_ended_at).getTime();
-      if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 0;
-      return Math.max(0, Math.round((endMs - startMs) / 60000));
+      if (frames < 30) raf = requestAnimationFrame(tick);
     };
-
-    const topTodoIds = new Set(topTodos.map((todo) => todo.id));
-    const timedTodos = rankedTodos.map((todo) => ({ todo, actualMin: actualMinutesForTodo(todo) }));
-    const totalTrackedMin = timedTodos.reduce((sum, entry) => sum + entry.actualMin, 0);
-    const topTrackedMin = timedTodos
-      .filter((entry) => topTodoIds.has(entry.todo.id))
-      .reduce((sum, entry) => sum + entry.actualMin, 0);
-    const touchedTopCount = topTodos.filter((todo) => actualMinutesForTodo(todo) > 0 || todo.is_completed).length;
-    const completedTopCount = topTodos.filter((todo) => todo.is_completed).length;
-    const sharePct = totalTrackedMin > 0 ? Math.round((topTrackedMin / totalTrackedMin) * 100) : 0;
-    const firstUntouched = topTodos.find((todo) => actualMinutesForTodo(todo) <= 0 && !todo.is_completed) ?? null;
-    const strongestLowerPriority = timedTodos
-      .filter((entry) => !topTodoIds.has(entry.todo.id) && entry.actualMin > 0)
-      .sort((a, b) => b.actualMin - a.actualMin)[0] ?? null;
-
-    if (totalTrackedMin === 0 && completedTopCount === 0) return null;
-
-    const tone = sharePct >= 60 && touchedTopCount === topTodos.length
-      ? 'aligned'
-      : sharePct >= 40 || touchedTopCount > 0
-        ? 'mixed'
-        : 'drifted';
-
-    return {
-      tone,
-      topCount: topTodos.length,
-      sharePct,
-      touchedTopCount,
-      completedTopCount,
-      firstUntouchedTitle: firstUntouched?.title ?? null,
-      strongestLowerPriorityTitle: strongestLowerPriority?.todo.title ?? null,
-      strongestLowerPriorityMin: strongestLowerPriority?.actualMin ?? 0,
-    };
-  }, [allTodos, selectedDateStr]);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [stuckMomentId, todayMode, momentCount]);
 
   // Click outside saves, through the same saveEdit as the Save button (so time edits aren't dropped).
   const saveEditRef = useRef<() => void>(() => {});
@@ -687,13 +734,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
   // Inline timeline insertion handler
   const handleInlineInsert = useCallback(async (timeStr: string) => {
-    if (inlineInsertSubmitting || !inlineInsertText.trim()) return;
+    if (inlineInsertSubmitting || (!inlineInsertText.trim() && inlineInsertPhotos.length === 0)) return;
     setInlineInsertSubmitting(true);
     try {
       // If no emoji provided, classify mood from text
       const insertText = inlineInsertText.trim();
       const moodEmoji = insertText ? classifyMood(insertText).emoji : null;
-      const result = await onAddMoment({ text: insertText, photos: [], emoji: moodEmoji || undefined });
+      const { title: insertTitle, note: insertNote } = splitTitleNote(insertText);
+      const result = await onAddMoment({ text: joinTitleNote(insertTitle, insertNote), photos: inlineInsertPhotos, emoji: moodEmoji || undefined });
       if (result && result.id && onEditMoment) {
         const dateStr = format(selectedDate, 'yyyy-MM-dd');
         const startISO = new Date(`${dateStr}T${timeStr}:00`).toISOString();
@@ -704,11 +752,12 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         } as Partial<Moment>));
       }
       setInlineInsertText('');
+      setInlineInsertPhotos([]);
       setInlineInsertTime(null);
     } finally {
       setInlineInsertSubmitting(false);
     }
-  }, [inlineInsertSubmitting, inlineInsertText, onAddMoment, onEditMoment, selectedDate]);
+  }, [inlineInsertSubmitting, inlineInsertText, inlineInsertPhotos, onAddMoment, onEditMoment, selectedDate]);
 
   const handleSend = useCallback(async () => {
     if (isSubmitting || (!text.trim() && !selectedLocation && !selectedEmoji && selectedPhotos.length === 0 && selectedLinks.length === 0 && selectedTags.length === 0)) return;
@@ -716,12 +765,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     setIsSubmitting(true);
     try {
       const rawText = lightlyPolishRecapText(text);
-      
-      let finalText = rawText || undefined;
-      if (rawText && shouldSummarize(rawText)) {
-        const { title, detail } = buildLocalSummary(rawText);
-        finalText = detail ? title + DETAIL_SEPARATOR + detail : title;
-      }
+      // Lines under the first are the note (they used to be flattened into the title).
+      const finalText = momentTextFromComposer(text);
 
       // If user didn't pick an emoji, try to auto-classify from text (only when there's text)
       let chosenEmoji: string | undefined = selectedEmoji || undefined;
@@ -730,14 +775,17 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         if (cls.emoji) chosenEmoji = cls.emoji;
       }
 
+      const finalTags = draftKeepsake ? [...allFinalTags, KEEPSAKE_TAG] : allFinalTags;
       const result = await onAddMoment({
+        ...(draftKeepsake ? { id: draftKeepsake.id } : {}),
         text: finalText,
         emoji: chosenEmoji,
         photos: selectedPhotos,
         links: selectedLinks,
         location: selectedLocation || undefined,
-        tags: allFinalTags.length > 0 ? allFinalTags : undefined,
+        tags: finalTags.length > 0 ? finalTags : undefined,
       });
+      keep.settle({ momentId: result ? result.id : undefined, dateStr: format(selectedDate, 'yyyy-MM-dd'), photos: selectedPhotos });
 
       if (result && result.id && inputStartTime && onEditMoment) {
         const dateStr = format(selectedDate, 'yyyy-MM-dd');
@@ -765,6 +813,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       setSelectedEmoji(null);
       setSelectedLocation(null);
       setSelectedPhotos([]);
+      setKeptPhoto(null);
       setSelectedLinks([]);
       setSelectedTags([]);
       setReminderConfig({ enabled: false, intervalDays: 30 });
@@ -776,7 +825,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     } finally {
       setIsSubmitting(false);
     }
-  }, [isSubmitting, text, selectedEmoji, selectedLocation, selectedPhotos, selectedLinks, selectedTags, onAddMoment, inputStartTime, inputEndTime, selectedDate, onEditMoment, reminderConfig, addReminder, allFinalTags]);
+  }, [isSubmitting, text, selectedEmoji, selectedLocation, selectedPhotos, selectedLinks, selectedTags, onAddMoment, inputStartTime, inputEndTime, selectedDate, onEditMoment, reminderConfig, addReminder, allFinalTags, draftKeepsake, keep.settle]);
 
   const addLinkPreview = useCallback(async (rawUrl: string) => {
     const url = normalizeUrl(rawUrl);
@@ -836,20 +885,18 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                   if (isSubmitting || !canSend) return;
                   setIsSubmitting(true);
                   try {
-                    const rawText = lightlyPolishRecapText(text);
-                    let finalText = rawText || undefined;
-                    if (rawText && shouldSummarize(rawText)) {
-                      const { title, detail } = buildLocalSummary(rawText);
-                      finalText = detail ? title + DETAIL_SEPARATOR + detail : title;
-                    }
+                    const finalText = momentTextFromComposer(text);
+                    const finalTags = draftKeepsake ? [...allFinalTags, KEEPSAKE_TAG] : allFinalTags;
                     const result = await onAddMoment({
+                      ...(draftKeepsake ? { id: draftKeepsake.id } : {}),
                       text: finalText,
                       emoji: selectedEmoji || undefined,
                       photos: selectedPhotos,
                       links: selectedLinks,
                       location: selectedLocation || undefined,
-                      tags: allFinalTags.length > 0 ? allFinalTags : undefined,
+                      tags: finalTags.length > 0 ? finalTags : undefined,
                     });
+                    keep.settle({ momentId: result ? result.id : undefined, dateStr: format(selectedDate, 'yyyy-MM-dd'), photos: selectedPhotos });
                     if (result && result.id && inputStartTime && onEditMoment) {
                       const dateStr = format(selectedDate, 'yyyy-MM-dd');
                       const startISO = new Date(`${dateStr}T${inputStartTime}:00`).toISOString();
@@ -863,7 +910,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                     if (reminderConfig.enabled && result) {
                       await addReminder(text.trim() || selectedEmoji || 'Reminder', reminderConfig.intervalDays, `From moment: ${text.trim()}`);
                     }
-                    setText(''); setSelectedEmoji(null); setSelectedLocation(null); setSelectedPhotos([]); setSelectedLinks([]); setSelectedTags([]);
+                    setText(''); setSelectedEmoji(null); setSelectedLocation(null); setSelectedPhotos([]); setKeptPhoto(null); setSelectedLinks([]); setSelectedTags([]);
                     setReminderConfig({ enabled: false, intervalDays: 30 });
                     setInputStartTime(format(new Date(), 'HH:mm')); setInputEndTime(format(new Date(), 'HH:mm'));
                     if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -899,6 +946,61 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     }
   };
 
+  const addInlineInsertFiles = (files: File[]) => {
+    const validFiles = files.filter(f => validatePhotoFile(f));
+    if (!validFiles.length || !canAddMorePhotos(inlineInsertPhotos.length, validFiles.length)) return;
+    validFiles.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const dataUrl = event.target?.result as string;
+        if (dataUrl) setInlineInsertPhotos(prev => [...prev, dataUrl]);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleInlineInsertFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.currentTarget.files || []);
+    e.currentTarget.value = '';
+    addInlineInsertFiles(files);
+  };
+
+  const handleInlineInsertPaste = (e: React.ClipboardEvent) => {
+    const files = Array.from(e.clipboardData?.items || [])
+      .filter(item => item.type.startsWith('image/'))
+      .map(item => item.getAsFile())
+      .filter((f): f is File => !!f);
+    if (!files.length) return;
+    e.preventDefault();
+    addInlineInsertFiles(files);
+  };
+
+  const closeInlineInsert = () => {
+    setInlineInsertTime(null);
+    setInlineInsertText('');
+    setInlineInsertPhotos([]);
+  };
+
+  // Tapping elsewhere closes an EMPTY "Fill in" box. Once something is typed
+  // or a photo is added it stays until sent or cancelled with ×, so a stray
+  // tap never throws a draft away.
+  const inlineInsertBoxRef = useRef<HTMLDivElement>(null);
+  const inlineInsertEmpty = !inlineInsertText.trim() && inlineInsertPhotos.length === 0;
+  useEffect(() => {
+    if (inlineInsertTime === null || !inlineInsertEmpty) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target || inlineInsertBoxRef.current?.contains(target)) return;
+      // Popovers and menus opened from the box render in portals.
+      if (target.closest('[data-radix-popper-content-wrapper], [role="dialog"], [role="menu"], [role="listbox"]')) return;
+      setInlineInsertTime(null);
+      setInlineInsertText('');
+      setInlineInsertPhotos([]);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [inlineInsertTime, inlineInsertEmpty]);
+
   const handlePhotoClick = () => {
     // Open the native picker in the user gesture. On iOS it already offers
     // camera and library choices, so another sheet duplicates the same step.
@@ -927,6 +1029,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   };
 
   const removePhoto = (index: number) => {
+    if (keep.busy) keep.cancel(); // the photo being cut out is going away
     setSelectedPhotos(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -936,8 +1039,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     setEditFocus(focus);
     setEditText(subtitle);
     setEditDetailText(detail ?? '');
-    // "Add note" on a moment without one: start on a fresh line under the title.
-    setEditBody(detail?.trim() ? `${subtitle}\n${detail}` : focus === 'notes' ? `${subtitle}\n` : subtitle);
     setEditEmoji(moment.emoji || null);
     setEditLocation(moment.location ? { ...moment.location, category: moment.location.category || 'other' } : null);
     setEditPhotos(uniquePhotoList(moment.photos || []));
@@ -968,40 +1069,13 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     
   };
 
-  // "+" after a moment's photos: pick photos and save them straight onto the
-  // moment — no need to open the editor first.
-  const quickPhotoInputRef = useRef<HTMLInputElement>(null);
-  const quickPhotoMomentRef = useRef<Moment | null>(null);
-  const openQuickPhoto = (moment: Moment) => {
-    quickPhotoMomentRef.current = moment;
-    quickPhotoInputRef.current?.click();
-  };
-  const handleQuickPhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.currentTarget.files || []);
-    e.currentTarget.value = '';
-    const moment = quickPhotoMomentRef.current;
-    if (!moment || !files.length || !onEditMoment) return;
-    const valid = files.filter(f => validatePhotoFile(f));
-    if (!canAddMorePhotos(moment.photos.length, valid.length)) return;
-    const urls = await Promise.all(valid.map(file => new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (ev) => resolve((ev.target?.result as string) || '');
-      reader.onerror = () => resolve('');
-      reader.readAsDataURL(file);
-    })));
-    const added = urls.filter(Boolean);
-    if (added.length) onEditMoment(moment.id, { photos: uniquePhotoList([...moment.photos, ...added]) } as Partial<Moment>);
-  };
-
   const removeEditPhoto = (index: number) => {
     setEditPhotos(prev => prev.filter((_, i) => i !== index));
   };
 
   const saveEdit = () => {
     if (editingMoment && onEditMoment) {
-      const trimmedTitle = editText.trim();
-      const trimmedDetail = editDetailText?.trim();
-      const finalText = trimmedDetail ? trimmedTitle + DETAIL_SEPARATOR + trimmedDetail : trimmedTitle;
+      const finalText = joinTitleNote(editText, editDetailText);
       const timeUpdate: Partial<Moment> = {};
       const original = editMomentRef.current;
       if (original?.id === editingMoment && original.timer_started_at && editTimeStart) {
@@ -1033,15 +1107,22 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   };
   saveEditRef.current = saveEdit;
 
-  // Opening the editor from "Add note" / a note puts the caret at the end (in
-  // the note); from the title, at the end of the first line.
+  // The note line grows with what is written (long notes wrap, never scroll inside a tiny box).
+  useLayoutEffect(() => {
+    const el = editNoteRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [editDetailText, editingMoment]);
+
+  // Opening the editor from a note puts the caret at the end of the note;
+  // from anywhere else, at the end of the title.
   useEffect(() => {
     if (!editingMoment) return;
     const id = requestAnimationFrame(() => {
-      const el = editTextareaRef.current;
+      const el = editFocus === 'notes' ? editNoteRef.current : editTextareaRef.current;
       if (!el) return;
-      const nl = el.value.indexOf('\n');
-      const pos = editFocus === 'notes' || nl === -1 ? el.value.length : nl;
+      const pos = el.value.length;
       el.focus();
       el.setSelectionRange(pos, pos);
     });
@@ -1052,7 +1133,11 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     if (todayMode === 'plan') return;
 
     const updateRecapInputDock = () => {
-      const el = recapRightColRef.current ?? recapContentRef.current;
+      if (dockMeasureBlocked()) return;
+      // On a phone Recap is one column: measure the pane itself, not the padded
+      // column inside it, so the dock lines up with the Tasks dock and the
+      // Recap/Tasks pill beside it leaves the input room for its placeholder.
+      const el = isMobile ? (recapContentRef.current ?? recapRightColRef.current) : (recapRightColRef.current ?? recapContentRef.current);
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const gutter = 8;
@@ -1068,18 +1153,16 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
     const resizeObserver = typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(() => updateRecapInputDock())
       : null;
-    const observe = recapRightColRef.current ?? recapContentRef.current;
+    const observe = isMobile ? (recapContentRef.current ?? recapRightColRef.current) : (recapRightColRef.current ?? recapContentRef.current);
     if (resizeObserver && observe) resizeObserver.observe(observe);
 
-    window.addEventListener('resize', updateRecapInputDock);
-    window.addEventListener('scroll', updateRecapInputDock, true);
+    const unsubscribe = subscribeDockMeasure(updateRecapInputDock);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateRecapInputDock);
-      window.removeEventListener('scroll', updateRecapInputDock, true);
+      unsubscribe();
     };
-  }, [todayMode]);
+  }, [todayMode, isMobile]);
 
   const canSend = text.trim() || selectedLocation || selectedEmoji || selectedPhotos.length > 0 || selectedLinks.length > 0 || selectedTags.length > 0;
 
@@ -1115,82 +1198,36 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
       )}
 
       {/* Photo lightbox — swipe / arrows; counter instead of N dots for large sets */}
-      <input ref={quickPhotoInputRef} type="file" accept="image/*" multiple onChange={(e) => { void handleQuickPhotoChange(e); }} className="hidden" />
       {lightboxPhotos && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-background/95 backdrop-blur-sm animate-fade-in"
-          onClick={() => setLightboxPhotos(null)}
-          onKeyDown={(e) => {
-            if (!lightboxPhotos) return;
-            if (e.key === 'Escape') setLightboxPhotos(null);
-            if (e.key === 'ArrowRight' && lightboxPhotos.index < lightboxPhotos.photos.length - 1) {
-              setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index + 1 });
-            }
-            if (e.key === 'ArrowLeft' && lightboxPhotos.index > 0) {
-              setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index - 1 });
-            }
-          }}
-          role="dialog"
-          aria-modal="true"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxPhotos(null)}
-            className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-10 rounded-full bg-background/70 p-2 text-muted-foreground hover:text-foreground"
-            aria-label="Close"
-          >
-            <X size={22} />
-          </button>
-          <div
-            className="relative flex w-full max-w-[96vw] flex-col items-center gap-3 px-2"
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={(e) => {
-              (e.currentTarget as HTMLElement).dataset.touchX = String(e.touches[0]?.clientX ?? 0);
-            }}
-            onTouchEnd={(e) => {
-              const start = Number((e.currentTarget as HTMLElement).dataset.touchX || 0);
-              const end = e.changedTouches[0]?.clientX ?? start;
-              const dx = end - start;
-              if (Math.abs(dx) < 48) return;
-              if (dx < 0 && lightboxPhotos.index < lightboxPhotos.photos.length - 1) {
-                setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index + 1 });
-              } else if (dx > 0 && lightboxPhotos.index > 0) {
-                setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index - 1 });
-              }
-            }}
-          >
-            <StorageImage
-              src={lightboxPhotos.photos[lightboxPhotos.index]}
-              alt=""
-              className="max-h-[78vh] max-w-full rounded-xl object-contain"
-            />
-            {lightboxPhotos.photos.length > 1 && (
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  disabled={lightboxPhotos.index === 0}
-                  onClick={() => setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index - 1 })}
-                  className="rounded-full border border-border/50 bg-background/80 p-2 text-foreground disabled:opacity-30"
-                  aria-label="Previous photo"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                <span className="min-w-[4.5rem] text-center tabular-nums text-[12px] text-muted-foreground">
-                  {lightboxPhotos.index + 1} / {lightboxPhotos.photos.length}
-                </span>
-                <button
-                  type="button"
-                  disabled={lightboxPhotos.index >= lightboxPhotos.photos.length - 1}
-                  onClick={() => setLightboxPhotos({ ...lightboxPhotos, index: lightboxPhotos.index + 1 })}
-                  className="rounded-full border border-border/50 bg-background/80 p-2 text-foreground disabled:opacity-30"
-                  aria-label="Next photo"
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <PhotoLightbox
+          photos={lightboxPhotos.photos}
+          index={lightboxPhotos.index}
+          kind={lightboxPhotos.kind}
+          onIndexChange={(index) => setLightboxPhotos({ ...lightboxPhotos, index })}
+          onClose={() => setLightboxPhotos(null)}
+          closeLabel={lang === 'zh' ? '关闭' : 'Close'}
+          action={lightboxPhotos.postcard ? {
+            label: t('postcard.action'),
+            onClick: () => { const req = lightboxPhotos.postcard!; setLightboxPhotos(null); setPostcardReq(req); },
+          } : lightboxPhotos.momentId && onEditMoment && lightboxPhotos.photos.length > 1 && lightboxPhotos.index > 0 ? {
+            // The first photo is the moment's main (big) print: this one moves to the front.
+            label: t('recap.setMainPhoto'),
+            testId: 'lightbox-set-main',
+            onClick: () => {
+              const next = photoToFront(lightboxPhotos.photos, lightboxPhotos.index);
+              onEditMoment(lightboxPhotos.momentId!, { photos: next });
+              setLightboxPhotos({ ...lightboxPhotos, photos: next, index: 0 });
+            },
+          } : undefined}
+          note={lightboxPhotos.momentId && lightboxPhotos.photos.length > 1 && lightboxPhotos.index === 0 ? t('recap.mainPhoto') : undefined}
+          className="z-[60]"
+        />
+      )}
+
+      {postcardReq && (
+        <Suspense fallback={null}>
+          <PostcardSheet request={postcardReq} onClose={() => setPostcardReq(null)} />
+        </Suspense>
       )}
 
       {/* Moment timer summary */}
@@ -1226,22 +1263,23 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
         type="file"
         accept="image/*"
         multiple
+        data-testid="composer-photo-input"
         onChange={handleFileChange}
         className="hidden"
       />
       {/* Date + painting — balanced split on phone (image leads, date breathes). */}
-      <div className="overflow-hidden px-3 pb-1.5 pt-2 sm:px-6">
+      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header">
         <div className="flex items-stretch gap-3 sm:gap-5">
           {/* Left: homepage image */}
           <div
-            className="relative w-[46%] flex-shrink-0 overflow-hidden rounded-2xl select-none sm:w-[58%] lg:w-[66%]"
+            className="relative w-[64%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
             style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
             onDragStart={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
           >
             <StorageImage
               src={headerImageSrc}
-              alt={homepageImageUrl ? 'Home image' : `${dailyArtwork.title} by ${dailyArtwork.artist}`}
+              alt={headerImageAlt(headerImageSrc, dailyArtwork, { monet: monetPainting, still: dailyPainting }, !!homepageImageUrl)}
               draggable={false}
               referrerPolicy="no-referrer"
               style={{
@@ -1266,7 +1304,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 href={dailyArtwork.artworkUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-12px)] truncate rounded-full bg-background/78 px-2 py-1 text-[9px] font-medium text-foreground/75 backdrop-blur-md transition-colors hover:text-foreground sm:bottom-2 sm:left-2 sm:text-[10px]"
+                className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-12px)] truncate rounded-full bg-background/78 px-2 py-1 text-caption2 font-medium text-foreground/75 backdrop-blur-md transition-colors hover:text-foreground sm:bottom-2 sm:left-2 sm:text-caption2"
                 title={`${dailyArtwork.title} — ${dailyArtwork.artist}, ${dailyArtwork.year}`}
               >
                 {dailyArtwork.title} · {dailyArtwork.artist}
@@ -1274,26 +1312,31 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
             )}
           </div>
 
-          {/* Right: day leads; month/year follow as one compact metadata block. */}
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:w-[38%] sm:flex-none sm:gap-3 lg:w-[32%]">
-            <span className="text-[26px] font-light tabular-nums leading-none tracking-[-0.03em] text-foreground sm:text-[30px] lg:text-[36px]">
-              {format(today, 'd')}
-            </span>
-            <div className="min-w-0 border-l border-border/55 pl-2.5 sm:pl-3">
-              <span className="block truncate text-[14px] font-semibold leading-tight tracking-[-0.01em] text-primary sm:text-[19px] lg:text-[23px]">
-                {formatDate(today, 'MMMM')}
+          {/* Right: date on top, Plan/Recap switch below. On phone it reads
+              month, then the day numeral with weekday · year right under it, so
+              the month never sits between the day and its weekday (owner). */}
+          <div className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
+            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col items-end justify-end gap-1 sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
+              <span className="text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
+                {format(today, 'd')}
               </span>
-              <div className="mt-1 flex min-w-0 items-center gap-1 text-[11px] leading-none text-muted-foreground/80 sm:gap-1.5 sm:text-[15px] lg:text-[18px]">
-                <span className="shrink-0 tabular-nums">{formatDate(today, 'yyyy')}</span>
-                <span className="text-muted-foreground/55">·</span>
-                <span className="min-w-0 truncate">{formatDate(today, 'EEE')}</span>
+              <div className="contents min-w-0 max-w-full text-right sm:block sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
+                <span data-testid="today-month" className="order-first block max-w-full break-words text-title2 font-bold italic leading-tight text-primary sm:order-none">
+                  {formatDate(today, 'MMMM')}
+                </span>
+                <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
+                  <span className="min-w-0 truncate sm:hidden">{formatDate(today, 'EEE')}</span>
+                  <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, 'EEEE')}</span>
+                  <span className="text-muted-foreground/55">·</span>
+                  <span className="shrink-0 tabular-nums">{formatDate(today, 'yyyy')}</span>
+                </div>
               </div>
             </div>
             {onTodayModeChange && (
               <TodayModeToggle
                 mode={todayMode === 'plan' ? 'plan' : 'recap'}
                 onChange={onTodayModeChange}
-                className="ml-auto hidden shrink-0 md:inline-flex"
+                className="hidden shrink-0 md:inline-flex"
               />
             )}
           </div>
@@ -1302,8 +1345,10 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
       <WeekDateBar
         selectedDate={today}
+        todayDate={isDemo ? DEMO_TODAY : undefined}
         onDateSelect={onSelectedDateChange}
         recordedDates={recordedDates}
+        dueMarks={dueMarks}
         onTaskMove={async (taskId: string, newDate: string) => {
           const todo = allTodos?.find(t => t.id === taskId);
           if (!todo) {
@@ -1327,16 +1372,26 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
       {/* Floating bottom input bar */}
       {/* Hidden while a moment is being edited so it never covers the card's Save. */}
-      {!voiceSheetOpen && recapInputDock && !editingMoment && <div
-        className="fixed z-20 pointer-events-none"
+      {!voiceSheetOpen && recapInputDock && !editingMoment && inlineInsertTime === null && <div
+        ref={measureRecapDock}
+        className="today-dock-shift fixed recap-dock z-20 pointer-events-none"
         style={{
           left: recapInputDock.left,
           width: recapInputDock.width,
-          bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+          bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px))',
         }}
       >
-        <div className="pointer-events-auto">
+        {/* Page-colour backdrop behind the pill and the safe area: scrolled content fades out under it instead of colliding. */}
+        <div
+          aria-hidden
+          data-testid="recap-dock-backdrop"
+          className="recap-dock-backdrop pointer-events-none absolute inset-x-[-0.5rem] -top-8"
+          style={{ bottom: 'calc(-1 * (max(0.75rem, env(safe-area-inset-bottom)) + var(--today-switcher-h, 0px)))' }}
+        />
+        <div className="pointer-events-auto relative">
         <Composer
+          fade
+          ruled={!isMobile}
           value={text}
           onChange={setText}
           onSubmit={() => { void handleSend(); }}
@@ -1349,32 +1404,40 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           dictation
           dictationLang={lang === 'zh' ? 'zh-CN' : 'en-US'}
           onSortDictation={onOpenVoiceSheet}
-          attachments={(selectedTags.length > 0 || autoDetectedTags.length > 0 || selectedPhotos.length > 0 || selectedLinks.length > 0 || isResolvingLink || selectedLocation) ? (
+          attachments={(selectedTags.length > 0 || autoDetectedTags.length > 0 || selectedPhotos.length > 0 || selectedLinks.length > 0 || isResolvingLink || selectedLocation || keep.pending || keep.busy || keep.note) ? (
             <div className="space-y-2 [&>*]:!px-0 [&>*]:!pt-0">
         {(selectedTags.length > 0 || autoDetectedTags.length > 0) && (
           <div className="flex gap-1.5  overflow-x-auto">
             {[...new Set([...autoDetectedTags, ...selectedTags])].map(tag => (
               <span key={tag} className="px-2 py-0.5 rounded-full text-xs font-medium bg-primary/15 text-primary flex items-center gap-1 whitespace-nowrap flex-shrink-0">
-                {tag}
+                <DoodleTagLabel tag={tag} className="text-caption2" />
                 <button onClick={() => setSelectedTags(prev => prev.filter(t => t !== tag))} className="hover:text-destructive"><X size={10} /></button>
               </span>
             ))}
           </div>
         )}
+          <KeepsakeStatus t={t} pendingKind={keep.pendingKind} busy={keep.busy} note={keep.note} onConfirm={keep.confirm} onCancel={keep.cancel} />
           {/* Photo previews */}
           {selectedPhotos.length > 0 && (
-            <div className="flex gap-2 px-2.5 pt-2.5 overflow-x-auto">
-              {selectedPhotos.map((photo, i) => (
-                <div key={i} className="relative flex-shrink-0">
-                  <StorageImage src={photo} alt="" className="w-14 h-14 object-cover rounded-lg" />
-                  <button
-                    onClick={() => removePhoto(i)}
-                    className="absolute -top-1 -right-1 w-5 h-5 bg-foreground text-background rounded-full flex items-center justify-center"
-                  >
-                    <X size={12} />
-                  </button>
-                </div>
-              ))}
+            <SortablePhotoStrip
+              photos={selectedPhotos}
+              onReorder={setSelectedPhotos}
+              onRemove={removePhoto}
+              size={keep.busy && selectedPhotos.length === 1 ? 'lg' : 'sm'}
+              busyLabel={keep.busy && selectedPhotos.length === 1 ? t('recap.keepWorking') : undefined}
+              className="px-2.5 pt-2.5"
+            />
+          )}
+          {selectedPhotos.length === 1 && !keep.pending && cutOutAvailable() && (
+            <div className="flex flex-wrap items-center gap-x-3 px-2.5 pt-1">
+              {!draftKeepsake && !keep.busy && (
+                <KeepsakeCutButton
+                  label={t('recap.keep')}
+                  hint={t('recap.keepHint')}
+                  onCut={() => { const blob = dataUrlToBlob(selectedPhotos[0]); if (blob) keep.start(blob, selectedPhotos[0]); }}
+                />
+              )}
+              {serverCutout && <KeepsakeAutoSwitch label={t('recap.keepAuto')} hint={t('recap.keepAutoHint')} checked={autoKeep} onChange={toggleAutoKeep} />}
             </div>
           )}
 
@@ -1389,7 +1452,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 />
               ))}
               {isResolvingLink && (
-                <div className="flex items-center gap-2 rounded-[16px] bg-[hsl(var(--surface-soft))] px-3 py-2 text-[12px] text-muted-foreground">
+                <div className="flex items-center gap-2 rounded-[16px] bg-[hsl(var(--surface-soft))] px-3 py-2 text-footnote text-muted-foreground">
                   <Loader2 size={13} className="animate-spin" />
                   <span>Loading link preview…</span>
                 </div>
@@ -1400,7 +1463,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           {/* Selected location badge */}
           {selectedLocation && (
             <div className="flex flex-wrap gap-2 px-3 pt-2">
-              <div className="flex items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-[13px] animate-fade-in">
+              <div className="flex items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-footnote animate-fade-in">
                 <button
                   type="button"
                   onClick={() => setLocationOpen(true)}
@@ -1410,7 +1473,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                   <MapPin size={12} className="flex-shrink-0 text-primary/80" />
                   <span className="max-w-[60vw] truncate sm:max-w-[220px]">{selectedLocation.name}</span>
                   {locationAutoFilled && (
-                    <span className="flex-shrink-0 text-[11px] text-muted-foreground">{lang === 'zh' ? '· 当前位置' : '· here'}</span>
+                    <span className="flex-shrink-0 text-caption text-muted-foreground">{lang === 'zh' ? '· 此处' : '· here'}</span>
                   )}
                 </button>
                 <button
@@ -1427,40 +1490,30 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
             </div>
           ) : undefined}
+          onSendLongPress={() => setRecapMenuOpen(true)}
           leading={
-            <InputPlusMenu
-              emojis={emojis}
-              selectedEmoji={selectedEmoji}
-              onEmojiChange={setSelectedEmoji}
-              selectedLocation={selectedLocation}
-              onLocationChange={(loc) => { setSelectedLocation(loc); setLocationAutoFilled(false); }}
-              availableTags={quickTags}
-              selectedTags={selectedTags}
-              onTagsChange={setSelectedTags}
-              autoDetectedTags={autoDetectedTags}
+            <ComposerPlusButton
+              open={recapMenuOpen}
+              onClick={() => setRecapMenuOpen(!recapMenuOpen)}
+              active={Boolean(selectedLocation || reminderConfig.enabled)}
+              label={lang === 'zh' ? '添加' : 'Add'}
+            />
+          }
+          above={recapMenuOpen ? (
+            <RecapOptionRow
               onPhotoClick={handlePhotoClick}
               photoCount={selectedPhotos.length}
+              onPlaceClick={() => setLocationOpen(true)}
+              placeName={selectedLocation?.name}
               onAddLink={addLinkPreview}
               linkCount={selectedLinks.length}
               reminderConfig={reminderConfig}
               onReminderChange={setReminderConfig}
-              showReminder={true}
-              showTime={false}
+              onClose={() => setRecapMenuOpen(false)}
             />
-          }
+          ) : undefined}
           trailing={
             <>
-              {/* Phone: camera one tap away. Desktop: photo and place live in the + menu. */}
-              {isMobile && (
-                <ComposerIconButton
-                  testId="recap-photo-action"
-                  onClick={handlePhotoClick}
-                  active={selectedPhotos.length > 0}
-                  ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'}
-                >
-                  <Camera size={17} />
-                </ComposerIconButton>
-              )}
               {!isMobile && (
                 <ComposerIconButton
                   onClick={() => { if (canSend && !isSubmitting) void handleSendAndStartTimer(); }}
@@ -1485,7 +1538,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
       {/* Moments list */}
       {/* Unified iOS-style timeline: merge completed todos + moments */}
-      <div ref={recapContentRef} className="mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-40 sm:px-5 lg:px-6">
+      <div ref={recapContentRef} data-today-pane className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(max(10rem,var(--recap-dock-h,0px)+4rem)+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
         <div className="min-w-0 w-full lg:grid lg:grid-cols-[minmax(260px,3fr)_minmax(0,7fr)] lg:gap-6 lg:items-start">
           {!isMobile && (
             <div className="mb-5 lg:mb-0 flex flex-col gap-3">
@@ -1501,16 +1554,30 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
           )}
           <div className="min-w-0 w-full max-w-full" ref={recapRightColRef}>
 
+        {/* A margin note: draw lots for what to eat. Today only; it opens a card, not a page. */}
+        {isSelectedToday && onOpenFood && (
+          <button
+            type="button"
+            data-testid="recap-food-entry"
+            onClick={onOpenFood}
+            className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-2 px-1 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          >
+            <DoodleRiceBall size={24} />
+            <span>{t('upcoming.food')}</span>
+          </button>
+        )}
+
         {/* Unified timeline */}
         {(() => {
           // Build Life Rhythm segments
           type RhythmSegment = { tag: string; color: string; icon: string; durationMin: number; startMin: number; endMin: number };
           const rhythmSegments: RhythmSegment[] = [];
+          const distributionItems: DistributionItem[] = [];
           
           for (const item of timelineItems) {
             if (item.isPlanOutline) continue; // Skip plan outlines from rhythm
             const title = item.type === 'todo' ? item.data.title : item.type === 'imported' ? item.data.title : (parseSubtitleDetail(item.data.text).subtitle || '');
-            const tags = item.type === 'todo' ? item.data.tags : item.type === 'imported' ? undefined : item.data.tags;
+            const tags = item.type === 'todo' ? item.data.tags : item.type === 'imported' ? undefined : withoutKeepsakeTag(item.data.tags);
             const tag = tags?.[0]?.toLowerCase() || autoClassifyTag(title) || 'life';
             const workTypeFallback = item.type === 'todo'
               ? WORK_TYPE_META[getWorkType({ entity: 'todo', id: item.data.id, title, tags })]?.color
@@ -1525,6 +1592,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               ? item.endTime.getHours() * 60 + item.endTime.getMinutes()
               : startMin + 5;
             const durationMin = Math.max(endMin - startMin, 5);
+            // Real elapsed minutes (not clock-face difference) so items crossing midnight keep their length.
+            const elapsedEnd = item.endTime ? startMin + (item.endTime.getTime() - item.time.getTime()) / 60000 : startMin + 5;
+            distributionItems.push({ startMin, endMin: elapsedEnd, tag, color });
 
             // Merge with previous if same tag
             const prev = rhythmSegments[rhythmSegments.length - 1];
@@ -1538,36 +1608,40 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
           const totalRhythmMin = rhythmSegments.reduce((s, r) => s + r.durationMin, 0);
 
-          if (timelineItems.length === 0) {
+          if (timelineItems.length === 0 && !isSelectedToday) {
+            // Nothing to recap on another day: one quiet line, no prompt card and no arrow at the composer.
             return (
               <div className="flex min-h-[42vh] items-center justify-center">
-                <div className="w-full max-w-md rounded-3xl border border-border bg-[hsl(var(--surface-soft))] px-8 py-10 text-center shadow-[0_8px_24px_hsl(var(--foreground)/0.04)]">
+                <p data-testid="recap-empty-past" className="text-footnote text-muted-foreground">
+                  {lang === 'zh' ? '这天没有记录' : 'No entries this day'}
+                </p>
+              </div>
+            );
+          }
+
+          if (timelineItems.length === 0) {
+            return (
+              <div className="flex min-h-[42vh] flex-col items-center justify-center gap-3">
+                <div data-testid="recap-empty-card" className="w-full max-w-md rounded-3xl border border-border bg-[hsl(var(--surface-soft))] px-8 py-10 text-center shadow-[0_8px_24px_hsl(var(--foreground)/0.04)]">
                   <p className="text-[17px] font-normal text-[hsl(var(--text-soft))]">
-                    {lang === 'zh' ? '今天的回看' : 'Recap my day'}
+                    <span className="relative inline-block pb-1">
+                      {lang === 'zh' ? '今天的回看' : 'Recap my day'}
+                      <DoodleUnderline className="doodle-underline-once" />
+                    </span>
                   </p>
-                  <p className="mt-3 text-[12px] leading-6 text-muted-foreground/70">
-                    {isSelectedToday && hasYesterdayMoments
-                      ? buildYesterdayNudge(lang)
-                      : lang === 'zh' ? '还没有记录。在下方添加一条 moment。' : 'Nothing logged yet. Add a moment below.'}
-                  </p>
-                  <ChevronDown size={16} className="mx-auto mt-3 text-muted-foreground/35 animate-bounce" aria-hidden />
+                  {isSelectedToday && hasYesterdayMoments && (
+                    <p className="mt-3 text-footnote leading-6 text-muted-foreground/70">{buildYesterdayNudge(lang)}</p>
+                  )}
                 </div>
+                {/* Outside the card, pointing down at the composer; a gentle looping nudge (off for reduced motion). */}
+                <DoodleArrow className="doodle-nudge mt-10 h-9 w-8" />
               </div>
             );
           }
 
               // Calculate evidence summary stats
-              const totalActiveMin = (() => {
-                const spans: { start: number; end: number }[] = [];
-                for (const item of timelineItems) {
-                  if (item.isPlanOutline) continue;
-                  if (!item.endTime) continue;
-                  const start = item.time.getTime();
-                  const end = item.endTime.getTime();
-                  if (end > start) spans.push({ start, end });
-                }
-                return Math.round(mergedWallClockFocusMinutes(spans));
-              })();
+              // "Focused" (timer time) comes from the shared helper, so Plan, Recap and Profile agree.
+              const totalActiveMin = focusedMinutes(allTodos ?? [], allMoments ?? [], selectedDateStr);
               const activeHours = Math.floor(totalActiveMin / 60);
               const activeMins = totalActiveMin % 60;
               const categoryCount = new Set(rhythmSegments.map(s => s.tag)).size;
@@ -1598,7 +1672,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                     activeMin += overlapMin;
                     events++;
                     const title = item.type === 'todo' ? item.data.title : item.type === 'imported' ? item.data.title : (parseSubtitleDetail(item.data.text).subtitle || '');
-                    const tags = item.type === 'todo' ? item.data.tags : item.type === 'imported' ? undefined : item.data.tags;
+                    const tags = item.type === 'todo' ? item.data.tags : item.type === 'imported' ? undefined : withoutKeepsakeTag(item.data.tags);
                     const tag = tags?.[0]?.toLowerCase() || autoClassifyTag(title) || 'life';
                     const workTypeFallback = item.type === 'todo'
                       ? WORK_TYPE_META[getWorkType({ entity: 'todo', id: item.data.id, title, tags })]?.color
@@ -1626,61 +1700,19 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
               const maxDensity = Math.max(...landscapeBuckets.map(b => b.density), 0.1);
               const realItemCount = timelineItems.filter(i => !i.isPlanOutline).length;
+              const dayChart = bucketDayDistribution(distributionItems, {
+                wakeMin: WAKE_HOUR * 60 + WAKE_MINUTE,
+                bedMin: BEDTIME_HOUR * 60 + BEDTIME_MINUTE,
+              });
+              // No recorded minutes -> no chart, so no orphaned heading either.
+              const dayChartShown = dayChart.buckets.some(bk => bk.totalMin > 0);
 
               return (
             <>
                {/* ─── Today Summary (compact) ─── */}
-               <div className="mb-2 pb-2 border-b border-border/30">
-                 <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] leading-5">
-                   <span className="text-[13px] font-semibold text-foreground">{realItemCount}</span>
-                   <span className="text-muted-foreground/65">{realItemCount === 1 ? t('recap.moment') : t('recap.moments')}</span>
-                   {totalActiveMin > 0 && (
-                     <>
-                       <span className="text-muted-foreground/30">·</span>
-                       <span className="text-[13px] font-semibold text-foreground">
-                         {activeHours > 0 ? `${activeHours}h` : ''}{activeMins > 0 ? `${activeMins}m` : activeHours > 0 ? '' : '0m'}
-                       </span>
-                       <span className="text-muted-foreground/65">{t('recap.active')}</span>
-                     </>
-                   )}
-                   {rhythmSegments.length > 0 && (() => {
-                     const tagTotals = new Map<string, { min: number; color: string }>();
-                     for (const seg of rhythmSegments) {
-                       const existing = tagTotals.get(seg.tag);
-                       if (existing) existing.min += seg.durationMin;
-                       else tagTotals.set(seg.tag, { min: seg.durationMin, color: seg.color });
-                     }
-                     const sorted = [...tagTotals.entries()].sort((a, b) => b[1].min - a[1].min);
-                     const TOP_N = 3;
-                     const top = sorted.slice(0, TOP_N);
-                     const extraCount = Math.max(0, sorted.length - TOP_N);
-                     return (
-                       <>
-                         {top.map(([tag, info]) => {
-                           const h = Math.floor(info.min / 60);
-                           const m = info.min % 60;
-                           return (
-                             <span key={tag} className="inline-flex flex-shrink-0 items-center gap-0.5 whitespace-nowrap">
-                               <span className="text-muted-foreground/30">·</span>
-                               <span className="w-[5px] h-[5px] rounded-full flex-shrink-0" style={{ backgroundColor: info.color }} />
-                               <span className="text-muted-foreground/50 ml-0.5">{tag}</span>
-                               <span className="tabular-nums text-muted-foreground/40 text-[11px]">
-                                 {h > 0 ? `${h}h` : ''}{m > 0 ? `${m}m` : h > 0 ? '' : '0m'}
-                               </span>
-                             </span>
-                           );
-                         })}
-                         {extraCount > 0 && (
-                           <span className="inline-flex flex-shrink-0 items-center gap-0.5 whitespace-nowrap">
-                             <span className="text-muted-foreground/30">·</span>
-                             <span className="text-muted-foreground/45 text-[11px]">+{extraCount} more</span>
-                           </span>
-                         )}
-                       </>
-                     );
-                   })()}
-                 </div>
-                 {rhythmSegments.length > 0 && (() => {
+               <div className="relative mb-2 pb-2 border-b border-transparent">
+                 <DoodleDivider edge="bottom" className="text-border/30" seed={3} />
+                 {(() => {
                    const tagTotals = new Map<string, { min: number; color: string }>();
                    for (const seg of rhythmSegments) {
                      const existing = tagTotals.get(seg.tag);
@@ -1688,156 +1720,89 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                      else tagTotals.set(seg.tag, { min: seg.durationMin, color: seg.color });
                    }
                    const sorted = [...tagTotals.entries()].sort((a, b) => b[1].min - a[1].min);
-                   const totalMin = sorted.reduce((sum, [, info]) => sum + info.min, 0);
+                   const fmtMin = (min: number) => `${Math.floor(min / 60) > 0 ? `${Math.floor(min / 60)}h` : ''}${min % 60 > 0 ? `${min % 60}m` : min >= 60 ? '' : '0m'}`;
+                   const chip = ([tag, info]: [string, { min: number; color: string }]) => (
+                     <span key={tag} className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap">
+                       <span className="h-[5px] w-[5px] flex-shrink-0 rounded-full" style={{ backgroundColor: info.color }} />
+                       <span className="truncate text-muted-foreground/70">{tag}</span>
+                       <span className="flex-shrink-0 tabular-nums text-caption text-muted-foreground/60">{fmtMin(info.min)}</span>
+                     </span>
+                   );
+                   const rest = sorted.slice(1);
                    return (
-                     <div className="flex h-[3px] rounded-full overflow-hidden bg-muted/30 mt-1.5">
-                       {sorted.map(([tag, info]) => {
-                         const pct = totalMin > 0 ? (info.min / totalMin) * 100 : 0;
-                         const h = Math.floor(info.min / 60);
-                         const m = info.min % 60;
-                         const timeStr = h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ''}` : `${m}m`;
-                         return (
-                           <div
-                             key={tag}
-                             className="relative h-full transition-opacity hover:opacity-80"
-                             style={{ width: `${pct}%`, backgroundColor: info.color, minWidth: pct > 0 ? '3px' : 0 }}
-                             title={`${tag} — ${timeStr}`}
-                           />
-                         );
-                       })}
-                     </div>
+                     <>
+                       {/* One compact line: count, active time, the biggest category; the rest is behind a tap. */}
+                       <div data-testid="recap-stats-line" className="flex min-w-0 max-w-full flex-nowrap items-center gap-x-1.5 overflow-hidden text-footnote leading-5">
+                         <span className="flex-shrink-0 font-semibold text-foreground">{realItemCount}</span>
+                         <span className="flex-shrink-0 text-muted-foreground/65">{realItemCount === 1 ? t('recap.moment') : t('recap.moments')}</span>
+                         {totalActiveMin > 0 && (
+                           <>
+                             <span className="flex-shrink-0 text-muted-foreground/30">·</span>
+                             <span className="flex-shrink-0 font-semibold text-foreground">{fmtMin(totalActiveMin)}</span>
+                             <span className="flex-shrink-0 text-muted-foreground/65">{t('recap.active')}</span>
+                           </>
+                         )}
+                         {sorted[0] && (
+                           <>
+                             <span className="flex-shrink-0 text-muted-foreground/30">·</span>
+                             {chip(sorted[0])}
+                           </>
+                         )}
+                         {rest.length > 0 && (
+                           <button
+                             type="button"
+                             data-testid="recap-stats-more"
+                             aria-expanded={statsOpen}
+                             onClick={() => setStatsOpen(o => !o)}
+                             className="ml-auto flex-shrink-0 rounded-full px-1.5 text-caption text-muted-foreground/70 transition-colors hover:text-foreground"
+                           >
+                             {statsOpen ? (lang === 'zh' ? '收起' : 'Less') : `+${rest.length}`}
+                           </button>
+                         )}
+                       </div>
+                       {statsOpen && rest.length > 0 && (
+                         <div data-testid="recap-stats-rest" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-footnote leading-5">
+                           {rest.map(chip)}
+                         </div>
+                       )}
+                     </>
                    );
                  })()}
                </div>
-              {!isMobile && shouldShowTimeBreakdownCard && (
-                 <div className="mt-4 px-1">
-                   <div className="flex items-center justify-between gap-2">
-                     <p className="text-[15px] font-semibold text-foreground">
-                       {lang === 'zh' ? '时间分布' : 'Time breakdown'}
-                     </p>
-                     <div className="inline-flex rounded-lg bg-secondary/60 p-0.5">
-                       {([
-                         { key: 'today', zh: '今日', en: 'Today' },
-                         { key: 'week', zh: '本周', en: 'Week' },
-                         { key: 'month', zh: '本月', en: 'Month' },
-                       ] as const).map((range) => {
-                         const active = timeBreakdownRange === range.key;
-                         return (
-                           <button
-                             key={range.key}
-                             type="button"
-                             onClick={() => setTimeBreakdownRange(range.key)}
-                             className={cn(
-                               'rounded-md px-2.5 py-0.5 text-[13px] font-medium transition-colors',
-                               active
-                                 ? 'bg-background text-foreground shadow-sm'
-                                 : 'text-muted-foreground hover:text-foreground/90',
-                             )}
-                           >
-                             {lang === 'zh' ? range.zh : range.en}
-                           </button>
-                         );
-                       })}
-                     </div>
-                   </div>
-                   {activeTimeBreakdown.length > 0 ? (
-                     <>
-                       <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-muted/40">
-                         {activeTimeBreakdown.map((item) => (
-                           <div
-                             key={item.type}
-                             style={{ width: `${item.pct}%`, backgroundColor: WORK_TYPE_META[item.type].color }}
-                             title={`${WORK_TYPE_META[item.type].label} · ${item.pct}%`}
-                           />
-                         ))}
-                       </div>
-                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                         {activeTimeBreakdown.map((item) => {
-                           const hour = Math.floor(item.min / 60);
-                           const minute = item.min % 60;
-                           const durationLabel = hour > 0
-                             ? `${hour}h${minute > 0 ? ` ${minute}m` : ''}`
-                             : `${minute}m`;
-                           return (
-                             <span key={item.type} className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: WORK_TYPE_META[item.type].color }} />
-                               <span className="text-foreground">{WORK_TYPE_META[item.type].label}</span>
-                               <span className="tabular-nums">{item.pct}% · {durationLabel}</span>
-                             </span>
-                           );
-                         })}
-                       </div>
-                     </>
-                   ) : (
-                     <p className="mt-2 text-[13px] text-muted-foreground">
-                       {lang === 'zh'
-                         ? '这个时间范围内还没有可聚合的计时记录。'
-                         : 'No aggregate-able timed records in this range yet.'}
-                     </p>
-                   )}
-                 </div>
-               )}
-               {!isMobile && (
-                 <PlanDrift
-                   allTodos={allTodos}
-                   completedTodos={completedTodos}
-                   allMoments={todayMoments}
-                   todayDateStr={selectedDateStr}
-                   defaultCollapsed
-                 />
-               )}
-               {!isMobile && priorityAlignment && (
-                 <div className="mt-3 px-1">
-                   <p className="text-[15px] font-semibold text-foreground">{lang === 'zh' ? '优先级' : 'Priorities'}</p>
-                   <p className="mt-1 text-[15px] leading-snug text-foreground/90">
-                         {lang === 'zh'
-                           ? priorityAlignment.tone === 'aligned'
-                             ? `列表前 ${priorityAlignment.topCount} 件事吃下了 ${priorityAlignment.sharePct}% 的任务计时，今天的执行基本跟着优先级走。`
-                             : priorityAlignment.tone === 'mixed'
-                               ? `列表前 ${priorityAlignment.topCount} 件事拿到 ${priorityAlignment.sharePct}% 的任务计时，优先级有跟上，但还不算稳。`
-                               : `今天更多任务计时流向了列表后面的事，前排优先事项还没有真正占住时间。`
-                           : priorityAlignment.tone === 'aligned'
-                             ? `Your first ${priorityAlignment.topCount} tasks captured ${priorityAlignment.sharePct}% of tracked task time today.`
-                             : priorityAlignment.tone === 'mixed'
-                               ? `Your first ${priorityAlignment.topCount} tasks still got ${priorityAlignment.sharePct}% of tracked task time, but the day spread wider than planned.`
-                               : `More tracked task time drifted to lower-ranked work than to the top of today's list.`}
-                   </p>
-                   <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
-                         {lang === 'zh'
-                           ? priorityAlignment.firstUntouchedTitle
-                             ? `前排还落着 ${priorityAlignment.firstUntouchedTitle}；如果它明天仍最重要，尽量更早开做。`
-                             : priorityAlignment.strongestLowerPriorityTitle
-                               ? `${priorityAlignment.strongestLowerPriorityTitle} 分走了 ${priorityAlignment.strongestLowerPriorityMin}m，但前排任务至少都已经启动。`
-                               : `前排任务里已经有 ${priorityAlignment.completedTopCount}/${priorityAlignment.topCount} 件完成。`
-                           : priorityAlignment.firstUntouchedTitle
-                             ? `${priorityAlignment.firstUntouchedTitle} is still sitting near the top; if it stays important tomorrow, start it earlier.`
-                             : priorityAlignment.strongestLowerPriorityTitle
-                               ? `${priorityAlignment.strongestLowerPriorityTitle} still pulled ${priorityAlignment.strongestLowerPriorityMin}m, but the top of the list was at least started.`
-                               : `${priorityAlignment.completedTopCount}/${priorityAlignment.topCount} of today's top tasks were completed.`}
-                   </p>
-                 </div>
-               )}
-                  {/* ─── Timeline ─── */}
-                  <div className="mb-1.5">
-                    <p className="mb-1 mt-4 px-1 text-[15px] font-semibold text-foreground">{t('recap.timeline')}</p>
+              {(() => {
+                if (!dayChartShown) return null;
+                return (
+                  <div data-testid="recap-distribution" className="relative mb-3 border-b border-transparent px-1 pb-3">
+                    <DoodleDivider edge="bottom" className="text-border/30" seed={4} />
+                    {/* The date is in the hero above; the summary doesn't repeat it. */}
+                    <p className="text-subhead font-semibold text-foreground/75">{lang === 'zh' ? '今天怎么过的' : 'Your day'}</p>
+                    <DayDistributionChart distribution={dayChart} />
                   </div>
+                );
+              })()}
 
             {/* Life Stream: flowing vertical line with dots, threads, phase labels */}
             {(() => {
-              type TaggedItem = typeof timelineItems[0] & { tag: string; dotColor: string; tagIcon?: string; title: string };
+              type TaggedItem = typeof timelineItems[0] & { tag: string; dotColor: string; sticker: RecapStickerKind; title: string };
               const tagged: TaggedItem[] = timelineItems.map(item => {
                 const title = item.type === 'todo' ? item.data.title : item.type === 'imported' ? item.data.title : (parseSubtitleDetail(item.data.text).subtitle || '');
-                const tags = item.type === 'todo' ? item.data.tags : item.type === 'imported' ? undefined : item.data.tags;
+                const tags = item.type === 'todo' ? item.data.tags : item.type === 'imported' ? undefined : withoutKeepsakeTag(item.data.tags);
                 const tag = tags?.[0]?.toLowerCase() || autoClassifyTag(title) || '';
-                const workTypeFallback = item.type === 'todo'
-                  ? WORK_TYPE_META[getWorkType({ entity: 'todo', id: item.data.id, title, tags })]?.color
+                const workType = item.type === 'todo'
+                  ? getWorkType({ entity: 'todo', id: item.data.id, title, tags })
                   : item.type === 'moment'
-                    ? WORK_TYPE_META[getWorkType({ entity: 'moment', id: item.data.id, text: title, tags })]?.color
+                    ? getWorkType({ entity: 'moment', id: item.data.id, text: title, tags })
                     : undefined;
+                const workTypeFallback = workType ? WORK_TYPE_META[workType]?.color : undefined;
                 const fallback = workTypeFallback || (item.type === 'todo' ? 'hsl(var(--primary))' : item.type === 'imported' ? 'hsl(var(--accent))' : '#D5AE4C');
                 const dotColor = getActivityAccentColor({ title, tags, isDarkMode }) || fallback;
-                const tagIcon = getActivityTagIcon(title, tags);
-                return { ...item, tag, dotColor, tagIcon, title };
+                const sticker = pickRecapSticker({
+                  title,
+                  tags,
+                  workType,
+                  emoji: item.type === 'moment' ? item.data.emoji || undefined : item.type === 'imported' ? '📅' : undefined,
+                });
+                return { ...item, tag, dotColor, sticker, title };
               });
 
               // Extract keywords from title
@@ -1863,7 +1828,23 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               type Thread = { tag: string; color: string; icon?: string; items: TaggedItem[]; startTime: Date; endTime: Date; threadName?: string };
               const threads: Thread[] = [];
 
-              for (const item of tagged) {
+              // Back-to-back entries with the same name show as one row (first start to
+              // last end); the segments, each with its own edit affordance, open under it.
+              // Adjacency is judged over the whole list, since untagged items never share a thread.
+              const mergeMembers = new Map<TaggedItem, TaggedItem[]>();
+              const streamItems: TaggedItem[] = groupConsecutiveSameTitle(tagged, {
+                title: it => it.title,
+                kind: it => it.type,
+                canMerge: it => !it.isPlanOutline && it.type !== 'imported',
+              }).map(group => {
+                if (group.length < 2) return group[0];
+                const lastEnd = Math.max(...group.map(g => (g.endTime ?? g.time).getTime()));
+                const rep: TaggedItem = { ...group[0], endTime: new Date(lastEnd) };
+                mergeMembers.set(rep, group);
+                return rep;
+              });
+
+              for (const item of streamItems) {
                 const itemEnd = item.endTime || new Date(item.time.getTime() + 5 * 60000);
                 const prev = threads[threads.length - 1];
                 if (prev && item.tag && prev.tag === item.tag) {
@@ -1875,7 +1856,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                     continue;
                   }
                 }
-                threads.push({ tag: item.tag, color: item.dotColor, icon: item.tagIcon, items: [item], startTime: item.time, endTime: itemEnd });
+                threads.push({ tag: item.tag, color: item.dotColor, items: [item], startTime: item.time, endTime: itemEnd });
               }
 
               // Generate thread names
@@ -1898,91 +1879,81 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
               }
 
               // Determine activity phases based on time
-              const getPhaseLabel = (hour: number): string => {
-                if (hour < 12) return t('recap.morning');
-                if (hour < 14) return lang === 'zh' ? '午间' : 'Midday';
-                if (hour < 17) return t('recap.afternoon');
-                if (hour < 20) return t('recap.evening');
-                return t('recap.night');
-              };
-              const getPhaseIcon = (hour: number): string => {
-                if (hour < 12) return '☀';
-                if (hour < 14) return '☀';
-                if (hour < 17) return '🌤';
-                if (hour < 20) return '🌙';
-                return '✦';
-              };
+              const phaseLabels = {
+                morning: t('recap.morning'),
+                midday: lang === 'zh' ? '午间' : 'Midday',
+                afternoon: t('recap.afternoon'),
+                evening: t('recap.evening'),
+                night: t('recap.night'),
+              } as const;
+              const getPhaseLabel = (hour: number): string => phaseLabels[phaseForHour(hour)];
               let lastPhase = '';
+              // Journal-page accents are budgeted per day: tape on the first photo cards only.
+              let tapeUsed = 0;
+              // Phone (layout C): prints alternate sides down the whole day, not per section.
+              let cascadePhotos = 0;
 
-              return (
-                <div data-testid="recap-stream" className="relative min-w-0 w-full max-w-full overflow-hidden px-0 before:pointer-events-none before:absolute before:bottom-1 before:left-[40px] before:top-11 before:w-px before:bg-border/70 before:content-[''] sm:px-2 sm:before:left-[calc(0.5rem+3.5rem+0.625rem)]">
-                  {threads.map((thread, gi) => {
-                    const isThread = thread.tag && thread.items.length > 1;
-                    const firstHour = thread.startTime.getHours();
-                    const phase = getPhaseLabel(firstHour);
-                    const phaseIcon = getPhaseIcon(firstHour);
-                    const showPhase = phase !== lastPhase;
-                    if (showPhase) lastPhase = phase;
-
-                    const clusterDurMin = Math.round((thread.endTime.getTime() - thread.startTime.getTime()) / 60000);
-                    const durLabel = clusterDurMin >= 60
-                      ? `${Math.floor(clusterDurMin / 60)}h${clusterDurMin % 60 > 0 ? ` ${clusterDurMin % 60}m` : ''}`
-                      : `${clusterDurMin}m`;
-
-                    const prevThread = gi > 0 ? threads[gi - 1] : null;
-                    const gapMinutes = prevThread ? Math.round((thread.startTime.getTime() - prevThread.endTime.getTime()) / 60000) : 0;
-                    const midpointTime = prevThread && gapMinutes > 10
-                      ? new Date(prevThread.endTime.getTime() + (thread.startTime.getTime() - prevThread.endTime.getTime()) / 2)
-                      : null;
-                    const midpointStr = midpointTime ? format(midpointTime, 'HH:mm') : null;
-                    const gapH = Math.floor(gapMinutes / 60);
-                    const gapM = gapMinutes % 60;
-                    const gapLabel = gapMinutes >= 60
-                      ? `${gapH}h${gapM > 0 ? ` ${gapM}m` : ''}`
-                      : `${gapMinutes}m`;
-
-                    return (
-                      <div key={gi}>
-                        {/* ── Inline insert between threads ── */}
-                        {midpointStr && gapMinutes > 10 && (
-                          inlineInsertTime === midpointStr ? (
-                            <div className="flex items-stretch gap-0">
+              const gapFor = (idx: number) => {
+                const th = threads[idx];
+                const prevThread = idx > 0 ? threads[idx - 1] : null;
+                const gapMinutes = prevThread ? Math.round((th.startTime.getTime() - prevThread.endTime.getTime()) / 60000) : 0;
+                const midpointTime = prevThread && gapMinutes > 10
+                  ? new Date(prevThread.endTime.getTime() + (th.startTime.getTime() - prevThread.endTime.getTime()) / 2)
+                  : null;
+                const gapLabel = gapMinutes >= 60
+                  ? `${Math.floor(gapMinutes / 60)}h${gapMinutes % 60 > 0 ? ` ${gapMinutes % 60}m` : ''}`
+                  : `${gapMinutes}m`;
+                return { gapMinutes, midpointStr: midpointTime ? format(midpointTime, 'HH:mm') : null, gapLabel };
+              };
+              const renderInsert = (midpointStr: string, gapMinutes: number, gapLabel: string) => (
+                <Fragment key={`insert-${midpointStr}`}>
+{inlineInsertTime === midpointStr ? (
+                            <div ref={inlineInsertBoxRef} data-testid="inline-insert" className="flex items-stretch gap-0">
                               <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-                              <span className="tabular-nums text-[12px] text-primary/60 sm:text-[13px]">{midpointStr}</span>
+                              <span className="tabular-nums text-footnote text-primary/60 sm:text-footnote">{midpointStr}</span>
                               </div>
                               <div className="z-10 flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
                                 <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
                               </div>
                               <div className="flex-1 pl-2 pr-1 py-2">
-                                <div className="flex items-center gap-2">
-                                  <input
-                                    ref={inlineInsertRef}
-                                    autoFocus
-                                    value={inlineInsertText}
-                                    onChange={e => setInlineInsertText(e.target.value)}
-                                    onKeyDown={e => {
-                                      if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && inlineInsertText.trim()) {
-                                        handleInlineInsert(midpointStr);
-                                      }
-                                      if (e.key === 'Escape') { setInlineInsertTime(null); setInlineInsertText(''); }
-                                    }}
-                                    placeholder={t('capture.placeholderThen')}
-                                    className="flex-1 min-w-0 bg-secondary/50 rounded-lg px-3 py-1.5 text-[14px] focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/30"
+                                <input ref={inlineInsertFileRef} type="file" accept="image/*" multiple data-testid="inline-insert-file" onChange={handleInlineInsertFileChange} className="hidden" />
+                                <Composer
+                                value={inlineInsertText}
+                                onChange={setInlineInsertText}
+                                onSubmit={() => handleInlineInsert(midpointStr)}
+                                canSubmit={!!inlineInsertText.trim() || inlineInsertPhotos.length > 0}
+                                loading={inlineInsertSubmitting}
+                                autoFocus
+                                onPaste={handleInlineInsertPaste}
+                                placeholder={t('capture.placeholderThen')}
+                                sendLabel={lang === 'zh' ? '记录' : 'Log'}
+                                maxRows={{ phone: 6, desktop: 8 }}
+                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeInlineInsert(); } }}
+                                attachments={inlineInsertPhotos.length > 0 ? (
+                                  <SortablePhotoStrip
+                                    photos={inlineInsertPhotos}
+                                    onReorder={setInlineInsertPhotos}
+                                    onRemove={(index) => setInlineInsertPhotos(prev => prev.filter((_, i) => i !== index))}
+                                    className="px-2.5 pt-2.5"
                                   />
-                                  <button
-                                    onClick={() => { if (inlineInsertText.trim()) handleInlineInsert(midpointStr); }}
-                                    disabled={!inlineInsertText.trim() || inlineInsertSubmitting}
-                                    className="p-1.5 rounded-full bg-primary text-primary-foreground disabled:opacity-30 flex-shrink-0"
-                                  >
-                                    <ArrowUp size={12} />
-                                  </button>
-                                  <button
-                                    onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }}
-                                    className="p-1 text-muted-foreground/40 hover:text-muted-foreground flex-shrink-0"
-                                  >
-                                    <X size={12} />
-                                  </button>
-                                </div>
+                                ) : undefined}
+                                trailing={
+                                  <>
+                                    <ComposerIconButton
+                                      testId="inline-insert-photo"
+                                      onClick={() => inlineInsertFileRef.current?.click()}
+                                      active={inlineInsertPhotos.length > 0}
+                                      ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'}
+                                      className="h-11 w-11"
+                                    >
+                                      <Camera size={18} />
+                                    </ComposerIconButton>
+                                    <ComposerIconButton onClick={closeInlineInsert} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'} className="h-11 w-11">
+                                      <X size={18} />
+                                    </ComposerIconButton>
+                                  </>
+                                }
+                              />
                               </div>
                             </div>
                           ) : (
@@ -1991,13 +1962,14 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               <div className="w-[12px] flex-shrink-0 sm:w-5" />
                               <div className="flex-1 pl-2 pr-1">
                                 <button
-                                  onClick={() => { setInlineInsertTime(midpointStr); setInlineInsertText(''); }}
-                                  className="w-full py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 transition-opacity duration-200"
+                                  onClick={() => { setInlineInsertTime(midpointStr); setInlineInsertText(''); setInlineInsertPhotos([]); }}
+                                  data-testid="recap-fill-in"
+                                  className="w-full py-2 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
                                 >
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
                                   {/* A gap with nothing logged — an invitation to fill it in, not a
                                       duration that was recorded. Say so, so "1h 13m" isn't read as time spent. */}
-                                  <span className="text-[11px] text-primary/45 group-hover/insert:text-primary/65 whitespace-nowrap transition-colors">
+                                  <span className="text-caption text-primary/45 group-hover/insert:text-primary/65 whitespace-nowrap transition-colors">
                                     + {lang === 'zh' ? '补记' : 'Fill in'}
                                     {gapMinutes >= 45 && (
                                       <span className="ml-1 text-muted-foreground/45">
@@ -2009,51 +1981,146 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                 </button>
                               </div>
                             </div>
-                          )
-                        )}
+                          )}
+                </Fragment>
+              );
+
+              // Wide pages: small sections (one or two entries) share a row of columns.
+              const sectionStarts: number[] = [];
+              const sectionCounts: number[] = [];
+              {
+                let seen = '';
+                threads.forEach((th, gi) => {
+                  const ph = getPhaseLabel(th.startTime.getHours());
+                  if (ph !== seen) { seen = ph; sectionStarts.push(gi); sectionCounts.push(0); }
+                  sectionCounts[sectionCounts.length - 1] += th.items.length;
+                });
+              }
+              const sectionGroups = planSectionGroups(sectionCounts);
+              const packedStarts = new Set(sectionGroups.filter(g => g.packed).flatMap(g => g.sections.map(si => sectionStarts[si])));
+              const COLUMNS_CLASS: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' };
+              const groupSections = (nodes: React.ReactNode[]) => sectionGroups.map(g => (g.packed ? (
+                <div key={`cols-${g.sections[0]}`} data-testid="recap-section-row" className={cn('lg:grid lg:items-start lg:gap-x-6', COLUMNS_CLASS[g.sections.length])}>
+                  {g.sections.map(si => nodes[sectionStarts[si]])}
+                </div>
+              ) : g.sections.map(si => nodes[sectionStarts[si]])));
+
+              return (
+                <div data-testid="recap-stream" className="relative mx-auto min-w-0 w-full max-w-2xl overflow-x-clip px-0 sm:px-2 lg:max-w-4xl">
+                  {groupSections(threads.map((thread, gi) => {
+                    const firstHour = thread.startTime.getHours();
+                    const phase = getPhaseLabel(firstHour);
+                    const showPhase = phase !== lastPhase;
+                    if (showPhase) lastPhase = phase;
+                    const { gapMinutes, midpointStr, gapLabel } = gapFor(gi);
+                    if (!showPhase) return null;
+                    const colMode = packedStarts.has(gi);
+
+                    return (
+                      <div key={gi} className="min-w-0">
+                        {/* Gap before a new section: an invitation to fill it in */}
+                        {showPhase && midpointStr && gapMinutes > 10 && renderInsert(midpointStr, gapMinutes, gapLabel)}
 
                         {/* Phase label — TimelineView section header style */}
                         {showPhase && (
-                          <div className="relative z-10 flex items-center gap-2 bg-background pb-2 pl-1 pr-2 pt-4 sm:pl-[5.375rem] sm:pr-3">
-                            <span aria-hidden="true" className="w-[18px] flex-shrink-0 text-center text-[13px] leading-none">
-                              {phaseIcon}
-                            </span>
-                            <span data-testid="recap-phase" className="text-[12px] font-medium text-muted-foreground/60">
-                              {phase}
-                            </span>
-                            <div className="flex-1 h-px bg-border/50" />
-                          </div>
-                        )}
-
-                        {/* Thread header */}
-                        {isThread && (
-                          <div className="flex items-stretch gap-0">
-                            <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-                              <span className="tabular-nums text-[12px] text-muted-foreground sm:text-[13px]">
-                                {format(thread.startTime, 'HH:mm')}
+                          <div className={cn('relative z-10 flex items-center pb-2 pl-0.5 pr-2 sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
+                            {/* Flush left under the time column, straight on the dot paper (no backing patch). */}
+                            <span className="flex items-center gap-2 pr-2">
+                              <span aria-hidden="true" className="flex w-[18px] flex-shrink-0 items-center justify-center text-muted-foreground/70">
+                                <DoodlePhaseIcon phase={phaseForHour(firstHour)} />
                               </span>
-                            </div>
-                            <div className="z-10 flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-                              <div
-                                className="w-[10px] h-[10px] rounded-full flex-shrink-0 mt-[6px] z-10 ring-2 ring-background border-2"
-                                style={{ borderColor: thread.color, backgroundColor: 'hsl(var(--background))' }}
-                              />
-                            </div>
-                            <div className="flex-1 py-1.5 pl-1.5 pr-1 sm:pl-2">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-[13px] font-medium" style={{ color: thread.color }}>
-                                  {thread.icon || ''} {thread.threadName || `${thread.tag} block`}
-                                </span>
-                                <span className="text-[11px] font-normal tabular-nums text-muted-foreground/45">
-                                  {durLabel}
-                                </span>
-                              </div>
-                            </div>
+                              <span data-testid="recap-phase" className="relative font-handwriting text-title3 text-foreground/80">
+                                {phase}
+                                {/* A short pen stroke, not a rule across the page. */}
+                                <DoodleUnderline animate={false} variant={2} strokeWidth={2} color="hsl(var(--foreground) / 0.4)" className="!-bottom-1.5" />
+                              </span>
+                            </span>
                           </div>
                         )}
 
-                        {/* Items */}
-                        {thread.items.map((item, ii) => {
+                        {/* Items: highlights become paper cards, the small rest folds into one line */}
+                        {showPhase && (() => {
+                          const sectionIdx: number[] = [];
+                          for (let k = gi; k < threads.length && (k === gi || getPhaseLabel(threads[k].startTime.getHours()) === phase); k++) sectionIdx.push(k);
+                          const sectionItems = sectionIdx.flatMap(k => threads[k].items);
+                          const insertFor = new Map<TaggedItem, React.ReactNode>();
+                          for (const k of sectionIdx.slice(1)) {
+                            const g = gapFor(k);
+                            if (g.midpointStr && g.gapMinutes >= 60) insertFor.set(threads[k].items[0], renderInsert(g.midpointStr, g.gapMinutes, g.gapLabel));
+                          }
+                          const itemId = (it: TaggedItem) => (it.data as { id: string }).id;
+                          const toLayoutInput = (it: TaggedItem): RecapLayoutInput => {
+                            const id = itemId(it);
+                            const spanMin = it.endTime ? Math.round((it.endTime.getTime() - it.time.getTime()) / 60000) : 0;
+                            if (it.type === 'todo') {
+                              const td = it.data;
+                              const timed = Math.floor((td.timer_seconds || 0) / 60);
+                              return { id, textLength: td.title.length + (td.note?.length ?? 0), photoCount: 0, durationMin: it.isPlanOutline ? 0 : Math.max(timed, spanMin), hasNote: !!td.note?.trim() || (td.progress > 0 && td.progress < 100), pinned: editingTodoId === td.id || expandedStreamIds.has(td.id) || mergeMembers.has(it) };
+                            }
+                            if (it.type === 'imported') {
+                              const ev = it.data;
+                              const timed = Math.floor((ev.timer_seconds || 0) / 60);
+                              return { id, textLength: ev.title.length, photoCount: 0, durationMin: Math.max(timed, spanMin), hasNote: false, pinned: editingImportedEventId === ev.id };
+                            }
+                            const mo = it.data;
+                            return {
+                              id,
+                              textLength: parseSubtitleDetail(mo.text).subtitle.length + (parseSubtitleDetail(mo.text).detail?.length ?? 0),
+                              photoCount: mo.photos.length,
+                              durationMin: Math.max(Math.floor((mo.timer_seconds || 0) / 60), spanMin),
+                              hasNote: !!parseSubtitleDetail(mo.text).detail?.trim(),
+                              hasLinks: !!mo.links?.length,
+                              pinned: !!mo.isSpecial || isDishSticker(it.sticker) || freshMomentIds.has(mo.id) || editingMoment === mo.id || mergeMembers.has(it),
+                            };
+                          };
+                          const blocks = planRecapBlocks(sectionItems.map(toLayoutInput), liftedMiniIds);
+                          const hasMedia = (it: TaggedItem) => it.type === 'moment' && it.data.photos.length > 0 && editingMoment !== it.data.id;
+                          const blockInput = blocks.map(block => {
+                            if (block.kind === 'mini') return { photo: false, short: true };
+                            const it = sectionItems[block.index];
+                            const li = toLayoutInput(it);
+                            const merged = mergeMembers.has(it);
+                            const editingNow = (it.type === 'todo' && (editingTodoId === it.data.id || expandedStreamIds.has(it.data.id)))
+                              || (it.type === 'imported' && editingImportedEventId === it.data.id)
+                              || (it.type === 'moment' && (editingMoment === it.data.id));
+                            return {
+                              photo: hasMedia(it) && !merged,
+                              short: !hasMedia(it) && (li.textLength ?? 0) < SHORT_NOTE_CHARS && !li.hasNote && !li.hasLinks,
+                              solo: merged || editingNow || (it.type === 'moment' && isDishSticker(it.sticker)),
+                            };
+                          });
+                          const rows = planRecapRows(blockInput);
+                          const rowSideOf = new Map<number, 'left' | 'right'>();
+                          for (const row of rows) row.cells.forEach((bi, ci) => {
+                            // Two prints in one row lean to opposite sides, so the page zigzags.
+                            const flip = row.kind === 'duo' && ci === 1;
+                            rowSideOf.set(bi, flip ? (row.side === 'left' ? 'right' : 'left') : row.side);
+                          });
+                          // Phone: two neighbouring cards share one row in two columns (a print stacks over
+                          // its caption there), so no card sits alone beside an empty half of the page.
+                          // Phone, layout C: one entry per line; prints alternate sides and tuck under the print before.
+                          const cascade = planCascade(blocks.map((block, bi) => {
+                            if (!blockInput[bi].photo || block.kind !== 'card') return 'none';
+                            const it = sectionItems[block.index];
+                            return it.type === 'moment' && it.data.photos.length > 1 ? 'stack' : 'single';
+                          }), cascadePhotos);
+                          if (isMobile) cascadePhotos = cascade.photos;
+                          const cascadeOf = (bi: number): CascadeCell => cascade.cells[bi];
+                          const isTwoUp = (row: (typeof rows)[number]) => isMobile && row.cells.length === 2
+                            && row.cells.every(bi => blocks[bi].kind === 'card' && !blockInput[bi].solo && !blockInput[bi].photo);
+                          const twoUpBlocks = new Set(rows.filter(isTwoUp).flatMap(row => row.cells));
+                          const cardMeta = new Map<TaggedItem, { tape: boolean; side: 'left' | 'right'; media: boolean; stack: boolean; collage: boolean }>();
+                          for (const block of blocks) {
+                            if (block.kind !== 'card') continue;
+                            const it = sectionItems[block.index];
+                            const media = hasMedia(it) && !mergeMembers.has(it);
+                            const tape = media && tapeUsed < MAX_TAPE_STRIPS;
+                            if (tape) tapeUsed += 1;
+                            const bi = blocks.indexOf(block);
+                            cardMeta.set(it, { tape, side: (isMobile ? cascadeOf(bi).side : null) ?? rowSideOf.get(bi) ?? 'left', media, stack: media && twoUpBlocks.has(bi), collage: media && isMobile });
+                          }
+                          const renderSegment = (item: TaggedItem, ii: number) => {
+                          const meta = cardMeta.get(item);
                           const timeStr = format(item.time, 'HH:mm');
                           const isPlanOutline = !!item.isPlanOutline;
                           const isLastItem = gi === threads.length - 1 && ii === thread.items.length - 1;
@@ -2069,91 +2136,106 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                               : `${durationMin}m`;
                             return (
                               <StreamNode
+                                journal={isMobile}
                                 key={`todo-${todo.id}${isPlanOutline ? '-plan' : ''}`}
+                                entryId={todo.id}
+                                textLength={todo.title.length + (todo.note?.length ?? 0)}
+                                editing={editingTodoId === todo.id}
+                                fullWidth={editingTodoId === todo.id || expandedStreamIds.has(todo.id)}
                                 timeStr={timeStr}
                                 color={item.dotColor}
                                 isPlanOutline={isPlanOutline}
                                 isLast={isLastItem}
+                                // The sticker and the status marks sit by the time, so the title gets the card's full width.
+                                sticker={item.sticker}
+                                headerExtra={isPlanOutline ? (
+                                  <span data-testid="recap-todo-status" className="inline-flex items-center text-caption2 font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full">
+                                    {t('recap.missed')}
+                                  </span>
+                                ) : todo.is_completed ? (
+                                  <span data-testid="recap-todo-status" className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full">
+                                    <RecapDoneMark />
+                                  </span>
+                                ) : isSavedSession ? (
+                                  <span data-testid="recap-todo-status" className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full">
+                                    <Timer size={8} strokeWidth={2.2} /> <span className="hidden sm:inline">saved</span>
+                                  </span>
+                                ) : undefined}
                               >
                                 <div className="group/card relative">
                                   <div className={cn("flex min-w-0 items-start gap-2", isPlanOutline && "opacity-50")}>
-                                    {item.tagIcon && <span className="flex-shrink-0 text-[14px] leading-[1.4]">{item.tagIcon}</span>}
                                     {editingTodoId === todo.id && !isPlanOutline ? (
-                                      <input
-                                        autoFocus
-                                        value={editingTodoTitle}
-                                        onChange={e => setEditingTodoTitle(e.target.value)}
-                                        onKeyDown={e => {
-                                          if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && editingTodoTitle.trim()) {
-                                            onUpdateTodo?.(todo.id, { title: editingTodoTitle.trim() });
-                                            setEditingTodoId(null);
-                                          }
-                                          if (e.key === 'Escape') setEditingTodoId(null);
-                                        }}
-                                        onBlur={() => {
-                                          if (editingTodoTitle.trim() && editingTodoTitle.trim() !== todo.title) {
-                                            onUpdateTodo?.(todo.id, { title: editingTodoTitle.trim() });
-                                          }
+                                      // The one task editor: title and (when there is none yet) the note,
+                                      // saved together when focus leaves both.
+                                      <div
+                                        className="min-w-0 flex-1"
+                                        onBlur={(e) => {
+                                          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                                          const nextTitle = editingTodoTitle.trim();
+                                          const patch: { title?: string; note?: string } = {};
+                                          if (nextTitle && nextTitle !== todo.title) patch.title = nextTitle;
+                                          if (!todo.note && editingTodoNote.trim()) patch.note = editingTodoNote.trim();
+                                          if (patch.title || patch.note) onUpdateTodo?.(todo.id, patch);
                                           setEditingTodoId(null);
                                         }}
-                                        className="flex-1 min-w-0 bg-transparent font-medium focus:outline-none border-b border-primary/30"
-                                        style={{ fontSize: '16px' }}
-                                      />
+                                      >
+                                        <input
+                                          autoFocus
+                                          value={editingTodoTitle}
+                                          onChange={e => setEditingTodoTitle(e.target.value)}
+                                          onKeyDown={e => {
+                                            if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && editingTodoTitle.trim()) {
+                                              (e.currentTarget as HTMLInputElement).blur();
+                                            }
+                                            if (e.key === 'Escape') { setEditingTodoNote(''); setEditingTodoId(null); }
+                                          }}
+                                          className="w-full min-w-0 bg-transparent font-serif font-medium focus:outline-none border-b border-primary/30"
+                                          style={{ fontSize: '16px' }}
+                                        />
+                                        {!todo.note && (
+                                          <textarea
+                                            data-testid="recap-todo-note-input"
+                                            value={editingTodoNote}
+                                            onChange={e => setEditingTodoNote(e.target.value)}
+                                            onKeyDown={e => { if (e.key === 'Escape') { setEditingTodoNote(''); setEditingTodoId(null); } }}
+                                            rows={2}
+                                            placeholder={lang === 'zh' ? '写点什么…' : 'Write a note…'}
+                                            className="mt-1.5 block w-full resize-none border-0 bg-transparent p-0 font-handwriting leading-relaxed text-foreground/85 placeholder:text-muted-foreground/55 focus:outline-none"
+                                            style={{ fontSize: '16px' }}
+                                          />
+                                        )}
+                                      </div>
                                     ) : (
                                       <span
+                                        data-recap-title
                                         className={cn(
-                                          "min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-[15px] font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-[16px] sm:font-semibold",
+                                          "min-w-0 flex-1 break-words whitespace-normal cursor-pointer font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] transition-colors sm:text-body sm:font-semibold",
                                           isPlanOutline ? "text-muted-foreground" : "text-foreground hover:text-primary/80",
                                           !isPlanOutline && todo.is_completed && "text-foreground/80"
                                         )}
-                                        onClick={() => { if (!isPlanOutline) { setEditingTodoId(todo.id); setEditingTodoTitle(todo.title); } }}
+                                        onClick={() => { if (!isPlanOutline) { setEditingTodoId(todo.id); setEditingTodoTitle(todo.title); setEditingTodoNote(''); } }}
                                       >{todo.title}</span>
-                                    )}
-                                    {isPlanOutline && (
-                                      <span className="inline-flex items-center text-[10px] font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
-                                        {t('recap.missed')}
-                                      </span>
-                                    )}
-                                    {!isPlanOutline && todo.is_completed && (
-                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
-                                        <Check size={8} strokeWidth={2.5} />
-                                      </span>
-                                    )}
-                                    {isSavedSession && (
-                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
-                                        <Timer size={8} strokeWidth={2.2} /> <span className="hidden sm:inline">saved</span>
-                                      </span>
                                     )}
                                   </div>
                                   {hasProgress && (
                                     <div className="mt-1.5 flex items-center gap-1.5">
-                                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-                                        <div className="h-full rounded-full bg-primary/50" style={{ width: `${todo.progress}%` }} />
+                                      <div className="relative h-1.5 w-16">
+                                        <DoodleBar pct={todo.progress ?? 0} thickness={6} color="hsl(var(--primary) / 0.5)" trackColor="hsl(var(--muted))" seed={todo.id.charCodeAt(0) || 1} />
                                       </div>
-                                      <span className="text-[11px] text-muted-foreground/60">{todo.progress}%</span>
+                                      <span className="text-caption text-muted-foreground/60">{todo.progress}%</span>
                                     </div>
                                   )}
-                                  {/* Meta row */}
-                                  <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
+                                  {/* Meta row: duration. Notes are added in the task's one editor (tap the title). */}
+                                  <div data-testid="recap-meta-row" className="flex items-center gap-x-2 gap-y-1 mt-1 flex-wrap">
                                     {!isPlanOutline && hasTime && durationMin > 0 && (
-                                      <span className="text-[12px] font-normal tabular-nums text-muted-foreground/65 sm:text-[13px]">
-                                        ⏱ {todoDurLabel}
+                                      <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
+                                        <DoodleEmoji emoji="⏱" className="mr-1" />{todoDurLabel}
                                       </span>
                                     )}
                                     {editingTodoId === todo.id && hasTime && durationMin > 0 && (
-                                      <span className="tabular-nums text-[12px] text-muted-foreground/45 sm:text-[13px]">
+                                      <span className="tabular-nums text-footnote text-muted-foreground/45 sm:text-footnote">
                                         {format(parseISO(todo.timer_started_at!), 'HH:mm')} → {format(parseISO(todo.timer_ended_at!), 'HH:mm')}
                                       </span>
-                                    )}
-                                    {!isPlanOutline && !todo.note && !expandedStreamIds.has(todo.id) && (
-                                      <button
-                                        data-testid="recap-notes-toggle"
-                                        className={RECAP_ADD_NOTE_CLASS}
-                                        onClick={() => toggleStreamExpand(todo.id)}
-                                      >
-                                        <Plus size={13} />
-                                        {t('recap.addNote')}
-                                      </button>
                                     )}
                                   </div>
                                   {/* Expanded note panel */}
@@ -2182,14 +2264,18 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
                             return (
                               <StreamNode
+                                journal={isMobile}
                                 key={`imported-${event.id}`}
+                                entryId={event.id}
+                                textLength={event.title.length}
+                                editing={editingImportedEventId === event.id}
                                 timeStr={timeStr}
                                 color={item.dotColor}
-                                isLast={isLastItem}
+                                sticker={item.sticker}
                               >
                                 <div className="group/card relative">
                                   <div className="flex min-w-0 items-start gap-2">
-                                    <span className="text-[14px] flex-shrink-0">📅</span>
+                                    <span className="text-subhead flex-shrink-0">📅</span>
                                     {editingImportedEventId === event.id ? (
                                       <input
                                         autoFocus
@@ -2213,7 +2299,8 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       />
                                     ) : (
                                       <span
-                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-[15px] font-medium leading-[1.4] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:text-[16px] sm:font-semibold"
+                                        data-recap-title
+                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-body font-medium leading-[22px] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:font-semibold"
                                         onClick={() => {
                                           setEditingImportedEventId(event.id);
                                           setEditingImportedEventTitle(event.title);
@@ -2223,26 +2310,26 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       </span>
                                     )}
                                     {event.source_file === 'manual' && (
-                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground/60 bg-muted/40 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
+                                      <span className="inline-flex items-center gap-0.5 text-caption2 font-medium text-muted-foreground/60 bg-muted/40 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
                                         calendar
                                       </span>
                                     )}
                                   </div>
                                   <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
                                     {hasTimer && durationMin > 0 && (
-                                      <span className="text-[12px] font-normal tabular-nums text-muted-foreground/65 sm:text-[13px]">
-                                        ⏱ {durationLabel}
+                                      <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
+                                        <DoodleEmoji emoji="⏱" className="mr-1" />{durationLabel}
                                       </span>
                                     )}
                                     <ImportedEventTimeEditor event={event} onUpdate={onUpdateImportedEvent} />
                                     {event.location && (
-                                      <span className="flex items-center gap-1 text-muted-foreground/75 truncate" style={{ fontSize: '14px' }} title={event.location}>
+                                      <span className="flex items-center gap-1 text-muted-foreground/75 truncate" style={{ fontSize: '15px' }} title={event.location}>
                                         <MapPin size={14} className="flex-shrink-0" />
                                         <span className="truncate max-w-[180px]">{event.location}</span>
                                       </span>
                                     )}
                                     <button
-                                      className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] text-muted-foreground/45 hover:bg-primary/10 hover:text-primary transition-colors"
+                                      className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-caption2 text-muted-foreground/45 hover:bg-primary/10 hover:text-primary transition-colors"
                                       onClick={() => startImportedEventTimer(event)}
                                     >
                                       <Timer size={10} />
@@ -2257,6 +2344,9 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                           // Moment
                           const moment = item.data;
                           const { subtitle, detail } = parseSubtitleDetail(moment.text);
+                          const keepsakeInfo = moment.photos.length > 0 ? keepsakePostmarkFor(moment, lang, formatDate) : null;
+                          // The print's handwritten caption already names the place: don't repeat it in the text.
+                          const printCaption = meta?.media && !keepsakeInfo ? placeCaptionFor(moment.location, lang) : undefined;
                           const hasTimer = moment.timer_started_at && moment.timer_ended_at;
                           const durationSec = moment.timer_seconds || 0;
                           const durationMin = Math.floor(durationSec / 60);
@@ -2266,18 +2356,58 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
 
                           return (
                             <StreamNode
+                              journal={isMobile}
                               key={`moment-${moment.id}`}
+                              entryId={moment.id}
+                              textLength={subtitle.length + (detail?.length ?? 0)}
+                              editing={editingMoment === moment.id}
+                              fullWidth={editingMoment === moment.id}
+                              tape={meta?.tape}
+                              media={meta?.media ? (
+                                <RecapPhotoCollage
+                                  className="w-full"
+                                  fill={isMobile}
+                                  photos={moment.photos}
+                                  // Long-press one print onto another to swap them; saved as one moments update.
+                                  onReorder={!keepsakeInfo && onEditMoment ? (next) => onEditMoment(moment.id, { photos: next }) : undefined}
+                                  alt={keepsakeInfo ? `${t('recap.keepAlt')}: ${[subtitle, keepsakeInfo.place, keepsakeInfo.date].filter(Boolean).join(', ')}` : `${subtitle || moment.emoji || 'Photo'} ${timeStr}`}
+                                  onOpen={(i) => setLightboxPhotos({
+                                    photos: moment.photos,
+                                    index: i,
+                                    kind: keepsakeInfo ? 'sticker' : 'photo',
+                                    momentId: keepsakeInfo ? undefined : moment.id,
+                                    postcard: moment.photos.length === 1
+                                      ? { id: moment.id, photoSrc: moment.photos[0], isCutout: !!keepsakeInfo, ...postcardTextFor(moment, subtitle, lang, formatDate) }
+                                      : undefined,
+                                  })}
+                                  kind={keepsakeInfo ? 'sticker' : 'photo'}
+                                  postmark={keepsakeInfo ?? undefined}
+                                  caption={printCaption}
+                                />
+                              ) : undefined}
+                              mediaSide={meta?.side}
+                              mediaBelow
+                              // Phone: a photo always sits under its words and spans the column, so a short
+                              // line never leaves an empty strip beside a half-width print (owner).
+                              mediaStack={moment.photos.length > 1 || !!meta?.stack || (isMobile && !keepsakeInfo)}
+                              collage={!!meta?.collage}
+                              written={moment.links && moment.links.length > 0 ? false : undefined}
+                              fresh={freshMomentIds.has(moment.id)}
+                              stuck={moment.id === stuckMomentId}
+                              // The sticker by the time still opens the full edit card, as the doodle did.
+                              sticker={item.sticker}
+                              stickerLabel={`${t('recap.editMoment')} · ${parseSubtitleDetail(moment.text).subtitle || timeStr}`}
+                              onStickerClick={() => startEdit(moment)}
                               timeStr={timeStr}
                               color={item.dotColor}
-                              isLast={isLastItem}
                             >
                               {editingMoment === moment.id ? (
                                 /* ── Inline edit mode ── */
                                 /* ── Edit = the same composer used to write it ── */
                                 <div ref={editRef} data-edit-popover="true">
                                   <Composer
-                                    value={editBody}
-                                    onChange={setEditBodyText}
+                                    value={editText}
+                                    onChange={setEditTitleText}
                                     onSubmit={saveEdit}
                                     canSubmit
                                     sendLabel={lang === 'zh' ? '保存' : 'Save'}
@@ -2286,7 +2416,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     textareaRef={editTextareaRef}
                                     testId="moment-edit-text"
                                     ariaLabel={lang === 'zh' ? '编辑记录' : 'Edit moment'}
-                                    placeholder={lang === 'zh' ? '第一行是标题，下面写备注' : 'First line is the title; the rest is the note'}
+                                    placeholder={t('today.placeholder')}
                                     maxRows={{ phone: 8, desktop: 12 }}
                                     onPaste={(e) => {
                                       const items = e.clipboardData?.items;
@@ -2306,61 +2436,89 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                       }
                                     }}
                                     onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setEditingMoment(null); } }}
-                                    attachments={(editPhotos.length > 0 || editLocation || editTimeStart !== null || editTags.length > 0) ? (
+                                    below={(
                                       <div className="space-y-2">
-                                        {/* Same photo thumbnails as when writing a moment. */}
+                                        {/* The note, always visible under the title: the same quiet "Write a note…" line as a task's editor. */}
+                                        <textarea
+                                          ref={editNoteRef}
+                                          data-testid="moment-edit-note"
+                                          value={editDetailText ?? ''}
+                                          onChange={e => setEditDetailText(e.target.value)}
+                                          onKeyDown={e => {
+                                            if (e.key === 'Escape') { e.preventDefault(); setEditingMoment(null); }
+                                            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveEdit(); }
+                                          }}
+                                          rows={1}
+                                          aria-label={lang === 'zh' ? '备注' : 'Note'}
+                                          placeholder={t('recap.notePlaceholder')}
+                                          className="block w-full resize-none overflow-hidden break-words border-0 bg-transparent p-0 font-handwriting leading-relaxed text-foreground/85 placeholder:text-muted-foreground/55 focus:outline-none"
+                                          style={{ fontSize: '16px' }}
+                                        />
+                                        {/* Same strip size as the view card's photo row. */}
                                         {editPhotos.length > 0 && (
-                                          <div className="flex gap-2 overflow-x-auto">
-                                            {editPhotos.map((photo, pi) => (
-                                              <div key={pi} className="relative flex-shrink-0">
-                                                <StorageImage src={photo} alt="" className="h-14 w-14 rounded-lg object-cover" />
-                                                <button type="button" onClick={() => removeEditPhoto(pi)} aria-label={lang === 'zh' ? '移除照片' : 'Remove photo'} className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background"><X size={12} /></button>
-                                              </div>
-                                            ))}
-                                          </div>
+                                          <SortablePhotoStrip photos={editPhotos} onReorder={setEditPhotos} onRemove={removeEditPhoto} size="lg" />
                                         )}
-                                        <div className="flex flex-wrap items-center gap-2">
+                                        {(editLocation || editTimeStart !== null || editTags.some(tag => tag !== KEEPSAKE_TAG)) && <div className="flex flex-wrap items-center gap-2">
                                           {editTimeStart !== null && (
-                                      // Native time fields: iOS shows its wheel picker, so nobody has to type ":".
-                                      <div className="inline-flex h-8 items-center gap-1 rounded-full bg-secondary/40 pl-2.5 pr-2 text-[12px] tabular-nums text-foreground">
-                                        <Clock size={13} className="flex-shrink-0 text-muted-foreground" />
-                                        <input
-                                          type="time"
-                                          value={editTimeStart}
-                                          onChange={e => e.target.value && setEditTimeStart(e.target.value)}
-                                          aria-label={lang === 'zh' ? '开始时间' : 'Start time'}
-                                          className="min-w-[5rem] bg-transparent text-[12px] focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
-                                        />
-                                        <span className="text-muted-foreground">–</span>
-                                        <input
-                                          type="time"
-                                          value={editTimeEnd}
-                                          onChange={e => setEditTimeEnd(e.target.value)}
-                                          aria-label={lang === 'zh' ? '结束时间' : 'End time'}
-                                          className="min-w-[5rem] bg-transparent text-[12px] focus:outline-none [&::-webkit-calendar-picker-indicator]:hidden"
-                                        />
-                                      </div>
-                                    )}
+                                            // Chips look like the place chip; the native time input sits invisibly on top so iOS still shows its wheel.
+                                            <>
+                                              <label className="relative inline-flex h-7 items-center gap-1.5 rounded-full bg-[hsl(var(--surface-inset))] px-2.5 text-footnote tabular-nums text-foreground">
+                                                <Clock size={12} className="flex-shrink-0 text-muted-foreground" />
+                                                <span>{editTimeStart}</span>
+                                                <input
+                                                  type="time"
+                                                  value={editTimeStart}
+                                                  onChange={e => e.target.value && setEditTimeStart(e.target.value)}
+                                                  aria-label={lang === 'zh' ? '开始时间' : 'Start time'}
+                                                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                                                />
+                                              </label>
+                                              <label className={cn(
+                                                'relative inline-flex h-7 items-center rounded-full px-2.5 text-footnote tabular-nums',
+                                                editTimeEnd ? 'bg-[hsl(var(--surface-inset))] text-foreground' : 'bg-[hsl(var(--surface-inset))]/60 text-muted-foreground',
+                                              )}>
+                                                <span>{editTimeEnd || (lang === 'zh' ? '+ 结束' : '+ End')}</span>
+                                                <input
+                                                  type="time"
+                                                  value={editTimeEnd}
+                                                  onChange={e => setEditTimeEnd(e.target.value)}
+                                                  aria-label={lang === 'zh' ? '结束时间' : 'End time'}
+                                                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                                                />
+                                              </label>
+                                            </>
+                                          )}
                                           {editLocation && (
-                                            <div className="flex items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-[13px]">
-                                              <button type="button" onClick={() => setEditLocationOpen(true)} className="flex min-w-0 items-center gap-1.5 py-1" title={lang === 'zh' ? '换个地点' : 'Change place'}>
-                                                <MapPin size={12} className="flex-shrink-0 text-primary/80" />
-                                                <span className="max-w-[55vw] truncate sm:max-w-[220px]">{editLocation.name}</span>
-                                              </button>
+                                            <div className="flex h-7 items-center gap-1 rounded-full bg-primary/10 pl-2.5 pr-1 text-footnote">
+                                              <PlaceChipPicker
+                                                testId="edit-place-picker"
+                                                current={editLocation}
+                                                options={placeOptions}
+                                                lang={lang}
+                                                onSelect={setEditLocation}
+                                                onClear={() => setEditLocation(null)}
+                                                onSearchNew={() => setEditLocationOpen(true)}
+                                                onViewOnMap={onFocusLocationOnMap ? () => onFocusLocationOnMap({ name: editLocation.name, lat: editLocation.lat, lng: editLocation.lng }) : undefined}
+                                              >
+                                                <button type="button" data-testid="edit-place-chip" className="flex min-w-0 items-center gap-1.5 py-1" title={lang === 'zh' ? '换个地点' : 'Change place'}>
+                                                  <MapPin size={12} className="flex-shrink-0 text-primary/80" />
+                                                  <span className="max-w-[55vw] truncate sm:max-w-[220px]">{editLocation.name}</span>
+                                                </button>
+                                              </PlaceChipPicker>
                                               <button type="button" onClick={() => setEditLocation(null)} className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" aria-label={lang === 'zh' ? '去掉地点' : 'Remove place'}>
                                                 <X size={12} />
                                               </button>
                                             </div>
                                           )}
-                                          {editTags.map((tag, ti) => (
-                                            <span key={ti} className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[12px] text-primary">
-                                              {tag}
+                                          {editTags.map((tag, ti) => tag === KEEPSAKE_TAG ? null : (
+                                            <span key={ti} className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-footnote text-primary">
+                                              <DoodleTagLabel tag={tag} className="text-caption2" />
                                               <button type="button" onClick={() => setEditTags(prev => prev.filter((_, i) => i !== ti))} aria-label={lang === 'zh' ? '去掉标签' : 'Remove tag'}><X size={10} /></button>
                                             </span>
                                           ))}
-                                        </div>
+                                        </div>}
                                       </div>
-                                    ) : undefined}
+                                    )}
                                     leading={
                                       <>
                                         <ComposerIconButton onClick={() => editFileInputRef.current?.click()} ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'} testId="moment-edit-photo">
@@ -2388,6 +2546,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   {editLocationOpen && (
                                     <LocationPopover
                                       presentation="sheet"
+                                      mapCenter={editLocation}
                                       onSelect={(loc) => { setEditLocation(loc); setEditLocationOpen(false); }}
                                       onClose={() => setEditLocationOpen(false)}
                                     />
@@ -2401,101 +2560,81 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                   // small action buttons keep their own taps.
                                   onClick={(e) => {
                                     const target = e.target as HTMLElement;
-                                    if (target.closest('button, a, input, textarea, [role="button"]')) return;
+                                    // A photo tap opens the viewer only; it must not open the editor (which focuses a textarea and raises the keyboard).
+                                    if (target.closest('button, a, input, textarea, img, [data-testid="photo-thumb"], [role="button"]')) return;
                                     startEdit(moment);
                                   }}
                                 >
                                   <div className="min-w-0">
                                     {/* Title — full content width; ~16px is normal mobile “medium-large” */}
                                     <div className="relative flex items-start gap-2 min-w-0 pr-0 sm:pr-16">
-                                      {!item.tagIcon && moment.emoji && <span className="flex-shrink-0 text-[15px] leading-[1.4]">{moment.emoji}</span>}
-                                      {item.tagIcon && <span className="flex-shrink-0 text-[14px] leading-[1.4]">{item.tagIcon}</span>}
-                                      <span
-                                        className="min-w-0 flex-1 break-words whitespace-normal cursor-pointer text-[15px] font-medium leading-[1.4] tracking-[-0.006em] text-foreground transition-colors hover:text-primary/80 sm:text-[16px] sm:font-semibold"
-                                        onClick={() => startEdit(moment)}
-                                      >
-                                        {subtitle || moment.emoji || 'Moment'}
-                                      </span>
+                                      {subtitle && (
+                                        <span data-recap-title={isDishSticker(item.sticker) ? undefined : true} className={cn(
+                                          'min-w-0 flex-1 break-words whitespace-normal text-foreground',
+                                          // A stuck dish is written by hand beside its sticker.
+                                          isDishSticker(item.sticker)
+                                            ? 'font-handwriting text-title3 font-normal leading-[1.3]'
+                                            : 'font-serif text-subhead font-medium leading-[1.4] tracking-[-0.006em] sm:text-body sm:font-semibold',
+                                        )}>
+                                          {subtitle}
+                                        </span>
+                                      )}
                                       {moment.isSpecial && (
-                                        <span className="flex-shrink-0 text-[13px] leading-[1.35]" title={lang === 'zh' ? '已留住' : 'Kept'}>💛</span>
+                                        <span className="flex-shrink-0 text-footnote leading-[1.35]" title={lang === 'zh' ? '已留住' : 'Kept'}>💛</span>
                                       )}
                                       <div className="pointer-events-none absolute right-0 top-0 hidden items-center gap-0.5 opacity-0 transition-opacity group-hover/card:pointer-events-auto group-hover/card:opacity-100 sm:flex">
                                         <button type="button" onClick={() => startMomentTimer(moment)} className="p-1 text-muted-foreground/30 hover:text-primary transition-colors"><Timer size={12} /></button>
-                                        <button type="button" onClick={() => startEdit(moment)} className="p-1 text-muted-foreground/30 hover:text-foreground transition-colors"><Pencil size={12} /></button>
+                                        <button type="button" aria-label={t('recap.editMoment')} onClick={() => startEdit(moment)} className="p-1 text-muted-foreground/30 hover:text-foreground transition-colors"><Pencil size={12} /></button>
                                         {onDeleteMoment && (
                                           <button type="button" onClick={() => onDeleteMoment(moment.id)} className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors"><Trash2 size={12} /></button>
                                         )}
                                       </div>
                                     </div>
 
-                                    {/* Meta row */}
-                                    <div className="flex items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
+                                    {/* Meta row: duration, place, tags and "Add note" share one wrapping line. */}
+                                    <div data-testid="recap-meta-row" className="flex items-center gap-x-2 gap-y-1 mt-1 flex-wrap">
                                       {hasTimer && durationMin > 0 && (
-                                        <span className="text-[12px] font-normal tabular-nums text-muted-foreground/65 sm:text-[13px]">
-                                          ⏱ {momentDurLabel}
+                                        <span className="text-footnote font-normal tabular-nums text-muted-foreground/65 sm:text-footnote">
+                                          <DoodleEmoji emoji="⏱" className="mr-1" />{momentDurLabel}
                                         </span>
                                       )}
-                                      {moment.location && (
-                                        onFocusLocationOnMap ? (
+                                      {moment.location && !printCaption && (
+                                        <PlaceChipPicker
+                                          testId="recap-place-picker"
+                                          current={moment.location}
+                                          options={placeOptions}
+                                          lang={lang}
+                                          onSelect={(loc) => onEditMoment?.(moment.id, { location: loc } as Partial<Moment>)}
+                                          onClear={() => onEditMoment?.(moment.id, { location: null } as Partial<Moment>)}
+                                          onSearchNew={() => setPlaceSearchMomentId(moment.id)}
+                                          onViewOnMap={onFocusLocationOnMap ? () => onFocusLocationOnMap({ name: moment.location!.name, lat: moment.location!.lat, lng: moment.location!.lng }) : undefined}
+                                        >
                                           <button
                                             type="button"
-                                            onClick={() => onFocusLocationOnMap({ name: moment.location!.name, lat: moment.location!.lat, lng: moment.location!.lng })}
-                                            className="flex min-w-0 max-w-full items-center gap-1 text-[12px] text-muted-foreground/75 transition-colors hover:text-primary sm:text-[13px]"
-                                            title={lang === 'zh' ? `在地图上查看·${moment.location.name}` : `View on map · ${moment.location.name}`}
+                                            data-testid="recap-place-chip"
+                                            className="min-w-0 max-w-full font-handwriting text-footnote text-muted-foreground/80 underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                            title={lang === 'zh' ? `换个地点·${displayPlaceName(moment.location.name, lang).text}` : `Change place · ${displayPlaceName(moment.location.name, lang).text}`}
                                           >
-                                            <MapPin size={13} className="flex-shrink-0" />
-                                            <span className="min-w-0 truncate underline-offset-2 hover:underline">{moment.location.name}</span>
+                                            <span className={cn('block break-words text-left', displayPlaceName(moment.location.name, lang).unnamed && 'italic text-muted-foreground/55')}>{displayPlaceName(moment.location.name, lang).text}</span>
                                           </button>
-                                        ) : (
-                                          <span className="flex min-w-0 max-w-full items-center gap-1 text-[12px] text-muted-foreground/75 sm:text-[13px]" title={moment.location.name}>
-                                            <MapPin size={13} className="flex-shrink-0" />
-                                            <span className="min-w-0 truncate">{moment.location.name}</span>
-                                          </span>
-                                        )
+                                        </PlaceChipPicker>
                                       )}
-                                      {!detail && (
-                                        <button
-                                          data-testid="recap-notes-toggle"
-                                          className={RECAP_ADD_NOTE_CLASS}
-                                          onClick={() => startEdit(moment, 'notes')}
-                                        >
-                                          <Plus size={13} />
-                                          {t('recap.addNote')}
-                                        </button>
+                                      {placeSearchMomentId === moment.id && (
+                                        <LocationPopover
+                                          presentation="sheet"
+                                          onSelect={(loc) => { onEditMoment?.(moment.id, { location: loc } as Partial<Moment>); setPlaceSearchMomentId(null); }}
+                                          onClose={() => setPlaceSearchMomentId(null)}
+                                        />
                                       )}
-                                    </div>
-
-                                    {/* Evidence tag chips */}
-                                    {(() => {
-                                      // Moments saved before a keyword was known ("pho") still get
-                                      // their tag on screen: infer it when none was stored. Display only.
-                                      const savedTags = getMomentDisplayTags(moment.tags);
-                                      const displayTags = savedTags.length > 0
-                                        ? savedTags
-                                        : detectAutoTags(`${subtitle} ${moment.location?.name ?? ''}`);
-                                      if (displayTags.length === 0) return null;
-                                      return (
-                                        <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                                          {displayTags.slice(0, 4).map(tag => {
-                                            const icon = TAG_CATEGORY_ICONS[tag.toLowerCase()];
-                                            return (
-                                              <span
-                                                key={tag}
-                                                className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted-foreground/70"
-                                              >
-                                                {icon && <span className="text-[10px] leading-none">{icon}</span>}
-                                                {tag}
-                                              </span>
-                                            );
-                                          })}
-                                        </div>
-                                      );
-                                    })()}
+</div>
 
                                     {/* Expandable notes/detail */}
-                                    {detail && (
-                                      <NoteCard content={detail} onOpen={() => startEdit(moment, 'notes')} />
-                                    )}
+                                    {detail ? (
+                                      <NoteCard
+                                        content={detail}
+                                        onOpen={() => startEdit(moment, 'notes')}
+                                      />
+                                    ) : null}
 
                                     {moment.links && moment.links.length > 0 && (
                                       <div className="mt-3 space-y-2">
@@ -2510,132 +2649,126 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                                     )}
                                   </div>
 
-                                  {/* Photos under text (full width) — snap-scroll strip, not a side thumbnail that steals title width */}
-                                  {moment.photos.length > 0 && (
-                                    <div
-                                      className={cn(
-                                        '-mx-0.5 flex gap-2 overflow-x-auto px-0.5 pb-0.5 snap-x snap-mandatory scroll-smooth',
-                                        'no-scrollbar touch-pan-x',
-                                      )}
-                                    >
-                                      {moment.photos.map((photo, i) => {
-                                        const singlePhoto = moment.photos.length === 1;
-                                        return (
-                                          <button
-                                            key={i}
-                                            type="button"
-                                            className="flex-shrink-0 snap-start overflow-hidden rounded-xl border border-border/25 bg-muted/20 shadow-[0_8px_20px_hsl(var(--foreground)/0.08)] transition-transform active:scale-[0.98]"
-                                            onClick={() => setLightboxPhotos({ photos: moment.photos, index: i })}
-                                          >
-                                            <StorageImage
-                                              src={photo}
-                                              alt=""
-                                              loading="lazy"
-                                              decoding="async"
-                                              className={cn(
-                                                'object-cover',
-                                                singlePhoto
-                                                  ? 'h-[168px] w-[min(100%,280px)] sm:h-[200px] sm:w-[320px]'
-                                                  : 'h-[132px] w-[108px] sm:h-[148px] sm:w-[120px]',
-                                              )}
-                                            />
-                                          </button>
-                                        );
-                                      })}
-                                      {onEditMoment && (
-                                        <button
-                                          type="button"
-                                          onClick={() => openQuickPhoto(moment)}
-                                          aria-label={lang === 'zh' ? '添加照片' : 'Add photo'}
-                                          data-testid="moment-add-photo"
-                                          className="flex h-14 w-14 flex-shrink-0 snap-start items-center justify-center self-center rounded-xl border border-dashed border-border/60 text-muted-foreground/70 transition-colors hover:text-foreground"
-                                        >
-                                          <Plus size={18} />
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
+                                  </div>
                               )}
                             </StreamNode>
                           );
-                        })}
+                          };
+                          const renderEntry = (item: TaggedItem, ii: number) => {
+                            const mergeGroup = mergeMembers.get(item);
+                            if (!mergeGroup) return renderSegment(item, ii);
+                            const mergeKey = (mergeGroup[0].data as { id: string }).id;
+                            const mergeOpen = expandedMergeIds.has(mergeKey);
+                            const summary = summarizeRecapSegments(mergeGroup.map(m => m.type === 'todo'
+                              ? { start: m.time, end: m.endTime, seconds: (m.data as Todo).timer_seconds || 0, photos: [], tags: (m.data as Todo).tags || [], notes: (m.data as Todo).note ? [(m.data as Todo).note as string] : [] }
+                              : { start: m.time, end: m.endTime, seconds: (m.data as Moment).timer_seconds || 0, photos: (m.data as Moment).photos || [], tags: getMomentDisplayTags((m.data as Moment).tags), notes: [parseSubtitleDetail((m.data as Moment).text).detail || ''] }));
+                            return (
+                              <Fragment key={`merge-${item.type}-${mergeKey}`}>
+                                <StreamNode
+                                  journal={isMobile}
+                                  entryId={mergeKey}
+                                  textLength={item.title.length}
+                                  fullWidth
+                                  timeStr={format(summary.start, 'HH:mm')}
+                                  color={item.dotColor}
+                                  sticker={item.sticker}
+                                >
+                                  <MergedRecapSummary
+                                    title={item.title}
+                                    start={summary.start}
+                                    end={summary.end}
+                                    count={summary.count}
+                                    seconds={summary.seconds}
+                                    tags={summary.tags}
+                                    notes={summary.notes}
+                                    photos={summary.photos}
+                                    expanded={mergeOpen}
+                                    onToggle={() => toggleMergeExpand(mergeKey)}
+                                    onOpenPhoto={(i) => setLightboxPhotos({ photos: summary.photos, index: i })}
+                                  />
+                                </StreamNode>
+                                {mergeOpen && mergeGroup.map((m, k) => renderSegment(m, ii + k))}
+                              </Fragment>
+                            );
+                          };
+                          const rulerLabels = rulerHours(thread.startTime.getHours(), threads[sectionIdx[sectionIdx.length - 1]].endTime.getHours());
+                          return (
+                            <div className="flex items-stretch gap-1">
+                              {/* flex: so the ruler stretches to the section's height and its marks spread down it (not stack at the top). */}
+                              {/* Phone (layout C) writes each time in the margin of its line, so the hour ruler would say it twice. */}
+                              {!isMobile && <div data-testid="recap-ruler-wrap" className={cn('flex', colMode && 'lg:hidden')}><RecapHourRuler hours={rulerLabels} /></div>}
+                              {/* Phone: rows stacked. Wide: the blocks flow down masonry columns (two, or one in a packed section), packed tight. */}
+                              <div data-testid="recap-page" className={cn('flex min-w-0 flex-1 flex-col lg:block', isMobile ? 'gap-y-1' : 'gap-y-5', colMode ? 'lg:columns-1' : 'lg:columns-2 lg:gap-x-6')}>
+                                {rows.map(row => {
+                                  const rowInserts = row.cells.flatMap(bi => {
+                                    const blk = blocks[bi];
+                                    const its = blk.kind === 'card' ? [sectionItems[blk.index]] : blk.indices.map(k => sectionItems[k]);
+                                    return its.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="lg:mb-8 lg:break-inside-avoid">{insertFor.get(it)}</div>] : []));
+                                  });
+                                  const pairShort = row.kind === 'pair' && row.cells.every(bi => blockInput[bi].short);
+                                  // Phone (layout C) never puts two entries side by side.
+                                  const twoUp = !isMobile && (pairShort || isTwoUp(row));
+                                  const left = row.side === 'left';
+                                  const cellClass = (ci: number, isPhoto: boolean, bi: number) => {
+                                    const base = 'min-w-0 lg:mb-8 lg:break-inside-avoid';
+                                    // Phone (layout C): a print tucks up under the print before it; one entry per line, no columns.
+                                    if (isMobile) return cn(base, isPhoto && (cascadeOf(bi).overlap ? '-mt-6' : 'mt-3'), isPhoto && 'mb-1');
+                                    // Slips stuck on the page: every other small note sits a touch to the side.
+                                    const slip = !isPhoto && !colMode && bi % 2 === 1 && 'lg:translate-x-3';
+                                    switch (row.kind) {
+                                      case 'mixed': return cn(base, slip, !isPhoto && (left ? 'max-lg:self-start max-lg:ml-3' : 'max-lg:self-end max-lg:mr-3'));
+                                      case 'duo': return cn(base, slip, twoUp && ci === 1 && 'max-lg:mt-10');
+                                      case 'pair': return cn(base, slip, ci === 1 && (twoUp ? !pairShort && 'max-lg:mt-6' : 'max-lg:self-end'));
+                                      default: return cn(base, slip, row.kind === 'small' && !left && 'max-lg:self-end');
+                                    }
+                                  };
+                                  return (
+                                    <Fragment key={`row-${row.cells.map(bi => { const blk = blocks[bi]; return itemId(sectionItems[blk.kind === 'card' ? blk.index : blk.indices[0]]); }).join('+')}`}>
+                                      {rowInserts}
+                                      <div
+                                        data-testid="recap-row"
+                                        data-kind={row.kind}
+                                        className={cn(twoUp ? 'grid grid-cols-2 items-start gap-x-3' : cn('flex flex-col', isMobile ? 'gap-y-1' : 'gap-y-4'), 'lg:contents')}
+                                      >
+                                        {row.cells.map((bi, ci) => {
+                                          const block = blocks[bi];
+                                          const cls = cellClass(ci, blockInput[bi].photo, bi);
+                                          if (block.kind === 'card') {
+                                            const cardItem = sectionItems[block.index];
+                                            return <div key={itemId(cardItem)} className={cls}>{renderEntry(cardItem, block.index)}</div>;
+                                          }
+                                          const entries: MiniEntry[] = block.indices.map(k => sectionItems[k]).map(it => {
+                                            const min = toLayoutInput(it).durationMin;
+                                            const clock = format(it.time, 'HH:mm');
+                                            return {
+                                              id: itemId(it),
+                                              sticker: it.sticker,
+                                              color: it.dotColor,
+                                              title: it.title || (lang === 'zh' ? '记录' : 'Moment'),
+                                              time: clock,
+                                              duration: min > 0 ? formatMinutes(min) : undefined,
+                                              label: `${clock} ${it.title || ''}${min > 0 ? ` · ${formatMinutes(min)}` : ''}`.trim(),
+                                              faded: !!it.isPlanOutline,
+                                            };
+                                          });
+                                          return (
+                                            <div key={`mini-${entries[0].id}`} className={cls}>
+                                              <RecapMiniRun journal={isMobile} className={cn('col-span-1 px-0 sm:grid-cols-2', colMode && 'lg:grid-cols-1')} entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </Fragment>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
-                  })}
+                  }))}
 
-                  {/* ── Add at end of timeline ── */}
-                  {(() => {
-                    const nowTime = format(new Date(), 'HH:mm');
-                    const endInsertKey = `end-${nowTime}`;
-                    return (
-                      inlineInsertTime === endInsertKey ? (
-                        <div className="flex items-stretch gap-0">
-                          <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-                            <span className="tabular-nums text-[12px] text-primary/60 sm:text-[13px]">{nowTime}</span>
-                          </div>
-                          <div className="z-10 flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-                            <div className="w-[9px] h-[9px] rounded-full bg-primary/60 mt-[6px] z-10 ring-2 ring-background" />
-                          </div>
-                          <div className="flex-1 pl-2 pr-1 py-2">
-                            <div className="flex items-center gap-2">
-                              <input
-                                autoFocus
-                                value={inlineInsertText}
-                                onChange={e => setInlineInsertText(e.target.value)}
-                                onKeyDown={e => {
-                                  if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && inlineInsertText.trim()) {
-                                    handleInlineInsert(nowTime);
-                                  }
-                                  if (e.key === 'Escape') { setInlineInsertTime(null); setInlineInsertText(''); }
-                                }}
-                                placeholder={t('today.placeholder')}
-                                className="flex-1 min-w-0 bg-secondary/50 rounded-lg px-3 py-1.5 text-[14px] focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/30"
-                              />
-                              <button
-                                onClick={() => { if (inlineInsertText.trim()) handleInlineInsert(nowTime); }}
-                                disabled={!inlineInsertText.trim() || inlineInsertSubmitting}
-                                className="p-1.5 rounded-full bg-primary text-primary-foreground disabled:opacity-30 flex-shrink-0"
-                              >
-                                <ArrowUp size={12} />
-                              </button>
-                              <button
-                                onClick={() => { setInlineInsertTime(null); setInlineInsertText(''); }}
-                                className="p-1 text-muted-foreground/40 hover:text-muted-foreground flex-shrink-0"
-                              >
-                                <X size={12} />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="group/insert flex items-stretch gap-0">
-                          <div className={STREAM_TIME_RAIL} />
-                          <div className="w-[12px] flex-shrink-0 sm:w-5" />
-                          <div className="flex-1 pl-2 pr-1">
-                            <button
-                              onClick={() => { setInlineInsertTime(endInsertKey); setInlineInsertText(''); }}
-                              className="w-full py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 transition-opacity duration-200"
-                            >
-                              <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
-                              <span className="text-[11px] text-primary/40 group-hover/insert:text-primary/60 whitespace-nowrap transition-colors">
-                                + {t('capture.log')}
-                              </span>
-                              <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    );
-                  })()}
-
-                  {/* End cap */}
-                  <div className="flex items-stretch gap-0">
-                    <div className={STREAM_TIME_RAIL} />
-                    <div className="z-10 flex w-[12px] flex-shrink-0 justify-center sm:w-5">
-                      <div className="h-[7px] w-[7px] rounded-full bg-border ring-2 ring-background" />
-                    </div>
-                  </div>
                 </div>
               );
             })()}
@@ -2646,7 +2779,7 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
                 {isMobile && (
                   <LifeReplay items={timelineItems} lang={lang} dateKey={selectedDateStr} localOnly className="" />
                 )}
-                <p className="text-center text-[12px] text-muted-foreground/60">
+                <p className="text-center text-footnote text-muted-foreground/60">
                   {buildRecapClosing(lang, isSelectedToday)}
                 </p>
               </div>
@@ -2663,54 +2796,6 @@ export function TodayView({ selectedDate, onSelectedDateChange, recordedDates, g
   );
 }
 
-/* ── Life Stream helper components ── */
-function StreamNode({ timeStr, color, isPlanOutline, isLast, children }: {
-  timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: React.ReactNode;
-}) {
-  return (
-    <div className="group flex min-w-0 w-full max-w-full items-stretch gap-0">
-      {/* Time column — narrow on mobile so Chinese body copy gets the width */}
-      <div className={cn(STREAM_TIME_RAIL, STREAM_TIME_RAIL_PAD)}>
-        {timeStr && (
-          <span className="tabular-nums text-[12px] font-medium text-muted-foreground/80 sm:text-[14px] sm:font-normal">
-            {timeStr}
-          </span>
-        )}
-      </div>
-      {/* Dot + line column */}
-      <div className="relative flex w-[12px] flex-shrink-0 flex-col items-center sm:w-5">
-        <div
-          data-testid="recap-stream-dot"
-          className="w-[9px] h-[9px] sm:w-[10px] sm:h-[10px] rounded-full flex-shrink-0 mt-[5px] sm:mt-[6px] z-10 ring-2 ring-background"
-          style={{
-            backgroundColor: isPlanOutline ? 'transparent' : color,
-            border: isPlanOutline ? `2px dashed ${color}` : 'none',
-          }}
-        />
-      </div>
-      {/* Content column */}
-      <div className="w-0 min-w-0 flex-1 pb-2 pl-1 pr-0.5 sm:pl-2 sm:pr-1">
-        {(() => {
-          const outlineStyle: React.CSSProperties | undefined = isPlanOutline
-            ? { borderStyle: 'dashed', borderWidth: '1.8px', borderColor: color }
-            : undefined;
-          return (
-            <div
-              className={cn(
-                "min-w-0 max-w-full overflow-hidden rounded-xl px-2 py-1.5 transition-colors sm:-ml-1 sm:px-3",
-                isPlanOutline ? "" : "hover:bg-muted/35"
-              )}
-              style={outlineStyle}
-            >
-              {children}
-            </div>
-          );
-        })()}
-      </div>
-    </div>
-  );
-}
-
 /* ── simple markdown → safe HTML ── */
 function renderMarkdown(text: string): string {
   // Escape HTML first to prevent XSS
@@ -2718,16 +2803,16 @@ function renderMarkdown(text: string): string {
   let html = esc(text);
 
   // Headings
-  html = html.replace(/^### (.+)$/gm, '<strong style="font-size:13px">$1</strong>');
-  html = html.replace(/^## (.+)$/gm, '<strong style="font-size:14px">$1</strong>');
-  html = html.replace(/^# (.+)$/gm, '<strong style="font-size:15px">$1</strong>');
+  html = html.replace(/^### (.+)$/gm, '<strong style="font-size:14px">$1</strong>');
+  html = html.replace(/^## (.+)$/gm, '<strong style="font-size:15px">$1</strong>');
+  html = html.replace(/^# (.+)$/gm, '<strong style="font-size:16px">$1</strong>');
 
   // Bold / italic
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
 
   // Inline code
-  html = html.replace(/`([^`]+)`/g, '<code style="font-family:monospace;font-size:11px;background:rgba(0,0,0,0.06);padding:1px 4px;border-radius:3px">$1</code>');
+  html = html.replace(/`([^`]+)`/g, '<code style="font-family:monospace;font-size:13px;background:rgba(0,0,0,0.06);padding:1px 4px;border-radius:3px">$1</code>');
 
   // Markdown links [text](url)
   html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:hsl(var(--primary));text-decoration:underline;text-decoration-color:hsl(var(--primary)/0.4)">$1</a>');
@@ -2749,7 +2834,7 @@ function NoteCard({ content, onSave, onCollapse, onOpen }: {
   content?: string | null;
   onSave?: (v: string) => void;
   onCollapse?: () => void;
-  /** Open the host's editor instead of editing in place (moments use their one edit form). */
+  /** Hand editing to the host (moments type the note in place on the card). */
   onOpen?: () => void;
 }) {
   const { lang } = useLanguage();
@@ -2782,12 +2867,12 @@ function NoteCard({ content, onSave, onCollapse, onOpen }: {
           value={value}
           onChange={e => setValue(e.target.value)}
           placeholder={zh ? '写点什么…' : 'Write a note…'}
-          className="w-full bg-transparent px-3 pt-2.5 pb-1 text-[15px] text-foreground focus:outline-none resize-none leading-relaxed placeholder:text-muted-foreground/55"
+          className="w-full bg-transparent px-3 pt-2.5 pb-1 font-serif text-subhead text-foreground focus:outline-none resize-none leading-relaxed placeholder:text-muted-foreground/55"
           rows={3}
         />
         <div className="flex items-center justify-end gap-2 px-2 pb-2">
-          <button onClick={handleCancel} className="px-3 py-1.5 text-[13px] text-muted-foreground hover:text-foreground">{zh ? '取消' : 'Cancel'}</button>
-          <button onClick={handleSave} className="rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-primary-foreground hover:opacity-90">{zh ? '保存' : 'Save'}</button>
+          <button onClick={handleCancel} className="px-3 py-1.5 text-footnote text-muted-foreground hover:text-foreground">{zh ? '取消' : 'Cancel'}</button>
+          <button onClick={handleSave} className="rounded-full bg-primary px-4 py-1.5 text-footnote font-medium text-primary-foreground hover:opacity-90">{zh ? '保存' : 'Save'}</button>
         </div>
       </div>
     );
@@ -2801,7 +2886,7 @@ function NoteCard({ content, onSave, onCollapse, onOpen }: {
       onClick={() => { if (onOpen) { onOpen(); return; } setValue(content ?? ''); setEditing(true); }}
     >
       <div
-        className="max-h-[180px] overflow-y-auto text-[14px] leading-relaxed text-muted-foreground"
+        className="max-h-[180px] overflow-y-auto font-serif text-subhead leading-relaxed text-muted-foreground"
         dangerouslySetInnerHTML={{ __html: renderMarkdown(content ?? '') }}
       />
     </button>

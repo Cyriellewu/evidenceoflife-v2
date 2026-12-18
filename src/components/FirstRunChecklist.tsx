@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, ChevronDown, Circle, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, X } from 'lucide-react';
+import { DoodleCheck, DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
 import { cn } from '@/lib/utils';
 import type { FirstRunSteps } from '@/lib/firstRun';
 
@@ -40,14 +41,14 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
   if (steps.allRequiredDone) {
     return (
       <div data-testid="first-run-checklist" className={cn(shell, 'flex items-center gap-2 py-2.5')}>
-        <CheckCircle2 size={14} strokeWidth={2} className="flex-shrink-0 text-primary/80" />
-        <p className="min-w-0 flex-1 text-[13px] font-medium text-foreground/85">
+        <DoodleCheck animate={false} strokeWidth={2.4} className="h-3.5 w-3.5 flex-shrink-0" />
+        <p className="min-w-0 flex-1 text-footnote font-medium text-foreground/85">
           {zh ? '你的一天开始了。' : "You've started your day."}
         </p>
         <button
           type="button"
           onClick={onSeeRecap}
-          className="inline-flex flex-shrink-0 items-center gap-1 text-[12.5px] font-medium text-primary hover:underline"
+          className="inline-flex flex-shrink-0 items-center gap-1 text-footnote font-medium text-primary hover:underline"
         >
           {zh ? '看看今天的回顾' : "See today's recap"}
           <ArrowRight size={13} strokeWidth={2} />
@@ -63,7 +64,7 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
         <button
           type="button"
           onClick={onLogMoment}
-          className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left text-[12.5px] text-muted-foreground/75 hover:text-foreground/85"
+          className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left text-footnote text-muted-foreground/75 hover:text-foreground/85"
         >
           <span className="tabular-nums text-foreground/70">{counter}</span>
           <span className="text-muted-foreground/40">·</span>
@@ -92,31 +93,26 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
   return (
     <div data-testid="first-run-checklist" className={cn(shell, 'pb-1.5 pt-1.5')}>
       <div className="flex items-center gap-2">
-        <p className="flex-1 text-[13px] font-medium text-foreground/85">{zh ? '开始使用' : 'Get started'}</p>
-        <span className="text-[12px] tabular-nums text-muted-foreground/60">{counter}</span>
+        <p className="flex-1 text-footnote font-medium text-foreground/85">{zh ? '开始使用' : 'Get started'}</p>
+        <span className="text-footnote tabular-nums text-muted-foreground/60">{counter}</span>
         {dismissButton}
       </div>
       <ul>
         {rows.map(row => {
-          const Icon = row.done ? CheckCircle2 : Circle;
           const content = (
             <>
-              <Icon
-                size={14}
-                strokeWidth={2}
-                className={cn('flex-shrink-0', row.done ? 'text-primary/80' : 'text-muted-foreground/40')}
-              />
+              <DoodleCheckbox checked={row.done} size={13} />
               <span
                 className={cn(
-                  'min-w-0 flex-1 truncate text-[12.5px]',
+                  'min-w-0 flex-1 truncate text-footnote',
                   row.done
-                    ? 'text-muted-foreground/45 line-through'
+                    ? 'text-muted-foreground/45'
                     : row.optional
                       ? 'text-muted-foreground/55'
                       : 'text-muted-foreground/80',
                 )}
               >
-                {row.label}
+                <DoodleStrikeText done={row.done}>{row.label}</DoodleStrikeText>
               </span>
             </>
           );

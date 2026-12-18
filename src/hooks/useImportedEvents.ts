@@ -18,6 +18,8 @@ export interface ImportedEvent {
   import_batch_id: string;
   is_completed: boolean;
   created_at: string;
+  /** Google Calendar events only: what is needed to PATCH/DELETE them upstream. */
+  gcal?: { eventId: string; etag: string | null; editable: boolean };
 }
 
 type ImportedEventUpdates = Partial<Pick<

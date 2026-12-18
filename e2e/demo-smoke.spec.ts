@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { switchToRecap } from './support/phone';
 
 // Smoke test for the synthetic public demo core loop. Uses only the
 // backend-free /demo-app route with deterministic sample data, so it needs no
@@ -26,19 +27,29 @@ test.describe('synthetic demo', () => {
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
-    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('recap-photo-action')).toBeVisible();
-    // Location moved into the + menu so the phone row stays uncrowded.
+    await switchToRecap(page);
+    // The composer is a slim row with just mic and send; the photo / place /
+    // tag options open from a long-press on send.
+    await expect(page.getByTestId('recap-photo-action')).toHaveCount(0);
     await expect(page.getByTestId('recap-location-action')).toHaveCount(0);
+    const openOptions = async () => {
+      const box = await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).first().locator('xpath=..').boundingBox();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(650);
+      await page.mouse.up();
+    };
+    await openOptions();
     const picker = page.waitForEvent('filechooser');
-    await page.getByTestId('recap-photo-action').click();
+    await page.getByTestId('composer-option-photo').click();
     const chooser = await picker;
     await expect(page.getByTestId('recap-photo-sheet')).toHaveCount(0);
     await chooser.setFiles({ name: 'too-large.png', mimeType: 'image/png', buffer: Buffer.alloc(26 * 1024 * 1024) });
     await expect(page.getByText(/File too large/)).toBeVisible();
     expect(await chooser.element().inputValue()).toBe('');
+    await openOptions();
     const nextPicker = page.waitForEvent('filechooser');
-    await page.getByTestId('recap-photo-action').click();
+    await page.getByTestId('composer-option-photo').click();
     await (await nextPicker).setFiles({
       name: 'retry.png', mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64'),
@@ -47,13 +58,14 @@ test.describe('synthetic demo', () => {
     await expect(preview).toBeVisible();
     await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     await preview.locator('..').getByRole('button').click();
-    expect(await page.getByTestId('recap-notes-toggle').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('13px');
+    await expect(page.getByTestId('recap-notes-toggle')).toHaveCount(0);
     await expect(page.getByText('07:48 → 08:18', { exact: true })).toHaveCount(0);
     await page.getByText('Draft project notes', { exact: true }).last().click();
     await expect(page.getByText('07:48 → 08:18', { exact: true })).toBeVisible();
 
     const title = 'Check for career fair and cancel handshake registration before the deadline';
-    const titleInput = page.getByRole('textbox').last();
+    // The task editor is one box: the title input, then the note line under it.
+    const titleInput = page.getByTestId('recap-todo-note-input').locator('xpath=preceding-sibling::input');
     await titleInput.fill(title);
     await titleInput.press('Enter');
 
@@ -63,6 +75,7 @@ test.describe('synthetic demo', () => {
       const rect = element.getBoundingClientRect();
       return {
         height: rect.height,
+        width: rect.width,
         left: rect.left,
         right: rect.right,
         viewportWidth: window.innerWidth,
@@ -73,51 +86,49 @@ test.describe('synthetic demo', () => {
 
     expect(layout.whiteSpace).toBe('normal');
     expect(layout.height).toBeGreaterThan(20);
-    expect(layout.left).toBeLessThan(85);
+    // A photo card sets the caption beside the print, so the title starts right of it but keeps a readable column.
+    expect(layout.left).toBeLessThan(260);
+    expect(layout.width).toBeGreaterThan(100);
     expect(layout.right).toBeLessThanOrEqual(layout.viewportWidth);
     expect(layout.pageWidth).toBe(layout.viewportWidth);
 
-    const stream = page.getByTestId('recap-stream');
-    const axisX = await stream.evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      return rect.left + Number.parseFloat(window.getComputedStyle(element, '::before').left);
-    });
-    expect(axisX).toBeLessThan(65);
-    const dotCenters = await page.getByTestId('recap-stream-dot').evaluateAll((dots) =>
-      dots.slice(0, 3).map((dot) => {
-        const rect = dot.getBoundingClientRect();
-        return rect.left + rect.width / 2;
-      }),
-    );
-    for (const center of dotCenters) expect(Math.abs(center - axisX)).toBeLessThan(0.5);
+    // Phone layout C: no hour ruler (no spine); every line writes its own time above its words and carries a sticker.
+    await expect(page.getByTestId('recap-ruler')).toHaveCount(0);
+    // (The sidebar's pen-line edge is a wavy line too; only the recap page itself must have none.)
+    await expect(page.locator('[data-testid="doodle-wavy-line"]:not(aside *)')).toHaveCount(0);
+    const stickerCount = await page.getByTestId('recap-sticker').count();
+    expect(stickerCount).toBeGreaterThan(0);
+    const axisX = 65;
 
     await expect(page.getByTestId('recap-phase').first()).toHaveText('Morning');
-    await expect(page.getByText('☀', { exact: true }).first()).toBeVisible();
-    expect(await page.getByTestId('recap-phase').first().evaluate((element) => element.getBoundingClientRect().left)).toBeLessThan(55);
-    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('15px');
-    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontWeight)).toBe('500');
-    expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('12px');
+    // The phase header carries a hand-drawn phase doodle, not a dot or a star/sun glyph.
+    const phaseHeader = page.getByTestId('recap-phase').first().locator('xpath=..');
+    await expect(phaseHeader.getByTestId('doodle-phase-icon')).toBeVisible();
+    await expect(phaseHeader).not.toContainText(/[☀✦✳★]/u);
+    // The section label sits flush left, in the page gutter (not indented to the content column).
+    const phaseLeft = await page.getByTestId('recap-phase').first().evaluate((element) => element.getBoundingClientRect().left);
+    expect(phaseLeft).toBeLessThan(axisX);
+    // Layout C writes titles by hand: the handwriting face at the headline size, regular weight.
+    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('17px');
+    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontWeight)).toBe('400');
+    expect(await titleNode.evaluate((element) => window.getComputedStyle(element).fontFamily)).toContain('LXGW WenKai');
+    expect(await page.getByTestId('recap-phase').first().evaluate((element) => window.getComputedStyle(element).fontSize)).toBe('20px');
   });
 
-  test('editing a moment uses the composer: one box, title on the first line, note below', async ({ page }) => {
+  test('tapping a moment opens the one full editor; no inline edit controls', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
+    await switchToRecap(page);
     const card = page.locator('[class~="group/card"]').filter({ hasText: 'cathedral steps' }).first();
-    await card.getByTestId('recap-notes-toggle').click();
+    // No second way in: no Add note link, no quick add-photo button on the card.
+    await expect(card.getByTestId('recap-notes-toggle')).toHaveCount(0);
+    await expect(card.getByTestId('moment-add-photo')).toHaveCount(0);
+    await card.getByText('cathedral steps').first().click();
 
-    const box = page.getByTestId('moment-edit-text');
-    await expect(box).toBeFocused();
-    // "Add note" starts on a new line under the title.
-    await expect(box).toHaveValue(/cathedral steps.*\n$/s);
-    await page.keyboard.type('Light was soft on the stone.');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-
-    await expect(box).toHaveCount(0);
-    await expect(page.getByText('Light was soft on the stone.')).toBeVisible();
-    // Photos can be added straight from the card, without opening the editor.
-    await expect(page.getByTestId('moment-add-photo').first()).toBeVisible();
+    await expect(page.getByTestId('moment-edit-text')).toBeVisible();
+    await expect(page.getByTestId('recap-note-input')).toHaveCount(0);
   });
 
   test('plan task expands to show its sub-steps', async ({ page }) => {
@@ -143,12 +154,12 @@ test.describe('synthetic demo', () => {
   });
 
   test('adding a moment in Recap puts it in the timeline', async ({ page }) => {
-    // Recap is the default pane on the phone layout.
+    // Phone opens on Tasks; switch to Recap first.
     await page.setViewportSize({ width: 375, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
-    await expect(page.getByTestId('today-mode-recap')).toHaveAttribute('aria-selected', 'true');
+    await switchToRecap(page);
     const composer = page.getByPlaceholder('What happened?', { exact: true });
     await composer.fill('Walked along the river');
     // Send via the button: on touch layouts Enter inserts a newline.

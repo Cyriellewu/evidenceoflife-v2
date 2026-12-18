@@ -3,9 +3,11 @@ import {
   format, startOfYear, endOfYear, eachDayOfInterval, getDay, getMonth, startOfWeek,
   subYears, addYears, isToday, isBefore, parseISO, differenceInDays,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, CalendarDays, Sparkles, Clock, Tag, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, Activity, Clock, Tag, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Moment, DayRecord } from '@/types';
+import { DoodleEmoji } from '@/components/DoodleEmoji';
+import { DoodleHeatCell } from '@/components/DoodleHeat';
 import { autoClassifyTag, TAG_CATEGORY_COLORS, TAG_CATEGORY_ICONS } from '@/lib/autoTag';
 import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
@@ -167,12 +169,6 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
     return baseColor;
   };
 
-  const getCellOpacity = (count: number): number => {
-    if (count === 0) return 0.15;
-    const intensity = getIntensity(count, stats.maxCount);
-    return [0, 0.3, 0.5, 0.75, 1][intensity];
-  };
-
   return (
     <div className="flex-1 pb-24 px-4 sm:px-5 lg:px-6 max-w-5xl mx-auto w-full animate-fade-in">
       {/* Header */}
@@ -206,22 +202,22 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
         <div className="p-3 rounded-xl bg-card border border-border text-center">
           <CalendarDays size={16} className="mx-auto mb-1 text-primary" />
           <p className="text-xl font-bold">{stats.totalDays}</p>
-          <p className="text-[11px] text-muted-foreground">{lang === 'zh' ? '记录天数' : 'Days Recorded'}</p>
+          <p className="text-caption text-muted-foreground">{lang === 'zh' ? '记录天数' : 'Days Recorded'}</p>
         </div>
         <div className="p-3 rounded-xl bg-card border border-border text-center">
           <Clock size={16} className="mx-auto mb-1 text-primary" />
           <p className="text-xl font-bold">{stats.totalMoments}</p>
-          <p className="text-[11px] text-muted-foreground">{lang === 'zh' ? '总记录' : 'Total Moments'}</p>
+          <p className="text-caption text-muted-foreground">{lang === 'zh' ? '总记录' : 'Total Moments'}</p>
         </div>
         <div className="p-3 rounded-xl bg-card border border-border text-center">
-          <Sparkles size={16} className="mx-auto mb-1 text-primary" />
+          <Activity size={16} className="mx-auto mb-1 text-primary" />
           <p className="text-xl font-bold">{stats.totalDays > 0 ? Math.round(stats.totalMoments / stats.totalDays) : 0}</p>
-          <p className="text-[11px] text-muted-foreground">{lang === 'zh' ? '日均记录' : 'Per Day'}</p>
+          <p className="text-caption text-muted-foreground">{lang === 'zh' ? '日均记录' : 'Per Day'}</p>
         </div>
         <div className="p-3 rounded-xl bg-card border border-border text-center">
           <Tag size={16} className="mx-auto mb-1 text-primary" />
           <p className="text-xl font-bold capitalize">{stats.topTag || '—'}</p>
-          <p className="text-[11px] text-muted-foreground">{lang === 'zh' ? '主要活动' : 'Top Activity'}</p>
+          <p className="text-caption text-muted-foreground">{lang === 'zh' ? '主要活动' : 'Top Activity'}</p>
         </div>
       </div>
 
@@ -235,7 +231,7 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
             return (
               <div
                 key={mp.label}
-                className="text-[10px] text-muted-foreground/60 flex-shrink-0"
+                className="text-caption2 text-muted-foreground/60 flex-shrink-0"
                 style={{ width: `${width}px` }}
               >
                 {mp.label}
@@ -249,7 +245,7 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
           {/* Day labels */}
           <div className="flex flex-col gap-[2px] mr-1.5 pt-0">
             {['', 'M', '', 'W', '', 'F', ''].map((label, i) => (
-              <div key={i} className="h-[12px] w-6 text-[9px] text-muted-foreground/40 flex items-center justify-end pr-1">
+              <div key={i} className="h-[12px] w-6 text-caption2 text-muted-foreground/40 flex items-center justify-end pr-1">
                 {label}
               </div>
             ))}
@@ -273,12 +269,14 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
                         day.isToday && "ring-1 ring-primary ring-offset-1 ring-offset-background",
                         selectedDay === day.dateStr && "ring-1 ring-foreground",
                       )}
-                      style={{
-                        backgroundColor: color || 'hsl(var(--muted))',
-                        opacity: getCellOpacity(day.count),
-                      }}
                       title={`${day.dateStr}: ${day.count} ${lang === 'zh' ? '条记录' : 'moments'}`}
-                    />
+                    >
+                      <DoodleHeatCell
+                        level={day.count > 0 ? (Math.max(1, getIntensity(day.count, stats.maxCount)) as 1 | 2 | 3 | 4) : 0}
+                        color={color || 'hsl(var(--primary))'}
+                        variant={weekIdx * 7 + dayIdx}
+                      />
+                    </button>
                   );
                 })}
               </div>
@@ -290,16 +288,18 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
         <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/30">
           <div className="flex items-center gap-3">
             {Object.entries(TAG_CATEGORY_COLORS).map(([tag, color]) => (
-              <span key={tag} className="flex items-center gap-1 text-[10px] text-muted-foreground/60">
+              <span key={tag} className="flex items-center gap-1 text-caption2 text-muted-foreground/60">
                 <span className="w-[10px] h-[10px] rounded-[2px]" style={{ backgroundColor: color }} />
                 <span className="capitalize">{tag}</span>
               </span>
             ))}
           </div>
-          <div className="flex items-center gap-1 text-[10px] text-muted-foreground/40">
+          <div className="flex items-center gap-1 text-caption2 text-muted-foreground/40">
             <span>{lang === 'zh' ? '少' : 'Less'}</span>
-            {[0.15, 0.3, 0.5, 0.75, 1].map((op, i) => (
-              <span key={i} className="w-[10px] h-[10px] rounded-[2px] bg-primary" style={{ opacity: op }} />
+            {([0, 1, 2, 3, 4] as const).map(level => (
+              <span key={level} className="block w-[10px] h-[10px]">
+                <DoodleHeatCell level={level} color="hsl(var(--primary))" variant={level} />
+              </span>
             ))}
             <span>{lang === 'zh' ? '多' : 'More'}</span>
           </div>
@@ -309,11 +309,11 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
       {/* Busiest month + best day */}
       <div className="grid grid-cols-2 gap-3 mt-4">
         <div className="p-3 rounded-xl bg-card border border-border">
-          <p className="text-[11px] text-muted-foreground/60 mb-1">{lang === 'zh' ? '最忙月份' : 'Busiest Month'}</p>
+          <p className="text-caption text-muted-foreground/60 mb-1">{lang === 'zh' ? '最忙月份' : 'Busiest Month'}</p>
           <p className="text-lg font-semibold">{monthLabels[stats.busiestMonth]}</p>
         </div>
         <div className="p-3 rounded-xl bg-card border border-border">
-          <p className="text-[11px] text-muted-foreground/60 mb-1">{lang === 'zh' ? '最活跃一天' : 'Best Day'}</p>
+          <p className="text-caption text-muted-foreground/60 mb-1">{lang === 'zh' ? '最活跃一天' : 'Best Day'}</p>
           <p className="text-lg font-semibold">{stats.bestDay ? format(parseISO(stats.bestDay), 'MMM d') : '—'}</p>
           <p className="text-xs text-muted-foreground">{stats.bestDayCount} {lang === 'zh' ? '条记录' : 'moments'}</p>
         </div>
@@ -345,10 +345,10 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
                 }
                 return (
                   <div key={m.id} className="flex items-start gap-2.5">
-                    <span className="text-[11px] font-mono text-muted-foreground/50 mt-0.5 w-10 flex-shrink-0">{time}</span>
+                    <span className="text-caption tabular-nums text-muted-foreground/50 mt-0.5 w-10 flex-shrink-0">{time}</span>
                     <div className="w-[7px] h-[7px] rounded-full mt-1.5 flex-shrink-0" style={{ backgroundColor: color }} />
                     <div className="flex-1 min-w-0">
-                      <span className="text-sm">{icon} {title}</span>
+                      <span className="text-sm"><DoodleEmoji emoji={icon} /> {title}</span>
                       {duration && <span className="text-xs text-muted-foreground/50 ml-1.5">({duration})</span>}
                     </div>
                   </div>
@@ -362,12 +362,12 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
       {/* Year summary quote */}
       {stats.totalDays > 0 && (
         <div className="mt-6 p-5 rounded-2xl bg-gradient-to-br from-primary/[0.04] to-primary/[0.08] border border-primary/10 text-center">
-          <p className="text-[15px] text-foreground/70 leading-relaxed font-light">
+          <p className="text-subhead text-foreground/70 leading-relaxed font-light">
             {lang === 'zh'
               ? `${year} 年，你记录了 ${stats.totalDays} 天的生活证据。`
               : `In ${year}, you captured ${stats.totalDays} days of evidence of life.`}
           </p>
-          <p className="text-[13px] text-muted-foreground/50 mt-1">
+          <p className="text-footnote text-muted-foreground/50 mt-1">
             {lang === 'zh'
               ? `共 ${stats.totalMoments} 条记录 · 主要活动：${stats.topTag}`
               : `${stats.totalMoments} moments · Top activity: ${stats.topTag}`}

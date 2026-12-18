@@ -1,4 +1,5 @@
 import type { GeoCoords } from '@/lib/geoCoords';
+import { gazetteerPlaceName, isGazetteerLoaded, loadGazetteer, parseCoordinateName } from '@/lib/placeGeo';
 
 /** True when a label is just raw coordinates (never show these to users). */
 export function isCoordLikeName(name: string): boolean {
@@ -7,10 +8,46 @@ export function isCoordLikeName(name: string): boolean {
   return /^-?\d{1,3}(?:\.\d+)?\s*,\s*-?\d{1,3}(?:\.\d+)?$/.test(t);
 }
 
-/** Replace empty / "Nearby" / lat,lng labels with a human fallback. */
-export function sanitizePlaceName(name: string, fallback = 'Current location'): string {
+/**
+ * Placeholder strings older builds saved as a place name when reverse
+ * geocoding found nothing. They are not places: treat them as unnamed.
+ */
+export function isPlaceholderPlaceName(name?: string | null): boolean {
+  const t = (name ?? '').trim();
+  return /^(current location|unknown place|当前位置|未知地点)$/i.test(t);
+}
+
+/**
+ * What to show for a stored place name. Placeholder names fall back to the
+ * city when the record has one, else a muted "Unnamed place" the user can
+ * rename. Display only: nothing is written back.
+ */
+export function displayPlaceName(
+  name: string | null | undefined,
+  lang: 'en' | 'zh' | string = 'en',
+  city?: string | null,
+): { text: string; unnamed: boolean } {
+  const t = (name ?? '').trim();
+  if (t && !isPlaceholderPlaceName(t)) {
+    // Older saves stored "67.9°N 13.1°E" when reverse lookup found nothing:
+    // show the bundled-gazetteer name instead (display only, nothing rewritten).
+    const pt = parseCoordinateName(t);
+    if (pt) {
+      if (!isGazetteerLoaded()) void loadGazetteer();
+      const named = gazetteerPlaceName(pt.lat, pt.lng, lang);
+      if (named) return { text: named, unnamed: false };
+    }
+    return { text: t, unnamed: false };
+  }
+  const c = (city ?? '').trim();
+  if (c && !isPlaceholderPlaceName(c)) return { text: c, unnamed: false };
+  return { text: lang.startsWith('zh') ? '未命名地点' : 'Unnamed place', unnamed: true };
+}
+
+/** Replace empty / "Nearby" / lat,lng labels with `fallback` (default: empty, never a fake place). */
+export function sanitizePlaceName(name: string, fallback = ''): string {
   const t = name.trim();
-  if (!t || t === 'Nearby' || isCoordLikeName(t)) return fallback;
+  if (!t || t === 'Nearby' || isCoordLikeName(t) || isPlaceholderPlaceName(t)) return fallback;
   return t;
 }
 

@@ -7,6 +7,7 @@ import { useReminders } from '@/hooks/useReminders';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WorkType, WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
+import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 
 export interface CalendarEvent {
   id: string;
@@ -28,6 +29,14 @@ interface EventDetailPopupProps {
   onClose: () => void;
   onDelete?: (id: string, type: 'moment' | 'todo' | 'imported') => void;
   onRename?: (id: string, type: 'moment' | 'todo' | 'imported', newTitle: string) => void;
+  /** When given, tapping a thumbnail hands the photos to the caller's viewer instead of the popup's own. */
+  onOpenPhoto?: (photos: string[], index: number) => void;
+}
+
+function formatDuration(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
 }
 
 function isUrl(s: string) {
@@ -41,7 +50,7 @@ const REMINDER_PRESETS = [
   { label: '3h', minutes: 180 },
 ];
 
-export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename }: EventDetailPopupProps) {
+export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename, onOpenPhoto }: EventDetailPopupProps) {
   const { lang } = useLanguage();
   const { reminders, addReminderAt, deleteReminder, toggleReminder } = useReminders();
   const { getWorkType, setWorkType } = useWorkTypes();
@@ -53,10 +62,10 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
   const [customMinutes, setCustomMinutes] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
 
-  const startTime = format(new Date(2000, 0, 1, event.startHour, event.startMinute), 'h:mm a');
+  const startTime = formatClockTime(new Date(2000, 0, 1, event.startHour, event.startMinute));
   const endMin = event.startHour * 60 + event.startMinute + event.durationMinutes;
   const endTime = event.durationMinutes > 0
-    ? format(new Date(2000, 0, 1, Math.floor(endMin / 60) % 24, endMin % 60), 'h:mm a')
+    ? formatClockTime(new Date(2000, 0, 1, Math.floor(endMin / 60) % 24, endMin % 60))
     : null;
 
   const workType = event.type === 'imported'
@@ -117,7 +126,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center animate-fade-in" onClick={onClose}>
+    <div data-testid="event-detail-popup" className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center animate-fade-in" onClick={onClose}>
       <div className="w-[360px] max-w-[90vw] bg-card border border-border rounded-2xl p-5 shadow-xl space-y-3" onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -159,8 +168,9 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
         )}
 
         {/* Time */}
-        <p className="text-sm text-muted-foreground font-mono">
+        <p className="text-sm text-muted-foreground tabular-nums">
           {startTime}{endTime && ` – ${endTime}`}
+          {event.durationMinutes > 0 && <span data-testid="event-duration">{` · ${formatDuration(event.durationMinutes)}`}</span>}
         </p>
 
         {workType && (
@@ -175,7 +185,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
             </button>
             {showWorkTypeMenu && (
               <div className="absolute left-0 top-full mt-2 z-20 min-w-[180px] rounded-2xl border border-border bg-card p-2 shadow-xl">
-                <p className="px-2 pb-1 text-[11px] text-muted-foreground/55">Task Type</p>
+                <p className="px-2 pb-1 text-caption text-muted-foreground/55">Task Type</p>
                 <div className="space-y-1">
                   {(['deep', 'shallow', 'admin', 'errand', 'recovery'] as WorkType[]).map((type) => {
                     const meta = WORK_TYPE_META[type];
@@ -216,7 +226,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
         {event.photos && event.photos.length > 0 && (
           <div className="grid grid-cols-3 gap-1.5">
             {event.photos.map((photo, i) => (
-              <button key={i} type="button" onClick={() => setSelectedPhoto(photo)} className="overflow-hidden rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30">
+              <button key={i} type="button" onClick={() => (onOpenPhoto ? onOpenPhoto(event.photos ?? [], i) : setSelectedPhoto(photo))} className="overflow-hidden rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30">
                 <StorageImage src={photo} alt="" className="w-full aspect-square object-cover rounded-lg transition-transform hover:scale-[1.03]" />
               </button>
             ))}
@@ -226,7 +236,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
         {/* Reminders panel */}
         {showReminderPanel && (
           <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
-            <p className="text-[11px] font-medium text-muted-foreground/70">
+            <p className="text-caption font-medium text-muted-foreground/70">
               {lang === 'zh' ? '提醒' : 'Reminders'}
             </p>
 
@@ -237,7 +247,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
                   <div key={r.id} className={cn("flex items-center justify-between gap-2 text-xs", !r.is_active && "opacity-55")}>
                     <div className="flex items-center gap-1.5 text-foreground/70 min-w-0">
                       <Bell size={10} className="flex-shrink-0 text-primary/60" />
-                      <span className="truncate">{format(parseISO(r.next_reminder_at), 'MMM d, h:mm a')}</span>
+                      <span className="truncate">{`${formatShortDate(parseISO(r.next_reminder_at), lang)}, ${formatClockTime(parseISO(r.next_reminder_at))}`}</span>
                       {r.description && <span className="text-muted-foreground/50 truncate">· {r.description}</span>}
                     </div>
                     <button

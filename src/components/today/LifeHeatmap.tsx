@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { format, subDays, startOfWeek, addDays, getDay } from 'date-fns';
 import { Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
+import { DoodleHeatCell } from '@/components/DoodleHeat';
 
 interface LifeHeatmapProps {
   allMoments: Moment[];
@@ -9,11 +10,34 @@ interface LifeHeatmapProps {
   mode?: 'activity' | 'focus';
   /** Hide the built-in title row when the parent already titles the card. */
   showHeader?: boolean;
+  /** Last day shown (defaults to the real today; the demo passes its pinned day). */
+  today?: Date;
 }
 
-export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeader = true }: LifeHeatmapProps) {
+/** Minimum weeks between two month labels (a label is ~3 cells wide). */
+const MIN_LABEL_WEEKS = 3;
+
+/** Where each month name goes: the week its first column falls in, minus labels too close to a neighbour. */
+export function monthLabelsFor(weekStarts: Date[]): { label: string; weekIdx: number }[] {
+  const starts: { label: string; weekIdx: number }[] = [];
+  let lastMonth = -1;
+  weekStarts.forEach((date, wi) => {
+    const month = date.getMonth();
+    if (month !== lastMonth) {
+      lastMonth = month;
+      starts.push({ label: format(date, 'MMM'), weekIdx: wi });
+    }
+  });
+  return starts.filter((l, i) => {
+    const next = starts[i + 1]?.weekIdx ?? weekStarts.length;
+    return next - l.weekIdx >= MIN_LABEL_WEEKS || (i === starts.length - 1 && next - l.weekIdx >= 2);
+  });
+}
+
+export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeader = true, today: todayProp }: LifeHeatmapProps) {
+  const todayKey = todayProp ? format(todayProp, 'yyyy-MM-dd') : null;
   const { weeks, maxVal, totalDays } = useMemo(() => {
-    const today = new Date();
+    const today = todayKey ? new Date(`${todayKey}T12:00:00`) : new Date();
     // Go back ~26 weeks (half year)
     const numWeeks = 26;
     const endDate = today;
@@ -69,16 +93,17 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
     }
 
     return { weeks, maxVal, totalDays };
-  }, [allMoments, allTodos, mode]);
+  }, [allMoments, allTodos, mode, todayKey]);
 
-  const getColor = (value: number): string => {
-    if (value === 0) return 'hsl(var(--muted))';
+  const getLevel = (value: number): 0 | 1 | 2 | 3 | 4 => {
+    if (value === 0) return 0;
     const intensity = maxVal > 0 ? value / maxVal : 0;
-    if (intensity < 0.25) return '#C7E8CA';
-    if (intensity < 0.5) return '#7BC67E';
-    if (intensity < 0.75) return '#3DA142';
-    return '#1A7D22';
+    if (intensity < 0.25) return 1;
+    if (intensity < 0.5) return 2;
+    if (intensity < 0.75) return 3;
+    return 4;
   };
+  const INK = 'hsl(var(--primary))';
 
   const getTooltip = (day: { dateStr: string; value: number }): string => {
     const label = mode === 'activity'
@@ -87,87 +112,78 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
     return `${day.dateStr}\n${label}`;
   };
 
-  // Month labels
-  const monthLabels = useMemo(() => {
-    const labels: { label: string; weekIdx: number }[] = [];
-    let lastMonth = -1;
-    weeks.forEach((week, wi) => {
-      const firstDay = week.find(d => d.date.getDate() <= 7);
-      const month = week[0].date.getMonth();
-      if (month !== lastMonth) {
-        lastMonth = month;
-        labels.push({ label: format(week[0].date, 'MMM'), weekIdx: wi });
-      }
-    });
-    return labels;
-  }, [weeks]);
+  // Month labels. A month that is only a sliver at the left edge (or the end) has no room
+  // for its name, so it goes unlabelled instead of colliding with its neighbour.
+  const monthLabels = useMemo(() => monthLabelsFor(weeks.map(w => w[0].date)), [weeks]);
 
   const CELL = 10;
   const GAP = 2;
   const LABEL_W = 18;
+  const MONTH_ROW_H = 18;
 
   // On a phone the half-year grid is wider than the card: let it scroll
   // sideways and start at the most recent week.
   const scrollRef = useRef<HTMLDivElement>(null);
+  // How far the weeks are scrolled: a month name the edge would cut ("ct" for Oct) is left out.
+  const [scrollX, setScrollX] = useState(0);
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
+    if (!el) return;
+    el.scrollLeft = el.scrollWidth;
+    setScrollX(el.scrollLeft);
   }, [weeks]);
 
   return (
     <div className="min-w-0">
       {showHeader && <div className="flex items-baseline justify-between gap-3 mb-2">
-        <p className="text-[12px] font-medium text-muted-foreground/70">
+        <p className="text-footnote font-medium text-muted-foreground/70">
           Life heatmap
         </p>
-        <p className="text-[11px] tabular-nums text-muted-foreground/60">
+        <p className="text-caption tabular-nums text-muted-foreground/60">
           {totalDays} active days
         </p>
       </div>}
 
-      <div ref={scrollRef} className="overflow-x-auto no-scrollbar">
-        <div className="w-max">
-          {/* Month labels */}
-          <div className="relative h-3" style={{ marginLeft: LABEL_W }}>
-            {monthLabels.map((ml, i) => (
-              <span
-                key={i}
-                className="text-[9px] tabular-nums absolute top-0"
-                style={{
-                  color: 'hsl(var(--muted-foreground) / 0.5)',
-                  left: ml.weekIdx * (CELL + GAP),
-                }}
-              >
-                {ml.label}
-              </span>
-            ))}
-          </div>
+      <div className="flex">
+        {/* Day letters stay put at the left edge; only the weeks scroll, so scrolling to "now" cannot cut them off. */}
+        <div className="flex flex-shrink-0 flex-col" style={{ width: LABEL_W, marginTop: MONTH_ROW_H + 6, gap: GAP }} data-testid="life-heatmap-day-labels">
+          {['', 'M', '', 'W', '', 'F', ''].map((label, i) => (
+            <div key={i} className="flex items-center" style={{ height: CELL }}>
+              <span className="text-caption2 tabular-nums text-muted-foreground/50">{label}</span>
+            </div>
+          ))}
+        </div>
 
-          <div className="flex mt-1.5">
-            {/* Day labels */}
-            <div className="flex flex-col flex-shrink-0" style={{ gap: GAP, width: LABEL_W }}>
-              {['', 'M', '', 'W', '', 'F', ''].map((label, i) => (
-                <div key={i} className="flex items-center" style={{ height: CELL }}>
-                  <span className="text-[8px] tabular-nums text-muted-foreground/50">{label}</span>
-                </div>
+        <div ref={scrollRef} onScroll={(e) => setScrollX(e.currentTarget.scrollLeft)} className="min-w-0 flex-1 overflow-x-auto no-scrollbar" data-testid="life-heatmap-scroller">
+          <div className="w-max pr-1">
+            <div className="relative" style={{ height: MONTH_ROW_H }}>
+              {monthLabels.filter(ml => ml.weekIdx * (CELL + GAP) >= scrollX - 1).map((ml, i) => (
+                <span
+                  key={i}
+                  className="text-caption2 tabular-nums absolute top-0 whitespace-nowrap"
+                  style={{
+                    color: 'hsl(var(--muted-foreground) / 0.6)',
+                    left: ml.weekIdx * (CELL + GAP),
+                  }}
+                >
+                  {ml.label}
+                </span>
               ))}
             </div>
 
-            {/* Grid */}
-            <div className="flex" style={{ gap: GAP }}>
+            <div className="mt-1.5 flex" style={{ gap: GAP }}>
               {weeks.map((week, wi) => (
                 <div key={wi} className="flex flex-col" style={{ gap: GAP }}>
                   {week.map((day, di) => (
                     <div
                       key={di}
-                      className="rounded-[2px] cursor-default"
-                      style={{
-                        width: CELL,
-                        height: CELL,
-                        backgroundColor: getColor(day.value),
-                      }}
+                      className="cursor-default"
+                      data-testid="life-heatmap-cell"
+                      style={{ width: CELL, height: CELL }}
                       title={getTooltip(day)}
-                    />
+                    >
+                      <DoodleHeatCell level={getLevel(day.value)} color={INK} variant={wi * 7 + di} />
+                    </div>
                   ))}
                 </div>
               ))}
@@ -178,15 +194,13 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
 
       {/* Legend */}
       <div className="flex items-center gap-1 mt-2" style={{ paddingLeft: LABEL_W }}>
-        <span className="text-[9px] text-muted-foreground/50">Less</span>
+        <span className="text-caption2 text-muted-foreground/50">Less</span>
         {[0, 0.25, 0.5, 0.75, 1].map((v, i) => (
-          <div
-            key={i}
-            className="rounded-[2px]"
-            style={{ width: CELL, height: CELL, backgroundColor: getColor(v * (maxVal || 1)) }}
-          />
+          <div key={i} style={{ width: CELL, height: CELL }}>
+            <DoodleHeatCell level={getLevel(v * (maxVal || 1))} color={INK} variant={i} />
+          </div>
         ))}
-        <span className="text-[9px] text-muted-foreground/50">More</span>
+        <span className="text-caption2 text-muted-foreground/50">More</span>
       </div>
     </div>
   );

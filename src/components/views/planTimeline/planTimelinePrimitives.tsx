@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { SketchOutline, sketchRadiusCss, sketchDashArray } from '@/components/doodles/SketchOutline';
 import { TAG_CATEGORY_COLORS, TAG_CATEGORY_ICONS, autoClassifyTag } from '@/lib/autoTag';
 
 export const HOUR_HEIGHT = 68;
@@ -11,6 +12,8 @@ export const REST_COLOR = 'hsl(195, 50%, 55%)';
 export const SHOW_FREE_TIME_LABELS = true;
 /** Left time column — matches timeline grid proportions in light mode */
 export const TIME_RAIL_WIDTH_PX = 48;
+/** Phone: a tighter rail (labels keep their 13px size, just less air on the right) so blocks get the width (owner, 2026-12-18). */
+export const PHONE_TIME_RAIL_WIDTH_PX = 38;
 /** Calm planner canvas (light only — warm paper, not a blue-gray dashboard) */
 export const TIMELINE_CANVAS_LIGHT = '#fbfbfa';
 /** X-offset of the spine inside the timeline content column, in px.
@@ -23,7 +26,7 @@ export const BLOCK_CORNER_PX = 10;
 export const ULTRA_SHORT_OUTER_PX = 30;
 /** Drag a planned block beyond the timeline by this much to unschedule it. */
 export const DRAG_UNSCHEDULE_MARGIN_PX = 18;
-/** Timeline event titles stay ≤ PlanView task list titles (`TodoItem` uses `text-[16px]`). */
+/** Timeline event titles stay ≤ PlanView task list titles (`TodoItem` uses `text-body`). */
 export const MAX_TIMELINE_TITLE_FONT_PX = 16;
 /** Max side-by-side columns. Set high on purpose: the user wants every event
  *  that overlaps in time shown in its OWN parallel column (并排), never folded
@@ -75,22 +78,29 @@ export function TimelineIntervalPill({
   children,
   className,
   variant = 'default',
+  seed,
 }: {
   isDarkMode: boolean;
   children: ReactNode;
   className?: string;
   /** `subtle` — short gaps / low remaining: lighter, no floating shadow */
   variant?: 'default' | 'subtle';
+  /** Stable key for the pencilled outline; defaults to the label text. */
+  seed?: string;
 }) {
   const subtle = variant === 'subtle';
+  const sketchSeed = seed ?? (typeof children === 'string' ? children : 'interval-pill');
   return (
     <div
+      data-testid="timeline-interval-pill"
       className={cn(
-        'inline-flex max-w-[min(100%,280px)] items-center justify-center truncate rounded-full tabular-nums font-medium tracking-tight',
-        subtle ? 'px-2 py-px text-[11px]' : 'px-2.5 py-[3px] text-[12px] sm:text-[13px]',
+        'relative inline-flex max-w-[min(100%,280px)] items-center justify-center rounded-full tabular-nums font-medium tracking-tight',
+        subtle ? 'px-2 py-px text-caption md:px-2.5 md:text-footnote' : 'px-2.5 py-[3px] text-footnote md:px-3 md:text-subhead',
         className,
       )}
       style={{
+        // Hand-cut label: each corner a little different, outlined with a pencil stroke (no CSS border).
+        borderRadius: sketchRadiusCss(sketchSeed, subtle ? 9 : 12),
         backgroundColor: subtle
           ? isDarkMode
             ? 'hsl(var(--muted) / 0.4)'
@@ -98,13 +108,6 @@ export function TimelineIntervalPill({
           : isDarkMode
             ? 'hsl(var(--card))'
             : '#ffffff',
-        border: subtle
-          ? isDarkMode
-            ? '1px solid hsl(var(--border) / 0.3)'
-            : '1px solid rgba(60, 60, 67, 0.07)'
-          : isDarkMode
-            ? '1px solid hsl(var(--border) / 0.42)'
-            : '1px solid rgba(60, 60, 67, 0.09)',
         // Light: sits on the canvas instead of floating above it.
         boxShadow: subtle
           ? 'none'
@@ -120,8 +123,39 @@ export function TimelineIntervalPill({
             : 'rgba(72, 72, 74, 0.78)',
       }}
     >
-      {children}
+      <SketchOutline
+        seed={sketchSeed}
+        color={isDarkMode ? `hsl(var(--border) / ${subtle ? 0.55 : 0.75})` : `rgba(60, 60, 67, ${subtle ? 0.16 : 0.24})`}
+        radius={subtle ? 9 : 12}
+        width={1}
+      />
+      <span className="relative truncate">{children}</span>
     </div>
+  );
+}
+
+/**
+ * Free-time label between two blocks: plain handwriting, no pill, border or
+ * fill. It sits on the canvas like a margin note between the hour ticks.
+ */
+export function TimelineGapLabel({
+  children,
+  variant = 'default',
+}: {
+  children: ReactNode;
+  variant?: 'default' | 'subtle';
+}) {
+  const subtle = variant === 'subtle';
+  return (
+    <span
+      data-testid="timeline-gap-label"
+      className={cn(
+        'font-handwriting tabular-nums',
+        subtle ? 'text-footnote text-muted-foreground/60' : 'text-subhead text-muted-foreground/80',
+      )}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -168,7 +202,7 @@ export function TimelineTodayRemainingPill({
       <span
         className={cn(
           'tabular-nums font-medium',
-          subtle ? 'text-[12px]' : 'text-[14px] sm:text-[15px]',
+          subtle ? 'text-footnote' : 'text-subhead sm:text-subhead',
         )}
         style={{ color: numColor, letterSpacing: '-0.015em', lineHeight: 1 }}
       >
@@ -190,7 +224,7 @@ export function TimelineTodayRemainingPill({
       <span
         className={cn(
           'font-medium',
-          subtle ? 'text-[11px]' : 'text-[12px]',
+          subtle ? 'text-caption' : 'text-footnote',
         )}
         style={{ color: labelColor, lineHeight: 1 }}
       >
@@ -201,31 +235,119 @@ export function TimelineTodayRemainingPill({
 }
 
 
+/** Grid lines are pencilled from the margin and fade out before the right edge, so they never box the page in. */
+const LINE_FADE_MASK = 'linear-gradient(to right, #000 0, #000 18%, transparent 78%)';
+
+// Hand-drawn horizontal strokes. A few slightly different wobbles so neighbouring
+// hours never look stamped. viewBox is 100x6 and stretched to the row width.
+const WOBBLE_LINES = [
+  'M0 3 C14 2 24 4.2 38 3 C52 1.8 66 4 80 3 C90 2.4 96 3.4 100 3',
+  'M0 3.2 C12 4.2 26 1.9 40 3 C54 4 68 2 82 3.2 C91 3.8 96 2.8 100 3',
+  'M0 2.8 C16 3.8 28 2 44 3.2 C58 4.2 70 2.2 84 3 C92 3.4 97 2.6 100 3.1',
+] as const;
+
 /**
- * Quiet vertical "spine" running the full height of the timeline canvas.
- * Acts as a visual thread the eye follows through the day. Soft-faded at
- * top and bottom so it doesn't terminate harshly.
+ * A faint wobbly hour gridline, drawn with a marker instead of a ruler. Absolutely
+ * positioned across its box: it sits centred on the box's top edge (the slot's
+ * top), so it replaces a 1px border-top without shifting anything.
  */
-export function TimelineSpine({
-  isDarkMode,
-  totalHeight,
-}: {
-  isDarkMode: boolean;
-  totalHeight: number;
-}) {
+export function TimelineHourLine({ variant = 0, color, strokeWidth = 1.1, fade = false }: { variant?: number; color: string; strokeWidth?: number; fade?: boolean }) {
+  const fadeMask = fade ? LINE_FADE_MASK : undefined;
   return (
-    <div
+    <svg
       aria-hidden
-      className="pointer-events-none absolute top-0 z-0"
+      data-testid="timeline-hour-line"
+      viewBox="0 0 100 6"
+      preserveAspectRatio="none"
+      fill="none"
+      className="pointer-events-none absolute inset-x-0 -top-[3px] h-1.5 w-full overflow-visible"
+      style={fadeMask ? { WebkitMaskImage: fadeMask, maskImage: fadeMask } : undefined}
+    >
+      <path
+        d={WOBBLE_LINES[((variant % 3) + 3) % 3]}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+/**
+ * A hand-drawn dashed half-hour line: a wobbly stroke broken into uneven
+ * dashes (screen-space, so they stay the same size at any width) instead of a
+ * ruler-straight CSS dashed border.
+ */
+export function TimelineHalfHourLine({ variant = 0, color }: { variant?: number; color: string }) {
+  const fadeMask = LINE_FADE_MASK;
+  return (
+    <svg
+      aria-hidden
+      data-testid="timeline-half-hour-line"
+      viewBox="0 0 100 6"
+      preserveAspectRatio="none"
+      fill="none"
+      className="pointer-events-none absolute inset-x-0 -top-[3px] h-1.5 w-full overflow-visible"
+      style={{ WebkitMaskImage: fadeMask, maskImage: fadeMask }}
+    >
+      <path
+        d={WOBBLE_LINES[((variant + 1) % 3 + 3) % 3]}
+        stroke={color}
+        strokeWidth={1}
+        strokeLinecap="round"
+        strokeDasharray={sketchDashArray(`half-${variant}`, '5 5')}
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+/** Wobbly vertical dashed stroke (session-continuation connector). Fills its box, centred horizontally. */
+export function TimelineSketchVLine({ seed, color }: { seed: string; color: string }) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="timeline-sketch-vline"
+      viewBox="0 0 6 100"
+      preserveAspectRatio="none"
+      fill="none"
+      className="pointer-events-none absolute left-1/2 top-0 h-full w-1.5 -translate-x-1/2 overflow-visible"
+    >
+      <path
+        d="M3 0 C4.4 14 1.6 28 3 42 C4.2 56 1.8 70 3 84 C3.6 92 2.6 97 3 100"
+        stroke={color}
+        strokeWidth={1.2}
+        strokeLinecap="round"
+        strokeDasharray={sketchDashArray(seed, '5 4')}
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+/**
+ * The "now" line: a wobbly marker stroke that fades out to the right, like the
+ * old gradient hairline. Centred on its box's top edge.
+ */
+export function TimelineNowLine({ color, top }: { color: string; top: number }) {
+  return (
+    <svg
+      aria-hidden
+      data-testid="timeline-now-line"
+      viewBox="0 0 100 6"
+      preserveAspectRatio="none"
+      fill="none"
+      className="pointer-events-none absolute left-0 right-0 z-[52] h-1.5 w-full -translate-y-1/2 overflow-visible"
       style={{
-        left: SPINE_X_PX,
-        width: 1,
-        height: totalHeight,
-        background: isDarkMode ? 'hsl(0 0% 100% / 0.10)' : 'hsl(220 10% 70% / 0.42)',
-        WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%)',
-        maskImage: 'linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%)',
+        top,
+        opacity: 0.6,
+        WebkitMaskImage: 'linear-gradient(to right, #000 0%, rgba(0,0,0,0.45) 45%, transparent 100%)',
+        maskImage: 'linear-gradient(to right, #000 0%, rgba(0,0,0,0.45) 45%, transparent 100%)',
       }}
-    />
+    >
+      <path d={WOBBLE_LINES[1]} stroke={color} strokeWidth={1.8} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 
@@ -348,6 +470,8 @@ export interface TimeBlock {
   continuedFromPrevDay?: boolean;
   /** Read-only (e.g. a previous-day tail) — no drag / resize / edit. */
   readOnly?: boolean;
+  /** Editable Google Calendar block: the upstream event id (moves/renames/deletes go to Google). */
+  gcalEventId?: string;
 }
 
 /** Resolve the owning todo id from a timeline block id (`tail-…`, `plan-…`, or raw). */
@@ -729,4 +853,40 @@ export function slotKey(h: number, half: 0 | 30): SlotKey { return `${h}:${half}
 export function slotToMin(key: SlotKey): { start: number; end: number } {
   const [h, m] = key.split(':').map(Number);
   return { start: h * 60 + m, end: h * 60 + m + 30 };
+}
+
+
+/**
+ * A single hand-drawn vertical rule, like the margin line of a notebook, with a
+ * short pencilled tick at every hour. It replaces the straight 1px spine and the
+ * full-width hour grid: the timeline is written on the page, not boxed on it.
+ */
+export function TimelineMarginRule({ color, totalHeight, tickYs }: { color: string; totalHeight: number; tickYs: number[] }) {
+  const W = 12;
+  // Deterministic jitter so the line wobbles the same way on every render.
+  const jx = (i: number) => 3 + Math.sin(i * 2.1) * 0.7 + Math.cos(i * 0.9) * 0.4;
+  const steps = Math.max(2, Math.round(totalHeight / 64));
+  let d = `M${jx(0).toFixed(2)} 0`;
+  for (let i = 1; i <= steps; i += 1) {
+    const y = (totalHeight / steps) * i;
+    const yPrev = (totalHeight / steps) * (i - 0.5);
+    d += ` Q${(jx(i) + 0.9).toFixed(2)} ${yPrev.toFixed(1)} ${jx(i).toFixed(2)} ${y.toFixed(1)}`;
+  }
+  const ticks = tickYs.map((y, i) => `M${jx(i) - 3.5} ${y.toFixed(1)} q3.4 ${i % 2 ? 0.7 : -0.7} 7.6 0`).join(' ');
+  const fadeMask = 'linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%)';
+  return (
+    <svg
+      aria-hidden
+      data-testid="timeline-margin-rule"
+      width={W}
+      height={totalHeight}
+      viewBox={`0 0 ${W} ${totalHeight}`}
+      fill="none"
+      className="pointer-events-none absolute top-0 z-0 overflow-visible"
+      style={{ left: SPINE_X_PX - 3, WebkitMaskImage: fadeMask, maskImage: fadeMask }}
+    >
+      <path d={d} stroke={color} strokeWidth={1.3} strokeLinecap="round" />
+      <path d={ticks} stroke={color} strokeWidth={1.2} strokeLinecap="round" />
+    </svg>
+  );
 }

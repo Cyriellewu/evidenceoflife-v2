@@ -58,3 +58,10 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+# Vitest coverage output
+coverage
+
+# Python bytecode (services/cutout-space)
+__pycache__/
+*.pyc

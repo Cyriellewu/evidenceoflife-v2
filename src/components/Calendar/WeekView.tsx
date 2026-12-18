@@ -1,3 +1,6 @@
+import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
+import { nowScrollTop } from '@/components/Calendar/nowScroll';
+import { DoodleBlockOutline, DoodleNowLine, DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { format, parseISO, startOfWeek, addDays, isToday } from 'date-fns';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -7,17 +10,20 @@ import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { useLanguage } from '@/hooks/useLanguage';
 import { EventDetailPopup } from '@/components/Calendar/EventDetailPopup';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
-import { getActivityAccentColor, getActivityTextColor, getCalendarBlockChrome } from '@/lib/activityColors';
+import { getActivityAccentColor, getActivityTextColor, getCalendarBlockChrome, getCalendarBlockOutline } from '@/lib/activityColors';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from '@/components/StorageImage';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { WeekAgenda } from '@/components/Calendar/WeekAgenda';
+import { useSlotCreateGuard, defaultSlotRange, SLOT_MOVE_THRESHOLD_PX } from '@/components/Calendar/useSlotCreateGuard';
+import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const HOUR_HEIGHT = 72;
 
-interface TimeEvent {
+export interface TimeEvent {
   id: string;
   title: string;
   startHour: number;
@@ -43,6 +49,8 @@ interface WeekViewProps {
   onAddEvent?: (date: Date, startHour: number, startMinute: number, endHour: number, endMinute: number, title?: string) => void;
   onDeleteEvent?: (id: string, type: 'moment' | 'todo' | 'imported') => void;
   onRenameEvent?: (id: string, type: 'moment' | 'todo' | 'imported', newTitle: string) => void;
+  /** Phones: write the week down the page as an agenda instead of seven crushed time columns. */
+  agenda?: boolean;
 }
 
 function getHourFromISO(iso: string): { hour: number; minute: number } {
@@ -190,7 +198,7 @@ function assignColumns(events: TimeEvent[]): Array<{ event: TimeEvent; col: numb
   }));
 }
 
-export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDayClick, onTimeSlotClick, onAddEvent, onDeleteEvent, onRenameEvent }: WeekViewProps) {
+export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDayClick, onTimeSlotClick, onAddEvent, onDeleteEvent, onRenameEvent, agenda = false }: WeekViewProps) {
   const { lang } = useLanguage();
   const isDarkMode = useIsDarkMode();
   const { getWorkType } = useWorkTypes();
@@ -200,6 +208,10 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
   const initialScrollAnchorRef = useRef<HTMLDivElement>(null);
   const [dragCreate, setDragCreate] = useState<{ day: Date; startMin: number; endMin: number } | null>(null);
   const isCreatingRef = useRef(false);
+  // Touch/pen: tap shows a ghost chip, a second tap or a long-press creates;
+  // a move or scroll never does. Mouse keeps drag-to-create.
+  const touchPressRef = useRef(false);
+  const mouseOriginRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [draftRange, setDraftRange] = useState<{ day: Date; startMin: number; endMin: number } | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const draftInputRef = useRef<HTMLInputElement>(null);
@@ -299,13 +311,9 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
   useLayoutEffect(() => {
     const applyScroll = () => {
       if (!scrollRef.current || !initialScrollAnchorRef.current) return;
-      const now = new Date();
-      const currentHour = now.getHours();
-      const currentMin = now.getMinutes();
-      const targetHour = Math.max(6, currentHour - 1) + currentMin / 60;
-      const targetTop = Math.max(0, targetHour * HOUR_HEIGHT);
+      const targetTop = nowScrollTop(new Date(), HOUR_HEIGHT, scrollRef.current.clientHeight || 400);
       initialScrollAnchorRef.current.style.top = `${targetTop}px`;
-      initialScrollAnchorRef.current.scrollIntoView({ block: 'start', inline: 'nearest' });
+      scrollAnchorWithinContainers(initialScrollAnchorRef.current);
     };
 
     const timers = [
@@ -319,8 +327,23 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [weekKey]);
 
+  const createDefault = useCallback((day: Date, startMin: number) => {
+    if (!onAddEvent) return;
+    const { startMin: s, endMin: en } = defaultSlotRange(startMin);
+    onAddEvent(day, Math.floor(s / 60), s % 60, Math.floor(en / 60), en % 60);
+  }, [onAddEvent]);
+  const guard = useSlotCreateGuard<Date>(scrollRef, createDefault);
+  const { ghost, clearGhost } = guard;
+
   const handleColumnPointerDown = (day: Date, e: React.PointerEvent) => {
     if (draftRange) return; // Don't start new drag while popover is open
+    if (e.pointerType !== 'mouse') {
+      touchPressRef.current = true;
+      if (onAddEvent) guard.onPressStart(e, day, clientYToMinute(e.clientY));
+      return;
+    }
+    touchPressRef.current = false;
+    mouseOriginRef.current = { x: e.clientX, y: e.clientY, moved: false };
     if (!onAddEvent) {
       onTimeSlotClick?.(day, 9);
       return;
@@ -345,19 +368,59 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
     setDraftTitle('');
   };
 
+  if (agenda) {
+    return (
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <WeekAgenda
+          days={weekDays}
+          eventsByDay={dayEventsMap}
+          onDayClick={onDayClick}
+          onSelect={(e, dateStr) => { setSelectedEvent(e); setSelectedEventDate(dateStr); }}
+        />
+        {selectedEvent && (
+          <EventDetailPopup
+            event={selectedEvent}
+            eventDate={selectedEventDate ?? undefined}
+            onClose={() => { setSelectedEvent(null); setSelectedEventDate(null); }}
+            onDelete={onDeleteEvent}
+            onRename={onRenameEvent}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <DoodleWobbleDefs />
       {/* Time grid */}
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto" onScroll={guard.onScroll}>
         <div
           className="relative"
           style={{ height: `${24 * HOUR_HEIGHT}px` }}
+          onPointerCancel={() => {
+            touchPressRef.current = false;
+            guard.onPressCancel();
+            isCreatingRef.current = false;
+            setDragCreate(null);
+          }}
           onPointerMove={(e) => {
+            if (touchPressRef.current) { guard.onPressMove(e); return; }
             if (!isCreatingRef.current || !dragCreate) return;
+            const o = mouseOriginRef.current;
+            if (o && !o.moved) {
+              if (Math.hypot(e.clientX - o.x, e.clientY - o.y) <= SLOT_MOVE_THRESHOLD_PX) return;
+              o.moved = true;
+            }
             const minute = clientYToMinute(e.clientY);
             setDragCreate(prev => prev ? { ...prev, endMin: minute } : prev);
           }}
           onPointerUp={() => {
+            if (touchPressRef.current) {
+              touchPressRef.current = false;
+              guard.onPressEnd();
+              return;
+            }
             if (!isCreatingRef.current || !dragCreate) return;
             const startMin = Math.min(dragCreate.startMin, dragCreate.endMin);
             const endMin = Math.max(dragCreate.startMin, dragCreate.endMin);
@@ -386,8 +449,8 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
               style={{ top: `${hour * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
             >
               <div className="w-12 flex-shrink-0 pr-1 -mt-2 text-right">
-                <span className="text-[12px] tabular-nums text-muted-foreground">
-                  {hour === 0 ? '' : format(new Date(2000, 0, 1, hour), 'h a')}
+                <span className="text-footnote tabular-nums text-muted-foreground">
+                  {hour === 0 ? '' : formatClockHM(hour, 0)}
                 </span>
               </div>
               <div className="flex-1 border-t border-border/20" />
@@ -431,10 +494,13 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                           left: `calc(${leftPct}% + 1px)`,
                           width: widthPx,
                           ...getCalendarBlockChrome(e.color, isDarkMode),
+                          // Hand-drawn outline replaces the hairline; keep its 1px so nothing shifts.
+                          border: '1px solid transparent',
                         }}
                         onPointerDown={(ev) => ev.stopPropagation()}
                         onClick={(ev) => { ev.stopPropagation(); setSelectedEvent(e); setSelectedEventDate(dateStr); }}
                       >
+                  <DoodleBlockOutline color={getCalendarBlockOutline(e.color, isDarkMode)} radius={14} />
                         {showPhotoCover && (
                           <>
                             <StorageImage
@@ -457,7 +523,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                           <p
                             className="min-w-0 truncate leading-tight"
                             style={{
-                              fontSize: '12px',
+                              fontSize: '14px',
                               fontWeight: 500,
                               color: getActivityTextColor(e.color, isDarkMode, 'strong'),
                             }}
@@ -469,6 +535,18 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                     );
                   })}
 
+                  {ghost && format(ghost.target, 'yyyy-MM-dd') === dateStr && (
+                    <button
+                      type="button"
+                      className="absolute left-0.5 right-0.5 z-20 h-7 -translate-y-1/2 truncate rounded-full border border-dashed border-primary/50 bg-card px-1 text-caption font-medium tabular-nums text-primary shadow-sm"
+                      style={{ top: `${(ghost.minute / 60) * HOUR_HEIGHT}px` }}
+                      onPointerDown={(ev) => ev.stopPropagation()}
+                      onClick={(ev) => { ev.stopPropagation(); createDefault(ghost.target, ghost.minute); clearGhost(); }}
+                    >
+                      + {format(new Date(2000, 0, 1, Math.floor(ghost.minute / 60), ghost.minute % 60), 'HH:mm')}
+                    </button>
+                  )}
+
                   {dragCreate && format(dragCreate.day, 'yyyy-MM-dd') === dateStr && (() => {
                     const startMin = Math.min(dragCreate.startMin, dragCreate.endMin);
                     const endMin = Math.max(dragCreate.startMin, dragCreate.endMin);
@@ -479,7 +557,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                         className="absolute left-1 right-1 bg-primary/5 border border-dashed border-primary/40 rounded-lg z-20 pointer-events-none"
                         style={{ top: `${topPx}px`, height: `${heightPx}px` }}
                       >
-                        <p className="text-[12px] text-primary/60 font-medium px-1 pt-0.5 truncate">
+                        <p className="text-footnote text-primary/60 font-medium px-1 pt-0.5 truncate">
                           {lang === 'zh' ? '新建日程' : 'New event'}
                         </p>
                       </div>
@@ -490,8 +568,8 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                   {draftRange && format(draftRange.day, 'yyyy-MM-dd') === dateStr && (() => {
                     const topPx = (draftRange.startMin / 60) * HOUR_HEIGHT;
                     const heightPx = Math.max(15, ((draftRange.endMin - draftRange.startMin) / 60) * HOUR_HEIGHT);
-                    const startTime = format(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60), 'h:mm a');
-                    const endTime = format(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60), 'h:mm a');
+                    const startTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.startMin / 60), draftRange.startMin % 60));
+                    const endTime = formatClockTime(new Date(2000, 0, 1, Math.floor(draftRange.endMin / 60), draftRange.endMin % 60));
                     return (
                       <>
                         <div
@@ -503,7 +581,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                           style={{ top: `${topPx + heightPx + 4}px`, width: '200px' }}
                           onPointerDown={e => e.stopPropagation()}
                         >
-                          <p className="text-[13px] tabular-nums text-muted-foreground">{startTime} – {endTime}</p>
+                          <p className="text-footnote tabular-nums text-muted-foreground">{startTime} – {endTime}</p>
                           <input
                             ref={draftInputRef}
                             value={draftTitle}
@@ -513,14 +591,14 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                               if (e.key === 'Escape') cancelWeekDraft();
                             }}
                             placeholder={lang === 'zh' ? '日程标题...' : 'Event title...'}
-                            className="w-full bg-secondary/50 rounded-lg px-2 py-1.5 text-[15px] focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/50"
+                            className="w-full bg-secondary/50 rounded-lg px-2 py-1.5 text-subhead focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/50"
                             autoFocus
                           />
                           <div className="flex items-center gap-1.5 justify-end">
-                            <button onClick={cancelWeekDraft} className="text-[13px] px-2 py-1 rounded-md text-muted-foreground hover:bg-secondary transition-colors">
+                            <button onClick={cancelWeekDraft} className="text-footnote px-2 py-1 rounded-md text-muted-foreground hover:bg-secondary transition-colors">
                               {lang === 'zh' ? '取消' : 'Cancel'}
                             </button>
-                            <button onClick={confirmWeekDraft} className="text-[13px] px-2 py-1 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium">
+                            <button onClick={confirmWeekDraft} className="text-footnote px-2 py-1 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium">
                               {lang === 'zh' ? '创建' : 'Create'}
                             </button>
                           </div>
@@ -535,13 +613,10 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
 
           {/* Now indicator */}
           {weekDays.some(d => isToday(d)) && (
-            <div
-              className="absolute left-12 right-0 flex items-center z-20 pointer-events-none"
+            <DoodleNowLine
+              className="absolute left-12 right-0 z-20"
               style={{ top: `${(nowHour * 60 + nowMinute) / 60 * HOUR_HEIGHT}px` }}
-            >
-              <div className="w-2.5 h-2.5 rounded-full bg-destructive -ml-1.5" />
-              <div className="flex-1 h-[2px] bg-destructive" />
-            </div>
+            />
           )}
         </div>
       </div>

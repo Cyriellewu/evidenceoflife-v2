@@ -40,4 +40,10 @@ describe('FirstRunChecklist', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide guide' }));
     expect(h.onDismiss).toHaveBeenCalled();
   });
+
+  it('draws a hand-ticked check on done rows only', () => {
+    setup([{ timer_seconds: 0 }], 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
+    expect(screen.getAllByTestId('doodle-check')).toHaveLength(1);
+  });
 });

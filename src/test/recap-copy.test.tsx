@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const invoke = vi.fn();
@@ -36,7 +36,7 @@ describe('LifeReplay localOnly (mobile)', () => {
         lang="en" dateKey="2026-04-08" localOnly className=""
       />,
     );
-    expect(screen.getByText(/You started with Morning reset/)).toBeInTheDocument();
+    expect(screen.getByText(/\u201cMorning reset\u201d/)).toBeInTheDocument();
     expect(screen.queryByText(/Regenerate/)).toBeNull();
     expect(invoke).not.toHaveBeenCalled();
   });
@@ -46,5 +46,40 @@ describe('LifeReplay localOnly (mobile)', () => {
       <LifeReplay items={[item('A', 8), item('B', 9)]} lang="en" dateKey="2026-04-08" localOnly />,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('translates the on-device story with the 中文 / EN toggle', () => {
+    render(
+      <LifeReplay
+        items={[item('Morning reset', 8), item('Deep work', 10), item('Walk', 17)]}
+        lang="en" dateKey="2026-04-08" localOnly className=""
+      />,
+    );
+    fireEvent.click(screen.getByTestId('life-replay-translate'));
+    expect(screen.getByText(/今天记下了3个瞬间/)).toBeInTheDocument();
+    expect(screen.queryByText(/\u201cMorning reset\u201d/)).toBeNull();
+    expect(screen.getByTestId('life-replay-translate')).toHaveTextContent('EN');
+    fireEvent.click(screen.getByTestId('life-replay-translate'));
+    expect(screen.getByText(/\u201cMorning reset\u201d/)).toBeInTheDocument();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('LifeReplay translate (AI story)', () => {
+  it('asks the edge function again in the other language', async () => {
+    invoke.mockReset();
+    invoke.mockResolvedValueOnce({ data: { story: 'An English story.' }, error: null });
+    invoke.mockResolvedValueOnce({ data: { story: '一段中文回放。' }, error: null });
+    render(
+      <LifeReplay
+        items={[item('Morning reset', 8), item('Deep work', 10), item('Walk', 17)]}
+        lang="en" dateKey="2026-04-08" className=""
+      />,
+    );
+    expect(await screen.findByText('An English story.')).toBeInTheDocument();
+    expect(invoke.mock.calls[0][1].body.lang).toBe('en');
+    fireEvent.click(screen.getByTestId('life-replay-translate'));
+    expect(await screen.findByText('一段中文回放。')).toBeInTheDocument();
+    await waitFor(() => expect(invoke.mock.calls[1][1].body.lang).toBe('zh'));
   });
 });

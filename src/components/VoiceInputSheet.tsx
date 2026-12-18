@@ -7,20 +7,16 @@ import { cn, isImeEnter } from '@/lib/utils';
 import { format, parseISO } from 'date-fns';
 import { useLanguage } from '@/hooks/useLanguage';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
+import { useAuth } from '@/hooks/useAuth';
+import { showUndoToast } from '@/lib/undoToast';
+import { mapAssistantItem, type SmartInputResult } from '@/lib/assistantActions';
+import { parseVoicePlan, planHasSignal, looksLikeQuestionOrEdit, withDuration, withEnd } from '@/lib/voicePlan';
+import { InkWaveform } from '@/components/InkWaveform';
+import type { AddTodoOptions } from '@/hooks/useTodos';
+import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 
-interface SmartInputResult {
-  type: 'recap' | 'plan' | 'due';
-  title: string;
-  original_text?: string;
-  tags: string[];
-  emoji?: string;
-  time_segment?: string;
-  start_time?: string;
-  end_time?: string;
-  duration_minutes?: number;
-  due_date?: string;
-  is_habit?: boolean;
-}
+type Created = { kind: 'moment' | 'todo' | 'due'; id: string; itemId: string };
+type MaybeId = { id: string } | string | null | undefined | void;
 
 interface ParsedItem {
   id: string;
@@ -67,9 +63,11 @@ interface SimpleSpeechRecognition {
   interimResults: boolean;
   onresult: ((event: SimpleSpeechRecognitionEvent) => void) | null;
   onend: (() => void) | null;
+  onspeechstart?: (() => void) | null;
   onerror: ((event: SimpleSpeechRecognitionErrorEvent) => void) | null;
   start: () => void;
   stop: () => void;
+  abort: () => void;
 }
 
 type SpeechRecognitionCtor = new () => SimpleSpeechRecognition;
@@ -82,18 +80,26 @@ type SpeechCapableWindow = Window & {
 export interface VoiceInputSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddMoment: (data: { text?: string; emoji?: string; photos: string[]; links?: import('@/types').MomentLinkPreview[]; tags?: string[] }) => void;
-  onAddTodo: (title: string, timeSegment: string) => void;
-  onAddDue?: (title: string, dueDate?: string, isHabit?: boolean) => void;
+  onAddMoment: (data: { text?: string; emoji?: string; photos: string[]; links?: import('@/types').MomentLinkPreview[]; tags?: string[] }) => MaybeId | Promise<MaybeId>;
+  onAddTodo: (title: string, timeSegment: string, options?: AddTodoOptions) => MaybeId | Promise<MaybeId>;
+  onAddDue?: (title: string, dueDate?: string, isHabit?: boolean) => MaybeId | Promise<MaybeId>;
+  /** Used only by Undo, to remove what Confirm just created. */
+  onDeleteMoment?: (id: string) => void | Promise<void>;
+  onDeleteTodo?: (id: string) => void | Promise<void>;
+  onDeleteDue?: (id: string) => void | Promise<void>;
   selectedDate: string;
   todayEvents?: { time: string; title: string; duration?: string }[];
   /** Words already dictated in a composer: sort these instead of listening again. */
   seedText?: string | null;
 }
 
-export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, onAddDue, selectedDate, todayEvents, seedText }: VoiceInputSheetProps) {
-  const { t } = useLanguage();
+export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, onAddDue, onDeleteMoment, onDeleteTodo, onDeleteDue, selectedDate, todayEvents, seedText }: VoiceInputSheetProps) {
+  const { t, lang } = useLanguage();
+  const { isDemo } = useAuth();
+  const inFlightRef = useRef<Set<string>>(new Set());
   const [isListening, setIsListening] = useState(false);
+  /** Bumps on every speech event so the ink waveform lifts while the person talks. */
+  const [speechPulse, setSpeechPulse] = useState(0);
   const [interimText, setInterimText] = useState('');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -104,7 +110,22 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
   const accumulatedRef = useRef('');
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startListeningRef = useRef<() => void>(() => {});
+  /** Detach handlers and abort the current recognizer so a late onend/onerror from it can't touch the next session. */
+  const releaseRecognition = () => {
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (!rec) return;
+    rec.onresult = null;
+    rec.onend = null;
+    rec.onerror = null;
+    try { rec.abort(); } catch { /* already stopped */ }
+  };
   const classifyRef = useRef<(text: string) => void>(() => {});
+  /** The public demo is pinned to one day (noon), so "two hours ago" is measured from that, not the real clock. */
+  const clockNow = useCallback(
+    () => (isDemo ? new Date(`${selectedDate}T12:00:00`).getTime() : Date.now()),
+    [isDemo, selectedDate],
+  );
   const conversationHistoryRef = useRef<ConversationEntry[]>([]);
   const isSupported = 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window;
 
@@ -120,14 +141,14 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
       if (seedText) setTimeout(() => classifyRef.current(seedText), 0);
       else setTimeout(() => startListeningRef.current(), 100);
     } else {
-      recognitionRef.current?.stop();
+      releaseRecognition();
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
       setIsListening(false);
       setInterimText('');
       accumulatedRef.current = '';
     }
     return () => {
-      recognitionRef.current?.stop();
+      releaseRecognition();
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
     };
   }, [open, seedText]);
@@ -152,6 +173,22 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     setChatMessages(prev => [...prev, { id: userMsgId, role: 'user', userText: text.trim() }]);
     setLoading(true);
     try {
+      // Speak-your-plan: times, durations, "done two hours ago" and several items in one
+      // breath are parsed here, on the device. Plain single items, questions and edits to
+      // an earlier item still go to smart-input. The public demo has no backend, so it
+      // always parses locally.
+      const local = parseVoicePlan(text.trim(), { now: clockNow(), selectedDate });
+      if (local.length > 0 && (isDemo || (!looksLikeQuestionOrEdit(text) && planHasSignal(local)))) {
+        const items = local.map(r => ({
+          id: crypto.randomUUID(),
+          role: 'assistant' as const,
+          item: { id: crypto.randomUUID(), result: r, editedTitle: r.title, editedOriginal: r.original_text, confirmed: false },
+        }));
+        setChatMessages(prev => [...prev, ...items]);
+        conversationHistoryRef.current.push({ userText: text.trim(), result: local[0] });
+        return;
+      }
+      if (isDemo) return; // nothing parseable (no words), and the demo has no backend
       const { data, error } = await supabase.functions.invoke('smart-input', {
         body: {
           text: text.trim(),
@@ -231,14 +268,13 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, todayEvents]);
+  }, [selectedDate, todayEvents, isDemo, clockNow]);
 
   useEffect(() => { classifyRef.current = (text: string) => { void classify(text); }; }, [classify]);
 
   const stopListening = useCallback(() => {
     if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null; }
-    recognitionRef.current?.stop();
-    recognitionRef.current = null;
+    releaseRecognition();
     setIsListening(false);
     setInterimText('');
     const text = accumulatedRef.current;
@@ -256,13 +292,19 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
       toast.error('你的浏览器不支持语音识别');
       return;
     }
+    // A fresh instance per start (Safari can't restart an ended one); drop any previous one first.
+    releaseRecognition();
     const recognition = new SpeechRecognition();
+    const live = () => recognitionRef.current === recognition;
     recognition.lang = 'zh-CN';
     recognition.continuous = true;
     recognition.interimResults = true;
     accumulatedRef.current = '';
 
+    recognition.onspeechstart = () => { if (live()) setSpeechPulse((n) => n + 1); };
     recognition.onresult = (event: SimpleSpeechRecognitionEvent) => {
+      if (!live()) return;
+      setSpeechPulse((n) => n + 1);
       let interim = '';
       let finalText = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -289,24 +331,39 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     };
 
     recognition.onend = () => {
-      if (accumulatedRef.current && recognitionRef.current) {
-        try { recognition.start(); return; } catch {
-          // Restart can fail when browser speech service is not ready.
-        }
+      if (!live()) return;
+      if (accumulatedRef.current) {
+        // Engine ended after a pause mid-dictation: continue with a fresh instance.
+        recognitionRef.current = null;
+        const text = accumulatedRef.current;
+        startListeningRef.current();
+        accumulatedRef.current = text;
+        return;
       }
-      setIsListening(false);
       recognitionRef.current = null;
+      setIsListening(false);
+      setInterimText('');
     };
 
     recognition.onerror = (e: SimpleSpeechRecognitionErrorEvent) => {
-      if (e.error === 'no-speech') return;
-      setIsListening(false);
+      if (!live()) return;
+      if (e.error === 'no-speech' || e.error === 'aborted') return; // onend follows and resets state
       recognitionRef.current = null;
+      setIsListening(false);
+      setInterimText('');
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast.error('请允许麦克风权限后重试');
+      else toast.error('语音识别出错，请再试一次');
     };
 
     recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
+    try {
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      recognitionRef.current = null;
+      setIsListening(false);
+      toast.error('语音识别无法启动，请再试一次');
+    }
   }, [isSupported, stopListening]);
 
   useEffect(() => {
@@ -327,6 +384,10 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     });
   }, [updateItem]);
 
+  const removeItem = useCallback((messageId: string) => {
+    setChatMessages(prev => prev.filter(m => m.id !== messageId));
+  }, []);
+
   const toggleHabit = useCallback((itemId: string) => {
     updateItem(itemId, item => {
       if (item.confirmed) return item;
@@ -334,41 +395,87 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     });
   }, [updateItem]);
 
-  const confirmItem = useCallback((itemId: string) => {
-    const msg = chatMessages.find(m => m.item?.id === itemId);
-    const item = msg?.item;
-    if (!item) return;
+  /** Write one item. Returns what was created (for Undo), null when nothing was written. */
+  const commitItem = useCallback(async (item: ParsedItem): Promise<Created | null> => {
     const title = item.editedTitle || item.result.title;
     const orig = cleanFillerWords(item.editedOriginal || item.result.original_text || '');
     const shouldIncludeDetail = orig.length > title.length * 1.3 && orig.length - title.length > 10;
     const finalText = shouldIncludeDetail ? `${title}\n---DETAIL---\n${orig}` : title;
+    const toId = (v: MaybeId) => (typeof v === 'string' ? v : v && typeof v === 'object' ? v.id : undefined);
 
-    if (item.result.type === 'recap') {
-      onAddMoment({ text: finalText, emoji: item.result.emoji || undefined, photos: [], tags: item.result.tags });
-      toast.success('已添加到 Recap ✨');
-    } else if (item.result.type === 'due') {
-      if (onAddDue) {
-        onAddDue(finalText, item.result.due_date || undefined, item.result.is_habit);
-        toast.success(item.result.is_habit ? '已添加习惯 🔄' : '已添加 Due 📌');
-      } else {
-        onAddTodo(finalText, item.result.time_segment || 'anytime');
-        toast.success('已添加到 Plan 📋');
-      }
-    } else {
-      onAddTodo(finalText, item.result.time_segment || 'anytime');
-      toast.success('已添加到 Plan 📋');
+    const action = mapAssistantItem(item.result, { text: finalText, selectedDate, nowMs: clockNow() });
+    if (action.kind === 'rejected') {
+      toast.error(lang === 'zh' ? '这个时间段无法记录（不能是未来的时间）' : "Can't log that time (it can't be in the future)");
+      return null;
     }
-    updateItem(itemId, i => ({ ...i, confirmed: true }));
-  }, [chatMessages, onAddMoment, onAddTodo, onAddDue, updateItem]);
+    if (action.kind === 'moment') {
+      const id = toId(await onAddMoment({ text: action.text, emoji: action.emoji, photos: [], tags: action.tags }));
+      return id ? { kind: 'moment', id, itemId: item.id } : { kind: 'moment', id: '', itemId: item.id };
+    }
+    if (action.kind === 'due') {
+      if (onAddDue) {
+        const id = toId(await onAddDue(action.title, action.dueDate, action.isHabit));
+        return { kind: 'due', id: id || '', itemId: item.id };
+      }
+      const id = toId(await onAddTodo(action.title, item.result.time_segment || 'anytime'));
+      if (!id) toast.error(lang === 'zh' ? '添加失败' : 'Could not add that');
+      return id ? { kind: 'todo', id, itemId: item.id } : null;
+    }
+    const id = toId(await onAddTodo(action.title, action.segment, action.options));
+    if (!id) toast.error(lang === 'zh' ? '添加失败' : 'Could not add that');
+    return id ? { kind: 'todo', id, itemId: item.id } : null;
+  }, [selectedDate, lang, onAddMoment, onAddTodo, onAddDue, clockNow]);
+
+  const undoCreated = useCallback(async (created: Created[]) => {
+    for (const c of created) {
+      if (!c.id) continue;
+      if (c.kind === 'moment') await onDeleteMoment?.(c.id);
+      else if (c.kind === 'todo') await onDeleteTodo?.(c.id);
+      else await onDeleteDue?.(c.id);
+    }
+    const ids = new Set(created.map(c => c.itemId));
+    setChatMessages(prev => prev.map(m => (m.item && ids.has(m.item.id) ? { ...m, item: { ...m.item, confirmed: false } } : m)));
+  }, [onDeleteMoment, onDeleteTodo, onDeleteDue]);
+
+  /** Confirm the given items (never called without a user tap), then offer one Undo. */
+  const confirmItems = useCallback(async (items: ParsedItem[]) => {
+    const todo = items.filter(i => !i.confirmed && !inFlightRef.current.has(i.id));
+    if (todo.length === 0) return;
+    todo.forEach(i => inFlightRef.current.add(i.id));
+    const created: Created[] = [];
+    for (const item of todo) {
+      try {
+        const c = await commitItem(item);
+        if (c) {
+          created.push(c);
+          updateItem(item.id, i => ({ ...i, confirmed: true }));
+        }
+      } finally {
+        inFlightRef.current.delete(item.id);
+      }
+    }
+    if (created.length === 0) return;
+    const n = created.length;
+    showUndoToast({
+      description: lang === 'zh' ? `已添加 ${n} 项` : `Added ${n} ${n === 1 ? 'item' : 'items'}`,
+      undoLabel: lang === 'zh' ? '撤销' : 'Undo',
+      onUndo: () => { void undoCreated(created); },
+    });
+  }, [commitItem, undoCreated, updateItem, lang]);
+
+  const confirmItem = useCallback((itemId: string) => {
+    const item = chatMessages.find(m => m.item?.id === itemId)?.item;
+    if (item) void confirmItems([item]);
+  }, [chatMessages, confirmItems]);
 
   const confirmAll = useCallback(() => {
-    allItems.filter(i => !i.confirmed).forEach(i => confirmItem(i.id));
-  }, [allItems, confirmItem]);
+    void confirmItems(allItems);
+  }, [allItems, confirmItems]);
 
   const getTypeLabel = (type: string, isHabit?: boolean) => {
-    if (type === 'recap') return '📖 Recap';
+    if (type === 'recap') return lang === 'zh' ? '📖 已完成' : '📖 Done';
     if (type === 'due') return isHabit ? '🔄 Habit' : '📌 Due';
-    return '📋 Plan';
+    return lang === 'zh' ? '📋 待办' : '📋 To-do';
   };
 
   const getTypeColor = (type: string) => {
@@ -378,7 +485,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
   };
 
   const formatDueDate = (dateStr: string) => {
-    try { return format(parseISO(dateStr), 'MMM d, HH:mm'); } catch { return dateStr; }
+    try { return `${formatShortDate(parseISO(dateStr), lang)}, ${formatClockTime(parseISO(dateStr))}`; } catch { return dateStr; }
   };
 
   return (
@@ -388,7 +495,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
         <div className="flex flex-col px-4 pb-4 pt-2" style={{ maxHeight: 'calc(80vh - 40px)' }}>
           {/* Header: label + explicit close so the sheet is obviously dismissible */}
           <div className="flex items-center justify-between pb-1.5">
-            <span className="text-[13px] font-medium text-muted-foreground">{t('chatbot.title') || '语音输入'}</span>
+            <span className="text-footnote font-medium text-muted-foreground">{t('chatbot.title') || '语音输入'}</span>
             <button
               type="button"
               onClick={() => onOpenChange(false)}
@@ -413,7 +520,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
               if (msg.queryAnswer) {
                 return (
                   <div key={msg.id} className="flex justify-start">
-                    <div className="max-w-[95%] rounded-2xl rounded-bl-sm border border-primary/20 bg-primary/5 px-3 py-2.5 text-[13px] text-foreground/80 leading-relaxed">
+                    <div className="max-w-[95%] rounded-2xl rounded-bl-sm border border-primary/20 bg-primary/5 px-3 py-2.5 text-footnote text-foreground/80 leading-relaxed">
                       {msg.queryAnswer}
                     </div>
                   </div>
@@ -430,19 +537,26 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                       {/* Type badge */}
                       <div className="flex items-center gap-2">
                         <button onClick={() => !item.confirmed && toggleItemType(item.id)}
-                          className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full transition-colors", getTypeColor(item.result.type), !item.confirmed && "cursor-pointer hover:opacity-80")}>
+                          className={cn("text-caption font-semibold px-2 py-0.5 rounded-full transition-colors", getTypeColor(item.result.type), !item.confirmed && "cursor-pointer hover:opacity-80")}>
                           {getTypeLabel(item.result.type, item.result.is_habit)}
                         </button>
                         {item.result.emoji && <span className="text-base">{item.result.emoji}</span>}
                         {item.result.type === 'due' && !item.confirmed && (
                           <button onClick={() => toggleHabit(item.id)}
-                            className={cn("text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-0.5 transition-colors",
+                            className={cn("text-caption2 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 transition-colors",
                               item.result.is_habit ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary")}>
                             <Repeat size={8} />
                             {item.result.is_habit ? t('chatbot.habit') : t('chatbot.oneTime')}
                           </button>
                         )}
                         {item.confirmed && <Check size={12} className="text-primary ml-auto" />}
+                        {!item.confirmed && (
+                          <button type="button" onClick={() => removeItem(msg.id)}
+                            aria-label={lang === 'zh' ? '移除' : 'Remove'}
+                            className="ml-auto flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground/60 hover:bg-muted hover:text-foreground">
+                            <X size={12} />
+                          </button>
+                        )}
                       </div>
 
                       {/* Title */}
@@ -460,15 +574,15 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
 
                       {/* Due date */}
                       {item.result.type === 'due' && !item.confirmed && (
-                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
                           <Calendar size={10} />
                           <input type="datetime-local" value={item.result.due_date || ''}
                             onChange={e => updateItem(item.id, i => ({ ...i, result: { ...i.result, due_date: e.target.value || undefined } }))}
-                            className="bg-transparent text-[11px] text-muted-foreground focus:outline-none border-b border-transparent hover:border-border focus:border-primary w-[160px]" />
+                            className="bg-transparent text-caption text-muted-foreground focus:outline-none border-b border-transparent hover:border-border focus:border-primary w-[160px]" />
                         </div>
                       )}
                       {item.result.type === 'due' && item.confirmed && item.result.due_date && (
-                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
                           <Calendar size={10} /><span>Due: {formatDueDate(item.result.due_date)}</span>
                         </div>
                       )}
@@ -479,7 +593,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                           {item.result.type === 'plan' && (
                             <select value={item.result.time_segment || 'anytime'}
                               onChange={e => updateItem(item.id, i => ({ ...i, result: { ...i.result, time_segment: e.target.value } }))}
-                              className="text-[10px] px-1.5 py-0.5 rounded border border-border bg-transparent text-foreground">
+                              className="text-caption2 px-1.5 py-0.5 rounded border border-border bg-transparent text-foreground">
                               <option value="morning">☀ 上午</option>
                               <option value="afternoon">🌤 下午</option>
                               <option value="evening">🌙 晚上</option>
@@ -490,19 +604,26 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                             <Clock size={10} className="text-muted-foreground/50" />
                             <input type="time" value={item.result.start_time || ''}
                               onChange={e => updateItem(item.id, i => ({ ...i, result: { ...i.result, start_time: e.target.value } }))}
-                              className="text-[10px] px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
-                            <span className="text-[10px] text-muted-foreground/40">→</span>
+                              className="text-caption2 px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
+                            <span className="text-caption2 text-muted-foreground/40">→</span>
                             <input type="time" value={item.result.end_time || ''}
-                              onChange={e => updateItem(item.id, i => ({ ...i, result: { ...i.result, end_time: e.target.value } }))}
-                              className="text-[10px] px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
+                              onChange={e => updateItem(item.id, i => ({ ...i, result: withEnd(i.result, e.target.value) }))}
+                              className="text-caption2 px-1 py-0.5 rounded border border-border bg-transparent text-foreground w-[72px]" />
                           </div>
-                          {item.result.duration_minutes && (
-                            <span className="text-[10px] text-muted-foreground/50">({item.result.duration_minutes}分钟)</span>
+                          {item.result.type !== 'due' && (item.result.type === 'recap' || !!item.result.start_time) && (
+                            <label className="flex items-center gap-1 text-caption2 text-muted-foreground">
+                              <input type="number" inputMode="numeric" min={1} max={1440}
+                                aria-label={lang === 'zh' ? '时长（分钟）' : 'Duration (minutes)'}
+                                value={item.result.duration_minutes ?? ''}
+                                onChange={e => updateItem(item.id, i => ({ ...i, result: withDuration(i.result, e.target.value === '' ? undefined : Number(e.target.value)) }))}
+                                className="w-12 rounded border border-border bg-transparent px-1 py-0.5 text-caption2 text-foreground" />
+                              {lang === 'zh' ? '分钟' : 'min'}
+                            </label>
                           )}
                         </div>
                       )}
                       {item.confirmed && item.result.start_time && (
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-caption2 text-muted-foreground">
                           ⏰ {item.result.start_time}{item.result.end_time && ` → ${item.result.end_time}`}{item.result.duration_minutes ? ` (${item.result.duration_minutes}分钟)` : ''}
                         </p>
                       )}
@@ -516,17 +637,17 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                         return (
                           <>
                             <button onClick={() => setShowOriginalId(showOriginalId === item.id ? null : item.id)}
-                              className="flex items-center gap-1 text-[10px] text-muted-foreground/60 hover:text-muted-foreground">
+                              className="flex items-center gap-1 text-caption2 text-muted-foreground/60 hover:text-muted-foreground">
                               {showOriginalId === item.id ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
                               {showOriginalId === item.id ? t('chatbot.collapseDetail') : t('chatbot.expandDetail')}
                             </button>
                             {showOriginalId === item.id && (
                               item.confirmed ? (
-                                <p className="text-[11px] text-muted-foreground/70 bg-secondary/50 rounded-lg px-2 py-1.5">{orig}</p>
+                                <p className="text-caption text-muted-foreground/70 bg-secondary/50 rounded-lg px-2 py-1.5">{orig}</p>
                               ) : (
                                 <textarea value={item.editedOriginal || orig}
                                   onChange={e => updateItem(item.id, i => ({ ...i, editedOriginal: e.target.value }))}
-                                  className="text-[11px] text-muted-foreground/70 bg-secondary/50 rounded-lg px-2 py-1.5 w-full resize-none focus:outline-none focus:ring-1 focus:ring-primary/30 min-h-[40px]" rows={3} />
+                                  className="text-caption text-muted-foreground/70 bg-secondary/50 rounded-lg px-2 py-1.5 w-full resize-none focus:outline-none focus:ring-1 focus:ring-primary/30 min-h-[40px]" rows={3} />
                               )
                             )}
                           </>
@@ -537,7 +658,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                       {item.result.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {item.result.tags.map(tag => (
-                            <span key={tag} className="text-[10px] px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">#{tag}</span>
+                            <span key={tag} className="text-caption2 px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">#{tag}</span>
                           ))}
                         </div>
                       )}
@@ -578,7 +699,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
             {/* Listening indicator */}
             {isListening && !interimText && chatMessages.length === 0 && (
               <div className="flex flex-col items-center gap-2 py-6">
-                <div className="w-4 h-4 rounded-full bg-destructive animate-pulse" />
+                <InkWaveform pulse={speechPulse} className="max-w-xs" />
                 <span className="text-sm text-muted-foreground">{t('chatbot.listening')}</span>
               </div>
             )}
@@ -615,7 +736,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
               className={cn(
                 "flex items-center justify-center w-10 h-10 rounded-full transition-all",
                 isListening
-                  ? "bg-destructive text-destructive-foreground animate-pulse"
+                  ? "bg-destructive text-destructive-foreground"
                   : "border border-border hover:border-primary/30 text-muted-foreground hover:text-foreground"
               )}>
               {isListening ? <Square size={14} className="fill-current" /> : <Mic size={16} />}

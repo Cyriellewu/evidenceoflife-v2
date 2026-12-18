@@ -137,7 +137,7 @@ export function LightweightLinkItem({
                 setIsEditing(false);
               }
             }}
-            className="w-full bg-transparent text-[13px] font-medium text-foreground focus:outline-none"
+            className="w-full bg-transparent text-footnote font-medium text-foreground focus:outline-none"
             autoFocus
           />
         ) : (
@@ -145,12 +145,12 @@ export function LightweightLinkItem({
             href={link.url}
             target="_blank"
             rel="noreferrer"
-            className="block truncate text-[13px] font-semibold text-foreground hover:underline"
+            className="block truncate text-footnote font-semibold text-foreground hover:underline"
           >
             {fullLabel}
           </a>
         )}
-        <div className="mt-0.5 truncate text-[11px] text-muted-foreground/75 lowercase">
+        <div className="mt-0.5 truncate text-caption text-muted-foreground/75 lowercase">
           {siteName}
         </div>
       </div>

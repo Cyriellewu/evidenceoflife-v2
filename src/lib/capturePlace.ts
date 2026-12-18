@@ -6,6 +6,9 @@
  * to a place you've already logged, reuse it: the name stays consistent and
  * the visit lands on the same pin. Otherwise fall back to the reverse result.
  */
+import { isPlaceholderPlaceName } from '@/lib/geoPlaceName';
+import { placeNameFromCoords } from '@/lib/placeGeo';
+
 export type CapturePlaceCategory = 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
 export interface CapturePlace { name: string; lat: number; lng: number; category: CapturePlaceCategory }
 export interface KnownPlace { name: string; lat: number; lng: number; category?: string; visits?: number }
@@ -54,9 +57,54 @@ export function capturePlaceOptions(
   for (const { p } of nearby) push({ name: p.name, lat: p.lat, lng: p.lng, category: asCategory(p.category) });
   if (reverse) push(reverse);
 
-  const snapped = nearby[0] && nearby[0].d <= SNAP_METERS ? options[0] : null;
+  // Within snapping range, prefer the place you go to most, not the nearest
+  // pin: a one-off place saved "here" (say, a restaurant typed in at home)
+  // would otherwise take over every later capture at home.
+  const snapTarget = nearby
+    .filter(x => x.d <= SNAP_METERS)
+    .sort((a, b) => (b.p.visits ?? 0) - (a.p.visits ?? 0) || a.d - b.d)[0];
+  const snapKey = snapTarget?.p.name.trim().toLowerCase();
+  const snapped = snapKey ? options.find(o => o.name.trim().toLowerCase() === snapKey) ?? null : null;
   const chosen = snapped ?? reverse ?? options[0] ?? null;
   // Keep the chosen place first so the chip row reads "current choice, then others".
   const ordered = chosen ? [chosen, ...options.filter(o => o !== chosen)] : options;
   return { chosen, options: ordered.slice(0, limit) };
+}
+
+/**
+ * Name for a detected position: the reverse result's real name, else its city,
+ * else the gazetteer fallback ("Near Svolvær") when `loadGazetteer()` has
+ * resolved, else formatted coordinates. Never a placeholder, never empty.
+ */
+export function detectedPlaceName(
+  here: { lat: number; lng: number },
+  reverse?: { name?: string | null; city?: string | null } | null,
+  lang = 'en',
+): string {
+  const real = (v?: string | null) => (v && !isPlaceholderPlaceName(v) ? v.trim() : '');
+  return real(reverse?.name) || real(reverse?.city) || placeNameFromCoords(here.lat, here.lng, lang);
+}
+
+/**
+ * Place to auto-attach to a new capture. A saved place within range wins;
+ * otherwise the detected position, named from reverse geocoding (POI / street,
+ * else neighbourhood / city) or, while that is unavailable, formatted
+ * coordinates. Known places with placeholder names are ignored. Null only when
+ * `here` is not a usable position.
+ */
+export function autoFillCapturePlace(
+  here: { lat: number; lng: number },
+  known: KnownPlace[],
+  reverse: { name?: string | null; city?: string | null; lat: number; lng: number; category?: string } | null,
+  lang = 'en',
+): CapturePlace | null {
+  if (!Number.isFinite(here.lat) || !Number.isFinite(here.lng)) return null;
+  const rev: CapturePlace = {
+    name: detectedPlaceName(here, reverse, lang),
+    lat: reverse && Number.isFinite(reverse.lat) ? reverse.lat : here.lat,
+    lng: reverse && Number.isFinite(reverse.lng) ? reverse.lng : here.lng,
+    category: asCategory(reverse?.category),
+  };
+  const real = known.filter(p => !isPlaceholderPlaceName(p.name) && p.name.trim());
+  return capturePlaceOptions(here, real, rev).chosen;
 }

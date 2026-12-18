@@ -14,10 +14,28 @@ export default {
       },
     },
     extend: {
+      // Type scale in px so sizes ignore the 18px root font-size (text-xs/sm/base
+      // stay rem-based and untouched). Weight is set only where the role implies
+      // one, so `font-*` classes can still override it. No negative tracking: the
+      // picker page sets none, and it crowds Chinese and LXGW WenKai.
+      fontSize: {
+        caption2: ['13px', { lineHeight: '18px', letterSpacing: '0.01em' }],
+        caption: ['13px', { lineHeight: '18px' }],
+        footnote: ['14px', { lineHeight: '20px', letterSpacing: '0' }],
+        subhead: ['15px', { lineHeight: '22px', letterSpacing: '0' }],
+        body: ['16px', { lineHeight: '24px', letterSpacing: '0' }],
+        headline: ['17px', { lineHeight: '22px', letterSpacing: '0', fontWeight: '600' }],
+        title3: ['20px', { lineHeight: '26px', letterSpacing: '0', fontWeight: '600' }],
+        title2: ['22px', { lineHeight: '28px', letterSpacing: '0', fontWeight: '700' }],
+        title1: ['28px', { lineHeight: '34px', letterSpacing: '0', fontWeight: '700' }],
+        display: ['34px', { lineHeight: '40px', letterSpacing: '0', fontWeight: '700' }],
+      },
       fontFamily: {
-        sans: ['Nunito', 'LXGW WenKai TC', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', 'system-ui', 'sans-serif'],
-        serif: ['Crimson Pro', 'Georgia', 'serif'],
-        handwriting: ['LXGW WenKai TC', 'cursive'],
+        sans: ['"Source Serif 4"', '"LXGW WenKai TC"', 'Kaiti SC', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
+        serif: ['"Source Serif 4"', '"LXGW WenKai TC"', 'Kaiti SC', 'Songti SC', 'Noto Serif SC', 'Georgia', 'serif'],
+        // Photo captions only (the polaroid hand): Caveat for Latin, the app's WenKai for Chinese.
+        caption: ['Caveat', '"LXGW WenKai TC"', 'cursive'],
+        handwriting: ['"LXGW WenKai TC"', '"Source Serif 4"', 'Songti SC', 'Noto Serif SC', 'cursive'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -32,6 +50,10 @@ export default {
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
+        },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
