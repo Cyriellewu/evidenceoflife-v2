@@ -19,9 +19,14 @@ import {
   decodePhoto,
   hashToken,
   isDateKey,
+  isExpired,
+  isTokenKind,
   looksLikeToken,
   MAX_TOKENS_PER_USER,
   newRawToken,
+  shouldTouchLastUsed,
+  TOKEN_PREFIXES,
+  type TokenKind,
 } from "./logic.ts";
 
 const WIDGET_CORS = {
@@ -43,45 +48,71 @@ function admin() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
-async function mintToken(req: Request, label: unknown) {
+function kindOf(v: unknown): TokenKind | null {
+  if (v === undefined || v === null) return "widget";
+  return isTokenKind(v) ? v : null;
+}
+
+async function mintToken(req: Request, label: unknown, kindInput: unknown) {
+  const kind = kindOf(kindInput);
+  if (!kind) return json({ error: "Invalid kind" }, 400);
   const auth = await requireUser(req);
   if (auth instanceof Response) return auth;
   const db = admin();
-  const raw = newRawToken();
+  const raw = newRawToken(kind);
   const { error } = await db.from("widget_tokens").insert({
     user_id: auth.user.id,
     token_hash: await hashToken(raw),
-    label: typeof label === "string" && label.trim() ? label.trim().slice(0, 60) : "iPhone widget",
+    kind,
+    label: typeof label === "string" && label.trim()
+      ? label.trim().slice(0, 60)
+      : kind === "mcp" ? "Claude connector" : "iPhone widget",
   });
   if (error) return json({ error: "Could not create key" }, 500);
 
-  // Keep at most a handful of live keys per person; drop the oldest.
+  // Keep at most a handful of live keys per person per kind; drop the oldest
+  // of this kind only, so minting one kind never evicts the other.
   const { data: keys } = await db
     .from("widget_tokens")
     .select("id")
     .eq("user_id", auth.user.id)
+    .eq("kind", kind)
     .order("created_at", { ascending: false });
   const stale = (keys ?? []).slice(MAX_TOKENS_PER_USER).map((k) => k.id);
-  if (stale.length) await db.from("widget_tokens").delete().eq("user_id", auth.user.id).in("id", stale);
+  if (stale.length) {
+    await db.from("widget_tokens").delete().eq("user_id", auth.user.id).eq("kind", kind).in("id", stale);
+  }
 
   return json({ token: raw });
 }
 
-async function revokeTokens(req: Request) {
+async function revokeTokens(req: Request, kindInput: unknown) {
+  const kind = kindOf(kindInput);
+  if (!kind) return json({ error: "Invalid kind" }, 400);
   const auth = await requireUser(req);
   if (auth instanceof Response) return auth;
-  const { error } = await admin().from("widget_tokens").delete().eq("user_id", auth.user.id);
+  const { error } = await admin().from("widget_tokens").delete().eq("user_id", auth.user.id).eq("kind", kind);
   if (error) return json({ error: "Could not revoke keys" }, 500);
   return json({ ok: true });
 }
 
 async function ownerOf(rawToken: string | null): Promise<string | null> {
-  if (!looksLikeToken(rawToken)) return null;
+  // Prefix and length are checked before any DB call.
+  if (!looksLikeToken(rawToken, TOKEN_PREFIXES.widget)) return null;
   const db = admin();
   const hash = await hashToken(rawToken);
-  const { data } = await db.from("widget_tokens").select("id, user_id").eq("token_hash", hash).maybeSingle();
+  const { data } = await db
+    .from("widget_tokens")
+    .select("id, user_id, expires_at, last_used_at")
+    .eq("token_hash", hash)
+    .eq("kind", "widget")
+    .maybeSingle();
   if (!data) return null;
-  await db.from("widget_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", data.id);
+  const now = Date.now();
+  if (isExpired(data.expires_at, now)) return null;
+  if (shouldTouchLastUsed(data.last_used_at, now)) {
+    await db.from("widget_tokens").update({ last_used_at: new Date(now).toISOString() }).eq("id", data.id);
+  }
   return data.user_id as string;
 }
 
@@ -99,8 +130,8 @@ Deno.serve(async (req) => {
 
   try {
     // ---- signed-in web app ----
-    if (action === "create-token") return await mintToken(req, body.label);
-    if (action === "revoke-tokens") return await revokeTokens(req);
+    if (action === "create-token") return await mintToken(req, body.label, body.kind);
+    if (action === "revoke-tokens") return await revokeTokens(req, body.kind);
 
     // ---- widget ----
     const userId = await ownerOf(req.headers.get("x-widget-token"));
