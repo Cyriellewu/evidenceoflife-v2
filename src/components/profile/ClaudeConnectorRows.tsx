@@ -77,8 +77,8 @@ export function ClaudeConnectorRows() {
     <>
       <div className="flex min-h-[48px] items-center gap-3 px-4 py-2.5">
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] text-foreground">{zh ? 'Claude 连接器' : 'Claude connector'}</p>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-subhead text-foreground">{zh ? 'Claude 连接器' : 'Claude connector'}</p>
+          <p className="text-footnote text-muted-foreground">
             {zh ? '和 Claude 对话，开始计时、记录时间' : 'Talk to Claude to start timers and log time'}
           </p>
         </div>
@@ -86,13 +86,13 @@ export function ClaudeConnectorRows() {
           type="button"
           onClick={() => void copyKey()}
           aria-label={zh ? '复制 Claude 连接器钥匙' : 'Copy Claude connector key'}
-          className="h-9 flex-shrink-0 rounded-full bg-secondary/70 px-4 text-[14px] font-medium text-foreground hover:bg-secondary"
+          className="h-9 flex-shrink-0 rounded-full bg-secondary/70 px-4 text-subhead font-medium text-foreground hover:bg-secondary"
         >
           {zh ? '复制钥匙' : 'Copy key'}
         </button>
       </div>
       <div className="flex min-h-[48px] items-center gap-3 px-4 py-2.5">
-        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground" data-testid="claude-connector-url">{connectorUrl}</span>
+        <span className="min-w-0 flex-1 truncate text-footnote text-muted-foreground" data-testid="claude-connector-url">{connectorUrl}</span>
         <button
           type="button"
           onClick={() => void copyUrl()}
@@ -105,7 +105,7 @@ export function ClaudeConnectorRows() {
       <button
         type="button"
         onClick={() => setConfirmOpen(true)}
-        className="flex min-h-[48px] w-full items-center px-4 py-2.5 text-left text-[15px] text-destructive hover:bg-secondary/40"
+        className="flex min-h-[48px] w-full items-center px-4 py-2.5 text-left text-subhead text-destructive hover:bg-secondary/40"
       >
         {zh ? '撤销' : 'Revoke'}
       </button>
