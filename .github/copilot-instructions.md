@@ -42,6 +42,9 @@ The timeline (`src/components/views/PlanTimelineView.tsx` +
 - Keep saturation restrained (currently capped ~30). The user repeatedly asked for
   LOWER saturation — when unsure, err softer, not louder.
 - Do not re-introduce a near-black "progress fill" overlay on completed blocks.
+- Fill texture is hand-drawn on top of the solid fill, never instead of it: done
+  blocks wear the 135° pencil hatch (`DoodleHatchOverlay`), logged blocks a faint
+  same-hue crayon grain (`DoodleCrayonOverlay`, low alpha). Keep both subtle.
 - The liked reference for colored pills is `FloatingTimer` in
   `FocusTimerOverlay.tsx` (≈12% tint, ~45% border, colored dot). Don't change it.
 

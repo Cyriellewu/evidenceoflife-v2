@@ -200,6 +200,8 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
   const [stepsByParent, setStepsByParent] = useState<Record<string, TodoStep[]>>({});
   const [loading, setLoading] = useState(true);
   const fetchGen = useRef(0);
+  /** Demo only: sample task ids deleted this visit, so a refetch does not re-seed them. */
+  const demoDeletedIds = useRef(new Set<string>());
   const pendingAddsRef = useRef(new Set<string>());
 
   const rollOverYesterdayTodos = useCallback(async () => {
@@ -445,7 +447,9 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
     if (!user || isDemo) {
       setTodos(prev => {
         if (!isDemo) return [];
-        const seeded = [...buildDemoTodos(targetDate), ...(STRESS_FIXTURE ? buildStressTodos(targetDate) : [])];
+        // Sample tasks deleted this visit stay deleted (PlanView refetches after every delete).
+        const seeded = [...buildDemoTodos(targetDate), ...(STRESS_FIXTURE ? buildStressTodos(targetDate) : [])]
+          .filter(t => !demoDeletedIds.current.has(t.id));
         // Demo has no database: tasks added this visit (e.g. a meal from the food wheel) survive a refetch.
         const seededIds = new Set(seeded.map(t => t.id));
         const added = prev.filter(t => t.date === targetDate && !seededIds.has(t.id));
@@ -765,6 +769,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
 
   const deleteTodo = useCallback(async (id: string) => {
     if (isDemo) {
+      demoDeletedIds.current.add(id);
       setTodos(prev => prev.filter(t => t.id !== id));
       setPastDayOpenTodos(prev => prev.filter(t => t.id !== id));
       setStepsByParent(prev => {
@@ -798,6 +803,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
 
   const restoreTodo = useCallback(async (todo: Todo) => {
     // Re-insert a just-deleted todo (undo). Preserve original fields & order.
+    demoDeletedIds.current.delete(todo.id);
     setTodos(prev => {
       if (prev.some(t => t.id === todo.id)) return prev;
       const next = [...prev, todo];

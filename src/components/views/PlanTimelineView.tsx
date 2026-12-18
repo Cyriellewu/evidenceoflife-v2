@@ -40,6 +40,7 @@ import {
   REST_COLOR,
   SHOW_FREE_TIME_LABELS,
   TIME_RAIL_WIDTH_PX,
+  PHONE_TIME_RAIL_WIDTH_PX,
   TIMELINE_CANVAS_LIGHT,
   BLOCK_CORNER_PX,
   ULTRA_SHORT_OUTER_PX,
@@ -95,9 +96,10 @@ import {
   parseHHMM,
 } from './planTimeline/planTimelineLayout';
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
-import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME, BLOCK_OUTLINE_WIDTH, BLOCK_OUTLINE_ALPHA_DARK, BLOCK_OUTLINE_ALPHA_LIGHT } from './planTimeline/planTimelineConstants';
+import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME, BLOCK_OUTLINE_WIDTH, BLOCK_OUTLINE_ALPHA_DARK, BLOCK_OUTLINE_ALPHA_LIGHT, LOGGED_GRAIN_ALPHA_DARK, LOGGED_GRAIN_ALPHA_LIGHT } from './planTimeline/planTimelineConstants';
 import { SketchOutline, sketchRadiusCss } from '@/components/doodles/SketchOutline';
-import { DoodleBlockOutline, DoodleHatchOverlay, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleBlockOutline, DoodleCrayonOverlay, DoodleHatchOverlay, DoodleTick, DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { DoodleNowPointer } from '@/components/doodles';
 import { DoodleBar } from '@/components/DoodleProgress';
 
@@ -162,6 +164,9 @@ const TL_EDGE_FADE = {
 export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos, prevDayMoments, date, onUpdateTodo, onAddTodo, onDropTodo, onUnscheduleTodo, onDeleteTodo, onRenameTodo, onStartTimer, onUpdateMoment, onDeleteMoment, onUpdateGoogleEvent, onDeleteGoogleEvent, activeTimerIds, getTimerElapsed, onRestStart, onRestEnd, rhythmPresetId }: PlanTimelineViewProps) {
   const { t, lang } = useLanguage();
   const { getWorkType } = useWorkTypes();
+  // Phone: a narrower hour rail and tighter short blocks so titles get the width.
+  const isPhone = useIsMobile();
+  const railWidthPx = isPhone ? PHONE_TIME_RAIL_WIDTH_PX : TIME_RAIL_WIDTH_PX;
   const tOr = useCallback((key: string, fallback: string) => {
     const translated = t(key);
     return !translated || translated === key ? fallback : translated;
@@ -1754,6 +1759,17 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       const isInProgress = !block.isCompleted && fillPct > 0 && fillPct < 100;
       const isFuture = !block.isCompleted && fillPct === 0;
       const compactSessionLayout = isFocusSession || height <= 44;
+      // Phone: taller logged blocks wrap their title over as many lines as the height
+      // allows (owner dislikes "考完probably 人生中最后…" on a 3-hour block).
+      const EVENT_TITLE_LINE_PX = 19;
+      // Phone, side-by-side short pill: the title gets the room. The "5m" goes
+      // (the block opens on tap) and, when very narrow, the photo thumb too.
+      // (blockWidthPx counts the hour rail in its column share; take it out here.)
+      const laneWidthPx = timelineWidthPx > 0 ? ((timelineWidthPx - railWidthPx) * widthPct) / 100 - gap : 0;
+      const tightPill = isPhone && laneWidthPx > 0 && laneWidthPx < 170;
+      // A moment is a point in time shown as a 5-minute pill: its "5m" is noise on a phone.
+      const showPillDuration = !tightPill && !(isPhone && block.source === 'moment');
+      const eventTitleLines = isPhone ? Math.max(1, Math.floor((height - 12 - (height > 34 ? 20 : 0)) / EVENT_TITLE_LINE_PX)) : 1;
       // Linked focus sessions for an open task use the same "actual" chrome as
       // the live strip — `done` washed them green/gray and broke same-task color.
       const eventShell = shellFor(
@@ -1832,11 +1848,12 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             }}
           >
           {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />}
+          {!block.isCompleted && !isFuture && <DoodleCrayonOverlay color={colorWithAlpha(isDarkMode ? LOGGED_GRAIN_ALPHA_DARK : LOGGED_GRAIN_ALPHA_LIGHT)} radius={cornerCss} />}
           {isInProgress && <div className="absolute top-0 left-0 right-0 pointer-events-none transition-all duration-1000" style={{ height: `${fillPct}%`, backgroundColor: tintedCard(isDarkMode ? 0.1 : 0.075), borderRadius: topCornerCss }} />}
           {compactSessionLayout ? (
-            <div className="absolute inset-0 z-10 flex items-center px-3">
-              <div className="flex min-w-0 w-full items-center gap-2">
-                {block.photos?.[0] && (
+            <div className={cn("absolute inset-0 z-10 flex items-center", tightPill ? "px-2" : "px-3")}>
+              <div className={cn("flex min-w-0 w-full items-center", tightPill ? "gap-1.5" : "gap-2")}>
+                {block.photos?.[0] && !(tightPill && laneWidthPx < 120) && (
                   <StorageImage
                     src={block.photos[0]}
                     alt=""
@@ -1858,17 +1875,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     {block.title}
                   </span>
                 ))}
-                <span
-                  className="flex-shrink-0 tabular-nums leading-none text-muted-foreground/70"
-                  style={{ fontSize: '13px' }}
-                >
-                  {Math.max(1, effectiveEnd - effectiveStart)}m
-                </span>
+                {showPillDuration && (
+                  <span
+                    className="flex-shrink-0 tabular-nums leading-none text-muted-foreground/70"
+                    style={{ fontSize: '13px' }}
+                  >
+                    {Math.max(1, effectiveEnd - effectiveStart)}m
+                  </span>
+                )}
               </div>
             </div>
           ) : (
             <div className="px-2.5 py-1.5 relative z-10">
-              <div className="flex items-center gap-1.5 min-w-0">
+              <div className={cn("flex gap-1.5 min-w-0", eventTitleLines > 1 ? "items-start" : "items-center")}>
                 {block.photos?.[0] && (
                   <StorageImage
                     src={block.photos[0]}
@@ -1877,7 +1896,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   />
                 )}
                 {(block.emoji || tagIcon) && <span className="flex-shrink-0" style={{ fontSize: '15px' }}><DoodleEmoji emoji={(block.emoji || tagIcon)!} /></span>}
-                {!hideTitleTooNarrow && renderTitle('15px', <span className="truncate" style={{ fontSize: '15px', fontWeight: 500, color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))', textShadow: isDarkMode ? '0 1px 1.5px rgba(0,0,0,0.30)' : undefined }}>{block.title}</span>)}
+                {!hideTitleTooNarrow && renderTitle('15px', <span data-title-lines={eventTitleLines} className={cn("min-w-0 break-words", eventTitleLines > 1 ? "overflow-hidden" : "truncate")} style={{ fontSize: '15px', fontWeight: 500, lineHeight: `${EVENT_TITLE_LINE_PX}px`, ...(eventTitleLines > 1 ? { display: '-webkit-box', WebkitBoxOrient: 'vertical' as const, WebkitLineClamp: eventTitleLines } : {}), color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))', textShadow: isDarkMode ? '0 1px 1.5px rgba(0,0,0,0.30)' : undefined }}>{block.title}</span>)}
               </div>
               {height > 34 && (
                 <div className="flex items-center gap-1 mt-0.5">
@@ -2251,6 +2270,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             >
               <SketchOutline seed={block.id} color={colorWithAlpha(edgeAlpha(isDarkMode ? BLOCK_OUTLINE_ALPHA_DARK : BLOCK_OUTLINE_ALPHA_LIGHT))} radius={blockRadius} width={BLOCK_OUTLINE_WIDTH} />
               {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />}
+              {!block.isCompleted && <DoodleCrayonOverlay color={colorWithAlpha(isDarkMode ? LOGGED_GRAIN_ALPHA_DARK : LOGGED_GRAIN_ALPHA_LIGHT)} radius={cornerCss} />}
               {/* Actual fill overlay */}
               {actualFillPct > 0 && !block.isCompleted && (
                 <div
@@ -2718,7 +2738,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                     <div
                       className={cn(
                         'flex min-w-0 w-full items-center',
-                        ultraShortOuter ? 'gap-1 px-2' : 'gap-[6px] px-[14px]',
+                        ultraShortOuter || (isPhone && narrowLayout) ? 'gap-1 px-2' : 'gap-[6px] px-[14px]',
                       )}
                     >
                     {!ultraNarrowLayout && (block.emoji || tagIcon) && (
@@ -3132,8 +3152,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       >
         {/* Hour labels + quiet “remaining” line (same column as screenshot) */}
         <div
+          data-testid="timeline-time-rail"
           className="flex-shrink-0 relative z-20 overflow-visible"
-          style={{ width: TIME_RAIL_WIDTH_PX, height: totalHeight }}
+          style={{ width: railWidthPx, height: totalHeight }}
         >
           {hours.map(h => {
             const top = minToY(h * 60);
@@ -3142,7 +3163,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             return (
               <div
                 key={h}
-                className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end pr-2.5"
+                className={cn("absolute inset-x-0 flex -translate-y-1/2 items-center justify-end", isPhone ? "pr-1" : "pr-2.5")}
                 style={{ top }}
               >
                 <span
@@ -3611,7 +3632,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             const title = todos.find(t => t.id === s.todoId)?.title ?? '';
             const durLabel = `${s.endMin - s.startMin}m`;
             const showMeta = height >= 42;
-            const leftInset = TIME_RAIL_WIDTH_PX + (isBg ? 22 : 4);
+            const leftInset = railWidthPx + (isBg ? 22 : 4);
             const laneLabel = isBg
               ? (lang === 'zh' ? '并行' : 'Parallel')
               : (lang === 'zh' ? '专注' : 'Focus');

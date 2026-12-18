@@ -27,10 +27,10 @@ beforeEach(() => {
 });
 
 describe('Notes is a standalone sheet (the Links hub is gone)', () => {
-  it('nav config maps the notes opener to the notes sheet only and calls it Notes', () => {
+  it('nav config maps the notes opener to the notes sheet only, and Notes has no nav row (the Day sticky opens it)', () => {
     expect(SHEET_KEYS_BY_TAB.notes).toEqual(['notes']);
     const labels = sheetGroups.flatMap((g) => g.items).map((i) => i.shortLabel);
-    expect(labels).toEqual(['Notes']);
+    expect(labels).toEqual([]);
     expect(labels).not.toContain('Library');
     expect(JSON.stringify(sheetGroups)).not.toMatch(/links?\b/i);
   });
@@ -40,7 +40,7 @@ describe('Notes is a standalone sheet (the Links hub is gone)', () => {
     const drawer = screen.getByRole('dialog');
     expect(within(drawer).queryByText(/^Links$/)).toBeNull();
     expect(within(drawer).queryByText(/^Library$/)).toBeNull();
-    expect(within(drawer).getAllByText(/^Notes$/).length).toBeGreaterThan(0);
+    expect(within(drawer).queryByText(/^Notes$/)).toBeNull();
     expect(within(drawer).queryByText(/^Deadlines$/)).toBeNull();
     expect(within(drawer).queryByText(/^Habits$/)).toBeNull();
   });

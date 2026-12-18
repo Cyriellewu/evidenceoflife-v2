@@ -132,4 +132,16 @@ describe('globe credits icon', () => {
     expect(css).not.toContain('color:hsl(var(--primary))');
     expect(css).toContain('background-color:transparent !important');
   });
+
+  it('opens as a small box in the caption size, not a full-width strip (owner, 2026-12-17)', () => {
+    const { getByTestId } = render(
+      <LifeGlobe cities={[]} boundaries={new Map()} maxVisits={1} focus={null as never} lang="en" onEnterCity={() => {}} onFail={() => {}} />,
+    );
+    const wrap = getByTestId('globe-canvas').parentElement!;
+    expect(wrap.className).toContain('[&_.maplibregl-ctrl-attrib-inner]:text-caption2');
+    const css = wrap.querySelector('style')!.textContent ?? '';
+    expect(css).toMatch(/\.maplibregl-compact-show\{max-width:min\(11rem,55vw\)/);
+    // A 44px tap target around the small (i).
+    expect(css).toContain('.maplibregl-ctrl-attrib-button::before{content:"";position:absolute;inset:-10px}');
+  });
 });

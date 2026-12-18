@@ -4,7 +4,7 @@ import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DayRouteCard } from '@/components/views/DayRouteSheet';
 import { useAuth } from '@/hooks/useAuth';
 import { trackEvent } from '@/lib/analytics';
-import { Fragment, Suspense, lazy, useMemo, useState, useRef, useCallback, useEffect, ChangeEvent } from 'react';
+import { Fragment, Suspense, lazy, useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect, ChangeEvent } from 'react';
 import type { PostcardRequest } from '@/components/PostcardSheet';
 import { postcardTextFor } from '@/lib/postcard/input';
 import { autoClassifyTag } from '@/lib/autoTag';
@@ -73,16 +73,16 @@ import { WORK_TYPE_META } from '@/lib/workType';
 import { toast } from 'sonner';
 
 import {
-  DETAIL_SEPARATOR,
   uniquePhotoList,
   moveIsoToDateKeepingLocalTime,
   buildTimerSpanISO,
   getImportedEventEffectiveStart,
   getImportedEventEffectiveEnd,
   parseSubtitleDetail,
-  shouldSummarize,
   lightlyPolishRecapText,
-  buildLocalSummary,
+  momentTextFromComposer,
+  splitTitleNote,
+  joinTitleNote,
   isStandaloneUrl,
   buildLocalLifeReplay,
   isDuplicateFocusSession,
@@ -104,6 +104,7 @@ import { MemoryHorizonsCard } from './today/MemoryHorizonsCard';
 import { StorageImage } from "@/components/StorageImage";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
+import { photoToFront } from "@/components/composer/photoReorder";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
 import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
@@ -242,7 +243,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   // Recap summary line: the categories beyond the biggest one are behind a tap.
   const [statsOpen, setStatsOpen] = useState(false);
   const [postcardReq, setPostcardReq] = useState<PostcardRequest | null>(null);
-  const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker'; postcard?: PostcardRequest } | null>(null);
+  const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker'; postcard?: PostcardRequest; /** Set for a moment's own photos: the viewer can choose the main one. */ momentId?: string } | null>(null);
 
   // Moment timer state
   const [timerMomentId, setTimerMomentId] = useState<string | null>(null);
@@ -366,16 +367,25 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const toggleMergeExpand = (id: string) => setExpandedMergeIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleStreamExpand = (id: string) => setExpandedStreamIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [editText, setEditText] = useState('');
-  // The editor is one text box like the composer: first line = title, the rest = note.
-  const [editBody, setEditBody] = useState('');
+  // The editor shows the title and, under it, a visible "Write a note…" line
+  // (the note used to hide on the lines under the title, with nothing saying so).
   const editTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const setEditBodyText = useCallback((v: string) => {
-    setEditBody(v);
-    const nl = v.indexOf('\n');
-    setEditText(nl === -1 ? v : v.slice(0, nl));
-    setEditDetailText(nl === -1 ? '' : v.slice(nl + 1));
-  }, []);
+  const editNoteRef = useRef<HTMLTextAreaElement | null>(null);
   const [editDetailText, setEditDetailText] = useState<string | null>(null);
+  // A new line in the title (Enter on a phone, or pasted lines) moves on to the note.
+  const setEditTitleText = useCallback((v: string) => {
+    const nl = v.indexOf('\n');
+    if (nl === -1) { setEditText(v); return; }
+    setEditText(v.slice(0, nl));
+    const moved = v.slice(nl + 1);
+    setEditDetailText(prev => [moved, prev ?? ''].filter(Boolean).join('\n'));
+    requestAnimationFrame(() => {
+      const el = editNoteRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(moved.length, moved.length);
+    });
+  }, []);
   const [editEmoji, setEditEmoji] = useState<string | null>(null);
   const [editLocation, setEditLocation] = useState<{ name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' } | null>(null);
   const [editPhotos, setEditPhotos] = useState<string[]>([]);
@@ -730,7 +740,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       // If no emoji provided, classify mood from text
       const insertText = inlineInsertText.trim();
       const moodEmoji = insertText ? classifyMood(insertText).emoji : null;
-      const result = await onAddMoment({ text: insertText, photos: inlineInsertPhotos, emoji: moodEmoji || undefined });
+      const { title: insertTitle, note: insertNote } = splitTitleNote(insertText);
+      const result = await onAddMoment({ text: joinTitleNote(insertTitle, insertNote), photos: inlineInsertPhotos, emoji: moodEmoji || undefined });
       if (result && result.id && onEditMoment) {
         const dateStr = format(selectedDate, 'yyyy-MM-dd');
         const startISO = new Date(`${dateStr}T${timeStr}:00`).toISOString();
@@ -754,12 +765,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     setIsSubmitting(true);
     try {
       const rawText = lightlyPolishRecapText(text);
-      
-      let finalText = rawText || undefined;
-      if (rawText && shouldSummarize(rawText)) {
-        const { title, detail } = buildLocalSummary(rawText);
-        finalText = detail ? title + DETAIL_SEPARATOR + detail : title;
-      }
+      // Lines under the first are the note (they used to be flattened into the title).
+      const finalText = momentTextFromComposer(text);
 
       // If user didn't pick an emoji, try to auto-classify from text (only when there's text)
       let chosenEmoji: string | undefined = selectedEmoji || undefined;
@@ -878,12 +885,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                   if (isSubmitting || !canSend) return;
                   setIsSubmitting(true);
                   try {
-                    const rawText = lightlyPolishRecapText(text);
-                    let finalText = rawText || undefined;
-                    if (rawText && shouldSummarize(rawText)) {
-                      const { title, detail } = buildLocalSummary(rawText);
-                      finalText = detail ? title + DETAIL_SEPARATOR + detail : title;
-                    }
+                    const finalText = momentTextFromComposer(text);
                     const finalTags = draftKeepsake ? [...allFinalTags, KEEPSAKE_TAG] : allFinalTags;
                     const result = await onAddMoment({
                       ...(draftKeepsake ? { id: draftKeepsake.id } : {}),
@@ -1037,8 +1039,6 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     setEditFocus(focus);
     setEditText(subtitle);
     setEditDetailText(detail ?? '');
-    // "Add note" on a moment without one: start on a fresh line under the title.
-    setEditBody(detail?.trim() ? `${subtitle}\n${detail}` : focus === 'notes' ? `${subtitle}\n` : subtitle);
     setEditEmoji(moment.emoji || null);
     setEditLocation(moment.location ? { ...moment.location, category: moment.location.category || 'other' } : null);
     setEditPhotos(uniquePhotoList(moment.photos || []));
@@ -1075,9 +1075,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
   const saveEdit = () => {
     if (editingMoment && onEditMoment) {
-      const trimmedTitle = editText.trim();
-      const trimmedDetail = editDetailText?.trim();
-      const finalText = trimmedDetail ? trimmedTitle + DETAIL_SEPARATOR + trimmedDetail : trimmedTitle;
+      const finalText = joinTitleNote(editText, editDetailText);
       const timeUpdate: Partial<Moment> = {};
       const original = editMomentRef.current;
       if (original?.id === editingMoment && original.timer_started_at && editTimeStart) {
@@ -1109,15 +1107,22 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   };
   saveEditRef.current = saveEdit;
 
-  // Opening the editor from "Add note" / a note puts the caret at the end (in
-  // the note); from the title, at the end of the first line.
+  // The note line grows with what is written (long notes wrap, never scroll inside a tiny box).
+  useLayoutEffect(() => {
+    const el = editNoteRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [editDetailText, editingMoment]);
+
+  // Opening the editor from a note puts the caret at the end of the note;
+  // from anywhere else, at the end of the title.
   useEffect(() => {
     if (!editingMoment) return;
     const id = requestAnimationFrame(() => {
-      const el = editTextareaRef.current;
+      const el = editFocus === 'notes' ? editNoteRef.current : editTextareaRef.current;
       if (!el) return;
-      const nl = el.value.indexOf('\n');
-      const pos = editFocus === 'notes' || nl === -1 ? el.value.length : nl;
+      const pos = el.value.length;
       el.focus();
       el.setSelectionRange(pos, pos);
     });
@@ -1204,7 +1209,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           action={lightboxPhotos.postcard ? {
             label: t('postcard.action'),
             onClick: () => { const req = lightboxPhotos.postcard!; setLightboxPhotos(null); setPostcardReq(req); },
+          } : lightboxPhotos.momentId && onEditMoment && lightboxPhotos.photos.length > 1 && lightboxPhotos.index > 0 ? {
+            // The first photo is the moment's main (big) print: this one moves to the front.
+            label: t('recap.setMainPhoto'),
+            testId: 'lightbox-set-main',
+            onClick: () => {
+              const next = photoToFront(lightboxPhotos.photos, lightboxPhotos.index);
+              onEditMoment(lightboxPhotos.momentId!, { photos: next });
+              setLightboxPhotos({ ...lightboxPhotos, photos: next, index: 0 });
+            },
           } : undefined}
+          note={lightboxPhotos.momentId && lightboxPhotos.photos.length > 1 && lightboxPhotos.index === 0 ? t('recap.mainPhoto') : undefined}
           className="z-[60]"
         />
       )}
@@ -1297,18 +1312,25 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
             )}
           </div>
 
-          {/* Right: date on top, Plan/Recap switch below. On phone the date
-              sits low and to the right instead of matching the image height. */}
+          {/* Right: date on top, Plan/Recap switch below. On phone it reads
+              month, then the day numeral with weekday · year right under it, so
+              the month never sits between the day and its weekday (owner). */}
           <div className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
-            {/* The week strip below already circles the day, so the header only names the month
-                (plus the year when it is not this year): no numeral, no weekday. */}
-            <div className="flex min-h-full min-w-0 max-w-full flex-1 items-end justify-end md:min-h-0 md:flex-initial md:items-center">
-              <span data-testid="today-month" className="font-handwriting text-title2 font-bold italic text-primary">
-                {formatDate(today, 'MMMM')}
-                {today.getFullYear() !== new Date().getFullYear() && (
-                  <span data-testid="today-year" className="ml-1.5 text-muted-foreground/80 tabular-nums">{formatDate(today, 'yyyy')}</span>
-                )}
+            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col items-end justify-end gap-1 sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
+              <span className="text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
+                {format(today, 'd')}
               </span>
+              <div className="contents min-w-0 max-w-full text-right sm:block sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
+                <span data-testid="today-month" className="order-first block max-w-full break-words text-title2 font-bold italic leading-tight text-primary sm:order-none">
+                  {formatDate(today, 'MMMM')}
+                </span>
+                <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
+                  <span className="min-w-0 truncate sm:hidden">{formatDate(today, 'EEE')}</span>
+                  <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, 'EEEE')}</span>
+                  <span className="text-muted-foreground/55">·</span>
+                  <span className="shrink-0 tabular-nums">{formatDate(today, 'yyyy')}</span>
+                </div>
+              </div>
             </div>
             {onTodayModeChange && (
               <TodayModeToggle
@@ -2344,12 +2366,16 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               media={meta?.media ? (
                                 <RecapPhotoCollage
                                   className="w-full"
+                                  fill={isMobile}
                                   photos={moment.photos}
+                                  // Long-press one print onto another to swap them; saved as one moments update.
+                                  onReorder={!keepsakeInfo && onEditMoment ? (next) => onEditMoment(moment.id, { photos: next }) : undefined}
                                   alt={keepsakeInfo ? `${t('recap.keepAlt')}: ${[subtitle, keepsakeInfo.place, keepsakeInfo.date].filter(Boolean).join(', ')}` : `${subtitle || moment.emoji || 'Photo'} ${timeStr}`}
                                   onOpen={(i) => setLightboxPhotos({
                                     photos: moment.photos,
                                     index: i,
                                     kind: keepsakeInfo ? 'sticker' : 'photo',
+                                    momentId: keepsakeInfo ? undefined : moment.id,
                                     postcard: moment.photos.length === 1
                                       ? { id: moment.id, photoSrc: moment.photos[0], isCutout: !!keepsakeInfo, ...postcardTextFor(moment, subtitle, lang, formatDate) }
                                       : undefined,
@@ -2361,7 +2387,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               ) : undefined}
                               mediaSide={meta?.side}
                               mediaBelow
-                              mediaStack={moment.photos.length > 1 || !!meta?.stack}
+                              // Phone: a photo always sits under its words and spans the column, so a short
+                              // line never leaves an empty strip beside a half-width print (owner).
+                              mediaStack={moment.photos.length > 1 || !!meta?.stack || (isMobile && !keepsakeInfo)}
                               collage={!!meta?.collage}
                               written={moment.links && moment.links.length > 0 ? false : undefined}
                               fresh={freshMomentIds.has(moment.id)}
@@ -2378,8 +2406,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                 /* ── Edit = the same composer used to write it ── */
                                 <div ref={editRef} data-edit-popover="true">
                                   <Composer
-                                    value={editBody}
-                                    onChange={setEditBodyText}
+                                    value={editText}
+                                    onChange={setEditTitleText}
                                     onSubmit={saveEdit}
                                     canSubmit
                                     sendLabel={lang === 'zh' ? '保存' : 'Save'}
@@ -2388,7 +2416,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                     textareaRef={editTextareaRef}
                                     testId="moment-edit-text"
                                     ariaLabel={lang === 'zh' ? '编辑记录' : 'Edit moment'}
-                                    placeholder={lang === 'zh' ? '第一行是标题，下面写备注' : 'First line is the title; the rest is the note'}
+                                    placeholder={t('today.placeholder')}
                                     maxRows={{ phone: 8, desktop: 12 }}
                                     onPaste={(e) => {
                                       const items = e.clipboardData?.items;
@@ -2408,13 +2436,29 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                       }
                                     }}
                                     onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setEditingMoment(null); } }}
-                                    below={(editPhotos.length > 0 || editLocation || editTimeStart !== null || editTags.some(tag => tag !== KEEPSAKE_TAG)) ? (
+                                    below={(
                                       <div className="space-y-2">
+                                        {/* The note, always visible under the title: the same quiet "Write a note…" line as a task's editor. */}
+                                        <textarea
+                                          ref={editNoteRef}
+                                          data-testid="moment-edit-note"
+                                          value={editDetailText ?? ''}
+                                          onChange={e => setEditDetailText(e.target.value)}
+                                          onKeyDown={e => {
+                                            if (e.key === 'Escape') { e.preventDefault(); setEditingMoment(null); }
+                                            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveEdit(); }
+                                          }}
+                                          rows={1}
+                                          aria-label={lang === 'zh' ? '备注' : 'Note'}
+                                          placeholder={t('recap.notePlaceholder')}
+                                          className="block w-full resize-none overflow-hidden break-words border-0 bg-transparent p-0 font-handwriting leading-relaxed text-foreground/85 placeholder:text-muted-foreground/55 focus:outline-none"
+                                          style={{ fontSize: '16px' }}
+                                        />
                                         {/* Same strip size as the view card's photo row. */}
                                         {editPhotos.length > 0 && (
                                           <SortablePhotoStrip photos={editPhotos} onReorder={setEditPhotos} onRemove={removeEditPhoto} size="lg" />
                                         )}
-                                        <div className="flex flex-wrap items-center gap-2">
+                                        {(editLocation || editTimeStart !== null || editTags.some(tag => tag !== KEEPSAKE_TAG)) && <div className="flex flex-wrap items-center gap-2">
                                           {editTimeStart !== null && (
                                             // Chips look like the place chip; the native time input sits invisibly on top so iOS still shows its wheel.
                                             <>
@@ -2472,9 +2516,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                               <button type="button" onClick={() => setEditTags(prev => prev.filter((_, i) => i !== ti))} aria-label={lang === 'zh' ? '去掉标签' : 'Remove tag'}><X size={10} /></button>
                                             </span>
                                           ))}
-                                        </div>
+                                        </div>}
                                       </div>
-                                    ) : undefined}
+                                    )}
                                     leading={
                                       <>
                                         <ComposerIconButton onClick={() => editFileInputRef.current?.click()} ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'} testId="moment-edit-photo">

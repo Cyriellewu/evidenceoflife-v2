@@ -458,3 +458,132 @@ describe('PlanView task card with steps', () => {
     expect(within(card).getByTestId('plan-task-meta')).toBeInTheDocument();
   });
 });
+
+// jsdom has no PointerEvent: give it one that carries coordinates and a pointer type.
+if (typeof window.PointerEvent === 'undefined') {
+  class PE extends MouseEvent {
+    pointerId: number;
+    pointerType: string;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 1;
+      this.pointerType = init.pointerType ?? 'touch';
+    }
+  }
+  (window as unknown as { PointerEvent: unknown }).PointerEvent = PE;
+}
+
+// Radix context menu positions itself with DOMRect.fromRect, which jsdom lacks.
+if (typeof globalThis.DOMRect === 'undefined') {
+  (globalThis as unknown as { DOMRect: unknown }).DOMRect = {
+    fromRect: (r: DOMRectInit = {}) => {
+      const x = r.x ?? 0, y = r.y ?? 0, width = r.width ?? 0, height = r.height ?? 0;
+      return { x, y, width, height, top: y, left: x, right: x + width, bottom: y + height, toJSON: () => ({}) };
+    },
+  };
+}
+
+describe('PlanView task delete on phone (owner report)', () => {
+  function rowOf(title: string) {
+    return screen.getByText(title).closest('[data-task-row]') as HTMLElement;
+  }
+
+  it('swiping a task row left deletes it through the normal delete, with Undo', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const row = rowOf('Draft project notes');
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 240, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 160, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(row, { clientX: 160, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    await waitFor(() => expect(screen.queryByText('Draft project notes')).not.toBeInTheDocument());
+    expect(spies.deleteTodo).toHaveBeenCalledWith(`demo-todo-2-${DATE}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Draft project notes')).toBeInTheDocument();
+  });
+
+  it('a short or rightward swipe keeps the task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const row = rowOf('Draft project notes');
+    fireEvent.pointerDown(row, { clientX: 100, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 200, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(row, { clientX: 200, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 270, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(row, { clientX: 270, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    expect(spies.deleteTodo).not.toHaveBeenCalled();
+    expect(screen.getByText('Draft project notes')).toBeInTheDocument();
+  });
+
+  it('a long press never turns on repeat daily; it opens the task menu, which can delete', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const row = rowOf('Draft project notes');
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch', button: 0 });
+    await act(async () => { await new Promise(r => setTimeout(r, 900)); });
+    fireEvent.pointerUp(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    // Repeat is unchanged: no daily badge, no "repeat daily" toast, title not recoloured.
+    expect(within(rowOf('Draft project notes')).queryByRole('button', { name: /stop repeating/i })).toBeNull();
+    expect(screen.queryByText(/Set to repeat daily/)).toBeNull();
+    expect(screen.getByText('Draft project notes').closest('p')).not.toHaveClass('text-primary');
+    const menu = await screen.findByRole('menu');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete task' }));
+    await waitFor(() => expect(screen.queryByText('Draft project notes')).not.toBeInTheDocument());
+    expect(spies.deleteTodo).toHaveBeenCalledWith(`demo-todo-2-${DATE}`);
+  });
+
+  it('the × beside a new, empty step removes only that step, never the task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    // A fresh task with no steps: opening steps shows one empty step line.
+    fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: 'Water the plants' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    const card = (await screen.findByText('Water the plants')).closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    const panel = within(card).getByTestId('plan-task-steps');
+    expect(within(panel).getByPlaceholderText(/Add step or paste a link/)).toBeInTheDocument();
+    // The steps panel offers no way to delete the whole task.
+    expect(within(panel).queryByRole('button', { name: 'Delete task' })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Remove step' }));
+    expect(spies.deleteTodo).not.toHaveBeenCalled();
+    expect(screen.getByText('Water the plants')).toBeInTheDocument();
+    expect(within(card).queryByPlaceholderText(/Add step or paste a link/)).toBeNull();
+  });
+});
+
+describe('PlanView Done fold (owner report)', () => {
+  async function openDone() {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByRole('button', { name: /^Done\s*\d+/ }));
+    return screen.findByText('Call home');
+  }
+
+  it('a done task is one quiet line: tick and title, no Done chip, tag line or action icons', async () => {
+    const title = await openDone();
+    const row = title.closest('[draggable]') as HTMLElement;
+    expect(within(row).queryByText('Done')).toBeNull();
+    expect(within(row).queryByTestId('plan-task-meta')).toBeNull();
+    expect(within(row).queryByRole('button', { name: /Edit completion time|Expand steps|Delete/ })).toBeNull();
+    expect(within(row).queryByTestId('task-timer-button')).toBeNull();
+    // The title wraps; it never ends in an ellipsis.
+    expect(row.querySelector('.truncate, .line-clamp-1, .line-clamp-2')).toBeNull();
+    expect(within(row).getAllByTestId('doodle-strike').length).toBeGreaterThan(0);
+  });
+
+  it('the tick on a done task reopens it', async () => {
+    const title = await openDone();
+    const row = title.closest('[draggable]') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: 'Reopen task' }));
+    await waitFor(() => expect(spies.updateTodo).toHaveBeenCalledWith(expect.stringContaining('demo-todo'), expect.objectContaining({ is_completed: false })));
+  });
+
+  it('the "write it below" hint sits after the Done fold, nearest the composer', async () => {
+    await openDone();
+    const hint = screen.getByTestId('tasks-next-line');
+    const doneHeader = screen.getByRole('button', { name: /^Done\s*\d+/ });
+    expect(doneHeader.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Call home').compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

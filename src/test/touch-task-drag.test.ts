@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  RECURRING_HOLD_MS,
   TOUCH_DRAG_HOLD_MS,
   TOUCH_DRAG_SLOP_PX,
-  TOUCH_RECURRING_HOLD_MS,
+  TOUCH_MENU_HOLD_MS,
   dropTargetFromElements,
   touchDragPhase,
 } from '@/lib/touchTaskDrag';
@@ -27,9 +26,8 @@ describe('touchDragPhase', () => {
     expect(touchDragPhase(TOUCH_DRAG_HOLD_MS + 50, TOUCH_DRAG_SLOP_PX + 1, false)).toBe('dragging');
     expect(touchDragPhase(10_000, 0, true)).toBe('dragging');
   });
-  it('leaves the drag window open before the touch long-press repeat toggle fires', () => {
-    expect(TOUCH_DRAG_HOLD_MS).toBeLessThan(TOUCH_RECURRING_HOLD_MS);
-    expect(TOUCH_RECURRING_HOLD_MS).toBeGreaterThan(RECURRING_HOLD_MS);
+  it('leaves the drag window open before the long-press task menu opens', () => {
+    expect(TOUCH_DRAG_HOLD_MS).toBeLessThan(TOUCH_MENU_HOLD_MS);
   });
 });
 

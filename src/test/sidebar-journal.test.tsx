@@ -27,7 +27,9 @@ describe('journal-style sidebar', () => {
   it('draws the right edge and group dividers by hand, not as straight borders', () => {
     renderNav(true);
     expect(screen.getAllByTestId('doodle-wavy-line').length).toBe(1);
-    expect(screen.getAllByTestId('doodle-rule').length).toBeGreaterThanOrEqual(1);
+    // Notes moved to a sticky on Day, so the rail has one group and no divider to draw.
+    // Any divider that does appear must still be the hand-drawn rule, never a border.
+    expect(screen.queryAllByTestId('doodle-rule')).toHaveLength(0);
     const aside = screen.getByRole('complementary');
     expect(aside.className).toContain('nav-paper');
     expect(aside.className).toContain('border-transparent');

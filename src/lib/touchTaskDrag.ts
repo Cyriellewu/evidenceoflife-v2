@@ -7,10 +7,8 @@
 export const TOUCH_DRAG_HOLD_MS = 300;
 /** Movement (px) that cancels a pending hold (scroll) or, once held, starts the drag. */
 export const TOUCH_DRAG_SLOP_PX = 8;
-/** Long-press-to-repeat on a mouse/pen. */
-export const RECURRING_HOLD_MS = 420;
-/** On touch the same hold must outlast the drag window above, or it would toggle mid-lift. */
-export const TOUCH_RECURRING_HOLD_MS = 700;
+/** A still touch hold this long opens the task menu (Radix ContextMenu's long press); it must outlast the drag window. */
+export const TOUCH_MENU_HOLD_MS = 700;
 
 export type TouchDragPhase = 'pending' | 'armed' | 'dragging' | 'cancelled';
 

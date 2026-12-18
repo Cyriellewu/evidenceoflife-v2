@@ -3,7 +3,7 @@
  * Seen on the Plan timeline: "到seattle啦 ---DETAIL--- 有点阴天 …".
  */
 import { describe, it, expect } from 'vitest';
-import { DETAIL_SEPARATOR, momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
+import { DETAIL_SEPARATOR, momentTextFromComposer, momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { buildPlanBlocks } from '@/components/views/planTimeline/buildPlanBlocks';
 import type { Moment } from '@/types';
 
@@ -29,5 +29,11 @@ describe('detail marker', () => {
     const block = blocks.find(b => b.id === 'moment-m1');
     expect(block?.title).toBe('到seattle啦');
     expect(block?.note).toBe('有点阴天');
+  });
+
+  it('the composer keeps lines under the title as the note, line breaks included', () => {
+    expect(momentTextFromComposer('好久没看过日出\n山顶很冷\n\n但值得')).toBe(`好久没看过日出${DETAIL_SEPARATOR}山顶很冷\n\n但值得`);
+    expect(momentTextFromComposer('  看日出  ')).toBe('看日出');
+    expect(momentTextFromComposer('   ')).toBeUndefined();
   });
 });

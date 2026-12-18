@@ -680,7 +680,8 @@ function CategoryChip({
 
 type StyleConfigPalette = (typeof COLOR_PALETTES)[number];
 
-export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
+/** `initialCategory`: open on this tab (the Day sticky passes its note's category). */
+export function StickyNotesView({ titleSlot, initialCategory }: { titleSlot?: ReactNode; initialCategory?: string } = {}) {
   const { notes, addNote, deleteNote, restoreNote, renameNote, moveNote, reassignCategory, addItem, renameItem, attachItemLink, removeItemLink, attachItemImage, removeItemImage, toggleItem, deleteItem, restoreItem } = useStickyNotes();
   const { t, lang } = useLanguage();
   const cats = useNoteCategories();
@@ -713,7 +714,7 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
     });
   };
 
-  const [activeTabId, setActiveTabId] = useState<string>(() => cats.categories[0]?.id ?? UNSORTED_ID);
+  const [activeTabId, setActiveTabId] = useState<string>(() => (initialCategory ? effectiveCategory(initialCategory, cats.categories) : cats.categories[0]?.id ?? UNSORTED_ID));
   const [editingTabId, setEditingTabId] = useState<string | null>(null);
   const [tabDraft, setTabDraft] = useState('');
   const [newNoteTitle, setNewNoteTitle] = useState('');
@@ -725,6 +726,17 @@ export function StickyNotesView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
   const tabs: Tab[] = hasUnsorted
     ? [...cats.categories, { id: UNSORTED_ID, name: t('library.category.unsorted'), colorIndex: 5 }]
     : cats.categories;
+
+  // The tab the Day sticky asked for can appear only once notes / categories
+  // have loaded (e.g. Unsorted); switch to it the first time it exists.
+  const pendingTabRef = useRef(initialCategory ? effectiveCategory(initialCategory, cats.categories) : undefined);
+  const tabIdsKey = tabs.map(tab => tab.id).join('\n');
+  useEffect(() => {
+    const want = pendingTabRef.current;
+    if (!want || !tabIdsKey.split('\n').includes(want)) return;
+    pendingTabRef.current = undefined;
+    setActiveTabId(want);
+  }, [tabIdsKey]);
 
   // Ensure activeTabId is valid
   useEffect(() => {

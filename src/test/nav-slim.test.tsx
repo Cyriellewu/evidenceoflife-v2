@@ -31,32 +31,32 @@ afterEach(cleanup);
 
 const labels = (nav: HTMLElement) => within(nav).getAllByRole('button').map((b) => b.getAttribute('title') ?? b.textContent);
 
-describe('top-level nav lists exactly Day / Calendar / Map / Notes', () => {
-  it('the config has the three page tabs and one sheet opener (Notes)', () => {
+describe('top-level nav lists exactly Day / Calendar / Map (Notes is a sticky note on Day)', () => {
+  it('the config has the three page tabs and no sheet opener', () => {
     expect(tabConfig.map((t) => t.id)).toEqual(['today', 'calendar', 'map']);
-    expect(sheetGroups.flatMap((g) => g.items).map((i) => i.id)).toEqual(['notes']);
+    expect(sheetGroups.flatMap((g) => g.items).map((i) => i.id)).toEqual([]);
   });
 
-  it('the phone drawer lists Day, Calendar, Map, Notes, then Me (profile) last in its footer, nothing else', () => {
+  it('the phone drawer lists Day, Calendar, Map, then Me (profile) last in its footer, nothing else', () => {
     render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab="today" onTabChange={vi.fn()} /></LanguageProvider>);
     const nav = screen.getByRole('dialog').querySelector('nav') as HTMLElement;
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Day', 'Calendar', 'Map', 'Notes']);
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Day', 'Calendar', 'Map']);
     const footer = within(screen.getByTestId('drawer-footer')).getAllByRole('button');
     expect(footer.map((b) => b.textContent)).toEqual(['Me']);
     expect(footer[0].querySelector('[data-testid="doodle-icon-profile"]')).not.toBeNull();
   });
 
-  it('the desktop rail shows Day, Calendar, Map, Notes, in Chinese too', () => {
+  it('the desktop rail shows Day, Calendar, Map, in Chinese too', () => {
     const { unmount } = render(<LanguageProvider><SideNav activeTab="today" onTabChange={vi.fn()} variant="panel" /></LanguageProvider>);
-    expect(labels(screen.getByRole('navigation'))).toEqual(['Day', 'Calendar', 'Map', 'Notes']);
+    expect(labels(screen.getByRole('navigation'))).toEqual(['Day', 'Calendar', 'Map']);
     unmount();
     localStorage.setItem('app-language', 'zh');
     render(<LanguageProvider><SideNav activeTab="today" onTabChange={vi.fn()} variant="panel" /></LanguageProvider>);
-    expect(screen.getAllByRole('navigation')[0].querySelectorAll('button')).toHaveLength(4);
+    expect(screen.getAllByRole('navigation')[0].querySelectorAll('button')).toHaveLength(3);
   });
 
-  it('while a page that left the nav is open, Day (upcoming, habits) or Map (postmarks) stays lit', () => {
-    const lit: Record<SheetKey, string> = { notes: 'notes', dues: 'today', habits: 'today', postmarks: 'map' };
+  it('while a page that left the nav is open, Day (notes, upcoming, habits) or Map (postmarks) stays lit', () => {
+    const lit: Record<SheetKey, string> = { notes: 'today', dues: 'today', habits: 'today', postmarks: 'map' };
     for (const [sheet, tab] of Object.entries(lit)) expect(tabForSheet(sheet as SheetKey)).toBe(tab);
     render(<LanguageProvider><MobileNavChrome open onOpenChange={vi.fn()} activeTab={tabForSheet('postmarks')} onTabChange={vi.fn()} /></LanguageProvider>);
     expect(screen.getByRole('button', { name: 'Map' })).toHaveAttribute('aria-current', 'page');
@@ -103,52 +103,47 @@ describe('Plan carries the Upcoming entry and no What to eat entry', () => {
     expect(screen.queryByText('what to eat?')).toBeNull();
   });
 
-  it('with nothing due Plan keeps the quiet line but no link to an empty page', () => {
-    renderPlan({ onViewDues: vi.fn(), upcoming: [] });
-    expect(screen.getByTestId('plan-nothing-due')).toHaveTextContent('nothing due this week');
-    expect(screen.queryByRole('button', { name: 'Upcoming' })).toBeNull();
+  it('with nothing due Plan keeps the quiet line, and tapping it opens all the dues', () => {
+    const onViewDues = vi.fn();
+    renderPlan({ onViewDues, upcoming: [] });
+    const line = screen.getByTestId('plan-nothing-due');
+    expect(line).toHaveTextContent('nothing due this week');
+    fireEvent.click(line);
+    expect(onViewDues).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('the phone opens its side drawer from the brand mark (owner reverted the bottom row)', () => {
+describe('the phone opens its side drawer by the left-edge swipe only (owner rejected ☰, doodle and logo openers)', () => {
   const chrome = (hideBar: boolean, onOpenChange = vi.fn(), onTabChange = vi.fn()) =>
     render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={onOpenChange} activeTab="today" onTabChange={onTabChange} hideBar={hideBar} /></LanguageProvider>);
 
-  it('with the top bar shown, Open menu is the brand mark (no ☰, no three-stroke doodle) that opens the drawer', () => {
-    const onOpenChange = vi.fn();
-    chrome(false, onOpenChange);
-    const btn = screen.getByRole('button', { name: 'Open menu' });
-    expect(btn.querySelector('[data-testid="menu-opener-mark"]')).not.toBeNull();
-    expect(btn.textContent).not.toContain('☰');
-    fireEvent.click(btn);
-    expect(onOpenChange).toHaveBeenCalledWith(true);
-  });
+  for (const hideBar of [false, true]) {
+    it(`${hideBar ? 'on Day and Profile (no bar)' : 'with the top bar shown'} nothing visible opens the drawer; a keyboard-only Open menu still does`, () => {
+      const onOpenChange = vi.fn();
+      chrome(hideBar, onOpenChange);
+      const btn = screen.getByRole('button', { name: 'Open menu' });
+      expect(btn.className).toContain('sr-only');
+      expect(btn.className).toContain('focus-visible:not-sr-only');
+      expect(btn.querySelector('img, svg')).toBeNull();
+      expect(btn.textContent).not.toContain('☰');
+      fireEvent.click(btn);
+      expect(onOpenChange).toHaveBeenCalledWith(true);
+    });
+  }
 
-  it('on Day and Profile (no bar) the doodle is visible in the top-right corner and opens the drawer', () => {
-    const onOpenChange = vi.fn();
-    chrome(true, onOpenChange);
-    const btn = screen.getByRole('button', { name: 'Open menu' });
-    expect(btn.parentElement!.className).not.toContain('sr-only');
-    expect(btn.parentElement!.className).toContain('right-0');
-    fireEvent.click(btn);
-    expect(onOpenChange).toHaveBeenCalledWith(true);
-  });
-
-  it('on Profile the doodle gets its own slim line above the cover photo, not the corner over it', () => {
-    render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={vi.fn()} activeTab="profile" onTabChange={vi.fn()} hideBar openerOnOwnLine /></LanguageProvider>);
-    const line = screen.getByTestId('mobile-opener-line');
-    expect(line.className).not.toMatch(/absolute|fixed/);
-    expect(line.contains(screen.getByRole('button', { name: 'Open menu' }))).toBe(true);
+  it('Profile keeps no separate opener line above the cover photo', () => {
+    render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={vi.fn()} activeTab="profile" onTabChange={vi.fn()} hideBar /></LanguageProvider>);
+    expect(screen.queryByTestId('mobile-opener-line')).toBeNull();
   });
 
   it('a tap on a drawer line goes there and closes the drawer; lines are handwritten', () => {
     const onOpenChange = vi.fn();
     const onTabChange = vi.fn();
     render(<LanguageProvider><MobileNavChrome open onOpenChange={onOpenChange} activeTab="today" onTabChange={onTabChange} /></LanguageProvider>);
-    const notes = screen.getByRole('button', { name: 'Notes' });
-    expect(notes.querySelector('[data-testid="nav-label"]')!.className).toContain('font-handwriting');
-    fireEvent.click(notes);
-    expect(onTabChange).toHaveBeenCalledWith('notes');
+    const map = screen.getByRole('button', { name: 'Map' });
+    expect(map.querySelector('[data-testid="nav-label"]')!.className).toContain('font-handwriting');
+    fireEvent.click(map);
+    expect(onTabChange).toHaveBeenCalledWith('map');
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 

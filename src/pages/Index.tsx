@@ -66,6 +66,7 @@ import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
 import { useTimerPillReserve } from '@/lib/timerPillReserve';
 import { scrollToTask } from '@/lib/scrollToTask';
 import { momentTitle } from '@/components/views/today/todayHelpers';
+import { isPhotoReorderOnly } from '@/components/composer/photoReorder';
 
 function safeTimeLabel(value: string | null | undefined) {
   if (!value) return null;
@@ -173,7 +174,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setVoiceSeed(seedText?.trim() ? seedText.trim() : null);
     setVoiceSheetOpen(true);
   }, []);
-  // Phone navigation is a side drawer (MobileNavChrome): left-edge swipe or the ink menu doodle.
+  // Phone navigation is a side drawer (MobileNavChrome): opened by the left-edge swipe (keyboard: a hidden Open menu button).
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   // Phone Today panes (Tasks | Timeline | Recap): the plan sub-pane lives in
   // localStorage + an event (PlanPaneSwitcher); mirror it here for swipes.
@@ -230,6 +231,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const closeSheet = useCallback(() => setActiveSheet(null), []);
   useBackToClose({ field: 'eolSheet', openKey: activeSheet, close: closeSheet, enabled: !isEmbeddedDemo, holdKey: activeTab });
   const openDues = useCallback(() => setActiveSheet('dues'), []);
+  // Notes has no nav row: the sticky note on Day opens it, on that note's tab.
+  const [notesCategory, setNotesCategory] = useState<string | undefined>(undefined);
+  const openNotes = useCallback((category?: string) => { setNotesCategory(category); setActiveSheet('notes'); }, []);
   const upcomingSwitcher = (
     <SheetSwitcher<'dues' | 'habits'>
       options={[
@@ -577,6 +581,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     const textTouched = Object.prototype.hasOwnProperty.call(updates, 'text');
 
     if (!existing || (!photosTouched && !locationTouched && !textTouched)) return;
+    // Choosing the main photo / swapping two prints only reorders: one moments update, no visit sync.
+    if (isPhotoReorderOnly(existing.photos, updates)) return;
 
     const nextLocation = locationTouched ? updates.location : existing.location;
     const nextPhotos = photosTouched ? (updates.photos || []) : existing.photos;
@@ -719,8 +725,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 setActiveSheet(null);
                 goToTab(tab);
               }}
-              hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile')}
-              openerOnOwnLine={!activeSheet && activeTab === 'profile'}
+              // Map has no top row either: the globe starts at the top edge (owner, 2026-12-17).
+              hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile' || activeTab === 'map')}
               centerSlot={
                 activeSheet
                   ? (activeSheet === 'notes' || activeSheet === 'postmarks'
@@ -804,6 +810,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 prevDayTodos={prevDayTodos}
                 prevDayMoments={prevDayMoments}
                 onViewDues={openDues}
+                onOpenNotes={openNotes}
                 upcoming={upcomingGlance}
                 upcomingNow={glanceNow}
                 onOpenVoiceSheet={openVoiceSheet}
@@ -867,7 +874,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           )}
           {activeSheet === 'notes' && (
             <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
-              <StickyNotesView />
+              <StickyNotesView initialCategory={notesCategory} />
             </div>
           )}
           {activeSheet === 'postmarks' && (
@@ -960,9 +967,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 toast(focusSavedText(workingSec, lang, false));
               }
             }}
-            onFinishAt={async (workingSec, progress, completed, endedAtISO, note) => {
+            onFinishAt={async (workingSec, progress, completed, endedAtISO, note, startedAtISO) => {
               setGlobalFocusId(null);
-              const r = await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO });
+              const r = await stopFocus('finish_at', focusTodo, { workingSec, progress, completed, endedAtISO, startedAtISO });
               await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
               if (timerLayout !== 'c' && r.saved && !r.stale) toast(focusSavedText(workingSec, lang, r.completed));
             }}

@@ -87,7 +87,7 @@ test.describe('notes composer on desktop', () => {
   test('the new-note line stays fully on screen under the demo strip', async ({ page }) => {
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: /^Notes/ }).first().click();
+    await page.getByTestId('day-sticky-note').click();
     const box = await page.getByTestId('composer-box').boundingBox();
     expect(box).not.toBeNull();
     expect(box!.y + box!.height).toBeLessThanOrEqual(900);

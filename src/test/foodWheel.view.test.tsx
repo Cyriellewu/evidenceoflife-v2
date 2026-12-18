@@ -40,14 +40,15 @@ describe('FoodDrawSheet', () => {
     expect(screen.queryByTestId('food-wheel-result')).toBeNull();
   });
 
-  it('with reduced motion, drawing jumps straight to the injected result as a taped slip', () => {
+  it('with reduced motion, drawing jumps straight to the injected result as a small taped note with only the name', () => {
     setReduced(true);
     render(R({ random: () => 0.5 }));
     fireEvent.click(drawBtn());
     // 0.5 * 6 -> index 3: Eggplant & mince, shown in full.
     expect(within(screen.getByTestId('food-wheel-result')).getByTestId('food-wheel-result-name').textContent).toBe('Eggplant & mince');
     expect(screen.getAllByTestId('food-tape')).toHaveLength(1);
-    expect(screen.getByTestId('food-wheel-result-sticker').querySelector('[data-testid="dish-doodle-eggplant"]')).not.toBeNull();
+    expect(screen.getByTestId('food-wheel-result-sticker').textContent).toBe('Eggplant & mince');
+    expect(screen.queryAllByTestId(/^dish-doodle-/)).toHaveLength(0);
   });
 
   it('shakes the cup, then a stick comes out and the slip settles on the pick', () => {
@@ -59,8 +60,9 @@ describe('FoodDrawSheet', () => {
     expect(screen.getByRole('button', { name: 'Shaking…' }).hasAttribute('disabled')).toBe(true);
     expect(document.querySelector('.food-cup-rattle')).not.toBeNull();
     act(() => { vi.advanceTimersByTime(700); });
+    // The cup gives way to the note.
     expect(document.querySelector('.food-cup-rattle')).toBeNull();
-    expect(document.querySelector('.food-stick-rise')).not.toBeNull();
+    expect(screen.queryByTestId('food-cup')).toBeNull();
     expect(screen.getByTestId('food-wheel-result-name').textContent).toBe('Udon');
   });
 
@@ -81,13 +83,15 @@ describe('FoodDrawSheet', () => {
     expect(screen.getByTestId('food-wheel-result-name').textContent).toBe('Pao fan');
   });
 
-  it('the handwritten line only states what the page knows, and notices a repeat', () => {
+  it('Draw again, under the note, draws a new pick onto the same small note', () => {
     setReduced(true);
-    render(R({ random: () => 0 }));
+    const picks = [0, 0.5];
+    render(R({ random: () => picks.shift() ?? 0 }));
     fireEvent.click(drawBtn());
-    expect(screen.getByTestId('food-wheel-line').textContent).toMatch(/^Picked for (lunch|dinner), one of 6$/);
+    expect(screen.getByTestId('food-wheel-result-name').textContent).toBe('Udon');
     fireEvent.click(screen.getByRole('button', { name: 'Draw again' }));
-    expect(screen.getByTestId('food-wheel-line').textContent).toMatch(/^Again for (lunch|dinner), one of 6$/);
+    expect(screen.getByTestId('food-wheel-result-name').textContent).toBe('Eggplant & mince');
+    expect(screen.getAllByTestId('food-wheel-result-sticker')).toHaveLength(1);
   });
 
   it('adds a dish with a generic bowl, and persists it', () => {
@@ -108,18 +112,19 @@ describe('FoodDrawSheet', () => {
 });
 
 describe('FoodDrawSheet journal look', () => {
-  it('is hand-made: a doodled cup, a taped slip, no sparkle glyphs, no emoji, no card kit', () => {
+  it('is hand-made: a doodled cup, a taped sticky note, no sparkle glyphs, no emoji, no card kit', () => {
     setReduced(true);
     render(R({ random: () => 0 }));
+    expect(screen.getByTestId('food-cup').querySelector('filter feTurbulence')).not.toBeNull();
     fireEvent.click(drawBtn());
     const root = screen.getByTestId('food-wheel');
-    const slip = screen.getByTestId('food-wheel-result-sticker');
-    const doodle = slip.querySelector('[data-testid^="dish-doodle-"]');
-    expect(doodle).not.toBeNull();
-    expect(doodle!.querySelector('filter feMorphology')).not.toBeNull();
+    const note = screen.getByTestId('food-wheel-result-sticker');
+    expect(note.className).toContain('note-tone');
+    expect(note.querySelector('[data-testid="food-tape"]')).not.toBeNull();
     expect(root.textContent).not.toMatch(/[✨✦✧⭐🌟]/u);
     expect(root.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
-    expect(screen.getByRole('heading', { level: 2, name: 'What to eat today' }).className).toContain('font-handwriting');
+    // The card's name is for screen readers only.
+    expect(screen.getByRole('heading', { level: 2, name: 'What to eat today' }).className).toContain('sr-only');
     expect(screen.getByTestId('food-wheel-result').className).not.toContain('shadow');
     expect(screen.getByTestId('food-wheel-result').className).not.toContain('bg-card');
     // Tokens only: no hex or raw colour in the card chrome.
@@ -262,12 +267,10 @@ describe('Plan it on today (timeline)', () => {
 });
 
 describe('SideNav second group', () => {
-  it('holds only Notes: What to eat is a card opened from the Recap, not a rail row', () => {
+  it('is empty: What to eat is a card opened from the Recap and Notes a sticky on Day, not rail rows', () => {
     const onTabChange = vi.fn();
     render(<SideNav activeTab="today" onTabChange={onTabChange} variant="panel" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
-    expect(onTabChange).toHaveBeenCalledWith('notes');
-    for (const name of ['What to eat', 'Upcoming', 'Postmarks']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['What to eat', 'Upcoming', 'Postmarks', 'Notes']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('button', { name: /Sticker maker/ })).toBeNull();
     expect(screen.queryByText('Spin for a meal')).toBeNull();
   });
