@@ -24,25 +24,13 @@ export function WashiTape({ className, rotate = -3 }: { className?: string; rota
   );
 }
 
-function focusText(minutes: number, zh: boolean): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (zh) return h <= 0 ? `${m}分钟` : m <= 0 ? `${h}小时` : `${h}小时${m}分钟`;
-  return h <= 0 ? `${m}m` : m <= 0 ? `${h}h` : `${h}h ${m}m`;
-}
-
 /**
- * Profile's one quiet line about today. Each clause appears only when it has
- * something to say: no "0m focused", no "0 logged", no "0 days".
+ * Profile's one short line under the name: how many days are recorded so far.
+ * Owner (2026-12-17): today's focus/log counts made it two lines, too much.
+ * Empty for a brand-new account (no "0 days").
  */
-export function profileTodayNote({ days, logged, focusSeconds }: { days: number; logged: number; focusSeconds: number }, lang: string): string {
-  const zh = lang === 'zh';
-  const minutes = Math.max(0, Math.round(focusSeconds / 60));
-  const today: string[] = [];
-  if (minutes > 0) today.push(zh ? `专注 ${focusText(minutes, true)}` : `${focusText(minutes, false)} focused`);
-  if (logged > 0) today.push(zh ? `记录 ${logged} 条` : `${logged} logged`);
-  const parts: string[] = [];
-  if (today.length > 0) parts.push(zh ? `今天${today.join('，')}。` : `Today: ${today.join(', ')}.`);
-  if (days > 0) parts.push(zh ? `已记录 ${days} 天。` : `${days} ${days === 1 ? 'day' : 'days'} recorded so far.`);
-  return parts.join(zh ? '' : ' ');
+export function profileTodayNote({ days }: { days: number; logged?: number; focusSeconds?: number }, lang: string): string {
+  if (days <= 0) return '';
+  if (lang === 'zh') return `已记录 ${days} 天。`;
+  return `${days} ${days === 1 ? 'day' : 'days'} recorded so far.`;
 }

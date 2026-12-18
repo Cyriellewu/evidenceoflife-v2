@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,8 +7,9 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const mobile = { on: false };
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => mobile.on }));
 vi.mock('@/components/ui/drawer', () => ({
-  Drawer: ({ children, open }: { children: ReactNode; open: boolean }) => (open ? <div role="dialog" aria-label="What to eat today">{children}</div> : null),
-  DrawerContent: ({ children }: { children: ReactNode }) => <div data-testid="food-draw-card">{children}</div>,
+  Drawer: ({ children, open }: { children: ReactNode; open: boolean }) => (open ? <>{children}</> : null),
+  // The real vaul content is a Radix dialog: keep its role and pass the card's own props (testid, aria-label) through.
+  DrawerContent: ({ children, overlayClassName: _o, ...props }: { children: ReactNode; overlayClassName?: string } & Record<string, unknown>) => <div role="dialog" {...props}>{children}</div>,
   DrawerTitle: ({ children, className }: { children: ReactNode; className?: string }) => <h2 className={className}>{children}</h2>,
 }));
 
@@ -31,25 +32,49 @@ describe('FoodDrawSheet container', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('desktop: a dialog named "What to eat today"; Esc and the close button close it', () => {
+  it('desktop: no visible heading and no close cross; the dialog keeps its name, Esc and a tap on the backdrop close it', async () => {
     const onOpenChange = vi.fn();
     render(<FoodDrawSheet open onOpenChange={onOpenChange} />);
     const dialog = screen.getByRole('dialog', { name: 'What to eat today' });
     expect(dialog.getAttribute('data-testid')).toBe('food-draw-card');
+    // The name is for screen readers only: nothing big written across the top of the card.
+    for (const h of screen.queryAllByRole('heading')) expect(h.className).toContain('sr-only');
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(onOpenChange).toHaveBeenCalledWith(false);
     onOpenChange.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const overlay = document.querySelector('[data-testid="food-draw-backdrop"]')!;
+    expect(overlay).not.toBeNull();
+    // Radix starts listening for outside taps one tick after it opens.
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    fireEvent.pointerDown(overlay);
+    fireEvent.click(overlay);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('phone: the same card in a bottom drawer, with a visible Close button', () => {
+  it('phone: the same card in a bottom drawer, named for screen readers, with no close cross', () => {
     mobile.on = true;
-    const onOpenChange = vi.fn();
-    render(<FoodDrawSheet open onOpenChange={onOpenChange} />);
+    render(<FoodDrawSheet open onOpenChange={() => {}} />);
     expect(screen.getByRole('dialog', { name: 'What to eat today' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    for (const h of screen.queryAllByRole('heading')) expect(h.className).toContain('sr-only');
+  });
+
+  it('the result is a small sticky note with only the dish name, then Draw again and Stick on today', () => {
+    render(<FoodDrawSheet open onOpenChange={() => {}} random={() => 0} onStickToday={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Draw a stick' }));
+    const note = screen.getByTestId('food-wheel-result-sticker');
+    expect(note.textContent).toBe('Udon');
+    expect(note.querySelector('[data-testid^="dish-doodle-"]')).toBeNull();
+    expect(note.className).toContain('note-tone');
+    // The cup and the big "Draw again" under it give way to the note.
+    expect(screen.queryByTestId('food-cup')).toBeNull();
+    expect(screen.queryByTestId('food-wheel-line')).toBeNull();
+    const actions = screen.getByTestId('food-wheel-actions');
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Draw again', 'Stick on today']);
+    // Long names wrap on the note instead of being cut.
+    expect(screen.getByTestId('food-wheel-result-name').className).toContain('break-words');
+    expect(screen.getByTestId('food-wheel-result-name').className).not.toContain('truncate');
   });
 
   it('with random=0 and reduced motion, drawing shows the deterministic dish, with no emoji', () => {

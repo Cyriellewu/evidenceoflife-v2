@@ -1,5 +1,4 @@
 import { ReactNode, useMemo, useState } from 'react';
-import { focusedMinutes } from '@/lib/dayTime';
 import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 import { LifeCalendar } from '@/components/views/LifeCalendar';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
@@ -112,11 +111,6 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
     }),
     [importedEvents, todayStr],
   );
-  // Same "focused" number as Plan and Recap (shared helper), not a raw sum of timers.
-  const todayFocusSeconds = useMemo(
-    () => focusedMinutes(todos, moments, todayStr) * 60,
-    [todos, moments, todayStr],
-  );
   const evidenceStats = useMemo(() => {
     const recordedDays = new Set<string>();
     moments.forEach(moment => recordedDays.add(moment.date));
@@ -221,7 +215,7 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
 
   const displayTitle = profile?.display_name || (zh ? '我' : 'Me');
   const coverSrc = profile?.homepage_image_url || dailyArtwork.imageUrl;
-  const todayNote = profileTodayNote({ days: evidenceStats.daysRecorded, logged: evidenceStats.proofToday, focusSeconds: todayFocusSeconds }, lang);
+  const todayNote = profileTodayNote({ days: evidenceStats.daysRecorded }, lang);
   const sectionLink = 'inline-flex min-h-[44px] items-center gap-0.5 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground';
 
   return (

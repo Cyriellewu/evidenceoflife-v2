@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
-import { goViaNav, openDrawer } from './support/phone';
+import { goViaNav, openDrawer, openDrawerByKeyboard } from './support/phone';
 
 // The phone's side drawer (owner reverted the bottom row): ink doodle icons with
-// handwritten words, Day · Calendar · Map, then Me last (Notes is a sticky on Day). It opens from
-// the ink menu doodle or a left-edge swipe; there is no bottom row and no ☰ glyph.
+// handwritten words, Day · Calendar · Map, then Me last (Notes is a sticky on Day). It opens by a
+// left-edge swipe only: no visible opener (no ☰, doodle or logo), no bottom row.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 async function openDemo(page: Page) {
@@ -11,11 +11,14 @@ async function openDemo(page: Page) {
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 }
 
-test('the drawer shows the doodle icons and handwritten words in order; no bottom row, no ☰ glyph', async ({ page }) => {
+test('the drawer shows the doodle icons and handwritten words in order; no bottom row, no visible opener', async ({ page }) => {
   await openDemo(page);
   await expect(page.getByTestId('phone-tab-bar')).toHaveCount(0);
-  const opener = page.getByTestId('mobile-menu-button').filter({ visible: true });
-  await expect(opener.getByTestId('menu-opener-mark')).toBeVisible();
+  // No logo, ☰ or doodle opener: the keyboard-only button is clipped to nothing until focused.
+  await expect(page.getByTestId('menu-opener-mark')).toHaveCount(0);
+  const opener = page.getByTestId('mobile-menu-button');
+  await expect(opener.locator('img, svg')).toHaveCount(0);
+  expect((await opener.boundingBox())!.width).toBeLessThanOrEqual(1);
   expect(await page.locator('body').innerText()).not.toContain('☰');
   await openDrawer(page);
   const drawer = page.getByRole('dialog');
@@ -42,7 +45,20 @@ test('every place is one tap away from the drawer and stays lit', async ({ page 
   }
 });
 
-test('the Day composer and its pane pill sit at the bottom edge, fully on screen; the menu clears the artwork', async ({ page }) => {
+test('keyboard users still open the drawer: Open menu shows on focus, clear of the artwork', async ({ page }) => {
+  await openDemo(page);
+  const opener = page.getByTestId('mobile-menu-button');
+  await opener.focus();
+  const box = (await opener.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  const art = (await page.getByTestId('today-header').locator('img').first().boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(art.x + art.width);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.keyboard.press('Escape');
+  await openDrawerByKeyboard(page);
+});
+
+test('the Day composer and its pane pill sit at the bottom edge, fully on screen', async ({ page }) => {
   await openDemo(page);
   const vh = page.viewportSize()!.height;
   const input = page.getByPlaceholder(/Add a task/i).first();
@@ -56,19 +72,15 @@ test('the Day composer and its pane pill sit at the bottom edge, fully on screen
   const chipBox = (await chip.boundingBox())!;
   expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(vh);
   expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(inputBox.x + 1);
-  const menu = (await page.getByTestId('mobile-menu-button').filter({ visible: true }).boundingBox())!;
-  const art = (await page.getByTestId('today-header').locator('img').first().boundingBox())!;
-  expect(menu.x).toBeGreaterThanOrEqual(art.x + art.width);
 });
 
-test('Settings is the last line of Profile, not a gear on the cover photo (pm-17); the menu stays off the photo', async ({ page }) => {
+test('Settings is the last line of Profile, not a gear on the cover photo (pm-17); nothing sits on the photo', async ({ page }) => {
   await openDemo(page);
   await goViaNav(page, 'Me');
   const hero = page.getByTestId('profile-hero');
   await expect(hero.getByRole('button', { name: 'Settings' })).toHaveCount(0);
-  const menu = (await page.getByTestId('mobile-menu-button').filter({ visible: true }).boundingBox())!;
-  const photo = (await hero.locator('img').first().boundingBox())!;
-  expect(menu.y + menu.height).toBeLessThanOrEqual(photo.y + 1);
+  await expect(page.getByTestId('mobile-opener-line')).toHaveCount(0);
+  await expect(page.getByTestId('menu-opener-mark')).toHaveCount(0);
   const settings = page.getByTestId('profile-settings-row');
   await settings.scrollIntoViewIfNeeded();
   const box = (await settings.boundingBox())!;

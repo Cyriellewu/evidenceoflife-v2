@@ -243,7 +243,7 @@ export function RecapMiniCard({ entry, onOpen }: { entry: MiniEntry; index?: num
 export function RecapMiniRun({ entries, onOpen, className, twoColumns = false, journal = false }: {
   entries: MiniEntry[]; onOpen: (id: string) => void; className?: string;
   /** Narrow side panels keep two to a row so titles wrap instead of cutting off. */ twoColumns?: boolean;
-  /** Phone Day › Recap (layout C): each small entry is one margin line, not a paper card. */ journal?: boolean;
+  /** Phone Day › Recap (layout C): each small entry is one diary line, not a paper card. */ journal?: boolean;
 }) {
   if (journal) {
     return (
@@ -280,11 +280,11 @@ export function RecapMiniRun({ entries, onOpen, className, twoColumns = false, j
   );
 }
 
-/* ── Phone Day › Recap, layout C: prints step down the page, the rest is written in the margin ── */
+/* ── Phone Day › Recap, layout C: prints step down the page, the rest is written as diary lines ── */
 
 /** Titles inside a layout-C entry are written by hand (a class on the entry, so callers keep their markup). */
 const JOURNAL_TITLES = '[&_[data-recap-title]]:font-handwriting [&_[data-recap-title]]:text-headline [&_[data-recap-title]]:font-normal [&_[data-recap-title]]:leading-snug [&_[data-recap-title]]:tracking-normal';
-/** A status mark written under the margin time: ink only, no pill behind it. */
+/** A status mark written beside the time: ink only, no pill behind it. */
 const MARGIN_MARKS = '[&_[data-testid=recap-todo-status]]:bg-transparent [&_[data-testid=recap-todo-status]]:p-0';
 /** Words that may sit near a print keep a soft halo in the page colour, so an edge never hides a letter. */
 const HALO = '[text-shadow:0_0_4px_hsl(var(--background)),0_0_2px_hsl(var(--background))]';
@@ -302,21 +302,30 @@ function MarginRule({ entryId }: { entryId: string }) {
 }
 
 /**
- * A diary margin line: the time (and any status mark) in the margin, one
- * hand-drawn rule, the words beside it, the sticker at the end of the line.
+ * The time (and any status mark) on its own small line, written right above the
+ * entry's words. Owner (2026-12-17): no separate time column on the phone page.
+ */
+function TimeAbove({ timeStr, headerExtra }: { timeStr?: string; headerExtra?: ReactNode }) {
+  if (!timeStr && !headerExtra) return null;
+  return (
+    <div data-testid="recap-time-row" className={cn('flex min-w-0 items-center gap-2 leading-none', MARGIN_MARKS)}>
+      {timeStr && <span data-testid="recap-time" className="font-handwriting text-footnote tabular-nums text-muted-foreground/75">{timeStr}</span>}
+      {headerExtra}
+    </div>
+  );
+}
+
+/**
+ * A diary line: one hand-drawn rule, the time (and any status mark) on a small
+ * line above the words, the sticker at the end of the line.
  */
 function MarginLine({ entryId, timeStr, headerExtra, sticker, children }: { entryId: string; timeStr?: string; headerExtra?: ReactNode; sticker: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)] gap-x-2.5">
-      <div className={cn('flex flex-col items-end gap-1 pt-2', MARGIN_MARKS)}>
-        {timeStr && <span data-testid="recap-time" className="font-handwriting text-footnote tabular-nums text-muted-foreground/75">{timeStr}</span>}
-        {headerExtra}
-      </div>
-      <div data-testid="recap-words" className={cn('relative z-10 min-h-11 min-w-0 py-1.5 pl-3 pr-11', HALO)}>
-        <MarginRule entryId={entryId} />
-        <div className="min-w-0 max-w-full">{children}</div>
-        <span className="absolute right-0 top-0.5 z-20 flex">{sticker}</span>
-      </div>
+    <div data-testid="recap-words" className={cn('relative z-10 flex min-h-11 min-w-0 flex-col gap-1 py-1.5 pl-3 pr-11', HALO)}>
+      <MarginRule entryId={entryId} />
+      <TimeAbove timeStr={timeStr} headerExtra={headerExtra} />
+      <div className="min-w-0 max-w-full">{children}</div>
+      <span className="absolute right-0 top-0.5 z-20 flex">{sticker}</span>
     </div>
   );
 }
@@ -342,8 +351,9 @@ interface JournalEntryProps {
  * - With a print: the print takes its side of the page (sides alternate down
  *   the day, `planCascade`), leaning a degree or two (`cascadeTiltFor`, fixed
  *   per id), the sticker stuck on its inner top corner and the words written
- *   beside it. Several prints sit together and the words go under them.
- * - Without: a margin line (`MarginLine`). No box, no fill.
+ *   beside it. Several prints sit together under the words.
+ * - Without: a diary line (`MarginLine`). No box, no fill.
+ * Every entry writes its time on a small line right above its words; there is no time column.
  */
 function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick, stickerLabel, headerExtra, media, mediaSide, mediaStack, tape, children }: JournalEntryProps) {
   const art = (size: number) => <RecapSticker kind={sticker} color={color} seed={entryId} size={size} className={cn(fresh && 'doodle-pop')} />;
@@ -380,15 +390,11 @@ function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick,
       {stickerEl(cn('absolute -top-3 z-20', right ? '-left-2 -rotate-[8deg]' : '-right-2 rotate-[8deg]'), STICKER_SIZE_MARGIN)}
     </div>
   );
+  // The time sits on its own line above the words (never a column beside them).
   const words = (
-    <div data-testid="recap-words" className={cn('relative z-10 flex min-w-0 items-start gap-2', HALO, mediaStack ? 'px-1 pt-1' : cn('flex-1 self-center py-2', right ? 'pl-1' : 'pl-1 pr-1'))}>
-      {(timeStr || headerExtra) && (
-        <span className={cn('flex flex-shrink-0 flex-col items-end gap-1 pt-[3px]', MARGIN_MARKS)}>
-          {timeStr && <span data-testid="recap-time" className="font-handwriting text-footnote tabular-nums text-muted-foreground/75">{timeStr}</span>}
-          {headerExtra}
-        </span>
-      )}
-      <div className="min-w-0 flex-1">{children}</div>
+    <div data-testid="recap-words" className={cn('relative z-10 flex min-w-0 flex-col gap-1', HALO, mediaStack ? 'px-1 pb-1' : cn('flex-1 self-center py-2', right ? 'pl-1' : 'pl-1 pr-1'))}>
+      <TimeAbove timeStr={timeStr} headerExtra={headerExtra} />
+      <div className="min-w-0">{children}</div>
     </div>
   );
   return (
@@ -396,10 +402,10 @@ function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick,
       {...common}
       data-look="print"
       data-layout="cascade"
-      className={cn('group relative flex min-w-0 max-w-full', JOURNAL_TITLES, mediaStack ? 'flex-col gap-1' : cn('items-start gap-3', right && 'flex-row-reverse'))}
+      className={cn('group relative flex min-w-0 max-w-full', JOURNAL_TITLES, mediaStack ? 'flex-col gap-3' : cn('items-start gap-3', right && 'flex-row-reverse'))}
     >
-      {print}
-      {words}
+      {/* Several prints stacked: time and words first, the prints under them (owner, 2026-12-17). */}
+      {mediaStack ? <>{words}{print}</> : <>{print}{words}</>}
     </div>
   );
 }
