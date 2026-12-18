@@ -30,18 +30,13 @@ interface MobileNavChromeProps {
   centerSlot?: ReactNode;
   /** Drop the visible top bar (Today puts its switcher at the bottom instead). */
   hideBar?: boolean;
-  /**
-   * Without the bar, give the menu doodle its own slim line instead of the
-   * top-right corner (Profile: the corner is the cover photo, and pm-17 took the
-   * gear off it). Day keeps the corner, which is empty beside the date.
-   */
-  openerOnOwnLine?: boolean;
 }
 
 /**
  * Phone chrome with a push-style drawer: the app shell (.nav-shell in Index)
  * slides right and scales into a rounded card while the nav sits underneath.
- * - Swipe right from the left edge opens it
+ * - Swipe right from the left edge opens it (the only visible way in: the owner
+ *   rejected a ☰, a three-stroke doodle and the logo as the opener)
  * - Swipe left on the nav or the pushed card follows the finger and closes it
  * - Tapping the visible sliver of the card closes it (Radix outside-press)
  */
@@ -52,7 +47,6 @@ export function MobileNavChrome({
   onTabChange,
   centerSlot,
   hideBar = false,
-  openerOnOwnLine = false,
 }: MobileNavChromeProps) {
   const { lang, t } = useLanguage();
   const { profile } = useProfile();
@@ -188,22 +182,19 @@ export function MobileNavChrome({
     };
   }, [open, onOpenChange]);
 
-  // The drawer's visible entry in the top bar's right column (the left-edge swipe
-  // works everywhere). Pages without a bar (Day, Profile) keep it for the keyboard only.
+  // No visible opener: the left-edge swipe opens the drawer (owner, 2026-12-17:
+  // no ☰, no doodle, no logo). Keyboard and screen-reader users keep a real
+  // button; it stays visually hidden until it takes keyboard focus.
   const menuButton = (
     <button
       type="button"
       onClick={() => onOpenChange(true)}
-      className="flex h-9 w-9 items-center justify-center rounded-full transition-opacity hover:opacity-80"
-      aria-label={lang === 'zh' ? '打开菜单' : 'Open menu'}
       aria-haspopup="dialog"
       aria-expanded={open}
       data-testid="mobile-menu-button"
+      className="sr-only focus-visible:not-sr-only focus-visible:flex focus-visible:min-h-11 focus-visible:items-center focus-visible:whitespace-nowrap focus-visible:rounded-lg focus-visible:bg-background focus-visible:px-3 focus-visible:text-subhead focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {/* The app's own hand-drawn mark opens the drawer: no ☰ and no three-stroke doodle (owner, 2026-12-17). */}
-      <span data-testid="menu-opener-mark" className="flex h-8 w-8 items-center justify-center">
-        <BrandLogo variant="mark" alt="" className="h-8 w-8" />
-      </span>
+      {lang === 'zh' ? '打开菜单' : 'Open menu'}
     </button>
   );
 
@@ -214,12 +205,9 @@ export function MobileNavChrome({
 
   return (
     <>
-      {hideBar && openerOnOwnLine ? (
-        <div data-testid="mobile-opener-line" className="-mb-3 flex justify-end pt-[env(safe-area-inset-top)] md:hidden">{menuButton}</div>
-      ) : hideBar ? (
-        // Day and Profile have no bar: the brand mark floats in the top-right
-        // corner, beside the date (Day) or over the empty corner above the hero, and
-        // never over the Day artwork. The left-edge swipe works too.
+      {hideBar ? (
+        // Day and Profile have no bar: only the safe-area inset, and the
+        // keyboard-only opener in the top-right corner, off the Day artwork.
         // A fixed, opaque band the height of the status bar sits over the page, so
         // a scrolled Day (artwork, week strip) never slides under the clock.
         // Fixed, not sticky: it must not change how the page scrolls.

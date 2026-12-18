@@ -1300,15 +1300,21 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           {/* Right: date on top, Plan/Recap switch below. On phone the date
               sits low and to the right instead of matching the image height. */}
           <div className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
-            {/* The week strip below already circles the day, so the header only names the month
-                (plus the year when it is not this year): no numeral, no weekday. */}
-            <div className="flex min-h-full min-w-0 max-w-full flex-1 items-end justify-end md:min-h-0 md:flex-initial md:items-center">
-              <span data-testid="today-month" className="font-handwriting text-title2 font-bold italic text-primary">
-                {formatDate(today, 'MMMM')}
-                {today.getFullYear() !== new Date().getFullYear() && (
-                  <span data-testid="today-year" className="ml-1.5 text-muted-foreground/80 tabular-nums">{formatDate(today, 'yyyy')}</span>
-                )}
+            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col justify-between sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
+              <span className="self-start text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
+                {format(today, 'd')}
               </span>
+              <div className="min-w-0 max-w-full self-end text-right sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
+                <span data-testid="today-month" className="block truncate text-title2 font-bold italic text-primary">
+                  {formatDate(today, 'MMMM')}
+                </span>
+                <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
+                  <span className="min-w-0 truncate sm:hidden">{formatDate(today, 'EEE')}</span>
+                  <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, 'EEEE')}</span>
+                  <span className="text-muted-foreground/55">·</span>
+                  <span className="shrink-0 tabular-nums">{formatDate(today, 'yyyy')}</span>
+                </div>
+              </div>
             </div>
             {onTodayModeChange && (
               <TodayModeToggle

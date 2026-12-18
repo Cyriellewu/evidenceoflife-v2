@@ -2984,13 +2984,13 @@ export function PlanView({
             await saveFocusNote({ note, title: snap.title, todoId: snap.id, existingNote: snap.note, result: r, editMoment: onEditMoment, updateTodo });
             if (timerLayout !== 'c' && r.saved && !r.stale) toast(focusSavedText(workingSec, lang, false));
           }}
-          onFinishAt={async (workingSec, progress, completed, endedAtISO, note) => {
+          onFinishAt={async (workingSec, progress, completed, endedAtISO, note, startedAtISO) => {
             const snap = withFreshTimerStart(overlayTodo);
             const previousSnapshot = createTodoDoneUndoSnapshot(snap);
             setPendingStopIds(prev => new Set([...prev, snap.id]));
             clearFreshTimerStart(snap.id);
             setShowOverlayForId(null);
-            const r = await stopFocus('finish_at', snap, { workingSec, progress, completed, endedAtISO });
+            const r = await stopFocus('finish_at', snap, { workingSec, progress, completed, endedAtISO, startedAtISO });
             await saveFocusNote({ note, title: snap.title, todoId: snap.id, existingNote: snap.note, result: r, editMoment: onEditMoment, updateTodo });
             if (timerLayout !== 'c' && r.saved && !r.stale && !r.completed) toast(focusSavedText(workingSec, lang, false));
             if (r.completed && !r.detached) {
@@ -3007,6 +3007,9 @@ export function PlanView({
             await stopFocus('cancel', snap, { workingSec: 0 });
           }}
           onUpdateStartTime={async (newStartedAt) => {
+            // A just-started timer reads its start from freshTimerStarts first;
+            // move that too, or the stop guard would look for the old start.
+            setFreshTimerStarts(prev => (prev[overlayTodo.id] ? { ...prev, [overlayTodo.id]: newStartedAt } : prev));
             await updateTodo(overlayTodo.id, { timer_started_at: newStartedAt });
           }}
           onUpdateEndTime={async (newEndedAt) => {
