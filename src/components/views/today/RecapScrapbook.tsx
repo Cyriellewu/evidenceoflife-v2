@@ -6,6 +6,7 @@ import { StorageImage } from '@/components/StorageImage';
 import { cn } from '@/lib/utils';
 import { SHORT_NOTE_CHARS } from '@/components/views/today/recapLayout';
 import { isDishSticker, type RecapStickerKind } from '@/lib/recapSticker';
+import { fitPlaceLabel, POSTMARK_RING_LABEL } from '@/lib/placeLabel';
 import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { PAPER_INK, RecapSticker, STICKER_SIZE_MINI } from './RecapSticker';
 import { cascadeTiltFor, collageShown, collageVariant, tapeCornerFor, tapeTiltFor, tiltFor } from './recapLayout';
@@ -55,10 +56,14 @@ export function KeepsakePostmark({ place, date }: KeepsakePostmarkInfo) {
     <span
       aria-hidden
       data-testid="keepsake-postmark"
-      className="pointer-events-none absolute bottom-0 right-1.5 z-10 flex h-[88px] w-[88px] -rotate-[8deg] flex-col items-center justify-center px-3.5 text-center motion-reduce:rotate-0"
+      // The ring overlaps the sticker's foot: a soft paper halo keeps the words readable over a white die-cut edge in dark mode.
+      className="pointer-events-none absolute bottom-0 right-1.5 z-10 flex h-[88px] w-[88px] -rotate-[8deg] flex-col items-center justify-center px-2 text-center [text-shadow:0_0_2px_hsl(var(--background)),0_0_4px_hsl(var(--background))] motion-reduce:rotate-0"
     >
       <DoodleCircle animate={false} strokeWidth={1.6} variant={2} className="text-primary/70" color="hsl(var(--primary) / 0.7)" />
-      {place && <span className="line-clamp-2 w-full break-words text-caption2 font-medium leading-[1.1] text-foreground/85">{place}</span>}
+      {/* Never clipped: the place wraps (city on its own line); only a very long name is shortened. */}
+      {place && fitPlaceLabel(place, POSTMARK_RING_LABEL).lines.map((line, i) => (
+        <span key={i} data-testid="postmark-place-line" className="block w-full break-words text-caption2 font-medium leading-[1.1] text-foreground/85">{line}</span>
+      ))}
       <span className={cn('text-caption2 leading-none text-muted-foreground', place && 'mt-0.5')}>{date}</span>
     </span>
   );

@@ -542,6 +542,14 @@ Owner: "Travel stamps / Visited cities subtitles are very big. The stamps are ug
 - **Risk to watch:** B in dark mode is a bright ivory page under the globe; if it reads as a slab, prefer A or C.
 
 
+## Long place names on postmarks and captions (owner, 2026-12-18)
+Owner, after picking "Columbia University": "New York 又显示不全了… 有些地理位置如果长的话，你怎么在你的 postcard 上面显示？" The saved name is "Columbia University, New York"; the polaroid caption truncated it ("…, New Yo…"), the Recap keepsake ring clamped it to two lines and split words ("Columbi / a…", "San / Franci…"), and the album stamp clipped it at 14 characters ("Columbia Univ…").
+- **Rule (`src/lib/placeLabel.ts`, one helper for every small surface):** one line at the largest size that fits; else two lines, place first and city second ("Columbia University" / "New York"), stepping the type down first where a smaller token exists; only a very long name gets a short form: the city is dropped, then the first whole words are kept, with no dangling "at"/"of" and no "…" ("Sand Harbor Beach at Lake Tahoe…" → "Sand Harbor Beach"). Only Chinese cut between characters ends in "…". No CSS truncate or line-clamp on a place.
+- **Album stamp:** the place curves along the top of the ring and the city along the bottom, the date in the middle, like a real postmark ("Truckee River" / "Whitewater Park").
+- **Recap keepsake ring (88px):** two lines at most; a place too long for one line keeps the whole place and leaves the city out. The words get a soft paper halo so they read over the sticker's white edge in dark mode.
+- **Polaroid caption:** up to two lines (place, then city); the print's foot grows for the second line instead of cutting the words. The Recap place line under an entry wraps instead of truncating.
+- Canvas postcard footer is unchanged: it already shrinks to fit and never cuts.
+
 ## Map redesign: search on top, one stamp per city (2026-12)
 
 Owner: "The Map needs a redesign. The only thing I'm happy with is the globe; everything else takes space and doesn't explain itself. A search bar normally goes at the very top." And: "Your stamps are way too crude." Supersedes "Map: find a place (pm-20)" (search under the globe), the "Day route icon in the globe's corner" line of "Map: no top row" and the shelf/flip parts of "Map travel stamps: a collector's shelf".
