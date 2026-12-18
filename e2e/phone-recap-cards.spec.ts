@@ -7,7 +7,7 @@ import { expectNoHorizontalOverflow } from './support/layout';
 // because the done mark sat beside the title and took its width.
 
 test.describe('Recap half-width cards @phone', () => {
-  test('a short task title stays on one line; its done mark sits in the margin by the time', async ({ page }) => {
+  test('a short task title stays on one line; its done mark sits by the time, above the title', async ({ page }) => {
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
     await switchToRecap(page);
@@ -20,11 +20,13 @@ test.describe('Recap half-width cards @phone', () => {
       expect(lines, `${name} should not wrap`).toBe(1);
       const status = card.getByTestId('recap-todo-status');
       await expect(status).toBeVisible();
-      // Layout C: the mark is written in the margin under the time, left of the rule and the title.
+      // Layout C (owner, 2026-12-17): the time and the mark share a small line above the title; no time column.
       const [s, t] = [(await status.boundingBox())!, (await title.boundingBox())!];
-      expect(s.x + s.width, 'done mark is in the margin, left of the title').toBeLessThanOrEqual(t.x + 1);
       const time = (await card.getByTestId('recap-time').boundingBox())!;
-      expect(s.y, 'done mark sits under the margin time').toBeGreaterThanOrEqual(time.y);
+      expect(time.y + time.height, 'time sits above the title').toBeLessThanOrEqual(t.y + 1);
+      expect(s.y + s.height, 'done mark sits above the title').toBeLessThanOrEqual(t.y + 1);
+      expect(Math.abs(time.x - t.x), 'time starts where the title starts (no margin column)').toBeLessThanOrEqual(4);
+      expect(s.x, 'done mark follows the time').toBeGreaterThanOrEqual(time.x + time.width - 1);
     }
   });
 
@@ -43,11 +45,12 @@ test.describe('Recap half-width cards @phone', () => {
     expect(size).toBeGreaterThanOrEqual(36);
     expect(size).toBeLessThanOrEqual(40);
 
-    // Layout C: the time is in the margin and the sticker at the end of the line, never over the words.
+    // Layout C: the time is a small line above the words (no time column), the sticker at the end of the line.
     const time = card.getByTestId('recap-time');
     const words = card.getByTestId('recap-words').locator('[data-recap-title]').first();
     const [sb, tb, wb] = [(await cardSticker.boundingBox())!, (await time.boundingBox())!, (await words.boundingBox())!];
-    expect(tb.x + tb.width, 'time is in the margin, before the words').toBeLessThanOrEqual(wb.x + 1);
+    expect(tb.y + tb.height, 'time is above the words').toBeLessThanOrEqual(wb.y + 1);
+    expect(Math.abs(tb.x - wb.x), 'time is in the words column, not a margin').toBeLessThanOrEqual(4);
     expect(sb.x, 'sticker sits after the words').toBeGreaterThanOrEqual(wb.x + 2);
 
     // Mini cards (desktop / side panels only now; the phone writes them as margin lines): a 32px sticker inside the card.
@@ -82,7 +85,7 @@ test.describe('Recap half-width cards @phone', () => {
     await switchToRecap(page);
     const stream = page.getByTestId('recap-stream').first();
     await expect(stream).toBeVisible({ timeout: 20_000 });
-    // No boxed mini cards and no hour ruler on the phone: the time is written in each line's margin.
+    // No boxed mini cards and no hour ruler on the phone: each entry writes its time above its words.
     await expect(stream.getByTestId('recap-mini-card')).toHaveCount(0);
     await expect(stream.getByTestId('recap-ruler')).toHaveCount(0);
 
@@ -122,6 +125,26 @@ test.describe('Recap half-width cards @phone', () => {
       return bad;
     });
     expect(covered, 'no sticker under another element').toEqual([]);
+
+    // Owner (2026-12-17): every time sits on a line above its words (no time column), and
+    // when an entry's prints are stacked, the time and words come first, the prints under them.
+    const order = await stream.evaluate((root) => {
+      const bad: string[] = [];
+      for (const entry of [...root.querySelectorAll('[data-testid="recap-entry"]')] as HTMLElement[]) {
+        const time = entry.querySelector('[data-testid="recap-time"]');
+        const title = entry.querySelector('[data-testid="recap-words"] [data-recap-title]');
+        if (time && title) {
+          const [tb, wb] = [time.getBoundingClientRect(), title.getBoundingClientRect()];
+          if (tb.bottom > wb.top + 1) bad.push(`${title.textContent?.slice(0, 20)}: time not above`);
+          if (Math.abs(tb.left - wb.left) > 4) bad.push(`${title.textContent?.slice(0, 20)}: time in a column`);
+        }
+        const print = entry.querySelector('[data-testid="recap-print"]');
+        const words = entry.querySelector('[data-testid="recap-words"]');
+        if (entry.className.includes('flex-col') && print && words && words.getBoundingClientRect().bottom > print.getBoundingClientRect().top + 8) bad.push(`${title?.textContent?.slice(0, 20)}: words not above the stacked prints`);
+      }
+      return bad;
+    });
+    expect(order, 'time above words; words above stacked prints').toEqual([]);
     await expectNoHorizontalOverflow(page);
   });
 });

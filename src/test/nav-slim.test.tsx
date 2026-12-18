@@ -103,42 +103,37 @@ describe('Plan carries the Upcoming entry and no What to eat entry', () => {
     expect(screen.queryByText('what to eat?')).toBeNull();
   });
 
-  it('with nothing due Plan keeps the quiet line but no link to an empty page', () => {
-    renderPlan({ onViewDues: vi.fn(), upcoming: [] });
-    expect(screen.getByTestId('plan-nothing-due')).toHaveTextContent('nothing due this week');
-    expect(screen.queryByRole('button', { name: 'Upcoming' })).toBeNull();
+  it('with nothing due Plan keeps the quiet line, and tapping it opens all the dues', () => {
+    const onViewDues = vi.fn();
+    renderPlan({ onViewDues, upcoming: [] });
+    const line = screen.getByTestId('plan-nothing-due');
+    expect(line).toHaveTextContent('nothing due this week');
+    fireEvent.click(line);
+    expect(onViewDues).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('the phone opens its side drawer from the brand mark (owner reverted the bottom row)', () => {
+describe('the phone opens its side drawer by the left-edge swipe only (owner rejected ☰, doodle and logo openers)', () => {
   const chrome = (hideBar: boolean, onOpenChange = vi.fn(), onTabChange = vi.fn()) =>
     render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={onOpenChange} activeTab="today" onTabChange={onTabChange} hideBar={hideBar} /></LanguageProvider>);
 
-  it('with the top bar shown, Open menu is the brand mark (no ☰, no three-stroke doodle) that opens the drawer', () => {
-    const onOpenChange = vi.fn();
-    chrome(false, onOpenChange);
-    const btn = screen.getByRole('button', { name: 'Open menu' });
-    expect(btn.querySelector('[data-testid="menu-opener-mark"]')).not.toBeNull();
-    expect(btn.textContent).not.toContain('☰');
-    fireEvent.click(btn);
-    expect(onOpenChange).toHaveBeenCalledWith(true);
-  });
+  for (const hideBar of [false, true]) {
+    it(`${hideBar ? 'on Day and Profile (no bar)' : 'with the top bar shown'} nothing visible opens the drawer; a keyboard-only Open menu still does`, () => {
+      const onOpenChange = vi.fn();
+      chrome(hideBar, onOpenChange);
+      const btn = screen.getByRole('button', { name: 'Open menu' });
+      expect(btn.className).toContain('sr-only');
+      expect(btn.className).toContain('focus-visible:not-sr-only');
+      expect(btn.querySelector('img, svg')).toBeNull();
+      expect(btn.textContent).not.toContain('☰');
+      fireEvent.click(btn);
+      expect(onOpenChange).toHaveBeenCalledWith(true);
+    });
+  }
 
-  it('on Day and Profile (no bar) the doodle is visible in the top-right corner and opens the drawer', () => {
-    const onOpenChange = vi.fn();
-    chrome(true, onOpenChange);
-    const btn = screen.getByRole('button', { name: 'Open menu' });
-    expect(btn.parentElement!.className).not.toContain('sr-only');
-    expect(btn.parentElement!.className).toContain('right-0');
-    fireEvent.click(btn);
-    expect(onOpenChange).toHaveBeenCalledWith(true);
-  });
-
-  it('on Profile the doodle gets its own slim line above the cover photo, not the corner over it', () => {
-    render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={vi.fn()} activeTab="profile" onTabChange={vi.fn()} hideBar openerOnOwnLine /></LanguageProvider>);
-    const line = screen.getByTestId('mobile-opener-line');
-    expect(line.className).not.toMatch(/absolute|fixed/);
-    expect(line.contains(screen.getByRole('button', { name: 'Open menu' }))).toBe(true);
+  it('Profile keeps no separate opener line above the cover photo', () => {
+    render(<LanguageProvider><MobileNavChrome open={false} onOpenChange={vi.fn()} activeTab="profile" onTabChange={vi.fn()} hideBar /></LanguageProvider>);
+    expect(screen.queryByTestId('mobile-opener-line')).toBeNull();
   });
 
   it('a tap on a drawer line goes there and closes the drawer; lines are handwritten', () => {

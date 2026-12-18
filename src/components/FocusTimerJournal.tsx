@@ -112,6 +112,8 @@ export interface FocusJournalPageProps {
   isPaused: boolean;
   /** "On a break · 3m …" or "Left running?"; null when there is nothing to say. */
   quietLine: string | null;
+  /** The quiet "Started 15:30 ›" line (and its time picker) under the title. */
+  startSlot?: ReactNode;
   zh: boolean;
   onPauseResume: () => void;
   onFinish: () => void;
@@ -159,6 +161,7 @@ export function FocusJournalPage(p: FocusJournalPageProps) {
           </div>
         </InkRing>
         <h2 className="mt-6 max-w-[300px] text-center font-handwriting text-title3 font-normal leading-snug text-foreground/85 break-words">{p.title}</h2>
+        {p.startSlot}
         {p.quietLine && (
           <p className="mt-2 px-6 text-center font-handwriting text-footnote text-muted-foreground">{p.quietLine}</p>
         )}

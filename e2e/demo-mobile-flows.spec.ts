@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { goViaNav, openFoodFromRecap, switchToRecap, todayTab } from './support/phone';
+import { goViaNav, openDrawerByKeyboard, openFoodFromRecap, switchToRecap, todayTab } from './support/phone';
 
 // Core daily flows on the backend-free /demo-app at a phone viewport (390x844).
 // Selectors are roles and visible text; test ids are only the ones the app
@@ -187,7 +187,12 @@ test.describe('demo mobile flows (390x844)', () => {
   });
   test('Calendar: one view switcher, header fits the phone, Back returns to Day', async ({ page }) => {
     await openDemo(page);
-    await goViaNav(page, 'Calendar');
+    // Open the drawer from the keyboard, not the left-edge swipe: an edge touch
+    // followed by Back within 1.5s is read as the phone's own back swipe and
+    // reopens the drawer (useTabNavigation), which is not what this test checks.
+    await openDrawerByKeyboard(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Calendar', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // The switcher is the only place that says Day: no "Day >" jump under the heading.
     await expect(page.getByText('Wed, Apr 8')).toBeVisible();

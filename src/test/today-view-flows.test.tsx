@@ -421,16 +421,17 @@ describe('TodayView hero date', () => {
   });
 });
 
-describe('TodayView header date (pm-09)', () => {
-  it('names only the month: no big numeral and no weekday next to the artwork', () => {
+describe('TodayView header date (owner restored it after pm-09)', () => {
+  it('shows the big day numeral, the weekday and the month beside the artwork', () => {
     renderToday();
     const header = screen.getByTestId('today-header');
     const month = within(header).getByTestId('today-month');
     expect(month).toHaveTextContent('June');
-    expect(month.className).toContain('font-handwriting');
     const text = header.textContent ?? '';
-    expect(text).not.toMatch(/\b10\b/);
-    expect(text).not.toMatch(/Wed(nesday)?/);
+    // Rejected: a month-only header ("December"). The date and month are both written.
+    expect(text).toMatch(/(^|\D)10(\D|$)/);
+    expect(text).toMatch(/Wed/);
+    expect(text).toMatch(/2026/);
   });
 });
 
@@ -588,7 +589,7 @@ describe('TodayView recap journal page', () => {
         moment({ id: 'p2', text: 'Park.', photos: ['user/q.jpg'], createdAt: at('09:10') }),
         moment({ id: 'n1', text: 'Bike map', createdAt: at('09:30'), timer_seconds: 25 * 60 }),
       ]);
-      // No two entries share a row, and no hour ruler: every line writes its own time in the margin.
+      // No two entries share a row, and no hour ruler: every line writes its own time above its words.
       for (const row of screen.getAllByTestId('recap-row')) expect(row.className).not.toContain('grid-cols-2');
       expect(screen.queryByTestId('recap-ruler')).toBeNull();
       // Prints step down the page on alternating sides; the second tucks under the first.
@@ -601,7 +602,7 @@ describe('TodayView recap journal page', () => {
       const words = within(prints[0]).getByTestId('recap-words');
       expect(within(prints[0]).getByTestId('recap-print')).not.toContainElement(words);
       expect(within(words).getByText('Juicy.')).toBeInTheDocument();
-      // Notes are margin lines: time, one hand-drawn rule, the words, no paper box.
+      // Notes are diary lines: one hand-drawn rule, the time above the words, no paper box.
       const written = screen.getAllByTestId('recap-entry').filter(e => e.getAttribute('data-look') === 'written');
       expect(written.length).toBe(3);
       for (const w of written) {
@@ -614,7 +615,7 @@ describe('TodayView recap journal page', () => {
     }
   });
 
-  it('on a phone, a moment with two photos writes its words below the prints, not beside or over them', () => {
+  it('on a phone, a moment with two photos writes its time and words above the prints, not beside or over them', () => {
     const width = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
     try {
@@ -625,7 +626,10 @@ describe('TodayView recap journal page', () => {
       // No paper behind the words (the text-shadow halo only keeps letters clear of a print edge).
       expect(words.className).not.toMatch(/bg-card|(^|\s)shadow|-m[lr]-/);
       expect(within(words).getByText('Two friends')).toBeInTheDocument();
+      expect(within(words).getByTestId('recap-time')).toHaveTextContent('09:00');
       expect(within(entry).getByTestId('recap-print')).not.toContainElement(words);
+      // Owner (2026-12-17): time and words first, the prints under them.
+      expect(entry.firstElementChild).toBe(words);
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     }

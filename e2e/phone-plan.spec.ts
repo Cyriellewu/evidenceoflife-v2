@@ -24,7 +24,7 @@ test.describe('Plan Tasks pane @phone', () => {
     await openStress(page);
   });
 
-  test('Day header keeps the full artwork and a whole date, with the menu mark clear of both', async ({ page }) => {
+  test('Day header keeps the full artwork and a whole date, with no menu mark beside it', async ({ page }) => {
     const header = page.getByTestId('today-header');
     await expect(header).toBeVisible();
     // The artwork is part of the page's look: the owner rejected the shrunken 54-60px capsule.
@@ -35,15 +35,13 @@ test.describe('Plan Tasks pane @phone', () => {
     await expect(month).toBeVisible();
     const clipped = await month.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(clipped, 'month truncated').toBe(false);
-    // The week strip circles the day: the header carries no numeral or weekday (pm-09).
-    await expect(header).not.toContainText(/Wed|Wednesday|\b8\b/);
-    // The drawer's brand-mark opener sits in the top-right corner, clear of the
-    // artwork and the date; there is no bottom row.
-    const menu = (await page.getByTestId('mobile-menu-button').boundingBox())!;
-    expect(menu.x, 'menu clear of the artwork').toBeGreaterThanOrEqual(art.x + art.width);
-    expect(menu.x + menu.width, 'menu on screen').toBeLessThanOrEqual(page.viewportSize()!.width);
-    const monthBox = (await month.boundingBox())!;
-    expect(menu.y + menu.height <= monthBox.y || menu.x >= monthBox.x + monthBox.width, 'menu clear of the month').toBe(true);
+    // The owner rejected a month-only header: the day numeral and weekday are back beside the month.
+    await expect(header).toContainText(/Wed/);
+    await expect(header).toContainText(/(^|\D)8(\D|$)/);
+    // No logo/☰/doodle opener: the drawer opens by a left-edge swipe; the
+    // keyboard-only button is clipped to nothing until focused.
+    await expect(page.getByTestId('menu-opener-mark')).toHaveCount(0);
+    expect((await page.getByTestId('mobile-menu-button').boundingBox())!.width).toBeLessThanOrEqual(1);
   });
 
   test('rows: nothing overflows or covers a title, and a running step reads Ongoing', async ({ page }, info) => {
