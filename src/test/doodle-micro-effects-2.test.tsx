@@ -72,10 +72,11 @@ describe('city stamp press', () => {
   it('scales the stamp only after the row is pressed', async () => {
     render(<LanguageProvider><MapView moments={[]} placesData={{ cities: [city('rey', 'Reykjavik')], loading: false }} /></LanguageProvider>);
     const row = await screen.findByRole('button', { name: /^Reykjavik / });
-    const stamp = within(row).getByTestId('city-monogram');
+    // Map redesign (2026-12): the monogram tile became the city's travel stamp.
+    const stamp = within(row).getByTestId('city-stamp');
     expect(stamp).not.toHaveClass('doodle-stamp-press');
     fireEvent.pointerDown(row);
-    expect(within(row).getByTestId('city-monogram')).toHaveClass('doodle-stamp-press');
+    expect(within(row).getByTestId('city-stamp')).toHaveClass('doodle-stamp-press');
   });
 
   it('is a 220ms scale .94 to 1.04 to 1, no-preference only', () => {

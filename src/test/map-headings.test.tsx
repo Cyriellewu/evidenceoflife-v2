@@ -28,27 +28,17 @@ const cities = [city('a', 'Alpha', 10, 20), city('b', 'Beta', 30, 40)];
 const wrapped = (ui: React.ReactNode) => render(<>{ui}</>);
 
 describe('Map section headings share one style (handwriting, normal section size)', () => {
-  it('Travel stamps and Visited cities share one heading style (handwriting text-headline, regular weight)', async () => {
+  // Map redesign (2026-12): the separate "Travel stamps" shelf merged into Visited cities,
+  // so there is one section heading under the globe.
+  it('Visited cities uses the section heading style (handwriting text-headline, regular weight)', async () => {
     wrapped(<MapView moments={[]} placesData={{ cities, loading: false }} onOpenPostmarks={vi.fn()} />);
-    const strip = await screen.findByTestId('travel-strip');
-    const stamps = strip.querySelector('h3')!;
-    const visited = screen.getByText('Visited cities');
-    for (const h of [stamps, visited]) {
-      expect(h.className).toContain('font-handwriting');
-      // Owner (2026-12): text-title3 was too big for these subtitles.
-      expect(h.className).toContain('text-headline');
-      expect(h.className).toContain('text-foreground');
-      expect(h.className).not.toContain('text-muted-foreground');
-      expect(h.className).not.toContain('text-foreground/');
-    }
-  });
-
-  it('the headings start on the same left edge', async () => {
-    wrapped(<MapView moments={[]} placesData={{ cities, loading: false }} onOpenPostmarks={vi.fn()} />);
-    const strip = await screen.findByTestId('travel-strip');
-    // The strip adds no inner inset of its own on top of the page gutter.
-    expect(strip.firstElementChild!.className).not.toMatch(/\bpx-1\b/);
-    expect(screen.getByTestId('travel-strip-row').className).not.toMatch(/\bpx-1\b/);
+    const visited = await screen.findByText('Visited cities');
+    expect(visited.className).toContain('font-handwriting');
+    // Owner (2026-12): text-title3 was too big for these subtitles.
+    expect(visited.className).toContain('text-headline');
+    expect(visited.className).toContain('text-foreground');
+    expect(visited.className).not.toContain('text-muted-foreground');
+    expect(screen.queryByText('Travel stamps')).toBeNull();
   });
 
   it('the city view\'s places heading uses the same style', async () => {

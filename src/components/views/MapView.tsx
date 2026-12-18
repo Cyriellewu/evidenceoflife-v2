@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect, useRef, useCallback, Component, type Erro
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { DoodleChevron } from '@/components/DoodleIcons';
 import { useDateLocale } from '@/hooks/useDateLocale';
-import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Globe, Search, X, MapPinned, Route } from 'lucide-react';
+import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Search, X, MapPinned, Route } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { DayRouteSheet } from '@/components/views/DayRouteSheet';
 import { isRouteRecordingEnabled } from '@/lib/routeRecorder';
@@ -28,17 +28,20 @@ import { CityWithPlaces } from '@/hooks/usePlaces';
 import { StorageImage } from "@/components/StorageImage";
 import { SlidingSegmented } from '@/components/SlidingSegmented';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
-import { CityLandmark, CityMonogram, landmarkFor, CITY_STAMP_CLASS } from "@/components/CityLandmark";
 import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
 import { isNewYorkCity, loadNewYorkNeighborhoods, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
 import { momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
 import { getCachedCityName, resolveCityName } from '@/lib/cityName';
 import { displayPlaceName } from '@/lib/geoPlaceName';
 import { reportClientError } from '@/lib/errorReporting';
-import { formatCityCountryLine, formatLastVisited, formatPlaceCount } from '@/lib/placesStats';
+import { formatLastVisited, formatPlaceCount } from '@/lib/placesStats';
 import { cityFromPlaceNames, countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
 import { LifeGlobe } from '@/components/views/LifeGlobe';
-import { TravelStampStrip } from '@/components/TravelStampStrip';
+import { CollectibleStamp } from '@/components/map/CollectibleStamp';
+import { getMapLayout } from '@/lib/mapLayout';
+import { getStampStyle } from '@/lib/stampStyle';
+import { useStampDate } from '@/hooks/useStampDate';
+import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
 import { searchPlaces } from '@/lib/placeSearch';
@@ -56,11 +59,11 @@ interface MapViewProps {
   focusPlace?: { name: string; lat: number; lng: number; token: number } | null;
   // Open the day a visit happened on (jumps back to the Today recap for that date).
   onOpenDate?: (dateStr: string) => void;
-  /** Public demo: the travel stamp strip falls back to moments when no cities are saved. */
+  /** Public demo (kept for callers; the Map's cities already come from demo moments). */
   isDemo?: boolean;
-  /** "See all" on the travel stamp strip: opens the Postmarks sheet on its Travel tab. */
+  /** "Stamp album" beside Visited cities: opens the Postmarks sheet on its Travel tab. */
   onOpenPostmarks?: () => void;
-  /** Focus a place on the map (same path the Postmarks album uses). */
+  /** Focus a place on the map (same path the Postmarks album uses). Kept for callers. */
   onFocusLocation?: (location: { name: string; lat: number; lng: number }) => void;
 }
 
@@ -439,7 +442,7 @@ function fillFrameMinZoom(map: L.Map) {
   if (map.getMinZoom() !== minZoom) map.setMinZoom(minZoom);
 }
 
-export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, onOpenPostmarks, onFocusLocation }: MapViewProps) {
+export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPostmarks }: MapViewProps) {
   // The hook's wrapper object changes on every parent render (including timer
   // ticks). Only actual city data should restart expensive geo requests.
   const structuredCities = placesData?.cities;
@@ -452,6 +455,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
   const backToWorld = useCallback(() => setViewMode('world'), []);
   useBackToClose({ field: 'eolMapCity', openKey: viewMode === 'city' ? 'city' : null, close: backToWorld });
   // City row whose stamp is mid-press (pointer down); cleared when the animation ends.
+  // Temporary owner comparison switches (read once per load): ?mapLayout=a|b|c, ?stampStyle=a|b|c.
+  const mapLayout = useMemo(() => getMapLayout(), []);
+  const stampLook = useMemo(() => getStampStyle(), []);
+  const reducedMotion = useMemo(() => prefersReducedMotion(), []);
+  const stampDate = useStampDate();
+  // The row whose stamp is being pressed (a short scale, like pressing a rubber stamp).
   const [pressedStamp, setPressedStamp] = useState<number | null>(null);
   const [showDayRoute, setShowDayRoute] = useState(false);
   const { user: routeUser } = useAuth();
@@ -1508,8 +1517,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
     cities.map((c, i) => ({ key: i, lat: c.centerLat, lng: c.centerLng, country: c.country, count: c.places.length, visits: c.totalVisits })),
     lang,
   ), [cities, lang]);
-  const renderCityGroups = (renderCard: (city: CityCluster, index: number, country?: string) => ReactNode) => {
-    if (cityGroups.length <= 1 && (cityGroups[0]?.countries.length ?? 0) <= 1) return <div data-testid="city-grid" className={CITY_GRID}>{cities.map((c, i) => renderCard(c, i))}</div>;
+  const renderCityGroups = (renderCard: (city: CityCluster, index: number, country?: string) => ReactNode, grid = CITY_GRID) => {
+    if (cityGroups.length <= 1 && (cityGroups[0]?.countries.length ?? 0) <= 1) return <div data-testid="city-grid" className={grid}>{cities.map((c, i) => renderCard(c, i))}</div>;
     const header = (key: string, label: string, count: number) => {
       const open = !collapsedGroups.has(key);
       return (
@@ -1519,7 +1528,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
           aria-expanded={open}
           className={cn(
             'flex w-full items-center gap-2 rounded-lg py-1.5 text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-            'text-callout font-semibold text-foreground',
+            'font-handwriting text-subhead font-normal text-muted-foreground',
           )}
         >
           <ChevronRight size={14} className={cn('flex-shrink-0 text-muted-foreground/50 transition-transform', open && 'rotate-90')} />
@@ -1538,7 +1547,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
         {/* Cities sit directly under the continent (never another collapse);
             the country is just a small label on each row. */}
         {!collapsedGroups.has(cg.continent) && (
-          <div data-testid="city-grid" className={cn(CITY_GRID, 'pl-3')}>
+          <div data-testid="city-grid" className={cn(grid, 'pl-3')}>
             {cg.countries
               .flatMap((country) => country.items.map((item) => ({ item, country: country.known ? country.label : undefined })))
               .sort((x, y) => y.item.visits - x.item.visits)
@@ -1616,11 +1625,31 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
     return code ? countryLabel(code, lang) : saved;
   }, [currentCity, lang]);
 
-  // "N cities · M countries": the same city clusters the list shows.
-  const statsLine = useMemo(() => {
-    const countries = cityGroups.reduce((n, g) => n + g.countries.filter((c) => c.known).length, 0);
-    return formatCityCountryLine(cities.length, countries, lang);
-  }, [cities, cityGroups, lang]);
+  // "N countries" beside Visited cities (the rows already show the cities, so no "N cities").
+  const countryCount = useMemo(() => cityGroups.reduce((n, g) => n + g.countries.filter((c) => c.known).length, 0), [cityGroups]);
+  const countriesLine = lang === 'zh' ? `${countryCount} 个国家` : `${countryCount} ${countryCount === 1 ? 'country' : 'countries'}`;
+  // Per city: its country (in the UI language) and first and last visit, for the stamp and its line.
+  const cityFacts = useMemo(() => cities.map((c) => {
+    const saved = c.country?.trim() ?? '';
+    const code = countryCodeFromName(saved) ?? (saved ? null : countryCodeFromLatLng(c.centerLat, c.centerLng));
+    let first: string | null = null;
+    let last: string | null = null;
+    for (const p of c.places) {
+      const dates = [p.lastVisit, ...p.visitDetails.map((v) => v.date)].filter((d): d is string => !!d);
+      for (const d of dates) {
+        if (!first || d < first) first = d;
+        if (!last || d > last) last = d;
+      }
+    }
+    return { country: code ? countryLabel(code, lang) : saved || undefined, first, last };
+  }), [cities, lang]);
+  // The most recently visited city's stamp is the one pressed in when the Map opens.
+  const newestCity = useMemo(() => {
+    let best = -1;
+    cityFacts.forEach((f, i) => { if (f.last && (best < 0 || f.last > (cityFacts[best].last ?? ''))) best = i; });
+    return best;
+  }, [cityFacts]);
+  const openCity = (i: number) => { setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); };
   // Cities in the order they were visited (from visits already in memory): the globe's journey flight.
   const journey = useMemo(() => buildJourney(journeyVisitsFromCities(cities)), [cities]);
   const worldQueryTrimmed = worldQuery.trim();
@@ -1641,6 +1670,116 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
       )}
     </span>
   );
+
+  const visitsWord = (n: number) => `${n} ${n === 1 ? t('map.visit') : t('map.visits')}`;
+  const cityLabel = (city: CityCluster) => `${city.cityName} — ${city.places.length} ${lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}`;
+  /** "Since Apr 2025": when this city's stamp was first earned. */
+  const sinceLine = (i: number) => {
+    const { month, year } = stampDate(cityFacts[i]?.first ?? null);
+    if (!month || !year) return null;
+    return lang === 'zh' ? `${year}年${month}起` : `Since ${month} ${year}`;
+  };
+  const stampFor = (city: CityCluster, i: number) => {
+    const { month, year } = stampDate(cityFacts[i]?.first ?? null);
+    return (
+      <CollectibleStamp
+        look={stampLook}
+        name={city.cityName}
+        country={cityFacts[i]?.country}
+        month={month}
+        year={year}
+        lang={lang}
+        landing={i === newestCity && !reducedMotion}
+      />
+    );
+  };
+  const cityKeyDown = (i: number) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCity(i); } };
+  const pressProps = (i: number) => ({
+    onPointerDown: () => setPressedStamp(i),
+    onAnimationEnd: (e: React.AnimationEvent) => { if (e.animationName === 'doodle-stamp-press') setPressedStamp(null); },
+  });
+  const stampBox = (i: number, className: string, city: CityCluster) => (
+    <div data-testid="city-stamp" className={cn(className, pressedStamp === i && 'doodle-stamp-press')}>{stampFor(city, i)}</div>
+  );
+
+  // Layout A: one line per city, led by its stamp.
+  const renderStampRow = (city: CityCluster, i: number, countryName?: string) => {
+    // The two biggest kinds of place, in words ("3 coffee · 2 outdoors").
+    const counts = city.places.reduce<Record<string, number>>((acc, p) => {
+      const resolved = resolveCategory(p);
+      const key = categoryColors[resolved] ? resolved : 'other';
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    }, {});
+    const topKinds = Object.entries(counts).sort((a, b) => b[1] - a[1])
+      .map(([cat, count]) => ({ count, key: categoryKeys.find(k => k.id === cat)?.labelKey }))
+      .filter((k): k is { count: number; key: string } => !!k.key)
+      .slice(0, 2)
+      .map(k => `${k.count} ${lang === 'zh' ? t(k.key) : t(k.key).toLowerCase()}`);
+    const since = sinceLine(i);
+    return (
+      <div
+        key={i}
+        onClick={() => openCity(i)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={cityKeyDown(i)}
+        {...pressProps(i)}
+        aria-label={cityLabel(city)}
+        className="group w-full min-h-[44px] py-2 rounded-md hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-colors"
+      >
+        <div className="flex items-center gap-3.5">
+          {stampBox(i, 'w-[3.75rem] flex-shrink-0 py-1', city)}
+          <div className="flex-1 min-w-0">
+            <p className="break-words font-serif text-subhead font-semibold leading-snug text-foreground">{city.cityName}</p>
+            {/* One line always: the country truncates, the count never wraps. */}
+            <p data-testid="city-card-meta" className="mt-0.5 flex min-w-0 items-baseline whitespace-nowrap text-caption text-muted-foreground/60">
+              {countryName && <span className="min-w-0 truncate">{countryName}</span>}
+              <span className="shrink-0">
+                {countryName ? ' · ' : ''}{city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
+              </span>
+            </p>
+            {topKinds.length > 0 && (
+              <p data-testid="city-card-mix" className="mt-0.5 text-caption2 text-muted-foreground/60">{topKinds.join(' · ')}</p>
+            )}
+            {/* How often, and since when: the facts the stamp stands for. */}
+            <p className="mt-1 text-caption2 text-muted-foreground/70">
+              <span data-testid="city-visit-count" className="tabular-nums text-muted-foreground/70">{visitsWord(city.totalVisits)}</span>
+              {since && <span data-testid="city-first-visit">{' · '}{since}</span>}
+            </p>
+          </div>
+          <DoodleChevron
+            size={18}
+            strokeWidth={1.6}
+            className="text-muted-foreground/40 flex-shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground/70"
+          />
+        </div>
+      </div>
+    );
+  };
+
+  // Layouts B and C: a stamp with the city and its visits written under it. The month
+  // and year are on the stamp's postmark, readable at this size, so no third line.
+  const renderStampTile = (city: CityCluster, i: number) => {
+    return (
+      <div
+        data-testid="city-stamp-tile"
+        onClick={() => openCity(i)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={cityKeyDown(i)}
+        {...pressProps(i)}
+        aria-label={cityLabel(city)}
+        className="block w-full cursor-pointer rounded-md p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      >
+        {stampBox(i, 'mx-auto w-[88%]', city)}
+        <p className="mt-2 break-words font-serif text-footnote font-semibold leading-snug text-foreground">{city.cityName}</p>
+        <p className="text-caption2 text-muted-foreground/70">
+          <span data-testid="city-visit-count" className="tabular-nums">{visitsWord(city.totalVisits)}</span>
+        </p>
+      </div>
+    );
+  };
 
   return (
     <div className="flex-1 flex flex-col pb-6">
@@ -1689,19 +1828,42 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
           )}
         />
         </>
-      ) : isPhone ? null : (
-        <header className="flex-shrink-0 px-5 pb-3 pt-1 sm:pb-4 sm:pt-4">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-footnote font-medium tabular-nums text-muted-foreground/70">{statsLine}</p>
-            </div>
+      ) : (
+        <div className="flex-shrink-0 px-5 pb-1 pt-1 sm:pb-3 sm:pt-4">
+          {/* Top of the page: find a place, and the Day route beside it. */}
+          <div data-testid="map-top-row" className="flex items-center gap-3 lg:max-w-xl">
+            {cities.length > 0 ? (
+              <label className="flex min-w-0 flex-1 items-center gap-2 border-b border-border/50 focus-within:border-primary/60">
+                <Search size={15} strokeWidth={2} aria-hidden className="flex-shrink-0 text-muted-foreground/60" />
+                <input
+                  type="text"
+                  data-testid="world-place-search"
+                  value={worldQuery}
+                  onChange={(e) => setWorldQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') setWorldQuery(''); }}
+                  placeholder={lang === 'zh' ? '找地点…' : 'Find a place…'}
+                  aria-label={lang === 'zh' ? '找地点' : 'Find a place'}
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  className="min-h-[44px] min-w-0 flex-1 bg-transparent font-handwriting text-callout text-foreground placeholder:text-muted-foreground/55 focus:outline-none"
+                />
+                {worldQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setWorldQuery('')}
+                    aria-label={lang === 'zh' ? '清除' : 'Clear'}
+                    className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </label>
+            ) : <div className="flex-1" />}
             <Button
               type="button"
               variant="ghost"
               onClick={() => setShowDayRoute(true)}
-              className={cn(
-                'h-11 min-w-11 flex-shrink-0 gap-1.5 rounded-md px-1 text-footnote font-medium text-muted-foreground hover:bg-transparent hover:text-foreground',
-              )}
+              className="h-11 min-w-11 flex-shrink-0 gap-1.5 rounded-md px-1 font-handwriting text-footnote font-normal text-muted-foreground hover:bg-transparent hover:text-foreground"
               aria-label={lang === 'zh' ? '一天的路线' : 'Day route'}
               title={lang === 'zh' ? '一天的路线' : 'Day route'}
             >
@@ -1709,7 +1871,42 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
               {lang === 'zh' ? '一天的路线' : 'Day route'}
             </Button>
           </div>
-        </header>
+          {/* Matches open right under the search line, above the globe. */}
+          {worldQueryTrimmed && (
+            <div className="mt-1 max-h-[45vh] overflow-y-auto lg:max-w-xl" data-testid="world-place-results">
+              {worldHits.length === 0 ? (
+                <p className="py-3 font-handwriting text-callout text-muted-foreground/70">
+                  {lang === 'zh' ? `没有找到「${worldQueryTrimmed}」` : `Nothing matched “${worldQueryTrimmed}”.`}
+                </p>
+              ) : (
+                <ul className="space-y-0.5">
+                  {worldHits.map((hit) => {
+                    const label = displayPlaceName(hit.place.name, lang);
+                    return (
+                      <li key={`${hit.cityIndex}-${hit.place.id ?? hit.place.name}`}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWorldQuery('');
+                            openCity(hit.cityIndex);
+                            setSelectedPlace(hit.place.name);
+                            openPlaceDetail(hit.place);
+                          }}
+                          className="flex min-h-[44px] w-full items-baseline gap-2 rounded-md py-2 text-left hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        >
+                          <span className={cn('min-w-0 break-words font-handwriting text-callout text-foreground', label.unnamed && 'italic text-muted-foreground/60')}>{label.text}</span>
+                          <span className="ml-auto flex-shrink-0 text-caption text-muted-foreground/70">
+                            {[hit.cityName, hit.country].filter(Boolean).join(' · ')}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {/* Toolbar — category chips only. Search lives in the "All places" row below the map. */}
@@ -1770,19 +1967,6 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
 
       {/* Map - hide when detail is open to prevent marker bleed */}
       <div className="relative mx-4 sm:mx-5" style={{ display: showPlaceDetail ? 'none' : undefined }}>
-        {/* Phones: Day route is a small ink icon in the globe's empty top-left corner, not a header row. */}
-        {isPhone && viewMode === 'world' && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => setShowDayRoute(true)}
-            className="absolute left-0 top-0 z-10 h-11 w-11 p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-            aria-label={lang === 'zh' ? '一天的路线' : 'Day route'}
-            title={lang === 'zh' ? '一天的路线' : 'Day route'}
-          >
-            {routeIcon(18)}
-          </Button>
-        )}
         {MAP_SAFE_MODE || mapPreviewFailed ? (
           <div
             className={cn(
@@ -1833,7 +2017,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
                 maxVisits={maxCityVisits}
                 focus={recentFocus}
                 lang={lang}
-                onEnterCity={(index) => { setSelectedPlace(null); setSelectedCityIdx(index); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); }}
+                onEnterCity={openCity}
                 onFail={() => setMapPreviewFailed(true)}
                 autoSpin={!showDayRoute}
                 journey={journey}
@@ -1844,182 +2028,41 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, isDemo, o
         )}
       </div>
 
-      {/* World view: one quiet search line under the globe */}
-      {viewMode === 'world' && cities.length > 0 && (
-        <div className="mx-5 mt-2 flex items-center gap-2 border-b border-border/50 focus-within:border-primary/60">
-          <Search size={15} strokeWidth={2} className="flex-shrink-0 text-muted-foreground/60" />
-          <input
-            type="text"
-            data-testid="world-place-search"
-            value={worldQuery}
-            onChange={(e) => setWorldQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Escape') setWorldQuery(''); }}
-            placeholder={lang === 'zh' ? '找地点…' : 'Find a place…'}
-            aria-label={lang === 'zh' ? '找地点' : 'Find a place'}
-            enterKeyHint="search"
-            autoComplete="off"
-            className="min-h-[44px] min-w-0 flex-1 bg-transparent font-handwriting text-callout text-foreground placeholder:text-muted-foreground/55 focus:outline-none"
-          />
-          {worldQuery && (
-            <button
-              type="button"
-              onClick={() => setWorldQuery('')}
-              aria-label={lang === 'zh' ? '清除' : 'Clear'}
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* World view: latest travel stamps, between the globe and the city list */}
-      {viewMode === 'world' && onOpenPostmarks && !worldQueryTrimmed && (
-        <TravelStampStrip
-          className="mt-1 px-5"
-          limit={8}
-          cities={placesData?.cities}
-          moments={moments}
-          momentFallback={isDemo}
-          onSeeAll={onOpenPostmarks}
-          onOpenCity={(cityId, center) => {
-            const saved = placesData?.cities.find((c) => c.id === cityId);
-            const target = center ?? (saved ? { name: saved.name, lat: saved.lat, lng: saved.lng } : null);
-            if (target) onFocusLocation?.(target);
-          }}
-        />
-      )}
-
-      {/* World view: city cards */}
-      {viewMode === 'world' && worldQueryTrimmed && (
-        <div className="px-5 mt-3 flex-1 overflow-y-auto" data-testid="world-place-results">
-          {worldHits.length === 0 ? (
-            <p className="py-6 font-handwriting text-callout text-muted-foreground/70">
-              {lang === 'zh' ? `没有找到「${worldQueryTrimmed}」` : `Nothing matched “${worldQueryTrimmed}”.`}
-            </p>
-          ) : (
-            <ul className="space-y-0.5">
-              {worldHits.map((hit) => {
-                const label = displayPlaceName(hit.place.name, lang);
-                return (
-                  <li key={`${hit.cityIndex}-${hit.place.id ?? hit.place.name}`}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWorldQuery('');
-                        setActiveCategory('all');
-                        setPlaceQuery('');
-                        setSelectedCityIdx(hit.cityIndex);
-                        setViewMode('city');
-                        setSelectedPlace(hit.place.name);
-                        openPlaceDetail(hit.place);
-                      }}
-                      className="flex min-h-[44px] w-full items-baseline gap-2 rounded-md py-2 text-left hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                      <span className={cn('min-w-0 break-words font-handwriting text-callout text-foreground', label.unnamed && 'italic text-muted-foreground/60')}>{label.text}</span>
-                      <span className="ml-auto flex-shrink-0 text-caption text-muted-foreground/70">
-                        {[hit.cityName, hit.country].filter(Boolean).join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      )}
-
+      {/* World view: one section under the globe. Every visited city carries its own travel stamp. */}
       {viewMode === 'world' && !worldQueryTrimmed && (
-        <div className="px-5 mt-4 flex-1 overflow-y-auto">
-          <h2 className="font-handwriting text-headline font-normal text-foreground mb-2">
-            {lang === 'zh' ? '到访城市' : 'Visited cities'}
-          </h2>
+        <section data-testid="map-layout" data-layout={mapLayout} className="mt-3 flex-1 px-5 sm:mt-4">
+          <div className="mb-2 flex items-baseline gap-2">
+            <h2 className="font-handwriting text-headline font-normal text-foreground">
+              {lang === 'zh' ? '到访城市' : 'Visited cities'}
+            </h2>
+            {countryCount > 0 && (
+              <span data-testid="visited-count" className="text-caption text-muted-foreground">{countriesLine}</span>
+            )}
+            {onOpenPostmarks && cities.length > 0 && (
+              <button
+                type="button"
+                onClick={onOpenPostmarks}
+                className="ml-auto min-h-[44px] -my-3 flex-shrink-0 font-handwriting text-footnote text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                {lang === 'zh' ? '集邮册' : 'Stamp album'}
+              </button>
+            )}
+          </div>
           {cities.length === 0 ? (
-            <div className="text-center py-12">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-secondary/60 flex items-center justify-center mb-3">
-                <Globe size={22} className="text-muted-foreground/40" />
-              </div>
-              <p className="text-muted-foreground/60 text-sm">{t('map.noPlaces')}</p>
-              <p className="text-xs text-muted-foreground/40 mt-1">{t('map.noPlacesHint')}</p>
+            <div className="py-6">
+              <p className="font-handwriting text-callout text-muted-foreground">{t('map.noPlaces')}</p>
+              <p className="mt-1 text-footnote text-muted-foreground/70">{t('map.noPlacesHint')}</p>
             </div>
+          ) : mapLayout === 'c' ? (
+            <ul data-testid="city-shelf" className="-mx-5 flex items-start gap-4 overflow-x-auto px-5 pb-3 pt-2 no-scrollbar">
+              {cities.map((city, i) => <li key={i} className="w-[6.25rem] flex-shrink-0">{renderStampTile(city, i)}</li>)}
+            </ul>
+          ) : mapLayout === 'b' ? (
+            renderCityGroups((city, i) => <div key={i}>{renderStampTile(city, i)}</div>, 'grid grid-cols-3 items-start gap-x-4 gap-y-5 pt-1 sm:grid-cols-4 lg:grid-cols-6')
           ) : (
-            <div className="space-y-2">
-              {renderCityGroups((city, i, countryName) => {
-                // Colour each city by the kinds of places it holds. Build an
-                // ordered category breakdown so the card shows a real palette
-                // (food red, coffee brown, park green, culture purple…) instead
-                // of one flat terracotta.
-                const counts = city.places.reduce<Record<string, number>>((acc, p) => {
-                  const resolved = resolveCategory(p);
-                  const key = categoryColors[resolved] ? resolved : 'other';
-                  acc[key] = (acc[key] || 0) + 1;
-                  return acc;
-                }, {});
-                const breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-                const dominantCategory = breakdown[0]?.[0] ?? 'other';
-                const topKinds = breakdown
-                  .map(([cat, count]) => ({ count, key: categoryKeys.find(k => k.id === cat)?.labelKey }))
-                  .filter((k): k is { count: number; key: string } => !!k.key)
-                  .slice(0, 2)
-                  .map(k => `${k.count} ${lang === 'zh' ? t(k.key) : t(k.key).toLowerCase()}`);
-                const landmark = landmarkFor(city.cityName);
-                return (
-                  <div
-                    key={i}
-                    onClick={() => { setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); }}
-                    onPointerDown={() => setPressedStamp(i)}
-                    onAnimationEnd={(e) => { if (e.animationName === 'doodle-stamp-press') setPressedStamp(null); }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedPlace(null); setSelectedCityIdx(i); setViewMode('city'); setActiveCategory('all'); setPlaceQuery(''); } }}
-                    aria-label={`${city.cityName} — ${city.places.length} ${lang === 'zh' ? '个地点' : 'places'}`}
-                    className="group w-full min-h-[44px] py-2.5 rounded-md hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer transition-colors life-map-card-enter"
-                    style={{ animationDelay: `${i * 60}ms` }}
-                  >
-                    <div className="flex items-center gap-3">
-                      {landmark ? (
-                        <CityLandmark
-                          landmark={landmark}
-                          className={`${CITY_STAMP_CLASS} overflow-hidden rounded-lg${pressedStamp === i ? ' doodle-stamp-press' : ''}`}
-                        />
-                      ) : (
-                        <CityMonogram
-                          name={city.cityName}
-                          className={`flex items-center justify-center ${CITY_STAMP_CLASS}${pressedStamp === i ? ' doodle-stamp-press' : ''}`}
-                        />
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="break-words font-serif text-subhead font-semibold leading-snug text-foreground">{city.cityName}</p>
-                        {/* One line always: the country truncates, the count never wraps. */}
-                        <p data-testid="city-card-meta" className="mt-0.5 flex min-w-0 items-baseline whitespace-nowrap text-caption text-muted-foreground/60">
-                          {countryName && <span className="min-w-0 truncate">{countryName}</span>}
-                          <span className="shrink-0">
-                            {countryName ? ' · ' : ''}{city.places.length} {lang === 'zh' ? '个地点' : (city.places.length === 1 ? 'place' : 'places')}
-                          </span>
-                        </p>
-                        {/* Category mix, in words: the two biggest kinds of place ("3 coffee · 2 outdoors") */}
-                        {topKinds.length > 0 && (
-                          <p data-testid="city-card-mix" className="mt-1 text-caption2 text-muted-foreground/60">
-                            {topKinds.join(' · ')}
-                          </p>
-                        )}
-                      </div>
-                      <span data-testid="city-visit-count" className="flex-shrink-0 whitespace-nowrap text-caption tabular-nums text-muted-foreground/70">
-                        {city.totalVisits} {city.totalVisits === 1 ? t('map.visit') : t('map.visits')}
-                      </span>
-                      <DoodleChevron
-                        size={18}
-                        strokeWidth={1.6}
-                        className="text-muted-foreground/40 flex-shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground/70"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <div className="space-y-2">{renderCityGroups(renderStampRow)}</div>
           )}
-
-        </div>
+        </section>
       )}
 
       {/* City view: places list */}

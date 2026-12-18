@@ -99,11 +99,12 @@ test.describe('desktop sheet pages keep the sidebar', () => {
     });
   }
 
-  test('Postmarks opens from the Map stamp strip, with Map selected', async ({ page }) => {
+  // Map redesign (2026-12): the stamp strip merged into Visited cities; its "See all" is now "Stamp album".
+  test('Postmarks opens from the Map stamp album link, with Map selected', async ({ page }) => {
     await openDemo(page);
     const aside = page.getByRole('complementary');
     await aside.getByRole('button', { name: 'Map', exact: true }).click();
-    await page.getByRole('button', { name: 'See all' }).click();
+    await page.getByRole('button', { name: 'Stamp album' }).click();
     await expect(aside.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     // One home each: the Map's page is travel only, no Keepsakes tab.
