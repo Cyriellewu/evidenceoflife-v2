@@ -7,6 +7,7 @@ import { DoodleCheckbox } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
+import { RecapSticker } from '@/components/views/today/RecapSticker';
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { prefersReducedMotion } from '@/lib/reducedMotion';
@@ -17,8 +18,8 @@ import {
 } from '@/lib/foodWheel';
 
 // "What to eat" is a small card you open from the Recap and draw lots in (抽签):
-// shake the stick cup and the pick comes out as a small sticky note with only the
-// dish name written on it, with "Draw again" and "Stick on today" under it. No
+// shake the stick cup and the pick comes out as a small sticky note with the dish's
+// sticker and its name written on it, with "Draw again" and "Stick on today" under it. No
 // heading and no close cross: the dialog is named for screen readers, and a tap
 // outside, Esc or (on a phone) a swipe down closes it. The cup stands for the
 // whole list (edited behind a quiet foot link). Stick the dish on today and the
@@ -414,7 +415,7 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
             <div aria-live="polite" className="min-h-[1px] w-full">
               {showNote && result && landed && (
                 <div data-testid="food-wheel-result" className="flex flex-col items-center gap-5 pt-3">
-                  {/* A small sticky note, taped on, with only the dish name written on it. */}
+                  {/* A small sticky note, taped on, with the dish's die-cut sticker (the one the Recap shows once stuck) and its name. */}
                   <div
                     key={landed.n}
                     data-testid="food-wheel-result-sticker"
@@ -422,6 +423,7 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
                     style={{ ['--food-tilt' as string]: `${slipTilt(result.id)}deg` }}
                   >
                     <Tape className="-top-2 left-1/2 -translate-x-1/2 rotate-3" />
+                    <RecapSticker kind={`dish-${result.art}`} color="hsl(var(--primary))" seed={result.id} size={88} className="mx-auto mb-1" />
                     <p data-testid="food-wheel-result-name" className="break-words font-handwriting text-title2 leading-snug">{label(result, zh)}</p>
                   </div>
 
