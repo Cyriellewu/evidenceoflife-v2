@@ -561,3 +561,11 @@ Owner: "The Map needs a redesign. The only thing I'm happy with is the globe; ev
 - **Three page layouts, `?mapLayout=a|b|c` (temporary, default a):** A stamp list (chosen default: every fact in words beside the stamp, nothing to decode). B stamp album: a 3-column grid of bigger stamps with the name and visits under each. C stamp shelf: one sideways row of stamps under the globe.
 - **Motion:** on opening, the most recently visited city's stamp is pressed onto the page (drop, squash, settle) and then the cancellation is struck over it. Pressing a row gives its stamp the short press scale. All off under prefers-reduced-motion.
 - **Rejected:** keeping the separate shelf with bigger stamps (still two lists of the same cities); "Since …" as a third line under grid tiles (wrapped at 390px; the date is readable on the tile's postmark).
+
+### Swipe reveals Delete; it never deletes by itself (2026-12-19)
+
+Owner: "不是啊task里面左滑可以出来删除哪个button点了才能删除不是划了就删了".
+A left swipe on a task or checklist row slides it open to show a red Delete
+button (iOS style). Only a tap on that button deletes. A short swipe springs
+back, and a tap on the row, a tap elsewhere or a right swipe closes it.
+Rejected: deleting as soon as the swipe passes a threshold.
