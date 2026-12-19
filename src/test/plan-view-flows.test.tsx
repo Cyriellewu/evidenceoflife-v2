@@ -488,7 +488,7 @@ describe('PlanView task delete on phone (owner report)', () => {
     return screen.getByText(title).closest('[data-task-row]') as HTMLElement;
   }
 
-  it('swiping a task row left deletes it through the normal delete, with Undo', async () => {
+  it('swiping a task row left reveals Delete; only tapping it deletes, with Undo', async () => {
     renderPlan();
     await screen.findByText('Draft project notes');
     const row = rowOf('Draft project notes');
@@ -496,6 +496,10 @@ describe('PlanView task delete on phone (owner report)', () => {
     fireEvent.pointerMove(row, { clientX: 240, clientY: 100, pointerId: 1, pointerType: 'touch' });
     fireEvent.pointerMove(row, { clientX: 160, clientY: 100, pointerId: 1, pointerType: 'touch' });
     fireEvent.pointerUp(row, { clientX: 160, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    // Owner: the swipe alone must not delete.
+    expect(spies.deleteTodo).not.toHaveBeenCalled();
+    expect(screen.getByText('Draft project notes')).toBeInTheDocument();
+    fireEvent.click(within(row.closest('[data-testid="swipe-row"]') as HTMLElement).getByTestId('swipe-delete'));
     await waitFor(() => expect(screen.queryByText('Draft project notes')).not.toBeInTheDocument());
     expect(spies.deleteTodo).toHaveBeenCalledWith(`demo-todo-2-${DATE}`);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
