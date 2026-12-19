@@ -69,13 +69,15 @@ describe('Travel tab of the postmark album', () => {
     expect(onOpenCity).toHaveBeenCalledWith('c2', { name: 'Tokyo', lat: 35.68, lng: 139.7 });
   });
 
-  it('a city doodle stands in the stamp where one exists, else the initial', () => {
+  it('uses the same engraved stamps as the Map list, for cities and countries', () => {
     wrap(<PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} cities={[city('p', 'Paris', 'France', ['2024-06-03']), cities[3]]} />);
     openTravel();
-    const [paris, spring] = screen.getAllByTestId('travel-city-item');
-    expect(paris.querySelector('[data-doodle-landmark]')).not.toBeNull();
-    expect(spring.querySelector('[data-doodle-landmark]')).toBeNull();
-    expect(spring).toHaveTextContent('S');
+    for (const item of screen.getAllByTestId('travel-city-item')) {
+      expect(item.querySelector('[data-testid="collectible-stamp"]')).not.toBeNull();
+    }
+    for (const item of screen.getAllByTestId('travel-country-item')) {
+      expect(item.querySelector('[data-testid="collectible-stamp"]')).not.toBeNull();
+    }
   });
 
   it('leaves at least a third of each page empty', () => {
