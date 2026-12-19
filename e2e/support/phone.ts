@@ -24,6 +24,11 @@ export async function pickTodayPane(page: Page, name: TodayPaneLabel) {
   await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
+/** On a phone, Day opens on Recap: move to Tasks before reaching for anything on the task list. */
+export async function showTasksIfPhone(page: Page) {
+  if (await page.getByTestId('today-switcher-dock').count()) await pickTodayPane(page, 'Tasks');
+}
+
 /** A phone opens Day on the Recap pane; specs that need Tasks or Timeline move there explicitly. */
 export async function switchToRecap(page: Page) {
   await pickTodayPane(page, 'Recap');
@@ -34,11 +39,13 @@ export async function switchToRecap(page: Page) {
  * Day (shown only while a deadline is open). Land on Day (the Tasks pane) and open it.
  */
 export async function openFromPlan(page: Page, name: 'Upcoming') {
+  await showTasksIfPhone(page);
   await page.getByTestId('plan-shortcuts').getByRole('button', { name }).click();
 }
 
 /** Notes has no nav row: it opens from the small sticky note under Day's task list. */
 export async function openNotesFromDay(page: Page) {
+  await showTasksIfPhone(page);
   await page.getByTestId('day-sticky-note').click();
   await expect(page.getByTestId('day-sticky-note')).toHaveCount(0);
 }

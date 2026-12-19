@@ -113,10 +113,18 @@ export function SlidingSegmented<T extends string>({
       }
     };
     apply();
-    if (typeof ResizeObserver === 'undefined') return;
+    // Web fonts (the handwriting labels) can land after the first measure; a stale
+    // "overflowing" read leaves touch-pan-x on and the browser eats the thumb drag.
+    let live = true;
+    document.fonts?.ready?.then(() => { if (live) apply(); });
+    if (typeof ResizeObserver === 'undefined') return () => { live = false; };
     const ro = new ResizeObserver(() => { everPlaced.current = false; apply(); });
     buttonRefs.current.forEach(b => b && ro.observe(b));
-    return () => ro.disconnect();
+    // The track itself too: a dock that grows open re-measures once it has its
+    // full width, so an "overflowing" read taken mid-animation (which hands the
+    // horizontal pan to the browser and kills the thumb drag) does not stick.
+    if (rootRef.current) ro.observe(rootRef.current);
+    return () => { live = false; ro.disconnect(); };
   }, [selectedIndex, options.length, progress, measure, place]);
 
   const fingerX = (e: ReactPointerEvent) => e.clientX - (rootRef.current?.getBoundingClientRect().left ?? 0);

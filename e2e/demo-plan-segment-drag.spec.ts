@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { showTasksIfPhone } from './support/phone';
 
 // Dragging a task between the Plan list's time segments (Morning -> Afternoon).
 // Rows only used the HTML5 `draggable` API, which a finger never triggers on a
@@ -10,6 +11,7 @@ async function openGrouped(page: Page) {
   await page.addInitScript(() => localStorage.setItem('plan-list-default', 'grouped'));
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  await showTasksIfPhone(page);
   await expect(page.getByRole('button', { name: /^Afternoon/ })).toBeVisible();
 }
 

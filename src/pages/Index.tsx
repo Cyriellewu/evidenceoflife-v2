@@ -164,8 +164,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     !landingDemoMode && !isEmbeddedDemo && isFirstRunAccount({ isDemo, createdAt: user?.created_at })
   ));
   const [guideDismissed, setGuideDismissed] = useState(() => isFirstRunGuideDismissed(user?.id));
-  // Plan (Tasks pane on a phone) is the default on every screen size. Phones
-  // used to open on Recap; Recap is one swipe/tap away on the switcher.
   // Owner: on a phone, Day opens on Recap ("手机版点进去先是recap页面"); desktop keeps Plan.
   const [todayMode, setTodayMode] = useState<TodayMode>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'recap' : 'plan',
@@ -643,7 +641,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
   // Reopening the app on a phone resumes the page as it was left (the JS state
   // survives), so a Recap left open came back as the "default". After a long
-  // time away it is a fresh open: Day, Plan, Tasks pane. A sub-page, the voice
+  // time away it is a fresh open: Day on the Recap pane (owner). A sub-page, the voice
   // sheet or the food card left open is kept (it may hold unsaved input).
   useLongAwayReturn({
     enabled: isMobile && !isEmbeddedDemo,
@@ -651,7 +649,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       if (activeSheet || voiceSheetOpen || foodOpen) return;
       setMobileNavOpen(false);
       writePlanMobilePane('list');
-      setTodayMode('plan');
+      setTodayMode('recap');
       goToTab('today');
     },
   });
