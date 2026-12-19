@@ -24,7 +24,7 @@ export async function pickTodayPane(page: Page, name: TodayPaneLabel) {
   await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
-/** A phone opens Plan on the Tasks pane; specs that exercise Recap content move there explicitly. */
+/** A phone opens Day on the Recap pane; specs that need Tasks or Timeline move there explicitly. */
 export async function switchToRecap(page: Page) {
   await pickTodayPane(page, 'Recap');
 }

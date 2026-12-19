@@ -166,7 +166,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const [guideDismissed, setGuideDismissed] = useState(() => isFirstRunGuideDismissed(user?.id));
   // Plan (Tasks pane on a phone) is the default on every screen size. Phones
   // used to open on Recap; Recap is one swipe/tap away on the switcher.
-  const [todayMode, setTodayMode] = useState<TodayMode>('plan');
+  // Owner: on a phone, Day opens on Recap ("手机版点进去先是recap页面"); desktop keeps Plan.
+  const [todayMode, setTodayMode] = useState<TodayMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'recap' : 'plan',
+  );
   const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
   // Words already dictated in a composer, handed to the smart sorter.
   const [voiceSeed, setVoiceSeed] = useState<string | null>(null);
@@ -328,18 +331,18 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     if (user?.id && !isDemo && !landingDemoMode && activeTab === 'today' && todayMode === 'recap') trackRecapViewed(user.id);
   }, [user?.id, isDemo, landingDemoMode, activeTab, todayMode]);
 
-  // Coming back to Plan from another page starts on Tasks again (phone default);
-  // switching panes while on Plan is kept.
+  // Coming back to Day from another page starts on Recap again on a phone (its
+  // Plan sub-pane resets to Tasks); switching panes while on Day is kept.
   useEffect(() => {
     if (activeTab === 'today') return;
     writePlanMobilePane('list');
-    if (isMobile) setTodayMode('plan');
+    if (isMobile) setTodayMode('recap');
   }, [activeTab, isMobile]);
 
   // A first-run phone user must see the list pane (where the guide lives), even
   // if this device last used the timeline pane for another account.
   useEffect(() => {
-    if (showFirstRunGuide) writePlanMobilePane('list');
+    if (showFirstRunGuide) { writePlanMobilePane('list'); setTodayMode('plan'); }
     // Once, on mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
