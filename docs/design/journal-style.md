@@ -561,3 +561,10 @@ Owner: "The Map needs a redesign. The only thing I'm happy with is the globe; ev
 - **Three page layouts, `?mapLayout=a|b|c` (temporary, default a):** A stamp list (chosen default: every fact in words beside the stamp, nothing to decode). B stamp album: a 3-column grid of bigger stamps with the name and visits under each. C stamp shelf: one sideways row of stamps under the globe.
 - **Motion:** on opening, the most recently visited city's stamp is pressed onto the page (drop, squash, settle) and then the cancellation is struck over it. Pressing a row gives its stamp the short press scale. All off under prefers-reduced-motion.
 - **Rejected:** keeping the separate shelf with bigger stamps (still two lists of the same cities); "Since …" as a third line under grid tiles (wrapped at 390px; the date is readable on the tile's postmark).
+
+### Gym gets its own sticker (2026-12-19)
+
+Owner: "gym这么常见都没有对应贴纸吗？？？？" ("小小gym一下" wore the running shoe).
+Gym / workout / 健身 / 撸铁 / 练腿 … and 🏋️ 💪 now wear a dumbbell sticker: navy
+plates, tomato outer plates and a cream bar, in the existing sticker paints.
+Running, walking, yoga and swimming keep the shoe.
