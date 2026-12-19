@@ -561,3 +561,13 @@ Owner: "The Map needs a redesign. The only thing I'm happy with is the globe; ev
 - **Three page layouts, `?mapLayout=a|b|c` (temporary, default a):** A stamp list (chosen default: every fact in words beside the stamp, nothing to decode). B stamp album: a 3-column grid of bigger stamps with the name and visits under each. C stamp shelf: one sideways row of stamps under the globe.
 - **Motion:** on opening, the most recently visited city's stamp is pressed onto the page (drop, squash, settle) and then the cancellation is struck over it. Pressing a row gives its stamp the short press scale. All off under prefers-reduced-motion.
 - **Rejected:** keeping the separate shelf with bigger stamps (still two lists of the same cities); "Since …" as a third line under grid tiles (wrapped at 390px; the date is readable on the tile's postmark).
+
+### Landing reads less "AI" (2026-12-19)
+
+Owner: "landinglage有没有做出对应的修改 我觉得太ai了". Cut the numbered 1–4 steps
+and the three abstract outcome columns ("更少重建 / 更诚实的进展 / 更丰厚的档案").
+In their place: three real demo screens (today's tasks, the month calendar with
+photo prints, the globe with a city stamp), taped in like journal pages, each
+with one plain handwritten line. The hero Recap shot is taped too. The meta
+line is a sentence, not "A · B · C", and the closing line is "今天过得怎么样？记一笔吧。".
+Kept: the owner-approved headline, one primary CTA, no nav, FAQ.
