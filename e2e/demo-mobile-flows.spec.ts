@@ -38,7 +38,7 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByText('Nothing due. Type a deadline below')).toHaveCount(0);
 
     await goViaNav(page, 'Day');
-    // Coming back to Plan on a phone lands on Tasks again.
+    // Upcoming was opened from the Tasks list, so Day comes back on Tasks (its parent).
     await expect(todayTab(page, 'Tasks')).toHaveAttribute('aria-selected', 'true');
   });
 
