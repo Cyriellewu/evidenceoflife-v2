@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { DoodlePaperPlane } from '@/components/doodles';
 import type { Map as MapLibreMap, GeoJSONSource, Popup, Marker, MapMouseEvent, ExpressionSpecification } from 'maplibre-gl';
 import { GLOBE_ATTRIBUTION, LIFE_MAP_COLOR, VECTOR_STYLE_URLS, webglAvailable } from '@/lib/mapBasemap';
-import { clusterCitiesForZoom, globeFraming, type GlobeCity } from '@/lib/lifeGlobe';
+import { clusterCitiesForZoom, GLOBE_FLOOR_SLACK, globeFraming, type GlobeCity } from '@/lib/lifeGlobe';
 import { readAccentTriplet } from '@/lib/accentPalette';
 import { doodlePinImage } from '@/lib/doodlePin';
 import { doodlePlaneImage } from '@/lib/doodlePlane';
@@ -390,10 +390,24 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       const markCenter = () => {
         const c = m.getCenter();
         container.dataset.center = `${c.lng.toFixed(2)},${c.lat.toFixed(2)}`;
+        container.dataset.zoom = m.getZoom().toFixed(2);
       };
       m.once('load', markCenter);
-      m.on('moveend', (e: { spin?: boolean }) => {
+      // The whole-sphere fit is also the floor: the resting globe never stays smaller.
+      // Owner, 2026-12-20 ("电脑版上这个地球也太小了"): scrolling the page with the
+      // pointer over the desktop globe zoomed it out to minZoom 0.5, a ~260px ball
+      // in a 1300px frame, and nothing brought it back. Any zoom-out below the fit
+      // (wheel, pinch, an interrupted intro) eases back once the camera settles.
+      // (Not setMinZoom: MapLibre's globe shifts that limit with latitude.) Armed once
+      // the intro, which starts further out on purpose, has ended or been cut short.
+      let floorArmed = !intro;
+      m.on('moveend', (e: { spin?: boolean; intro?: boolean; journey?: boolean }) => {
         markCenter();
+        if (e.intro) floorArmed = true;
+        if (floorArmed && !journeyActive && !e.journey && m.getZoom() < frame.zoom - GLOBE_FLOOR_SLACK) {
+          m.easeTo({ zoom: frame.zoom, duration: reduced?.matches ? 0 : 400, essential: true });
+          return;
+        }
         if (e.spin) spinStep(); else schedule();
       });
       // Only note the touch. Never call m.stop() here: it also cancels the drag
@@ -406,6 +420,14 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
         container.addEventListener(type, interrupt, { passive: true, capture: true });
         cleanups.push(() => container.removeEventListener(type, interrupt, { capture: true }));
       }
+      // At the floor, scrolling down over the globe scrolls the page (to the
+      // city list) instead of being swallowed by a zoom that cannot go further.
+      // Pinch (ctrlKey) stays with the map so it never zooms the browser page.
+      const passWheel = (e: WheelEvent) => {
+        if (e.deltaY > 0 && !e.ctrlKey && !journeyActive && m.getZoom() <= frame.zoom + GLOBE_FLOOR_SLACK) e.stopPropagation();
+      };
+      container.addEventListener('wheel', passWheel, { passive: true, capture: true });
+      cleanups.push(() => container.removeEventListener('wheel', passWheel, { capture: true }));
       const onVisibility = () => { if (!document.hidden) schedule(); };
       document.addEventListener('visibilitychange', onVisibility);
       cleanups.push(() => document.removeEventListener('visibilitychange', onVisibility));

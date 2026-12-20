@@ -143,7 +143,12 @@ describe('World map frame', () => {
     render(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     const frame = await screen.findByTestId('map-frame');
     expect(frame.className).toContain('h-[min(100vw,64vh)]');
-    expect(frame.className).toMatch(/lg:h-\[clamp\(560px,/);
+    expect(frame.className).toContain('lg:h-[var(--globe-h)]');
+    expect(frame.className).toMatch(/lg:\[--globe-h:clamp\(560px,calc\(100vh_-_12rem\),880px\)\]/);
+    // Desktop (owner: "电脑版上这个地球也太小了"): not a 1300px-wide strip around a small ball;
+    // the frame is centred and only a little wider than tall.
+    expect(frame.className).toContain('lg:max-w-[calc(var(--globe-h)*1.3)]');
+    expect(frame.className).toContain('lg:mx-auto');
   });
 
   it('lets the globe float on the page with no card border or shadow', async () => {
