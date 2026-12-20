@@ -2,6 +2,7 @@ import { useEffect, useRef, type MouseEvent } from 'react';
 import { cn } from '@/lib/utils';
 import { StorageImage } from '@/components/StorageImage';
 import { DoodleX } from '@/components/DoodleCircle';
+import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
 
 /**
  * The one full-screen photo viewer. Tapping the backdrop (anywhere that is not
@@ -35,6 +36,8 @@ export function PhotoLightbox({
   note?: string;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  // Back (browser, phone swipe) closes the viewer, not the page under it.
+  useBackToCloseWhileMounted(onClose);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 

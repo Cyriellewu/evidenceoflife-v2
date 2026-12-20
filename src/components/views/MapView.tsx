@@ -492,6 +492,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
   const [showPlaceDetail, setShowPlaceDetail] = useState<PlaceInfo | null>(null);
   // Full-screen photo from the place sheet (tap = zoom, never navigates).
   const [photoViewer, setPhotoViewer] = useState<string | null>(null);
+  // A place's full-screen sheet is one more level over the city: Back closes it.
+  useBackToClose({
+    field: 'eolMapPlace',
+    openKey: showPlaceDetail ? 'place' : null,
+    close: () => { setPhotoViewer(null); setShowPlaceDetail(null); setSelectedPlace(null); },
+  });
   useEffect(() => {
     if (!photoViewer) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPhotoViewer(null); };
@@ -1617,13 +1623,6 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
         );
   };
 
-  const allCrumb = lang === 'zh' ? '全部' : 'All';
-  const currentCountryLabel = useMemo(() => {
-    if (!currentCity) return '';
-    const saved = currentCity.country?.trim() ?? '';
-    const code = countryCodeFromName(saved) ?? (saved ? null : countryCodeFromLatLng(currentCity.centerLat, currentCity.centerLng));
-    return code ? countryLabel(code, lang) : saved;
-  }, [currentCity, lang]);
 
   // "N countries" beside Visited cities (the rows already show the cities, so no "N cities").
   const countryCount = useMemo(() => cityGroups.reduce((n, g) => n + g.countries.filter((c) => c.known).length, 0), [cityGroups]);
@@ -1789,32 +1788,22 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
         <>
         <PageHeader
           className="px-5 pb-2 pt-2 sm:pb-3 sm:pt-3"
-          // Desktop: a breadcrumb instead of a lone back arrow — "Life Map /
-          // New York", where the first part goes back.
+          // Owner (2026-12): no "All › United States › New York" breadcrumb.
+          // The city's name, with one back arrow like the place sheet; Back
+          // and the phone's edge swipe do the same (useBackToClose).
           title={
-            <nav aria-label={lang === 'zh' ? '层级' : 'Breadcrumb'} className="flex min-w-0 max-w-[26rem] items-baseline gap-1.5 text-headline">
+            <div className="flex min-w-0 max-w-[26rem] items-center gap-1 text-headline">
               <button
                 type="button"
-                onClick={() => { setViewMode('world'); }}
-                className="shrink-0 font-normal text-muted-foreground transition-colors hover:text-foreground"
+                data-testid="map-city-back"
+                onClick={backToWorld}
+                aria-label={lang === 'zh' ? '返回' : 'Back'}
+                className="-ml-2 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-primary transition-opacity active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
-                {allCrumb}
+                <ChevronLeft size={24} strokeWidth={2.4} aria-hidden />
               </button>
-              {currentCountryLabel && (
-                <>
-                  <ChevronRight aria-hidden size={14} className="shrink-0 self-center text-muted-foreground/50" />
-                  <button
-                    type="button"
-                    onClick={() => { setViewMode('world'); }}
-                    className="shrink-0 font-normal text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {currentCountryLabel}
-                  </button>
-                </>
-              )}
-              <ChevronRight aria-hidden size={14} className="shrink-0 self-center text-muted-foreground/50" />
               <span aria-current="page" className="min-w-0 truncate text-foreground">{currentCity?.cityName || t('map.places')}</span>
-            </nav>
+            </div>
           }
           // Phones: the place count is already in the "All places (N)" heading below the map.
           right={isPhone ? undefined : (

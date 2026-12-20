@@ -25,6 +25,7 @@ import { Todo } from '@/hooks/useTodos';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { StorageImage } from "@/components/StorageImage";
 import { SettingsPanel } from '@/components/profile/SettingsPanel';
+import { useBackToClose } from '@/hooks/useBackToClose';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 import { buildRecentDigest, localDay } from '@/lib/recentDigest';
 import { formatShortDate, formatShortDateKey } from '@/lib/timeFormat';
@@ -97,6 +98,10 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
   const [lightboxPhotos, setLightboxPhotos] = useState<string[] | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [albumOpen, setAlbumOpen] = useState(false);
+  // Settings, the life calendar and the photo album are pages over Me: Back
+  // (browser, phone swipe, the back word) returns to Me, one level.
+  useBackToClose({ field: 'eolProfilePage', openKey: page === 'profile' ? null : page, close: () => setPage('profile') });
+  useBackToClose({ field: 'eolProfileAlbum', openKey: albumOpen ? 'album' : null, close: () => setAlbumOpen(false) });
   const [lifeReplay, setLifeReplay] = useState<string | null>(null);
   const [replayLoading, setReplayLoading] = useState(false);
 

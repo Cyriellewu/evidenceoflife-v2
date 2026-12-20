@@ -2,9 +2,13 @@ import * as React from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
 import { cn } from "@/lib/utils";
+import { useBackClosableRoot } from "@/hooks/useBackToClose";
 import { buttonVariants } from "@/components/ui/button";
 
-const AlertDialog = AlertDialogPrimitive.Root;
+// Back (browser, phone swipe) cancels an open confirm: see useBackToClose.
+const AlertDialog = (props: React.ComponentProps<typeof AlertDialogPrimitive.Root>) => (
+  <AlertDialogPrimitive.Root {...useBackClosableRoot(props)} />
+);
 
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 

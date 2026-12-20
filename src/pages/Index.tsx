@@ -653,7 +653,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
   // "What to eat" is a card drawn over whatever page opened it (the Recap): no page change, nothing to go back from.
   const [foodOpen, setFoodOpen] = useState(false);
-  const closeFood = useCallback(() => setFoodOpen(false), []);
 
   // Reopening the app on a phone resumes the page as it was left (the JS state
   // survives), so a Recap left open came back as the "default". After a long
@@ -669,7 +668,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       goToTab('today');
     },
   });
-  useBackToClose({ field: 'eolFood', openKey: foodOpen ? 'food' : null, close: closeFood, enabled: !isEmbeddedDemo });
+  // Back closes the food card through its Drawer/Dialog (components/ui: one entry, see useBackToClose).
 
   // The food wheel's "Eat this today": the meal goes in through the same addTodo
   // every task uses (so demo mode, Today, Recap and Calendar all see it).

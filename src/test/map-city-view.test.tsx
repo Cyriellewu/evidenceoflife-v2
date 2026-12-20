@@ -46,7 +46,8 @@ function openCity() {
 describe('Map city view', () => {
   it('puts the search pill in the "All places" row and expands it on tap', async () => {
     openCity();
-    const row = await screen.findByTestId('places-heading-row');
+    // First render in the file pays the cold Leaflet/geo import (~1.1s in jsdom).
+    const row = await screen.findByTestId('places-heading-row', {}, { timeout: 5000 });
     const pill = within(row).getByRole('button', { name: 'Search places' });
     expect(within(row).getByRole('heading', { name: /map\.allPlaces/ })).toBeTruthy();
     // Not in the category chip toolbar any more.
@@ -58,6 +59,20 @@ describe('Map city view', () => {
     fireEvent.change(input, { target: { value: 'butler' } });
     expect(await screen.findAllByText('Butler Library')).not.toHaveLength(0);
     expect(screen.queryByText('Joe Coffee')).toBeNull();
+  });
+
+  // Owner (2026-12): no "All › United States › New York" row; one back arrow + the city, and Back returns to the globe.
+  it('shows the city with one back arrow instead of a breadcrumb, and the arrow goes back one level', async () => {
+    window.history.replaceState({ base: true }, '', '/demo-app');
+    openCity();
+    await screen.findByTestId('places-heading-row');
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
+    expect(screen.getByText('New York', { selector: '[aria-current="page"]' })).toBeTruthy();
+    expect(window.history.state).toMatchObject({ eolMapCity: 'city' });
+    fireEvent.click(screen.getByTestId('map-city-back'));
+    expect(await screen.findByText('Visited cities')).toBeTruthy();
+    expect(screen.queryByTestId('places-heading-row')).toBeNull();
   });
 
   it('no longer has the NYC neighborhoods toggle next to the search', async () => {

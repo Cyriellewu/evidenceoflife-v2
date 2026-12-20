@@ -13,6 +13,7 @@ import { wobblyArc } from '@/lib/timeRing';
 import { formatElapsedShort, getTimerLayout, journalTimerRequested, type TimerLayout } from '@/lib/timerLayout';
 import { FocusJournalPage, TimerBubbleFinish, TimerJournalBubble } from '@/components/FocusTimerJournal';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -114,6 +115,8 @@ export function FocusTimerOverlay({
   initialStep = 'running',
 }: FocusTimerOverlayProps) {
   const { lang, t } = useLanguage();
+  // Back minimizes the timer to its pill (it keeps running), like tapping outside.
+  useBackToCloseWhileMounted(onMinimize, !previewMode);
   const isPhone = useIsMobile();
   const layout = layoutProp ?? getTimerLayout();
   // Ring / sheet: the finish step ("What did you do?" + Save) replaces the running view.
