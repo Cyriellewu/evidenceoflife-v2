@@ -73,6 +73,14 @@ function renderToday(props: Partial<React.ComponentProps<typeof TodayView>> = {}
   return { ...utils, ...handlers };
 }
 
+// CPU-heavy, not timing-dependent: each test renders the whole TodayView and
+// runs several role queries over it (jsdom getComputedStyle per element,
+// ~170-275 ms per query idle, measured), ~0.6-0.7 s per test idle and 7-8 s
+// on a contended CI box. The photo itself is read by FileReader and awaited
+// with waitFor, which passed under the same load. Give the file headroom
+// instead of letting the 5 s default fail a correct test.
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeEach(() => {
   authValue.isDemo = false;
   vi.useFakeTimers({ toFake: ['Date'] });
