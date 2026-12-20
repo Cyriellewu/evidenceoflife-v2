@@ -114,6 +114,12 @@ const RULES: Rule[] = [
   { tag: 'work', pattern: '申请实习', weight: 11 },
   { tag: 'work', pattern: '改简历', weight: 11 },
   { tag: 'work', pattern: '面试准备', weight: 12 },
+  { tag: 'work', pattern: '面试', weight: 12 },
+  { tag: 'work', pattern: '面经', weight: 12 },
+  { tag: 'work', pattern: '简历', weight: 11 },
+  { tag: 'work', pattern: '网申', weight: 11 },
+  { tag: 'work', pattern: '内推', weight: 11 },
+  { tag: 'work', pattern: '笔试', weight: 11 },
   { tag: 'work', pattern: '写代码', weight: 8 },
 
   { tag: 'admin', pattern: 'password', weight: 10 },
@@ -249,7 +255,8 @@ const RULES: Rule[] = [
   { tag: 'shopping', pattern: 'buy', weight: 7 },
   { tag: 'shopping', pattern: 'purchase', weight: 8 },
   { tag: 'shopping', pattern: 'order', weight: 7 },
-  { tag: 'shopping', pattern: 'amazon', weight: 7 },
+  // A shop name alone is weak: "amazon" is as often an employer as a store.
+  { tag: 'shopping', pattern: 'amazon', weight: 4 },
   { tag: 'shopping', pattern: 'taobao', weight: 8 },
   { tag: 'shopping', pattern: 'mall', weight: 8 },
   { tag: 'shopping', pattern: '逛街', weight: 9 },
@@ -258,19 +265,21 @@ const RULES: Rule[] = [
   { tag: 'shopping', pattern: '下单', weight: 8 },
 ];
 
-const BOOST_RULES: Array<{ when: RegExp; boosts: Partial<Record<Category, number>> }> = [
+const BOOST_RULES: Array<{ when: RegExp; boosts: Partial<Record<Category, number>>; unless?: RegExp }> = [
   { when: new RegExp(`${W('写|做|finish|complete')}.*${W('作业|assignment|homework|essay|paper')}`, 'i'), boosts: { study: 8 } },
   { when: new RegExp(`${W('aml|nlp|machine learning|deep learning|course|quiz|exam|midterm|final')}`, 'i'), boosts: { study: 10 } },
   { when: new RegExp(`${W('dental|dentist|therapy|therapist|counseling|counselling|psychiatrist|adhd')}`, 'i'), boosts: { health: 10 } },
   { when: new RegExp(`${W('linkedin|headshot|handshake|vmock|recruiter')}`, 'i'), boosts: { work: 10 } },
   { when: new RegExp(`${W('prepare|prep|practice')}.*${W('interview|oa')}`, 'i'), boosts: { work: 10 } },
+  // A company name next to interview words is job hunting, not shopping ("看amazon面试有没有什么面经").
+  { when: /面试|面经|笔试|网申|内推|\binterviews?\b|\boa\b|\boffer\b|\brecruit(ing|er)?\b/i, boosts: { work: 12 }, unless: /\b(buy|buying|purchase|order)\b|买|购|下单|shopping/i },
   { when: new RegExp(`${W('投|投递|apply|application|submit')}.*${W('job|intern|internship|resume|cv|snowflake|amazon|meta|google|tiktok|bytedance')}`, 'i'), boosts: { work: 10 } },
   { when: new RegExp(`${W('password|account|visa|form|bank|面签|填表|开户|改密码')}`, 'i'), boosts: { admin: 8 } },
   { when: new RegExp(`${W('meeting|class|seminar|office hour|appointment|开会|上课|讲座|预约')}`, 'i'), boosts: { event: 8 } },
   { when: new RegExp(`${W('call|phone|networking|coffee chat|friend|打电话|聊天|聚会')}`, 'i'), boosts: { social: 8 } },
   { when: new RegExp(`${W('budget|bill|repay|credit card|记账|还款|预算|报税')}`, 'i'), boosts: { finance: 8 } },
   { when: new RegExp(`${W('flight|hotel|trip|travel|itinerary|订票|行程|机票|酒店')}`, 'i'), boosts: { travel: 8 } },
-  { when: new RegExp(`${W('shopping|buy|purchase|amazon|taobao|逛街|买衣服|下单')}`, 'i'), boosts: { shopping: 8 } },
+  { when: new RegExp(`${W('shopping|buy|purchase|taobao|逛街|买衣服|下单')}`, 'i'), boosts: { shopping: 8 } },
   { when: new RegExp(`${W('grocery|cook|clean|laundry|买菜|做饭|打扫|洗衣')}`, 'i'), boosts: { life: 8 } },
   { when: new RegExp(`${W('gym|run|running|workout|yoga|doctor|健身|跑步|锻炼|看医生')}`, 'i'), boosts: { health: 8 } },
 ];
@@ -303,7 +312,7 @@ export function autoClassifyTag(title: string): Category | undefined {
   }
 
   for (const boost of BOOST_RULES) {
-    if (!boost.when.test(normalized)) continue;
+    if (!boost.when.test(normalized) || boost.unless?.test(normalized)) continue;
     for (const [tag, value] of Object.entries(boost.boosts) as Array<[Category, number]>) {
       scores[tag] += value;
     }
