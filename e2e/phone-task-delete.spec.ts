@@ -24,7 +24,8 @@ test.describe('Plan Tasks delete on phone @phone', () => {
   test('swipe left reveals Delete; tapping it deletes the task, and Undo brings it back', async ({ page }) => {
     await openStress(page);
     const title = taskTitle(page, STRESS.walk);
-    await title.scrollIntoViewIfNeeded();
+    // Centre the row: at the bottom edge the floating running-timer pill covers it.
+    await title.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const box = (await title.boundingBox())!;
     const y = box.y + box.height / 2;
     const x0 = Math.min(box.x + box.width + 40, page.viewportSize()!.width - 60);
@@ -43,7 +44,8 @@ test.describe('Plan Tasks delete on phone @phone', () => {
   test('a long press opens the task menu with Delete and leaves repeat alone', async ({ page }) => {
     await openStress(page);
     const title = taskTitle(page, STRESS.walk);
-    await title.scrollIntoViewIfNeeded();
+    // Centre the row: at the bottom edge the floating running-timer pill covers it.
+    await title.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const box = (await title.boundingBox())!;
     const p = { x: box.x + Math.min(20, box.width / 2), y: box.y + box.height / 2 };
     await touch(page, [p], 1000);
