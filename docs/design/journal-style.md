@@ -632,6 +632,16 @@ Owner: the sapling-to-tree timer was "mainly learned from Forest" but "still a b
 - **Accumulation:** Day's footer line "2h 30m focused" ends with a row of small trees, one per finished focus stretch today (overlapping task + session-moment spans count once, under a minute is left out), up to 6 then "+N". Stage from the stretch's length on the 25-minute rhythm.
 - **Options to choose from (`?forest=a|b|c`, read once per load):** a (default) the ring fills toward the target, "about 30m" on the Started line; b no ring, the tree grows inside a faint outline of the full tree it is heading for; c ring and tree as in a, with "of ~30m" beside the clock in place of "focused". Waiting on the owner's pick.
 
+## Day header: say what the painting is (owner, 2026-12-20)
+Owner, on the daily artwork at the top of Day: "oh, so that's what you meant? OK, but it's a bit confusing", then "it's OK, it's OK, but lay it out properly". The painting stays; what it is was unclear and the area around it was messy.
+- **Was:** a frosted glass pill over the bottom of the painting with the title and artist, cut off with "…" on a phone ("A Sunday on La Grande Jatt…"), and nothing saying it is a painting of the day. Glass pill, truncation and an unexplained element are all rejected patterns.
+- **Now:** the painting has no overlay. Under it, a quiet label "Painting of the day" / "每日一画" (it works for any picked day, not only today) and the credit, title in italics then the artist, wrapping and never cut. The credit links to the museum page as before. No label when the header shows the user's own image or a bundled fallback.
+- **Unchanged:** the painting's size (`clamp(88px,24vw,112px)`, 64% / 50% / 62% wide), the date block beside it (month, numeral, weekday · year) and the desktop Tasks/Recap tabs.
+- **Owner choosing, behind a temporary `?artwork=a|b|c` (default a):**
+  - A: the label on one line, the credit on the next, both under the painting only.
+  - B: label and credit as one sentence across the whole header row (2 lines on a phone, 1 on desktop).
+  - C: the painting taped in (square corners, one strip of tape like the sticky note) with the label and credit handwritten under it.
+
 ## Holiday decorations (owner, 2026-12-20)
 
 Owner: "It's almost Christmas — at Christmas and the small holidays, add little decorations." Small static marker drawings in the doodle set's style (double-pass ink, muted surface-token inks), always decorative (`aria-hidden`, no pointer events) and never over a control.

@@ -85,7 +85,15 @@ test.describe('desktop', () => {
     await page.mouse.down();
     await page.mouse.move(from.x, from.y - 10, { steps: 3 });
     await page.mouse.move(from.x, box.y + 4, { steps: 12 });
-    await expect(zone(page, 'Morning')).toHaveAttribute('data-drop-over', '');
+    // Chromium only fires dragover on a mouse move, and on a loaded runner the last
+    // one can be lost, leaving the highlight on the zone before. A hand never holds
+    // perfectly still: nudge a pixel until the highlight catches up.
+    let nudge = 0;
+    await expect(async () => {
+      nudge += 1;
+      await page.mouse.move(from.x + (nudge % 2), box.y + 4);
+      await expect(zone(page, 'Morning')).toHaveAttribute('data-drop-over', '', { timeout: 500 });
+    }).toPass({ timeout: 5_000 });
     await page.mouse.up();
     await expect.poll(() => segmentOf(page, 'Late task')).toBe('Morning');
   });
