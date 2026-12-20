@@ -4,6 +4,7 @@ import {
   computeSessionContinuationMap,
   computeSessionGapRanges,
   parseHHMM,
+  planElapsedFraction,
 } from '@/components/views/planTimeline/planTimelineLayout';
 import { getTimelineTheme } from '@/components/views/planTimeline/planTimelineTheme';
 import type { TimeBlock } from '@/components/views/planTimeline/planTimelinePrimitives';
@@ -71,5 +72,24 @@ describe('getTimelineTheme', () => {
   it('switches values by mode', () => {
     expect(getTimelineTheme(true).timelineCanvasBg).toBe('hsl(240 5% 6%)');
     expect(getTimelineTheme(false).timelineCanvasBg).not.toBe('hsl(240 5% 6%)');
+  });
+});
+
+describe('planElapsedFraction (plan frame fills once its time has come)', () => {
+  const slot = { planStartMin: 630, planEndMin: 690 }; // 10:30–11:30
+  it('is empty before the slot and on a future day', () => {
+    expect(planElapsedFraction({ ...slot, viewingDate: '2026-04-08', today: '2026-04-08', nowMin: 600 })).toBe(0);
+    expect(planElapsedFraction({ ...slot, viewingDate: '2026-04-09', today: '2026-04-08', nowMin: 24 * 60 })).toBe(0);
+  });
+  it('fills up to the now line while the slot is under way', () => {
+    expect(planElapsedFraction({ ...slot, viewingDate: '2026-04-08', today: '2026-04-08', nowMin: 660 })).toBeCloseTo(0.5);
+  });
+  it('is full once the slot has passed today, or on any earlier day', () => {
+    expect(planElapsedFraction({ ...slot, viewingDate: '2026-04-08', today: '2026-04-08', nowMin: 708 })).toBe(1);
+    expect(planElapsedFraction({ ...slot, viewingDate: '2026-04-07', today: '2026-04-08', nowMin: 0 })).toBe(1);
+  });
+  it('handles a zero-length slot without dividing by zero', () => {
+    expect(planElapsedFraction({ planStartMin: 630, planEndMin: 630, viewingDate: 'd', today: 'd', nowMin: 629 })).toBe(0);
+    expect(planElapsedFraction({ planStartMin: 630, planEndMin: 630, viewingDate: 'd', today: 'd', nowMin: 630 })).toBe(1);
   });
 });
