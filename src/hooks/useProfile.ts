@@ -73,21 +73,22 @@ export function useProfile() {
     return () => window.removeEventListener('profile-updated', handler);
   }, [fetchProfile]);
 
-  const updateProfile = useCallback(async (updates: Partial<Profile>) => {
-    if (!user || !profile) return;
+  /** Resolves true once the change is stored (in demo: applied locally), false if it was not. */
+  const updateProfile = useCallback(async (updates: Partial<Profile>): Promise<boolean> => {
+    if (!user || !profile) return false;
     if (isDemo) {
       setProfile(prev => prev ? { ...prev, ...updates } : prev);
       window.dispatchEvent(new CustomEvent('profile-updated'));
-      return;
+      return true;
     }
     const { error } = await supabase
       .from('profiles')
       .update(updates)
       .eq('user_id', user.id);
-    if (!error) {
-      setProfile(prev => prev ? { ...prev, ...updates } : prev);
-      window.dispatchEvent(new CustomEvent('profile-updated'));
-    }
+    if (error) return false;
+    setProfile(prev => prev ? { ...prev, ...updates } : prev);
+    window.dispatchEvent(new CustomEvent('profile-updated'));
+    return true;
   }, [user, profile, isDemo]);
 
   const updateSettings = useCallback(async (updates: Record<string, Json>) => {

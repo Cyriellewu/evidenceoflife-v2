@@ -392,22 +392,41 @@ describe('TodayView delete then undo (real useMoments + undo toast)', () => {
 });
 
 describe('TodayView empty recap', () => {
-  it('points down with the hand-drawn arrow instead of a bouncing chevron', () => {
-    renderToday();
+  it('is one handwritten line on the paper with two actions, no card and no arrow', () => {
+    const onOpenVoiceSheet = vi.fn();
+    renderToday({ onOpenVoiceSheet });
     expect(screen.queryByText(/Nothing logged yet/)).toBeNull();
-    expect(screen.getByTestId('recap-empty-card')).toBeInTheDocument();
-    const arrow = screen.getByTestId('doodle-arrow');
-    expect(screen.getByTestId('recap-empty-card')).not.toContainElement(arrow);
-    expect(arrow.getAttribute('class')).toContain('doodle-nudge');
+    const empty = screen.getByTestId('recap-empty');
+    expect(empty.className).not.toMatch(/rounded|shadow|border|bg-/);
+    expect(screen.getByTestId('recap-empty-line')).toHaveTextContent('Recap my day');
+    expect(screen.getByTestId('recap-empty-line').className).toContain('font-handwriting');
+    expect(screen.queryByTestId('recap-empty-card')).toBeNull();
+    expect(screen.queryByTestId('doodle-arrow')).toBeNull();
     expect(document.querySelector('.animate-bounce')).toBeNull();
+
+    // "Add today's photos" opens the composer's own photo picker.
+    const input = screen.getByTestId('composer-photo-input') as HTMLInputElement;
+    const pick = vi.spyOn(input, 'click');
+    fireEvent.click(screen.getByRole('button', { name: "Add today's photos" }));
+    expect(pick).toHaveBeenCalled();
+
+    // "Tell me about today" opens the existing voice sheet.
+    fireEvent.click(screen.getByRole('button', { name: 'Tell me about today' }));
+    expect(onOpenVoiceSheet).toHaveBeenCalledTimes(1);
   });
 
-  it('a past day with no entries shows one quiet line, no Recap prompt and no arrow', () => {
-    renderToday({ selectedDate: new Date('2026-06-01T12:00:00') });
-    expect(screen.getByTestId('recap-empty-past')).toHaveTextContent('No entries this day');
-    expect(screen.queryByTestId('recap-empty-card')).toBeNull();
+  it('a past day with no entries invites filling it in, with the same two actions', () => {
+    const onOpenVoiceSheet = vi.fn();
+    renderToday({ selectedDate: new Date('2026-06-01T12:00:00'), onOpenVoiceSheet });
+    expect(screen.getByTestId('recap-empty-line')).toHaveTextContent('Fill in this day');
     expect(screen.queryByText('Recap my day')).toBeNull();
     expect(screen.queryByTestId('doodle-arrow')).toBeNull();
+    const input = screen.getByTestId('composer-photo-input') as HTMLInputElement;
+    const pick = vi.spyOn(input, 'click');
+    fireEvent.click(screen.getByTestId('recap-empty-photos'));
+    expect(pick).toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('recap-empty-voice'));
+    expect(onOpenVoiceSheet).toHaveBeenCalledTimes(1);
   });
 
   it('circles the demo date in the week strip when the demo is pinned', () => {
