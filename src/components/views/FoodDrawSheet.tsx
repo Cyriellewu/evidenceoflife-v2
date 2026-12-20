@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
+import { DishDoodle } from '@/components/doodles/DishDoodles';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { hashSeed } from '@/components/doodles/SketchOutline';
 import { DoodleCheckbox } from '@/components/DoodleCircle';
@@ -13,13 +14,14 @@ import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { swipeHaptic } from '@/lib/haptics';
 import {
-  MAX_DISHES, addDish, loadDishes, nextMealSlot, pickIndex, removeDish, renameDish, saveDishes, slotClock, stickDraft,
-  type Dish, type MealSlot,
+  MAX_DISHES, addDish, dishArt, loadDishes, matchDishArt, pickIndex, removeDish, renameDish, saveDishes, stickDraft,
+  type Dish,
 } from '@/lib/foodWheel';
 
 // "What to eat" is a small card you open from the Recap and draw lots in (抽签):
 // shake the stick cup and the pick comes out as a small sticky note with the dish's
-// sticker and its name written on it, with "Draw again" and "Stick on today" under it. No
+// sticker and its name written on it. Under it, one action, "Stick on today", and a
+// quiet "Draw again" (owner: the pile of buttons after a draw was redundant). No
 // heading and no close cross: the dialog is named for screen readers, and a tap
 // outside, Esc or (on a phone) a swipe down closes it. The cup stands for the
 // whole list (edited behind a quiet foot link). Stick the dish on today and the
@@ -27,6 +29,9 @@ import {
 
 /** The cup rattles three times, then the note comes out. Matches `.food-cup-rattle` in index.css. */
 const RATTLE_MS = 600;
+
+/** The quiet handwritten links in the card's foot. */
+const FOOT_LINK = 'inline-flex min-h-11 items-center px-3 font-handwriting text-subhead text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-40';
 
 /** A small hand-placed tilt, from the dish id. */
 const slipTilt = (id: string) => ((hashSeed(`food:${id}`) % 7) - 3);
@@ -93,8 +98,6 @@ export interface FoodDrawSheetProps {
   random?: () => number;
   /** Sticks the dish on today's page: a moment titled with the dish, tagged `meal` and `dish:<art>`. Resolves false when nothing was added. */
   onStickToday?: (draft: ReturnType<typeof stickDraft>) => Promise<unknown>;
-  /** Adds the dish to Today as a planned meal (the app's own todo path). Resolves false when nothing was added. */
-  onEatToday?: (title: string, slot: MealSlot) => Promise<boolean>;
 }
 
 export function FoodDrawSheet({ open, onOpenChange, ...rest }: FoodDrawSheetProps) {
@@ -136,7 +139,7 @@ export function FoodDrawSheet({ open, onOpenChange, ...rest }: FoodDrawSheetProp
 
 type Phase = 'idle' | 'rattle' | 'done';
 
-function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToday, onEatToday }: Omit<FoodDrawSheetProps, 'open' | 'onOpenChange'> & {
+function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToday }: Omit<FoodDrawSheetProps, 'open' | 'onOpenChange'> & {
   title: string;
   onClose: () => void;
   Title: typeof DialogTitle | typeof DrawerTitle;
@@ -147,18 +150,16 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
   const [out, setOut] = useState<ReadonlySet<string>>(new Set());
   const [phase, setPhase] = useState<Phase>('idle');
   const [mode, setMode] = useState<'draw' | 'edit'>('draw');
-  const [landed, setLanded] = useState<{ id: string; slot: MealSlot; n: number } | null>(null);
+  const [landed, setLanded] = useState<{ id: string; n: number } | null>(null);
   const [stuckN, setStuckN] = useState<number | null>(null);
-  const [plannedKey, setPlannedKey] = useState<string | null>(null);
-  const [busyKind, setBusyKind] = useState<'stick' | 'plan' | null>(null);
+  const [sticking, setSticking] = useState(false);
   const [draft, setDraft] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const timer = useRef<number | undefined>();
   const spins = useRef(0);
   const busy = useRef(false);
-  /** Picks already stuck / planned this visit: a second tap never adds one twice. */
+  /** Picks already stuck this visit: a second tap never adds one twice. */
   const stuckDone = useRef(new Set<number>());
-  const plannedDone = useRef(new Set<string>());
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => { saveDishes(dishes); }, [dishes]);
@@ -167,9 +168,7 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
   const candidates = useMemo(() => dishes.filter((d) => !out.has(d.id)), [dishes, out]);
   const canPick = candidates.length >= 2;
   const result = landed ? dishes.find((d) => d.id === landed.id) ?? null : null;
-  const plannedId = landed ? `${landed.id}:${landed.slot.startMin}` : null;
   const stuck = !!landed && (stuckN === landed.n || stuckDone.current.has(landed.n));
-  const planned = !!plannedId && (plannedKey === plannedId || plannedDone.current.has(plannedId));
   const rattling = phase === 'rattle';
 
   const reset = () => {
@@ -177,7 +176,6 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
     setPhase('idle');
     setLanded(null);
     setStuckN(null);
-    setPlannedKey(null);
   };
 
   const changeList = (next: Dish[]) => {
@@ -198,7 +196,7 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
 
   const land = (winner: Dish) => {
     spins.current += 1;
-    setLanded({ id: winner.id, slot: nextMealSlot(new Date()), n: spins.current });
+    setLanded({ id: winner.id, n: spins.current });
     setPhase('done');
   };
 
@@ -208,7 +206,6 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
     const winner = candidates[pickIndex(candidates.length, random)];
     setLanded(null);
     setStuckN(null);
-    setPlannedKey(null);
     if (prefersReducedMotion()) {
       land(winner);
       return;
@@ -227,14 +224,9 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
     in: (name: string) => (zh ? `${name}，在候选里` : `${name}, in the draw`),
     stick: zh ? '贴到今天' : 'Stick on today',
     sticking: zh ? '正在贴…' : 'Sticking…',
-    stuckStamp: zh ? '已贴到今天' : 'Stuck on today',
-    toastStuck: zh ? '已贴到今天' : 'Stuck on today',
-    plan: zh ? '或者排进今天的时间表' : 'Or plan it on today’s timeline',
-    meal: (k: MealSlot['kind']) => (k === 'lunch' ? (zh ? '午饭' : 'Lunch') : (zh ? '晚饭' : 'Dinner')),
-    planned: (clock: string) => (zh ? `已排进今天 ${clock}` : `Planned for ${clock}`),
-    toastPlanned: (name: string, clock: string) => (zh ? `${name} 已加入今天 ${clock}` : `${name} is on Today at ${clock}`),
     toastFailed: zh ? '没能贴上，再试一次' : 'Could not add it. Try again.',
     addPh: zh ? '加一道菜' : 'Add a dish',
+    preview: (name: string) => (zh ? `${name} 会用这张贴纸` : `${name} gets this sticker`),
     add: zh ? '添加' : 'Add',
     edit: zh ? '改菜单' : 'Edit dishes',
     done: zh ? '完成' : 'Done',
@@ -245,15 +237,19 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
     full: zh ? '菜单满了' : 'The page is full',
   };
 
-  const run = async (kind: 'stick' | 'plan', job: () => Promise<boolean>, done: () => void, okToast: () => void) => {
+  const stickToday = async () => {
+    if (!onStickToday || !result || !landed || stuck) return;
     // Synchronous guard: two quick taps must make one entry.
     if (busy.current) return;
     busy.current = true;
-    setBusyKind(kind);
+    setSticking(true);
+    const pickN = landed.n;
     try {
-      if (await job()) {
-        done();
-        okToast();
+      if ((await onStickToday(stickDraft(label(result, zh), dishArt(result)))) !== false) {
+        stuckDone.current.add(pickN);
+        setStuckN(pickN);
+        // The card closes onto today's Recap, where the sticker presses on: that is the confirmation.
+        onClose();
       } else {
         toast.error(text.toastFailed);
       }
@@ -261,33 +257,8 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
       toast.error(text.toastFailed);
     } finally {
       busy.current = false;
-      setBusyKind(null);
+      setSticking(false);
     }
-  };
-
-  const stickToday = () => {
-    if (!onStickToday || !result || !landed || stuck) return;
-    const { n: pickN } = landed;
-    return run(
-      'stick',
-      async () => (await onStickToday(stickDraft(label(result, zh), result.art))) !== false,
-      () => { stuckDone.current.add(pickN); setStuckN(pickN); },
-      // The app jumps to the new sticker on today's Recap; the card closes onto it.
-      () => { toast.success(text.toastStuck); onClose(); },
-    );
-  };
-
-  const planToday = () => {
-    if (!onEatToday || !result || !landed || !plannedId || planned) return;
-    const name = label(result, zh);
-    const { slot } = landed;
-    const key = plannedId;
-    return run(
-      'plan',
-      () => onEatToday(name, slot),
-      () => { plannedDone.current.add(key); setPlannedKey(key); },
-      () => toast.success(text.toastPlanned(name, slotClock(slot.startMin))),
-    );
   };
 
   const onAdd = (e: FormEvent) => {
@@ -304,8 +275,8 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
     if (JSON.stringify(next) !== JSON.stringify(dishes)) setDishes(next);
   };
 
-  const clock = landed ? slotClock(landed.slot.startMin) : '';
   const editing = mode === 'edit';
+  const draftArt = matchDishArt(draft) ?? 'bowl';
   const showNote = !!result && !!landed && phase === 'done';
 
   return (
@@ -333,6 +304,9 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
                     >
                       <DoodleCheckbox checked={!off} size={20} />
                     </button>
+                    <span data-testid="food-dish-sticker" data-art={dishArt(d)} className={`mr-2 flex-shrink-0 ${off ? 'opacity-45 grayscale' : ''}`}>
+                      <DishDoodle art={dishArt(d)} size={40} />
+                    </span>
                     {editingId === d.id ? (
                       <form
                         className="flex min-h-11 min-w-0 flex-1 items-center"
@@ -356,7 +330,7 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
                         aria-label={text.rename(name)}
                         className={`flex min-h-11 min-w-0 flex-1 items-center text-left font-handwriting ${off ? 'text-muted-foreground line-through' : ''}`}
                       >
-                        <span className="truncate">{name}</span>
+                        <span className="break-words">{name}</span>
                       </button>
                     )}
                     <button
@@ -374,7 +348,17 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
               })}
             </ul>
             {!canPick && <p className="mt-2 text-footnote text-muted-foreground">{text.few}</p>}
-            <form onSubmit={onAdd} className="mt-2 flex items-center gap-3">
+            <form onSubmit={onAdd} className="mt-2 flex items-center gap-2 pl-11">
+              {/* The sticker the new dish will get, live as you type (the plain bowl when no sticker fits the name). */}
+              <span
+                data-testid="food-add-preview"
+                data-art={draftArt}
+                aria-label={draft.trim() ? text.preview(draft.trim()) : undefined}
+                role={draft.trim() ? 'img' : undefined}
+                className={`flex-shrink-0 transition-opacity ${draft.trim() ? '' : 'opacity-35 grayscale'}`}
+              >
+                <DishDoodle art={draftArt} size={40} />
+              </span>
               <input
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
@@ -423,43 +407,18 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
                     style={{ ['--food-tilt' as string]: `${slipTilt(result.id)}deg` }}
                   >
                     <Tape className="-top-2 left-1/2 -translate-x-1/2 rotate-3" />
-                    <RecapSticker kind={`dish-${result.art}`} color="hsl(var(--primary))" seed={result.id} size={88} className="mx-auto mb-1" />
+                    <RecapSticker kind={`dish-${dishArt(result)}`} color="hsl(var(--primary))" seed={result.id} size={88} className="mx-auto mb-1" />
                     <p data-testid="food-wheel-result-name" className="break-words font-handwriting text-title2 leading-snug">{label(result, zh)}</p>
                   </div>
 
-                  <div data-testid="food-wheel-actions" className="flex flex-wrap items-center justify-center gap-3">
-                    <Button type="button" variant="outline" onClick={draw} disabled={rattling || !canPick || busyKind !== null}>
-                      {text.again}
-                    </Button>
-                    {onStickToday && (stuck ? (
-                      <span data-testid="food-wheel-stuck" className="inline-block -rotate-2 rounded-sm border-2 border-primary/70 px-3 py-1 font-handwriting text-headline text-primary motion-reduce:rotate-0">
-                        {text.stuckStamp}
-                      </span>
-                    ) : (
-                      <Button
-                        type="button"
-                        data-testid="food-wheel-stick"
-                        onClick={stickToday}
-                        disabled={busyKind !== null || rattling}
-                      >
-                        {busyKind === 'stick' ? text.sticking : text.stick}
+                  {onStickToday && !stuck && (
+                    <div data-testid="food-wheel-actions" className="flex justify-center">
+                      {/* The one action. Drawing again is the quiet word in the foot. */}
+                      <Button type="button" data-testid="food-wheel-stick" onClick={stickToday} disabled={sticking || rattling}>
+                        {sticking ? text.sticking : text.stick}
                       </Button>
-                    ))}
-                  </div>
-
-                  {onEatToday && (planned ? (
-                    <p data-testid="food-wheel-added" className="text-footnote text-muted-foreground">{text.planned(clock)}</p>
-                  ) : (
-                    <button
-                      type="button"
-                      data-testid="food-wheel-eat"
-                      onClick={planToday}
-                      disabled={busyKind !== null || rattling}
-                      className="inline-flex min-h-11 items-center justify-center text-footnote text-muted-foreground underline underline-offset-4 disabled:opacity-60"
-                    >
-                      {text.plan} · {text.meal(landed.slot.kind)} {clock}
-                    </button>
-                  ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -467,11 +426,22 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
         )}
       </div>
 
-      <div className="flex flex-shrink-0 justify-center px-5 pb-1">
+      <div className="flex flex-shrink-0 justify-center gap-4 px-5 pb-1">
+        {showNote && !editing && (
+          <button
+            type="button"
+            data-testid="food-wheel-again"
+            onClick={draw}
+            disabled={rattling || !canPick || sticking}
+            className={FOOT_LINK}
+          >
+            {text.again}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => { setEditingId(null); setMode(editing ? 'draw' : 'edit'); }}
-          className="inline-flex min-h-11 items-center px-3 font-handwriting text-subhead text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className={FOOT_LINK}
         >
           {editing ? text.done : text.edit}
         </button>

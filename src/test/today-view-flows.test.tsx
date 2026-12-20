@@ -1081,8 +1081,8 @@ describe('A dish stuck on from the food wheel', () => {
     expect(screen.queryByTestId('recap-mini-card')).toBeNull();
     const sticker = within(entry).getByTestId('recap-sticker');
     expect(sticker).toHaveAttribute('data-sticker', 'dish-udon');
-    // About 42% of a phone, never over 180px; the art is the whole sticker.
-    expect(within(entry).getByTestId('recap-dish').className).toContain('w-[min(42vw,180px)]');
+    // Sticker-sized (owner: the 180px dish looked awful): 30% of a phone, never over 120px; the art is the whole sticker.
+    expect(within(entry).getByTestId('recap-dish').className).toContain('w-[min(30vw,120px)]');
     expect(within(entry).getByTestId('dish-doodle-udon')).toBeInTheDocument();
     const words = within(entry).getByTestId('recap-words');
     expect(words).toHaveTextContent('09:00');
