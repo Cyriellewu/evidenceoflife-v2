@@ -1751,11 +1751,15 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       };
       const isFocusSession = !!block.tags?.includes('focus-session');
       const parentStillOpen = !!sessionParent && !sessionParent.is_completed;
+      // A stopped session of a task that is still open ("Finish" → Save without
+      // "Task is done") is logged work, not a finished task: no done hatching,
+      // or the timeline says "done" while the task list still shows it open.
+      const showsDone = !!block.isCompleted && !(isFocusSession && parentStillOpen);
       const effectiveStart = block.startMin;
       const effectiveEnd = block.endMin;
-      const fillPct = block.isCompleted ? 100 : (nowMin > effectiveStart ? Math.min(100, ((Math.min(nowMin, effectiveEnd) - effectiveStart) / (effectiveEnd - effectiveStart)) * 100) : 0);
-      const isInProgress = !block.isCompleted && fillPct > 0 && fillPct < 100;
-      const isFuture = !block.isCompleted && fillPct === 0;
+      const fillPct = showsDone ? 100 : (nowMin > effectiveStart ? Math.min(100, ((Math.min(nowMin, effectiveEnd) - effectiveStart) / (effectiveEnd - effectiveStart)) * 100) : 0);
+      const isInProgress = !showsDone && fillPct > 0 && fillPct < 100;
+      const isFuture = !showsDone && fillPct === 0;
       const compactSessionLayout = isFocusSession || height <= 44;
       // Phone: taller logged blocks wrap their title over as many lines as the height
       // allows (owner dislikes "考完probably 人生中最后…" on a 3-hour block).
@@ -1773,7 +1777,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       const eventShell = shellFor(
         isFocusSession && parentStillOpen
           ? 'actual'
-          : (block.isCompleted || isFocusSession)
+          : (showsDone || isFocusSession)
             ? 'done'
             : isFuture
               ? 'ghost'
@@ -1846,12 +1850,12 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             style={{
               borderRadius: cornerCss,
               background: eventShell.background,
-              borderLeft: isDarkMode ? `2px solid ${(block.isCompleted || (isFocusSession && !parentStillOpen)) ? colorWithAlpha(edgeAlpha(0.34)) : isFuture ? colorWithAlpha(edgeAlpha(0.18)) : colorWithAlpha(edgeAlpha(0.38))}` : 'none',
+              borderLeft: isDarkMode ? `2px solid ${(showsDone || (isFocusSession && !parentStillOpen)) ? colorWithAlpha(edgeAlpha(0.34)) : isFuture ? colorWithAlpha(edgeAlpha(0.18)) : colorWithAlpha(edgeAlpha(0.38))}` : 'none',
               boxShadow: eventShell.shadow,
             }}
           >
-          {block.isCompleted && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />}
-          {!block.isCompleted && !isFuture && <DoodleCrayonOverlay color={colorWithAlpha(isDarkMode ? LOGGED_GRAIN_ALPHA_DARK : LOGGED_GRAIN_ALPHA_LIGHT)} radius={cornerCss} />}
+          {showsDone && <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />}
+          {!showsDone && !isFuture && <DoodleCrayonOverlay color={colorWithAlpha(isDarkMode ? LOGGED_GRAIN_ALPHA_DARK : LOGGED_GRAIN_ALPHA_LIGHT)} radius={cornerCss} />}
           {isInProgress && <div className="absolute top-0 left-0 right-0 pointer-events-none transition-all duration-1000" style={{ height: `${fillPct}%`, backgroundColor: tintedCard(isDarkMode ? 0.1 : 0.075), borderRadius: topCornerCss }} />}
           {compactSessionLayout ? (
             <div className={cn("absolute inset-0 z-10 flex items-center", tightPill ? "px-2" : "px-3")}>
