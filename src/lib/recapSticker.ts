@@ -14,7 +14,10 @@ export const RECAP_STICKER_KINDS = [
 ] as const;
 
 /** The food wheel's dish doodles, worn by a meal moment stuck on today (tag `dish:<art>`). */
-export const DISH_STICKER_ARTS = ['udon', 'pho', 'celery', 'eggplant', 'paofan', 'pasta', 'bowl'] as const;
+export const DISH_STICKER_ARTS = [
+  'udon', 'pho', 'celery', 'eggplant', 'paofan', 'pasta', 'tomato-egg', 'kungpao', 'mapo', 'dumplings',
+  'noodles', 'rice', 'fried-rice', 'baozi', 'hotpot', 'hongshaorou', 'greens', 'fish', 'bowl',
+] as const;
 export type DishStickerArt = (typeof DISH_STICKER_ARTS)[number];
 export type DishStickerKind = `dish-${DishStickerArt}`;
 export const DISH_TAG_PREFIX = 'dish:';
