@@ -577,3 +577,10 @@ A left swipe on a task or checklist row slides it open to show a red Delete
 button (iOS style). Only a tap on that button deletes. A short swipe springs
 back, and a tap on the row, a tap elsewhere or a right swipe closes it.
 Rejected: deleting as soon as the swipe passes a threshold.
+
+### Gym gets its own sticker (2026-12-19)
+
+Owner: "gym这么常见都没有对应贴纸吗？？？？" ("小小gym一下" wore the running shoe).
+Gym / workout / 健身 / 撸铁 / 练腿 … and 🏋️ 💪 now wear a dumbbell sticker: navy
+plates, tomato outer plates and a cream bar, in the existing sticker paints.
+Running, walking, yoga and swimming keep the shoe.

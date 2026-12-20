@@ -40,6 +40,12 @@ describe('pickRecapSticker', () => {
   it('matches Chinese keywords', () => {
     expect(pickRecapSticker({ title: '吃午饭' })).toBe('meal');
     expect(pickRecapSticker({ title: '去跑步' })).toBe('move');
+    // Owner: "gym这么常见都没有对应贴纸吗".
+    expect(pickRecapSticker({ title: '小小gym一下' })).toBe('gym');
+    expect(pickRecapSticker({ title: '健身房练腿' })).toBe('gym');
+    expect(pickRecapSticker({ title: 'Leg day at the gym' })).toBe('gym');
+    expect(pickRecapSticker({ title: 'Morning workout' })).toBe('gym');
+    expect(pickRecapSticker({ title: 'x', emoji: '🏋️' })).toBe('gym');
     expect(pickRecapSticker({ title: '午休' })).toBe('rest');
   });
 
