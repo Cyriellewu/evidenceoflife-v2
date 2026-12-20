@@ -8,6 +8,7 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WorkType, WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
 import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
+import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
 
 export interface CalendarEvent {
   id: string;
@@ -52,6 +53,7 @@ const REMINDER_PRESETS = [
 
 export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename, onOpenPhoto }: EventDetailPopupProps) {
   const { lang } = useLanguage();
+  useBackToCloseWhileMounted(onClose);
   const { reminders, addReminderAt, deleteReminder, toggleReminder } = useReminders();
   const { getWorkType, setWorkType } = useWorkTypes();
   const [isEditing, setIsEditing] = useState(false);

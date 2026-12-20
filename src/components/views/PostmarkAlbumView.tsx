@@ -4,6 +4,7 @@ import { DoodleStamp, DoodleSticker } from '@/components/DoodleIcons';
 import { SheetHeader } from '@/components/sheet/SheetShell';
 import { TravelStampsSection } from '@/components/views/TravelStampsSection';
 import { useTravelStamps } from '@/hooks/useTravelStamps';
+import { getAlbumLayout } from '@/lib/albumLayout';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
 import type { KeepsakePostmarkInfo } from '@/components/views/today/RecapScrapbook';
 import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
@@ -108,6 +109,7 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
   const { lang, t } = useLanguage();
   const [tab, setTab] = useState<'keepsakes' | 'travel'>(initialTab);
   const stamps = useTravelStamps(cities, moments, momentFallback);
+  const albumLayout = useMemo(() => getAlbumLayout(), []);
   const { formatDate } = useDateLocale();
   const entries = useMemo(
     () => buildKeepsakeEntries(moments, lang, formatDate),
@@ -146,7 +148,7 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
       </div>}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3">
         {tab === 'travel' ? (
-          <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className="mx-auto w-full max-w-[420px] px-3 pb-8 pt-5 sm:max-w-[560px]">
+          <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className={`mx-auto w-full max-w-[420px] px-3 pb-8 pt-5 sm:max-w-[560px] ${albumLayout === 'default' ? '' : 'lg:max-w-[720px]'}`}>
             <TravelStampsSection stamps={stamps} onOpenCity={onOpenCity} />
           </div>
         ) : (

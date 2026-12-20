@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { CollectibleStamp } from '@/components/map/CollectibleStamp';
 import { getStampStyle } from '@/lib/stampStyle';
+import { getAlbumLayout } from '@/lib/albumLayout';
+import { PassportPages, ScrapbookPage, StockBookPage } from '@/components/views/TravelAlbumPages';
 import { useStampDate } from '@/hooks/useStampDate';
 import { useLanguage } from '@/hooks/useLanguage';
 import { countryStampName, emptySlotsFor, stampLabel, type CityStamp, type TravelStamps } from '@/lib/travelStamps';
@@ -36,6 +38,19 @@ export function TravelStampsSection({ stamps, onOpenCity }: {
   // The same engraved stamps as the Map's Visited cities list (owner: the album still showed the old ones).
   const look = useMemo(() => getStampStyle(), []);
   const open = (c: CityStamp) => onOpenCity?.(c.id, c.lat != null && c.lng != null ? { name: c.city, lat: c.lat, lng: c.lng } : undefined);
+  const layout = useMemo(() => getAlbumLayout(), []);
+
+  if (layout !== 'default' && stamps.cities.length > 0) {
+    return (
+      <div data-testid="travel-section" data-album={layout} className="space-y-6">
+        <TravelCountLine stamps={stamps} />
+        {layout === 'a' ? <StockBookPage stamps={stamps} look={look} open={open} />
+          : layout === 'b' ? <PassportPages stamps={stamps} open={open} />
+            : <ScrapbookPage stamps={stamps} look={look} open={open} />}
+        <p data-testid="travel-invite" className="mx-auto max-w-[18rem] text-center text-footnote text-muted-foreground">{t('travel.nextHint')}</p>
+      </div>
+    );
+  }
 
   return (
     <div data-testid="travel-section" className="space-y-6">

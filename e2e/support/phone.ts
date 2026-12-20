@@ -66,6 +66,19 @@ export type PhoneNavTarget = 'Day' | 'Calendar' | 'Map' | 'Notes' | 'Me' | 'Upco
  * input is covered in demo-mobile-drawer.spec.ts.
  */
 export async function openDrawer(page: Page) {
+  // On a sub-page, card or dialog the swipe goes back one level first (the
+  // owner's rule); keep swiping, like a person would, until the drawer opens.
+  await expect(async () => {
+    await edgeSwipe(page);
+    await expect(page.getByRole('dialog', { name: /navigation|导航/i })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+}
+
+/**
+ * The phone's left-edge swipe. It means Back: one level up from a sub-page,
+ * card or dialog, and the drawer only on a root page with nothing open.
+ */
+export async function edgeSwipe(page: Page) {
   await page.evaluate(() => {
     const fire = (type: string, x?: number, y?: number) => {
       const ev = new Event(type, { bubbles: true });
@@ -77,7 +90,6 @@ export async function openDrawer(page: Page) {
     fire('touchmove', 140, 424);
     fire('touchend');
   });
-  await expect(page.getByRole('dialog')).toBeVisible();
 }
 
 /** Keyboard users reach the drawer through a visually hidden "Open menu" button that shows on focus. */

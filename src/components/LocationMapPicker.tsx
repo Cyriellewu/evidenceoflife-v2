@@ -10,6 +10,7 @@ import { reversePlace } from '@/lib/geoClient';
 import { sanitizePlaceName } from '@/lib/geoPlaceName';
 import { addBasemap } from '@/lib/mapBasemap';
 import { formatCoordinates, loadGazetteer, placeNameFromCoords } from '@/lib/placeGeo';
+import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
 
 export interface PickedPlace {
   name: string;
@@ -30,6 +31,8 @@ const WORLD_VIEW: [number, number] = [20, 0];
 /** Free map with a fixed pin: drag the map, the place under the pin is the choice. */
 export function LocationMapPicker({ initialCenter, onConfirm, onCancel }: LocationMapPickerProps) {
   const { lang } = useLanguage();
+  // Back cancels the picker only, not the editor it was opened from.
+  useBackToCloseWhileMounted(onCancel);
   const { isDemo } = useAuth();
   const zh = lang === 'zh';
   const mapEl = useRef<HTMLDivElement>(null);
