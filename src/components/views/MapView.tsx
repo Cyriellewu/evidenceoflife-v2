@@ -1831,7 +1831,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
       ) : (
         <div className="flex-shrink-0 px-5 pb-1 pt-1 sm:pb-3 sm:pt-4">
           {/* Top of the page: find a place, and the Day route beside it. */}
-          <div data-testid="map-top-row" className="flex items-center gap-3 lg:max-w-xl">
+          <div data-testid="map-top-row" className="flex items-center gap-3 lg:mx-auto lg:max-w-xl">
             {cities.length > 0 ? (
               <label className="flex min-w-0 flex-1 items-center gap-2 border-b border-border/50 focus-within:border-primary/60">
                 <Search size={15} strokeWidth={2} aria-hidden className="flex-shrink-0 text-muted-foreground/60" />
@@ -1873,7 +1873,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
           </div>
           {/* Matches open right under the search line, above the globe. */}
           {worldQueryTrimmed && (
-            <div className="mt-1 max-h-[45vh] overflow-y-auto lg:max-w-xl" data-testid="world-place-results">
+            <div className="mt-1 max-h-[45vh] overflow-y-auto lg:mx-auto lg:max-w-xl" data-testid="world-place-results">
               {worldHits.length === 0 ? (
                 <p className="py-3 font-handwriting text-callout text-muted-foreground/70">
                   {lang === 'zh' ? `没有找到「${worldQueryTrimmed}」` : `Nothing matched “${worldQueryTrimmed}”.`}
@@ -2006,7 +2006,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
               "overflow-hidden transition-[height] duration-200",
               // The globe floats on the page on its own; the flat city map keeps its card.
               // On phones the frame bleeds to the screen edges (cancelling the page gutters) so the sphere uses the full width.
-              viewMode === 'world' ? '-mx-6 h-[min(100vw,64vh)] sm:-mx-8 lg:mx-0 lg:h-[clamp(560px,64vh,680px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
+              // Desktop: the frame takes the viewport height under the search line (the city list title still peeks in)
+              // and is only a little wider than tall, centred, so the replay and credits sit by the sphere, not 600px away.
+              viewMode === 'world' ? '-mx-6 h-[min(100vw,64vh)] sm:-mx-8 lg:mx-auto lg:h-[var(--globe-h)] lg:max-w-[calc(var(--globe-h)*1.3)] lg:[--globe-h:clamp(560px,calc(100vh_-_12rem),880px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
             )}
             style={viewMode === 'world' ? undefined : { border: '1px solid hsl(var(--border) / 0.4)' }}
           >

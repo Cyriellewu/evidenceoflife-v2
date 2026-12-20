@@ -3,7 +3,7 @@ import {
   countryCodeFromLatLng, countryCodeFromName, fallbackClusterName, formatCoordinates,
   gazetteerCityName, groupByContinentCountry, loadGazetteer, sortPlaces,
 } from '@/lib/placeGeo';
-import { clusterCitiesForZoom, globeFraming } from '@/lib/lifeGlobe';
+import { clusterCitiesForZoom, GLOBE_FLOOR_SLACK, globeFraming } from '@/lib/lifeGlobe';
 
 const item = (key: number, lat: number, lng: number, country?: string, count = 1, visits = 1) => ({ key, lat, lng, country, count, visits });
 
@@ -135,6 +135,21 @@ describe('globe framing and clustering', () => {
   it('never crops the sphere, even for a single city', () => {
     const one = globeFraming([{ lat: 40.7, lng: -74 }], vp);
     expect((512 * 2 ** one.zoom) / Math.PI).toBeLessThanOrEqual(Math.min(vp.width, vp.height));
+  });
+  it('fills 85-90% of a wide desktop frame height (owner: the desktop globe was far too small)', () => {
+    for (const desk of [{ width: 1147, height: 560 }, { width: 941, height: 724 }, { width: 1144, height: 880 }]) {
+      const f = globeFraming([{ lat: 40.7, lng: -74 }], desk);
+      const ratio = (512 * 2 ** f.zoom) / Math.PI / desk.height;
+      expect(ratio).toBeGreaterThanOrEqual(0.85);
+      expect(ratio).toBeLessThanOrEqual(0.9);
+    }
+  });
+  it('the zoom-out floor sits just under the fit, so the resting globe never shrinks visibly', () => {
+    const f = globeFraming([{ lat: 40.7, lng: -74 }], { width: 1307, height: 724 });
+    const atFloor = (512 * 2 ** (f.zoom - GLOBE_FLOOR_SLACK)) / Math.PI;
+    expect(atFloor / ((512 * 2 ** f.zoom) / Math.PI)).toBeGreaterThan(0.98);
+    // The old fixed floor (minZoom 0.5) was a ~230px ball whatever the frame.
+    expect(atFloor).toBeGreaterThan(2 * (512 * 2 ** 0.5) / Math.PI);
   });
   it('frames one region closer but still shows the curve', () => {
     const one = globeFraming([{ lat: 40.7, lng: -74 }], vp);
