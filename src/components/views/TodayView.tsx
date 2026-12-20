@@ -484,6 +484,56 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const autoLocDismissedRef = useRef(false);
   const autoLocBusyRef = useRef(false);
   const [locationAutoFilled, setLocationAutoFilled] = useState(false);
+  // Photo EXIF prefill (read locally, never uploaded): the place and clock time
+  // the picked photo was taken. Both show as chips the user can change or drop.
+  const [locationFromPhoto, setLocationFromPhoto] = useState(false);
+  const [photoTime, setPhotoTime] = useState<string | null>(null);
+  const photoPrefillStateRef = useRef({ location: selectedLocation, autoFilled: locationAutoFilled, photoTime });
+  photoPrefillStateRef.current = { location: selectedLocation, autoFilled: locationAutoFilled, photoTime };
+
+  // Name a coordinate the same way the "here" chip does: a saved place within
+  // range wins, else reverse geocoding, else the local gazetteer / coordinates.
+  const placeForCoords = useCallback(async (here: { lat: number; lng: number }) => {
+    const [{ reversePlace }, { autoFillCapturePlace }, { loadGazetteer }] = await Promise.all([
+      import('@/lib/geoClient'), import('@/lib/capturePlace'), import('@/lib/placeGeo'),
+    ]);
+    let place: Awaited<ReturnType<typeof reversePlace>> | null = null;
+    try {
+      place = await reversePlace({ lat: here.lat, lng: here.lng, lang });
+    } catch {
+      place = null;
+    }
+    const known = (historyMoments ?? [])
+      .filter(m => m.location && Number.isFinite(m.location.lat) && Number.isFinite(m.location.lng))
+      .map(m => ({ name: m.location!.name, lat: m.location!.lat, lng: m.location!.lng, category: m.location!.category }));
+    await loadGazetteer();
+    return autoFillCapturePlace(here, known, place, lang);
+  }, [historyMoments, lang]);
+
+  const prefillComposerFromPhotos = useCallback(async (files: File[]) => {
+    const { readPhotoExif, photoPrefill } = await import('@/lib/photoExif');
+    const exifs = await Promise.all(files.map(f => readPhotoExif(f)));
+    const cur = photoPrefillStateRef.current;
+    const fill = photoPrefill(exifs, {
+      dateKey: format(selectedDate, 'yyyy-MM-dd'),
+      hasTime: cur.photoTime !== null,
+      // The device's "here" guess is not the user's choice; the photo's own position is better.
+      hasPlace: Boolean(cur.location) && !cur.autoFilled,
+    });
+    if (fill.time) {
+      setPhotoTime(fill.time);
+      setInputStartTime(fill.time);
+      setInputEndTime(fill.time);
+    }
+    if (!fill.coords) return;
+    const place = await placeForCoords(fill.coords).catch(() => null);
+    const now = photoPrefillStateRef.current;
+    if (!place || (now.location && !now.autoFilled)) return; // the user picked a place meanwhile
+    autoLocDismissedRef.current = true; // the device fix must not replace the photo's place
+    setSelectedLocation(place);
+    setLocationAutoFilled(false);
+    setLocationFromPhoto(true);
+  }, [selectedDate, placeForCoords]);
   // Auto cut-out (opt-in, server only): exactly one attached photo starts a background cut-out, once per photo.
   useEffect(() => {
     if (selectedPhotos.length === 0) { autoTriedRef.current = null; return; }
@@ -541,6 +591,25 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     })();
     return () => { cancelled = true; };
   }, [composing, isSelectedToday, selectedLocation, historyMoments, lang]);
+
+  // Removing every photo (or sending) drops what the photos prefilled. Only on
+  // that change: EXIF is often read before the picked photo finishes loading.
+  const hadPhotosRef = useRef(false);
+  useEffect(() => {
+    const had = hadPhotosRef.current;
+    hadPhotosRef.current = selectedPhotos.length > 0;
+    if (!had || selectedPhotos.length > 0) return;
+    if (photoTime !== null) {
+      setPhotoTime(null);
+      setInputStartTime(format(new Date(), 'HH:mm'));
+      setInputEndTime(format(new Date(), 'HH:mm'));
+    }
+    if (locationFromPhoto) {
+      setLocationFromPhoto(false);
+      setSelectedLocation(null);
+      autoLocDismissedRef.current = false;
+    }
+  }, [selectedPhotos.length, photoTime, locationFromPhoto]);
 
   // A new draft starts fresh: allow auto-location again after a send/clear.
   useEffect(() => {
@@ -1033,7 +1102,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     if (!files.length) return;
     const validFiles = files.filter(f => validatePhotoFile(f));
     if (!canAddMorePhotos(selectedPhotos.length, validFiles.length)) return;
-    
+    // Read EXIF from the original files: the uploaded copy is re-encoded later.
+    void prefillComposerFromPhotos(validFiles);
+
     validFiles.forEach(file => {
       const reader = new FileReader();
       reader.onload = (event) => {
@@ -1067,6 +1138,25 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     setEditTimeEnd(moment.timer_ended_at ? format(parseISO(moment.timer_ended_at), 'HH:mm') : '');
   };
 
+  // Editing a moment with no time or place: a newly added photo's EXIF fills
+  // the empty one (shown as the usual time / place chips, editable before Save).
+  const prefillEditFromPhotos = async (files: File[]) => {
+    const original = editMomentRef.current;
+    if (!original) return;
+    const { readPhotoExif, photoPrefill } = await import('@/lib/photoExif');
+    const exifs = await Promise.all(files.map(f => readPhotoExif(f)));
+    if (editMomentRef.current?.id !== original.id) return;
+    const fill = photoPrefill(exifs, {
+      dateKey: format(parseISO(original.date || original.createdAt), 'yyyy-MM-dd'),
+      hasTime: editTimeStart !== null,
+      hasPlace: editLocation !== null,
+    });
+    if (fill.time) setEditTimeStart(prev => prev ?? fill.time!);
+    if (!fill.coords) return;
+    const place = await placeForCoords(fill.coords).catch(() => null);
+    if (place && editMomentRef.current?.id === original.id) setEditLocation(prev => prev ?? place);
+  };
+
   const handleEditFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.currentTarget.files || []);
     // Clear before validation/read so rejected files and retries never stick.
@@ -1074,7 +1164,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     if (!files.length) return;
     const validFiles = files.filter(f => validatePhotoFile(f));
     if (!canAddMorePhotos(editPhotos.length, validFiles.length)) return;
-    
+    void prefillEditFromPhotos(validFiles);
+
     validFiles.forEach(file => {
       const reader = new FileReader();
       reader.onload = (event) => {
@@ -1111,6 +1202,16 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               ? { timer_started_at: span.startISO, timer_ended_at: span.endISO, timer_seconds: span.seconds }
               : { timer_started_at: span.startISO });
           }
+        }
+      } else if (original?.id === editingMoment && !original.timer_started_at && editTimeStart) {
+        // A time prefilled from a photo's EXIF on a moment that had none.
+        const span = buildTimerSpanISO(editTimeStart, editTimeEnd || editTimeStart, {
+          fallbackDateStr: format(parseISO(original.date || original.createdAt), 'yyyy-MM-dd'),
+        });
+        if (span) {
+          Object.assign(timeUpdate, editTimeEnd
+            ? { timer_started_at: span.startISO, timer_ended_at: span.endISO, timer_seconds: span.seconds }
+            : { timer_started_at: span.startISO });
         }
       }
       onEditMoment(editingMoment, {
@@ -1476,8 +1577,28 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           )}
 
           {/* Selected location badge */}
-          {selectedLocation && (
+          {(selectedLocation || photoTime) && (
             <div className="flex flex-wrap gap-2 px-3 pt-2">
+              {photoTime && (
+                <div className="flex items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-footnote animate-fade-in" data-testid="photo-time-chip">
+                  <Clock size={12} className="flex-shrink-0 text-muted-foreground" />
+                  <span className="tabular-nums">{photoTime}</span>
+                  <span className="flex-shrink-0 text-caption text-muted-foreground">{lang === 'zh' ? '· 照片' : '· photo'}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoTime(null);
+                      setInputStartTime(format(new Date(), 'HH:mm'));
+                      setInputEndTime(format(new Date(), 'HH:mm'));
+                    }}
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+                    aria-label={lang === 'zh' ? '改用现在的时间' : 'Use the current time'}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              )}
+              {selectedLocation && (
               <div className="flex items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-footnote animate-fade-in">
                 <button
                   type="button"
@@ -1490,16 +1611,20 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                   {locationAutoFilled && (
                     <span className="flex-shrink-0 text-caption text-muted-foreground">{lang === 'zh' ? '· 此处' : '· here'}</span>
                   )}
+                  {locationFromPhoto && (
+                    <span className="flex-shrink-0 text-caption text-muted-foreground">{lang === 'zh' ? '· 照片' : '· photo'}</span>
+                  )}
                 </button>
                 <button
                   type="button"
-                  onClick={() => { autoLocDismissedRef.current = true; setLocationAutoFilled(false); setSelectedLocation(null); }}
+                  onClick={() => { autoLocDismissedRef.current = true; setLocationAutoFilled(false); setLocationFromPhoto(false); setSelectedLocation(null); }}
                   className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
                   aria-label={lang === 'zh' ? '去掉地点' : 'Remove place'}
                 >
                   <X size={12} />
                 </button>
               </div>
+              )}
             </div>
           )}
 
@@ -1544,7 +1669,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         {locationOpen && (
           <LocationPopover
             presentation="sheet"
-            onSelect={(loc) => { setSelectedLocation(loc); setLocationAutoFilled(false); setLocationOpen(false); }}
+            onSelect={(loc) => { setSelectedLocation(loc); setLocationAutoFilled(false); setLocationFromPhoto(false); setLocationOpen(false); }}
             onClose={() => setLocationOpen(false)}
           />
         )}
