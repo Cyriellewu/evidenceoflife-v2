@@ -56,6 +56,14 @@ const cell = (n: number) => screen.getAllByTestId('month-day-cell').find(c => c.
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const pageDate = () => screen.getByTestId('month-day-page').getAttribute('data-date');
 
+// CPU-heavy, not timing-dependent: the day-page tests are synchronous (no
+// timers, no async waits). The cost is Testing Library's role queries on the
+// full CalendarView: each getByRole runs jsdom getComputedStyle per element
+// (~1-1.6 ms idle, measured; ~250 ms per query here), so "next / previous day"
+// takes ~0.7 s idle and 8-9 s on a contended CI box. Give the file headroom
+// instead of letting the 5 s default fail a correct test.
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   vi.setSystemTime(new Date(2026, 3, 8, 12, 0, 0));

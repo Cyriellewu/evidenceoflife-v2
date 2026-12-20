@@ -438,7 +438,9 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
 
     if (asSheet && typeof document !== 'undefined') {
       return createPortal(
-        <div className="fixed inset-0 z-[300] md:hidden" style={{ zIndex: 300 }} role="dialog" aria-modal="true" aria-label={headerTitle}>
+        // A bottom sheet on phones; on wider screens the same panel sits centred
+        // (it used to be md:hidden, which left the place button doing nothing on desktop).
+        <div className="fixed inset-0 z-[300]" style={{ zIndex: 300 }} role="dialog" aria-modal="true" aria-label={headerTitle}>
           <button
             type="button"
             className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
@@ -450,6 +452,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
             className={cn(
               'absolute inset-x-0 bottom-0 flex max-h-[min(78dvh,640px)] flex-col rounded-t-[22px] border border-border/50 bg-[hsl(var(--background))] shadow-[0_-12px_40px_hsl(var(--foreground)/0.14)]',
               'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+              'md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:w-[420px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[22px] md:pb-3',
               className,
             )}
             style={{ zIndex: 301 }}
@@ -457,7 +460,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
             onClick={e => e.stopPropagation()}
           >
             <div className="flex flex-col items-center pt-2.5">
-              <span className="h-1 w-10 rounded-full bg-border/70" />
+              <span className="h-1 w-10 rounded-full bg-border/70 md:invisible" />
             </div>
             <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-2">
               <h2 className="text-body font-semibold tracking-[-0.02em] text-foreground">{headerTitle}</h2>
