@@ -42,3 +42,23 @@ export function dropTargetFromElements(elements: Element[]): TaskDropTarget | nu
   }
   return null;
 }
+
+/** Distance (px) from the list's visible top/bottom where a drag starts scrolling it. */
+export const DRAG_EDGE_PX = 80;
+/** Fastest auto-scroll step (px per frame), reached at or past the edge. */
+export const DRAG_EDGE_MAX_STEP = 16;
+
+/**
+ * How far to scroll the list this frame while a task is dragged at `y`: negative
+ * near (or above) the visible top, positive near (or below) the visible bottom,
+ * faster the closer to the edge, 0 in the middle. Lets an Evening task reach a
+ * Morning header that is scrolled out of view without dropping and retrying.
+ */
+export function edgeScrollStep(y: number, top: number, bottom: number, edge = DRAG_EDGE_PX, maxStep = DRAG_EDGE_MAX_STEP): number {
+  const zone = Math.min(edge, (bottom - top) / 3);
+  if (zone <= 0) return 0;
+  const speed = (into: number) => Math.max(1, Math.round(maxStep * Math.min(1, 1 - into / zone)));
+  if (y < top + zone) return -speed(Math.max(0, y - top));
+  if (y > bottom - zone) return speed(Math.max(0, bottom - y));
+  return 0;
+}
