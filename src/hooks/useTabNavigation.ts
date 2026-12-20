@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { TabType } from '@/types';
+import { isOwnPopstate, pushHistoryEntry } from '@/hooks/useBackToClose';
 
 const STATE_KEY = 'eolTab';
 /** A touch starting this close to the left edge is the phone's back gesture too. */
@@ -72,6 +73,8 @@ export function useTabNavigation({
       if (t && t.clientX <= EDGE_TOUCH_PX) edgeTouchAt.current = performance.now();
     };
     const onPop = (e: PopStateEvent) => {
+      // A closed layer dropping its own entry: the tab did not change.
+      if (isOwnPopstate(e)) return;
       if (undoing.current) { undoing.current = false; return; }
       const tab = tabFromHistoryState(e.state);
       if (tab && tab !== lastTab.current && performance.now() - edgeTouchAt.current < EDGE_BACK_WINDOW_MS) {
@@ -104,12 +107,11 @@ export function useTabNavigation({
     }
     try {
       const prev = window.history.state ?? {};
-      const idx = typeof prev.idx === 'number' ? prev.idx + 1 : undefined;
       if (isTouchPhone()) {
         window.history.replaceState({ ...prev, [STATE_KEY]: activeTab }, '');
         return;
       }
-      window.history.pushState({ ...prev, ...(idx !== undefined ? { idx } : {}), [STATE_KEY]: activeTab }, '');
+      pushHistoryEntry({ [STATE_KEY]: activeTab });
     } catch { /* sandboxed frames */ }
   }, [activeTab, enabled]);
 

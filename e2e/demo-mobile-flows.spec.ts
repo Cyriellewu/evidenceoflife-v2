@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { goViaNav, openDrawerByKeyboard, openFoodFromRecap, switchToRecap, todayTab } from './support/phone';
+import { edgeSwipe, goViaNav, openDrawerByKeyboard, openFoodFromRecap, switchToRecap, todayTab } from './support/phone';
 
 // Core daily flows on the backend-free /demo-app at a phone viewport (390x844).
 // Selectors are roles and visible text; test ids are only the ones the app
@@ -66,6 +66,53 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByTestId('food-draw-card')).toHaveCount(0);
     await expect(page).toHaveURL(/\/demo-app/);
     await expect(page.getByTestId('recap-food-entry')).toBeVisible();
+  });
+
+  // Owner (2026-12): "every time, the back level is different"; a left-edge swipe on New York
+  // or the stamp album pulled the drawer out. One rule: Back undoes exactly the last thing opened.
+  test('edge swipe, browser Back and the back arrow each go back exactly one level', async ({ page }) => {
+    await page.route('**/data.cityofnewyork.us/**', (route) => route.abort());
+    await openDemo(page);
+    await goViaNav(page, 'Map');
+    await expect(page.getByText('Visited cities')).toBeVisible();
+
+    // New York: no breadcrumb row; the edge swipe returns to the globe and never opens the drawer.
+    await page.getByTestId('city-stamp').first().click();
+    await expect(page.getByTestId('places-heading-row')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(0);
+    await edgeSwipe(page);
+    await expect(page.getByText('Visited cities')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // The back arrow does the same and leaves no extra entry: the next Back is not dead.
+    await page.getByTestId('city-stamp').first().click();
+    await page.getByTestId('map-city-back').click();
+    await expect(page.getByText('Visited cities')).toBeVisible();
+    await page.getByTestId('city-stamp').first().click();
+    await page.goBack();
+    await expect(page.getByText('Visited cities')).toBeVisible();
+    await expect(page).toHaveURL(/\/demo-app/);
+
+    // Stamp album: one level back to the Map, no drawer, no jump to Day.
+    await page.getByText('Stamp album').click();
+    await expect(page.getByTestId('postmark-album')).toBeVisible();
+    await edgeSwipe(page);
+    await expect(page.getByTestId('postmark-album')).toHaveCount(0);
+    await expect(page.getByText('Visited cities')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // At a root page with nothing open the same swipe opens the drawer.
+    await goViaNav(page, 'Me');
+    // Settings is a page over Me: Back returns to Me, not out of the app.
+    await page.getByTestId('profile-settings-row').click();
+    await expect(page.getByTestId('settings-section-look')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId('profile-settings-row')).toBeVisible();
+    await expect(page).toHaveURL(/\/demo-app/);
+    await page.getByTestId('profile-settings-row').click();
+    await edgeSwipe(page);
+    await expect(page.getByTestId('profile-settings-row')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('Upcoming deadline composer is fully on screen and not covered by the top bar', async ({ page }) => {

@@ -47,6 +47,7 @@ import {
 import { photoMarkerHtml, escapeHtml, MAP_PIN_COLOR, MAP_FRAME_COLOR } from '@/lib/photoMarker';
 import { resolveMomentPhotoUrl } from '@/lib/momentPhotos';
 import { cn } from '@/lib/utils';
+import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
 
 // Stops and range helpers live in @/lib/rangeRoute (pure, tested).
 export { groupStops };
@@ -440,6 +441,8 @@ function RangeSummaryCard({ summary, zh }: { summary: RangeSummary; zh: boolean 
 export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Moment[]; onClose: () => void; initialDayKey?: string }) {
   const { lang } = useLanguage();
   const zh = lang === 'zh';
+  // Back (browser, phone swipe) closes the route, back to where it was opened.
+  useBackToCloseWhileMounted(onClose);
   const { formatDate } = useDateLocale();
   const owner = useRouteOwner();
   const { isDemo } = useAuth();

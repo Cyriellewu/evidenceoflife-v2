@@ -4,8 +4,12 @@ import { Expand, Minimize2, X } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { useBackClosableRoot } from "@/hooks/useBackToClose";
 
-const Sheet = SheetPrimitive.Root;
+// Back (browser, phone swipe) closes an open sheet: see useBackToClose.
+const Sheet = (props: React.ComponentProps<typeof SheetPrimitive.Root>) => (
+  <SheetPrimitive.Root {...useBackClosableRoot(props)} />
+);
 
 const SheetTrigger = SheetPrimitive.Trigger;
 

@@ -13,12 +13,15 @@ import { StorageImage } from '@/components/StorageImage';
 import { phoneNavItems, type PhoneNavItem } from '@/components/navConfig';
 import { AXIS_LOCK_PX, lockAxis, openProgress, shouldClose } from '@/lib/navSwipe';
 import { swipeHaptic } from '@/lib/haptics';
+import { hasBackLayer, lastPopstateAt } from '@/hooks/useBackToClose';
 import { cn } from '@/lib/utils';
 
 /** Drawer width as a share of the viewport; keep in sync with --nav-w in index.css. */
 const NAV_WIDTH_RATIO = 0.8;
 /** The pushed card takes this long to settle; html[data-nav-active] outlives it. */
 const NAV_SETTLE_MS = 380;
+/** How long an edge swipe waits for the browser's own Back before going back itself. */
+export const EDGE_BACK_WAIT_MS = 350;
 
 interface MobileNavChromeProps {
   open: boolean;
@@ -52,19 +55,30 @@ export function MobileNavChrome({
   const { profile } = useProfile();
   const { places, me } = phoneNavItems(t, lang);
 
-  // Swipe right from the left edge opens the drawer (phones only; the chrome is md:hidden).
+  // Swipe right from the left edge (phones only; the chrome is md:hidden) means
+  // Back: with a sub-page, card or dialog open it goes back ONE level, like the
+  // browser's Back and the in-app back word. Only with nothing to go back to does
+  // it open the drawer, and never both (owner: swiping back on a New York card or
+  // the stamp album pulled the drawer out, then jumped a page).
   useEffect(() => {
     if (open) return;
     let startX = 0;
     let startY = 0;
+    let startAt = 0;
     let tracking = false;
     let committed = false;
+    let goBack = false;
+    // Decided when the finger lands: Safari may already pop the layer mid-swipe.
+    let layerOpen = false;
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0];
       committed = false;
+      goBack = false;
       tracking = e.touches.length === 1 && t.clientX <= 24 && window.innerWidth < 768;
       startX = t.clientX;
       startY = t.clientY;
+      startAt = performance.now();
+      layerOpen = tracking && hasBackLayer();
     };
     const onMove = (e: TouchEvent) => {
       if (!tracking) return;
@@ -75,6 +89,7 @@ export function MobileNavChrome({
       if (dx > 56 && dx > dy * 1.5) {
         tracking = false;
         committed = true;
+        if (layerOpen) { goBack = true; return; }
         onOpenChange(true);
       }
     };
@@ -82,6 +97,15 @@ export function MobileNavChrome({
     const onEnd = () => {
       tracking = false;
       if (committed) { committed = false; swipeHaptic(); }
+      if (!goBack) return;
+      goBack = false;
+      const swipedAt = startAt;
+      // Safari (in the browser, not the home-screen app) runs the same swipe as
+      // its own Back. Go back ourselves only when it did not, so one swipe is
+      // always exactly one level.
+      window.setTimeout(() => {
+        if (lastPopstateAt() < swipedAt && hasBackLayer()) window.history.back();
+      }, EDGE_BACK_WAIT_MS);
     };
     document.addEventListener('touchstart', onStart, { passive: true });
     document.addEventListener('touchmove', onMove, { passive: true });

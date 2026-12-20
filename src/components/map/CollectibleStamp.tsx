@@ -91,6 +91,8 @@ interface Props {
   month?: string;
   year?: string;
   lang?: string;
+  /** Passport look only: ink pressed straight onto the page around it, no slip of its own. */
+  bare?: boolean;
 }
 
 /** The palette a stamp is printed in, from its ink. */
@@ -214,7 +216,7 @@ function PostageStamp({ name, country, month, year }: Props) {
 const PLANE = 'M -6 0.6 L 5 0.6 Q 7 0 5 -0.6 L -6 -0.6 Z M -1.5 0 L -4 4 L -2.6 4 L 1.6 0 L -2.6 -4 L -4 -4 Z M -6 0 L -7.2 2 L -6.4 2 L -4.8 0 L -6.4 -2 L -7.2 -2 Z';
 
 /** Style B: a rubber entry stamp (round or boxed, from the name) inked onto a small passport slip. */
-function PassportStamp({ name, country, month, year, lang }: Props) {
+function PassportStamp({ name, country, month, year, lang, bare }: Props) {
   const uid = useId().replace(/:/g, '');
   const stampInk = mixHex(stampInkFor(name), SOOT, 0.12);
   const seed = hash(name.toLowerCase()) % 97;
@@ -237,11 +239,15 @@ function PassportStamp({ name, country, month, year, lang }: Props) {
         <clipPath id={`${uid}-win`}>{round ? <circle cx={cx} cy={cy} r="17" /> : <rect x="12" y="22" width="48" height="34" rx="2" />}</clipPath>
       </defs>
       {/* The passport slip the mark is pressed on: ivory with faint security lines. */}
-      <rect x="0.5" y="0.5" width={STAMP_W - 1} height={STAMP_H - 1} rx="1.5" fill={STAMP_PAPER} />
-      <rect x="0.5" y="0.5" width={STAMP_W - 1} height={STAMP_H - 1} rx="1.5" fill={STAMP_PAPER} filter={`url(#${uid}-grain)`} />
-      <g clipPath={`url(#${uid}-slip)`}>
-        {Array.from({ length: 14 }, (_, i) => <path key={i} d={`M 0 ${i * 8} L ${STAMP_W} ${i * 8 - 18}`} stroke={stampInk} strokeOpacity="0.07" strokeWidth="0.5" />)}
-      </g>
+      {!bare && (
+        <>
+          <rect x="0.5" y="0.5" width={STAMP_W - 1} height={STAMP_H - 1} rx="1.5" fill={STAMP_PAPER} />
+          <rect x="0.5" y="0.5" width={STAMP_W - 1} height={STAMP_H - 1} rx="1.5" fill={STAMP_PAPER} filter={`url(#${uid}-grain)`} />
+          <g clipPath={`url(#${uid}-slip)`}>
+            {Array.from({ length: 14 }, (_, i) => <path key={i} d={`M 0 ${i * 8} L ${STAMP_W} ${i * 8 - 18}`} stroke={stampInk} strokeOpacity="0.07" strokeWidth="0.5" />)}
+          </g>
+        </>
+      )}
       <g transform={`rotate(${(seed % 7) - 3} ${cx} ${cy})`}>
       <g data-part="postmark" className="stamp-ink" filter={`url(#${uid}-rubber)`}>
         {round ? (
@@ -358,10 +364,10 @@ function LuggageLabel({ name, country, month, year }: Props) {
  * Colour, picture, tilt and wear come from the name alone, so a stamp looks the
  * same every time. Decorative: the row or button around it carries the words.
  */
-export function CollectibleStamp({ look, name, country, month, year, lang, landing }: Props & { landing?: boolean }) {
-  const tilt = stampTiltFor(name) * (look === 'b' ? 0.8 : 0.6);
+export function CollectibleStamp({ look, name, country, month, year, lang, landing, bare }: Props & { landing?: boolean }) {
+  const tilt = stampTiltFor(name) * (look === 'b' ? (bare ? 1.6 : 0.8) : 0.6);
   const body: ReactNode =
-    look === 'b' ? <PassportStamp look={look} name={name} country={country} month={month} year={year} lang={lang} />
+    look === 'b' ? <PassportStamp look={look} name={name} country={country} month={month} year={year} lang={lang} bare={bare} />
       : look === 'c' ? <LuggageLabel look={look} name={name} country={country} month={month} year={year} />
         : <PostageStamp look={look} name={name} country={country} month={month} year={year} />;
   return (
@@ -374,7 +380,7 @@ export function CollectibleStamp({ look, name, country, month, year, lang, landi
     >
       <div
         className="collectible-stamp-body absolute inset-0"
-        style={{ transform: `rotate(${tilt}deg)`, filter: 'drop-shadow(0 1px 1px hsl(0 0% 0% / 0.28)) drop-shadow(0 3px 6px hsl(0 0% 0% / 0.14))' }}
+        style={{ transform: `rotate(${tilt}deg)`, filter: bare && look === 'b' ? undefined : 'drop-shadow(0 1px 1px hsl(0 0% 0% / 0.28)) drop-shadow(0 3px 6px hsl(0 0% 0% / 0.14))' }}
       >
         {body}
       </div>

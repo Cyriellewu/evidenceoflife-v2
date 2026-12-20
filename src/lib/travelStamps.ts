@@ -1,4 +1,5 @@
 import { countryCodeFromLatLng, countryCodeFromName, countryLabel, gazetteerCityName, cityFromPlaceNames } from '@/lib/placeGeo';
+import { isChineseName, rollUpCity } from '@/lib/cityRollup';
 import type { Moment } from '@/types';
 
 /** One place you have been, in the shape the collector needs. Built from saved cities or, in the demo, from moments. */
@@ -50,20 +51,28 @@ const byFirstVisit = <T extends { firstVisit: string | null }>(a: T, b: T) =>
 
 /**
  * Collapse everywhere you have been into one stamp per country and one per city,
- * oldest first. The same city saved twice (case, spacing) is one stamp; a city with
- * no saved country keeps its stamp but adds to no country.
+ * oldest first. The same city saved twice (case, spacing) is one stamp, and so is
+ * a city saved by district or borough (海淀区 and 北京市 are one Beijing stamp,
+ * Brooklyn and Manhattan one New York stamp); a city with no saved country keeps
+ * its stamp but adds to no country.
  */
 export function collectTravelStamps(sources: TravelSource[]): TravelStamps {
   const cities = new Map<string, CityStamp>();
   for (const s of sources) {
-    const name = s.name?.trim();
-    if (!name) continue;
+    const saved = s.name?.trim();
+    if (!saved) continue;
     const dates = s.visitDates.filter(Boolean).map(day).sort();
-    const code = countryCodeFromName(s.country)
+    let code = countryCodeFromName(s.country)
       ?? (s.lat != null && s.lng != null ? countryCodeFromLatLng(s.lat, s.lng) : null);
     const rawCountry = s.country?.trim() || null;
-    const key = `${name.toLowerCase()}|${code ?? rawCountry?.toLowerCase() ?? ''}`;
-    const prev = cities.get(key) ?? cities.get(`${name.toLowerCase()}|`);
+    // One stamp per city: a district or borough (海淀区, Brooklyn) counts as its city.
+    const city = rollUpCity(saved, { country: code, lat: s.lat, lng: s.lng });
+    const name = city ? (isChineseName(saved) ? city.zh : city.en) : saved;
+    if (city) code = city.country;
+    const key = city
+      ? `@${city.en.toLowerCase()}|${city.country}`
+      : `${name.toLowerCase()}|${code ?? rawCountry?.toLowerCase() ?? ''}`;
+    const prev = cities.get(key) ?? (city ? undefined : cities.get(`${name.toLowerCase()}|`));
     if (prev) {
       prev.firstVisit = earlier(prev.firstVisit, dates[0] ?? null);
       prev.lastVisit = later(prev.lastVisit, dates[dates.length - 1] ?? null);
@@ -178,3 +187,35 @@ export function emptySlotsFor(filled: number, cols: number): number {
 /** Accessible name of a stamp: the place and when you first went. */
 export const stampLabel = (name: string, month?: string, year?: string, lang = 'en') =>
   month && year ? `${name}, ${lang === 'zh' ? `${year}年${month}` : `${month} ${year}`}` : name;
+
+// ---- Album pages (temporary `?album=a|b|c`) ------------------------------------
+
+/** The city stamps under each country, countries in first-visit order; cities with no country go last. */
+export function citiesByCountry(stamps: TravelStamps): Array<{ country: CountryStamp | null; cities: CityStamp[] }> {
+  const out = stamps.countries.map((country) => ({
+    country: country as CountryStamp | null,
+    cities: stamps.cities.filter((c) => (c.countryCode ?? c.country?.toLowerCase()) === country.key),
+  }));
+  const loose = stamps.cities.filter((c) => !(c.countryCode ?? c.country));
+  if (loose.length) out.push({ country: null, cities: loose });
+  return out.filter((g) => g.cities.length > 0);
+}
+
+/** The city stamps by the year you first went, newest year first, oldest stamp first inside a year. Undated last. */
+export function citiesByYear(stamps: TravelStamps): Array<{ year: string | null; cities: CityStamp[] }> {
+  const map = new Map<string | null, CityStamp[]>();
+  for (const c of stamps.cities) {
+    const y = c.firstVisit ? c.firstVisit.slice(0, 4) : null;
+    map.set(y, [...(map.get(y) ?? []), c]);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => (a && b ? b.localeCompare(a) : a ? -1 : 1))
+    .map(([year, cities]) => ({ year, cities }));
+}
+
+/** "3 visits" / "3 次到访"; empty when no visit is known. */
+export function visitCountText(n: number, lang: string): string {
+  if (n <= 0) return '';
+  if (lang === 'zh') return `${n} 次到访`;
+  return `${n} ${n === 1 ? 'visit' : 'visits'}`;
+}

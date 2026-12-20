@@ -15,6 +15,7 @@ import { FocusJournalPage, TimerBubbleFinish, TimerJournalBubble } from '@/compo
 import { chipLabel, finishLine, focusGrowth, formatOvertime, formatTarget, getForestVariant, targetChoices } from '@/lib/focusTarget';
 import { moveFocusTargetStart, useFocusTarget } from '@/lib/focusTargetStore';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -157,6 +158,8 @@ export function FocusTimerOverlay({
   initialStep = 'running',
 }: FocusTimerOverlayProps) {
   const { lang, t } = useLanguage();
+  // Back minimizes the timer to its pill (it keeps running), like tapping outside.
+  useBackToCloseWhileMounted(onMinimize, !previewMode);
   const isPhone = useIsMobile();
   const layout = layoutProp ?? getTimerLayout();
   // Ring / sheet: the finish step ("What did you do?" + Save) replaces the running view.
