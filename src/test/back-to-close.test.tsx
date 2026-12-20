@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useBackToClose } from '@/hooks/useBackToClose';
+import { nextPopstate, traverseHistory } from './helpers/history';
 
 function Harness() {
   const [tab, setTab] = useState('today');
@@ -19,7 +20,8 @@ function Harness() {
 }
 
 const flush = () => act(() => new Promise(resolve => setTimeout(resolve, 30)));
-const back = async () => { await act(async () => { window.history.back(); }); await flush(); };
+// Back, and wait for its popstate (and the close it triggers) rather than a fixed sleep.
+const back = () => act(() => traverseHistory(-1));
 
 beforeEach(() => window.history.replaceState({ base: true }, '', '/demo-app'));
 afterEach(cleanup);
@@ -50,8 +52,10 @@ describe('useBackToClose', () => {
   it('closing from the UI drops the entry, so the next Back is not wasted', async () => {
     render(<Harness />);
     fireEvent.click(screen.getByText('open'));
+    // Closing from the UI makes the hook call history.back() itself.
+    const popped = nextPopstate();
     fireEvent.click(screen.getByText('close'));
-    await flush();
+    await act(() => popped);
     expect(window.history.state).toMatchObject({ base: true });
     expect(window.history.state).not.toHaveProperty('eolSheet');
     // Reopening and Back still works.
