@@ -600,3 +600,13 @@ Owner: the journal-page timer was too big ("不要把它弄那么大", "I prefer
 - **Default on phones:** the small sheet over the page and the pill with its Finish button, the same as desktop. The journal page and round bubble (design B above) stay behind `?timer=page` for comparison only.
 - **Correcting the start:** one tap on "Started 16:00" opens a row of chips (−1h, −15m, −5m, +5m, Done); each moves the start at once. A chip that would break the bounds is disabled. No time form.
 - **Running task row:** no underline under the title (rejected). The tinted timer icon and elapsed time mark the running task.
+
+## Stamp album: one stamp per city, three page layouts (owner, 2026-12-20)
+Owner: "Stamp album — 现在有点儿意思了，但是你看看怎么把它搞得好看一点。还有海淀区，你还专门弄个 stamp，不知道你想干啥？北京弄一个不就完了吗？"
+- **One stamp per city, never per district.** A district, borough or ward rolls up to its city before stamps are collected: 海淀区 / 朝阳区 / "Haidian District" / 北京市 are one 北京 stamp; Manhattan / Brooklyn / Queens / The Bronx / Staten Island / NYC are one New York stamp. The stamp is named in the saved name's script (海淀区 → 北京, "Haidian District" → "Beijing"). District lists (the four municipalities, Guangzhou, Shenzhen, Hangzhou, NYC) live in `src/lib/cityRollup.ts`, shared with the Map city card. A same-named place elsewhere (Manhattan, Kansas; 朝阳区 in Changchun) is kept when its point or saved country disagrees.
+- **What was wrong with the page:** the empty dashed slots took more room than the stamps and said nothing (the same complaint as the Map shelf); stamps touched each other; the cancellation date is too small to read at 90px; there was no "when / how often" anywhere.
+- **Three layouts to choose from, `?album=a|b|c` (temporary; no parameter keeps the current grid):**
+  - A stock book: one strip per country (country as the handwritten label, "2 cities" beside it), the city stamps tucked into a clear pocket (a faint film over their lower part with a bright top edge), the city and month written under each. Scrolls sideways when a country has many cities. No country stamps, no empty slots.
+  - B passport pages: one ivory visa page per year (`--map-frame` paper, `--map-ink` year, faint security lines), the rubber entry marks (`stampStyle` b) pressed straight onto the page at their own angle, zig-zag, neighbours' rims just overlapping. No slip, card or shadow per mark.
+  - C scrapbook: bigger engraved stamps held on with washi tape (the Recap tape tint), a handwritten caption under each (city, then "Apr 2026 · 9 visits"); countries open the page as a row of small stamps.
+- Screenshots: phone 390 dark and desktop 1280 of each, on `/demo-app?fixture=stress`.
