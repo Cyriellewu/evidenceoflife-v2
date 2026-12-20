@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { pickTodayPane } from './phone';
 
 /** Titles the `?fixture=stress` demo seeds (src/lib/demoFixture.ts). */
 export const STRESS = {
@@ -22,6 +23,8 @@ export async function openStress(page: Page, path = '/demo-app') {
   });
   await page.goto(`${path}?fixture=stress`);
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  // A phone opens Day on Recap (owner); stress specs check task rows, so move to Tasks.
+  if (await page.getByTestId('today-switcher-dock').count()) await pickTodayPane(page, 'Tasks');
   // The stress task row proves the fixture loaded (and the Tasks pane is up).
   await expect(taskTitle(page, STRESS.longEn)).toBeVisible();
 }

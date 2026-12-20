@@ -14,7 +14,7 @@ vi.mock('@/lib/geolocation', () => ({ getGeoPosition: vi.fn(async () => ({ lat: 
 vi.mock('@/lib/geoClient', () => ({ reversePlace: vi.fn(async () => null) }));
 vi.mock('@/components/views/DayRouteSheet', () => ({ DayRouteCard: () => null }));
 
-import { doodleCrayonBackground, doodleHatchBackground } from '@/components/DoodleCircle';
+import { doodleCrayonBackground, doodleHatchBackground, loggedGrainBackground } from '@/components/DoodleCircle';
 import { MobileNavChrome } from '@/components/MobileNavChrome';
 import { PlanTimelineView } from '@/components/views/PlanTimelineView';
 import { LanguageProvider } from '@/hooks/useLanguage';
@@ -91,6 +91,15 @@ describe('every timeline block reads hand-drawn (owner: "why are some fills not 
     expect(grain).toHaveAttribute('aria-hidden', 'true');
     expect(grain).toHaveClass('pointer-events-none');
     expect(within(block).queryByTestId('timeline-done-hatch')).toBeNull();
+  });
+
+  it('the default logged texture is a soft 45° wash, never the 135° done hatch; ?grain=plain drops it', () => {
+    const c = 'hsl(var(--primary) / 0.2)';
+    const wash = loggedGrainBackground(c, 'wash')!;
+    expect(wash).toContain('45deg');
+    expect(wash).not.toContain('135deg');
+    expect(loggedGrainBackground(c, 'plain')).toBeUndefined();
+    expect(loggedGrainBackground(c, 'crayon')).toBe(doodleCrayonBackground(c));
   });
 
   it('a done block keeps its diagonal hatch and gets no grain on top', () => {

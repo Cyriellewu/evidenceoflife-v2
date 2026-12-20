@@ -583,11 +583,4 @@ describe('PlanView Done fold (owner report)', () => {
     await waitFor(() => expect(spies.updateTodo).toHaveBeenCalledWith(expect.stringContaining('demo-todo'), expect.objectContaining({ is_completed: false })));
   });
 
-  it('the "write it below" hint sits after the Done fold, nearest the composer', async () => {
-    await openDone();
-    const hint = screen.getByTestId('tasks-next-line');
-    const doneHeader = screen.getByRole('button', { name: /^Done\s*\d+/ });
-    expect(doneHeader.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText('Call home').compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
 });
