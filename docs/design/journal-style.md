@@ -562,6 +562,10 @@ Owner: "The Map needs a redesign. The only thing I'm happy with is the globe; ev
 - **Motion:** on opening, the most recently visited city's stamp is pressed onto the page (drop, squash, settle) and then the cancellation is struck over it. Pressing a row gives its stamp the short press scale. All off under prefers-reduced-motion.
 - **Rejected:** keeping the separate shelf with bigger stamps (still two lists of the same cities); "Since …" as a third line under grid tiles (wrapped at 390px; the date is readable on the tile's postmark).
 
+## What to eat: the drawn note carries its dish sticker again (owner, 2026-12-19)
+
+Owner, on a phone screenshot of the drawn "Vietnamese pho" note: "抽出来为啥没有贴纸" (why is there no sticker on the pick?). The doodle cut in the small-note pass (#380) is reversed: the taped note now shows the dish's die-cut sticker (the same `RecapSticker` the Recap gets once stuck, 88px) above the handwritten name. The note stays small; the cup, buttons and links are unchanged.
+
 ### Landing reads less "AI" (2026-12-19)
 
 Owner: "landinglage有没有做出对应的修改 我觉得太ai了". Cut the numbered 1–4 steps

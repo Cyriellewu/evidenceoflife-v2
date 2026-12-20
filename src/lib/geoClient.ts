@@ -50,6 +50,11 @@ function queryWords(q: string): string[] {
  * its name or alias (brand / operator / other names), plus two when the whole
  * query appears. 0 = unrelated.
  */
+/** Initials of a name's words: "New York Sports Club" → "nysc". */
+function initials(name: string): string {
+  return fold(name.split(',')[0]).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w => w[0]).join('');
+}
+
 export function placeMatchScore(place: { name: string; alias?: string }, q: string): number {
   const text = compactFold(`${place.name} ${place.alias ?? ''}`);
   const qC = compactFold(q);
@@ -57,7 +62,9 @@ export function placeMatchScore(place: { name: string; alias?: string }, q: stri
   const words = queryWords(q).filter(w => text.includes(compactFold(w))).length;
   // "Columbia University" itself beats "Columbia University Bookstore".
   const exact = compactFold(place.name.split(',')[0]) === qC ? 1 : 0;
-  return words + (text.includes(qC) ? 2 : 0) + exact;
+  // "nysc" for New York Sports Club.
+  const acronym = /^[a-z]{2,6}$/.test(qC) && (initials(place.name) === qC || initials(place.alias ?? '') === qC) ? 3 : 0;
+  return words + (text.includes(qC) ? 2 : 0) + exact + acronym;
 }
 
 export function placeMatchesQuery(name: string, q: string, alias?: string): boolean {
@@ -458,22 +465,51 @@ async function photonNearby(coords: GeoCoords, lang?: string): Promise<GeoPlaceR
  * Prefer free no-key Photon; fall back to the Nominatim edge proxy.
  * Neither path requires a paid API key.
  */
+/**
+ * Words that say what kind of place it is rather than which one ("center" in
+ * "new york sport center" for New York Sports Club). Left out of the by-name
+ * lookup so a wrong guess at them doesn't hide the place.
+ */
+const GENERIC_PLACE_WORDS = new Set([
+  'the', 'and', 'center', 'centre', 'club', 'gym', 'fitness', 'studio', 'place', 'shop', 'store',
+]);
+
+/**
+ * Overpass by-name query around the person. Every distinctive word must match
+ * (in any of the name / brand / operator tags): ORing them pulled in every
+ * "New …" and "York …" around Manhattan, and the 60-element cap then dropped
+ * the place actually asked for. A short all-letter query also matches as
+ * initials ("nysc" → New York Sports Club).
+ */
+export function overpassNameQuery(safe: string, coords: GeoCoords): string {
+  const around = `(around:${NAME_SEARCH_RADIUS_M},${coords.lat},${coords.lng})`;
+  const keys = '^(name|name:en|alt_name|official_name|short_name|old_name|brand|operator)$';
+  const all = queryWords(safe);
+  const specific = all.filter(w => !GENERIC_PLACE_WORDS.has(w));
+  const terms = (specific.length > 0 ? specific : all.length > 0 ? all : [safe.toLowerCase()]).slice(0, 4);
+  const best = [`nwr${terms.map(t => `[~"${keys}"~"${t}",i]`).join('')}${around};`];
+  const compact = safe.replace(/\s+/g, '');
+  if (/^[a-z]{2,6}$/i.test(compact) && all.length <= 1) {
+    const pattern = compact.toLowerCase().split('').map(c => `${c}[^ ]*`).join(' ');
+    best.push(`nwr[~"^(name|brand)$"~"^${pattern}",i]${around};`);
+  }
+  let query = `[out:json][timeout:6];(${best.join('')})->.best;.best out center tags 40;`;
+  // A typo in one word shouldn't lose everything: also the longest word
+  // alone, output separately so it can't crowd out the all-words matches.
+  if (terms.length > 1) {
+    const longest = [...terms].sort((a, b) => b.length - a.length)[0];
+    query += `(nwr[~"${keys}"~"${longest}",i]${around}; - .best;);out center tags 20;`;
+  }
+  return query;
+}
+
 /** Named places matching the query within ~4 km, from OSM directly (catches hotels/clubs Photon misses). */
 async function overpassNameSearch(q: string, coords: GeoCoords, limit = 10): Promise<GeoPlaceResult[]> {
   // Only letters, digits, spaces, ' and - reach the Overpass query: nothing
   // that could end the string or act as a regex operator, so no escaping needed.
   const safe = q.replace(/[^\p{L}\p{N}\s'-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   if (safe.length < 2) return [];
-  const r = NAME_SEARCH_RADIUS_M;
-  // Match each real word of the query against the name AND the brand /
-  // operator / other-name tags, then rank by how many words matched.
-  const words = queryWords(safe).slice(0, 3);
-  const terms = words.length > 0 ? words : [safe.toLowerCase()];
-  const keys = '^(name|name:en|alt_name|official_name|short_name|old_name|brand|operator)$';
-  const filters = terms
-    .map(t => `nwr[~"${keys}"~"${t}",i](around:${r},${coords.lat},${coords.lng});`)
-    .join('');
-  const query = `[out:json][timeout:6];(${filters});out center tags 60;`;
+  const query = overpassNameQuery(safe, coords);
   const body = new URLSearchParams({ data: query });
   // Hedged mirrors: the caller gives this ~4.5 s, so waiting 6 s on the first
   // mirror (as before) meant a slow mirror always won and the others were

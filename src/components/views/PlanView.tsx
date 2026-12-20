@@ -1,6 +1,6 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
-import { DoodleCheckbox, DoodleStrike, DoodleStrikeText, DoodleArrow, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrike, DoodleStrikeText, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
 import { DoodleChevron, DoodleHabit, DoodleTimer } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
@@ -3480,14 +3480,7 @@ export function PlanView({
               </div>
               {/* Notes, as one small sticky stuck in the page's empty lower third (no nav row of its own). */}
               {onOpenNotes && <div className="pl-4 pt-6"><PlanStickyNote onOpen={onOpenNotes} /></div>}
-              {/* Last on the page, so the arrow points at the composer below it, not at the Done fold (owner). */}
-              {mainListTodos.some(t => !t.is_completed) && (
-                <p data-testid="tasks-next-line" className="mt-4 flex items-center gap-2 px-2 font-handwriting text-subhead text-muted-foreground/55">
-                  <span>{lang === 'zh' ? '下一件事，写在下面' : 'next thing, write it below'}</span>
-                  <DoodleArrow animate={false} color="hsl(var(--muted-foreground) / 0.5)" strokeWidth={1.6} className="h-5 w-4 rotate-[8deg]" />
-                </p>
-              )}
-
+    
           </div>
           </div>
           {/* Fixed task input rendered separately so it stays at the current viewport bottom */}
