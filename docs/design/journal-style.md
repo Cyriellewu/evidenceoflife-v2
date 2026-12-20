@@ -601,6 +601,10 @@ Owner: the journal-page timer was too big ("不要把它弄那么大", "I prefer
 - **Correcting the start:** one tap on "Started 16:00" opens a row of chips (−1h, −15m, −5m, +5m, Done); each moves the start at once. A chip that would break the bounds is disabled. No time form.
 - **Running task row:** no underline under the title (rejected). The tinted timer icon and elapsed time mark the running task.
 
+## Empty Recap and first-run guide are written on the page (2026-12-20)
+- **Empty Recap:** no card, shadow or arrow at the composer. One handwritten line (`font-handwriting text-title3`, short `DoodleUnderline`) and two ink actions in the composer "+" row's style: photo frame + "Add today's photos" / "加今天的照片" (the composer's own photo picker) and speech bubble + "Tell me about today" / "说说今天" (the voice sheet, which files into the selected day). A past day reads "Fill in this day" / "补记这一天", with "Add photos from this day" / "Tell me about this day".
+- **First-run checklist (Plan):** handwriting rows with `DoodleCheckbox`, a doodle × and chevron, "›" for the links; no card, border or lucide icons. Same rows and behaviour.
+
 ## What to eat: one action after a draw, real food stickers (owner, 2026-12-20)
 Owner: "抽的时候还行" (the draw is fine), but after it "We're planning on today's time on lunch, Stick on today, Draw again, Added dish… 这堆乱七八糟 button 有点多余"; the added-dish list "没有显示出来它贴纸长什么样子"; and the food stickers "不够精细 … 芹菜炒牛肉末根本不长那个样子", "茄丁肉末是长这个样子吗", 越南粉 and 泡饭 looked wrong too, and a dish stuck on today looked awful.
 - **After a draw:** the taped note, then one button, "Stick on today". "Draw again" is a quiet handwritten link in the card's foot beside "Edit dishes". Cut: the "Or plan it on today's timeline · Lunch 12:00" link (and its timeline todo path), the "Stuck on today" stamp and success toast. The card closes onto the Recap and the sticker presses on: that is the confirmation, so no label is repeated.
