@@ -5,21 +5,18 @@ import { Button } from '@/components/ui/button';
 import { trackEvent } from '@/lib/analytics';
 import { BrandLogo } from '@/components/BrandLogo';
 import { useLanguage } from '@/hooks/useLanguage';
+import { WashiTape } from '@/components/profile/journalBits';
 
 // One job: show what the journal looks like and get a visitor into it.
 // Chrome and headings use the handwriting face, body copy the serif.
 
-const steps = [
-  { number: '1', titleKey: 'landing.step.plan.title', bodyKey: 'landing.step.plan.body' },
-  { number: '2', titleKey: 'landing.step.live.title', bodyKey: 'landing.step.live.body' },
-  { number: '3', titleKey: 'landing.step.capture.title', bodyKey: 'landing.step.capture.body' },
-  { number: '4', titleKey: 'landing.step.revisit.title', bodyKey: 'landing.step.revisit.body' },
-];
-
-const outcomeKeys = [
-  ['landing.outcome.1.title', 'landing.outcome.1.body'],
-  ['landing.outcome.2.title', 'landing.outcome.2.body'],
-  ['landing.outcome.3.title', 'landing.outcome.3.body'],
+// Three real screens from the demo, taped in like pages of the journal, each
+// with one plain handwritten line (owner: the numbered steps and the three
+// abstract "outcome" columns read as AI-written).
+const pages = [
+  { src: '/landing/plan-day.webp', width: 780, height: 956, captionKey: 'landing.page.plan', altKey: 'landing.page.plan.alt', tilt: -1.6 },
+  { src: '/landing/month-prints.webp', width: 780, height: 806, captionKey: 'landing.page.month', altKey: 'landing.page.month.alt', tilt: 1.4 },
+  { src: '/landing/globe-stamps.webp', width: 780, height: 1040, captionKey: 'landing.page.map', altKey: 'landing.page.map.alt', tilt: -1 },
 ];
 
 const faqKeys = [
@@ -28,6 +25,27 @@ const faqKeys = [
   ['landing.faq.data.q', 'landing.faq.data.a'],
   ['landing.faq.demo.q', 'landing.faq.demo.a'],
 ];
+
+/** A screenshot taped onto the page: paper rim, a strip of tape, a slight tilt. */
+function TapedShot({ src, width, height, alt, tilt, priority = false }: { src: string; width: number; height: number; alt: string; tilt: number; priority?: boolean }) {
+  return (
+    <div className="relative mx-auto w-full max-w-[19rem] motion-reduce:!rotate-0" style={{ transform: `rotate(${tilt}deg)` }}>
+      <WashiTape className="-top-2 left-1/2 -ml-7" rotate={tilt > 0 ? -4 : 4} />
+      <div className="rounded-sm bg-card p-1.5 shadow-[0_18px_40px_-24px_hsl(var(--foreground)/0.45)] ring-1 ring-border">
+        <img
+          src={src}
+          width={width}
+          height={height}
+          alt={alt}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : undefined}
+          decoding="async"
+          className="block w-full rounded-[2px]"
+        />
+      </div>
+    </div>
+  );
+}
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -90,48 +108,29 @@ export default function Landing() {
             <p className="mt-6 text-sm text-muted-foreground">{t('landing.hero.note')}</p>
           </div>
 
-          <figure className="mx-auto w-full max-w-[19rem] md:max-w-none">
-            <img
-              src="/landing/recap-day.webp"
-              width={780}
-              height={1330}
-              alt={t('landing.journal.shotAlt')}
-              fetchPriority="high"
-              decoding="async"
-              className="mx-auto w-full rounded-2xl shadow-[0_30px_60px_-30px_rgb(0_0_0/0.55)] md:max-w-[20rem]"
-            />
-            <figcaption className="mt-3 text-center font-handwriting text-base text-muted-foreground">
+          <figure className="mx-auto w-full max-w-[19rem] md:max-w-[20rem]">
+            <TapedShot src="/landing/recap-day.webp" width={780} height={1330} alt={t('landing.journal.shotAlt')} tilt={1.2} priority />
+            <figcaption className="mt-4 text-center font-handwriting text-base text-muted-foreground">
               {t('landing.journal.shotCaption')}
             </figcaption>
           </figure>
         </section>
 
         <section className="mx-auto max-w-5xl px-5 pb-20 sm:px-8">
-          <h2 className="font-handwriting text-3xl font-semibold">{t('landing.how.h2.journal')}</h2>
-          <ol className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2">
-            {steps.map((step) => (
-              <li key={step.number} className="flex gap-4">
-                <span aria-hidden className="font-handwriting text-3xl leading-none text-primary">{step.number}</span>
-                <div>
-                  <h3 className="font-handwriting text-xl font-semibold">{t(step.titleKey)}</h3>
-                  <p className="mt-1.5 leading-7 text-muted-foreground">{t(step.bodyKey)}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="mx-auto max-w-5xl px-5 pb-20 sm:px-8">
-          <h2 className="font-handwriting text-3xl font-semibold">{t('landing.promise.h3')}</h2>
-          <ul className="mt-8 grid gap-8 sm:grid-cols-3">
-            {outcomeKeys.map(([titleKey, bodyKey]) => (
-              <li key={titleKey}>
-                <h3 className="font-handwriting text-xl font-semibold">{t(titleKey)}</h3>
-                <p className="mt-1.5 leading-7 text-muted-foreground">{t(bodyKey)}</p>
+          <h2 className="font-handwriting text-3xl font-semibold">{t('landing.pages.h2')}</h2>
+          <ul className="mt-10 grid gap-x-10 gap-y-14 md:grid-cols-3">
+            {pages.map((page) => (
+              <li key={page.src}>
+                <figure>
+                  <TapedShot src={page.src} width={page.width} height={page.height} alt={t(page.altKey)} tilt={page.tilt} />
+                  <figcaption className="mx-auto mt-5 max-w-[19rem] font-handwriting text-lg leading-7 text-foreground/90">
+                    {t(page.captionKey)}
+                  </figcaption>
+                </figure>
               </li>
             ))}
           </ul>
-          <p className="mt-10 max-w-2xl leading-7 text-muted-foreground">
+          <p className="mt-16 max-w-2xl leading-7 text-muted-foreground">
             <span className="font-handwriting text-foreground">{t('landing.private.title')}.</span>{' '}
             {t('landing.private.body')}
           </p>
