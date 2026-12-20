@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
 import { Slider } from '@/components/ui/slider';
 import { Pause, Play, Square, X, Check, Timer, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -6,11 +6,11 @@ import { Todo } from '@/hooks/useTodos';
 import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { useLanguage } from '@/hooks/useLanguage';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
-import { LONG_BREAK_MINUTES, resolveEditedStart, suggestForgottenEnd, togglePause, type EditedStartResult } from '@/lib/focusTimer';
+import { LONG_BREAK_MINUTES, shiftEditedStart, suggestForgottenEnd, togglePause } from '@/lib/focusTimer';
 import { DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { DoodleTree } from '@/components/DoodleTree';
 import { wobblyArc } from '@/lib/timeRing';
-import { formatElapsedShort, getTimerLayout, type TimerLayout } from '@/lib/timerLayout';
+import { formatElapsedShort, getTimerLayout, journalTimerRequested, type TimerLayout } from '@/lib/timerLayout';
 import { FocusJournalPage, TimerBubbleFinish, TimerJournalBubble } from '@/components/FocusTimerJournal';
 import { useIsMobile } from '@/hooks/use-mobile';
 
@@ -148,10 +148,10 @@ export function FocusTimerOverlay({
   // made on "What did you do?" travels with the stop itself (onFinishAt).
   const [startOverrideISO, setStartOverrideISO] = useState<string | null>(null);
   const [startEditorOpen, setStartEditorOpen] = useState(false);
-  const [startDraft, setStartDraft] = useState('');
-  const [startError, setStartError] = useState<Extract<EditedStartResult, { ok: false }> | null>(null);
   const savedStartRef = useRef<string | null>(null);
   const startWriteRef = useRef<Promise<unknown> | null>(null);
+  // Starts this overlay wrote itself (chip taps land one after another).
+  const writtenStartsRef = useRef<Set<number>>(new Set());
   const pauseState = externalPauseState ?? localPauseState;
   const isPaused = pauseState.pausedAt !== null;
   const mountTimeRef = useRef(Date.now());
@@ -318,13 +318,14 @@ export function FocusTimerOverlay({
     setDiscardArmed(false);
     setStartOverrideISO(null);
     setStartEditorOpen(false);
-    setStartError(null);
     savedStartRef.current = null;
     startWriteRef.current = null;
+    writtenStartsRef.current = new Set();
   }, [todo.id]);
 
   // The session was restarted elsewhere (another tab, the connector): a start
-  // corrected for the old session no longer applies.
+  // corrected for the old session no longer applies. An earlier chip's own
+  // write landing late is not a restart.
   const prevTodoStartRef = useRef(todo.timer_started_at);
   useEffect(() => {
     const prev = prevTodoStartRef.current;
@@ -332,7 +333,8 @@ export function FocusTimerOverlay({
     if (prev === todo.timer_started_at || !startOverrideISO) return;
     const same = (a: string | null | undefined, b: string | null | undefined) =>
       !!a && !!b && new Date(a).getTime() === new Date(b).getTime();
-    if (!same(todo.timer_started_at, startOverrideISO)) {
+    const ownWrite = !!todo.timer_started_at && writtenStartsRef.current.has(new Date(todo.timer_started_at).getTime());
+    if (!same(todo.timer_started_at, startOverrideISO) && !ownWrite) {
       setStartOverrideISO(null);
       savedStartRef.current = null;
     }
@@ -704,48 +706,35 @@ export function FocusTimerOverlay({
   const startLabel = startedDate
     ? `${startedDayOffset > 0 ? `${dayLabelForOffset(startedDayOffset)} ` : ''}${hmOf(startedDate)}`
     : '';
-  const startErrorText = (err: Extract<EditedStartResult, { ok: false }>) => {
-    if (err.reason === 'too-early') {
-      const earliest = hmOf(new Date(err.earliestMs));
-      return lang === 'zh' ? `最早只能调到 ${earliest}` : `Earliest start is ${earliest}`;
-    }
-    if (err.reason === 'after-end') return lang === 'zh' ? '开始时间要早于结束时间。' : 'Start must be before the end.';
-    return lang === 'zh' ? '请选一个时间。' : 'Pick a time.';
-  };
-  const resolveStart = (hm: string, endMs: number | null) => resolveEditedStart({
-    hm,
+  // One tap on "Started 16:00" opens a row of chips (−1 h, −15, −5, +5 min);
+  // a chip that would break the bounds is disabled rather than explained.
+  const START_STEPS = [-60, -15, -5, 5] as const;
+  const shiftStart = (deltaMin: number, endMs: number | null) => shiftEditedStart({
+    startMs: startedAt,
+    deltaMin,
     originalStartMs,
     now,
     pausedMs: totalPaused,
     endMs,
   });
-  const openStartEditor = () => {
-    setStartDraft(startedDate ? hmOf(startedDate) : '');
-    setStartError(null);
-    setStartEditorOpen(true);
-  };
-  const closeStartEditor = () => { setStartEditorOpen(false); setStartError(null); };
+  const openStartEditor = () => setStartEditorOpen(true);
+  const closeStartEditor = () => setStartEditorOpen(false);
+  // Writes go out one after another, so the last chip tapped is the start saved.
   const saveStart = (iso: string) => {
     if (!onUpdateStartTime || savedStartRef.current === iso) return;
     savedStartRef.current = iso;
-    startWriteRef.current = Promise.resolve(onUpdateStartTime(iso)).catch(() => {});
+    writtenStartsRef.current.add(new Date(iso).getTime());
+    const prev = startWriteRef.current ?? Promise.resolve();
+    startWriteRef.current = prev.then(() => onUpdateStartTime(iso)).catch(() => {});
   };
-  // Running: the corrected start is shown at once and saved to the task.
-  const confirmRunningStart = () => {
-    const r = resolveStart(startDraft, null);
-    if ('reason' in r) { setStartError(r); return; }
+  // Running: each chip moves the start at once and saves it to the task.
+  // "What did you do?": the start travels with the stop itself (onFinishAt).
+  const applyStartShift = (deltaMin: number, endMs: number | null, persist: boolean) => {
+    const r = shiftStart(deltaMin, endMs);
+    if (!r.ok) return;
     const iso = new Date(r.startMs).toISOString();
     setStartOverrideISO(iso);
-    saveStart(iso);
-    closeStartEditor();
-  };
-  // "What did you do?": applied as typed (the duration follows), saved with the stop.
-  const changeFinishStart = (hm: string) => {
-    setStartDraft(hm);
-    const r = resolveStart(hm, parsedTypedEnd ? parsedTypedEnd.getTime() : null);
-    if ('reason' in r) { setStartError(r); return; }
-    setStartError(null);
-    setStartOverrideISO(new Date(r.startMs).toISOString());
+    if (persist) saveStart(iso);
   };
   const resetFinishStart = () => {
     setStartOverrideISO(savedStartRef.current);
@@ -765,8 +754,8 @@ export function FocusTimerOverlay({
   // "task is done" and discarding live there, after stopping, not before.
   const renderCoreLayout = () => {
     const zh = lang === 'zh';
-    // Phones run the timer as a full journal page; Finish opens the card below.
-    const journal = isPhone && !previewMode;
+    // Phones get the small sheet; `?timer=page` keeps the full journal page to compare.
+    const journal = isPhone && !previewMode && journalTimerRequested();
     const isSheet = layout === 'b' && !journal;
     const clockFor = (sec: number) => {
       const h = Math.floor(sec / 3600);
@@ -784,9 +773,8 @@ export function FocusTimerOverlay({
       : (zh ? '现在' : 'now');
     const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
 
-    const startBlocked = finishing && startEditorOpen && !!startError;
     const save = () => {
-      if (endInvalid || startBlocked || previewMode) return;
+      if (endInvalid || previewMode) return;
       afterStartWrite(() => {
         if (hasEditedEnd || usesSuggestedEnd || (startOverrideISO && onFinishAt)) handleFinishAtSuggestion(markDone);
         else if (markDone) handleComplete();
@@ -801,62 +789,69 @@ export function FocusTimerOverlay({
     };
     const canEditStartRunning = !!onUpdateStartTime && !previewMode && !!todo.timer_started_at;
     const canEditStartFinish = !!onFinishAt && !previewMode && !!todo.timer_started_at;
-    const startAlert = startError && (
-      <p role="alert" className={cn('mt-1 text-caption leading-snug text-destructive', !isSheet && !finishing && 'text-center')}>
-        {startErrorText(startError)}
-      </p>
+    const stepLabel = (d: number) => {
+      const sign = d < 0 ? '−' : '+';
+      const abs = Math.abs(d);
+      if (abs >= 60) return `${sign}${abs / 60}${zh ? '小时' : 'h'}`;
+      return `${sign}${abs}${zh ? '分' : 'm'}`;
+    };
+    // The chips under "Started 16:00": tap to move the start, then Done (or Reset).
+    const startChips = (endMs: number | null, persist: boolean, trailing: ReactNode) => (
+      <div
+        data-testid="focus-start-chips"
+        role="group"
+        aria-label={zh ? '调整开始时间' : 'Move the start'}
+        className={cn('flex flex-wrap items-center gap-1', !isSheet && !finishing && 'justify-center')}
+      >
+        {START_STEPS.map(d => {
+          const ok = shiftStart(d, endMs).ok;
+          return (
+            <button
+              key={d}
+              type="button"
+              disabled={!ok}
+              onClick={() => applyStartShift(d, endMs, persist)}
+              aria-label={zh ? `开始时间${d < 0 ? '提前' : '推后'} ${Math.abs(d)} 分钟` : `Start ${Math.abs(d)} min ${d < 0 ? 'earlier' : 'later'}`}
+              className="flex h-11 min-w-[44px] items-center justify-center px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35"
+            >
+              <span className="rounded-full bg-foreground/5 px-2.5 py-1 text-footnote tabular-nums text-foreground/80">{stepLabel(d)}</span>
+            </button>
+          );
+        })}
+        {trailing}
+      </div>
     );
-    // A quiet "Started 15:30 ›" under the title; tapping it opens a time picker.
+    // A quiet "Started 15:30 ›" under the title; tapping it opens the chips.
     const startLine = canEditStartRunning ? (
-      <div className={cn('flex flex-col', !isSheet && 'items-center')}>
-        {startEditorOpen ? (
-          <div data-testid="focus-start-editor" className="flex items-center gap-1">
-            <span className="font-handwriting text-footnote text-muted-foreground">{zh ? '开始于' : 'Started at'}</span>
-            <input
-              type="time"
-              aria-label={zh ? '开始时间' : 'Start time'}
-              value={startDraft}
-              autoFocus
-              onChange={e => { setStartDraft(e.target.value); setStartError(null); }}
-              onKeyDown={e => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); confirmRunningStart(); }
-                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeStartEditor(); }
-              }}
-              className="h-11 min-w-0 appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-1 text-footnote tabular-nums text-foreground outline-none focus:border-primary focus:ring-0"
-            />
-            <button
-              type="button"
-              onClick={confirmRunningStart}
-              className="flex h-11 min-w-[44px] items-center justify-center rounded-full px-3 text-footnote font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {zh ? '好' : 'Set'}
-            </button>
-            <button
-              type="button"
-              onClick={closeStartEditor}
-              className="flex h-11 min-w-[44px] items-center justify-center rounded-full px-2 text-footnote text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {zh ? '取消' : 'Cancel'}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            data-testid="focus-start-line"
-            onClick={openStartEditor}
-            aria-label={zh ? `开始于 ${startLabel}，修改开始时间` : `Started ${startLabel}, change the start time`}
-            className={cn(
-              'flex h-11 items-center gap-0.5 rounded-full font-handwriting text-footnote tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              isSheet ? '-ml-1 px-1' : 'px-3',
-            )}
-          >
-            <span>{zh ? `开始于 ${startLabel}` : `Started ${startLabel}`}</span>
-            <ChevronRight size={14} aria-hidden />
-          </button>
-        )}
-        {startEditorOpen && startAlert}
+      <div className={cn('flex', !isSheet && 'justify-center')}>
+        <button
+          type="button"
+          data-testid="focus-start-line"
+          aria-expanded={startEditorOpen}
+          onClick={() => setStartEditorOpen(v => !v)}
+          aria-label={zh ? `开始于 ${startLabel}，修改开始时间` : `Started ${startLabel}, change the start time`}
+          className={cn(
+            'flex h-11 items-center gap-0.5 rounded-full font-handwriting text-footnote tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            isSheet ? '-ml-1 px-1' : 'px-3',
+          )}
+        >
+          <span>{zh ? `开始于 ${startLabel}` : `Started ${startLabel}`}</span>
+          <ChevronRight size={14} aria-hidden className={cn('transition-transform motion-reduce:transition-none', startEditorOpen && 'rotate-90')} />
+        </button>
       </div>
     ) : null;
+    const doneButton = (
+      <button
+        type="button"
+        onClick={closeStartEditor}
+        className="flex h-11 min-w-[44px] items-center justify-center rounded-full px-2 text-footnote font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {zh ? '好' : 'Done'}
+      </button>
+    );
+    const runningStartChips = canEditStartRunning && startEditorOpen && !finishing
+      ? startChips(null, true, doneButton)
+      : null;
     const discard = () => {
       if (previewMode) return;
       if (!discardArmed) { setDiscardArmed(true); return; }
@@ -982,7 +977,7 @@ export function FocusTimerOverlay({
             <button
               type="button"
               data-testid="focus-start-change"
-              onClick={() => { setStartDraft(startedDate ? hmOf(startedDate) : ''); setStartError(null); setStartEditorOpen(true); }}
+              onClick={openStartEditor}
               className="flex h-11 items-center gap-1 px-1 text-footnote text-muted-foreground transition-colors hover:text-foreground"
             >
               <span className="tabular-nums">{zh ? `开始于 ${startLabel}` : `Started ${startLabel}`}</span>
@@ -1001,25 +996,19 @@ export function FocusTimerOverlay({
           )}
         </div>
         {canEditStartFinish && startEditorOpen && (
-          <div data-testid="stop-start-row" className="flex flex-wrap items-center gap-2">
-            <span className="text-footnote text-muted-foreground">{zh ? '开始于' : 'Started at'}</span>
-            <input
-              type="time"
-              aria-label={zh ? '开始时间' : 'Start time'}
-              value={startDraft}
-              onChange={e => changeFinishStart(e.target.value)}
-              className="h-11 min-w-0 appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-1 text-footnote tabular-nums text-foreground outline-none focus:border-primary focus:ring-0"
-            />
-            <button
-              type="button"
-              onClick={resetFinishStart}
-              className="flex h-11 items-center px-2 text-footnote font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {zh ? '还原' : 'Reset'}
-            </button>
+          <div data-testid="stop-start-row" className="flex flex-col">
+            <span className="text-footnote tabular-nums text-muted-foreground">{zh ? `开始于 ${startLabel}` : `Started ${startLabel}`}</span>
+            {startChips(parsedTypedEnd ? parsedTypedEnd.getTime() : null, false, (
+              <button
+                type="button"
+                onClick={resetFinishStart}
+                className="flex h-11 items-center px-2 text-footnote font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {zh ? '还原' : 'Reset'}
+              </button>
+            ))}
           </div>
         )}
-        {finishing && startEditorOpen && startAlert}
         {canEditEnd && endEditedByUser && (
           <div data-testid="stop-end-row" className="flex flex-wrap items-center gap-2">
             <span className="text-footnote text-muted-foreground">{zh ? '结束于' : 'Ends at'}</span>
@@ -1067,7 +1056,7 @@ export function FocusTimerOverlay({
             type="button"
             data-testid="focus-save"
             onClick={save}
-            disabled={endInvalid || startBlocked}
+            disabled={endInvalid}
             className="flex h-11 min-w-[112px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-footnote font-semibold text-primary-foreground transition-[filter] hover:brightness-105 disabled:opacity-40"
           >
             <Check size={15} strokeWidth={2.4} />
@@ -1088,7 +1077,7 @@ export function FocusTimerOverlay({
           stage={currentStage}
           isPaused={isPaused}
           quietLine={pausedLine || forgottenLine}
-          startSlot={startLine}
+          startSlot={<div className="flex flex-col items-center">{startLine}{runningStartChips}</div>}
           zh={zh}
           onPauseResume={handlePauseResume}
           onFinish={openFinish}
@@ -1124,6 +1113,7 @@ export function FocusTimerOverlay({
                   </div>
                   {minimizeButton}
                 </div>
+                {runningStartChips}
                 {quietLine}
                 {runningActions}
               </>
@@ -1163,6 +1153,7 @@ export function FocusTimerOverlay({
                   {todo.title}
                 </h2>
                 {startLine}
+                {runningStartChips}
                 <div className="mt-3 flex justify-center">
                   <div data-testid="focus-ring" className="relative flex h-[208px] w-[208px] items-center justify-center">
                     <svg viewBox="40 40 184 184" className="absolute inset-0 h-full w-full" aria-hidden>
@@ -1596,13 +1587,13 @@ interface FloatingTimerProps {
   accentColor?: string;
   /** Override the accessible name (a step capsule reads "task · step"). */
   ariaLabel?: string;
-  /** Keep the pill on a phone too (step capsules); otherwise phones show the round journal bubble. */
+  /** Keep the pill on a phone even under `?timer=page` (step capsules). */
   pill?: boolean;
 }
 
-// One pill on every desktop page; on a phone the owner picked the round journal
-// bubble (timer design B), which opens the journal page on tap. Both show
-// elapsed time with a unit ("12m"), not a bare "07:04" that reads as a clock.
+// One pill on every page. `?timer=page` swaps in the round journal bubble on a
+// phone (it opens the journal page). Both show elapsed time with a unit
+// ("12m"), not a bare "07:04" that reads as a clock.
 export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePause, onFinish, accentColor, ariaLabel, pill }: FloatingTimerProps) {
   const { lang } = useLanguage();
   const isPhone = useIsMobile();
@@ -1643,7 +1634,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
   const restClock = formatElapsedShort(restSec, lang);
   const sessionClock = formatElapsedShort(sessionSec, lang);
 
-  if (isPhone && !pill) {
+  if (isPhone && !pill && journalTimerRequested()) {
     const bubble = (
       <div
         role="button"

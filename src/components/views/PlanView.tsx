@@ -1,6 +1,6 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
-import { DoodleCheckbox, DoodleStrike, DoodleStrikeText, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrike, DoodleStrikeText, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
 import { DoodleChevron, DoodleHabit, DoodleTimer } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
@@ -98,7 +98,7 @@ import {
   presetToRhythmPalette,
 } from '@/lib/planTimelineRhythmPresets';
 import { StorageImage } from '@/components/StorageImage';
-import { formatElapsedShort, getTimerLayout, timerOpensOnStart } from '@/lib/timerLayout';
+import { formatElapsedShort, getTimerLayout, journalTimerRequested, timerOpensOnStart } from '@/lib/timerLayout';
 import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
 import { useTimerPillReserve } from '@/lib/timerPillReserve';
 import { scrollToTask } from '@/lib/scrollToTask';
@@ -742,15 +742,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 font-serif text-subhead font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
         ) : (
           <div className="relative flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
-            {isOngoing && !todo.is_completed && (
-              <DoodleUnderline
-                animate={false}
-                variant={todo.id.charCodeAt(0) || 0}
-                strokeWidth={2.4}
-                color={liveTint(isDark ? 0.7 : 0.6)}
-                className="!-bottom-[5px]"
-              />
-            )}
             <p
               className={cn(
                 "min-w-0 break-words font-serif text-subhead font-semibold leading-snug cursor-pointer line-clamp-2 transition-colors md:text-body md:leading-tight",
@@ -3157,8 +3148,8 @@ export function PlanView({
                 handlePauseStateChange(t.id, togglePause(pauseStatesRef.current.get(t.id), Date.now()));
               }}
               onFinish={timerLayout === 'c' ? undefined : () => { setOverlayStep('finish'); setShowOverlayForId(t.id); }}
-              // A phone's bubble wears the same ink as the journal page it opens.
-              accentColor={isMobile ? focusAccentFor(t) : getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
+              // The journal bubble (`?timer=page`) wears the same ink as the page it opens.
+              accentColor={isMobile && journalTimerRequested() ? focusAccentFor(t) : getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
             />
           ))}
           {runningSteps.map(rs => (

@@ -594,3 +594,9 @@ photo prints, the globe with a city stamp), taped in like journal pages, each
 with one plain handwritten line. The hero Recap shot is taped too. The meta
 line is a sentence, not "A · B · C", and the closing line is "今天过得怎么样？记一笔吧。".
 Kept: the owner-approved headline, one primary CTA, no nav, FAQ.
+
+## Phone focus timer: back to the small sheet (owner, 2026-12-20)
+Owner: the journal-page timer was too big ("不要把它弄那么大", "I prefer how it was before"), the "Started at" time picker was still hard to use, and the hand-drawn underline under the running task title looked bad.
+- **Default on phones:** the small sheet over the page and the pill with its Finish button, the same as desktop. The journal page and round bubble (design B above) stay behind `?timer=page` for comparison only.
+- **Correcting the start:** one tap on "Started 16:00" opens a row of chips (−1h, −15m, −5m, +5m, Done); each moves the start at once. A chip that would break the bounds is disabled. No time form.
+- **Running task row:** no underline under the title (rejected). The tinted timer icon and elapsed time mark the running task.
