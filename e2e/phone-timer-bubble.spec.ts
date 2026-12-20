@@ -3,54 +3,58 @@ import { expectNoHorizontalOverflow, expectNoOverlap, expectNotClipped, expectTa
 import { goViaNav, pickTodayPane } from './support/phone';
 import { openStress, shot, STRESS, taskRow } from './support/stress';
 
-// Phone matrix: the minimised focus timer is a round journal bubble with a small
-// pencilled Finish beside it (owner: "可以加 finish"), so ending + saving stays two
-// taps. Finish never covers the composer, the Today switcher or the screen edge,
-// and it opens the timer straight on "What did you do?" + Save.
+// Phone matrix: the minimised focus timer is the small pill with its Finish
+// button inside (owner, 2026-12-20: back to the earlier, smaller timer), so
+// ending + saving stays two taps. The pill never covers the composer, the Today
+// switcher or the screen edge, and Finish opens "What did you do?" + Save.
+// `?timer=page` keeps the round journal bubble with a pencilled Finish beside it.
 
+const pill = (page: Page) => page.locator('[data-floating-timer]:visible').filter({ hasText: STRESS.longZh.slice(0, 4) });
 const bubble = (page: Page) => page.locator('[data-floating-timer][data-bubble="journal"]:visible');
 const finish = (page: Page) => page.getByTestId('floating-timer-finish').filter({ visible: true });
 
-async function startLongZhTimer(page: Page) {
-  await openStress(page);
+async function startLongZhTimer(page: Page, path?: string) {
+  await openStress(page, path);
   await taskRow(page, STRESS.longZh).getByTestId('task-timer-button').first().click();
-  await expect(bubble(page)).toHaveCount(1);
   await expect(finish(page)).toHaveCount(1);
   await settle(finish(page));
 }
 
 async function expectFinishSitsWell(page: Page) {
   const f = finish(page);
-  await expect(f).toHaveText('Finish');
-  await expect(f).toHaveAccessibleName(`Finish · ${STRESS.longZh}`);
+  await expect(f).toHaveAccessibleName('Finish');
   await expectTapTarget(f, 44);
   await expectNotClipped(f);
-  await expectNoOverlap(f, bubble(page));
+  await expect(pill(page)).toHaveCount(1);
+  await expect(pill(page)).not.toHaveAttribute('data-bubble');
   const vp = page.viewportSize()!;
-  const box = (await f.boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
-  expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+  for (const loc of [f, pill(page)]) {
+    const box = (await loc.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+  }
   await expectNoHorizontalOverflow(page);
 }
 
-test.describe('Phone timer bubble Finish @phone', () => {
-  test('on Plan: beside the bubble, clear of the composer and switcher; one tap to Save', async ({ page }, info) => {
+test.describe('Phone timer pill Finish @phone', () => {
+  test('on Plan: the pill sits clear of the composer and switcher; one tap to Save', async ({ page }, info) => {
     await startLongZhTimer(page);
     await expectFinishSitsWell(page);
-    await expectNoOverlap(finish(page), page.getByTestId('composer-box'));
-    await expectNoOverlap(finish(page), page.getByTestId('today-switcher-chip'));
-    await shot(page, info, 'bubble-finish-plan');
+    await expect(bubble(page)).toHaveCount(0);
+    await expectNoOverlap(pill(page), page.getByTestId('composer-box'));
+    await expectNoOverlap(pill(page), page.getByTestId('today-switcher-chip'));
+    await shot(page, info, 'pill-finish-plan');
 
     await finish(page).click();
     const panel = page.getByTestId('focus-panel');
     await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('data-layout', 'b');
     await expect(panel).not.toHaveAttribute('data-step', 'running');
     await expect(page.getByText('What did you do?')).toBeVisible();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByTestId('focus-panel')).toHaveCount(0);
-    await expect(bubble(page)).toHaveCount(0);
-    await expect(page.getByTestId('floating-timer-finish')).toHaveCount(0);
+    await expect(page.locator('[data-floating-timer]:visible').filter({ hasText: STRESS.longZh.slice(0, 4) })).toHaveCount(0);
   });
 
   test('on the Recap pane and on Calendar the same Finish sits clear and opens Save', async ({ page }, info) => {
@@ -59,14 +63,26 @@ test.describe('Phone timer bubble Finish @phone', () => {
     await settle(finish(page));
     await expectFinishSitsWell(page);
     const composer = page.getByPlaceholder('What happened?');
-    if (await composer.isVisible()) await expectNoOverlap(finish(page), composer);
+    if (await composer.isVisible()) await expectNoOverlap(pill(page), composer);
 
     await goViaNav(page, 'Calendar');
     await settle(finish(page));
     await expectFinishSitsWell(page);
-    await shot(page, info, 'bubble-finish-calendar');
+    await shot(page, info, 'pill-finish-calendar');
     await finish(page).click();
     await expect(page.getByText('What did you do?')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+  });
+
+  test('?timer=page: the round bubble keeps its pencilled Finish beside it', async ({ page }) => {
+    await startLongZhTimer(page, '/demo-app?timer=page');
+    await expect(bubble(page)).toHaveCount(1);
+    const f = finish(page);
+    await expect(f).toHaveText('Finish');
+    await expect(f).toHaveAccessibleName(`Finish · ${STRESS.longZh}`);
+    await expectTapTarget(f, 44);
+    await expectNoOverlap(f, bubble(page));
+    await f.click();
+    await expect(page.getByText('What did you do?')).toBeVisible();
   });
 });

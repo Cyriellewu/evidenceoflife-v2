@@ -565,3 +565,9 @@ Owner: "The Map needs a redesign. The only thing I'm happy with is the globe; ev
 ## What to eat: the drawn note carries its dish sticker again (owner, 2026-12-19)
 
 Owner, on a phone screenshot of the drawn "Vietnamese pho" note: "抽出来为啥没有贴纸" (why is there no sticker on the pick?). The doodle cut in the small-note pass (#380) is reversed: the taped note now shows the dish's die-cut sticker (the same `RecapSticker` the Recap gets once stuck, 88px) above the handwritten name. The note stays small; the cup, buttons and links are unchanged.
+
+## Phone focus timer: back to the small sheet (owner, 2026-12-20)
+Owner: the journal-page timer was too big ("不要把它弄那么大", "I prefer how it was before"), the "Started at" time picker was still hard to use, and the hand-drawn underline under the running task title looked bad.
+- **Default on phones:** the small sheet over the page and the pill with its Finish button, the same as desktop. The journal page and round bubble (design B above) stay behind `?timer=page` for comparison only.
+- **Correcting the start:** one tap on "Started 16:00" opens a row of chips (−1h, −15m, −5m, +5m, Done); each moves the start at once. A chip that would break the bounds is disabled. No time form.
+- **Running task row:** no underline under the title (rejected). The tinted timer icon and elapsed time mark the running task.

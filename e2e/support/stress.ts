@@ -21,7 +21,7 @@ export async function openStress(page: Page, path = '/demo-app') {
       );
     } catch { /* storage unavailable */ }
   });
-  await page.goto(`${path}?fixture=stress`);
+  await page.goto(`${path}${path.includes('?') ? '&' : '?'}fixture=stress`);
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
   // A phone opens Day on Recap (owner); stress specs check task rows, so move to Tasks.
   if (await page.getByTestId('today-switcher-dock').count()) await pickTodayPane(page, 'Tasks');

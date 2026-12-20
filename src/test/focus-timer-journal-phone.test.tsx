@@ -5,9 +5,10 @@ import { LanguageProvider } from '@/hooks/useLanguage';
 import { getTimerLayout, resetTimerLayoutForTests } from '@/lib/timerLayout';
 import type { Todo } from '@/hooks/useTodos';
 
-// The owner picked timer design B for phones ("journal page") with no URL
-// param, and asked for Pause / Finish to read more like buttons
-// ("下面 finish 啥的要稍微 button 点"). Desktop keeps the sheet and the pill.
+// Phones run the timer as the small sheet with the pill, like desktop (owner,
+// 2026-12-20: the full journal page was too big, "I prefer how it was before").
+// The journal page (design B, with pencilled Pause / Finish and the round
+// bubble) stays behind `?timer=page` so the two can be compared.
 
 const NOW = new Date(2026, 5, 10, 15, 0, 0);
 const todo = {
@@ -54,8 +55,47 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-describe('phone (390px): the running timer is the journal page by default', () => {
+describe('phone (390px): the small sheet and the pill by default', () => {
   beforeEach(() => setWidth(390));
+
+  it('the running timer is the compact sheet, not a full page', () => {
+    const { onSaveAndContinue } = renderOverlay();
+    const panel = screen.getByTestId('focus-panel');
+    expect(panel).toHaveAttribute('data-layout', 'b');
+    expect(screen.getByTestId('focus-clock')).toHaveTextContent('12:00');
+    act(() => { fireEvent.click(screen.getByTestId('focus-finish')); });
+    expect(screen.getByText('What did you do?')).toBeInTheDocument();
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+    expect(onSaveAndContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('minimised, the timer is the pill with its Finish button inside', () => {
+    const onFinish = vi.fn();
+    const onClick = vi.fn();
+    renderPill({ onFinish, onClick });
+    const chip = screen.getByTestId('floating-timer');
+    expect(chip).not.toHaveAttribute('data-bubble');
+    expect(chip).toHaveTextContent('12m');
+    const finish = screen.getByTestId('floating-timer-finish');
+    expect(finish).toHaveAccessibleName('Finish');
+    act(() => { fireEvent.click(finish); });
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('?timerLayout is desktop-only: a phone stays on the sheet', () => {
+    window.history.replaceState(null, '', '/?timerLayout=c');
+    expect(getTimerLayout()).toBe('b');
+    renderOverlay();
+    expect(screen.getByTestId('focus-panel')).toHaveAttribute('data-layout', 'b');
+  });
+});
+
+describe('phone (390px) with ?timer=page: the journal page to compare', () => {
+  beforeEach(() => {
+    setWidth(390);
+    window.history.replaceState(null, '', '/?timer=page');
+  });
 
   it('renders the journal page with Pause and Finish as pencilled buttons', () => {
     const { onSaveAndContinue } = renderOverlay();
@@ -89,7 +129,7 @@ describe('phone (390px): the running timer is the journal page by default', () =
   });
 
   it('?timerLayout is desktop-only: a phone stays on the journal page', () => {
-    window.history.replaceState(null, '', '/?timerLayout=c');
+    window.history.replaceState(null, '', '/?timer=page&timerLayout=c');
     expect(getTimerLayout()).toBe('b');
     renderOverlay();
     expect(screen.getByTestId('focus-panel')).toHaveAttribute('data-layout', 'journal');
@@ -148,11 +188,11 @@ describe('phone (390px): the running timer is the journal page by default', () =
 });
 
 describe('desktop (1024px) is unchanged', () => {
-  it('keeps the sheet and the pill', () => {
+  it('keeps the sheet and the pill, even with ?timer=page', () => {
     window.history.replaceState(null, '', '/?timerLayout=c');
     expect(getTimerLayout()).toBe('c');
     resetTimerLayoutForTests();
-    window.history.replaceState(null, '', '/');
+    window.history.replaceState(null, '', '/?timer=page');
     renderOverlay();
     expect(screen.getByTestId('focus-panel')).toHaveAttribute('data-layout', 'b');
     cleanup();
