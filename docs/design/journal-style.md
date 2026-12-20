@@ -600,3 +600,13 @@ Owner: the journal-page timer was too big ("不要把它弄那么大", "I prefer
 - **Default on phones:** the small sheet over the page and the pill with its Finish button, the same as desktop. The journal page and round bubble (design B above) stay behind `?timer=page` for comparison only.
 - **Correcting the start:** one tap on "Started 16:00" opens a row of chips (−1h, −15m, −5m, +5m, Done); each moves the start at once. A chip that would break the bounds is disabled. No time form.
 - **Running task row:** no underline under the title (rejected). The tinted timer icon and elapsed time mark the running task.
+
+## Day header: say what the painting is (owner, 2026-12-20)
+Owner, on the daily artwork at the top of Day: "oh, so that's what you meant? OK, but it's a bit confusing", then "it's OK, it's OK, but lay it out properly". The painting stays; what it is was unclear and the area around it was messy.
+- **Was:** a frosted glass pill over the bottom of the painting with the title and artist, cut off with "…" on a phone ("A Sunday on La Grande Jatt…"), and nothing saying it is a painting of the day. Glass pill, truncation and an unexplained element are all rejected patterns.
+- **Now:** the painting has no overlay. Under it, a quiet label "Painting of the day" / "每日一画" (it works for any picked day, not only today) and the credit, title in italics then the artist, wrapping and never cut. The credit links to the museum page as before. No label when the header shows the user's own image or a bundled fallback.
+- **Unchanged:** the painting's size (`clamp(88px,24vw,112px)`, 64% / 50% / 62% wide), the date block beside it (month, numeral, weekday · year) and the desktop Tasks/Recap tabs.
+- **Owner choosing, behind a temporary `?artwork=a|b|c` (default a):**
+  - A: the label on one line, the credit on the next, both under the painting only.
+  - B: label and credit as one sentence across the whole header row (2 lines on a phone, 1 on desktop).
+  - C: the painting taped in (square corners, one strip of tape like the sticky note) with the label and credit handwritten under it.

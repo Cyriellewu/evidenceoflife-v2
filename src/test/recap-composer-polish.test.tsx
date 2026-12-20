@@ -173,9 +173,10 @@ describe('Recap composer', () => {
   });
 
   it('the hero photo is wider than the date column on phone', () => {
-    const { container } = renderToday();
-    const hero = container.querySelector('div.relative.flex-shrink-0.overflow-hidden.rounded-2xl');
-    expect(hero?.className).toContain('w-[64%]');
+    renderToday();
+    // The header is a grid: painting column first (64% on phone), date column takes the rest.
+    const grid = screen.getByTestId('today-header').firstElementChild;
+    expect(grid?.className).toContain('grid-cols-[64%_minmax(0,1fr)]');
   });
 
   it.each([

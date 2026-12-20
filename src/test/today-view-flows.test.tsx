@@ -500,6 +500,23 @@ describe('TodayView header date (owner restored it after pm-09)', () => {
   });
 });
 
+describe('TodayView daily painting label (owner: "a bit confusing")', () => {
+  it('says what the image is and credits it under the painting, not as a cut-off pill on it', () => {
+    renderToday();
+    const header = screen.getByTestId('today-header');
+    const credit = within(header).getByTestId('today-artwork-credit');
+    expect(credit).toHaveTextContent('Painting of the day');
+    expect(credit.getAttribute('href')).toMatch(/^https:\/\/www\.artic\.edu\/artworks\/\d+$/);
+    // Rejected: a frosted glass pill over the painting that truncated the title.
+    expect(credit.className).not.toMatch(/truncate|backdrop-blur|absolute/);
+  });
+
+  it('shows no painting label for the owner\'s own header image', () => {
+    renderToday({ homepageImageUrl: 'https://example.com/me.jpg' });
+    expect(screen.queryByTestId('today-artwork-credit')).not.toBeInTheDocument();
+  });
+});
+
 describe('TodayView consecutive same-name entries', () => {
   const timed = (id: string, text: string, from: string, to: string, photos: string[] = []) => moment({
     id, text, photos,
