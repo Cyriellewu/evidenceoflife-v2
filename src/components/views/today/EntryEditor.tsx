@@ -6,6 +6,8 @@ import { LocationPopover } from '@/components/LocationPopover';
 import { PlaceChipPicker, type PickedPlace } from '@/components/PlaceChipPicker';
 import { DoodleTagLabel } from '@/components/DoodleEmoji';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useWorkTypes } from '@/hooks/useWorkTypes';
+import { WORK_TYPE_META, type WorkType, type WorkTypeEntity } from '@/lib/workType';
 import { KEEPSAKE_TAG } from '@/lib/momentTags';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { cn } from '@/lib/utils';
@@ -47,13 +49,21 @@ export interface EntryEditorProps {
   prefillFromPhotos?: (files: File[], has: { time: boolean; place: boolean }) => Promise<{ time?: string; place?: PickedPlace | null }>;
   /** A tap outside the editor saves it (the Recap card). A sheet passes false. */
   saveOnOutsideClick?: boolean;
+  /** The entry's category (work type), saved with the rest on Save. */
+  workType?: { entity: WorkTypeEntity; id: string; title?: string; tags?: string[] };
 }
+
+const WORK_TYPES: WorkType[] = ['deep', 'shallow', 'admin', 'errand', 'recovery'];
 
 export function EntryEditor({
   kind, initial, focus = 'title', onSave, onCancel, onDelete, placeholder, placeOptions, onViewOnMap,
-  prefillFromPhotos, saveOnOutsideClick = true,
+  prefillFromPhotos, saveOnOutsideClick = true, workType,
 }: EntryEditorProps) {
   const { t, lang } = useLanguage();
+  const { getWorkType, setWorkType } = useWorkTypes();
+  const [initialType] = useState<WorkType | null>(() => (workType ? getWorkType(workType) : null));
+  const [type, setType] = useState<WorkType | null>(initialType);
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [title, setTitle] = useState(initial.title);
   const [note, setNote] = useState(initial.note);
   const [location, setLocation] = useState<PickedPlace | null>(initial.location);
@@ -70,7 +80,12 @@ export function EntryEditor({
   const values = { title, note, location, photos: uniquePhotoList(photos), tags, start, end };
   const valuesRef = useRef(values);
   valuesRef.current = values;
-  const save = () => onSave(valuesRef.current);
+  const typeRef = useRef(type);
+  typeRef.current = type;
+  const save = () => {
+    if (workType && typeRef.current && typeRef.current !== initialType) setWorkType(workType.entity, workType.id, typeRef.current);
+    onSave(valuesRef.current);
+  };
   const saveRef = useRef(save);
   saveRef.current = save;
 
@@ -204,7 +219,7 @@ export function EntryEditor({
             {photos.length > 0 && (
               <SortablePhotoStrip photos={photos} onReorder={setPhotos} onRemove={removePhoto} size="lg" />
             )}
-            {(location || start !== null || tags.some(tag => tag !== KEEPSAKE_TAG)) && <div className="flex flex-wrap items-center gap-2">
+            {(location || start !== null || type || tags.some(tag => tag !== KEEPSAKE_TAG)) && <div className="flex flex-wrap items-center gap-2">
               {start !== null && (
                 // Chips look like the place chip; the native time input sits invisibly on top so iOS still shows its wheel.
                 <>
@@ -254,6 +269,39 @@ export function EntryEditor({
                   <button type="button" onClick={() => setLocation(null)} className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" aria-label={lang === 'zh' ? '去掉地点' : 'Remove place'}>
                     <X size={12} />
                   </button>
+                </div>
+              )}
+              {type && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="entry-edit-category"
+                    aria-haspopup="menu"
+                    aria-expanded={typeMenuOpen}
+                    aria-label={`${lang === 'zh' ? '类别' : 'Category'}: ${WORK_TYPE_META[type].label}`}
+                    onClick={() => setTypeMenuOpen(o => !o)}
+                    className="inline-flex h-7 items-center rounded-full px-2.5 text-footnote font-medium"
+                    style={{ color: WORK_TYPE_META[type].color, backgroundColor: `${WORK_TYPE_META[type].color}24` }}
+                  >
+                    {WORK_TYPE_META[type].label}
+                  </button>
+                  {typeMenuOpen && (
+                    <div role="menu" className="absolute left-0 top-full z-20 mt-1.5 min-w-[160px] rounded-2xl border border-border bg-card p-1.5 shadow-xl">
+                      {WORK_TYPES.map(option => (
+                        <button
+                          key={option}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={type === option}
+                          onClick={() => { setType(option); setTypeMenuOpen(false); }}
+                          className={cn('flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-footnote', type === option ? 'bg-secondary/70' : 'hover:bg-secondary/50')}
+                        >
+                          <span className="font-medium" style={{ color: WORK_TYPE_META[option].color }}>{WORK_TYPE_META[option].label}</span>
+                          {type === option && <Check size={12} className="text-muted-foreground" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
               {tags.map((tag, ti) => tag === KEEPSAKE_TAG ? null : (

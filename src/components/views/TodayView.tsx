@@ -2186,6 +2186,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               placeOptions={placeOptions}
                               onViewOnMap={onFocusLocationOnMap}
                               prefillFromPhotos={kind === 'moment' ? prefillEditFromPhotos : undefined}
+                              workType={editingMoment ? { entity: kind, id: editingMoment, title: editSeed.values.title, tags: editSeed.values.tags } : undefined}
                             />
                           );
                           const renderSegment = (item: TaggedItem, ii: number) => {
