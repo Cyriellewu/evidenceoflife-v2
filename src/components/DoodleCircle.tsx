@@ -664,6 +664,30 @@ export const doodleCrayonBackground = (color: string) =>
   `repeating-linear-gradient(78deg, ${color} 0, ${color} 0.8px, transparent 0.8px, transparent 3.2px), ` +
   `repeating-linear-gradient(98deg, ${color} 0, ${color} 0.6px, transparent 0.6px, transparent 5.4px)`;
 
+/**
+ * Owner, 2026-12-19: likes the diagonal "done" hatch, not the crayon grain on the
+ * other blocks. Style trial, picked with `?grain=`:
+ *   wash   — wide, soft hatch the other way (45°), so logged ≠ done at a glance (default)
+ *   hatch  — the same fine 135° hatch as done, lighter
+ *   plain  — flat fill, no texture
+ *   crayon — the previous coloured-pencil grain
+ */
+export type LoggedGrainStyle = 'wash' | 'hatch' | 'plain' | 'crayon';
+export function loggedGrainStyle(): LoggedGrainStyle {
+  if (typeof window === 'undefined') return 'wash';
+  const v = new URLSearchParams(window.location.search).get('grain');
+  return v === 'hatch' || v === 'plain' || v === 'crayon' ? v : 'wash';
+}
+export const doodleWashBackground = (color: string) =>
+  `repeating-linear-gradient(45deg, ${color} 0, ${color} 1px, transparent 1px, transparent 9px)`;
+
+export function loggedGrainBackground(color: string, style: LoggedGrainStyle = loggedGrainStyle()): string | undefined {
+  if (style === 'plain') return undefined;
+  if (style === 'crayon') return doodleCrayonBackground(color);
+  if (style === 'hatch') return doodleHatchBackground(color);
+  return doodleWashBackground(color);
+}
+
 export function DoodleCrayonOverlay({ color, radius = 8, className }: { color: string; radius?: number | string; className?: string }) {
   return (
     <div
@@ -671,7 +695,7 @@ export function DoodleCrayonOverlay({ color, radius = 8, className }: { color: s
       aria-hidden
       className={cn('pointer-events-none absolute inset-0 z-0', className)}
       style={{
-        backgroundImage: doodleCrayonBackground(color),
+        backgroundImage: loggedGrainBackground(color),
         borderRadius: typeof radius === 'number' ? `${radius}px` : radius,
       }}
     />

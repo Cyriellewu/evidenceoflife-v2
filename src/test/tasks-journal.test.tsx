@@ -99,10 +99,10 @@ describe('Tasks pane rows are written on the page, not boxed', () => {
     expect(within(box).getByTestId('doodle-circle')).toBeInTheDocument();
   });
 
-  it('the list page ends with a handwritten line pointing at the composer', async () => {
+  it('the list page has no hint line that could sit on the composer', async () => {
     render(<LanguageProvider><Harness /></LanguageProvider>);
     await screen.findByText('Draft project notes');
-    expect(screen.getByTestId('tasks-next-line')).toHaveTextContent(/write it below/i);
+    expect(screen.queryByTestId('tasks-next-line')).toBeNull();
     expect(document.querySelector('[data-today-pane]')).toHaveClass('recap-paper');
   });
 

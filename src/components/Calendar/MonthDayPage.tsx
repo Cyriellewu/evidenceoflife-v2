@@ -96,7 +96,7 @@ function DayAgenda({ items, zh, onOpenItem, onOpenPhotos }: {
             </button>
             {photos.length > 0 && (
               <RecapPhotoCollage
-                className="mb-3 ml-[3.25rem] w-auto max-w-[120px]"
+                className="mb-4 ml-[3.25rem] w-[min(220px,calc(100%-3.25rem))]"
                 photos={photos}
                 alt={it.keepsake
                   ? `${zh ? '收藏' : 'Keepsake'}: ${[it.label, it.keepsake.place, it.keepsake.date].filter(Boolean).join(', ')}`
@@ -144,7 +144,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
           <ChevronLeft size={20} />
         </button>
         <div className="min-w-0 flex-1 text-center" aria-live="polite">
-          <h2 data-testid="month-day-title" className="truncate font-display font-semibold text-title3 text-foreground">{title}</h2>
+          <h2 data-testid="month-day-title" className="truncate font-display font-semibold text-headline text-foreground">{title}</h2>
           {count > 0 && <p className="text-caption text-muted-foreground">{countLabel}</p>}
         </div>
         <button type="button" onClick={onNext} aria-label={zh ? '后一天' : 'Next day'} className={arrow}>
