@@ -46,4 +46,13 @@ describe('FirstRunChecklist', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
     expect(screen.getAllByTestId('doodle-check')).toHaveLength(1);
   });
+
+  it('is written on the page: no card, no lucide icons, handwriting and doodle boxes', () => {
+    setup([], 0);
+    const root = screen.getByTestId('first-run-checklist');
+    expect(root.className).toContain('font-handwriting');
+    expect(root.className).not.toMatch(/rounded|border|bg-/);
+    expect(root.querySelector('.lucide')).toBeNull();
+    expect(screen.getByTestId('doodle-x')).toBeInTheDocument();
+  });
 });

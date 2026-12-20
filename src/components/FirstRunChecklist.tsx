@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ArrowRight, ChevronDown, X } from 'lucide-react';
-import { DoodleCheck, DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
+import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DoodleX } from '@/components/DoodleCircle';
+import { DoodleChevron } from '@/components/DoodleIcons';
 import { cn } from '@/lib/utils';
 import type { FirstRunSteps } from '@/lib/firstRun';
 
@@ -17,6 +17,8 @@ interface FirstRunChecklistProps {
  * Compact first-run checklist shown at the top of the Plan list for new
  * accounts. Each row *does* the step (focus the composer / open capture), so
  * it works on phones where the Capture button lives on the timeline pane.
+ * Written straight on the page: handwriting and hand-inked boxes, no card
+ * and no icon set.
  */
 export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRecap, onDismiss }: FirstRunChecklistProps) {
   const zh = lang === 'zh';
@@ -30,28 +32,28 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
       type="button"
       onClick={onDismiss}
       aria-label={zh ? '隐藏引导' : 'Hide guide'}
-      className="-mr-2 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/50 transition-colors hover:bg-secondary hover:text-foreground/80"
+      className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center text-muted-foreground/60 transition-colors hover:text-foreground/80"
     >
-      <X size={14} strokeWidth={2} />
+      <DoodleX className="h-3.5 w-3.5" />
     </button>
   );
 
-  const shell = 'mb-2 rounded-2xl border border-border/50 bg-card/45 px-3.5 animate-fade-in';
+  const shell = 'mb-2 font-handwriting animate-fade-in';
 
   if (steps.allRequiredDone) {
     return (
-      <div data-testid="first-run-checklist" className={cn(shell, 'flex items-center gap-2 py-2.5')}>
+      <div data-testid="first-run-checklist" className={cn(shell, 'flex items-center gap-2')}>
         <DoodleCheck animate={false} strokeWidth={2.4} className="h-3.5 w-3.5 flex-shrink-0" />
-        <p className="min-w-0 flex-1 text-footnote font-medium text-foreground/85">
+        <p className="min-w-0 flex-1 text-subhead text-foreground/85">
           {zh ? '你的一天开始了。' : "You've started your day."}
         </p>
         <button
           type="button"
           onClick={onSeeRecap}
-          className="inline-flex flex-shrink-0 items-center gap-1 text-footnote font-medium text-primary hover:underline"
+          className="inline-flex min-h-11 flex-shrink-0 items-center gap-1 text-subhead text-primary hover:underline"
         >
           {zh ? '看看今天的回顾' : "See today's recap"}
-          <ArrowRight size={13} strokeWidth={2} />
+          <span aria-hidden>›</span>
         </button>
         {dismissButton}
       </div>
@@ -60,24 +62,24 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
 
   if (collapsed) {
     return (
-      <div data-testid="first-run-checklist" className={cn(shell, 'flex items-center gap-2 py-1')}>
+      <div data-testid="first-run-checklist" className={cn(shell, 'flex items-center gap-2')}>
         <button
           type="button"
           onClick={onLogMoment}
-          className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left text-footnote text-muted-foreground/75 hover:text-foreground/85"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-subhead text-muted-foreground hover:text-foreground/85"
         >
           <span className="tabular-nums text-foreground/70">{counter}</span>
           <span className="text-muted-foreground/40">·</span>
           <span className="truncate">{zh ? '下一步：记录此刻' : 'Next: log a moment'}</span>
-          <ArrowRight size={13} strokeWidth={2} className="flex-shrink-0" />
+          <span aria-hidden className="flex-shrink-0">›</span>
         </button>
         <button
           type="button"
           onClick={() => setExpanded(true)}
           aria-label={zh ? '展开引导' : 'Show steps'}
-          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/50 hover:bg-secondary hover:text-foreground/80"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center text-muted-foreground/60 hover:text-foreground/80"
         >
-          <ChevronDown size={14} strokeWidth={2} />
+          <DoodleChevron size={16} className="rotate-90" />
         </button>
         {dismissButton}
       </div>
@@ -91,9 +93,9 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
   ];
 
   return (
-    <div data-testid="first-run-checklist" className={cn(shell, 'pb-1.5 pt-1.5')}>
+    <div data-testid="first-run-checklist" className={shell}>
       <div className="flex items-center gap-2">
-        <p className="flex-1 text-footnote font-medium text-foreground/85">{zh ? '开始使用' : 'Get started'}</p>
+        <p className="flex-1 text-subhead text-foreground/85">{zh ? '开始使用' : 'Get started'}</p>
         <span className="text-footnote tabular-nums text-muted-foreground/60">{counter}</span>
         {dismissButton}
       </div>
@@ -101,10 +103,10 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
         {rows.map(row => {
           const content = (
             <>
-              <DoodleCheckbox checked={row.done} size={13} />
+              <DoodleCheckbox checked={row.done} size={15} />
               <span
                 className={cn(
-                  'min-w-0 flex-1 truncate text-footnote',
+                  'min-w-0 flex-1 truncate text-subhead',
                   row.done
                     ? 'text-muted-foreground/45'
                     : row.optional
@@ -122,12 +124,12 @@ export function FirstRunChecklist({ steps, lang, onAddTask, onLogMoment, onSeeRe
                 <button
                   type="button"
                   onClick={row.onClick}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg text-left transition-colors hover:text-foreground"
+                  className="flex h-9 w-full items-center gap-2 text-left transition-colors hover:text-foreground"
                 >
                   {content}
                 </button>
               ) : (
-                <div className="flex h-8 items-center gap-2">{content}</div>
+                <div className="flex h-9 items-center gap-2">{content}</div>
               )}
             </li>
           );
