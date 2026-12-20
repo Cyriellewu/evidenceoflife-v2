@@ -320,34 +320,31 @@ describe('editing the start while the timer runs', () => {
   });
 });
 
-describe('editing the start on "What did you do?"', () => {
-  it('shows start next to end and saves the session from the corrected start', () => {
+describe('editing the start on the finish screen', () => {
+  const typeTime = (label: string, value: string) => act(() => { fireEvent.change(screen.getByLabelText(label), { target: { value } }); });
+
+  it('start is a time field next to the end; the session is saved from the typed start', () => {
     const { onFinishAt, onSaveAndContinue, onComplete, onUpdateStartTime } = setup({ initialStep: 'finish' });
-    click(screen.getByTestId('focus-start-change'));
-    toTwoPm();
-    expect(screen.getByTestId('stop-start-row')).toHaveTextContent('Started 14:00');
-    expect(screen.getByTestId('focus-finish-step')).toHaveTextContent('2h');
+    expect((screen.getByLabelText('Start time') as HTMLInputElement).value).toBe('15:30');
+    typeTime('Start time', '14:00');
+    expect(screen.getByTestId('focus-finish-duration')).toHaveTextContent('2h');
     click(screen.getByRole('button', { name: 'Save' }));
     expect(onSaveAndContinue).not.toHaveBeenCalled();
     expect(onComplete).not.toHaveBeenCalled();
     // Not written ahead of the save: the stop itself carries the start.
     expect(onUpdateStartTime).not.toHaveBeenCalled();
     expect(onFinishAt).toHaveBeenCalledTimes(1);
-    const [elapsed, , completed, endedAtISO, note, startedAtISO] = onFinishAt.mock.calls[0];
+    const [elapsed, , , endedAtISO, note, startedAtISO] = onFinishAt.mock.calls[0];
     expect(elapsed).toBe(2 * 3600);
-    expect(completed).toBe(false);
     expect(new Date(endedAtISO).getTime()).toBe(NOW.getTime());
     expect(note).toBeUndefined();
     expect(startedAtISO).toBe(at(14).toISOString());
   });
 
-  it('start and an edited end together', () => {
+  it('start and end together', () => {
     const { onFinishAt } = setup({ initialStep: 'finish' });
-    click(screen.getByTestId('focus-start-change'));
-    toTwoPm();
-    click(chip(EARLIER_1H));
-    click(screen.getByRole('button', { name: /Ends now/ }));
-    act(() => { fireEvent.change(screen.getByLabelText('End time'), { target: { value: '15:00' } }); });
+    typeTime('Start time', '13:00');
+    typeTime('End time', '15:00');
     click(screen.getByRole('button', { name: 'Save' }));
     const [elapsed, , , endedAtISO, , startedAtISO] = onFinishAt.mock.calls[0];
     expect(elapsed).toBe(2 * 3600);
@@ -355,33 +352,30 @@ describe('editing the start on "What did you do?"', () => {
     expect(startedAtISO).toBe(at(13).toISOString());
   });
 
-  it('a later start cannot pass the chosen end: +5 is disabled there', () => {
-    setup({ initialStep: 'finish' });
-    click(screen.getByRole('button', { name: /Ends now/ }));
-    act(() => { fireEvent.change(screen.getByLabelText('End time'), { target: { value: '15:40' } }); });
-    click(screen.getByTestId('focus-start-change'));
-    click(chip(LATER_5));
-    expect(screen.getByTestId('stop-start-row')).toHaveTextContent('Started 15:35');
-    expect(chip(LATER_5)).toBeDisabled();
+  it('a start after the chosen end blocks Save and says why', () => {
+    const { onFinishAt, onSaveAndContinue } = setup({ initialStep: 'finish' });
+    typeTime('End time', '15:40');
+    typeTime('Start time', '15:45');
+    expect(screen.getByRole('alert')).toHaveTextContent('Start must be before the end.');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    typeTime('Start time', '15:35');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSaveAndContinue).not.toHaveBeenCalled();
+    expect(onFinishAt.mock.calls[0][0]).toBe(5 * 60);
   });
 
-  it('Reset puts the start back', () => {
-    const { onFinishAt, onSaveAndContinue } = setup({ initialStep: 'finish' });
-    click(screen.getByTestId('focus-start-change'));
-    toTwoPm();
-    click(screen.getByRole('button', { name: 'Reset' }));
-    expect(screen.getByTestId('focus-start-change')).toHaveTextContent('Started 15:30');
-    click(screen.getByRole('button', { name: 'Save' }));
-    // Saved once, without a corrected start (an end draft from another test may route it via onFinishAt).
-    expect(onFinishAt.mock.calls.length + onSaveAndContinue.mock.calls.length).toBe(1);
-    expect(onFinishAt.mock.calls[0]?.[5]).toBeUndefined();
+  it('a start past the 8 h cap blocks Save', () => {
+    setup({ initialStep: 'finish' });
+    typeTime('Start time', '07:00');
+    expect(screen.getByRole('alert')).toHaveTextContent(/Start can't be earlier than/);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it('Keep going after a start edit keeps the corrected start', async () => {
     const { onUpdateStartTime } = setup({ initialStep: 'finish' });
-    click(screen.getByTestId('focus-start-change'));
-    toTwoPm();
+    typeTime('Start time', '14:00');
     click(screen.getByRole('button', { name: 'Keep going' }));
     await flush();
     expect(onUpdateStartTime).toHaveBeenCalledWith(at(14).toISOString());

@@ -6,13 +6,13 @@ import { Todo } from '@/hooks/useTodos';
 import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { useLanguage } from '@/hooks/useLanguage';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
-import { LONG_BREAK_MINUTES, shiftEditedStart, suggestForgottenEnd, togglePause } from '@/lib/focusTimer';
+import { LONG_BREAK_MINUTES, resolveEditedStart, shiftEditedStart, suggestForgottenEnd, togglePause } from '@/lib/focusTimer';
 import { DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { DoodleTree } from '@/components/DoodleTree';
 import { wobblyArc } from '@/lib/timeRing';
 import { formatElapsedShort, getTimerLayout, journalTimerRequested, type TimerLayout } from '@/lib/timerLayout';
 import { FocusJournalPage, TimerBubbleFinish, TimerJournalBubble } from '@/components/FocusTimerJournal';
-import { chipLabel, finishLine, focusGrowth, formatOvertime, formatTarget, getForestVariant, targetChoices } from '@/lib/focusTarget';
+import { chipLabel, defaultTaskDone, finishLine, focusGrowth, formatOvertime, formatTarget, getForestVariant, plannedMinutes, targetChoices } from '@/lib/focusTarget';
 import { moveFocusTargetStart, useFocusTarget } from '@/lib/focusTargetStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
@@ -165,7 +165,10 @@ export function FocusTimerOverlay({
   // Ring / sheet: the finish step ("What did you do?" + Save) replaces the running view.
   const [finishing, setFinishing] = useState(initialStep === 'finish');
   const [note, setNote] = useState('');
-  const [markDone, setMarkDone] = useState(false);
+  // "Task is done": null until the person taps it; until then it follows defaultTaskDone.
+  const [markDoneChoice, setMarkDoneChoice] = useState<boolean | null>(null);
+  // The start typed on the finish screen (HH:mm); null = untouched, shows the session's start.
+  const [startInput, setStartInput] = useState<string | null>(null);
   const [discardArmed, setDiscardArmed] = useState(false);
   const noteRef = useRef('');
   noteRef.current = layout === 'c' ? '' : note.trim();
@@ -195,7 +198,7 @@ export function FocusTimerOverlay({
   const [startEditorOpen, setStartEditorOpen] = useState(false);
   const savedStartRef = useRef<string | null>(null);
   // "About how long?" for this session; follows a corrected start once it is saved.
-  const { target, setTarget } = useFocusTarget({ ...todo, timer_started_at: savedStartRef.current ?? todo.timer_started_at });
+  const { target, chosen: targetChosen, setTarget } = useFocusTarget({ ...todo, timer_started_at: savedStartRef.current ?? todo.timer_started_at });
   const [targetEditorOpen, setTargetEditorOpen] = useState(false);
   const startWriteRef = useRef<Promise<unknown> | null>(null);
   // Starts this overlay wrote itself (chip taps land one after another).
@@ -366,7 +369,8 @@ export function FocusTimerOverlay({
     setShowStopConfirm(false);
     setFinishing(initialStep === 'finish');
     setNote('');
-    setMarkDone(false);
+    setMarkDoneChoice(null);
+    setStartInput(null);
     setDiscardArmed(false);
     setStartOverrideISO(null);
     setStartEditorOpen(false);
@@ -755,7 +759,6 @@ export function FocusTimerOverlay({
     pausedMs: totalPaused,
     endMs,
   });
-  const openStartEditor = () => setStartEditorOpen(true);
   const closeStartEditor = () => setStartEditorOpen(false);
   // Writes go out one after another, so the last chip tapped is the start saved.
   const saveStart = (iso: string) => {
@@ -775,10 +778,6 @@ export function FocusTimerOverlay({
     setStartOverrideISO(iso);
     if (persist) saveStart(iso);
   };
-  const resetFinishStart = () => {
-    setStartOverrideISO(savedStartRef.current);
-    closeStartEditor();
-  };
   // A running start edit may still be on its way: stop only once it has landed,
   // or the guarded stop would not find the session it expects.
   const afterStartWrite = (fn: () => void) => {
@@ -789,8 +788,9 @@ export function FocusTimerOverlay({
 
   // ── Ring (a) and sheet (b) layouts ──
   // The running view holds only the task, the elapsed time, Pause and Finish.
-  // Finish turns the same card into "What did you do?" + Save; the end time,
-  // "task is done" and discarding live there, after stopping, not before.
+  // Finish turns the same card into the one finish screen: start and end as
+  // time fields you can type into right there, the live duration, "What did
+  // you do?", "Task is done" and Save. No "change" link, no second step.
   const renderCoreLayout = () => {
     const zh = lang === 'zh';
     // Phones get the small sheet; `?timer=page` keeps the full journal page to compare.
@@ -807,13 +807,39 @@ export function FocusTimerOverlay({
     const canEditEnd = !!onFinishAt && !previewMode;
     // An overnight timer closes at the suggested end unless the user picks another.
     const usesSuggestedEnd = crossedDay && canEditEnd && !!suggestedEndDate;
-    const endLabel = (hasTypedEnd || usesSuggestedEnd) && (forgottenEndInput || suggestedEndLabel)
-      ? `${startedDaysAgo > 0 ? `${dayLabelForOffset(effectiveEndDayOffset)} ` : ''}${forgottenEndInput || suggestedEndLabel}`
-      : (zh ? '现在' : 'now');
     const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
+    const canEditStartFinish = !!onFinishAt && !previewMode && !!todo.timer_started_at;
+
+    // The start typed on the finish screen, checked against the chosen end.
+    const startCheck = startInput != null && canEditStartFinish
+      ? resolveEditedStart({ hm: startInput, originalStartMs, now, pausedMs: totalPaused, endMs: parsedTypedEnd ? parsedTypedEnd.getTime() : null })
+      : null;
+    const startInvalid = !!startCheck && !startCheck.ok;
+    const endEmpty = canEditEnd && endEditedByUser && forgottenEndInput.trim() === '';
+    const timesBlocked = endInvalid || startInvalid || endEmpty;
+    const onStartInput = (value: string) => {
+      setStartInput(value);
+      const r = resolveEditedStart({ hm: value, originalStartMs, now, pausedMs: totalPaused, endMs: parsedTypedEnd ? parsedTypedEnd.getTime() : null });
+      if (r.ok) setStartOverrideISO(new Date(r.startMs).toISOString());
+    };
+    const onEndInput = (value: string) => {
+      if (!endEditedByUser && !crossedDay) setEndDayOffset(0);
+      setForgottenEndInput(value);
+      setEndEditedByUser(true);
+    };
+    const endValue = endEditedByUser
+      ? forgottenEndInput
+      : (crossedDay && suggestedEndLabel ? (forgottenEndInput || suggestedEndLabel) : nowHM);
+    const startValue = startInput ?? (startedDate ? hmOf(startedDate) : '');
+    // Untouched, "Task is done" follows the rule in defaultTaskDone (and the live duration).
+    const markDone = markDoneChoice ?? defaultTaskDone({
+      elapsedSec: shownSec,
+      chosenTargetMin: targetChosen ? target : undefined,
+      plannedMin: plannedMinutes(todo),
+    });
 
     const save = () => {
-      if (endInvalid || previewMode) return;
+      if (timesBlocked || previewMode) return;
       afterStartWrite(() => {
         if (hasEditedEnd || usesSuggestedEnd || (startOverrideISO && onFinishAt)) handleFinishAtSuggestion(markDone);
         else if (markDone) handleComplete();
@@ -827,7 +853,6 @@ export function FocusTimerOverlay({
       if (startOverrideISO) saveStart(startOverrideISO);
     };
     const canEditStartRunning = !!onUpdateStartTime && !previewMode && !!todo.timer_started_at;
-    const canEditStartFinish = !!onFinishAt && !previewMode && !!todo.timer_started_at;
     const stepLabel = (d: number) => {
       const sign = d < 0 ? '−' : '+';
       const abs = Math.abs(d);
@@ -955,7 +980,7 @@ export function FocusTimerOverlay({
       clearEndDraft();
       onCancel();
     };
-    const openFinish = () => { setFinishing(true); setDiscardArmed(false); closeStartEditor(); };
+    const openFinish = () => { setFinishing(true); setDiscardArmed(false); setStartInput(null); closeStartEditor(); };
 
     const pausedLine = isPaused
       ? (zh
@@ -1031,12 +1056,75 @@ export function FocusTimerOverlay({
       </p>
     );
 
+    const timeField = 'h-11 min-w-0 appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-0.5 font-serif text-body tabular-nums text-foreground outline-none focus:border-primary focus:ring-0 aria-[invalid=true]:border-destructive [&::-webkit-calendar-picker-indicator]:opacity-40';
+    const timeError = (() => {
+      if (startCheck && 'reason' in startCheck) {
+        if (startCheck.reason === 'too-early') {
+          const hm = hmOf(new Date(startCheck.earliestMs));
+          return zh ? `开始时间最早 ${hm}。` : `Start can't be earlier than ${hm}.`;
+        }
+        if (startCheck.reason === 'after-end') return zh ? '开始时间要早于结束时间。' : 'Start must be before the end.';
+        return zh ? '请填写开始时间。' : 'Enter a start time.';
+      }
+      if (endEmpty) return zh ? '请填写结束时间。' : 'Enter an end time.';
+      if (endInvalid) return zh ? '结束时间需晚于开始时间，且不能是未来。' : 'End must be after the start and not in the future.';
+      return null;
+    })();
+
     const finishStep = (
       <div data-testid="focus-finish-step">
         <p className="font-serif text-footnote font-semibold leading-snug text-foreground/85 break-words">
           {todo.title}
-          <span className="font-normal tabular-nums text-muted-foreground"> · {formatElapsedShort(shownSec, lang)}</span>
+          <span data-testid="focus-finish-duration" className="font-normal tabular-nums text-muted-foreground"> · {formatElapsedShort(shownSec, lang)}</span>
         </p>
+        {/* Start and end are typed right here; the duration follows them live. */}
+        <div data-testid="focus-finish-times" className="mt-0.5 flex flex-wrap items-center gap-x-2">
+          {canEditStartFinish ? (
+            <>
+              {startedDayOffset > 0 && <span className="text-footnote text-muted-foreground">{dayLabelForOffset(startedDayOffset)}</span>}
+              <input
+                type="time"
+                data-testid="focus-start-time"
+                aria-label={zh ? '开始时间' : 'Start time'}
+                aria-invalid={startInvalid}
+                value={startValue}
+                onChange={e => onStartInput(e.target.value)}
+                className={timeField}
+              />
+            </>
+          ) : (
+            <span className="font-serif text-body tabular-nums text-foreground/85">{startLabel}</span>
+          )}
+          <span aria-hidden className="text-footnote text-muted-foreground">–</span>
+          {canEditEnd ? (
+            <>
+              {dayStepper}
+              <input
+                type="time"
+                data-testid="focus-end-time"
+                aria-label={zh ? '结束时间' : 'End time'}
+                aria-invalid={endInvalid || endEmpty}
+                value={endValue}
+                onChange={e => onEndInput(e.target.value)}
+                className={timeField}
+              />
+              {endEditedByUser && (
+                <button
+                  type="button"
+                  onClick={resetEndToNow}
+                  className="flex h-11 items-center px-1.5 text-footnote font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {crossedDay ? (zh ? '还原' : 'Reset') : (zh ? '现在' : 'Now')}
+                </button>
+              )}
+            </>
+          ) : (
+            <span className="font-serif text-body text-foreground/85">{zh ? '现在' : 'now'}</span>
+          )}
+        </div>
+        {timeError && (
+          <p role="alert" className="text-caption leading-snug text-destructive">{timeError}</p>
+        )}
         {finishWords && (
           <p data-testid="focus-finish-growth" data-stage={finishGrowth.stage} className="mt-1 flex items-center gap-1.5 font-handwriting text-footnote leading-snug text-muted-foreground">
             <DoodleTree stage={finishGrowth.stage} bonus={finishGrowth.bonus} color={treeColor} size={22} wobble={false} />
@@ -1058,86 +1146,24 @@ export function FocusTimerOverlay({
           placeholder={zh ? '一句话，可不填' : 'One line, optional'}
           className="mt-1 h-11 w-full appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-0 font-serif text-body text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-0"
         />
-        <div className="mt-1 flex flex-wrap items-center gap-x-4">
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={markDone}
-            onClick={() => setMarkDone(v => !v)}
-            className="-ml-1 flex h-11 items-center gap-2 px-1 text-footnote text-foreground/80"
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={markDone}
+          onClick={() => setMarkDoneChoice(!markDone)}
+          className="-ml-1 mt-1 flex h-11 items-center gap-2 px-1 text-footnote text-foreground/80"
+        >
+          <span
+            className={cn(
+              'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-colors',
+              markDone ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/35',
+            )}
           >
-            <span
-              className={cn(
-                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-colors',
-                markDone ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/35',
-              )}
-            >
-              {markDone && <Check size={12} strokeWidth={2.6} />}
-            </span>
-            {zh ? '任务完成了' : 'Task is done'}
-          </button>
-          {canEditStartFinish && !startEditorOpen && (
-            <button
-              type="button"
-              data-testid="focus-start-change"
-              onClick={openStartEditor}
-              className="flex h-11 items-center gap-1 px-1 text-footnote text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <span className="tabular-nums">{zh ? `开始于 ${startLabel}` : `Started ${startLabel}`}</span>
-              <span className="text-foreground/70 underline decoration-foreground/25 underline-offset-4">{zh ? '修改' : 'change'}</span>
-            </button>
-          )}
-          {canEditEnd && !endEditedByUser && (
-            <button
-              type="button"
-              onClick={startEndEdit}
-              className="flex h-11 items-center gap-1 px-1 text-footnote text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <span className="tabular-nums">{zh ? `结束于 ${endLabel}` : `Ends ${endLabel}`}</span>
-              <span className="text-foreground/70 underline decoration-foreground/25 underline-offset-4">{zh ? '修改' : 'change'}</span>
-            </button>
-          )}
-        </div>
-        {canEditStartFinish && startEditorOpen && (
-          <div data-testid="stop-start-row" className="flex flex-col">
-            <span className="text-footnote tabular-nums text-muted-foreground">{zh ? `开始于 ${startLabel}` : `Started ${startLabel}`}</span>
-            {startChips(parsedTypedEnd ? parsedTypedEnd.getTime() : null, false, (
-              <button
-                type="button"
-                onClick={resetFinishStart}
-                className="flex h-11 items-center px-2 text-footnote font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {zh ? '还原' : 'Reset'}
-              </button>
-            ))}
-          </div>
-        )}
-        {canEditEnd && endEditedByUser && (
-          <div data-testid="stop-end-row" className="flex flex-wrap items-center gap-2">
-            <span className="text-footnote text-muted-foreground">{zh ? '结束于' : 'Ends at'}</span>
-            {dayStepper}
-            <input
-              type="time"
-              aria-label={zh ? '结束时间' : 'End time'}
-              value={forgottenEndInput}
-              onChange={e => { setForgottenEndInput(e.target.value); setEndEditedByUser(!!e.target.value); }}
-              className="h-11 min-w-0 appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-1 text-footnote tabular-nums text-foreground outline-none focus:border-primary focus:ring-0"
-            />
-            <button
-              type="button"
-              onClick={resetEndToNow}
-              className="flex h-11 items-center px-2 text-footnote font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {zh ? '现在' : 'Now'}
-            </button>
-          </div>
-        )}
-        {endInvalid && (
-          <p role="alert" className="mt-1 text-caption leading-snug text-destructive">
-            {zh ? '结束时间需晚于开始时间，且不能是未来。' : 'End must be after the start and not in the future.'}
-          </p>
-        )}
-        <div className="mt-2 flex items-center gap-1">
+            {markDone && <Check size={12} strokeWidth={2.6} />}
+          </span>
+          {zh ? '任务完成了' : 'Task is done'}
+        </button>
+        <div className="mt-1 flex items-center gap-1">
           <button
             type="button"
             onClick={discard}
@@ -1159,7 +1185,7 @@ export function FocusTimerOverlay({
             type="button"
             data-testid="focus-save"
             onClick={save}
-            disabled={endInvalid}
+            disabled={timesBlocked}
             className="flex h-11 min-w-[112px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-footnote font-semibold text-primary-foreground transition-[filter] hover:brightness-105 disabled:opacity-40"
           >
             <Check size={15} strokeWidth={2.4} />
