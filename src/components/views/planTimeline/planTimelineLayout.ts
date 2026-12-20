@@ -192,3 +192,24 @@ export function parseHHMM(value: string): number | null {
   if (h < 0 || h > 23 || m < 0 || m > 59) return null;
   return h * 60 + m;
 }
+
+/**
+ * How much of a planned slot the clock has already passed, 0–1. A day before
+ * today counts as fully passed, a day after today as not started (its drawing
+ * clock is pinned to the end of the day, which must not paint it as elapsed).
+ * The Plan timeline fills a not-yet-logged plan frame up to this fraction so a
+ * slot whose time has come reads as filled, the same way Recap moments fill.
+ */
+export function planElapsedFraction(args: {
+  viewingDate: string;
+  today: string;
+  planStartMin: number;
+  planEndMin: number;
+  nowMin: number;
+}): number {
+  if (args.viewingDate < args.today) return 1;
+  if (args.viewingDate > args.today) return 0;
+  const span = args.planEndMin - args.planStartMin;
+  if (span <= 0) return args.nowMin >= args.planEndMin ? 1 : 0;
+  return Math.min(1, Math.max(0, (args.nowMin - args.planStartMin) / span));
+}

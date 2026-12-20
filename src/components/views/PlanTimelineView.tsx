@@ -98,6 +98,7 @@ import {
   computeSessionGapRanges,
   computeSuggestions,
   parseHHMM,
+  planElapsedFraction,
 } from './planTimeline/planTimelineLayout';
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME, BLOCK_OUTLINE_WIDTH, BLOCK_OUTLINE_ALPHA_DARK, BLOCK_OUTLINE_ALPHA_LIGHT, LOGGED_GRAIN_ALPHA_DARK, LOGGED_GRAIN_ALPHA_LIGHT } from './planTimeline/planTimelineConstants';
@@ -2188,6 +2189,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             ? plannedStrokeColor
             : colorWithAlpha(isDarkMode ? 0.5 : edgeAlpha(0.34));
           const planDashWidth = hollowPlanFrame ? 1.75 : 1.5;
+          // A not-yet-logged plan whose time has come fills up to the now line
+          // with the block's own planned fill (solid in dark, pastel in light),
+          // like a Recap moment does; once its slot has passed it reads as a
+          // filled block. The dashed frame stays, so it still says "not logged".
+          const planElapsedPct = hollowPlanFrame && !isCompletedPlanOnly
+            ? Math.round(planElapsedFraction({
+                viewingDate: viewingDateKey,
+                today: format(new Date(), 'yyyy-MM-dd'),
+                planStartMin: planStart,
+                planEndMin: planEnd,
+                nowMin: nowPreciseMin,
+              }) * 1000) / 10
+            : 0;
           const planBackdrop = isCompletedPlanOnly
             ? (isDarkMode
                 ? `linear-gradient(180deg, ${colorWithAlpha(0.24)} 0%, ${colorWithAlpha(0.18)} 100%)`
@@ -2220,6 +2234,17 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   borderRadius: cornerCss,
                 }}
               >
+                {planElapsedPct > 0 && (
+                  <div
+                    data-testid="plan-elapsed-fill"
+                    className="absolute top-0 left-0 right-0 pointer-events-none transition-all duration-1000"
+                    style={{
+                      height: `${planElapsedPct}%`,
+                      background: shellFor('plan').background,
+                      borderRadius: planElapsedPct >= 100 ? cornerCss : topCornerCss,
+                    }}
+                  />
+                )}
                 {isCompletedPlanOnly && (
                   <>
                     <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />
