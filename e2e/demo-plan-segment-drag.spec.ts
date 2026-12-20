@@ -15,7 +15,7 @@ async function openGrouped(page: Page) {
   await expect(page.getByRole('button', { name: /^Afternoon/ })).toBeVisible();
 }
 
-async function addTo(page: Page, segment: 'Morning' | 'Afternoon', title: string) {
+async function addTo(page: Page, segment: 'Morning' | 'Afternoon' | 'Evening', title: string) {
   await page.getByTitle(`Add to ${segment}`).click();
   await page.keyboard.type(title);
   await page.keyboard.press('Enter');
@@ -25,6 +25,10 @@ async function addTo(page: Page, segment: 'Morning' | 'Afternoon', title: string
 
 const row = (page: Page, title: string) => page.locator('[draggable="true"]').filter({ hasText: title });
 const header = (page: Page, segment: string) => page.getByRole('button', { name: new RegExp(`^${segment}`) });
+/** A whole section: its header, rows and the gap around them all take a drop. */
+const zone = (page: Page, segment: string) => page.locator(`[data-drop-segment="${segment.toLowerCase()}"]`);
+/** Bring a row out from under the docked composer before grabbing it. */
+const centreInList = (page: Page, title: string) => row(page, title).evaluate((el) => el.scrollIntoView({ block: 'center' }));
 
 /** The segment a row currently sits under: the last segment header above it. */
 async function segmentOf(page: Page, title: string) {
@@ -66,6 +70,34 @@ test.describe('desktop', () => {
     await row(page, 'Drag me').dragTo(header(page, 'Afternoon'));
     await expect.poll(() => segmentOf(page, 'Drag me')).toBe('Afternoon');
   });
+
+  test('an Evening task dropped in the gap above Morning lands in Morning', async ({ page }) => {
+    // Owner report: Evening -> Morning took several tries. The gaps between sections
+    // used to be margin that took no drop; they are now part of the sections.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openGrouped(page);
+    await addTo(page, 'Evening', 'Late task');
+    expect(await segmentOf(page, 'Late task')).toBe('Evening');
+    const from = await centre(row(page, 'Late task'));
+    const box = (await zone(page, 'Morning').boundingBox())!;
+    // Plain mouse steps: dragTo() scrolls the target into view mid-drag and loses the drag.
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y - 10, { steps: 3 });
+    await page.mouse.move(from.x, box.y + 4, { steps: 12 });
+    await expect(zone(page, 'Morning')).toHaveAttribute('data-drop-over', '');
+    await page.mouse.up();
+    await expect.poll(() => segmentOf(page, 'Late task')).toBe('Morning');
+  });
+
+  test('the task menu moves a task to another section', async ({ page }) => {
+    await openGrouped(page);
+    await addTo(page, 'Evening', 'Menu move');
+    await row(page, 'Menu move').click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Move to Evening' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Move to Morning' }).click();
+    await expect.poll(() => segmentOf(page, 'Menu move')).toBe('Morning');
+  });
 });
 
 test.describe('phone', () => {
@@ -81,6 +113,19 @@ test.describe('phone', () => {
     await expect.poll(() => segmentOf(page, 'Drag me')).toBe('Afternoon');
     // A drag is not a long-press toggle: the task did not become a daily repeat.
     await expect(page.getByText(/Set to repeat daily/i)).toHaveCount(0);
+  });
+
+  test('press-and-hold drags an Evening task into the empty space under Morning', async ({ page }) => {
+    await openGrouped(page);
+    await addTo(page, 'Evening', 'Late task');
+    expect(await segmentOf(page, 'Late task')).toBe('Evening');
+    await centreInList(page, 'Late task');
+    const from = await centre(row(page, 'Late task'));
+    const box = (await zone(page, 'Morning').boundingBox())!;
+    // Below the header, where an empty section used to take no drop.
+    await touchDrag(page, from, { x: from.x, y: box.y + box.height - 6 }, 400);
+    await expect.poll(() => segmentOf(page, 'Late task')).toBe('Morning');
+    await expect(page.locator('[data-drop-over]')).toHaveCount(0);
   });
 
   test('dropping onto another task lands next to it', async ({ page }) => {

@@ -29,10 +29,12 @@ function localDayNumber(date: Date): number {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
 }
 
-export function getDailyArtwork(date: Date): DailyArtwork {
-  const index = ((localDayNumber(date) % OPEN_ACCESS_ARTWORKS.length) + OPEN_ACCESS_ARTWORKS.length) % OPEN_ACCESS_ARTWORKS.length;
-  const artwork = OPEN_ACCESS_ARTWORKS[index];
+function rotationIndex(date: Date): number {
+  return ((localDayNumber(date) % OPEN_ACCESS_ARTWORKS.length) + OPEN_ACCESS_ARTWORKS.length) % OPEN_ACCESS_ARTWORKS.length;
+}
 
+function artworkAt(index: number): DailyArtwork {
+  const artwork = OPEN_ACCESS_ARTWORKS[index % OPEN_ACCESS_ARTWORKS.length];
   return {
     id: artwork.id,
     title: artwork.title,
@@ -43,6 +45,20 @@ export function getDailyArtwork(date: Date): DailyArtwork {
   };
 }
 
+export function getDailyArtwork(date: Date): DailyArtwork {
+  return artworkAt(rotationIndex(date));
+}
+
+/**
+ * The day's artwork followed by the next ones in the rotation. The header tries
+ * them in order, so one broken image or a network blip shows a neighbouring
+ * museum work before it falls back to a bundled painting.
+ */
+export function getDailyArtworkCandidates(date: Date, count = 3): DailyArtwork[] {
+  const start = rotationIndex(date);
+  const n = Math.min(Math.max(1, count), OPEN_ACCESS_ARTWORKS.length);
+  return Array.from({ length: n }, (_, i) => artworkAt(start + i));
+}
 
 /** The bundled images the header falls back to when the day's artwork cannot load. */
 export interface HeaderFallbacks {
@@ -50,14 +66,46 @@ export interface HeaderFallbacks {
   still: string;
 }
 
+type ShownArtwork = Pick<DailyArtwork, 'title' | 'artist' | 'imageUrl'>;
+
+/** The artwork whose image is `src`, if the header is showing one of the candidates. */
+export function artworkForSrc<T extends Pick<DailyArtwork, 'imageUrl'>>(src: string, candidates: readonly T[]): T | undefined {
+  return candidates.find((artwork) => artwork.imageUrl === src);
+}
+
 /**
  * Alt text for the Today header image. It names what is actually shown: after
- * a load error the header falls back to a bundled painting, and the alt must
- * follow it instead of still naming the day's artwork.
+ * a load error the header moves to a neighbouring artwork or a bundled
+ * painting, and the alt must follow it instead of still naming the day's artwork.
  */
-export function headerImageAlt(src: string, artwork: Pick<DailyArtwork, 'title' | 'artist' | 'imageUrl'>, fallbacks: HeaderFallbacks, homepageImage = false): string {
+export function headerImageAlt(src: string, artwork: ShownArtwork | readonly ShownArtwork[], fallbacks: HeaderFallbacks, homepageImage = false): string {
   if (homepageImage) return 'Home image';
   if (src === fallbacks.monet) return 'Impression, Sunrise by Claude Monet';
   if (src === fallbacks.still) return 'A painted cup of coffee on a sunny windowsill';
-  return `${artwork.title} by ${artwork.artist}`;
+  const candidates: readonly ShownArtwork[] = Array.isArray(artwork) ? artwork : [artwork as ShownArtwork];
+  const shown = artworkForSrc(src, candidates) ?? candidates[0];
+  return shown ? `${shown.title} by ${shown.artist}` : '';
+}
+
+/**
+ * The header image to try after `current` fails to load: the next artwork
+ * candidate, then Monet, then the still life, then nothing. Any other source
+ * (a user's home image) falls straight to Monet, as before.
+ */
+export function nextHeaderImageSrc(current: string, candidates: readonly Pick<DailyArtwork, 'imageUrl'>[], fallbacks: HeaderFallbacks): string {
+  if (!current || current === fallbacks.still) return '';
+  if (current === fallbacks.monet) return fallbacks.still;
+  const index = candidates.findIndex((artwork) => artwork.imageUrl === current);
+  if (index >= 0 && index + 1 < candidates.length) return candidates[index + 1].imageUrl;
+  return fallbacks.monet;
+}
+
+/**
+ * Whether the header should go back to the day's artwork (on `online` or when
+ * the tab becomes visible): only when it is stuck on a bundled fallback (or
+ * blank) and the user has not chosen their own home image.
+ */
+export function shouldRetryDailyArtwork(current: string, fallbacks: HeaderFallbacks, homepageImageUrl?: string | null): boolean {
+  if (homepageImageUrl) return false;
+  return !current || current === fallbacks.monet || current === fallbacks.still;
 }

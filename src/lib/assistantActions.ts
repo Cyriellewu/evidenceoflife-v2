@@ -24,6 +24,19 @@ export interface SmartInputResult {
   /** "YYYY-MM-DDTHH:mm" */
   due_date?: string;
   is_habit?: boolean;
+  /** Short note with the specifics the user said (multi-item smart-input). */
+  details?: string;
+  /** The place as spoken ("NYSC 96街", "Joe's Pizza"); resolved on the device. */
+  place_name?: string;
+  /** "YYYY-MM-DD" the item is about, when the model gave one. */
+  date?: string;
+}
+
+export interface ActionLocation {
+  name: string;
+  lat: number;
+  lng: number;
+  category?: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
 }
 
 export const MIN_DONE_MINUTES = 5;
@@ -101,7 +114,16 @@ function asSegment(s: string | undefined): TimeSegment {
 }
 
 export type AssistantAction =
-  | { kind: 'moment'; text: string; emoji?: string; tags: string[] }
+  | {
+      kind: 'moment';
+      text: string;
+      emoji?: string;
+      tags: string[];
+      location?: ActionLocation;
+      timer_started_at?: string;
+      timer_ended_at?: string;
+      timer_seconds?: number;
+    }
   | { kind: 'todo'; title: string; segment: TimeSegment; options?: AddTodoOptions }
   | { kind: 'due'; title: string; dueDate?: string; isHabit?: boolean }
   | { kind: 'rejected'; reason: string };
@@ -112,6 +134,8 @@ export interface MapContext {
   /** yyyy-MM-dd the sheet is showing; todos are created on this day. */
   selectedDate: string;
   nowMs: number;
+  /** A resolved place for a recap: it is written as a located Recap moment. */
+  location?: ActionLocation | null;
 }
 
 function resultMinutes(r: SmartInputResult, dateKey: string): number | null {
@@ -137,6 +161,8 @@ export function mapAssistantItem(r: SmartInputResult, ctx: MapContext): Assistan
   if (r.type === 'due') {
     return { kind: 'due', title: text, dueDate: r.due_date || undefined, isHabit: r.is_habit };
   }
+
+  if (r.type === 'recap' && ctx.location) return mapLocatedRecap(r, ctx, ctx.location);
 
   if (r.type === 'recap') {
     const rawMinutes = resultMinutes(r, selectedDate);
@@ -185,5 +211,28 @@ export function mapAssistantItem(r: SmartInputResult, ctx: MapContext): Assistan
       plan_started_at: new Date(startMs).toISOString(),
       plan_ended_at: new Date(endMs).toISOString(),
     },
+  };
+}
+
+/**
+ * A recap with a resolved place: moments are the only rows with a location
+ * (location_name / lat / lng), so it becomes a Recap moment carrying the place
+ * and, when a time span was said, the same timer_* span a done block would get.
+ */
+function mapLocatedRecap(r: SmartInputResult, ctx: MapContext, location: ActionLocation): AssistantAction {
+  const { text, selectedDate, nowMs } = ctx;
+  const base = { kind: 'moment' as const, text, emoji: r.emoji || undefined, tags: r.tags, location };
+  const rawMinutes = resultMinutes(r, selectedDate);
+  if (rawMinutes == null) return base;
+  if (rawMinutes <= 0) return { kind: 'rejected', reason: 'end_before_start' };
+  const startMs = localTimeToMs(selectedDate, r.start_time);
+  if (startMs == null) return base;
+  const plan = planLogDone({ startedAtMs: startMs, durationMinutes: clampDoneMinutes(rawMinutes), nowMs });
+  if ('error' in plan) return { kind: 'rejected', reason: plan.error };
+  return {
+    ...base,
+    timer_started_at: new Date(plan.startMs).toISOString(),
+    timer_ended_at: new Date(plan.endMs).toISOString(),
+    timer_seconds: plan.durationSec,
   };
 }

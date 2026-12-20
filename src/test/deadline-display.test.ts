@@ -4,9 +4,9 @@ import { deadlineBucket, describeDeadline, pickDeadlineIcon } from '@/lib/deadli
 const NOW = new Date(2026, 10, 6, 15, 0); // Fri 6 Nov 2026, 15:00
 
 describe('deadline display', () => {
-  it('buckets by calendar day; overdue counts as today', () => {
+  it('buckets by calendar day; past days are overdue', () => {
     expect(deadlineBucket('2026-11-06T23:59', NOW)).toBe('today');
-    expect(deadlineBucket('2026-11-04T23:59', NOW)).toBe('today');
+    expect(deadlineBucket('2026-11-04T23:59', NOW)).toBe('overdue');
     expect(deadlineBucket('2026-11-07T10:00', NOW)).toBe('week');
     expect(deadlineBucket('2026-11-20T23:59', NOW)).toBe('later');
     expect(deadlineBucket(null, NOW)).toBe('none');

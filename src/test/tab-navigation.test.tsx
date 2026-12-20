@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tabFromHistoryState, useTabNavigation } from '@/hooks/useTabNavigation';
 import type { TabType } from '@/types';
+import { traverseHistory } from './helpers/history';
 
 /** Index's tab state, as a hook: switch tabs, and let the hook own history + scroll. */
 function useShell(enabled = true, onEdgeBack?: () => void) {
@@ -12,11 +13,8 @@ function useShell(enabled = true, onEdgeBack?: () => void) {
   return { activeTab, setActiveTab, scroller };
 }
 
-/** Emulates the browser's Back button: restore the previous entry and fire popstate. */
-function back() {
-  window.history.back();
-  return new Promise<void>((resolve) => setTimeout(resolve, 20));
-}
+/** The browser's Back button: restore the previous entry and wait for its popstate. */
+const back = (popstates = 1) => traverseHistory(-1, popstates);
 
 describe('tab navigation (switch to Calendar and back)', () => {
   beforeEach(() => {
@@ -49,7 +47,7 @@ describe('tab navigation (switch to Calendar and back)', () => {
     expect(result.current.activeTab).toBe('calendar');
     await act(async () => { await back(); });
     expect(result.current.activeTab).toBe('today');
-    await act(async () => { window.history.forward(); await new Promise((r) => setTimeout(r, 20)); });
+    await act(async () => { await traverseHistory(1); });
     expect(result.current.activeTab).toBe('calendar');
   });
 
@@ -96,7 +94,8 @@ describe('tab navigation (switch to Calendar and back)', () => {
     act(() => result.current.setActiveTab('calendar'));
 
     touchAt(4);
-    await act(async () => { await back(); });
+    // Back pops to Today; the hook undoes it with forward(), a second popstate.
+    await act(async () => { await back(2); });
     expect(result.current.activeTab).toBe('calendar');
     expect(onEdgeBack).toHaveBeenCalledTimes(1);
     expect(tabFromHistoryState(window.history.state)).toBe('calendar');

@@ -1,6 +1,6 @@
 import { cleanFillerWords } from '@/lib/fillerWords';
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { Mic, Square, X, Loader2, ArrowRight, ChevronDown, ChevronUp, Check, Calendar, Repeat, Clock } from 'lucide-react';
+import { Mic, Square, X, Loader2, ArrowRight, ChevronDown, ChevronUp, Check, Calendar, Repeat, Clock, MapPin } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -14,6 +14,9 @@ import { parseVoicePlan, planHasSignal, looksLikeQuestionOrEdit, withDuration, w
 import { InkWaveform } from '@/components/InkWaveform';
 import type { AddTodoOptions } from '@/hooks/useTodos';
 import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
+import { detailWithPlace, itemsFromSmartInput, resolveSpokenPlace, shouldAskServerFirst, type ResolvedPlace } from '@/lib/voiceSmartSplit';
+import { readCachedGeoCoords, type GeoCoords } from '@/lib/geoCoords';
+import { readDictationLang, saveDictationLang, type DictationLang } from '@/lib/dictationLang';
 
 type Created = { kind: 'moment' | 'todo' | 'due'; id: string; itemId: string };
 type MaybeId = { id: string } | string | null | undefined | void;
@@ -24,6 +27,9 @@ interface ParsedItem {
   editedTitle: string;
   editedOriginal?: string;
   confirmed: boolean;
+  /** The spoken place found by place search; a recap is then saved with it. */
+  place?: ResolvedPlace | null;
+  placeLoading?: boolean;
 }
 
 interface ConversationEntry {
@@ -80,7 +86,17 @@ type SpeechCapableWindow = Window & {
 export interface VoiceInputSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddMoment: (data: { text?: string; emoji?: string; photos: string[]; links?: import('@/types').MomentLinkPreview[]; tags?: string[] }) => MaybeId | Promise<MaybeId>;
+  onAddMoment: (data: {
+    text?: string;
+    emoji?: string;
+    photos: string[];
+    links?: import('@/types').MomentLinkPreview[];
+    tags?: string[];
+    location?: ResolvedPlace;
+    timer_started_at?: string | null;
+    timer_ended_at?: string | null;
+    timer_seconds?: number | null;
+  }) => MaybeId | Promise<MaybeId>;
   onAddTodo: (title: string, timeSegment: string, options?: AddTodoOptions) => MaybeId | Promise<MaybeId>;
   onAddDue?: (title: string, dueDate?: string, isHabit?: boolean) => MaybeId | Promise<MaybeId>;
   /** Used only by Undo, to remove what Confirm just created. */
@@ -91,9 +107,13 @@ export interface VoiceInputSheetProps {
   todayEvents?: { time: string; title: string; duration?: string }[];
   /** Words already dictated in a composer: sort these instead of listening again. */
   seedText?: string | null;
+  /** Recent task titles and tags: helps smart-input spell mixed zh/en words ("多站" → DoorDash). */
+  vocabulary?: string[];
+  /** Where to search a spoken place when there is no fresh GPS fix (e.g. the last located moment). */
+  placeBias?: GeoCoords | null;
 }
 
-export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, onAddDue, onDeleteMoment, onDeleteTodo, onDeleteDue, selectedDate, todayEvents, seedText }: VoiceInputSheetProps) {
+export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, onAddDue, onDeleteMoment, onDeleteTodo, onDeleteDue, selectedDate, todayEvents, seedText, vocabulary, placeBias }: VoiceInputSheetProps) {
   const { t, lang } = useLanguage();
   const { isDemo } = useAuth();
   const inFlightRef = useRef<Set<string>>(new Set());
@@ -106,6 +126,9 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showOriginalId, setShowOriginalId] = useState<string | null>(null);
   const recognitionRef = useRef<SimpleSpeechRecognition | null>(null);
+  /** Listening language: the same saved choice as the composer's 中文 / English toggle. */
+  const [dictLang, setDictLang] = useState<DictationLang>(() => readDictationLang(lang === 'zh' ? 'zh-CN' : 'en-US'));
+  const dictLangRef = useRef(dictLang);
   const scrollRef = useRef<HTMLDivElement>(null);
   const accumulatedRef = useRef('');
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -167,46 +190,71 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     }));
   }, []);
 
+  /** Look up spoken places for recap items in the background; the card shows what was found. */
+  const resolvePlaces = useCallback((items: ParsedItem[]) => {
+    if (isDemo) return;
+    const bias = readCachedGeoCoords() ?? placeBias ?? null;
+    for (const item of items) {
+      const name = item.result.place_name;
+      if (!name || item.result.type !== 'recap') continue;
+      void resolveSpokenPlace(name, bias).then(place => {
+        updateItem(item.id, i => ({ ...i, place, placeLoading: false }));
+      });
+    }
+  }, [isDemo, placeBias, updateItem]);
+
   const classify = useCallback(async (text: string) => {
     if (!text.trim()) return;
+    const userText = text.trim();
     const userMsgId = crypto.randomUUID();
-    setChatMessages(prev => [...prev, { id: userMsgId, role: 'user', userText: text.trim() }]);
+    setChatMessages(prev => [...prev, { id: userMsgId, role: 'user', userText }]);
     setLoading(true);
+    const showItems = (results: SmartInputResult[]) => {
+      const items: ParsedItem[] = results.map(r => ({
+        id: crypto.randomUUID(),
+        result: r,
+        editedTitle: r.title,
+        editedOriginal: r.original_text,
+        confirmed: false,
+        placeLoading: !isDemo && !!r.place_name && r.type === 'recap',
+      }));
+      setChatMessages(prev => [...prev, ...items.map(item => ({ id: crypto.randomUUID(), role: 'assistant' as const, item }))]);
+      conversationHistoryRef.current.push({ userText, result: results[0] });
+      resolvePlaces(items);
+    };
+    // Speak-your-plan: a long or multi-clause passage ("明天上午去 NYSC 健身，下午…")
+    // goes to smart-input first, which splits it into items with details and
+    // places. Short items with a time ("meeting at 4pm") are parsed here, on the
+    // device. The public demo has no backend, so it always parses locally; the
+    // local parse is also the fallback when the server fails.
+    const local = parseVoicePlan(userText, { now: clockNow(), selectedDate });
+    const localUsable = local.length > 0 && (isDemo || (!looksLikeQuestionOrEdit(userText) && planHasSignal(local)));
+    const serverFirst = shouldAskServerFirst(userText, isDemo);
     try {
-      // Speak-your-plan: times, durations, "done two hours ago" and several items in one
-      // breath are parsed here, on the device. Plain single items, questions and edits to
-      // an earlier item still go to smart-input. The public demo has no backend, so it
-      // always parses locally.
-      const local = parseVoicePlan(text.trim(), { now: clockNow(), selectedDate });
-      if (local.length > 0 && (isDemo || (!looksLikeQuestionOrEdit(text) && planHasSignal(local)))) {
-        const items = local.map(r => ({
-          id: crypto.randomUUID(),
-          role: 'assistant' as const,
-          item: { id: crypto.randomUUID(), result: r, editedTitle: r.title, editedOriginal: r.original_text, confirmed: false },
-        }));
-        setChatMessages(prev => [...prev, ...items]);
-        conversationHistoryRef.current.push({ userText: text.trim(), result: local[0] });
-        return;
-      }
+      if (localUsable && !serverFirst) { showItems(local); return; }
       if (isDemo) return; // nothing parseable (no words), and the demo has no backend
       const { data, error } = await supabase.functions.invoke('smart-input', {
         body: {
-          text: text.trim(),
+          text: userText,
           currentDate: selectedDate,
           currentTime: format(new Date(), 'HH:mm'),
           conversationHistory: conversationHistoryRef.current.slice(-6),
           todayEvents: todayEvents || [],
+          vocabulary: (vocabulary || []).slice(0, 60),
         },
       });
       if (error) throw error;
-      if (data?.error) { toast.error(data.error); setLoading(false); return; }
+      if (data?.error) {
+        if (localUsable) { showItems(local); return; }
+        toast.error(data.error); setLoading(false); return;
+      }
 
       const action = data?._action || 'classify';
       const assistantMsgId = crypto.randomUUID();
 
       if (action === 'query') {
         setChatMessages(prev => [...prev, { id: assistantMsgId, role: 'assistant', queryAnswer: data.answer }]);
-        conversationHistoryRef.current.push({ userText: text.trim() });
+        conversationHistoryRef.current.push({ userText });
       } else if (action === 'modify') {
         const target = data.target;
         const updates = data.updates || {};
@@ -229,46 +277,40 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
           });
         });
         toast.success('已更新 ✨');
-        conversationHistoryRef.current.push({ userText: text.trim() });
+        conversationHistoryRef.current.push({ userText });
       } else {
-        const r = data as SmartInputResult;
-        if (!r.original_text) r.original_text = text.trim();
-        if (r.original_text) r.original_text = cleanFillerWords(r.original_text);
-        const newItem: ParsedItem = {
-          id: crypto.randomUUID(),
-          result: r,
-          editedTitle: r.title,
-          editedOriginal: r.original_text,
-          confirmed: false,
-        };
-        setChatMessages(prev => [...prev, { id: assistantMsgId, role: 'assistant', item: newItem }]);
-        conversationHistoryRef.current.push({ userText: text.trim(), result: r });
+        const { items, multi } = itemsFromSmartInput(data, selectedDate);
+        // An older smart-input answers with one item; when the local parser
+        // split the passage into several, its split is the better one.
+        if (items.length === 0 || (!multi && localUsable && local.length > 1)) {
+          if (localUsable) { showItems(local); return; }
+          if (items.length === 0) throw new Error('empty smart-input result');
+        }
+        if (items.length === 1 && !items[0].details) {
+          // single item: keep the whole utterance as its detail, as before
+          const r = items[0];
+          if (!r.original_text) r.original_text = userText;
+          r.original_text = cleanFillerWords(r.original_text);
+        }
+        showItems(items);
       }
     } catch (e) {
       console.error('Smart input error:', e);
+      if (localUsable) { showItems(local); return; }
       // Fallback: create as Plan item instead of failing
       const fallbackResult: SmartInputResult = {
         type: 'plan',
-        title: text.trim(),
-        original_text: text.trim(),
+        title: userText,
+        original_text: userText,
         tags: [],
         time_segment: 'anytime',
       };
-      const fallbackItem: ParsedItem = {
-        id: crypto.randomUUID(),
-        result: fallbackResult,
-        editedTitle: fallbackResult.title,
-        editedOriginal: fallbackResult.original_text,
-        confirmed: false,
-      };
-      const assistantMsgId = crypto.randomUUID();
-      setChatMessages(prev => [...prev, { id: assistantMsgId, role: 'assistant', item: fallbackItem }]);
-      conversationHistoryRef.current.push({ userText: text.trim(), result: fallbackResult });
+      showItems([fallbackResult]);
       toast('已自动归入 Plan', { description: '可手动切换类型' });
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, todayEvents, isDemo, clockNow]);
+  }, [selectedDate, todayEvents, isDemo, clockNow, vocabulary, resolvePlaces]);
 
   useEffect(() => { classifyRef.current = (text: string) => { void classify(text); }; }, [classify]);
 
@@ -296,7 +338,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     releaseRecognition();
     const recognition = new SpeechRecognition();
     const live = () => recognitionRef.current === recognition;
-    recognition.lang = 'zh-CN';
+    recognition.lang = dictLangRef.current;
     recognition.continuous = true;
     recognition.interimResults = true;
     accumulatedRef.current = '';
@@ -370,6 +412,19 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     startListeningRef.current = startListeningInternal;
   }, [startListeningInternal]);
 
+  const toggleDictLang = useCallback(() => {
+    const next: DictationLang = dictLangRef.current === 'zh-CN' ? 'en-US' : 'zh-CN';
+    dictLangRef.current = next;
+    setDictLang(next);
+    saveDictationLang(next);
+    // Mid-dictation: keep what was heard and listen on in the new language.
+    if (recognitionRef.current) {
+      const heard = accumulatedRef.current;
+      startListeningRef.current();
+      accumulatedRef.current = heard;
+    }
+  }, []);
+
   const toggleListening = useCallback(() => {
     if (isListening) stopListening();
     else startListeningInternal();
@@ -400,16 +455,24 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     const title = item.editedTitle || item.result.title;
     const orig = cleanFillerWords(item.editedOriginal || item.result.original_text || '');
     const shouldIncludeDetail = orig.length > title.length * 1.3 && orig.length - title.length > 10;
-    const finalText = shouldIncludeDetail ? `${title}\n---DETAIL---\n${orig}` : title;
+    // Only a Recap moment has location fields; otherwise the spoken place stays in the note.
+    const location = item.result.type === 'recap' ? item.place ?? null : null;
+    const detail = [detailWithPlace(item.result.details, item.result.place_name, !!location), shouldIncludeDetail ? orig : '']
+      .filter(Boolean).join('\n');
+    const finalText = detail ? `${title}\n---DETAIL---\n${detail}` : title;
     const toId = (v: MaybeId) => (typeof v === 'string' ? v : v && typeof v === 'object' ? v.id : undefined);
 
-    const action = mapAssistantItem(item.result, { text: finalText, selectedDate, nowMs: clockNow() });
+    const action = mapAssistantItem(item.result, { text: finalText, selectedDate, nowMs: clockNow(), location });
     if (action.kind === 'rejected') {
       toast.error(lang === 'zh' ? '这个时间段无法记录（不能是未来的时间）' : "Can't log that time (it can't be in the future)");
       return null;
     }
     if (action.kind === 'moment') {
-      const id = toId(await onAddMoment({ text: action.text, emoji: action.emoji, photos: [], tags: action.tags }));
+      const id = toId(await onAddMoment({
+        text: action.text, emoji: action.emoji, photos: [], tags: action.tags,
+        ...(action.location ? { location: { ...action.location, category: action.location.category ?? 'other' } } : {}),
+        ...(action.timer_started_at ? { timer_started_at: action.timer_started_at, timer_ended_at: action.timer_ended_at, timer_seconds: action.timer_seconds } : {}),
+      }));
       return id ? { kind: 'moment', id, itemId: item.id } : { kind: 'moment', id: '', itemId: item.id };
     }
     if (action.kind === 'due') {
@@ -572,6 +635,19 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                         </p>
                       )}
 
+                      {/* Spoken specifics and place */}
+                      {item.result.details && (
+                        <p className="text-footnote leading-snug text-muted-foreground">{item.result.details}</p>
+                      )}
+                      {item.result.place_name && (
+                        <p className="flex items-center gap-1 text-caption text-muted-foreground">
+                          {item.placeLoading
+                            ? <Loader2 size={10} className="animate-spin" aria-hidden="true" />
+                            : <MapPin size={10} aria-hidden="true" className={item.place && item.result.type === 'recap' ? 'text-primary' : undefined} />}
+                          <span className="truncate">{item.place && item.result.type === 'recap' ? item.place.name : item.result.place_name}</span>
+                        </p>
+                      )}
+
                       {/* Due date */}
                       {item.result.type === 'due' && !item.confirmed && (
                         <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
@@ -729,6 +805,15 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                 }
               }}
             />
+            <button
+              type="button"
+              onClick={toggleDictLang}
+              aria-label={dictLang === 'zh-CN' ? 'Listening for Chinese. Switch to English' : 'Listening for English. Switch to Chinese'}
+              data-testid="voice-sheet-dictation-lang"
+              className="inline-flex h-10 flex-shrink-0 items-center rounded-full bg-[hsl(var(--surface-inset))] px-3 text-footnote font-medium text-foreground/80 transition-colors hover:text-foreground"
+            >
+              {dictLang === 'zh-CN' ? '中文' : 'English'}
+            </button>
             <button onClick={toggleListening}
               type="button"
               aria-label={isListening ? (t('chatbot.stopListening') || 'Stop listening') : (t('chatbot.startListening') || 'Start voice input')}

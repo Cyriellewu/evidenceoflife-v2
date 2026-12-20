@@ -81,6 +81,8 @@ export interface GlobeFraming { center: [number, number]; zoom: number; spanDeg:
  */
 /** Share of the frame's short side the whole sphere fills when zoomed out. */
 export const GLOBE_SPHERE_FILL = 0.88;
+/** How far below its whole-sphere fit the globe may rest before it eases back (float slack, not a visible shrink). */
+export const GLOBE_FLOOR_SLACK = 0.02;
 
 export function globeFraming(points: Array<{ lat: number; lng: number }>, viewport: { width: number; height: number }): GlobeFraming {
   const valid = points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));

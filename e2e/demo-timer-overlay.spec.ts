@@ -3,7 +3,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 // Classic focus timer overlay (?timerLayout=c) on /demo-app: an edited end time
 // is what gets saved, and every key control stays fully on screen in a short
 // window with long titles. `?timerLayout` is desktop-only (a phone always runs
-// the journal page, demo-timer-sheet.spec.ts), so this runs on desktop widths.
+// the small sheet, demo-timer-sheet.spec.ts), so this runs on desktop widths.
 
 const EN_TITLE = 'Prepare the quarterly planning review deck for the whole leadership team';
 const ZH_TITLE = '准备季度规划评审材料并同步给整个领导团队以及所有相关的合作伙伴负责人';

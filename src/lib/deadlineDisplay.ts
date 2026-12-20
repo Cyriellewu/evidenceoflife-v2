@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, differenceInMinutes, format, parseISO } from 'date-fns';
+import { differenceInCalendarDays, differenceInMinutes, endOfDay, format, parseISO } from 'date-fns';
 
 /** Soft circle colours for deadline icons (light / dark). */
 export const DEADLINE_TONES = {
@@ -27,19 +27,21 @@ export function pickDeadlineIcon(title: string): { emoji: string; tone: Deadline
   return { emoji: '📌', tone: 'amber' };
 }
 
-export type DeadlineBucket = 'today' | 'week' | 'later' | 'none';
+export type DeadlineBucket = 'overdue' | 'today' | 'week' | 'later' | 'none';
 
 export function deadlineBucket(dueDate: string | null, now: Date = new Date()): DeadlineBucket {
   if (!dueDate) return 'none';
   const days = differenceInCalendarDays(parseISO(dueDate), now);
-  if (days <= 0) return 'today'; // overdue counts as today: it needs doing now
+  if (days < 0) return 'overdue'; // a past calendar day, same rule as the Plan glance
+  if (days === 0) return 'today';
   if (days <= 7) return 'week';
   return 'later';
 }
 
 /** "23:59 · 还剩 6 小时" / "周六 · 还有 1 天" / "已过期 2 天". */
 export function describeDeadline(dueDate: string, lang: string, now: Date = new Date()): { text: string; urgent: boolean } {
-  const due = parseISO(dueDate);
+  // A date-only deadline ("2026-04-07") means the whole day, not its first minute.
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(dueDate) ? endOfDay(parseISO(dueDate)) : parseISO(dueDate);
   const zh = lang === 'zh';
   const mins = differenceInMinutes(due, now);
   const days = differenceInCalendarDays(due, now);
@@ -51,10 +53,11 @@ export function describeDeadline(dueDate: string, lang: string, now: Date = new 
       : (zh ? format(due, 'M月d日') : format(due, 'MMM d'));
 
   if (mins < 0) {
+    // Days late are calendar days (as in the Plan glance), so yesterday is always 1d.
     const late = Math.max(1, Math.round(-mins / 60));
-    const lateText = late < 24
-      ? (zh ? `已过期 ${late} 小时` : `${late}h overdue`)
-      : (zh ? `已过期 ${Math.round(late / 24)} 天` : `${Math.round(late / 24)}d overdue`);
+    const lateText = days < 0
+      ? (zh ? `已过期 ${-days} 天` : `${-days}d overdue`)
+      : (zh ? `已过期 ${late} 小时` : `${late}h overdue`);
     return { text: `${when} · ${lateText}`, urgent: true };
   }
   if (mins < 60) return { text: `${when} · ${zh ? `还剩 ${mins} 分钟` : `${mins} min left`}`, urgent: true };

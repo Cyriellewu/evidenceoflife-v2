@@ -1,6 +1,6 @@
 import { dockMeasureBlocked, subscribeDockMeasure } from '@/lib/dockMeasure';
 import { Composer, ComposerIconButton } from '@/components/composer/Composer';
-import { DoodleCheckbox, DoodleStrike, DoodleStrikeText, DoodleUnderline, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrike, DoodleStrikeText, DOODLE_STRIKE_MS, DOODLE_TICK_MS } from '@/components/DoodleCircle';
 import { DoodleChevron, DoodleHabit, DoodleTimer } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
@@ -18,7 +18,7 @@ import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
 import { hapticTap, playDoneTick } from '@/lib/feedback';
 import { mergeCarriedTodos, presentCarryOnTimeline } from '@/lib/carryTodos';
 import { buildTodoOrderUpdates, compareTodoListOrder } from '@/lib/todoOrdering';
-import { useTouchTaskDrag } from '@/hooks/useTouchTaskDrag';
+import { markDropZone, useMouseTaskDragAssist, useTouchTaskDrag } from '@/hooks/useTouchTaskDrag';
 import { TOUCH_DRAG_HOLD_MS } from '@/lib/touchTaskDrag';
 import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
 import { isElapsedSlot } from '@/lib/elapsedSlot';
@@ -33,7 +33,7 @@ import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
 import { collectRunningSteps, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause } from '@/lib/focusTimer';
@@ -98,7 +98,7 @@ import {
   presetToRhythmPalette,
 } from '@/lib/planTimelineRhythmPresets';
 import { StorageImage } from '@/components/StorageImage';
-import { formatElapsedShort, getTimerLayout, timerOpensOnStart } from '@/lib/timerLayout';
+import { formatElapsedShort, getTimerLayout, journalTimerRequested, timerOpensOnStart } from '@/lib/timerLayout';
 import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
 import { useTimerPillReserve } from '@/lib/timerPillReserve';
 import { scrollToTask } from '@/lib/scrollToTask';
@@ -116,6 +116,9 @@ const TIME_SEGMENTS = [
   { id: 'afternoon' as const, label: 'Afternoon', emoji: '🌤', Icon: AfternoonIcon },
   { id: 'evening' as const, label: 'Evening', emoji: '🌙', Icon: EveningIcon },
 ];
+
+/** Drop-zone highlight; `data-drop-over` is set by markDropZone while a dragged task is over the zone. */
+const DROP_OVER_CLS = 'transition-colors data-[drop-over]:bg-primary/5 data-[drop-over]:outline-dashed data-[drop-over]:outline-2 data-[drop-over]:outline-primary/40';
 
 const TASK_EMOJIS = ['📚', '💻', '🏋️', '✍️', '🎯', '📝', '🔬', '🎨', '🏃', '🧹', '📞', '🛒'];
 const CAPTURE_NOTE_TAG = 'capture-note';
@@ -485,7 +488,7 @@ function DoneTodoRow({ todo, onReopen, onDelete, onDragStart, onDragEnd }: {
   );
 }
 
-function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen, ongoingTaskId }: {
+function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen, ongoingTaskId, segment, onMoveToSegment }: {
   todo: Todo; onToggle: () => void; onDelete: () => void; onFocus: () => void;
   onUpdateTitle: (title: string) => void; onUpdateTime: (startTime: string, endTime: string) => void;
   onUpdateProgress: (progress: number) => void;
@@ -504,6 +507,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   onReopen?: () => void;
   /** The single task allowed to read "Ongoing"; undefined = no limit. */
   ongoingTaskId?: string | null;
+  /** Grouped list: the section the row sits in; the menu offers the other sections. */
+  segment?: Todo['time_segment'];
+  onMoveToSegment?: (segment: Todo['time_segment']) => void;
 }) {
   const { t: tLang, lang } = useLanguage();
   const { getWorkType, setWorkType, overrides } = useWorkTypes();
@@ -736,15 +742,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 font-serif text-subhead font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
         ) : (
           <div className="relative flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
-            {isOngoing && !todo.is_completed && (
-              <DoodleUnderline
-                animate={false}
-                variant={todo.id.charCodeAt(0) || 0}
-                strokeWidth={2.4}
-                color={liveTint(isDark ? 0.7 : 0.6)}
-                className="!-bottom-[5px]"
-              />
-            )}
             <p
               className={cn(
                 "min-w-0 break-words font-serif text-subhead font-semibold leading-snug cursor-pointer line-clamp-2 transition-colors md:text-body md:leading-tight",
@@ -1461,6 +1458,19 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           <Repeat size={14} className={cn("mr-2", isDaily ? "text-primary" : "text-muted-foreground")} />
           <span>{isDaily ? tLang('plan.stopRepeatDaily') : tLang('plan.repeatDaily')}</span>
         </ContextMenuItem>
+        {onMoveToSegment && (
+          <>
+            {/* The direct way to change section: no dragging past the other groups. */}
+            <ContextMenuSeparator />
+            {TIME_SEGMENTS.filter(s => s.id !== segment).map(s => (
+              <ContextMenuItem key={s.id} onSelect={() => onMoveToSegment(s.id)}>
+                <DoodlePhaseIcon phase={s.id} className="mr-2 text-muted-foreground" />
+                <span>{lang === 'zh' ? `移到 ${s.label}` : `Move to ${s.label}`}</span>
+              </ContextMenuItem>
+            ))}
+            <ContextMenuSeparator />
+          </>
+        )}
         <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">
           <Trash2 size={14} className="mr-2" />
           <span>{lang === 'zh' ? '删除任务' : 'Delete task'}</span>
@@ -2590,21 +2600,24 @@ export function PlanView({
       for (const update of updates) await updateTodo(update.id, update.updates);
     })();
   };
+  /** Moves a task into a section, at `index` there or at its end. Drag (mouse and touch) and the task menu all land here. */
+  const moveTodoToSegment = (todoId: string, segmentId: Todo['time_segment'], index?: number) => {
+    if (!mainListTodos.some(todo => todo.id === todoId)) return;
+    const inSegment = mainListTodos.filter(todo => !todo.is_completed && todo.time_segment === segmentId).length;
+    applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, index ?? inSegment, segmentId));
+  };
+  // The whole section (header, its rows and the gap around them) takes a drop and lights up while hovered.
+  const handleSegmentDragOver = (e: React.DragEvent<HTMLElement>) => { handleDragOver(e); markDropZone(e.currentTarget); };
   const handleDrop = (segmentId: string, dropIndex?: number) => (e: React.DragEvent) => {
     e.preventDefault();
+    markDropZone(null);
     const droppedTodoId = e.dataTransfer.getData('text/plain') || dragTodoId;
     if (!droppedTodoId) return;
-    const draggedTodo = mainListTodos.find(t => t.id === droppedTodoId);
-    if (!draggedTodo) { setDragTodoId(null); return; }
-    const segmentTodos = mainListTodos.filter(todo => !todo.is_completed && todo.time_segment === segmentId);
-    applyOrderUpdates(buildTodoOrderUpdates(
-      mainListTodos,
-      droppedTodoId,
-      dropIndex ?? segmentTodos.length,
-      segmentId as Todo['time_segment'],
-    ));
+    moveTodoToSegment(droppedTodoId, segmentId as Todo['time_segment'], dropIndex);
     setDragTodoId(null);
   };
+  // Mouse drags: scroll the list near its edges (Evening up to an off-screen Morning) and clear the highlight on drop.
+  useMouseTaskDragAssist(dragTodoId != null, () => taskColumnRef.current?.querySelector('[data-drop-segment],[data-drop-flat]') ?? null);
 
   // A finger cannot start the rows' HTML5 drag, so touch lifts a row after a hold
   // (useTouchTaskDrag) and lands here; same ordering rules as the drops above.
@@ -2612,8 +2625,7 @@ export function PlanView({
     if (!mainListTodos.some(todo => todo.id === todoId)) return;
     const open = mainListTodos.filter(todo => !todo.is_completed);
     if (target.segment) {
-      const inSegment = open.filter(todo => todo.time_segment === target.segment).length;
-      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index ?? inSegment, target.segment as Todo['time_segment']));
+      moveTodoToSegment(todoId, target.segment as Todo['time_segment'], target.index);
     } else {
       applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index ?? open.length));
     }
@@ -3136,8 +3148,8 @@ export function PlanView({
                 handlePauseStateChange(t.id, togglePause(pauseStatesRef.current.get(t.id), Date.now()));
               }}
               onFinish={timerLayout === 'c' ? undefined : () => { setOverlayStep('finish'); setShowOverlayForId(t.id); }}
-              // A phone's bubble wears the same ink as the journal page it opens.
-              accentColor={isMobile ? focusAccentFor(t) : getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
+              // The journal bubble (`?timer=page`) wears the same ink as the page it opens.
+              accentColor={isMobile && journalTimerRequested() ? focusAccentFor(t) : getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
             />
           ))}
           {runningSteps.map(rs => (
@@ -3211,7 +3223,7 @@ export function PlanView({
               {/* Flat list mode */}
               {listMode === 'flat' ? (
                 <div
-                  className="space-y-0.5"
+                  className={cn('space-y-0.5 rounded-xl', DROP_OVER_CLS)}
                   data-drop-flat
                   onDragOver={handleDragOver}
                   onDrop={handleFlatDrop(mainListTodos.filter(todo => !todo.is_completed).length)}
@@ -3280,9 +3292,13 @@ export function PlanView({
                 </div>
               ) : (
                 // Anytime / Morning / Afternoon / Evening read as separate groups (owner: gaps were too tight).
-                <div className="space-y-7">
+                // The gap is padding inside each section, not margin between them, so
+                // there is no dead strip between sections where a drop does nothing.
+                <div className="flex flex-col">
                 {grouped.map((seg) => (
-                  <div key={seg.id} data-drop-segment={seg.id} onDragOver={handleDragOver} onDrop={handleDrop(seg.id)}>
+                  <div key={seg.id} data-drop-segment={seg.id}
+                    className={cn('rounded-xl py-3.5 first:pt-0 last:pb-0', DROP_OVER_CLS)}
+                    onDragOver={handleSegmentDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
                     <div className="mb-1 flex items-center justify-between px-0.5 py-1.5">
                       <button
@@ -3356,7 +3372,6 @@ export function PlanView({
                         {seg.todos.map((todo, todoIdx) => (
                           <div key={todo.id}
                             data-drop-index={todoIdx}
-                            onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
                             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleDrop(seg.id, todoIdx)(e); }}>
                             <TodoItem
                               todo={todo}
@@ -3410,6 +3425,8 @@ export function PlanView({
                               onUpdateStepTitle={rawUpdateStepTitle}
                               onUpdateStepLink={rawUpdateStepLink}
                               carriedFromDate={todo.date !== todayStr ? todo.date : undefined}
+                              segment={seg.id}
+                              onMoveToSegment={(next) => moveTodoToSegment(todo.id, next)}
                             />
                           </div>
                         ))}

@@ -27,3 +27,4 @@ describe('detectAutoTags', () => {
     expect(detectAutoTags('great meeting')).not.toContain('🍳 Dine');
   });
 });
+

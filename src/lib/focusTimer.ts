@@ -545,6 +545,30 @@ export function resolveEditedStart(input: {
 }
 
 /**
+ * The start chips (−1 h, −15, −5, +5 min): the current start moved by
+ * `deltaMin`, on the whole minute, with the same bounds as `resolveEditedStart`.
+ */
+export function shiftEditedStart(input: {
+  startMs: number;
+  deltaMin: number;
+  originalStartMs: number;
+  now: number;
+  pausedMs: number;
+  endMs?: number | null;
+  capHours?: number;
+}): EditedStartResult {
+  const { startMs: from, deltaMin, originalStartMs, now, pausedMs } = input;
+  const earliestMs = earliestEditableStart(originalStartMs, now, input.capHours);
+  const d = new Date(from + deltaMin * 60_000);
+  d.setSeconds(0, 0);
+  const startMs = d.getTime();
+  if (startMs < earliestMs) return { ok: false, reason: 'too-early', earliestMs };
+  const endMs = input.endMs ?? now;
+  if (startMs + Math.max(0, pausedMs) >= endMs) return { ok: false, reason: 'after-end', earliestMs };
+  return { ok: true, startMs };
+}
+
+/**
  * Default end time offered by the "maybe left running" card.
  * Same day: the real current time. A long same-day session is usually real
  * work, so the one-tap default must never shorten it; the user can still type

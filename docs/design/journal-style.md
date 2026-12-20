@@ -570,6 +570,37 @@ Owner, on a phone screenshot of the drawn "Vietnamese pho" note: "抽出来为�
 
 Owner, on the Map's Visited cities list: "这个不错 但 stamps 列表还是旧的 很丑" (the list is good, but the stamp album still had the old, ugly stamps). The album's Travel page (`TravelStampsSection`) now draws every city and country with the same `CollectibleStamp` as the Map list (same `?stampStyle` look), and its empty slots are upright to match. The old `TravelStamp` component is removed.
 
+### Swipe reveals Delete; it never deletes by itself (2026-12-19)
+
+Owner: "不是啊task里面左滑可以出来删除哪个button点了才能删除不是划了就删了".
+A left swipe on a task or checklist row slides it open to show a red Delete
+button (iOS style). Only a tap on that button deletes. A short swipe springs
+back, and a tap on the row, a tap elsewhere or a right swipe closes it.
+Rejected: deleting as soon as the swipe passes a threshold.
+
+### Gym gets its own sticker (2026-12-19)
+
+Owner: "gym这么常见都没有对应贴纸吗？？？？" ("小小gym一下" wore the running shoe).
+Gym / workout / 健身 / 撸铁 / 练腿 … and 🏋️ 💪 now wear a dumbbell sticker: navy
+plates, tomato outer plates and a cream bar, in the existing sticker paints.
+Running, walking, yoga and swimming keep the shoe.
+
+### Landing reads less "AI" (2026-12-19)
+
+Owner: "landinglage有没有做出对应的修改 我觉得太ai了". Cut the numbered 1–4 steps
+and the three abstract outcome columns ("更少重建 / 更诚实的进展 / 更丰厚的档案").
+In their place: three real demo screens (today's tasks, the month calendar with
+photo prints, the globe with a city stamp), taped in like journal pages, each
+with one plain handwritten line. The hero Recap shot is taped too. The meta
+line is a sentence, not "A · B · C", and the closing line is "今天过得怎么样？记一笔吧。".
+Kept: the owner-approved headline, one primary CTA, no nav, FAQ.
+
+## Phone focus timer: back to the small sheet (owner, 2026-12-20)
+Owner: the journal-page timer was too big ("不要把它弄那么大", "I prefer how it was before"), the "Started at" time picker was still hard to use, and the hand-drawn underline under the running task title looked bad.
+- **Default on phones:** the small sheet over the page and the pill with its Finish button, the same as desktop. The journal page and round bubble (design B above) stay behind `?timer=page` for comparison only.
+- **Correcting the start:** one tap on "Started 16:00" opens a row of chips (−1h, −15m, −5m, +5m, Done); each moves the start at once. A chip that would break the bounds is disabled. No time form.
+- **Running task row:** no underline under the title (rejected). The tinted timer icon and elapsed time mark the running task.
+
 ## Empty Recap and first-run guide are written on the page (2026-12-20)
 - **Empty Recap:** no card, shadow or arrow at the composer. One handwritten line (`font-handwriting text-title3`, short `DoodleUnderline`) and two ink actions in the composer "+" row's style: photo frame + "Add today's photos" / "加今天的照片" (the composer's own photo picker) and speech bubble + "Tell me about today" / "说说今天" (the voice sheet, which files into the selected day). A past day reads "Fill in this day" / "补记这一天", with "Add photos from this day" / "Tell me about this day".
 - **First-run checklist (Plan):** handwriting rows with `DoodleCheckbox`, a doodle × and chevron, "›" for the links; no card, border or lucide icons. Same rows and behaviour.
