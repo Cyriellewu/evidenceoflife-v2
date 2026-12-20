@@ -37,9 +37,16 @@ describe('city map framing', () => {
 
   it('fits every place with a max zoom, and re-fits when the category chip changes', async () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-    // jsdom has no layout: Leaflet reads clientWidth/clientHeight.
+    // jsdom has no layout: Leaflet reads clientWidth/clientHeight, and MapView
+    // only creates the map once getBoundingClientRect() reports a size. Without
+    // the rect, MapView's init waited out its whole retry ladder (50 ms + 6 × 120 ms)
+    // first, which left vi.waitFor's 1 s budget ~150 ms of slack and failed
+    // under full-suite load.
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(320);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      { x: 0, y: 0, top: 0, left: 0, right: 390, bottom: 320, width: 390, height: 320, toJSON: () => ({}) } as DOMRect,
+    );
     const fit = vi.spyOn(L.Map.prototype, 'fitBounds');
 
     render(<MapView moments={[]} placesData={{ cities: [nyc], loading: false }} />);
