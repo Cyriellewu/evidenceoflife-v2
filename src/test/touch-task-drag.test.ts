@@ -3,7 +3,10 @@ import {
   TOUCH_DRAG_HOLD_MS,
   TOUCH_DRAG_SLOP_PX,
   TOUCH_MENU_HOLD_MS,
+  DRAG_EDGE_MAX_STEP,
+  DRAG_EDGE_PX,
   dropTargetFromElements,
+  edgeScrollStep,
   touchDragPhase,
 } from '@/lib/touchTaskDrag';
 
@@ -49,5 +52,30 @@ describe('dropTargetFromElements', () => {
     const root = dom('<div id="overlay"></div><div data-drop-segment="morning"><b id="x"></b></div>');
     expect(dropTargetFromElements([root.querySelector('#overlay')!, root.querySelector('#x')!])).toEqual({ segment: 'morning' });
     expect(dropTargetFromElements([root.querySelector('#overlay')!])).toBeNull();
+  });
+});
+
+describe('edgeScrollStep', () => {
+  // A list visible from y=200 to y=800, as on a phone under the week strip.
+  const top = 200;
+  const bottom = 800;
+  it('does not scroll in the middle of the list', () => {
+    expect(edgeScrollStep(500, top, bottom)).toBe(0);
+    expect(edgeScrollStep(top + DRAG_EDGE_PX + 1, top, bottom)).toBe(0);
+  });
+  it('scrolls up near the top and down near the bottom, faster closer to the edge', () => {
+    const slowUp = edgeScrollStep(top + DRAG_EDGE_PX - 5, top, bottom);
+    const fastUp = edgeScrollStep(top + 5, top, bottom);
+    expect(slowUp).toBeLessThan(0);
+    expect(fastUp).toBeLessThan(slowUp);
+    expect(edgeScrollStep(bottom - 5, top, bottom)).toBeGreaterThan(0);
+  });
+  it('scrolls at full speed past the edge (finger over the header or the dock)', () => {
+    expect(edgeScrollStep(50, top, bottom)).toBe(-DRAG_EDGE_MAX_STEP);
+    expect(edgeScrollStep(900, top, bottom)).toBe(DRAG_EDGE_MAX_STEP);
+  });
+  it('keeps a middle band on a short list', () => {
+    expect(edgeScrollStep(250, 200, 300)).toBe(0);
+    expect(edgeScrollStep(205, 200, 300)).toBeLessThan(0);
   });
 });
