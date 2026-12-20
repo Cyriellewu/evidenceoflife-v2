@@ -18,6 +18,7 @@ import { StorageImage } from "@/components/StorageImage";
 import { momentTitle } from "@/components/views/today/todayHelpers";
 import { useSlotCreateGuard, defaultSlotRange } from '@/components/Calendar/useSlotCreateGuard';
 import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
+import { mergeFocusSessionsIntoTasks, widenSlotToSessions } from '@/lib/focusSessionMerge';
 
 const getSubtitle = (text?: string | null): string => momentTitle(text);
 
@@ -239,13 +240,16 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
         });
       });
 
-    todos
-      // Only place todos that have a real time anchor (planned or tracked) on the
-      // grid. Unscheduled backlog tasks have no time and would otherwise stack at
-      // their creation time.
-      .filter(t => t.date === dateStr && !t.date.startsWith('_due_') && (t.plan_started_at || t.timer_started_at))
+    // Only place todos that have a real time anchor (planned or tracked) on the
+    // grid. Unscheduled backlog tasks have no time and would otherwise stack at
+    // their creation time.
+    const dayTodos = todos
+      .filter(t => t.date === dateStr && !t.date.startsWith('_due_') && (t.plan_started_at || t.timer_started_at));
+    // A task's logged focus sessions are drawn as part of the task, not again as moments.
+    const sessions = mergeFocusSessionsIntoTasks(dayTodos, dayRecords.get(dateStr)?.moments ?? []);
+    dayTodos
       .forEach(t => {
-        const display = getTodoDisplayTime(t);
+        const display = widenSlotToSessions(getTodoDisplayTime(t), sessions.byTodo.get(t.id));
         const workType = getWorkType({ entity: 'todo', id: t.id, title: t.title, tags: t.tags });
         const color = getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode })
           || WORK_TYPE_META[workType]?.color
@@ -263,6 +267,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
     const record = dayRecords.get(dateStr);
     if (record) {
       record.moments.forEach(m => {
+        if (sessions.hiddenMomentIds.has(m.id)) return;
         const display = getMomentDisplayTime(m);
         const mSubtitle = getSubtitle(m.text) || m.emoji || 'Moment';
         const workType = getWorkType({ entity: 'moment', id: m.id, text: mSubtitle, tags: m.tags });

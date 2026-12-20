@@ -461,6 +461,9 @@ export interface TimeBlock {
   actualStartMin?: number; // set when pomodoro was actually started
   actualEndMin?: number; // set when pomodoro ended
   hasActual?: boolean; // whether actual execution has started
+  /** The actual span comes from the task's logged focus-session moments, not its
+   *  own timer fields — editing it would not move those sessions, so it stays read-only. */
+  actualFromSessions?: boolean;
   sessionGroupKey?: string;
   /** Step work-sessions rendered as side-by-side sub-segments inside this block. */
   stepSegments?: import('@/lib/stepTimelineSegments').PositionedStepSegment[];

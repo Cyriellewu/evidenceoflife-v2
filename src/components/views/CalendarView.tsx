@@ -55,6 +55,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useSwipeGesture } from '@/hooks/useSwipeGesture';
 import { stepMonth, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
 import { dayStackPhotos, stepFocusDay } from '@/lib/calendarMonth';
+import { mergeFocusSessionsIntoTasks } from '@/lib/focusSessionMerge';
 
 type DayEventChip = DayPageItem;
 
@@ -287,12 +288,23 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
       try { return format(parseISO(iso), 'HH:mm'); } catch { return undefined; }
     };
 
-    effectiveTodos.forEach((t) => {
-      if (t.date.startsWith('_due_')) return;
-      // Only surface scheduled or tracked tasks on the calendar; unscheduled
-      // backlog items have no time anchor and belong to the task list, not here.
-      if (!t.plan_started_at && !t.timer_started_at) return;
+    // Only surface scheduled or tracked tasks on the calendar; unscheduled
+    // backlog items have no time anchor and belong to the task list, not here.
+    const listedTodos = effectiveTodos.filter(t =>
+      !t.date.startsWith('_due_') && (t.plan_started_at || t.timer_started_at));
+    // A task's logged focus sessions are folded into its row (one task, one
+    // entry, with the logged time) instead of being listed again as moments.
+    const sessionsByDay = new Map<string, ReturnType<typeof mergeFocusSessionsIntoTasks>>();
+    dayRecords.forEach((record, dateStr) => {
+      sessionsByDay.set(dateStr, mergeFocusSessionsIntoTasks(
+        listedTodos.filter(t => t.date === dateStr),
+        record.moments,
+      ));
+    });
+
+    listedTodos.forEach((t) => {
       const existing = map.get(t.date) || [];
+      const logged = sessionsByDay.get(t.date)?.byTodo.get(t.id);
       const workType = getWorkType({ entity: 'todo', id: t.id, title: t.title, tags: t.tags });
       const color = getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode })
         || WORK_TYPE_META[workType]?.color
@@ -304,13 +316,16 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         type: 'todo',
         category: t.tags?.[0] || autoClassifyTag(t.title),
         timeLabel: timeOf(t.plan_started_at) || timeOf(t.timer_started_at),
+        durationMin: logged ? Math.floor(logged.seconds / 60) || undefined : undefined,
       });
       map.set(t.date, existing);
     });
 
     dayRecords.forEach((record, dateStr) => {
       const existing = map.get(dateStr) || [];
+      const folded = sessionsByDay.get(dateStr)?.hiddenMomentIds;
       record.moments.forEach((m) => {
+        if (folded?.has(m.id)) return;
         const hasPhotos = (m.photos?.length ?? 0) > 0;
         const label = m.emoji || (m.text ? momentTitle(m.text).slice(0, 48) : '') || (hasPhotos ? (lang === 'zh' ? '照片' : 'Photo') : '');
         if (!label) return;

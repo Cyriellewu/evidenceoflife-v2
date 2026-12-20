@@ -720,7 +720,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   const getBlockEditTarget = useCallback((block: TimeBlock, mode: 'plan' | 'actual' | 'both', isTimerActive: boolean) => {
     if (block.source !== 'todo') return null;
     const hasPlan = block.planStartMin != null;
-    const hasActual = !!block.hasActual;
+    // An actual span folded in from logged focus sessions isn't the task's own
+    // timer: dragging it would write a second span next to those sessions.
+    const hasActual = !!block.hasActual && !block.actualFromSessions;
 
     if (mode === 'plan') return hasPlan ? 'plan' : null;
     if (mode === 'actual') return hasActual && !isTimerActive ? 'actual' : null;
@@ -2530,7 +2532,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 <ArrowLeft size={14} />
               </button>
             )}
-            {isTodo && hasActual && !isTimerActive && (
+            {isTodo && hasActual && !isTimerActive && !block.actualFromSessions && (
               <button
                 onClick={() => onUpdateTodo(block.id, CLEAR_ACTUAL_TIME)}
                 className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground transition-colors"
