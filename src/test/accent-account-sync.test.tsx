@@ -25,16 +25,16 @@ describe('accent follows the account', () => {
 
   it('choosing an accent saves it to profile settings', () => {
     mount();
-    act(() => api.setAccent({ id: 'plum' }));
+    act(() => { void api.setAccent({ id: 'plum' }); });
     expect(patch).toHaveBeenCalledWith('u1', { accent: 'plum' });
-    act(() => api.setAccent({ id: 'custom', hex: '#336699' }));
-    expect(patch).toHaveBeenLastCalledWith('u1', { accent: 'custom:#336699' });
+    act(() => { void api.setAccent({ id: 'custom', hex: '#336699' }); });
+    expect(patch).toHaveBeenLastCalledWith('u1', { accent: 'custom:#336699', accentCustom: '#336699' });
   });
 
   it('does not write in demo mode', () => {
     auth = { user: { id: 'demo-user-000' }, isDemo: true };
     mount();
-    act(() => api.setAccent({ id: 'plum' }));
+    act(() => { void api.setAccent({ id: 'plum' }); });
     expect(patch).not.toHaveBeenCalled();
   });
 
@@ -59,7 +59,7 @@ describe('accent race and account switch', () => {
 
   it('a pick made before the profile loads is not overwritten by the stale account value', async () => {
     const view = mount();
-    act(() => api.setAccent({ id: 'rose' }));
+    act(() => { void api.setAccent({ id: 'rose' }); });
     profile = { settings: { accent: 'indigo' } };
     view.rerender(<AccentColorProvider><Probe /></AccentColorProvider>);
     await new Promise((r) => setTimeout(r, 20));
@@ -72,7 +72,7 @@ describe('accent race and account switch', () => {
     profile = { settings: { accent: 'plum' } };
     const view = mount();
     await waitFor(() => expect(api.saved.id).toBe('plum'));
-    act(() => api.setAccent({ id: 'rose' }));
+    act(() => { void api.setAccent({ id: 'rose' }); });
     expect(api.saved.id).toBe('rose');
     auth = { user: { id: 'u2' }, isDemo: false };
     profile = { settings: { accent: 'teal' } };

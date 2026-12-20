@@ -31,9 +31,18 @@ export const ACCENT_OPTIONS: AccentOption[] = [
   { id: 'plum', labelZh: '梅紫', labelEn: 'Plum', hsl: '285 30% 60%' },
   { id: 'rose', labelZh: '玫瑰', labelEn: 'Rose', hsl: '345 55% 62%' },
   { id: 'teal', labelZh: '青碧', labelEn: 'Teal', hsl: '182 40% 44%' },
+  // Later additions: same muted, mid-lightness family so they sit well in dark mode.
+  { id: 'ochre', labelZh: '赭黄', labelEn: 'Ochre', hsl: '38 50% 52%' },
+  { id: 'olive', labelZh: '橄榄', labelEn: 'Olive', hsl: '78 24% 46%' },
+  { id: 'ocean', labelZh: '海蓝', labelEn: 'Ocean', hsl: '200 45% 50%' },
+  { id: 'lavender', labelZh: '薰衣草', labelEn: 'Lavender', hsl: '258 32% 64%' },
+  { id: 'clay', labelZh: '陶土红', labelEn: 'Clay', hsl: '8 42% 54%' },
+  { id: 'graphite', labelZh: '石墨', labelEn: 'Graphite', hsl: '220 9% 54%' },
 ];
 
 const STORAGE_KEY = 'app-accent';
+/** The last custom colour, kept even after switching back to a preset. */
+const CUSTOM_STORAGE_KEY = 'app-accent-custom';
 const DEFAULT_ID = 'terracotta';
 export const CUSTOM_ID = 'custom';
 
@@ -101,6 +110,18 @@ function readStored(): AccentChoice {
   return { id: DEFAULT_ID };
 }
 
+function readStoredCustom(): string | null {
+  try {
+    const hex = normalizeHex(localStorage.getItem(CUSTOM_STORAGE_KEY) ?? '');
+    if (hex) return hex;
+  } catch { /* ignore */ }
+  const current = readStored();
+  return current.id === CUSTOM_ID && current.hex ? current.hex : null;
+}
+
+/** Where the last pick ended up: the account, this device only (demo / signed out), or nowhere. */
+export type AccentSaveResult = 'saved' | 'local' | 'failed';
+
 interface AccentColorContextType {
   /** Saved or, while previewing, the previewed id. */
   accentId: string;
@@ -111,8 +132,10 @@ interface AccentColorContextType {
   accentHsl: string;
   /** The saved choice (ignores any live preview). */
   saved: AccentChoice;
-  /** Persists a choice. */
-  setAccent: (choice: AccentChoice) => void;
+  /** The remembered custom colour (survives picking a preset), or null. */
+  customHex: string | null;
+  /** Persists a choice; resolves once the account write settles. */
+  setAccent: (choice: AccentChoice) => Promise<AccentSaveResult>;
   setAccentId: (id: string) => void;
   /** Live-previews a choice without saving it; null drops the preview. */
   previewAccent: (choice: AccentChoice | null) => void;
@@ -125,7 +148,8 @@ const AccentColorContext = createContext<AccentColorContextType>({
   accentId: DEFAULT_ID,
   accentHsl: DEFAULT_HSL,
   saved: { id: DEFAULT_ID },
-  setAccent: () => {},
+  customHex: null,
+  setAccent: async () => 'local',
   setAccentId: () => {},
   previewAccent: () => {},
   options: ACCENT_OPTIONS,
@@ -133,6 +157,7 @@ const AccentColorContext = createContext<AccentColorContextType>({
 
 export function AccentColorProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<AccentChoice>(readStored);
+  const [customHex, setCustomHex] = useState<string | null>(readStoredCustom);
   const [preview, setPreview] = useState<AccentChoice | null>(null);
   const active = preview ?? saved;
   const { user, isDemo } = useAuth();
@@ -145,6 +170,18 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
     const s = profile?.settings;
     return s && typeof s === 'object' && !Array.isArray(s) && typeof s.accent === 'string' ? s.accent : null;
   })();
+  const accountCustom = (() => {
+    const s = profile?.settings;
+    return s && typeof s === 'object' && !Array.isArray(s) && typeof s.accentCustom === 'string'
+      ? normalizeHex(s.accentCustom)
+      : null;
+  })();
+  // The remembered custom colour follows the account too (another device's pick).
+  useEffect(() => {
+    if (!accountCustom || pickedThisSession.current) return;
+    setCustomHex(accountCustom);
+    try { localStorage.setItem(CUSTOM_STORAGE_KEY, accountCustom); } catch { /* ignore */ }
+  }, [accountCustom]);
   const appliedAccount = useRef<string | null>(null);
   // A pick made this session beats an account value that was still loading.
   const pickedThisSession = useRef(false);
@@ -163,29 +200,45 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
     const choice = parseAccent(accountAccent);
     if (!choice) return;
     setSaved(prev => (sameAccent(prev, choice) ? prev : choice));
+    if (choice.id === CUSTOM_ID && choice.hex) {
+      const hex = choice.hex;
+      setCustomHex(prev => prev ?? hex);
+    }
     try { localStorage.setItem(STORAGE_KEY, serializeAccent(choice)); } catch { /* ignore */ }
   }, [accountAccent, userId]);
 
   // Apply before paint to avoid a flash of the default color.
   useLayoutEffect(() => { applyAccent(active); }, [active]);
 
-  const setAccent = useCallback((choice: AccentChoice) => {
+  const setAccent = useCallback(async (choice: AccentChoice): Promise<AccentSaveResult> => {
     const next: AccentChoice =
       choice.id === CUSTOM_ID
         ? { id: CUSTOM_ID, hex: normalizeHex(choice.hex ?? '') ?? undefined }
         : { id: choice.id };
-    if (next.id === CUSTOM_ID ? !next.hex : !ACCENT_OPTIONS.some(o => o.id === next.id)) return;
+    if (next.id === CUSTOM_ID ? !next.hex : !ACCENT_OPTIONS.some(o => o.id === next.id)) return 'failed';
     setSaved(next);
     const value = serializeAccent(next);
     pickedThisSession.current = true;
     appliedAccount.current = value;
     try { localStorage.setItem(STORAGE_KEY, value); } catch { /* ignore */ }
+    const patch: Record<string, string> = { accent: value };
+    if (next.id === CUSTOM_ID && next.hex) {
+      // Remember the custom colour on its own, so it can be re-picked and
+      // edited after switching to a preset (here and on other devices).
+      setCustomHex(next.hex);
+      patch.accentCustom = next.hex;
+      try { localStorage.setItem(CUSTOM_STORAGE_KEY, next.hex); } catch { /* ignore */ }
+    }
     // Persist on the account too (never in demo mode, which has no backend).
-    if (user && !isDemo) {
-      void patchProfileSettings(user.id, { accent: value }).catch(() => { /* local cache still applies */ });
+    if (!user || isDemo) return 'local';
+    try {
+      const { error } = await patchProfileSettings(user.id, patch);
+      return error ? 'failed' : 'saved';
+    } catch {
+      return 'failed'; // the local cache still applies on this device
     }
   }, [user, isDemo]);
-  const setAccentId = useCallback((id: string) => setAccent({ id }), [setAccent]);
+  const setAccentId = useCallback((id: string) => { void setAccent({ id }); }, [setAccent]);
   const previewAccent = useCallback((choice: AccentChoice | null) => setPreview(choice), []);
 
   const value = useMemo(
@@ -193,12 +246,13 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
       accentId: active.id,
       accentHsl: accentHslOf(active),
       saved,
+      customHex,
       setAccent,
       setAccentId,
       previewAccent,
       options: ACCENT_OPTIONS,
     }),
-    [active, saved, setAccent, setAccentId, previewAccent],
+    [active, saved, customHex, setAccent, setAccentId, previewAccent],
   );
 
   return <AccentColorContext.Provider value={value}>{children}</AccentColorContext.Provider>;

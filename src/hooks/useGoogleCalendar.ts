@@ -42,6 +42,9 @@ async function getFunctionErrorMessage(error: unknown, fallback: string) {
   return error.message || fallback;
 }
 
+/** idle: not asked; failed: Google did not answer (kept connected); reconnect: the grant is gone. */
+export type CalendarsStatus = 'idle' | 'loading' | 'ready' | 'failed' | 'reconnect';
+
 interface UseGoogleCalendarOptions {
   /**
    * Calendar metadata is only needed while the calendar menu is open.
@@ -91,24 +94,34 @@ export function useGoogleCalendar({ loadCalendars = false }: UseGoogleCalendarOp
 
   // Load available calendars only when the user opens the calendar control.
   // Appearance and other local settings must not trigger an OAuth refresh.
+  // This is a background load: a failure is shown inline in the calendar row
+  // (with a retry), never as a toast, and never flips the account to
+  // "not connected" — the stored connection is still there.
+  const [calendarsStatus, setCalendarsStatus] = useState<CalendarsStatus>('idle');
+  const [calendarsAttempt, setCalendarsAttempt] = useState(0);
+  const accessToken = session?.access_token;
   useEffect(() => {
-    if (!loadCalendars || !connected || !session?.access_token) return;
+    if (!loadCalendars || !connected || !accessToken) return;
+    let cancelled = false;
 
     const loadCalendarOptions = async () => {
+      setCalendarsStatus('loading');
       try {
         const { data, error } = await supabase.functions.invoke('google-calendar-sync', {
-          headers: { Authorization: `Bearer ${session.access_token}` },
+          headers: { Authorization: `Bearer ${accessToken}` },
           body: { action: 'listCalendars' },
         });
+        if (cancelled) return;
         if (error) {
-          console.error('Failed to list calendars:', error);
-          const message = await getFunctionErrorMessage(error, 'Failed to load Google calendars');
-          toast.error(message);
-          setConnected(false);
+          const message = await getFunctionErrorMessage(error, 'listCalendars failed');
+          if (cancelled) return;
+          console.warn('Google calendars did not load:', message);
+          setCalendarsStatus(message === 'reconnect' ? 'reconnect' : 'failed');
           return;
         }
-        const list = (data.calendars || []) as Array<{ id: string; summary: string; primary?: boolean }>;
+        const list = (data?.calendars || []) as Array<{ id: string; summary: string; primary?: boolean }>;
         setCalendars(list.map(c => ({ id: c.id, summary: c.summary, primary: !!c.primary })));
+        setCalendarsStatus('ready');
 
         // Restore last selection or default to primary
         const storedId = typeof window !== 'undefined' ? window.localStorage.getItem('gcal.selectedCalendarId') : null;
@@ -119,14 +132,20 @@ export function useGoogleCalendar({ loadCalendars = false }: UseGoogleCalendarOp
           if (primary) setSelectedCalendarId(primary.id);
         }
       } catch (err) {
-        console.error('Error loading calendars:', err);
-        toast.error(err instanceof Error ? err.message : 'Failed to load Google calendars');
-        setConnected(false);
+        if (cancelled) return;
+        console.warn('Google calendars did not load:', err);
+        setCalendarsStatus('failed');
       }
     };
 
-    loadCalendarOptions();
-  }, [connected, loadCalendars, session]);
+    void loadCalendarOptions();
+    return () => { cancelled = true; };
+    // Keyed on the token string, not the session object: a session refresh
+    // that keeps the same token must not refetch (and re-refresh OAuth).
+  }, [connected, loadCalendars, accessToken, calendarsAttempt]);
+
+  /** User-triggered retry of the calendar list. */
+  const reloadCalendars = useCallback(() => setCalendarsAttempt(n => n + 1), []);
 
   const connect = useCallback(async () => {
     if (!session?.access_token) {
@@ -237,6 +256,8 @@ export function useGoogleCalendar({ loadCalendars = false }: UseGoogleCalendarOp
     events,
     syncing,
     calendars,
+    calendarsStatus,
+    reloadCalendars,
     selectedCalendarId,
     showInApp,
     connect,
