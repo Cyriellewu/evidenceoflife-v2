@@ -44,7 +44,9 @@ import {
 } from '@/components/ui/dialog';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
-import { getDailyArtwork, headerImageAlt } from '@/lib/dailyArtwork';
+import { artworkForSrc, getDailyArtworkCandidates, headerImageAlt, nextHeaderImageSrc, shouldRetryDailyArtwork } from '@/lib/dailyArtwork';
+
+const HEADER_FALLBACKS = { monet: monetPainting, still: dailyPainting };
 import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
@@ -464,7 +466,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     dockObserver.current.observe(el);
   }, []);
   const [recapInputDock, setRecapInputDock] = useState<{ left: number; width: number } | null>(null);
-  const dailyArtwork = useMemo(() => getDailyArtwork(selectedDate), [selectedDate]);
+  const artworkCandidates = useMemo(() => getDailyArtworkCandidates(selectedDate), [selectedDate]);
+  const dailyArtwork = artworkCandidates[0];
   const [headerImageSrc, setHeaderImageSrc] = useState(homepageImageUrl || dailyArtwork.imageUrl);
   
   
@@ -551,6 +554,22 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   useEffect(() => {
     setHeaderImageSrc(homepageImageUrl || dailyArtwork.imageUrl);
   }, [dailyArtwork.imageUrl, homepageImageUrl]);
+
+  // A single load error used to pin the header on Monet for the whole session.
+  // When the tab comes back or the network returns, retry the day's artwork.
+  useEffect(() => {
+    const retry = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setHeaderImageSrc((current) => (shouldRetryDailyArtwork(current, HEADER_FALLBACKS, homepageImageUrl) ? dailyArtwork.imageUrl : current));
+    };
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', retry);
+    return () => {
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', retry);
+    };
+  }, [dailyArtwork.imageUrl, homepageImageUrl]);
+  const shownArtwork = homepageImageUrl ? undefined : artworkForSrc(headerImageSrc, artworkCandidates);
 
   // Sort moments by effective start time (timer_started_at or createdAt), chronologically
   const sortedMoments = useMemo(() => {
@@ -1279,7 +1298,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           >
             <StorageImage
               src={headerImageSrc}
-              alt={headerImageAlt(headerImageSrc, dailyArtwork, { monet: monetPainting, still: dailyPainting }, !!homepageImageUrl)}
+              alt={headerImageAlt(headerImageSrc, artworkCandidates, HEADER_FALLBACKS, !!homepageImageUrl)}
               draggable={false}
               referrerPolicy="no-referrer"
               style={{
@@ -1292,22 +1311,18 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                 pointerEvents: 'none',
               } as React.CSSProperties}
               onError={() => {
-                setHeaderImageSrc((current) => {
-                  if (!current || current === dailyPainting) return '';
-                  if (current === monetPainting) return dailyPainting;
-                  return monetPainting;
-                });
+                setHeaderImageSrc((current) => nextHeaderImageSrc(current, artworkCandidates, HEADER_FALLBACKS));
               }}
             />
-            {!homepageImageUrl && headerImageSrc === dailyArtwork.imageUrl && (
+            {shownArtwork && (
               <a
-                href={dailyArtwork.artworkUrl}
+                href={shownArtwork.artworkUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-12px)] truncate rounded-full bg-background/78 px-2 py-1 text-caption2 font-medium text-foreground/75 backdrop-blur-md transition-colors hover:text-foreground sm:bottom-2 sm:left-2 sm:text-caption2"
-                title={`${dailyArtwork.title} — ${dailyArtwork.artist}, ${dailyArtwork.year}`}
+                title={`${shownArtwork.title} — ${shownArtwork.artist}, ${shownArtwork.year}`}
               >
-                {dailyArtwork.title} · {dailyArtwork.artist}
+                {shownArtwork.title} · {shownArtwork.artist}
               </a>
             )}
           </div>
