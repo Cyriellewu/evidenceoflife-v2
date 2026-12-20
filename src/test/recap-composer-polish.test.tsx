@@ -96,14 +96,11 @@ describe('Recap composer', () => {
     expect(within(screen.getByTestId('composer-options')).getByRole('button', { name: '7d' })).toBeInTheDocument();
   });
 
-  it('empty Recap: the animated arrow sits outside the card and is bigger', () => {
+  it('empty Recap: no arrow at the composer, the actions are on the page instead', () => {
     renderToday();
-    const arrow = screen.getByTestId('doodle-arrow');
-    expect(screen.getByTestId('recap-empty-card')).not.toContainElement(arrow);
-    expect(arrow.getAttribute('class')).toMatch(/doodle-nudge/);
-    expect(arrow.getAttribute('class')).toMatch(/h-9 w-8/);
-    // Sits low, close to the input it points at.
-    expect(arrow.getAttribute('class')).toMatch(/\bmt-10\b/);
+    expect(screen.queryByTestId('doodle-arrow')).toBeNull();
+    expect(screen.getByTestId('recap-empty-photos')).toBeInTheDocument();
+    expect(screen.getByTestId('recap-empty-voice')).toBeInTheDocument();
   });
 
   it('the stats line is one nowrap row; extra categories sit behind a tap', async () => {
