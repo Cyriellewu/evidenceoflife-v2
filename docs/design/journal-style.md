@@ -566,6 +566,10 @@ Owner: "The Map needs a redesign. The only thing I'm happy with is the globe; ev
 
 Owner, on a phone screenshot of the drawn "Vietnamese pho" note: "抽出来为啥没有贴纸" (why is there no sticker on the pick?). The doodle cut in the small-note pass (#380) is reversed: the taped note now shows the dish's die-cut sticker (the same `RecapSticker` the Recap gets once stuck, 88px) above the handwritten name. The note stays small; the cup, buttons and links are unchanged.
 
+## Stamp album uses the new engraved stamps (owner, 2026-12-19)
+
+Owner, on the Map's Visited cities list: "这个不错 但 stamps 列表还是旧的 很丑" (the list is good, but the stamp album still had the old, ugly stamps). The album's Travel page (`TravelStampsSection`) now draws every city and country with the same `CollectibleStamp` as the Map list (same `?stampStyle` look), and its empty slots are upright to match. The old `TravelStamp` component is removed.
+
 ### Swipe reveals Delete; it never deletes by itself (2026-12-19)
 
 Owner: "不是啊task里面左滑可以出来删除哪个button点了才能删除不是划了就删了".
