@@ -625,6 +625,18 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     });
   }, [moments, deleteMoment, restoreMoment, lang]);
 
+  // A task deleted from its Recap editor: same Undo as a moment deleted there.
+  const handleDeleteTodoFromRecap = useCallback((id: string) => {
+    const snapshot = todos.find(t => t.id === id);
+    void deleteTodo(id);
+    if (!snapshot) return;
+    showUndoToast({
+      description: lang === 'zh' ? `已删除“${snapshot.title}”` : `Deleted “${snapshot.title}”`,
+      undoLabel: lang === 'zh' ? '撤销' : 'Undo',
+      onUndo: () => { void restoreTodo(snapshot); },
+    });
+  }, [todos, deleteTodo, restoreTodo, lang]);
+
   // Postmarks sheet, one home each: Profile's Collection opens Keepsakes only, the Map's stamp strip "See all" opens Travel only.
   const [postmarksTab, setPostmarksTab] = useState<'keepsakes' | 'travel'>('keepsakes');
   const openPostmarks = useCallback((tab: 'keepsakes' | 'travel') => {
@@ -784,6 +796,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               historyMoments={moments}
               importedEvents={dateImportedEvents}
               onUpdateTodo={updateTodo}
+              onDeleteTodo={handleDeleteTodoFromRecap}
               onUpdateImportedEvent={updateImportedEvent}
               wakeHour={profile?.wake_hour ?? 8}
               wakeMinute={profile?.wake_minute ?? 0}

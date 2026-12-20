@@ -157,7 +157,8 @@ describe('Recap task cards have one edit entry', () => {
     fireEvent.click(screen.getAllByText('Morning reset')[0]);
     const note = await screen.findByTestId('recap-todo-note-input');
     fireEvent.change(note, { target: { value: 'felt calm' } });
-    await act(async () => { fireEvent.blur(note); });
+    // Saved like a moment's edit: the editor's Save (or a tap outside), not on blur.
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
     expect(onUpdateTodo).toHaveBeenCalledWith('t-short', { note: 'felt calm' });
   });
 });
