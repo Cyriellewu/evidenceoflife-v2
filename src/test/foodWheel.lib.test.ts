@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { DISH_STICKER_ARTS } from '@/lib/recapSticker';
 import {
-  FOOD_WHEEL_KEY, MAX_DISHES, SEED_DISHES, addDish, addMealToDay, labelPlacement, loadDishes, nextMealSlot, pickIndex, removeDish, renameDish, saveDishes, slotClock, targetRotation,
+  FOOD_WHEEL_KEY, MAX_DISHES, SEED_DISHES, addDish, dishArt, labelPlacement, loadDishes, matchDishArt, nextMealSlot, pickIndex, removeDish, renameDish, saveDishes, slotClock, targetRotation,
 } from '@/lib/foodWheel';
 
 beforeEach(() => localStorage.clear());
@@ -8,14 +9,15 @@ beforeEach(() => localStorage.clear());
 describe('foodWheel list', () => {
   it('seeds the six home dishes', () => {
     const dishes = loadDishes();
-    expect(dishes.map((d) => d.zh)).toEqual(['乌冬面', '越南粉', '芹菜炒肉', '茄丁肉末', '泡饭', '意式肉酱意面']);
+    expect(dishes.map((d) => d.zh)).toEqual(['乌冬面', '越南粉', '芹菜炒牛肉', '茄丁肉末', '泡饭', '意式肉酱意面']);
     expect(dishes).toHaveLength(SEED_DISHES.length);
   });
 
-  it('adds with a generic bowl, rejects blanks and duplicates, and persists', () => {
+  it('adds with the sticker its name earns, rejects blanks and duplicates, and persists', () => {
     let dishes = addDish(loadDishes(), '  Dumplings ', () => 'c-1');
     expect(dishes).toHaveLength(7);
-    expect(dishes[6]).toEqual({ id: 'c-1', name: 'Dumplings', art: 'bowl' });
+    expect(dishes[6]).toEqual({ id: 'c-1', name: 'Dumplings', art: 'dumplings' });
+    expect(addDish(loadDishes(), 'Something new', () => 'c-2')[6].art).toBe('bowl');
     expect(addDish(dishes, '   ')).toHaveLength(7);
     expect(addDish(dishes, 'dumplings')).toHaveLength(7);
     saveDishes(dishes);
@@ -124,34 +126,46 @@ describe('nextMealSlot', () => {
   });
 });
 
-describe('addMealToDay', () => {
-  const day = new Date(2026, 5, 10, 9, 0);
-
-  it('creates one planned todo titled with the dish, then tags it meal', async () => {
-    const addTodo = vi.fn().mockResolvedValue({ id: 't1' });
-    const updateTodo = vi.fn().mockResolvedValue(true);
-    const ok = await addMealToDay({ addTodo, updateTodo }, 'Udon', day, nextMealSlot(day));
-    expect(ok).toBe(true);
-    expect(addTodo).toHaveBeenCalledTimes(1);
-    const [title, segment, due, options] = addTodo.mock.calls[0];
-    expect(title).toBe('Udon');
-    expect(segment).toBe('afternoon');
-    expect(due).toBeUndefined();
-    expect(new Date(options.plan_started_at).getHours()).toBe(12);
-    expect(new Date(options.plan_started_at).getDate()).toBe(10);
-    expect(new Date(options.plan_ended_at).getTime() - new Date(options.plan_started_at).getTime()).toBe(45 * 60_000);
-    expect(updateTodo).toHaveBeenCalledWith('t1', { tags: ['meal'] });
+describe('dish stickers by name', () => {
+  it('gives the owner\'s Chinese dishes their own sticker, by keyword', () => {
+    const cases: Array<[string, string]> = [
+      ['芹菜炒牛肉', 'celery'], ['芹菜炒牛肉末', 'celery'], ['芹菜肉丝', 'celery'], ['Celery & beef', 'celery'],
+      ['茄丁肉末', 'eggplant'], ['鱼香茄子', 'eggplant'], ['红烧茄子', 'eggplant'],
+      ['番茄炒蛋', 'tomato-egg'], ['西红柿炒鸡蛋', 'tomato-egg'], ['Tomato & egg', 'tomato-egg'],
+      ['宫保鸡丁', 'kungpao'], ['麻婆豆腐', 'mapo'], ['饺子', 'dumplings'], ['锅贴', 'dumplings'],
+      ['拉面', 'noodles'], ['牛肉面', 'noodles'], ['番茄牛腩面', 'noodles'], ['米饭', 'rice'], ['蛋炒饭', 'fried-rice'],
+      ['小笼包', 'baozi'], ['包子', 'baozi'], ['火锅', 'hotpot'], ['红烧肉', 'hongshaorou'], ['炒青菜', 'greens'],
+      ['清蒸鱼', 'fish'], ['酸菜鱼', 'fish'], ['越南粉', 'pho'], ['Pho bo', 'pho'], ['泡饭', 'paofan'],
+      ['乌冬面', 'udon'], ['意式肉酱意面', 'pasta'], ['Spaghetti', 'pasta'],
+    ];
+    for (const [name, art] of cases) expect([name, matchDishArt(name)]).toEqual([name, art]);
   });
 
-  it('puts an evening meal in the evening segment', async () => {
-    const addTodo = vi.fn().mockResolvedValue({ id: 't2' });
-    await addMealToDay({ addTodo, updateTodo: vi.fn() }, '乌冬面', new Date(2026, 5, 10, 15, 0), nextMealSlot(new Date(2026, 5, 10, 15, 0)));
-    expect(addTodo.mock.calls[0][1]).toBe('evening');
+  it('never guesses a wrong picture: no fish in 鱼香肉丝, no noodles in 面包, no pho in a phone', () => {
+    expect(matchDishArt('鱼香肉丝')).toBeNull();
+    expect(matchDishArt('面包')).toBeNull();
+    expect(matchDishArt('Phone call')).toBeNull();
+    expect(matchDishArt('Saxophone')).toBeNull();
+    expect(matchDishArt('')).toBeNull();
+    expect(matchDishArt('Grandma\'s special')).toBeNull();
   });
 
-  it('reports failure and tags nothing when the todo was not created', async () => {
-    const updateTodo = vi.fn();
-    expect(await addMealToDay({ addTodo: vi.fn().mockResolvedValue(null), updateTodo }, 'Udon', day, nextMealSlot(day))).toBe(false);
-    expect(updateTodo).not.toHaveBeenCalled();
+  it('every sticker it can pick is one the Recap knows', () => {
+    for (const name of ['芹菜', '茄子', '番茄炒蛋', '宫保', '麻婆', '饺子', '面', '米饭', '炒饭', '包子', '火锅', '红烧肉', '青菜', '鱼', '越南粉', '泡饭', '乌冬', '意面']) {
+      expect(DISH_STICKER_ARTS).toContain(matchDishArt(name));
+    }
+  });
+
+  it('dishes saved as a plain bowl pick up their sticker on load; a rename re-picks it', () => {
+    localStorage.setItem(FOOD_WHEEL_KEY, JSON.stringify([
+      { id: 'a', name: '芹菜炒牛肉末', art: 'bowl' },
+      { id: 'b', name: 'Mystery', art: 'bowl' },
+      { id: 'c', name: 'Old', art: 'not-a-sticker' },
+    ]));
+    const dishes = loadDishes();
+    expect(dishes.map((d) => d.art)).toEqual(['celery', 'bowl', 'bowl']);
+    expect(renameDish(dishes, 'b', '麻婆豆腐').find((d) => d.id === 'b')?.art).toBe('mapo');
+    expect(renameDish(dishes, 'a', 'Mystery 2').find((d) => d.id === 'a')?.art).toBe('bowl');
+    expect(dishArt({ name: 'Udon', zh: '乌冬面', art: 'bowl' })).toBe('udon');
   });
 });

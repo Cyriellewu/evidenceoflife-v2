@@ -46,6 +46,14 @@ const baseProps = {
 const selectedTab = () => screen.getByRole('tab', { selected: true }).textContent;
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
+// CPU-heavy, not timing-dependent: these tests are synchronous (no timers, no
+// async waits; swipes clear the distance threshold, so their speed is never
+// read). The cost is Testing Library's role queries on the full CalendarView:
+// each getByRole runs jsdom getComputedStyle per element (~1-1.6 ms idle,
+// measured), ~0.5 s per test idle and 5-9 s on a contended CI box. Give the
+// file headroom instead of letting the 5 s default fail a correct test.
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   vi.setSystemTime(new Date(2026, 3, 8, 12, 0, 0));
