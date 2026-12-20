@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { goViaNav, openDrawer, openDrawerByKeyboard } from './support/phone';
+import { goViaNav, openDrawer, openDrawerByKeyboard, showTasksIfPhone } from './support/phone';
 
 // The phone's side drawer (owner reverted the bottom row): ink doodle icons with
 // handwritten words, Day · Calendar · Map, then Me last (Notes is a sticky on Day). It opens by a
@@ -60,6 +60,7 @@ test('keyboard users still open the drawer: Open menu shows on focus, clear of t
 
 test('the Day composer and its pane pill sit at the bottom edge, fully on screen', async ({ page }) => {
   await openDemo(page);
+  await showTasksIfPhone(page);
   const vh = page.viewportSize()!.height;
   const input = page.getByPlaceholder(/Add a task/i).first();
   const inputBox = (await input.boundingBox())!;
