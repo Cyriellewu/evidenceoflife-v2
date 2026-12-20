@@ -569,3 +569,7 @@ Owner, on a phone screenshot of the drawn "Vietnamese pho" note: "抽出来为�
 ## Stamp album uses the new engraved stamps (owner, 2026-12-19)
 
 Owner, on the Map's Visited cities list: "这个不错 但 stamps 列表还是旧的 很丑" (the list is good, but the stamp album still had the old, ugly stamps). The album's Travel page (`TravelStampsSection`) now draws every city and country with the same `CollectibleStamp` as the Map list (same `?stampStyle` look), and its empty slots are upright to match. The old `TravelStamp` component is removed.
+
+## Empty Recap and first-run guide are written on the page (2026-12-20)
+- **Empty Recap:** no card, shadow or arrow at the composer. One handwritten line (`font-handwriting text-title3`, short `DoodleUnderline`) and two ink actions in the composer "+" row's style: photo frame + "Add today's photos" / "加今天的照片" (the composer's own photo picker) and speech bubble + "Tell me about today" / "说说今天" (the voice sheet, which files into the selected day). A past day reads "Fill in this day" / "补记这一天", with "Add photos from this day" / "Tell me about this day".
+- **First-run checklist (Plan):** handwriting rows with `DoodleCheckbox`, a doodle × and chevron, "›" for the links; no card, border or lucide icons. Same rows and behaviour.
