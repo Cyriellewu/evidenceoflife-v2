@@ -110,8 +110,12 @@ test('an end time edited in the finish step is what gets saved', async ({ page }
   await bubbles(page).first().click();
   await expect(page.getByTestId('focus-panel')).toBeVisible();
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await page.getByRole('button', { name: /Ends now/ }).click();
   await page.getByLabel('End time').fill('10:40');
+  // 40 min reaches the task's planned 30 min, so "Task is done" starts ticked
+  // (defaultTaskDone); keep the task open here so the session row is checked.
+  const done = page.getByRole('checkbox', { name: 'Task is done' });
+  await expect(done).toHaveAttribute('aria-checked', 'true');
+  await done.click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await pickTodayPane(page, 'Recap');
   const row = page.locator('li, div').filter({ hasText: /^10:00\s*Draft project notes/ }).last();
@@ -147,8 +151,9 @@ test.describe('sheet and journal page stay on screen (360x740)', () => {
     await expectInViewport(page, page.getByRole('button', { name: 'Save', exact: true }), 'save');
     await expectInViewport(page, page.getByRole('button', { name: "Don't save" }), "don't save");
     await expectInViewport(page, page.getByRole('button', { name: 'Keep going' }), 'keep going');
-    await page.getByRole('button', { name: /Ends now/ }).click();
+    await expectInViewport(page, page.getByLabel('Start time'), 'start input');
     await expectInViewport(page, page.getByLabel('End time'), 'end input');
+    await page.getByLabel('End time').fill('10:00');
     await expectInViewport(page, page.getByRole('button', { name: 'Now', exact: true }), 'now');
   });
 });

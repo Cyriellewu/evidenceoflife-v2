@@ -101,6 +101,29 @@ export function chipLabel(targetMin: number, zh = false): string {
 }
 
 /**
+ * Whether "Task is done" starts ticked on the finish screen.
+ *
+ * - A target the person chose ("about 45m"): ticked once the session reached it.
+ * - No chosen target (or "open"): ticked once the session is at least the
+ *   task's planned length. The silent 25-minute default never ticks it, so a
+ *   long unplanned task is not marked done after one Pomodoro.
+ *
+ * The owner has not confirmed this default yet: flip it here, nowhere else.
+ */
+export function defaultTaskDone(input: {
+  elapsedSec: number;
+  /** minutes the person chose; `null` = chose "open"; `undefined` = never chose */
+  chosenTargetMin: number | null | undefined;
+  /** the task's planned length in minutes (`plannedMinutes`), or null */
+  plannedMin: number | null;
+}): boolean {
+  const sec = Math.max(0, Math.floor(input.elapsedSec));
+  if (typeof input.chosenTargetMin === 'number' && input.chosenTargetMin > 0) return sec >= input.chosenTargetMin * 60;
+  if (input.plannedMin != null && input.plannedMin > 0) return sec >= input.plannedMin * 60;
+  return false;
+}
+
+/**
  * The one honest, kind line on "What did you do?". Null for an open timer.
  * Early:  "18 of ~25 min — a sapling is still a plant."
  * At:     "~25 min, fully grown."

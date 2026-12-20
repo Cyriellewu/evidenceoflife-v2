@@ -160,8 +160,9 @@ describe('the finish step', () => {
   it('an edited end time is what Save logs', () => {
     const { onFinishAt, onSaveAndContinue } = setup();
     click(button('Finish'));
-    click(screen.getByRole('button', { name: /Ends now/ }));
+    // The end is a time field on the finish screen itself, no "change" step first.
     fireEvent.change(screen.getByLabelText('End time'), { target: { value: '14:50' } });
+    expect(screen.getByTestId('focus-finish-duration')).toHaveTextContent('14m');
     fireEvent.change(screen.getByLabelText('What did you do?'), { target: { value: 'outline' } });
     click(button('Save'));
     expect(onSaveAndContinue).not.toHaveBeenCalled();
@@ -176,7 +177,6 @@ describe('the finish step', () => {
   it('an end in the future blocks Save instead of saving now', () => {
     const { onFinishAt, onSaveAndContinue } = setup();
     click(button('Finish'));
-    click(screen.getByRole('button', { name: /Ends now/ }));
     fireEvent.change(screen.getByLabelText('End time'), { target: { value: '14:00' } }); // before start: rolls to tomorrow
     expect(screen.getByRole('alert')).toBeTruthy();
     const save = button('Save') as HTMLButtonElement;
@@ -191,7 +191,8 @@ describe('the finish step', () => {
     const { onFinishAt, onSaveAndContinue } = setup({ todo: makeTodo({ timer_started_at: yStart.toISOString(), plan_ended_at: null }) });
     expect(screen.getByText('Left running since yesterday?')).toBeTruthy();
     click(button('Finish'));
-    expect(screen.getByRole('button', { name: /Ends Yesterday 22:25/ })).toBeTruthy();
+    expect((screen.getByLabelText('End time') as HTMLInputElement).value).toBe('22:25');
+    expect(screen.getByTestId('focus-finish-times')).toHaveTextContent('Yesterday');
     click(button('Save'));
     expect(onSaveAndContinue).not.toHaveBeenCalled();
     expect(new Date(onFinishAt.mock.calls[0][3]).getTime()).toBe(new Date(2026, 5, 9, 22, 25, 0).getTime());
