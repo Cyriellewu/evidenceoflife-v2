@@ -2,7 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { openStress, STRESS, taskTitle } from './support/stress';
 
 // Owner report: on a phone a task could not be deleted. A swipe left on the row
-// deletes it (with Undo); a long press opens the task menu and never turns on
+// reveals a Delete button and only a tap on it deletes (with Undo; owner: a swipe
+// alone must not delete); a long press opens the task menu and never turns on
 // "repeat daily". Real touches go through CDP Input.dispatchTouchEvent.
 
 async function touch(page: Page, points: { x: number; y: number }[], holdMs = 0) {
@@ -20,7 +21,7 @@ async function touch(page: Page, points: { x: number; y: number }[], holdMs = 0)
 }
 
 test.describe('Plan Tasks delete on phone @phone', () => {
-  test('swipe left on a task row deletes it, and Undo brings it back', async ({ page }) => {
+  test('swipe left reveals Delete; tapping it deletes the task, and Undo brings it back', async ({ page }) => {
     await openStress(page);
     const title = taskTitle(page, STRESS.walk);
     await title.scrollIntoViewIfNeeded();
@@ -28,6 +29,12 @@ test.describe('Plan Tasks delete on phone @phone', () => {
     const y = box.y + box.height / 2;
     const x0 = Math.min(box.x + box.width + 40, page.viewportSize()!.width - 60);
     await touch(page, Array.from({ length: 9 }, (_, i) => ({ x: x0 - i * 22, y })));
+    // The swipe alone keeps the task; it only opens the row.
+    await page.waitForTimeout(300);
+    await expect(title).toBeVisible();
+    const del = page.locator('[data-swipe-open="true"]').getByTestId('swipe-delete');
+    await expect(del).toBeVisible();
+    await del.tap();
     await expect(title).toHaveCount(0);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(taskTitle(page, STRESS.walk)).toBeVisible();

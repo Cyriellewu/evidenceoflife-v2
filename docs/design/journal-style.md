@@ -570,6 +570,21 @@ Owner, on a phone screenshot of the drawn "Vietnamese pho" note: "抽出来为�
 
 Owner, on the Map's Visited cities list: "这个不错 但 stamps 列表还是旧的 很丑" (the list is good, but the stamp album still had the old, ugly stamps). The album's Travel page (`TravelStampsSection`) now draws every city and country with the same `CollectibleStamp` as the Map list (same `?stampStyle` look), and its empty slots are upright to match. The old `TravelStamp` component is removed.
 
+### Swipe reveals Delete; it never deletes by itself (2026-12-19)
+
+Owner: "不是啊task里面左滑可以出来删除哪个button点了才能删除不是划了就删了".
+A left swipe on a task or checklist row slides it open to show a red Delete
+button (iOS style). Only a tap on that button deletes. A short swipe springs
+back, and a tap on the row, a tap elsewhere or a right swipe closes it.
+Rejected: deleting as soon as the swipe passes a threshold.
+
+### Gym gets its own sticker (2026-12-19)
+
+Owner: "gym这么常见都没有对应贴纸吗？？？？" ("小小gym一下" wore the running shoe).
+Gym / workout / 健身 / 撸铁 / 练腿 … and 🏋️ 💪 now wear a dumbbell sticker: navy
+plates, tomato outer plates and a cream bar, in the existing sticker paints.
+Running, walking, yoga and swimming keep the shoe.
+
 ### Landing reads less "AI" (2026-12-19)
 
 Owner: "landinglage有没有做出对应的修改 我觉得太ai了". Cut the numbered 1–4 steps

@@ -130,6 +130,31 @@ function scene(kind: Exclude<RecapStickerKind, `dish-${string}`>, c: string): Sc
         ),
       };
     }
+    case 'gym': {
+      // A dumbbell: two plates a side on a cream bar.
+      const rr = (x: number, y: number, w: number, h: number, r: number) =>
+        `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+      const bigL = rr(4.2, 4, 4.2, 16, 1.6);
+      const bigR = rr(15.6, 4, 4.2, 16, 1.6);
+      const smallL = rr(1.2, 7.2, 3.2, 9.6, 1.2);
+      const smallR = rr(19.6, 7.2, 3.2, 9.6, 1.2);
+      const bar = rr(8, 10.4, 8, 3.2, 1);
+      return {
+        sil: [bigL, bigR, smallL, smallR, bar],
+        art: (
+          <>
+            <path d={bar} fill={CREAM} />
+            <path d="M10.4 11V13M11.6 11V13M12.8 11V13M14 11V13" {...stroke} stroke={TAN} strokeWidth={0.7} />
+            <path d={smallL} fill={TOMATO} />
+            <path d={smallR} fill={TOMATO} />
+            <path d={bigL} fill={lean(NAVY, c)} />
+            <path d={bigR} fill={lean(NAVY, c)} />
+            <path d="M6.3 6.4V17.6M17.7 6.4V17.6" {...stroke} stroke={CREAM} strokeWidth={1.1} opacity={0.75} />
+            {[[2.8, 9.8], [2.8, 14.2], [21.2, 9.8], [21.2, 14.2]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={0.7} fill={MUSTARD} />)}
+          </>
+        ),
+      };
+    }
     case 'move': {
       const upper = 'M3.2 15.8C3.2 12.8 3.6 9.8 4 7.8C5.4 7.6 6.6 8.2 7.6 9.4C8.8 10.6 10.6 10.8 12 10.2L13.8 12.4C15.8 13 19.2 13.4 20.6 15.2V16.6H3.2Z';
       const sole = 'M2.8 16.2C8 16.6 16 16.6 21.2 16.2C21.4 17.2 21.2 18.4 20.6 18.8C15 19.2 9 19.2 3.4 18.8C2.8 18.4 2.6 17.2 2.8 16.2Z';
