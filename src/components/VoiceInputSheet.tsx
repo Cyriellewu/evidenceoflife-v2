@@ -16,6 +16,7 @@ import type { AddTodoOptions } from '@/hooks/useTodos';
 import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 import { detailWithPlace, itemsFromSmartInput, resolveSpokenPlace, shouldAskServerFirst, type ResolvedPlace } from '@/lib/voiceSmartSplit';
 import { readCachedGeoCoords, type GeoCoords } from '@/lib/geoCoords';
+import { LocationPopover } from '@/components/LocationPopover';
 import { readDictationLang, saveDictationLang, type DictationLang } from '@/lib/dictationLang';
 
 type Created = { kind: 'moment' | 'todo' | 'due'; id: string; itemId: string };
@@ -125,6 +126,8 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showOriginalId, setShowOriginalId] = useState<string | null>(null);
+  // Which recap item is choosing a place (search sheet shown inside the drawer).
+  const [placePickerId, setPlacePickerId] = useState<string | null>(null);
   const recognitionRef = useRef<SimpleSpeechRecognition | null>(null);
   /** Listening language: the same saved choice as the composer's 中文 / English toggle. */
   const [dictLang, setDictLang] = useState<DictationLang>(() => readDictationLang(lang === 'zh' ? 'zh-CN' : 'en-US'));
@@ -639,13 +642,56 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
                       {item.result.details && (
                         <p className="text-footnote leading-snug text-muted-foreground">{item.result.details}</p>
                       )}
-                      {item.result.place_name && (
+                      {item.result.type === 'recap' && !item.confirmed ? (
+                        // A recap moment can always get a place: the spoken one once found,
+                        // or one chosen here. Tap to change, × to drop.
+                        <div className="flex flex-wrap items-center gap-1 text-caption text-muted-foreground">
+                          {item.placeLoading ? (
+                            <span className="flex items-center gap-1">
+                              <Loader2 size={10} className="animate-spin" aria-hidden="true" />
+                              <span className="truncate">{item.result.place_name}</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid="voice-item-place"
+                              onClick={() => setPlacePickerId(placePickerId === item.id ? null : item.id)}
+                              className="flex min-h-6 min-w-0 items-center gap-1 rounded-full hover:text-foreground"
+                              title={lang === 'zh' ? '选地点' : 'Choose place'}
+                            >
+                              <MapPin size={10} aria-hidden="true" className={item.place ? 'text-primary' : undefined} />
+                              <span className="truncate">
+                                {item.place?.name || item.result.place_name || (lang === 'zh' ? '加地点' : 'Add place')}
+                              </span>
+                            </button>
+                          )}
+                          {(item.place || item.result.place_name) && !item.placeLoading && (
+                            <button
+                              type="button"
+                              onClick={() => updateItem(item.id, i => ({ ...i, place: null, result: { ...i.result, place_name: undefined } }))}
+                              aria-label={lang === 'zh' ? '去掉地点' : 'Remove place'}
+                              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground/60 hover:text-foreground"
+                            >
+                              <X size={10} />
+                            </button>
+                          )}
+                        </div>
+                      ) : item.result.place_name && (
                         <p className="flex items-center gap-1 text-caption text-muted-foreground">
                           {item.placeLoading
                             ? <Loader2 size={10} className="animate-spin" aria-hidden="true" />
                             : <MapPin size={10} aria-hidden="true" className={item.place && item.result.type === 'recap' ? 'text-primary' : undefined} />}
                           <span className="truncate">{item.place && item.result.type === 'recap' ? item.place.name : item.result.place_name}</span>
                         </p>
+                      )}
+                      {placePickerId === item.id && item.result.type === 'recap' && !item.confirmed && (
+                        // Inline, not a portal: the drawer is modal and would block a sheet outside it.
+                        <LocationPopover
+                          presentation="popover"
+                          mapCenter={item.place ?? null}
+                          onSelect={(loc) => { updateItem(item.id, i => ({ ...i, place: loc, placeLoading: false })); setPlacePickerId(null); }}
+                          onClose={() => setPlacePickerId(null)}
+                        />
                       )}
 
                       {/* Due date */}

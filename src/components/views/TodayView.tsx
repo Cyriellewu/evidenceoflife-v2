@@ -23,7 +23,7 @@ import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { normalizeUrl, extractFirstUrl } from '@/lib/linkUtils';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { LocationPopover } from '@/components/LocationPopover';
-import { PlaceChipPicker, buildPlaceOptions } from '@/components/PlaceChipPicker';
+import { PlaceChipPicker, buildPlaceOptions, type PickedPlace } from '@/components/PlaceChipPicker';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
 import { EmojiGrid } from '@/components/today/EmojiGrid';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
@@ -224,6 +224,12 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   // Photos attached to the inline "Fill in" composer: data URLs, same shape as the main composer's selectedPhotos.
   const [inlineInsertPhotos, setInlineInsertPhotos] = useState<string[]>([]);
   const inlineInsertFileRef = useRef<HTMLInputElement>(null);
+  // Place on the inline "Fill in" moment: picked from the place sheet or read from a photo's GPS.
+  const [inlineInsertLocation, setInlineInsertLocation] = useState<PickedPlace | null>(null);
+  const [inlineInsertLocationFromPhoto, setInlineInsertLocationFromPhoto] = useState(false);
+  const [inlineInsertLocationOpen, setInlineInsertLocationOpen] = useState(false);
+  const inlineInsertLocationRef = useRef<PickedPlace | null>(null);
+  inlineInsertLocationRef.current = inlineInsertLocation;
   const [reminderConfig, setReminderConfig] = useState<{ enabled: boolean; intervalDays: number }>({ enabled: false, intervalDays: 30 });
   const { addReminder } = useReminders();
 
@@ -820,6 +826,16 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [editingMoment]);
 
+  // Close the inline "Fill in" box and drop its draft (text, photos and place).
+  const resetInlineInsert = useCallback(() => {
+    setInlineInsertTime(null);
+    setInlineInsertText('');
+    setInlineInsertPhotos([]);
+    setInlineInsertLocation(null);
+    setInlineInsertLocationFromPhoto(false);
+    setInlineInsertLocationOpen(false);
+  }, []);
+
   // Inline timeline insertion handler
   const handleInlineInsert = useCallback(async (timeStr: string) => {
     if (inlineInsertSubmitting || (!inlineInsertText.trim() && inlineInsertPhotos.length === 0)) return;
@@ -829,7 +845,12 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       const insertText = inlineInsertText.trim();
       const moodEmoji = insertText ? classifyMood(insertText).emoji : null;
       const { title: insertTitle, note: insertNote } = splitTitleNote(insertText);
-      const result = await onAddMoment({ text: joinTitleNote(insertTitle, insertNote), photos: inlineInsertPhotos, emoji: moodEmoji || undefined });
+      const result = await onAddMoment({
+        text: joinTitleNote(insertTitle, insertNote),
+        photos: inlineInsertPhotos,
+        emoji: moodEmoji || undefined,
+        ...(inlineInsertLocation ? { location: inlineInsertLocation } : {}),
+      });
       if (result && result.id && onEditMoment) {
         const dateStr = format(selectedDate, 'yyyy-MM-dd');
         const startISO = new Date(`${dateStr}T${timeStr}:00`).toISOString();
@@ -839,13 +860,11 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           timer_seconds: null,
         } as Partial<Moment>));
       }
-      setInlineInsertText('');
-      setInlineInsertPhotos([]);
-      setInlineInsertTime(null);
+      resetInlineInsert();
     } finally {
       setInlineInsertSubmitting(false);
     }
-  }, [inlineInsertSubmitting, inlineInsertText, inlineInsertPhotos, onAddMoment, onEditMoment, selectedDate]);
+  }, [inlineInsertSubmitting, inlineInsertText, inlineInsertPhotos, inlineInsertLocation, onAddMoment, onEditMoment, selectedDate, resetInlineInsert]);
 
   const handleSend = useCallback(async () => {
     if (isSubmitting || (!text.trim() && !selectedLocation && !selectedEmoji && selectedPhotos.length === 0 && selectedLinks.length === 0 && selectedTags.length === 0)) return;
@@ -1034,9 +1053,24 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     }
   };
 
+  // A photo taken on this day with GPS fills in the place, unless one is already chosen.
+  // Same local EXIF read as the main composer; only the coordinates go to the reverse lookup.
+  const prefillInlineInsertPlace = async (files: File[]) => {
+    if (inlineInsertLocationRef.current) return;
+    const { readPhotoExif, photoPrefill } = await import('@/lib/photoExif');
+    const exifs = await Promise.all(files.map(f => readPhotoExif(f)));
+    const fill = photoPrefill(exifs, { dateKey: format(selectedDate, 'yyyy-MM-dd'), hasTime: true, hasPlace: Boolean(inlineInsertLocationRef.current) });
+    if (!fill.coords) return;
+    const place = await placeForCoords(fill.coords).catch(() => null);
+    if (!place || inlineInsertLocationRef.current) return; // the user picked a place meanwhile
+    setInlineInsertLocation(place);
+    setInlineInsertLocationFromPhoto(true);
+  };
+
   const addInlineInsertFiles = (files: File[]) => {
     const validFiles = files.filter(f => validatePhotoFile(f));
     if (!validFiles.length || !canAddMorePhotos(inlineInsertPhotos.length, validFiles.length)) return;
+    void prefillInlineInsertPlace(validFiles);
     validFiles.forEach(file => {
       const reader = new FileReader();
       reader.onload = (event) => {
@@ -1063,17 +1097,13 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     addInlineInsertFiles(files);
   };
 
-  const closeInlineInsert = () => {
-    setInlineInsertTime(null);
-    setInlineInsertText('');
-    setInlineInsertPhotos([]);
-  };
+  const closeInlineInsert = resetInlineInsert;
 
   // Tapping elsewhere closes an EMPTY "Fill in" box. Once something is typed
   // or a photo is added it stays until sent or cancelled with ×, so a stray
   // tap never throws a draft away.
   const inlineInsertBoxRef = useRef<HTMLDivElement>(null);
-  const inlineInsertEmpty = !inlineInsertText.trim() && inlineInsertPhotos.length === 0;
+  const inlineInsertEmpty = !inlineInsertText.trim() && inlineInsertPhotos.length === 0 && !inlineInsertLocation;
   useEffect(() => {
     if (inlineInsertTime === null || !inlineInsertEmpty) return;
     const onDown = (e: PointerEvent) => {
@@ -1081,13 +1111,11 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       if (!target || inlineInsertBoxRef.current?.contains(target)) return;
       // Popovers and menus opened from the box render in portals.
       if (target.closest('[data-radix-popper-content-wrapper], [role="dialog"], [role="menu"], [role="listbox"]')) return;
-      setInlineInsertTime(null);
-      setInlineInsertText('');
-      setInlineInsertPhotos([]);
+      resetInlineInsert();
     };
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
-  }, [inlineInsertTime, inlineInsertEmpty]);
+  }, [inlineInsertTime, inlineInsertEmpty, resetInlineInsert]);
 
   const handlePhotoClick = () => {
     // Open the native picker in the user gesture. On iOS it already offers
@@ -2076,13 +2104,48 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                 sendLabel={lang === 'zh' ? '记录' : 'Log'}
                                 maxRows={{ phone: 6, desktop: 8 }}
                                 onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeInlineInsert(); } }}
-                                attachments={inlineInsertPhotos.length > 0 ? (
-                                  <SortablePhotoStrip
-                                    photos={inlineInsertPhotos}
-                                    onReorder={setInlineInsertPhotos}
-                                    onRemove={(index) => setInlineInsertPhotos(prev => prev.filter((_, i) => i !== index))}
-                                    className="px-2.5 pt-2.5"
-                                  />
+                                attachments={inlineInsertPhotos.length > 0 || inlineInsertLocation ? (
+                                  <div className="space-y-2 [&>*]:!px-0 [&>*]:!pt-0">
+                                    {inlineInsertPhotos.length > 0 && (
+                                      <SortablePhotoStrip
+                                        photos={inlineInsertPhotos}
+                                        onReorder={setInlineInsertPhotos}
+                                        onRemove={(index) => setInlineInsertPhotos(prev => prev.filter((_, i) => i !== index))}
+                                        className="px-2.5 pt-2.5"
+                                      />
+                                    )}
+                                    {inlineInsertLocation && (
+                                      <div className="flex min-w-0">
+                                        <div data-testid="inline-insert-place" className="flex h-7 min-w-0 max-w-full items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-footnote animate-fade-in">
+                                          <PlaceChipPicker
+                                            testId="inline-insert-place-picker"
+                                            current={inlineInsertLocation}
+                                            options={placeOptions}
+                                            lang={lang}
+                                            onSelect={(loc) => { setInlineInsertLocation(loc); setInlineInsertLocationFromPhoto(false); }}
+                                            onClear={() => { setInlineInsertLocation(null); setInlineInsertLocationFromPhoto(false); }}
+                                            onSearchNew={() => setInlineInsertLocationOpen(true)}
+                                          >
+                                            <button type="button" data-testid="inline-insert-place-chip" className="flex min-w-0 flex-1 items-center gap-1.5 py-1" title={lang === 'zh' ? '换个地点' : 'Change place'}>
+                                              <MapPin size={12} className="flex-shrink-0 text-primary/80" />
+                                              <span className="max-w-[50vw] truncate sm:max-w-[8rem] lg:max-w-[5rem]">{inlineInsertLocation.name}</span>
+                                              {inlineInsertLocationFromPhoto && (
+                                                <span className="flex-shrink-0 text-caption text-muted-foreground">{lang === 'zh' ? '· 照片' : '· photo'}</span>
+                                              )}
+                                            </button>
+                                          </PlaceChipPicker>
+                                          <button
+                                            type="button"
+                                            onClick={() => { setInlineInsertLocation(null); setInlineInsertLocationFromPhoto(false); }}
+                                            className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+                                            aria-label={lang === 'zh' ? '去掉地点' : 'Remove place'}
+                                          >
+                                            <X size={12} />
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
                                 ) : undefined}
                                 trailing={
                                   <>
@@ -2091,16 +2154,33 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                       onClick={() => inlineInsertFileRef.current?.click()}
                                       active={inlineInsertPhotos.length > 0}
                                       ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'}
-                                      className="h-11 w-11"
+                                      className="h-11 w-11 lg:h-7 lg:w-7"
                                     >
                                       <Camera size={18} />
                                     </ComposerIconButton>
-                                    <ComposerIconButton onClick={closeInlineInsert} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'} className="h-11 w-11">
+                                    <ComposerIconButton
+                                      testId="inline-insert-place-button"
+                                      onClick={() => setInlineInsertLocationOpen(true)}
+                                      active={!!inlineInsertLocation}
+                                      ariaLabel={lang === 'zh' ? '地点' : 'Place'}
+                                      className="h-11 w-11 lg:h-7 lg:w-7"
+                                    >
+                                      <MapPin size={18} />
+                                    </ComposerIconButton>
+                                    <ComposerIconButton onClick={closeInlineInsert} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'} className="h-11 w-11 lg:h-7 lg:w-7">
                                       <X size={18} />
                                     </ComposerIconButton>
                                   </>
                                 }
                               />
+                              {inlineInsertLocationOpen && (
+                                <LocationPopover
+                                  presentation="sheet"
+                                  mapCenter={inlineInsertLocation}
+                                  onSelect={(loc) => { setInlineInsertLocation(loc); setInlineInsertLocationFromPhoto(false); setInlineInsertLocationOpen(false); }}
+                                  onClose={() => setInlineInsertLocationOpen(false)}
+                                />
+                              )}
                               </div>
                             </div>
                           ) : (
@@ -2109,7 +2189,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               <div className="w-[12px] flex-shrink-0 sm:w-5" />
                               <div className="flex-1 pl-2 pr-1">
                                 <button
-                                  onClick={() => { setInlineInsertTime(midpointStr); setInlineInsertText(''); setInlineInsertPhotos([]); }}
+                                  onClick={() => { resetInlineInsert(); setInlineInsertTime(midpointStr); }}
                                   data-testid="recap-fill-in"
                                   className="w-full py-2 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
                                 >
