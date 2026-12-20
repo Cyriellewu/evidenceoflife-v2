@@ -55,7 +55,7 @@ describe('buildPlanBlocks — continue-later sessions', () => {
     expect(live!.startMin).toBeGreaterThan(planShell!.endMin);
   });
 
-  it('keeps prior focus-session moments visible once work is banked', () => {
+  it('folds a banked focus session into its open task (one block, actual = the session)', () => {
     const todo = makeTodo({
       id: 't1',
       progress: 30,
@@ -78,8 +78,11 @@ describe('buildPlanBlocks — continue-later sessions', () => {
       },
     ];
     const blocks = buildPlanBlocks([todo], [], moments, new Set(), undefined, undefined, dayKey);
-    expect(blocks.some(b => b.id === 'moment-m1')).toBe(true);
-    expect(blocks.some(b => b.id === 't1' || b.id === 'plan-t1')).toBe(true);
+    expect(blocks.some(b => b.id === 'moment-m1')).toBe(false);
+    const t1 = blocks.find(b => b.id === 't1');
+    expect(t1).toBeTruthy();
+    expect([t1!.actualStartMin, t1!.actualEndMin]).toEqual([9 * 60, 9 * 60 + 20]);
+    expect([t1!.planStartMin, t1!.planEndMin]).toEqual([9 * 60, 10 * 60]);
   });
 });
 
@@ -121,7 +124,7 @@ describe('buildPlanBlocks — focus session is not drawn twice', () => {
     expect(blocks.some(b => b.id.startsWith('moment-'))).toBe(false);
   });
 
-  it('keeps a genuinely separate moment and an earlier banked session outside the parent span', () => {
+  it('keeps a genuinely separate moment; folds an earlier banked session into the parent', () => {
     const blocks = buildPlanBlocks(
       [done()], [],
       [
@@ -130,7 +133,9 @@ describe('buildPlanBlocks — focus session is not drawn twice', () => {
       ],
       new Set(), undefined, undefined, dayKey,
     );
-    expect(blocks.some(b => b.id === 'moment-early')).toBe(true);
+    expect(blocks.some(b => b.id === 'moment-early')).toBe(false);
     expect(blocks.some(b => b.id === 'moment-other')).toBe(true);
+    const t1 = blocks.find(b => b.id === 't1')!;
+    expect([t1.actualStartMin, t1.actualEndMin]).toEqual([8 * 60, 10 * 60 + 49]);
   });
 });

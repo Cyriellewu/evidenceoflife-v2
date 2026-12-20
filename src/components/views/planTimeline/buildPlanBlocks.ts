@@ -8,6 +8,7 @@ import { TimeBlock, getTagIcon } from './planTimelinePrimitives';
 import { isGoogleImportedEvent } from '@/lib/googleCalendarTimeline';
 import { buildStepSegmentsByParent } from '@/lib/stepTimelineSegments';
 import { parseSubtitleDetail } from '@/components/views/today/todayHelpers';
+import { focusSessionParentId } from '@/lib/focusSessionMerge';
 
 const DAY_MIN = 1440; // 24:00 — end of a calendar day on the timeline axis
 
@@ -149,14 +150,6 @@ function actualSpanCovers(blocks: TimeBlock[], todoId: string, startMin: number,
     if (!b.hasActual || b.actualStartMin == null || b.actualEndMin == null) return false;
     return startMin >= b.actualStartMin - COVER_SLACK_MIN && endMin <= b.actualEndMin + COVER_SLACK_MIN;
   });
-}
-
-/** Legacy focus-session moments are titled `<task title>` or `<task title> · <note>`; match one todo uniquely. */
-function parentTodoIdByMomentTitle(text: string | undefined, todos: Todo[]): string | null {
-  const head = (text || '').split(' · ')[0].trim();
-  if (!head) return null;
-  const hits = todos.filter(t => t.title.trim() === head);
-  return hits.length === 1 ? hits[0].id : null;
 }
 
 export function buildPlanBlocks(
@@ -466,6 +459,13 @@ function buildRawBlocks(
       anytime: 12 * 60,
     };
     const done = new Set(blocks.map(b => (b.id.startsWith('plan-') ? b.id.slice(5) : b.id)));
+    // A task finished after its timed sessions were logged: those session
+    // blocks already show when the work happened, so no extra "done" stub.
+    moments.forEach(m => {
+      if (!m.timer_started_at || isoDayKey(m.timer_started_at) !== dayKey) return;
+      const parentId = focusSessionParentId(m, todos);
+      if (parentId) done.add(parentId);
+    });
     todos
       .filter(t => t.is_completed && !t.parent_due_id && t.date === dayKey && !done.has(t.id))
       .forEach(t => {
@@ -526,26 +526,16 @@ function buildRawBlocks(
     });
   });
 
-  // Moments with time. Focus-session moments tagged `todo-session:<id>` are
-  // emitted as standalone session blocks rather than being merged into the
-  // parent todo's actual envelope — see the moments forEach below.
-
-  // Todo ids that already have their own block emitted above. Focus-session
-  // moments carrying `todo-session:<id>` for one of these would render as a
-  // second small block on top of the parent (same time range, side-by-side
-  // column split → visual noise + title collision). The parent block already
-  // shows the actual/completed span; the extra moment adds nothing but chrome.
-  // Exception: when the parent has banked prior sessions (timer_seconds > 0),
-  // those moments ARE earlier stretches and must stay visible — the parent
-  // block only tracks the current/plan geometry, not historical fills.
-  const todoIdsWithBlock = new Set(
-    blocks
-      .filter(b => b.source === 'todo')
-      .map(b => (b.id.startsWith('plan-') ? b.id.slice(5) : b.id)),
+  // Moments with time. A focus-session moment is the logged session of a task:
+  // when that task already has its own block on this day, the session is folded
+  // into the block as its actual span (one task, one entry) instead of being drawn
+  // as a second sibling block. Sessions of a task with no block (standalone, or the
+  // task has no plan/timer here) and sessions of a task timing right now stay
+  // their own blocks.
+  const todoBlockById = new Map(
+    blocks.filter(b => b.source === 'todo' && !b.id.startsWith('plan-')).map(b => [b.id, b]),
   );
-  const todoIdsWithPriorSessions = new Set(
-    todos.filter(t => (t.timer_seconds || 0) > 0).map(t => t.id),
-  );
+  const foldedSessions = new Map<string, { startMin: number; endMin: number }>();
 
   moments.forEach(m => {
     if (!m.timer_started_at) return;
@@ -563,38 +553,28 @@ function buildRawBlocks(
     }
     const sessionGroupKey = m.tags?.find(tag => tag.startsWith('todo-session:'));
     const isFocusSession = !!m.tags?.includes('focus-session');
-    // Suppress focus-session moments whose parent todo already has a block —
-    // the parent covers the same work window and gets the deviation/plan/actual
-    // chrome. Emitting a duplicate moment block splits the column and stacks
-    // two titles on top of each other. Keep moments when prior banked sessions
-    // exist so continue-later history stays on the timeline.
-    if (isFocusSession && sessionGroupKey) {
-      const parentId = sessionGroupKey.slice('todo-session:'.length);
-      if (todoIdsWithBlock.has(parentId) && !todoIdsWithPriorSessions.has(parentId)) return;
-    }
-    // A focus-session moment whose span already sits inside its parent's actual
-    // span is the SAME work, not an earlier banked stretch: the parent's timer
-    // fields (timer_seconds > 0 once the task has run) would otherwise keep it
-    // visible as a second "title 5m" chip next to the task's own block. Older
-    // moments carry only `focus-session` (no `todo-session:` tag), so fall back
-    // to matching the parent by title.
     if (isFocusSession) {
-      const parentId = sessionGroupKey
-        ? sessionGroupKey.slice('todo-session:'.length)
-        : parentTodoIdByMomentTitle(m.text, todos);
-      if (parentId && actualSpanCovers(blocks, parentId, startMin, Math.max(endMin, startMin + 5))) return;
+      const parentId = focusSessionParentId(m, todos);
+      const parentBlock = parentId ? todoBlockById.get(parentId) : undefined;
+      if (parentId && parentBlock) {
+        const sEnd = Math.max(endMin, startMin + 5);
+        if (!activeTimerIds?.has(parentId)) {
+          const cur = foldedSessions.get(parentId);
+          foldedSessions.set(parentId, cur
+            ? { startMin: Math.min(cur.startMin, startMin), endMin: Math.max(cur.endMin, sEnd) }
+            : { startMin, endMin: sEnd });
+          return;
+        }
+        // Timing again right now: the live strip is its own block. An earlier
+        // session stays visible beside it unless the live span already covers it.
+        if (actualSpanCovers(blocks, parentId, startMin, sEnd)) return;
+      }
     }
 
-    // Focus-session moments belong to the SAME work as their parent todo —
-    // but we deliberately render them as separate blocks rather than merging
-    // them into the parent envelope. Previously we collapsed each session into
-    // parent.actualStart/End via min/max, which painted the gap BETWEEN
-    // sessions (pause / continue-later wait) as continuous "actual" fill —
-    // a 1h-work + 2h-pause + 1h-work task showed up as a single 4h slab and
-    // overflowed the timeline viewport. Keeping each session as its own block
-    // gives the natural "two work strips with empty space between" reading
-    // the user expects, and the parent todo's live actual fill (if it's
-    // currently running) keeps tracking only the current session.
+    // Sessions of a task that is running again are drawn as their own blocks rather
+    // than merged into the live envelope: min/max-ing them into the live actual would
+    // paint the pause between sessions as continuous "actual" fill and stretch the
+    // strip back across the day while the timer runs.
     const { subtitle: momentTitleText, detail: momentNote } = parseSubtitleDetail(m.text);
     blocks.push({
       id: `moment-${m.id}`,
@@ -610,6 +590,27 @@ function buildRawBlocks(
       tags: m.tags,
       sessionGroupKey,
     });
+  });
+
+  // Fold logged sessions into their task's block: the actual part spans the
+  // sessions (plus any span the task's own timer fields still carry) and the
+  // block grows to cover both plan and actual, so a session that ran longer than
+  // planned shows the dashed plan frame inside a taller block. An open task's
+  // sessions stay logged work, not done (no done hatch until it's ticked).
+  foldedSessions.forEach((s, parentId) => {
+    const b = todoBlockById.get(parentId);
+    if (!b) return;
+    const ownActual = b.hasActual && b.actualStartMin != null && b.actualEndMin != null;
+    const aStart = ownActual ? Math.min(b.actualStartMin!, s.startMin) : s.startMin;
+    const aEnd = ownActual ? Math.max(b.actualEndMin!, s.endMin) : s.endMin;
+    b.actualStartMin = aStart;
+    b.actualEndMin = aEnd;
+    b.hasActual = true;
+    if (!ownActual) b.actualFromSessions = true;
+    b.startMin = Math.min(b.startMin, aStart);
+    b.endMin = Math.max(b.endMin, aEnd);
+    const parent = todos.find(t => t.id === parentId);
+    if (parent && !parent.is_completed) b.isCompleted = undefined;
   });
 
   // Attach step sub-segments to their parent task's block, extending the block's

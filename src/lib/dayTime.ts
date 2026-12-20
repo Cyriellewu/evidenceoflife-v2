@@ -1,6 +1,7 @@
 import { parseISO } from 'date-fns';
 import { isMomentTimerRunning } from '@/lib/focusTimer';
 import { mergedWallClockFocusMinutes } from '@/lib/mergedWallClockMinutes';
+import { mergeFocusSessionsIntoTasks } from '@/lib/focusSessionMerge';
 import type { Todo } from '@/hooks/useTodos';
 import type { Moment } from '@/types';
 
@@ -59,8 +60,16 @@ export function focusIntervalsMs(
 /** Minutes recorded as bare `timer_seconds` on rows with no usable start/end span (old data, pause/resume totals). */
 function spanlessExtraMinutes(allTodos: readonly Todo[], dayMoments: readonly Moment[], dayStr: string): number {
   const hasSpan = (r: { timer_started_at?: string | null; timer_ended_at?: string | null }) => !!r.timer_started_at && !!r.timer_ended_at;
+  const dayTodos = allTodos.filter(t => t.date === dayStr);
+  // A stopped timer clears the task's span but keeps the banked seconds, and logs
+  // the same time as a focus-session moment that is counted by its span above.
+  // Only the part of the banked total no session on this day accounts for is extra.
+  const logged = mergeFocusSessionsIntoTasks(dayTodos, dayMoments.filter(m => m.date === dayStr)).byTodo;
   let sec = 0;
-  for (const t of allTodos) if (t.date === dayStr && !hasSpan(t) && (t.timer_seconds ?? 0) > 0) sec += t.timer_seconds as number;
+  for (const t of dayTodos) {
+    if (hasSpan(t) || (t.timer_seconds ?? 0) <= 0) continue;
+    sec += Math.max(0, (t.timer_seconds as number) - (logged.get(t.id)?.seconds ?? 0));
+  }
   for (const m of dayMoments) if (m.date === dayStr && !hasSpan(m) && (m.timer_seconds ?? 0) > 0) sec += m.timer_seconds as number;
   return sec / 60;
 }
