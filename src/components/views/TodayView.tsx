@@ -44,6 +44,8 @@ import {
 } from '@/components/ui/dialog';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
+import { HolidayCornerMotif, HolidayGarland, HolidayMotif, HolidayPostmark, HolidaySnow, useHolidayDecor } from '@/components/HolidayDecor';
+import { isSnowyHoliday } from '@/lib/holidays';
 import { artworkForSrc, getDailyArtworkCandidates, headerImageAlt, nextHeaderImageSrc, shouldRetryDailyArtwork } from '@/lib/dailyArtwork';
 
 const HEADER_FALLBACKS = { monet: monetPainting, still: dailyPainting };
@@ -639,6 +641,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     };
   }, [dailyArtwork.imageUrl, homepageImageUrl]);
   const shownArtwork = homepageImageUrl ? undefined : artworkForSrc(headerImageSrc, artworkCandidates);
+  const holidayDecor = useHolidayDecor();
 
   // Sort moments by effective start time (timer_started_at or createdAt), chronologically
   const sortedMoments = useMemo(() => {
@@ -1415,6 +1418,10 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                 setHeaderImageSrc((current) => nextHeaderImageSrc(current, artworkCandidates, HEADER_FALLBACKS));
               }}
             />
+            {holidayDecor?.variant === 'b' && <HolidayGarland holiday={holidayDecor.holiday} />}
+            {holidayDecor?.variant === 'c' && (isSnowyHoliday(holidayDecor.holiday)
+              ? <HolidaySnow holiday={holidayDecor.holiday} />
+              : <HolidayCornerMotif holiday={holidayDecor.holiday} />)}
             {shownArtwork && (
               <a
                 href={shownArtwork.artworkUrl}
@@ -1438,6 +1445,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               </span>
               <div className="contents min-w-0 max-w-full text-right sm:block sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
                 <span data-testid="today-month" className="order-first block max-w-full break-words text-title2 font-bold italic leading-tight text-primary sm:order-none">
+                  {holidayDecor?.variant === 'a' && (
+                    <HolidayMotif holiday={holidayDecor.holiday} className="mr-1 inline-block h-[1.1em] w-[1.1em] align-[-0.18em]" />
+                  )}
                   {formatDate(today, 'MMMM')}
                 </span>
                 <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
@@ -1695,17 +1705,27 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           <div className="min-w-0 w-full max-w-full" ref={recapRightColRef}>
 
         {/* A margin note: draw lots for what to eat. Today only; it opens a card, not a page. */}
-        {isSelectedToday && onOpenFood && (
-          <button
-            type="button"
-            data-testid="recap-food-entry"
-            onClick={onOpenFood}
-            className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-2 px-1 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-          >
-            <DoodleRiceBall size={24} />
-            <span>{t('upcoming.food')}</span>
-          </button>
-        )}
+        {(() => {
+          const foodEntry = isSelectedToday && onOpenFood ? (
+            <button
+              type="button"
+              data-testid="recap-food-entry"
+              onClick={onOpenFood}
+              className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-2 px-1 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            >
+              <DoodleRiceBall size={24} />
+              <span>{t('upcoming.food')}</span>
+            </button>
+          ) : null;
+          if (holidayDecor?.variant !== 'c') return foodEntry;
+          // Holiday postmark: the empty right end of the Recap's first line, in flow (never over a control).
+          return (
+            <div className="flex items-center justify-between gap-3">
+              {foodEntry ?? <span />}
+              <HolidayPostmark holiday={holidayDecor.holiday} year={holidayDecor.year} lang={lang} className="mr-1" />
+            </div>
+          );
+        })()}
 
         {/* Unified timeline */}
         {(() => {
