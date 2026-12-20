@@ -642,6 +642,7 @@ Owner, on the daily artwork at the top of Day: "oh, so that's what you meant? OK
   - B: label and credit as one sentence across the whole header row (2 lines on a phone, 1 on desktop).
   - C: the painting taped in (square corners, one strip of tape like the sticky note) with the label and credit handwritten under it.
 
+
 ## Holiday decorations (owner, 2026-12-20)
 
 Owner: "It's almost Christmas — at Christmas and the small holidays, add little decorations." Small static marker drawings in the doodle set's style (double-pass ink, muted surface-token inks), always decorative (`aria-hidden`, no pointer events) and never over a control.
