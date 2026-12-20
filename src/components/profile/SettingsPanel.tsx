@@ -10,6 +10,7 @@ import { useTheme, ThemeMode } from '@/hooks/useTheme';
 import { useAccentColor } from '@/hooks/useAccentColor';
 import { AccentPicker } from '@/components/profile/AccentPicker';
 import { DayBar } from '@/components/profile/DayBar';
+import { SaveCue, useSaveCue } from '@/components/profile/SaveCue';
 import { PageHeader } from '@/components/ui/page-header';
 import { GoogleCalendarButton } from '@/components/GoogleCalendarButton';
 import { RouteRecordingToggle } from '@/components/RouteRecordingToggle';
@@ -22,10 +23,13 @@ import { formatClockHM } from '@/lib/timeFormat';
 import { Moment } from '@/types';
 
 /* A section: a heading above one paper card of rows (phone: stacked; desktop: two columns). */
-function Group({ id, title, footer, children }: { id: string; title: string; footer?: string; children: ReactNode }) {
+function Group({ id, title, footer, status, children }: { id: string; title: string; footer?: string; status?: ReactNode; children: ReactNode }) {
   return (
     <section aria-labelledby={`settings-${id}`} data-testid={`settings-section-${id}`}>
-      <h2 id={`settings-${id}`} className="px-1 pb-2 text-headline text-foreground">{title}</h2>
+      <div className="flex items-baseline justify-between gap-3 px-1 pb-2">
+        <h2 id={`settings-${id}`} className="text-headline text-foreground">{title}</h2>
+        {status}
+      </div>
       <div className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border/60 bg-card">
         {children}
       </div>
@@ -69,7 +73,11 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   const { lang, setLang } = useLanguage();
   const { user, isDemo, signOut } = useAuth();
   const { mode, setMode } = useTheme();
-  const { saved: savedAccent, setAccent, previewAccent, options: accentOptions } = useAccentColor();
+  const { saved: savedAccent, customHex, setAccent, previewAccent, options: accentOptions } = useAccentColor();
+  // Settings apply as you change them; each group quietly confirms the write.
+  const profileCue = useSaveCue();
+  const dayCue = useSaveCue();
+  const lookCue = useSaveCue();
   const navigate = useNavigate();
   const zh = lang === 'zh';
 
@@ -95,8 +103,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   const saveName = async () => {
     const next = name.trim();
     if (next === (profile?.display_name || '')) return;
-    await updateProfile({ display_name: next || null });
-    toast.success(zh ? '名字已更新' : 'Name updated');
+    profileCue.track(updateProfile({ display_name: next || null }));
   };
 
   const upload = async (
@@ -110,8 +117,11 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
     setBusy(true);
     const url = await uploadHomepageImage(file);
     if (url) {
-      await updateProfile({ [field]: url });
-      toast.success(zh ? '已更新' : 'Updated');
+      const ok = await updateProfile({ [field]: url });
+      if (ok) toast.success(zh ? '已更新' : 'Updated');
+      else toast.error(zh ? '没保存上，请重试' : "Couldn't save, please try again");
+    } else {
+      toast.error(zh ? '上传失败，请重试' : 'Upload failed, please try again');
     }
     setBusy(false);
   };
@@ -128,7 +138,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   };
   const commitRhythm = () => {
     const r = rhythmRef.current;
-    void updateProfile({ wake_hour: r.wakeHour, wake_minute: r.wakeMinute, bedtime_hour: r.bedtimeHour, bedtime_minute: r.bedtimeMinute });
+    dayCue.track(updateProfile({ wake_hour: r.wakeHour, wake_minute: r.wakeMinute, bedtime_hour: r.bedtimeHour, bedtime_minute: r.bedtimeMinute }));
   };
 
   const exportEvidence = () => {
@@ -181,7 +191,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
       />
       <div className="mx-auto grid max-w-[920px] items-start gap-6 px-4 sm:px-5 lg:grid-cols-2 lg:gap-x-8">
         <div className="space-y-6">
-          <Group id="profile" title={zh ? '个人资料' : 'Profile'}>
+          <Group id="profile" title={zh ? '个人资料' : 'Profile'} status={<SaveCue state={profileCue.state} zh={zh} />}>
             <div className="flex items-center gap-3.5 px-4 py-3.5">
               <button
                 type="button"
@@ -221,7 +231,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
               {profile?.homepage_image_url && (
                 <button
                   type="button"
-                  onClick={() => updateProfile({ homepage_image_url: null })}
+                  onClick={() => profileCue.track(updateProfile({ homepage_image_url: null }))}
                   aria-label={zh ? '恢复默认' : 'Reset'}
                   className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60"
                 >
@@ -243,6 +253,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
             id="day"
             title={zh ? '你的一天' : 'Your day'}
             footer={zh ? '计划页的时间轴从起床画到睡觉。' : 'The Plan timeline runs from wake-up to bedtime.'}
+            status={<SaveCue state={dayCue.state} zh={zh} />}
           >
             <Row label={zh ? '起床' : 'Wake up'}>
               <span className="text-subhead tabular-nums text-muted-foreground">{formatClockHM(wakeHour, wakeMinute)}</span>
@@ -262,13 +273,20 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
         </div>
 
         <div className="space-y-6">
-          <Group id="look" title={zh ? '外观' : 'Look'}>
+          <Group id="look" title={zh ? '外观' : 'Look'} status={<SaveCue state={lookCue.state} zh={zh} />}>
             <Row label={zh ? '主题' : 'Theme'}>
               <Segmented ariaLabel={zh ? '主题' : 'Theme'} value={mode} options={themeOptions} onChange={setMode} />
             </Row>
             <div className="px-4 py-3">
               <p className="mb-3 text-subhead text-foreground">{zh ? '强调色' : 'Accent color'}</p>
-              <AccentPicker value={savedAccent} options={accentOptions} onChange={setAccent} onPreview={previewAccent} zh={zh} />
+              <AccentPicker
+                value={savedAccent}
+                options={accentOptions}
+                customHex={customHex}
+                onChange={c => lookCue.track(setAccent(c))}
+                onPreview={previewAccent}
+                zh={zh}
+              />
             </div>
             <Row label={zh ? '语言' : 'Language'}>
               <Segmented

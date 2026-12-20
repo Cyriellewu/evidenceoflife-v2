@@ -601,6 +601,10 @@ Owner: the journal-page timer was too big ("不要把它弄那么大", "I prefer
 - **Correcting the start:** one tap on "Started 16:00" opens a row of chips (−1h, −15m, −5m, +5m, Done); each moves the start at once. A chip that would break the bounds is disabled. No time form.
 - **Running task row:** no underline under the title (rejected). The tinted timer icon and elapsed time mark the running task.
 
+## Empty Recap and first-run guide are written on the page (2026-12-20)
+- **Empty Recap:** no card, shadow or arrow at the composer. One handwritten line (`font-handwriting text-title3`, short `DoodleUnderline`) and two ink actions in the composer "+" row's style: photo frame + "Add today's photos" / "加今天的照片" (the composer's own photo picker) and speech bubble + "Tell me about today" / "说说今天" (the voice sheet, which files into the selected day). A past day reads "Fill in this day" / "补记这一天", with "Add photos from this day" / "Tell me about this day".
+- **First-run checklist (Plan):** handwriting rows with `DoodleCheckbox`, a doodle × and chevron, "›" for the links; no card, border or lucide icons. Same rows and behaviour.
+
 ## Stamp album: one stamp per city, three page layouts (owner, 2026-12-20)
 Owner: "Stamp album — 现在有点儿意思了，但是你看看怎么把它搞得好看一点。还有海淀区，你还专门弄个 stamp，不知道你想干啥？北京弄一个不就完了吗？"
 - **One stamp per city, never per district.** A district, borough or ward rolls up to its city before stamps are collected: 海淀区 / 朝阳区 / "Haidian District" / 北京市 are one 北京 stamp; Manhattan / Brooklyn / Queens / The Bronx / Staten Island / NYC are one New York stamp. The stamp is named in the saved name's script (海淀区 → 北京, "Haidian District" → "Beijing"). District lists (the four municipalities, Guangzhou, Shenzhen, Hangzhou, NYC) live in `src/lib/cityRollup.ts`, shared with the Map city card. A same-named place elsewhere (Manhattan, Kansas; 朝阳区 in Changchun) is kept when its point or saved country disagrees.

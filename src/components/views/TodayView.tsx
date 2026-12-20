@@ -50,8 +50,8 @@ const HEADER_FALLBACKS = { monet: monetPainting, still: dailyPainting };
 import { WeekDateBar } from '@/components/WeekDateBar';
 import { DoodleEmoji, DoodleTagLabel } from '@/components/DoodleEmoji';
 import { DoodlePhaseIcon, phaseForHour } from '@/components/DoodlePhaseIcon';
-import { DoodleArrow, DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
-import { DoodleRiceBall } from '@/components/doodles';
+import { DoodleNode, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodlePhotoFrame, DoodleRiceBall, DoodleSpeechBubble } from '@/components/doodles';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -1748,33 +1748,40 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
           const totalRhythmMin = rhythmSegments.reduce((s, r) => s + r.durationMin, 0);
 
-          if (timelineItems.length === 0 && !isSelectedToday) {
-            // Nothing to recap on another day: one quiet line, no prompt card and no arrow at the composer.
-            return (
-              <div className="flex min-h-[42vh] items-center justify-center">
-                <p data-testid="recap-empty-past" className="text-footnote text-muted-foreground">
-                  {lang === 'zh' ? '这天没有记录' : 'No entries this day'}
-                </p>
-              </div>
-            );
-          }
-
           if (timelineItems.length === 0) {
+            // Written straight on the Recap paper: one handwritten line and two ink actions,
+            // no card, shadow or arrow. Both actions reuse the composer's own photo picker
+            // and the voice sheet (it files into the selected day); a past day reads "fill in".
+            const zh = lang === 'zh';
+            const emptyLine = isSelectedToday ? (zh ? '今天的回看' : 'Recap my day') : (zh ? '补记这一天' : 'Fill in this day');
+            const photoLabel = isSelectedToday ? (zh ? '加今天的照片' : "Add today's photos") : (zh ? '加这天的照片' : 'Add photos from this day');
+            const voiceLabel = isSelectedToday ? (zh ? '说说今天' : 'Tell me about today') : (zh ? '说说这一天' : 'Tell me about this day');
+            const tellMore = () => {
+              if (onOpenVoiceSheet) onOpenVoiceSheet();
+              else textareaRef.current?.focus();
+            };
+            const actionClass = 'inline-flex min-h-11 items-center gap-1.5 px-1 font-handwriting text-subhead text-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-full';
             return (
-              <div className="flex min-h-[42vh] flex-col items-center justify-center gap-3">
-                <div data-testid="recap-empty-card" className="w-full max-w-md rounded-3xl border border-border bg-[hsl(var(--surface-soft))] px-8 py-10 text-center shadow-[0_8px_24px_hsl(var(--foreground)/0.04)]">
-                  <p className="text-[17px] font-normal text-[hsl(var(--text-soft))]">
-                    <span className="relative inline-block pb-1">
-                      {lang === 'zh' ? '今天的回看' : 'Recap my day'}
-                      <DoodleUnderline className="doodle-underline-once" />
-                    </span>
-                  </p>
-                  {isSelectedToday && hasYesterdayMoments && (
-                    <p className="mt-3 text-footnote leading-6 text-muted-foreground/70">{buildYesterdayNudge(lang)}</p>
-                  )}
+              <div data-testid="recap-empty" className="flex min-h-[42vh] flex-col items-center justify-center gap-4 px-4 text-center">
+                <p data-testid="recap-empty-line" className="font-handwriting text-title3 font-normal text-foreground/85">
+                  <span className="relative inline-block pb-1">
+                    {emptyLine}
+                    <DoodleUnderline className="doodle-underline-once" />
+                  </span>
+                </p>
+                {isSelectedToday && hasYesterdayMoments && (
+                  <p className="-mt-1 text-footnote leading-6 text-muted-foreground/70">{buildYesterdayNudge(lang)}</p>
+                )}
+                <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+                  <button type="button" data-testid="recap-empty-photos" onClick={handlePhotoClick} className={actionClass}>
+                    <DoodlePhotoFrame size={20} />
+                    <span className="whitespace-nowrap leading-none">{photoLabel}</span>
+                  </button>
+                  <button type="button" data-testid="recap-empty-voice" onClick={tellMore} className={actionClass}>
+                    <DoodleSpeechBubble size={22} />
+                    <span className="whitespace-nowrap leading-none">{voiceLabel}</span>
+                  </button>
                 </div>
-                {/* Outside the card, pointing down at the composer; a gentle looping nudge (off for reduced motion). */}
-                <DoodleArrow className="doodle-nudge mt-10 h-9 w-8" />
               </div>
             );
           }

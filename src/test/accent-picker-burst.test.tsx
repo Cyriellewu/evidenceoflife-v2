@@ -37,7 +37,7 @@ describe('custom accent drag', () => {
     expect(patch).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(500); });
     expect(patch).toHaveBeenCalledTimes(1);
-    expect(patch).toHaveBeenCalledWith('u1', { accent: 'custom:#3366aa' });
+    expect(patch).toHaveBeenCalledWith('u1', { accent: 'custom:#3366aa', accentCustom: '#3366aa' });
     expect(localStorage.getItem('app-accent')).toBe('custom:#3366aa');
   });
 
