@@ -461,10 +461,10 @@ export function DuesView({
   const noDateDeadlines = activeDeadlines.filter(d => !d.due_date);
   const deadlineGroups = (() => {
     const labels: Record<DeadlineBucket, string> = lang === 'zh'
-      ? { today: '今天', week: '本周', later: '之后', none: '没有日期' }
-      : { today: 'Today', week: 'This week', later: 'Later', none: 'No date' };
+      ? { overdue: '已过期', today: '今天', week: '本周', later: '之后', none: '没有日期' }
+      : { overdue: 'Overdue', today: 'Today', week: 'This week', later: 'Later', none: 'No date' };
     const sorted = [...activeDeadlines].sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'));
-    return (['today', 'week', 'later', 'none'] as DeadlineBucket[])
+    return (['overdue', 'today', 'week', 'later', 'none'] as DeadlineBucket[])
       .map(key => ({ key, label: labels[key], items: sorted.filter(d => deadlineBucket(d.due_date, anchoredNow) === key) }))
       .filter(g => g.items.length > 0);
   })();
