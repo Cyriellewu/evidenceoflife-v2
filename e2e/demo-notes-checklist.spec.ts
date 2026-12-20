@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { goViaNav } from './support/phone';
 
-// Notes checklist on /demo-app: doodle tick, swipe left to delete.
+// Notes checklist on /demo-app: doodle tick, swipe left then tap Delete.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 async function openNotes(page: Page) {
@@ -11,7 +11,7 @@ async function openNotes(page: Page) {
   await expect(page.getByRole('button', { name: 'New category' })).toBeVisible();
 }
 
-test('ticks a checklist item and swipes another left to delete it', async ({ page }) => {
+test('ticks a checklist item, swipes another left and taps Delete to remove it', async ({ page }) => {
   await openNotes(page);
   const title = page.getByPlaceholder(/^New note in/);
   await title.fill('Packing');
@@ -38,6 +38,9 @@ test('ticks a checklist item and swipes another left to delete it', async ({ pag
   for (let i = 1; i <= 8; i++) await touch('touchMove', x - i * 25);
   await touch('touchEnd', x - 200);
 
+  // The swipe only opens the row; the item goes when Delete is tapped.
+  await expect(page.getByRole('button', { name: 'Charger', exact: true })).toBeVisible();
+  await page.locator('[data-swipe-open="true"]').getByTestId('swipe-delete').tap();
   await expect(page.getByRole('button', { name: 'Charger', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Passport', exact: true })).toBeVisible();
   await page.screenshot({ path: '/tmp/claude-0/s/842031461968/scratchpad/claude-notes-checklist-swipe-after.png' });
