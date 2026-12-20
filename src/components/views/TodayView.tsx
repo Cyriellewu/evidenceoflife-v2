@@ -20,6 +20,7 @@ import { Moment, MomentLinkPreview, TodayMode } from '@/types';
 import { Todo } from '@/hooks/useTodos';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
+import { getArtworkLayout } from '@/lib/artworkLayout';
 import { normalizeUrl, extractFirstUrl } from '@/lib/linkUtils';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -621,6 +622,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     };
   }, [dailyArtwork.imageUrl, homepageImageUrl]);
   const shownArtwork = homepageImageUrl ? undefined : artworkForSrc(headerImageSrc, artworkCandidates);
+  // Temporary owner comparison switch, read once per load.
+  const artworkLayout = useMemo(() => getArtworkLayout(), []);
 
   // Sort moments by effective start time (timer_started_at or createdAt), chronologically
   const sortedMoments = useMemo(() => {
@@ -1320,51 +1323,76 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         onChange={handleFileChange}
         className="hidden"
       />
-      {/* Date + painting — balanced split on phone (image leads, date breathes). */}
-      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header">
-        <div className="flex items-stretch gap-3 sm:gap-5">
-          {/* Left: homepage image */}
-          <div
-            className="relative w-[64%] flex-shrink-0 overflow-hidden rounded-2xl select-none md:w-[50%] lg:w-[62%]"
-            style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
-            onDragStart={(e) => e.preventDefault()}
-            onMouseDown={(e) => e.preventDefault()}
-          >
-            <StorageImage
-              src={headerImageSrc}
-              alt={headerImageAlt(headerImageSrc, artworkCandidates, HEADER_FALLBACKS, !!homepageImageUrl)}
-              draggable={false}
-              referrerPolicy="no-referrer"
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                display: 'block',
-                WebkitUserDrag: 'none',
-                userSelect: 'none',
-                pointerEvents: 'none',
-              } as React.CSSProperties}
-              onError={() => {
-                setHeaderImageSrc((current) => nextHeaderImageSrc(current, artworkCandidates, HEADER_FALLBACKS));
-              }}
-            />
-            {shownArtwork && (
-              <a
-                href={shownArtwork.artworkUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-12px)] truncate rounded-full bg-background/78 px-2 py-1 text-caption2 font-medium text-foreground/75 backdrop-blur-md transition-colors hover:text-foreground sm:bottom-2 sm:left-2 sm:text-caption2"
-                title={`${shownArtwork.title} — ${shownArtwork.artist}, ${shownArtwork.year}`}
-              >
-                {shownArtwork.title} · {shownArtwork.artist}
-              </a>
+      {/* Date + painting — balanced split on phone (image leads, date breathes).
+          The painting is labelled "Painting of the day" with a quiet credit, laid
+          out one of three ways while the owner compares (?artwork=a|b|c). */}
+      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header" data-artwork-layout={artworkLayout}>
+        <div
+          className="grid grid-cols-[64%_minmax(0,1fr)] items-stretch gap-x-3 sm:gap-x-5 md:grid-cols-[50%_minmax(0,1fr)] lg:grid-cols-[62%_minmax(0,1fr)]"
+        >
+          {/* Left: homepage image (or the day's painting) */}
+          <div className="relative col-start-1 row-start-1 min-w-0">
+            <div
+              className={cn('relative overflow-hidden select-none', artworkLayout === 'c' ? 'rounded-[3px]' : 'rounded-2xl')}
+              style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
+              onDragStart={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <StorageImage
+                src={headerImageSrc}
+                alt={headerImageAlt(headerImageSrc, artworkCandidates, HEADER_FALLBACKS, !!homepageImageUrl)}
+                draggable={false}
+                referrerPolicy="no-referrer"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: 'block',
+                  WebkitUserDrag: 'none',
+                  userSelect: 'none',
+                  pointerEvents: 'none',
+                } as React.CSSProperties}
+                onError={() => {
+                  setHeaderImageSrc((current) => nextHeaderImageSrc(current, artworkCandidates, HEADER_FALLBACKS));
+                }}
+              />
+            </div>
+            {artworkLayout === 'c' && (
+              // Taped into the page, like the sticky note under the tasks.
+              <span
+                aria-hidden
+                className="pointer-events-none absolute -top-1.5 left-1/2 h-4 w-11 -translate-x-1/2 -rotate-2 rounded-[2px] bg-primary/30 dark:bg-primary/40"
+              />
             )}
           </div>
+
+          {shownArtwork && (
+            <a
+              href={shownArtwork.artworkUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="today-artwork-credit"
+              title={`${shownArtwork.title} — ${shownArtwork.artist}, ${shownArtwork.year}`}
+              className={cn(
+                'row-start-2 mb-1 mt-1.5 min-w-0 break-words px-1 text-muted-foreground transition-colors hover:text-foreground',
+                artworkLayout === 'a' && 'col-start-1 block text-caption2',
+                artworkLayout === 'b' && 'col-span-2 flex flex-wrap items-baseline gap-x-2 text-caption2',
+                artworkLayout === 'c' && 'col-start-1 block font-caption text-subhead leading-tight',
+              )}
+            >
+              <span className={cn(artworkLayout === 'c' ? 'text-foreground/85' : 'font-handwriting text-footnote text-foreground/75', artworkLayout !== 'b' && 'block')}>
+                {t('today.painting')}
+              </span>
+              <span className="min-w-0">
+                {artworkLayout === 'c' ? shownArtwork.title : <i>{shownArtwork.title}</i>}, {shownArtwork.artist}
+              </span>
+            </a>
+          )}
 
           {/* Right: date on top, Plan/Recap switch below. On phone it reads
               month, then the day numeral with weekday · year right under it, so
               the month never sits between the day and its weekday (owner). */}
-          <div className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
+          <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
             <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col items-end justify-end gap-1 sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
               <span className="text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {format(today, 'd')}
