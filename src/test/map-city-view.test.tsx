@@ -70,6 +70,20 @@ describe('Map city view', () => {
     expect(screen.queryByText('Joe Coffee')).toBeNull();
   });
 
+  // Owner (2026-12): no "All › United States › New York" row; one back arrow + the city, and Back returns to the globe.
+  it('shows the city with one back arrow instead of a breadcrumb, and the arrow goes back one level', async () => {
+    window.history.replaceState({ base: true }, '', '/demo-app');
+    await openCity();
+    screen.getByTestId('places-heading-row');
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
+    expect(screen.getByText('New York', { selector: '[aria-current="page"]' })).toBeTruthy();
+    expect(window.history.state).toMatchObject({ eolMapCity: 'city' });
+    fireEvent.click(screen.getByTestId('map-city-back'));
+    expect(await screen.findByText('Visited cities')).toBeTruthy();
+    expect(screen.queryByTestId('places-heading-row')).toBeNull();
+  });
+
   it('no longer has the NYC neighborhoods toggle next to the search', async () => {
     await openCity();
     screen.getByTestId('places-heading-row');

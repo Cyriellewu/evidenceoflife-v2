@@ -3,8 +3,12 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useBackClosableRoot } from "@/hooks/useBackToClose";
 
-const Dialog = DialogPrimitive.Root;
+// Back (browser, phone swipe) closes an open dialog: see useBackToClose.
+const Dialog = (props: React.ComponentProps<typeof DialogPrimitive.Root>) => (
+  <DialogPrimitive.Root {...useBackClosableRoot(props)} />
+);
 
 const DialogTrigger = DialogPrimitive.Trigger;
 
