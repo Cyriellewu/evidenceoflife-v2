@@ -1,4 +1,5 @@
 import { escapeHtml, photoMarkerHtml, MAP_PIN_COLOR } from '@/lib/photoMarker';
+import { rollUpCity } from '@/lib/cityRollup';
 import { useState, useMemo, useEffect, useRef, useCallback, Component, type ErrorInfo, type ReactNode, type CSSProperties } from 'react';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { DoodleChevron } from '@/components/DoodleIcons';
@@ -118,48 +119,20 @@ const resolveCategory = (place: { name?: string; category?: string }): string =>
   return 'other';
 };
 
-// China's four direct-administered municipalities tag their sub-divisions as
-// districts (海淀区 / "Haidian District"), so a place there gets stored with the
-// district as its city. Map those districts straight to the municipality so the
-// card reads "北京市" / "Beijing" instead of "海淀区". This runs client-side so it
-// works in the public demo too, where the authenticated geo lookup can't run.
-const MUNICIPALITY_DISTRICTS: { name: { zh: string; en: string }; districts: string[] }[] = [
-  {
-    name: { zh: '北京市', en: 'Beijing' },
-    districts: ['东城', '西城', '朝阳', '丰台', '石景山', '海淀', '门头沟', '房山', '通州', '顺义', '昌平', '大兴', '怀柔', '平谷', '密云', '延庆'],
-  },
-  {
-    name: { zh: '上海市', en: 'Shanghai' },
-    districts: ['黄浦', '徐汇', '长宁', '静安', '普陀', '虹口', '杨浦', '闵行', '宝山', '嘉定', '浦东新', '浦东', '金山', '松江', '青浦', '奉贤', '崇明'],
-  },
-  {
-    name: { zh: '天津市', en: 'Tianjin' },
-    districts: ['和平', '河东', '河西', '南开', '河北', '红桥', '东丽', '西青', '津南', '北辰', '武清', '宝坻', '滨海新', '宁河', '静海', '蓟州'],
-  },
-  {
-    name: { zh: '重庆市', en: 'Chongqing' },
-    districts: ['万州', '涪陵', '渝中', '大渡口', '江北', '沙坪坝', '九龙坡', '南岸', '北碚', '綦江', '大足', '渝北', '巴南', '黔江', '长寿', '江津', '合川', '永川', '南川', '璧山', '铜梁', '潼南', '荣昌', '开州', '梁平', '武隆'],
-  },
-];
-
 // Saved when reverse geocoding failed; treat it like no name at all.
 const isPlaceholderCityName = (name?: string) => !name || /^(unknown|未知)$/i.test(name.trim());
 
+// Districts (海淀区 / "Haidian District") get stored as a place's city. Map them
+// to their city so the card reads "北京市" / "Beijing" instead of "海淀区". The
+// district lists live in `cityRollup` (shared with the travel stamps). This runs
+// client-side so it works in the public demo too.
 const normalizeMunicipalityDistrict = (name: string, isZh: boolean): string => {
   if (!name) return name;
   const isDistrict = /区$/.test(name) || /\bDistrict$/i.test(name);
   if (!isDistrict) return name;
-  // Strip the suffix to compare against bare district stems (海淀区 → 海淀, "Haidian District" → "haidian").
-  const stemZh = name.replace(/区$/, '');
-  const stemEn = name.replace(/\s*District$/i, '').trim().toLowerCase();
-  for (const muni of MUNICIPALITY_DISTRICTS) {
-    for (const d of muni.districts) {
-      if (stemZh === d || stemEn === d.toLowerCase()) {
-        return isZh ? muni.name.zh : muni.name.en;
-      }
-    }
-  }
-  return name;
+  const city = rollUpCity(name);
+  if (!city) return name;
+  return isZh ? `${city.zh}市` : city.en;
 };
 
 
@@ -492,6 +465,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
   const [showPlaceDetail, setShowPlaceDetail] = useState<PlaceInfo | null>(null);
   // Full-screen photo from the place sheet (tap = zoom, never navigates).
   const [photoViewer, setPhotoViewer] = useState<string | null>(null);
+  // A place's full-screen sheet is one more level over the city: Back closes it.
+  useBackToClose({
+    field: 'eolMapPlace',
+    openKey: showPlaceDetail ? 'place' : null,
+    close: () => { setPhotoViewer(null); setShowPlaceDetail(null); setSelectedPlace(null); },
+  });
   useEffect(() => {
     if (!photoViewer) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPhotoViewer(null); };
@@ -1617,13 +1596,6 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
         );
   };
 
-  const allCrumb = lang === 'zh' ? '全部' : 'All';
-  const currentCountryLabel = useMemo(() => {
-    if (!currentCity) return '';
-    const saved = currentCity.country?.trim() ?? '';
-    const code = countryCodeFromName(saved) ?? (saved ? null : countryCodeFromLatLng(currentCity.centerLat, currentCity.centerLng));
-    return code ? countryLabel(code, lang) : saved;
-  }, [currentCity, lang]);
 
   // "N countries" beside Visited cities (the rows already show the cities, so no "N cities").
   const countryCount = useMemo(() => cityGroups.reduce((n, g) => n + g.countries.filter((c) => c.known).length, 0), [cityGroups]);
@@ -1789,32 +1761,22 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
         <>
         <PageHeader
           className="px-5 pb-2 pt-2 sm:pb-3 sm:pt-3"
-          // Desktop: a breadcrumb instead of a lone back arrow — "Life Map /
-          // New York", where the first part goes back.
+          // Owner (2026-12): no "All › United States › New York" breadcrumb.
+          // The city's name, with one back arrow like the place sheet; Back
+          // and the phone's edge swipe do the same (useBackToClose).
           title={
-            <nav aria-label={lang === 'zh' ? '层级' : 'Breadcrumb'} className="flex min-w-0 max-w-[26rem] items-baseline gap-1.5 text-headline">
+            <div className="flex min-w-0 max-w-[26rem] items-center gap-1 text-headline">
               <button
                 type="button"
-                onClick={() => { setViewMode('world'); }}
-                className="shrink-0 font-normal text-muted-foreground transition-colors hover:text-foreground"
+                data-testid="map-city-back"
+                onClick={backToWorld}
+                aria-label={lang === 'zh' ? '返回' : 'Back'}
+                className="-ml-2 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-primary transition-opacity active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
-                {allCrumb}
+                <ChevronLeft size={24} strokeWidth={2.4} aria-hidden />
               </button>
-              {currentCountryLabel && (
-                <>
-                  <ChevronRight aria-hidden size={14} className="shrink-0 self-center text-muted-foreground/50" />
-                  <button
-                    type="button"
-                    onClick={() => { setViewMode('world'); }}
-                    className="shrink-0 font-normal text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {currentCountryLabel}
-                  </button>
-                </>
-              )}
-              <ChevronRight aria-hidden size={14} className="shrink-0 self-center text-muted-foreground/50" />
               <span aria-current="page" className="min-w-0 truncate text-foreground">{currentCity?.cityName || t('map.places')}</span>
-            </nav>
+            </div>
           }
           // Phones: the place count is already in the "All places (N)" heading below the map.
           right={isPhone ? undefined : (

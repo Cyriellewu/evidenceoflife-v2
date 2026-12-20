@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MapView } from '@/components/views/MapView';
+import { loadGazetteer } from '@/lib/placeGeo';
 import { CollectibleStamp } from '@/components/map/CollectibleStamp';
 import { getMapLayout } from '@/lib/mapLayout';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
@@ -11,6 +12,12 @@ vi.mock('@/integrations/supabase/client', () => ({
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (key: string) => key }) }));
 vi.mock('@/hooks/useDateLocale', () => ({ useDateLocale: () => ({ formatDate: (_d: Date, f: string) => (f === 'yyyy' ? '2026' : 'Apr') }) }));
 vi.mock('@/components/views/LifeGlobe', () => ({ LifeGlobe: () => <div data-testid="globe" /> }));
+
+// MapView names cities only after the offline gazetteer chunk (a ~110 KB module)
+// has loaded. Loading it inside a test put that cold import inside findBy's 1 s
+// wall-clock window, which a loaded machine misses; load it once up front so the
+// tests wait only on rendering. (beforeAll: a hook, so it has its own timeout.)
+beforeAll(() => loadGazetteer());
 
 const visit = (id: string, date: string) => ({ id, place_id: 'p', moment_id: null, date, note: null, photos: [] });
 const city = (id: string, name: string, country: string, lat: number, lng: number, dates: string[]): CityWithPlaces => ({
@@ -32,8 +39,11 @@ const setReduced = (reduce: boolean) => {
 
 afterEach(() => { cleanup(); setReduced(false); window.history.replaceState(null, '', '/'); });
 
+// Render inside async act so MapView's effect chain (gazetteer ready, cities
+// clustered, focus applied) has flushed before the test looks: no polling
+// against findBy's 1 s wall-clock budget.
 const map = (props: Partial<React.ComponentProps<typeof MapView>> = {}) =>
-  render(<MapView moments={[]} placesData={{ cities, loading: false }} onOpenPostmarks={vi.fn()} {...props} />);
+  act(async () => { render(<MapView moments={[]} placesData={{ cities, loading: false }} onOpenPostmarks={vi.fn()} {...props} />); });
 
 describe('?mapLayout', () => {
   it('picks a, b or c and defaults to a', () => {
@@ -46,7 +56,7 @@ describe('?mapLayout', () => {
 
 describe('Map page: search on top, one stamp per city', () => {
   it('puts the place search (and Day route beside it) above the globe', async () => {
-    map();
+    await map();
     const search = await screen.findByTestId('world-place-search');
     const globe = screen.getByTestId('globe');
     expect(search.compareDocumentPosition(globe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -56,7 +66,7 @@ describe('Map page: search on top, one stamp per city', () => {
   });
 
   it('search results sit right under the search line, above the globe', async () => {
-    map();
+    await map();
     fireEvent.change(await screen.findByTestId('world-place-search'), { target: { value: 'reyk' } });
     const results = screen.getByTestId('world-place-results');
     expect(results.compareDocumentPosition(screen.getByTestId('globe')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -64,7 +74,7 @@ describe('Map page: search on top, one stamp per city', () => {
   });
 
   it('has no separate travel-stamp shelf or empty slots: each city row carries its own stamp', async () => {
-    map();
+    await map();
     const row = await screen.findByRole('button', { name: /^New York —/ });
     expect(screen.queryByTestId('travel-strip')).toBeNull();
     expect(screen.queryByTestId('travel-strip-slot')).toBeNull();
@@ -76,7 +86,7 @@ describe('Map page: search on top, one stamp per city', () => {
 
   it('the heading says how many countries, and the album link opens the travel album', async () => {
     const onOpenPostmarks = vi.fn();
-    map({ onOpenPostmarks });
+    await map({ onOpenPostmarks });
     await screen.findByText('Visited cities');
     expect(screen.getByTestId('visited-count').textContent).toBe('2 countries');
     fireEvent.click(screen.getByRole('button', { name: 'Stamp album' }));
@@ -84,32 +94,32 @@ describe('Map page: search on top, one stamp per city', () => {
   });
 
   it('tapping a city opens it (no flip step)', async () => {
-    map();
+    await map();
     fireEvent.click(await screen.findByRole('button', { name: /^Reykjavik —/ }));
     expect(await screen.findByText('Reykjavik Cafe')).toBeTruthy();
   });
 
   it('presses in only the most recently visited city\'s stamp, and not under reduced motion', async () => {
-    map();
+    await map();
     const rey = await screen.findByRole('button', { name: /^Reykjavik —/ });
     const nyc = screen.getByRole('button', { name: /^New York —/ });
     expect(within(rey).getByTestId('collectible-stamp').getAttribute('data-landing')).toBe('true');
     expect(within(nyc).getByTestId('collectible-stamp').getAttribute('data-landing')).toBeNull();
     cleanup();
     setReduced(true);
-    map();
+    await map();
     const rey2 = await screen.findByRole('button', { name: /^Reykjavik —/ });
     expect(within(rey2).getByTestId('collectible-stamp').getAttribute('data-landing')).toBeNull();
   });
 
   it('layout b is a stamp album grid; layout c is one sideways shelf', async () => {
     window.history.replaceState(null, '', '/?mapLayout=b');
-    map();
+    await map();
     expect((await screen.findAllByTestId('city-stamp-tile')).length).toBe(2);
     expect(screen.getByTestId('map-layout').getAttribute('data-layout')).toBe('b');
     cleanup();
     window.history.replaceState(null, '', '/?mapLayout=c');
-    map();
+    await map();
     const shelf = await screen.findByTestId('city-shelf');
     expect(shelf.className).toContain('overflow-x-auto');
     expect(within(shelf).getAllByTestId('city-stamp-tile')).toHaveLength(2);

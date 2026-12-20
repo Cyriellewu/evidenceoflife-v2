@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
 
 // Mood options offered right after a focus session ends. Kept short on purpose:
 // the product promise is "less input, more evidence", so one tap is enough.
@@ -35,6 +36,7 @@ function formatDuration(sec: number, lang: string): string {
 
 export function FocusRecapPrompt({ title, workingSec, completed, onSave, onSkip }: FocusRecapPromptProps) {
   const { t, lang } = useLanguage();
+  useBackToCloseWhileMounted(onSkip);
   const [note, setNote] = useState('');
   const [mood, setMood] = useState('');
 

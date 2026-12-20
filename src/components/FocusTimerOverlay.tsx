@@ -12,7 +12,10 @@ import { DoodleTree } from '@/components/DoodleTree';
 import { wobblyArc } from '@/lib/timeRing';
 import { formatElapsedShort, getTimerLayout, journalTimerRequested, type TimerLayout } from '@/lib/timerLayout';
 import { FocusJournalPage, TimerBubbleFinish, TimerJournalBubble } from '@/components/FocusTimerJournal';
+import { chipLabel, finishLine, focusGrowth, formatOvertime, formatTarget, getForestVariant, targetChoices } from '@/lib/focusTarget';
+import { moveFocusTargetStart, useFocusTarget } from '@/lib/focusTargetStore';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
 
 export interface PauseState {
   pausedAt: number | null;
@@ -30,7 +33,6 @@ const TREE_STAGES = [
 
 const FOCUS_RING_SEED = 5;
 const COMPACT_RING_PATH = wobblyArc(-90, 270, FOCUS_RING_SEED);
-const DEAD_TREE = '🥀';
 
 function colorWithAlpha(color: string, alpha: number): string {
   if (/^#[0-9A-Fa-f]{6}$/.test(color)) {
@@ -54,11 +56,53 @@ function getStartedAtMs(startedAtISO: string | null | undefined, fallback: numbe
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function getTreeStageIndex(pct: number): number {
-  if (pct < 20) return 0;
-  if (pct < 50) return 1;
-  if (pct < 80) return 2;
-  return 3;
+/** A gentle buzz once, the moment a session reaches its target (never on mount). */
+function useTargetReachedTick(reached: boolean) {
+  const prev = useRef(reached);
+  useEffect(() => {
+    if (reached && !prev.current) {
+      try { navigator.vibrate?.(12); } catch { /* unsupported */ }
+    }
+    prev.current = reached;
+  }, [reached]);
+}
+
+/**
+ * "About how long?": one tap on a chip sets the session's target; "open" means
+ * none. Used on the pill right after a start and in the running sheet.
+ */
+function TargetChips({ todo, target, onPick, zh, trailing, label }: {
+  todo: Pick<Todo, 'plan_started_at' | 'plan_ended_at'>;
+  target: number | null;
+  onPick: (min: number | null) => void;
+  zh: boolean;
+  trailing?: ReactNode;
+  label?: ReactNode;
+}) {
+  const chip = (key: string, text: string, selected: boolean, value: number | null, aria: string) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={selected}
+      aria-label={aria}
+      onClick={(e) => { e.stopPropagation(); onPick(value); }}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="flex h-11 min-w-[40px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className={cn(
+        'rounded-full px-2 py-1 text-footnote tabular-nums transition-colors',
+        selected ? 'bg-primary/15 font-semibold text-primary' : 'bg-foreground/5 text-foreground/80',
+      )}>{text}</span>
+    </button>
+  );
+  return (
+    <div data-testid="focus-target-chips" role="group" aria-label={zh ? '大约多久' : 'About how long'} className="flex flex-wrap items-center gap-0.5">
+      {label}
+      {targetChoices(todo).map(m => chip(String(m), chipLabel(m, zh), target === m, m, zh ? `大约 ${m} 分钟` : `About ${m} minutes`))}
+      {chip('open', zh ? '不限' : 'open', target == null, null, zh ? '不设时长' : 'No set length')}
+      {trailing}
+    </div>
+  );
 }
 
 // The end time the user typed survives minimising: PlanView / Index unmount the
@@ -114,6 +158,8 @@ export function FocusTimerOverlay({
   initialStep = 'running',
 }: FocusTimerOverlayProps) {
   const { lang, t } = useLanguage();
+  // Back minimizes the timer to its pill (it keeps running), like tapping outside.
+  useBackToCloseWhileMounted(onMinimize, !previewMode);
   const isPhone = useIsMobile();
   const layout = layoutProp ?? getTimerLayout();
   // Ring / sheet: the finish step ("What did you do?" + Save) replaces the running view.
@@ -128,7 +174,6 @@ export function FocusTimerOverlay({
   const [localPauseState, setLocalPauseState] = useState<PauseState>(externalPauseState ?? { pausedAt: null, totalPausedMs: 0 });
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const [showDeath, setShowDeath] = useState(false);
   const [stageAnimating, setStageAnimating] = useState(false);
   const [editingStart, setEditingStart] = useState(false);
   const [startTimeInput, setStartTimeInput] = useState('');
@@ -149,6 +194,9 @@ export function FocusTimerOverlay({
   const [startOverrideISO, setStartOverrideISO] = useState<string | null>(null);
   const [startEditorOpen, setStartEditorOpen] = useState(false);
   const savedStartRef = useRef<string | null>(null);
+  // "About how long?" for this session; follows a corrected start once it is saved.
+  const { target, setTarget } = useFocusTarget({ ...todo, timer_started_at: savedStartRef.current ?? todo.timer_started_at });
+  const [targetEditorOpen, setTargetEditorOpen] = useState(false);
   const startWriteRef = useRef<Promise<unknown> | null>(null);
   // Starts this overlay wrote itself (chip taps land one after another).
   const writtenStartsRef = useRef<Set<number>>(new Set());
@@ -250,10 +298,14 @@ export function FocusTimerOverlay({
     ? Math.max(60, Math.floor((suggestedEndDate.getTime() - startedAt - totalPaused) / 1000))
     : DEFAULT_SESSION_SEC;
 
-  // Progress + tree growth tied to the CURRENT session only — one pomodoro cycle.
-  // Each new "Focus" press starts a fresh seed → tree growth, no carry-over.
-  const progressPct = Math.min(100, (sessionDisplaySec / DEFAULT_SESSION_SEC) * 100);
-  const currentStage = getTreeStageIndex(progressPct);
+  // Progress + tree growth tied to the CURRENT session only, toward its target
+  // ("about how long?", default the task's planned length or 25 min). Each new
+  // "Focus" press starts a fresh seed; running over is fine, ending early keeps
+  // the stage reached.
+  const growth = focusGrowth(sessionDisplaySec, target);
+  const progressPct = growth.pct;
+  const currentStage = growth.stage;
+  useTargetReachedTick(!previewMode && !isPaused && growth.reached);
   const prevStageRef = useRef(currentStage);
 
   // Detect stage change for animation
@@ -514,25 +566,11 @@ export function FocusTimerOverlay({
     clearEndDraft,
   ]);
 
+  // Discarding a session just closes it: no withered tree, no guilt screen.
   const handleCancel = useCallback(() => {
     clearEndDraft();
-    setShowDeath(true);
-    setTimeout(() => {
-      onCancel();
-    }, 1500);
+    onCancel();
   }, [onCancel, clearEndDraft]);
-
-  // Death screen
-  if (showDeath) {
-    return (
-      <div className="fixed inset-0 z-[80] bg-[hsl(var(--surface-contrast))]/92 backdrop-blur-md flex flex-col items-center justify-center gap-6 animate-fade-in">
-        <div className="text-7xl opacity-60">{DEAD_TREE}</div>
-        <p className="text-sm text-muted-foreground/60">
-          {lang === 'zh' ? '专注被中断了...' : 'Session interrupted...'}
-        </p>
-      </div>
-    );
-  }
 
   const stageInfo = TREE_STAGES[currentStage];
 
@@ -722,6 +760,7 @@ export function FocusTimerOverlay({
   // Writes go out one after another, so the last chip tapped is the start saved.
   const saveStart = (iso: string) => {
     if (!onUpdateStartTime || savedStartRef.current === iso) return;
+    moveFocusTargetStart(todo.id, savedStartRef.current ?? todo.timer_started_at, iso);
     savedStartRef.current = iso;
     writtenStartsRef.current.add(new Date(iso).getTime());
     const prev = startWriteRef.current ?? Promise.resolve();
@@ -852,6 +891,64 @@ export function FocusTimerOverlay({
     const runningStartChips = canEditStartRunning && startEditorOpen && !finishing
       ? startChips(null, true, doneButton)
       : null;
+
+    // ── "About how long?" (learned from Forest: set the length, watch it grow toward it) ──
+    const forest = getForestVariant();
+    const canEditTarget = !previewMode && !!todo.timer_started_at;
+    // a / b: on the "Started 10:00" line ("about 30m"); c: beside the clock instead of "focused" ("of ~30m").
+    const targetWords = (() => {
+      if (target == null) return zh ? '不限时长' : 'open';
+      const over = growth.overSec >= 60 ? ` · ${formatOvertime(growth.overSec, zh)}` : '';
+      if (growth.reached) {
+        // Over: the full ring and tree already say "grown"; beside "Started 10:00" only "+12m" fits one line.
+        if (forest === 'c') return `${formatTarget(target, zh)}${over}`;
+        return over ? formatOvertime(growth.overSec, zh) : `${formatTarget(target, zh)} ${zh ? '长成了' : 'grown'}`;
+      }
+      if (forest === 'c') return zh ? `/ ${formatTarget(target, zh)}` : `of ${formatTarget(target)}`;
+      return zh ? formatTarget(target, zh) : `about ${chipLabel(target)}`;
+    })();
+    const targetLabel = canEditTarget ? (
+      <button
+        type="button"
+        data-testid="focus-target-line"
+        aria-expanded={targetEditorOpen}
+        onClick={() => setTargetEditorOpen(v => !v)}
+        aria-label={zh
+          ? `${targetWords}${target != null && growth.overSec >= 60 ? `（目标${formatTarget(target, zh)}）` : ''}，修改大约时长`
+          : `${targetWords}${target != null && growth.overSec >= 60 ? ` past ${formatTarget(target)}` : ''}, change about how long`}
+        className="-mx-1 flex h-11 items-center gap-0.5 rounded-full px-1 font-handwriting text-footnote tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span>{targetWords}</span>
+        <ChevronRight size={12} aria-hidden className={cn('transition-transform motion-reduce:transition-none', targetEditorOpen && 'rotate-90')} />
+      </button>
+    ) : null;
+    const runningTargetChips = canEditTarget && targetEditorOpen && !finishing ? (
+      <TargetChips
+        todo={todo}
+        target={target}
+        zh={zh}
+        onPick={(m) => setTarget(m)}
+        trailing={(
+          <button
+            type="button"
+            onClick={() => setTargetEditorOpen(false)}
+            className="flex h-11 min-w-[44px] items-center justify-center rounded-full px-2 text-footnote font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {zh ? '好' : 'Done'}
+          </button>
+        )}
+      />
+    ) : null;
+    // b: the tree grows inside a faint pencil outline of the full tree it is heading for.
+    const ghostTree = (size: number) => (
+      <span data-testid="focus-ghost-tree" className="relative flex flex-shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+        <DoodleTree stage={3} color="currentColor" size={size} wobble={false} className="absolute inset-0 text-muted-foreground opacity-25" />
+        <DoodleTree stage={currentStage} bonus={growth.bonus} color={isPaused ? 'currentColor' : treeColor} size={size} muted={isPaused} wobble={false} className={cn('relative', stageAnimating && 'animate-scale-in motion-reduce:animate-none')} />
+      </span>
+    );
+    // Finish: the tree stays at the stage it reached, with one kind, honest line.
+    const finishGrowth = focusGrowth(shownSec, target);
+    const finishWords = finishLine(shownSec, target, zh);
     const discard = () => {
       if (previewMode) return;
       if (!discardArmed) { setDiscardArmed(true); return; }
@@ -891,7 +988,7 @@ export function FocusTimerOverlay({
             className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
           />
         </svg>
-        <DoodleTree stage={currentStage} color={isPaused ? 'currentColor' : treeColor} size={Math.round(size * 0.55)} muted={isPaused} wobble={false} />
+        <DoodleTree stage={currentStage} bonus={growth.bonus} color={isPaused ? 'currentColor' : treeColor} size={Math.round(size * 0.55)} muted={isPaused} wobble={false} />
       </span>
     );
 
@@ -940,6 +1037,12 @@ export function FocusTimerOverlay({
           {todo.title}
           <span className="font-normal tabular-nums text-muted-foreground"> · {formatElapsedShort(shownSec, lang)}</span>
         </p>
+        {finishWords && (
+          <p data-testid="focus-finish-growth" data-stage={finishGrowth.stage} className="mt-1 flex items-center gap-1.5 font-handwriting text-footnote leading-snug text-muted-foreground">
+            <DoodleTree stage={finishGrowth.stage} bonus={finishGrowth.bonus} color={treeColor} size={22} wobble={false} />
+            <span>{finishWords}</span>
+          </p>
+        )}
         <label htmlFor={`focus-note-${todo.id}`} className="mt-2 block font-handwriting text-title3 font-normal text-foreground">
           {zh ? '做了什么？' : 'What did you do?'}
         </label>
@@ -1101,18 +1204,24 @@ export function FocusTimerOverlay({
           >
             {finishing ? finishStep : (
               <>
-                <div className="flex items-start gap-3">
-                  <span className={cn('mt-0.5', isPaused && 'text-muted-foreground')}>{miniRing(44)}</span>
+                <div className="flex items-start gap-3" data-forest={forest}>
+                  <span className={cn('mt-0.5', isPaused && 'text-muted-foreground')}>{forest === 'b' ? ghostTree(44) : miniRing(44)}</span>
                   <div className="min-w-0 flex-1">
                     <h2 className="font-serif text-subhead font-semibold leading-snug text-foreground break-words">{todo.title}</h2>
-                    <p className="flex items-baseline gap-2">
+                    <p className="flex flex-wrap items-baseline gap-x-2">
                       <span data-testid="focus-clock" className={cn('font-serif text-title2 font-normal tabular-nums', isPaused ? 'text-muted-foreground' : 'text-foreground/85')}>{clock}</span>
-                      <span className="font-handwriting text-footnote text-muted-foreground">{zh ? '已专注' : 'focused'}</span>
+                      {forest === 'c' && targetLabel
+                        ? targetLabel
+                        : <span className="font-handwriting text-footnote text-muted-foreground">{zh ? '已专注' : 'focused'}</span>}
                     </p>
-                    {startLine}
+                    <div className="flex flex-wrap items-center gap-x-1.5">
+                      {startLine}
+                      {forest !== 'c' && targetLabel}
+                    </div>
                   </div>
                   {minimizeButton}
                 </div>
+                {runningTargetChips}
                 {runningStartChips}
                 {quietLine}
                 {runningActions}
@@ -1628,7 +1737,14 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
   const sessionSec = (mountElapsed2 < 2000 && rawWorkingMs < 10000)
     ? Math.max(0, Math.floor(Math.min(rawWorkingMs, mountElapsed2 + 500) / 1000))
     : Math.max(0, Math.floor(rawWorkingMs / 1000));
-  const progressPct = Math.min(100, (sessionSec / DEFAULT_SESSION_SEC) * 100);
+  const { target, chosen, setTarget } = useFocusTarget(todo);
+  const growth = focusGrowth(sessionSec, target);
+  const progressPct = growth.pct;
+  useTargetReachedTick(!isPaused && growth.reached);
+  // "About how long?" right after a start: a row of chips above the pill for the
+  // first half minute. Never blocks: ignoring it keeps the default target.
+  const [stripDismissed, setStripDismissed] = useState(false);
+  const showStartStrip = !!onFinish && !pill && !isPaused && !chosen && !stripDismissed && !!todo.timer_started_at && sessionSec < 30;
   const restSec = Math.floor(currentPauseMs / 1000);
   const restLabel = lang === 'zh' ? '休息' : 'break';
   const restClock = formatElapsedShort(restSec, lang);
@@ -1651,7 +1767,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
         <DoodleWobbleDefs />
         <TimerJournalBubble
           color={treeColor}
-          stage={getTreeStageIndex(progressPct)}
+          stage={growth.stage}
           progressPct={progressPct}
           isPaused={isPaused}
           label={isPaused ? restClock : sessionClock}
@@ -1668,7 +1784,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
     );
   }
 
-  return (
+  const pillEl = (
     <div
       role="button"
       tabIndex={0}
@@ -1704,7 +1820,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
         aria-hidden
       />
       <DoodleWobbleDefs />
-      <DoodleTree stage={getTreeStageIndex(progressPct)} color={isPaused ? 'currentColor' : treeColor} size={24} muted={isPaused} wobble={false} />
+      <DoodleTree stage={growth.stage} bonus={growth.bonus} color={isPaused ? 'currentColor' : treeColor} size={24} muted={isPaused} wobble={false} />
       <span
         className={cn(
           "min-w-0 flex-shrink truncate text-caption font-medium leading-none",
@@ -1771,6 +1887,25 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
           </span>
         </button>
       )}
+    </div>
+  );
+  if (!showStartStrip) return pillEl;
+  const zh = lang === 'zh';
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <div
+        data-testid="focus-start-strip"
+        className="max-w-[min(340px,calc(100vw-32px))] rounded-2xl bg-[hsl(var(--surface-contrast))] px-2 pt-1.5 shadow-[0_6px_18px_hsl(var(--foreground)/0.1)] animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none"
+      >
+        <p className="px-1 font-handwriting text-footnote leading-none text-muted-foreground">{zh ? '大约多久？' : 'About how long?'}</p>
+        <TargetChips
+          todo={todo}
+          target={target}
+          zh={zh}
+          onPick={(m) => { setTarget(m); setStripDismissed(true); }}
+        />
+      </div>
+      {pillEl}
     </div>
   );
 }

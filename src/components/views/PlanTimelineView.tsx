@@ -1,13 +1,14 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { parseISO, format, isToday as isTodayFn } from 'date-fns';
-import { Clock, Check, X, Plus, CalendarDays, Trash2, ArrowLeft, Timer, RotateCcw } from 'lucide-react';
+import { Clock, Check, X, Plus, CalendarDays, Trash2, ArrowLeft, Timer, RotateCcw, Lock } from 'lucide-react';
 import { DoodleClock, DoodleNote } from '@/components/DoodleIcons';
-import { DETAIL_SEPARATOR } from '@/components/views/today/todayHelpers';
+import { DETAIL_SEPARATOR, joinTitleNote, uniquePhotoList } from '@/components/views/today/todayHelpers';
 import { createPortal } from 'react-dom';
 import { cn, isEnterSubmit, isImeEnter } from '@/lib/utils';
 import { Todo } from '@/hooks/useTodos';
 import { Moment } from '@/types';
+import { toast } from 'sonner';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
@@ -84,7 +85,10 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { PhotoLightbox } from '@/components/PhotoLightbox';
-import { EventDetailPopup, type CalendarEvent } from '@/components/Calendar/EventDetailPopup';
+import { buildPlaceOptions } from '@/components/PlaceChipPicker';
+import { EntryEditor, type EntryEditorValues } from '@/components/views/today/EntryEditor';
+import { momentEditValues, momentTimeUpdate } from '@/components/views/today/momentEdit';
+import { buildTodoEditPatch, todoEditSpan } from '@/components/views/today/todoEdit';
 import { StorageImage } from "@/components/StorageImage";
 import { SparkleBurst, type CssVarStyle } from './planTimeline/planTimelineSparkle';
 import {
@@ -94,6 +98,7 @@ import {
   computeSessionGapRanges,
   computeSuggestions,
   parseHHMM,
+  planElapsedFraction,
 } from './planTimeline/planTimelineLayout';
 import { getTimelineTheme } from './planTimeline/planTimelineTheme';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, CLEAR_ACTUAL_TIME, BLOCK_OUTLINE_WIDTH, BLOCK_OUTLINE_ALPHA_DARK, BLOCK_OUTLINE_ALPHA_LIGHT, LOGGED_GRAIN_ALPHA_DARK, LOGGED_GRAIN_ALPHA_LIGHT } from './planTimeline/planTimelineConstants';
@@ -328,8 +333,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     return () => document.removeEventListener('pointerdown', onDown);
   }, [selectedResumeBlockId]);
   const [photoLightbox, setPhotoLightbox] = useState<{ photos: string[]; index: number } | null>(null);
-  // Tapping a moment block opens that moment's card (the same card the Calendar uses).
-  const [openMomentBlockId, setOpenMomentBlockId] = useState<string | null>(null);
+  // Tapping a task or moment block opens the one shared editor (the same one
+  // as the Recap): title, note, time, category, tags, delete.
+  const [editorBlockId, setEditorBlockId] = useState<string | null>(null);
   const restKey = `eol_rest_${date || format(new Date(), 'yyyy-MM-dd')}`;
   const [restStartMin, setRestStartMinState] = useState<number | null>(() => {
     try { const v = localStorage.getItem(`${restKey}_start`); return v !== null ? parseInt(v, 10) : null; } catch { return null; }
@@ -406,9 +412,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     [todos, importedEvents, moments, activeTimerIds, getTimerElapsed, prevDayTodos, prevDayMoments, viewingDate],
   );
 
-  const openMomentBlock = useMemo(
-    () => (openMomentBlockId ? planBlocks.find(b => b.id === openMomentBlockId && b.source === 'moment') ?? null : null),
-    [openMomentBlockId, planBlocks],
+  // Places the user has logged moments at, for the editor's place picker (no new queries).
+  const placeOptions = useMemo(() => buildPlaceOptions(undefined, moments), [moments]);
+  const editorBlock = useMemo(
+    () => (editorBlockId ? planBlocks.find(b => b.id === editorBlockId && (b.source === 'moment' || b.source === 'todo')) ?? null : null),
+    [editorBlockId, planBlocks],
   );
 
   /** Extend the visible axis upward ONLY when a live-running timer that
@@ -884,13 +892,17 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   const handlePointerUp = useCallback((clientX?: number, clientY?: number) => {
     if (rangeDragging) setRangeDragging(null);
 
-    if (dragging && dragPreview) {
+    const releasedOutside = dragging && dragPreview
+      ? (dragging.edge === 'move' && clientX != null && clientY != null ? isOutsideTimeline(clientX, clientY) : dragOutside)
+      : false;
+    // A press that never moved the block is a tap, not a drop: write nothing and
+    // let the click open the block's editor (a click used to re-save the same
+    // span, which logged a past plan as done or stretched a point moment).
+    const moved = !!dragging && !!dragPreview
+      && (dragPreview.startMin !== dragging.origStart || dragPreview.endMin !== dragging.origEnd);
+    if (dragging && dragPreview && (moved || releasedOutside)) {
       justDraggedRef.current = true;
       setTimeout(() => { justDraggedRef.current = false; }, 0);
-
-      const releasedOutside = dragging.edge === 'move' && clientX != null && clientY != null
-        ? isOutsideTimeline(clientX, clientY)
-        : dragOutside;
 
       // If dragged outside the timeline, act on the block being dragged.
       // In Both mode this can still be a plan frame, so don't key this off the visible tab.
@@ -1351,39 +1363,6 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     container.scrollTop += e.deltaY * resistance;
   }, [isViewingToday, minToY, nowMin]);
 
-  const removeBlockFromTimeline = useCallback((block: TimeBlock) => {
-    if (block.source === 'moment') {
-      const momentId = parseMomentBlockId(block.id);
-      if (momentId) onDeleteMoment?.(momentId);
-      return;
-    }
-    if (block.source !== 'todo') return;
-
-    if (displayMode === 'plan') {
-      onUpdateTodo(block.id, { plan_started_at: null, plan_ended_at: null });
-      return;
-    }
-
-    if (displayMode === 'actual') {
-      onUpdateTodo(block.id, {
-        timer_started_at: null,
-        timer_ended_at: null,
-        timer_seconds: 0,
-        is_completed: false,
-      });
-      return;
-    }
-
-    onUpdateTodo(block.id, {
-      plan_started_at: null,
-      plan_ended_at: null,
-      timer_started_at: null,
-      timer_ended_at: null,
-      timer_seconds: 0,
-      is_completed: false,
-    });
-  }, [displayMode, onUpdateTodo, onDeleteMoment, parseMomentBlockId]);
-
   // Rename either a todo block or a moment block, routing to the right hook.
   const renameBlock = useCallback((block: TimeBlock, title: string) => {
     const trimmed = title.trim();
@@ -1710,6 +1689,12 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     if (!isTodo) {
       // Editable Google Calendar block: drag/resize/rename/delete write to Google.
       const isGcalEditable = isImported && isEditable;
+      // A Recap moment drags and resizes like a task (saved through onUpdateMoment).
+      const isMomentEditable = isMoment && isEditable;
+      const canDrag = isGcalEditable || isMomentEditable;
+      // Calendar events that can't be changed here say so (Google invites, recurring
+      // or all-day events, and imported .ics files).
+      const isReadOnlyImport = isImported && !isGcalEditable;
       const gcalEditing = isGcalEditable && editingBlockId === block.id;
       const commitGcalTitle = () => {
         if (editingBlockTitle.trim() && editingBlockTitle.trim() !== block.title) renameBlock(block, editingBlockTitle);
@@ -1733,6 +1718,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               className="min-w-0 flex-1 bg-transparent font-medium focus:outline-none"
               style={{ fontSize }}
             />
+          );
+        }
+        if (isReadOnlyImport) {
+          return (
+            <>
+              <Lock
+                size={11}
+                data-testid="readonly-event-mark"
+                aria-label={lang === 'zh' ? '只读' : 'Read-only'}
+                className="flex-shrink-0 opacity-70"
+              />
+              {fallback}
+            </>
           );
         }
         if (!isGcalEditable) return fallback;
@@ -1790,18 +1788,23 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             // overflow-visible so same-task continuation arrows below the block
             // aren't clipped (todo blocks already use overflow-visible).
             "absolute overflow-visible transition-shadow group/block",
-            isGcalEditable ? "cursor-grab" : block.source === 'moment' || block.photos?.length ? "cursor-pointer" : "cursor-default",
+            canDrag ? "cursor-grab" : block.photos?.length ? "cursor-pointer" : "cursor-default",
             block.continuedFromPrevDay && "opacity-80",
             isDraggingThis && "shadow-lg ring-2 ring-primary/40 z-30 opacity-60",
           )}
-          onPointerDown={isGcalEditable && !gcalEditing ? (e) => handleBlockPointerDown(e, block, 'move') : undefined}
+          onPointerDown={canDrag && !gcalEditing ? (e) => handleBlockPointerDown(e, block, 'move') : undefined}
           onClick={(e) => {
             if (justDraggedRef.current) return;
             if ((e.target as HTMLElement).closest('[data-block-action="true"]')) return;
-            if (block.source === 'moment') {
+            if (isMomentEditable) {
               e.stopPropagation();
-              setOpenMomentBlockId(block.id);
+              setEditorBlockId(block.id);
               return;
+            }
+            if (isReadOnlyImport) {
+              e.stopPropagation();
+              toast(lang === 'zh' ? '只读：请在原日历里修改' : 'Read-only here: edit it in its own calendar');
+              if (!block.photos?.length) return;
             }
             if (!block.photos?.length) return;
             e.stopPropagation();
@@ -1922,7 +1925,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           )}
           </div>
           <SketchOutline seed={block.id} color={colorWithAlpha(edgeAlpha(isDarkMode ? BLOCK_OUTLINE_ALPHA_DARK : BLOCK_OUTLINE_ALPHA_LIGHT))} radius={blockRadius} width={BLOCK_OUTLINE_WIDTH} />
-          {isGcalEditable && !gcalEditing && (
+          {canDrag && !gcalEditing && (
             <>
               {(['top', 'bottom'] as const).map(edge => (
                 <div
@@ -1938,6 +1941,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   />
                 </div>
               ))}
+              {isGcalEditable && (
               <div
                 className="absolute top-1 right-1 z-30 flex items-center gap-1 rounded-md px-1 py-0.5 bg-card/90 shadow-sm ring-1 ring-border/50 backdrop-blur-sm opacity-0 group-hover/block:opacity-100 focus-within:opacity-100"
                 data-block-action="true"
@@ -1965,6 +1969,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   </button>
                 )}
               </div>
+              )}
             </>
           )}
         </div>
@@ -2000,8 +2005,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           if (justDraggedRef.current || isEditingThis) return;
           const target = e.target as HTMLElement;
           if (target.closest('[data-block-action="true"]')) return;
-          if (target.closest('[data-block-title="true"]')) return;
-          setSelectedResumeBlockId(prev => (prev === block.id ? null : block.id));
+          // A tap opens the shared editor (title, note, time, category, tags,
+          // delete) and selects the block, so its action bar (timer, back to
+          // list, clear actual) stays reachable on touch once the editor closes.
+          setSelectedResumeBlockId(block.id);
+          if (!block.readOnly) setEditorBlockId(block.id);
         }}
       >
         {freshDropId === block.id && (
@@ -2181,6 +2189,19 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             ? plannedStrokeColor
             : colorWithAlpha(isDarkMode ? 0.5 : edgeAlpha(0.34));
           const planDashWidth = hollowPlanFrame ? 1.75 : 1.5;
+          // A not-yet-logged plan whose time has come fills up to the now line
+          // with the block's own planned fill (solid in dark, pastel in light),
+          // like a Recap moment does; once its slot has passed it reads as a
+          // filled block. The dashed frame stays, so it still says "not logged".
+          const planElapsedPct = hollowPlanFrame && !isCompletedPlanOnly
+            ? Math.round(planElapsedFraction({
+                viewingDate: viewingDateKey,
+                today: format(new Date(), 'yyyy-MM-dd'),
+                planStartMin: planStart,
+                planEndMin: planEnd,
+                nowMin: nowPreciseMin,
+              }) * 1000) / 10
+            : 0;
           const planBackdrop = isCompletedPlanOnly
             ? (isDarkMode
                 ? `linear-gradient(180deg, ${colorWithAlpha(0.24)} 0%, ${colorWithAlpha(0.18)} 100%)`
@@ -2213,6 +2234,17 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   borderRadius: cornerCss,
                 }}
               >
+                {planElapsedPct > 0 && (
+                  <div
+                    data-testid="plan-elapsed-fill"
+                    className="absolute top-0 left-0 right-0 pointer-events-none transition-all duration-1000"
+                    style={{
+                      height: `${planElapsedPct}%`,
+                      background: shellFor('plan').background,
+                      borderRadius: planElapsedPct >= 100 ? cornerCss : topCornerCss,
+                    }}
+                  />
+                )}
                 {isCompletedPlanOnly && (
                   <>
                     <DoodleHatchOverlay color={colorWithAlpha(isDarkMode ? edgeAlpha(0.4) : 0.3)} radius={cornerCss} />
@@ -2484,35 +2516,6 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 )}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                if (displayMode === 'actual' && hasActual && !isTimerActive) {
-                  setEditingActualBlockId(block.id);
-                  setEditingActualStart(fmtTime(actualStart));
-                  setEditingActualEnd(fmtTime(actualEnd));
-                  return;
-                }
-                // For a completed block the visible extent IS the actual span,
-                // so seed the editor with actual times — editing them rewrites
-                // the timer fields (see handleSaveBlockTime) and the block
-                // collapses to match. Plan-only/in-progress blocks keep plan.
-                const seedStart = block.isCompleted && hasActual ? actualStart : planStart;
-                const seedEnd = block.isCompleted && hasActual ? actualEnd : planEnd;
-                // Always open title rename — compact blocks used to only edit
-                // times, which felt like "can't rename" on phone.
-                setEditingBlockId(block.id);
-                setEditingBlockTitle(block.title || '');
-                setEditingTimeStart(fmtTime(seedStart));
-                setEditingTimeEnd(fmtTime(seedEnd));
-                setEditingTimeBlockId(null);
-              }}
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground"
-              title={lang === 'zh' ? '重命名' : 'Rename'}
-              aria-label={lang === 'zh' ? '重命名' : 'Rename'}
-            >
-              <DoodleNote size={14} />
-            </button>
             {isTodo && hasPlan && onUnscheduleTodo && (
               <button
                 onClick={() => onUnscheduleTodo(block.id)}
@@ -2531,16 +2534,6 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 aria-label={lang === 'zh' ? '清除实际时间' : 'Clear actual time'}
               >
                 <RotateCcw size={14} />
-              </button>
-            )}
-            {block.source === 'moment' && onDeleteMoment && (
-              <button
-                onClick={() => removeBlockFromTimeline(block)}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive"
-                title={lang === 'zh' ? '删除' : 'Delete'}
-                aria-label={lang === 'zh' ? '删除' : 'Delete'}
-              >
-                <Trash2 size={14} />
               </button>
             )}
           </div>
@@ -2679,60 +2672,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             const showPlanActualBars = false;
             return (
               <>
-                {isEditingThis ? (
-                  <div
-                    className="flex flex-col gap-1.5 min-w-0"
-                    onMouseDown={e => e.stopPropagation()}
-                    onBlur={(e) => {
-                      if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget as Node)) return;
-                      if (editingBlockTitle.trim() && editingBlockTitle.trim() !== block.title) {
-                        renameBlock(block, editingBlockTitle);
-                      }
-                      handleSaveBlockTime(block.id);
-                      setEditingBlockId(null);
-                    }}
-                  >
-                    <input
-                      autoFocus
-                      value={editingBlockTitle}
-                      onChange={e => setEditingBlockTitle(e.target.value)}
-                      onKeyDown={e => {
-                        if (isEnterSubmit(e) && editingBlockTitle.trim()) {
-                          e.preventDefault();
-                          renameBlock(block, editingBlockTitle);
-                          handleSaveBlockTime(block.id);
-                          setEditingBlockId(null);
-                        }
-                        if (e.key === 'Escape') {
-                          setEditingBlockId(null);
-                        }
-                      }}
-                      className="flex-1 min-w-0 bg-transparent font-medium focus:outline-none"
-                      style={{ fontSize: titleFontSize, borderBottom: `1px solid ${colorWithAlpha(0.25)}` }}
-                    />
-                    {!microLayout && !ultraNarrowLayout && (
-                      <div className="flex items-center gap-1">
-                        <input
-                          value={editingTimeStart}
-                          onChange={e => setEditingTimeStart(e.target.value)}
-                          className="w-[48px] tabular-nums bg-muted/20 rounded px-1 py-0.5 text-center focus:outline-none focus:ring-1 focus:ring-primary/30"
-                          style={{ fontSize: '13px' }}
-                          placeholder="HH:MM"
-                          onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveBlockTime(block.id); if (e.key === 'Escape') setEditingBlockId(null); }}
-                        />
-                        <span className="text-muted-foreground/50" style={{ fontSize: '13px' }}>→</span>
-                        <input
-                          value={editingTimeEnd}
-                          onChange={e => setEditingTimeEnd(e.target.value)}
-                          className="w-[48px] tabular-nums bg-muted/20 rounded px-1 py-0.5 text-center focus:outline-none focus:ring-1 focus:ring-primary/30"
-                          style={{ fontSize: '13px' }}
-                          placeholder="HH:MM"
-                          onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveBlockTime(block.id); if (e.key === 'Escape') setEditingBlockId(null); }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                ) : veryCompactLayout ? (
+                {veryCompactLayout ? (
                   /* Very compact pills — flex-centered so text sits mid-block, not at top edge */
                   <div className="absolute inset-x-0 inset-y-0 flex items-center">
                     <div
@@ -2759,13 +2699,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (block.readOnly) return;
-                        const seedStart = block.isCompleted && hasActual ? actualStart : planStart;
-                        const seedEnd = block.isCompleted && hasActual ? actualEnd : planEnd;
-                        setEditingBlockId(block.id);
-                        setEditingBlockTitle(block.title || '');
-                        setEditingTimeStart(fmtTime(seedStart));
-                        setEditingTimeEnd(fmtTime(seedEnd));
+                        setSelectedResumeBlockId(block.id);
+                        if (!block.readOnly) setEditorBlockId(block.id);
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
@@ -2816,13 +2751,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (block.readOnly) return;
-                          const seedStart = block.isCompleted && hasActual ? actualStart : planStart;
-                          const seedEnd = block.isCompleted && hasActual ? actualEnd : planEnd;
-                          setEditingBlockId(block.id);
-                          setEditingBlockTitle(block.title || '');
-                          setEditingTimeStart(fmtTime(seedStart));
-                          setEditingTimeEnd(fmtTime(seedEnd));
+                          setSelectedResumeBlockId(block.id);
+                          if (!block.readOnly) setEditorBlockId(block.id);
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
@@ -4214,31 +4144,59 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         autoSlot,
       )}
 
-      {openMomentBlock && (() => {
-        const momentId = parseMomentBlockId(openMomentBlock.id);
+      {editorBlock && (() => {
+        const close = () => setEditorBlockId(null);
+        const momentId = parseMomentBlockId(editorBlock.id);
         const moment = momentId ? moments.find(m => m.id === momentId) : undefined;
-        const ev: CalendarEvent = {
-          id: momentId ?? openMomentBlock.id,
-          title: openMomentBlock.title,
-          startHour: Math.floor(openMomentBlock.startMin / 60) % 24,
-          startMinute: openMomentBlock.startMin % 60,
-          durationMinutes: Math.max(0, openMomentBlock.endMin - openMomentBlock.startMin),
-          type: 'moment',
-          emoji: openMomentBlock.emoji,
-          photos: openMomentBlock.photos,
-          location: moment?.location?.name,
-          description: openMomentBlock.note ?? undefined,
-          tags: openMomentBlock.tags,
+        const todoId = editorBlock.source === 'todo' ? todoIdFromBlockId(editorBlock.id) : null;
+        const todo = todoId ? todos.find(td => td.id === todoId) : undefined;
+        if (!moment && !todo) return null;
+        const d = date || format(new Date(), 'yyyy-MM-dd');
+        const shownAt = new Date(localMinuteToISOString(d, Math.max(0, editorBlock.startMin)));
+        const shownEnd = new Date(localMinuteToISOString(d, Math.max(0, editorBlock.endMin)));
+        const initial: EntryEditorValues = moment
+          ? momentEditValues(moment)
+          : (() => {
+            const span = todoEditSpan(todo!, shownAt, shownEnd);
+            return { title: todo!.title, note: todo!.note ?? '', location: null, photos: [], tags: todo!.tags || [], start: span.start, end: span.end };
+          })();
+        const save = (values: EntryEditorValues) => {
+          close();
+          if (moment) {
+            onUpdateMoment?.(moment.id, {
+              text: joinTitleNote(values.title, values.note) || undefined,
+              location: values.location ?? null,
+              photos: uniquePhotoList(values.photos),
+              tags: values.tags,
+              ...momentTimeUpdate(moment, values.start, values.end),
+            } as unknown as Partial<Moment>);
+            return;
+          }
+          const patch = buildTodoEditPatch(todo!, values, todoEditSpan(todo!, shownAt, shownEnd));
+          if (patch) onUpdateTodo(todo!.id, patch);
         };
+        const remove = moment
+          ? (onDeleteMoment ? () => { close(); onDeleteMoment(moment.id); } : undefined)
+          : (onDeleteTodo ? () => { close(); onDeleteTodo(todo!.id); } : undefined);
         return (
-          <EventDetailPopup
-            event={ev}
-            eventDate={date}
-            onClose={() => setOpenMomentBlockId(null)}
-            onRename={onUpdateMoment ? (_id, _type, title) => renameBlock(openMomentBlock, title) : undefined}
-            onDelete={onDeleteMoment ? () => removeBlockFromTimeline(openMomentBlock) : undefined}
-            onOpenPhoto={(photos, index) => setPhotoLightbox({ photos, index })}
-          />
+          <div
+            data-testid="timeline-entry-editor"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 px-4 backdrop-blur-sm animate-fade-in"
+          >
+            <div className="w-full max-w-[420px]">
+              <EntryEditor
+                key={editorBlock.id}
+                kind={moment ? 'moment' : 'todo'}
+                initial={initial}
+                onSave={save}
+                onCancel={close}
+                onDelete={remove}
+                placeholder={lang === 'zh' ? '标题' : 'Title'}
+                placeOptions={moment ? placeOptions : undefined}
+                workType={{ entity: moment ? 'moment' : 'todo', id: moment ? moment.id : todo!.id, title: initial.title, tags: initial.tags }}
+              />
+            </div>
+          </div>
         );
       })()}
 

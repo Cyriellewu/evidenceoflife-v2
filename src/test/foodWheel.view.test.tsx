@@ -94,13 +94,28 @@ describe('FoodDrawSheet', () => {
     expect(screen.getAllByTestId('food-wheel-result-sticker')).toHaveLength(1);
   });
 
-  it('adds a dish with a generic bowl, and persists it', () => {
+  it('adds a dish with the sticker its name earns, previewed while typing, and persists it', () => {
     render(R());
     openEdit();
+    const preview = () => screen.getByTestId('food-add-preview');
+    expect(preview().getAttribute('data-art')).toBe('bowl');
+    fireEvent.change(screen.getByLabelText('Add a dish'), { target: { value: '芹菜炒牛肉末' } });
+    expect(preview().getAttribute('data-art')).toBe('celery');
+    expect(preview().querySelector('[data-testid="dish-doodle-celery"]')).not.toBeNull();
     fireEvent.change(screen.getByLabelText('Add a dish'), { target: { value: 'Dumplings' } });
+    expect(preview().getAttribute('data-art')).toBe('dumplings');
     fireEvent.click(screen.getByRole('button', { name: /^Add$/ }));
     expect(screen.getAllByTestId('food-dish')).toHaveLength(7);
-    expect(localStorage.getItem(FOOD_WHEEL_KEY)).toContain('Dumplings');
+    expect(screen.getAllByTestId('food-dish-sticker').at(-1)!.getAttribute('data-art')).toBe('dumplings');
+    expect(localStorage.getItem(FOOD_WHEEL_KEY)).toContain('"art":"dumplings"');
+  });
+
+  it('Edit dishes shows each dish with its sticker', () => {
+    render(R());
+    openEdit();
+    const arts = screen.getAllByTestId('food-dish-sticker').map((el) => el.getAttribute('data-art'));
+    expect(arts).toEqual(['udon', 'pho', 'celery', 'eggplant', 'paofan', 'pasta']);
+    for (const el of screen.getAllByTestId('food-dish-sticker')) expect(el.querySelector('svg')).not.toBeNull();
   });
 
   it('removes a dish', () => {
@@ -174,10 +189,10 @@ describe('Stick on today', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stick on today' })); });
     expect(onStickToday).toHaveBeenCalledTimes(1);
     expect(onStickToday).toHaveBeenCalledWith({ text: 'Udon', photos: [], tags: ['meal', 'dish:udon'] });
-    // The card closes onto the Recap, where the sticker has landed, so the toast has no "View in Today" action.
-    expect(toastSuccess).toHaveBeenCalledWith('Stuck on today');
+    // The card closes onto the Recap, where the sticker presses on: no toast or stamp repeats "Stuck on today".
     expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(screen.getByTestId('food-wheel-stuck').textContent).toContain('Stuck on today');
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(screen.queryByText('Stuck on today')).toBeNull();
   });
 
   it('a double tap makes one moment, and a new pick can be stuck again', async () => {
@@ -212,57 +227,19 @@ describe('Stick on today', () => {
   });
 });
 
-describe('Plan it on today (timeline)', () => {
-  const spun = (props: Partial<React.ComponentProps<typeof FoodDrawSheet>> = {}) => {
+describe('after a draw: one action', () => {
+  it('shows only Stick on today as a button by the note; Draw again is a quiet foot link and nothing plans a timeline slot', () => {
     setReduced(true);
-    render(R({ random: () => 0, ...props }));
+    render(R({ random: () => 0, onStickToday: vi.fn() }));
     fireEvent.click(drawBtn());
-  };
-
-  it('has no Eat button until there is a result, then adds the dish once with the next meal slot', async () => {
-    const onEatToday = vi.fn().mockResolvedValue(true);
-    setReduced(true);
-    render(R({ random: () => 0, onEatToday }));
+    const actions = screen.getByTestId('food-wheel-actions');
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Stick on today']);
+    expect(screen.getByTestId('food-wheel-again').textContent).toBe('Draw again');
+    expect(screen.queryByText(/plan it on today/i)).toBeNull();
     expect(screen.queryByTestId('food-wheel-eat')).toBeNull();
-    fireEvent.click(drawBtn());
-    const eat = screen.getByRole('button', { name: /Or plan it on today/ });
-    expect(eat.textContent).toMatch(/(Lunch|Dinner) \d\d:\d\d/);
-    await act(async () => { fireEvent.click(eat); });
-    expect(onEatToday).toHaveBeenCalledTimes(1);
-    const [title, slot] = onEatToday.mock.calls[0];
-    expect(title).toBe('Udon');
-    expect(['lunch', 'dinner']).toContain(slot.kind);
-    expect(slot.endMin - slot.startMin).toBe(45);
-  });
-
-  it('a double tap makes one entry', async () => {
-    let resolve!: (ok: boolean) => void;
-    const onEatToday = vi.fn(() => new Promise<boolean>((r) => { resolve = r; }));
-    spun({ onEatToday });
-    const eat = screen.getByRole('button', { name: /Or plan it on today/ });
-    fireEvent.click(eat);
-    fireEvent.click(eat);
-    await act(async () => { resolve(true); });
-    expect(onEatToday).toHaveBeenCalledTimes(1);
-    // Done: the button is gone, so a third tap cannot add it again either.
-    expect(screen.queryByRole('button', { name: /Or plan it on today/ })).toBeNull();
-    expect(screen.getByTestId('food-wheel-added').textContent).toMatch(/Planned for \d\d:\d\d/);
-  });
-
-  it('confirms with a plain toast (no "View in Today": the card stays over the Recap)', async () => {
-    spun({ onEatToday: vi.fn().mockResolvedValue(true) });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Or plan it on today/ })); });
-    expect(toastSuccess).toHaveBeenCalledTimes(1);
-    expect(toastSuccess.mock.calls[0]).toHaveLength(1);
-    expect(toastSuccess.mock.calls[0][0]).toMatch(/^Udon is on Today at \d\d:\d\d$/);
-  });
-
-  it('keeps the button and says so when the todo could not be created', async () => {
-    spun({ onEatToday: vi.fn().mockResolvedValue(false) });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Or plan it on today/ })); });
-    expect(toastError).toHaveBeenCalledTimes(1);
-    expect(toastSuccess).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Or plan it on today/ })).toBeTruthy();
+    // Every label appears once.
+    const labels = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(new Set(labels).size).toBe(labels.length);
   });
 });
 

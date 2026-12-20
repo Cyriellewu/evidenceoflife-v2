@@ -24,6 +24,29 @@ vi.mock('@/lib/geolocation', () => ({
 vi.mock('@/lib/geoClient', () => ({
   reversePlace: vi.fn(async () => ({ name: 'Joe Coffee', lat: 40.8, lng: -73.96, category: 'coffee' })),
 }));
+// The composer's "here" lookup is a chain of awaits (lazy imports, position,
+// reverse geocode, gazetteer chunk) ending in autoFillCapturePlace, after which
+// TodayView sets the chip synchronously. Tests await that real hand-off instead
+// of polling the DOM against findBy's 1 s wall-clock budget, which a loaded CI
+// box can exceed just rendering TodayView twice. The real function still runs.
+const { placeChosen } = vi.hoisted(() => {
+  let waiters: Array<() => void> = [];
+  return {
+    placeChosen: {
+      next: () => new Promise<void>(resolve => { waiters.push(resolve); }),
+      fire: () => { const w = waiters; waiters = []; w.forEach(resolve => resolve()); },
+    },
+  };
+});
+vi.mock('@/lib/capturePlace', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/capturePlace')>();
+  return {
+    ...real,
+    autoFillCapturePlace: (...args: Parameters<typeof real.autoFillCapturePlace>) => {
+      try { return real.autoFillCapturePlace(...args); } finally { placeChosen.fire(); }
+    },
+  };
+});
 
 // The cut-out model and canvas work: faked at the edge. The real keepsake pipeline
 // (analyse, compose the die-cut edge, pick the object) runs on top of them.
@@ -101,15 +124,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// Type into the composer and wait until the auto "here" place has been chosen
+// and rendered (inside act, so React has flushed the chip when this returns).
+async function typeAndAwaitPlace(value: string) {
+  const chosen = placeChosen.next();
+  fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value } });
+  await act(() => chosen);
+}
+
 describe('TodayView quick capture', () => {
   it('sends typed text with the auto-attached place chip to onAddMoment', async () => {
     const { onAddMoment } = renderToday();
-    const input = screen.getByPlaceholderText('What happened?');
-    fireEvent.change(input, { target: { value: 'Iced latte by the window' } });
-
     // The place chip is attached automatically once a draft exists.
-    await screen.findByText('Joe Coffee');
-    await waitFor(() => expect(screen.getByText(/· here/)).toBeInTheDocument());
+    await typeAndAwaitPlace('Iced latte by the window');
+    expect(screen.getByText('Joe Coffee')).toBeInTheDocument();
+    expect(screen.getByText(/· here/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
@@ -128,14 +157,14 @@ describe('TodayView quick capture', () => {
     const { reversePlace } = await import('@/lib/geoClient');
     vi.mocked(reversePlace).mockResolvedValueOnce({ name: '', city: 'Hoboken', lat: 40.8, lng: -73.96, category: 'other' });
     const first = renderToday();
-    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'walk' } });
-    await screen.findByText('Hoboken');
+    await typeAndAwaitPlace('walk');
+    expect(screen.getByText('Hoboken')).toBeInTheDocument();
     first.unmount();
 
     vi.mocked(reversePlace).mockRejectedValueOnce(new Error('geocoder down'));
     const { onAddMoment } = renderToday();
-    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'walk' } });
-    await screen.findByText('New York');
+    await typeAndAwaitPlace('walk');
+    expect(screen.getByText('New York')).toBeInTheDocument();
     expect(screen.queryByText(/current location|当前位置/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
@@ -162,8 +191,8 @@ describe('TodayView quick capture', () => {
 
   it('removing the place chip sends the moment without a location', async () => {
     const { onAddMoment } = renderToday();
-    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'Quiet walk' } });
-    await screen.findByText('Joe Coffee');
+    await typeAndAwaitPlace('Quiet walk');
+    expect(screen.getByText('Joe Coffee')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove place' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
@@ -1100,8 +1129,8 @@ describe('A dish stuck on from the food wheel', () => {
     expect(screen.queryByTestId('recap-mini-card')).toBeNull();
     const sticker = within(entry).getByTestId('recap-sticker');
     expect(sticker).toHaveAttribute('data-sticker', 'dish-udon');
-    // About 42% of a phone, never over 180px; the art is the whole sticker.
-    expect(within(entry).getByTestId('recap-dish').className).toContain('w-[min(42vw,180px)]');
+    // Sticker-sized (owner: the 180px dish looked awful): 30% of a phone, never over 120px; the art is the whole sticker.
+    expect(within(entry).getByTestId('recap-dish').className).toContain('w-[min(30vw,120px)]');
     expect(within(entry).getByTestId('dish-doodle-udon')).toBeInTheDocument();
     const words = within(entry).getByTestId('recap-words');
     expect(words).toHaveTextContent('09:00');
