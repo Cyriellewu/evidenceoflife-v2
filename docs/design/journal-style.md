@@ -566,6 +566,35 @@ Owner: "The Map needs a redesign. The only thing I'm happy with is the globe; ev
 
 Owner, on a phone screenshot of the drawn "Vietnamese pho" note: "抽出来为啥没有贴纸" (why is there no sticker on the pick?). The doodle cut in the small-note pass (#380) is reversed: the taped note now shows the dish's die-cut sticker (the same `RecapSticker` the Recap gets once stuck, 88px) above the handwritten name. The note stays small; the cup, buttons and links are unchanged.
 
+## Stamp album uses the new engraved stamps (owner, 2026-12-19)
+
+Owner, on the Map's Visited cities list: "这个不错 但 stamps 列表还是旧的 很丑" (the list is good, but the stamp album still had the old, ugly stamps). The album's Travel page (`TravelStampsSection`) now draws every city and country with the same `CollectibleStamp` as the Map list (same `?stampStyle` look), and its empty slots are upright to match. The old `TravelStamp` component is removed.
+
+### Swipe reveals Delete; it never deletes by itself (2026-12-19)
+
+Owner: "不是啊task里面左滑可以出来删除哪个button点了才能删除不是划了就删了".
+A left swipe on a task or checklist row slides it open to show a red Delete
+button (iOS style). Only a tap on that button deletes. A short swipe springs
+back, and a tap on the row, a tap elsewhere or a right swipe closes it.
+Rejected: deleting as soon as the swipe passes a threshold.
+
+### Gym gets its own sticker (2026-12-19)
+
+Owner: "gym这么常见都没有对应贴纸吗？？？？" ("小小gym一下" wore the running shoe).
+Gym / workout / 健身 / 撸铁 / 练腿 … and 🏋️ 💪 now wear a dumbbell sticker: navy
+plates, tomato outer plates and a cream bar, in the existing sticker paints.
+Running, walking, yoga and swimming keep the shoe.
+
+### Landing reads less "AI" (2026-12-19)
+
+Owner: "landinglage有没有做出对应的修改 我觉得太ai了". Cut the numbered 1–4 steps
+and the three abstract outcome columns ("更少重建 / 更诚实的进展 / 更丰厚的档案").
+In their place: three real demo screens (today's tasks, the month calendar with
+photo prints, the globe with a city stamp), taped in like journal pages, each
+with one plain handwritten line. The hero Recap shot is taped too. The meta
+line is a sentence, not "A · B · C", and the closing line is "今天过得怎么样？记一笔吧。".
+Kept: the owner-approved headline, one primary CTA, no nav, FAQ.
+
 ## Phone focus timer: back to the small sheet (owner, 2026-12-20)
 Owner: the journal-page timer was too big ("不要把它弄那么大", "I prefer how it was before"), the "Started at" time picker was still hard to use, and the hand-drawn underline under the running task title looked bad.
 - **Default on phones:** the small sheet over the page and the pill with its Finish button, the same as desktop. The journal page and round bubble (design B above) stay behind `?timer=page` for comparison only.
