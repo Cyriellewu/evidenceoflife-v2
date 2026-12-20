@@ -7,7 +7,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { STICKER_LAB_PATH, tabForSheet, type SheetKey } from '@/components/navConfig';
 import { toast } from 'sonner';
 import { anchoredTodayStr } from '@/lib/demoAnchor';
-import { addMealToDay, type MealSlot } from '@/lib/foodWheel';
 import { useDues } from '@/hooks/useDues';
 import { pickUpcoming, dueDayKeys, dueTitlesByDay } from '@/lib/upcomingGlance';
 import { DueNotifications } from '@/components/DueNotifications';
@@ -626,6 +625,18 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     });
   }, [moments, deleteMoment, restoreMoment, lang]);
 
+  // A task deleted from its Recap editor: same Undo as a moment deleted there.
+  const handleDeleteTodoFromRecap = useCallback((id: string) => {
+    const snapshot = todos.find(t => t.id === id);
+    void deleteTodo(id);
+    if (!snapshot) return;
+    showUndoToast({
+      description: lang === 'zh' ? `已删除“${snapshot.title}”` : `Deleted “${snapshot.title}”`,
+      undoLabel: lang === 'zh' ? '撤销' : 'Undo',
+      onUndo: () => { void restoreTodo(snapshot); },
+    });
+  }, [todos, deleteTodo, restoreTodo, lang]);
+
   // Postmarks sheet, one home each: Profile's Collection opens Keepsakes only, the Map's stamp strip "See all" opens Travel only.
   const [postmarksTab, setPostmarksTab] = useState<'keepsakes' | 'travel'>('keepsakes');
   const openPostmarks = useCallback((tab: 'keepsakes' | 'travel') => {
@@ -670,12 +681,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   });
   // Back closes the food card through its Drawer/Dialog (components/ui: one entry, see useBackToClose).
 
-  // The food wheel's "Eat this today": the meal goes in through the same addTodo
-  // every task uses (so demo mode, Today, Recap and Calendar all see it).
-  const eatThisToday = useCallback(
-    (title: string, slot: MealSlot) => addMealToDay({ addTodo, updateTodo }, title, selectedDate, slot),
-    [addTodo, updateTodo, selectedDate],
-  );
   // "Stick on today" always lands on today's page (the real date, or the demo's pinned day),
   // even while another day is being viewed, and then jumps straight to that Recap page.
   const [stuckMomentId, setStuckMomentId] = useState<string | null>(null);
@@ -790,6 +795,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               historyMoments={moments}
               importedEvents={dateImportedEvents}
               onUpdateTodo={updateTodo}
+              onDeleteTodo={handleDeleteTodoFromRecap}
               onUpdateImportedEvent={updateImportedEvent}
               wakeHour={profile?.wake_hour ?? 8}
               wakeMinute={profile?.wake_minute ?? 0}
@@ -947,7 +953,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
         </main>
       </div>
 
-      <FoodDrawSheet open={foodOpen} onOpenChange={setFoodOpen} onStickToday={stickOnToday} onEatToday={eatThisToday} />
+      <FoodDrawSheet open={foodOpen} onOpenChange={setFoodOpen} onStickToday={stickOnToday} />
 
       {/* Global Focus Overlay */}
       {globalFocusId && (() => {

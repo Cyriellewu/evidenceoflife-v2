@@ -38,10 +38,10 @@ test('opens over the Recap, Esc and a tap outside come back, then draw a small n
   await expect(card.getByTestId('food-cup')).toHaveCount(0);
   const noteBox = (await note.boundingBox())!;
   expect(noteBox.width).toBeLessThan(page.viewportSize()!.width * 0.7);
-  await expect(card.getByTestId('food-wheel-actions').getByRole('button')).toHaveText(['Draw again', 'Stick on today']);
-
-  // The primary action is the sticker; planning on the timeline is a quiet secondary link.
-  await expect(page.getByTestId('food-wheel-eat')).toContainText("Or plan it on today’s timeline");
+  // One action by the note; Draw again is a quiet foot link; no timeline-plan link (owner: too many buttons).
+  await expect(card.getByTestId('food-wheel-actions').getByRole('button')).toHaveText(['Stick on today']);
+  await expect(card.getByTestId('food-wheel-again')).toHaveText('Draw again');
+  await expect(page.getByTestId('food-wheel-eat')).toHaveCount(0);
   await page.getByTestId('food-wheel-stick').dblclick(); // a double tap must still make one entry
 
   // Stick on today closes the card onto today's Recap, with the sticker on the page.
@@ -50,11 +50,11 @@ test('opens over the Recap, Esc and a tap outside come back, then draw a small n
   await expect(entry).toHaveCount(1);
   await expect(entry.getByTestId('recap-dish')).toBeVisible();
   await expect(entry.getByTestId('recap-words')).toContainText(name);
-  // Big die-cut sticker (not the 38px chip), words beside it, no card or paper around either.
+  // Sticker-sized die-cut dish (bigger than the 38px chip, at most 120px), words beside it, no card or paper around either.
   const box = await entry.getByTestId('recap-dish').boundingBox();
   const vw = page.viewportSize()!.width;
-  expect(box!.width).toBeGreaterThan(vw * 0.38);
-  expect(box!.width).toBeLessThanOrEqual(181);
+  expect(box!.width).toBeGreaterThan(vw * 0.25);
+  expect(box!.width).toBeLessThanOrEqual(121);
   expect(await entry.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   expect(await entry.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
   await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toHaveCount(1);

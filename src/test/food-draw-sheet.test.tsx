@@ -60,7 +60,7 @@ describe('FoodDrawSheet container', () => {
     for (const h of screen.queryAllByRole('heading')) expect(h.className).toContain('sr-only');
   });
 
-  it('the result is a small sticky note with the dish sticker and name, then Draw again and Stick on today', () => {
+  it('the result is a small sticky note with the dish sticker and name, then Stick on today (Draw again in the foot)', () => {
     render(<FoodDrawSheet open onOpenChange={() => {}} random={() => 0} onStickToday={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Draw a stick' }));
     const note = screen.getByTestId('food-wheel-result-sticker');
@@ -71,8 +71,10 @@ describe('FoodDrawSheet container', () => {
     // The cup and the big "Draw again" under it give way to the note.
     expect(screen.queryByTestId('food-cup')).toBeNull();
     expect(screen.queryByTestId('food-wheel-line')).toBeNull();
+    // Owner (2026-12-20): the buttons after a draw were too many. One action by the note; Draw again is a foot link.
     const actions = screen.getByTestId('food-wheel-actions');
-    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Draw again', 'Stick on today']);
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Stick on today']);
+    expect(screen.getByRole('button', { name: 'Draw again' }).getAttribute('data-testid')).toBe('food-wheel-again');
     // Long names wrap on the note instead of being cut.
     expect(screen.getByTestId('food-wheel-result-name').className).toContain('break-words');
     expect(screen.getByTestId('food-wheel-result-name').className).not.toContain('truncate');

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { MapView } from '@/components/views/MapView';
+import { loadGazetteer } from '@/lib/placeGeo';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
 
 vi.mock('@/integrations/supabase/client', () => ({
@@ -18,6 +19,12 @@ vi.mock('@/lib/neighborhoods', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/neighborhoods')>()),
   loadNewYorkNeighborhoods: vi.fn().mockResolvedValue({ type: 'FeatureCollection', features: [] }),
 }));
+
+// MapView names cities only after the offline gazetteer chunk (a ~110 KB module)
+// has loaded. Loading it inside a test put that cold import inside findBy's 1 s
+// wall-clock window, which a loaded machine misses; load it once up front so the
+// tests wait only on rendering. (beforeAll: a hook, so it has its own timeout.)
+beforeAll(() => loadGazetteer());
 
 const visit = (id: string, date: string) => ({ id, place_id: 'x', moment_id: null, date, note: null, photos: [] as string[] });
 const spot = (id: string, name: string, lat: number, lng: number, dates: string[]) => ({
@@ -38,16 +45,18 @@ const nyc: CityWithPlaces = {
   ],
 };
 
-function openCity() {
-  // focusPlace opens the city view directly, like tapping a moment's location.
-  return render(<MapView moments={[]} placesData={{ cities: [nyc], loading: false }} focusPlace={{ name: 'Joe Coffee', lat: 40.8057, lng: -73.9655, token: 1 }} />);
+// focusPlace opens the city view directly, like tapping a moment's location.
+// Render inside async act so MapView's effect chain (gazetteer ready, cities
+// clustered, focus applied) has flushed before the test looks: no polling
+// against findBy's 1 s wall-clock budget.
+async function openCity() {
+  return act(async () => render(<MapView moments={[]} placesData={{ cities: [nyc], loading: false }} focusPlace={{ name: 'Joe Coffee', lat: 40.8057, lng: -73.9655, token: 1 }} />));
 }
 
 describe('Map city view', () => {
   it('puts the search pill in the "All places" row and expands it on tap', async () => {
-    openCity();
-    // First render in the file pays the cold Leaflet/geo import (~1.1s in jsdom).
-    const row = await screen.findByTestId('places-heading-row', {}, { timeout: 5000 });
+    await openCity();
+    const row = screen.getByTestId('places-heading-row');
     const pill = within(row).getByRole('button', { name: 'Search places' });
     expect(within(row).getByRole('heading', { name: /map\.allPlaces/ })).toBeTruthy();
     // Not in the category chip toolbar any more.
@@ -64,8 +73,8 @@ describe('Map city view', () => {
   // Owner (2026-12): no "All › United States › New York" row; one back arrow + the city, and Back returns to the globe.
   it('shows the city with one back arrow instead of a breadcrumb, and the arrow goes back one level', async () => {
     window.history.replaceState({ base: true }, '', '/demo-app');
-    openCity();
-    await screen.findByTestId('places-heading-row');
+    await openCity();
+    screen.getByTestId('places-heading-row');
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
     expect(screen.getByText('New York', { selector: '[aria-current="page"]' })).toBeTruthy();
@@ -76,15 +85,15 @@ describe('Map city view', () => {
   });
 
   it('no longer has the NYC neighborhoods toggle next to the search', async () => {
-    openCity();
-    await screen.findByTestId('places-heading-row');
+    await openCity();
+    screen.getByTestId('places-heading-row');
     expect(screen.queryByRole('button', { name: /neighborhoods/i })).toBeNull();
     expect(screen.queryByTitle(/NYC neighborhoods/i)).toBeNull();
   });
 
   it('merges the duplicate building and nests the campus places under Columbia University', async () => {
-    openCity();
-    const columbia = await screen.findByRole('button', { name: /Columbia University/ });
+    await openCity();
+    const columbia = screen.getByRole('button', { name: /Columbia University/ });
     expect(columbia.getAttribute('aria-expanded')).toBe('true');
     expect(columbia.textContent).toContain('3 places');
     // 3333 Broadway + 333 Broadway collapse into one row (the more visited label).
@@ -101,9 +110,9 @@ describe('Map city view', () => {
     // jsdom has no layout: give the map box a size so Leaflet initialises.
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 400, height: 400, top: 0, left: 0, right: 400, bottom: 400, x: 0, y: 0, toJSON: () => ({}) });
-    openCity();
+    await openCity();
     const container = document.body;
-    await screen.findByTestId('places-heading-row');
+    screen.getByTestId('places-heading-row');
     await vi.waitFor(() => expect(container.querySelector('.leaflet-marker-icon.map-doodle-pin svg[data-doodle-pin]')).toBeTruthy());
     expect(container.querySelector('.map-dot-marker')).toBeNull();
     rect.mockRestore();

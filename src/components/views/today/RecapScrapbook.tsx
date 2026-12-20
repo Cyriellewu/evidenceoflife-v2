@@ -19,8 +19,8 @@ const TILE = 'relative min-w-0 rounded-[3px] bg-white/90 p-1 pb-2.5 shadow-[0_1p
 const PRINT = 'relative h-full w-full overflow-hidden rounded-[1px] bg-muted/30';
 const IMG = 'block h-full w-full cursor-pointer object-cover';
 
-/** The die-cut dish on the page is drawn at this size and scaled by CSS (42% of a phone, 200px on desktop). */
-const DISH_STICKER_PX = 180;
+/** The die-cut dish on the page is drawn at this size and scaled by CSS (120px on a phone, 140px on desktop). */
+const DISH_STICKER_PX = 140;
 
 export interface KeepsakePostmarkInfo {
   /** The place the keepsake was kept at; left out when the moment has none. */
@@ -579,8 +579,8 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
       />
     );
     const artClass = cn(
-      'relative block aspect-square w-[min(42vw,180px)] flex-shrink-0 lg:w-[200px]',
-      'drop-shadow-[0_0_0.6px_hsl(var(--foreground)/0.5)] drop-shadow-[0_2px_3px_hsl(var(--foreground)/0.3)]',
+      // Owner: the 180px dish looked awful. A sticker-sized dish (its own die-cut rim and lift shadow, no extra glow).
+      'relative block aspect-square w-[min(30vw,120px)] flex-shrink-0 lg:w-[140px]',
       press && 'dish-stick-on',
     );
     return (
