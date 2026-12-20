@@ -7,7 +7,8 @@ const index = readFileSync('src/pages/Index.tsx', 'utf8');
 describe('B4 integration wiring in Index', () => {
   it('passes onStickToday (the moment writer) to the food wheel', () => {
     expect(index).toMatch(/<FoodDrawSheet[^>]*onStickToday=\{stickOnToday\}/);
-    expect(index).toMatch(/<FoodDrawSheet[^>]*onEatToday=\{eatThisToday\}/);
+    // The timeline-plan action was cut (owner: too many buttons after a draw).
+    expect(index).not.toMatch(/onEatToday/);
   });
 });
 

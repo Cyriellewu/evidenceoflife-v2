@@ -59,15 +59,15 @@ test.describe('synthetic demo', () => {
     await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     await preview.locator('..').getByRole('button').click();
     await expect(page.getByTestId('recap-notes-toggle')).toHaveCount(0);
-    await expect(page.getByText('07:48 → 08:18', { exact: true })).toHaveCount(0);
     await page.getByText('Draft project notes', { exact: true }).last().click();
-    await expect(page.getByText('07:48 → 08:18', { exact: true })).toBeVisible();
+    // A task opens the same editor as a moment: title, note, start and end time.
+    await expect(page.getByLabel('Start time')).toHaveValue('07:48');
+    await expect(page.getByLabel('End time')).toHaveValue('08:18');
 
     const title = 'Check for career fair and cancel handshake registration before the deadline';
-    // The task editor is one box: the title input, then the note line under it.
-    const titleInput = page.getByTestId('recap-todo-note-input').locator('xpath=preceding-sibling::input');
+    const titleInput = page.getByTestId('recap-todo-edit-text');
     await titleInput.fill(title);
-    await titleInput.press('Enter');
+    await page.getByRole('button', { name: 'Save' }).click();
 
     const titleNode = page.getByText(title, { exact: true });
     await expect(titleNode).toBeVisible();

@@ -135,8 +135,8 @@ describe('timeline journal polish', () => {
   it('block actions use doodle icons, keep their aria-labels, and no Lucide pencil/timer', () => {
     const { container } = render(viewWithTimer([todo()]));
     const block = blockOf('Write report');
-    const rename = within(block).getByRole('button', { name: 'Rename' });
-    expect(within(rename).getByTestId('doodle-icon-note')).toBeTruthy();
+    // No Rename button: tapping the block opens the shared editor instead.
+    expect(within(block).queryByRole('button', { name: 'Rename' })).toBeNull();
     const timer = within(block).getByRole('button', { name: /focus timer/i });
     expect(within(timer).getByTestId('doodle-icon-clock')).toBeTruthy();
     expect(container.querySelector('.lucide-pencil, .lucide-timer')).toBeNull();
@@ -150,10 +150,15 @@ describe('timeline journal polish', () => {
     const state = (title: string) => blockOf(title).querySelector('[data-block-toolbar]')!.getAttribute('data-block-toolbar');
     expect(state('Write report')).toBe('closed');
     expect(state('Second task')).toBe('closed');
+    // A tap opens the shared editor and selects the block; once the editor is
+    // closed, the block's toolbar (timer, back to list…) is still there.
+    const closeEditor = () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(blockOf('Write report'));
+    closeEditor();
     expect(state('Write report')).toBe('open');
     expect(state('Second task')).toBe('closed');
     fireEvent.click(blockOf('Second task'));
+    closeEditor();
     expect(state('Write report')).toBe('closed');
     expect(state('Second task')).toBe('open');
     fireEvent.pointerDown(container.querySelector('[data-plan-timeline="true"]') as HTMLElement);

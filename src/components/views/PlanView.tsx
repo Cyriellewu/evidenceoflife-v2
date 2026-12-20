@@ -1815,6 +1815,25 @@ export function PlanView({
     return () => window.removeEventListener('resize', measure);
   }, [isMobile]);
   const desktopSplitHeight = splitTop != null ? `calc(100dvh - ${splitTop + 16}px)` : 'calc(100vh - 180px)';
+  // Desktop: the fixed composer has no fill (ruled), so the task list must end
+  // above it rather than scroll underneath — rows used to sit under the + /
+  // placeholder / mic. Follow the composer's real height (it grows when the
+  // options row opens) into --plan-composer-room on the task column.
+  const composerRoomObserver = useRef<ResizeObserver | null>(null);
+  const taskComposerDockRef = useCallback((el: HTMLDivElement | null) => {
+    composerRoomObserver.current?.disconnect();
+    composerRoomObserver.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const sync = () => {
+      const h = el.getBoundingClientRect().height;
+      // 8px gap between the last row and the composer's top edge.
+      if (h > 0) taskColumnRef.current?.style.setProperty('--plan-composer-room', `${Math.ceil(h) + 8}px`);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    composerRoomObserver.current = observer;
+  }, []);
   const [mobilePane, setMobilePaneState] = useState<PlanMobilePane>(() => readPlanMobilePane());
   const showListPane = !isMobile || mobilePane === 'list';
   const showTimelinePane = !isMobile || mobilePane === 'timeline';
@@ -3183,16 +3202,17 @@ export function PlanView({
             isMobile ? 'w-full border-r-0' : 'flex-1 border-r border-border/20',
             !showListPane && 'hidden',
           )}
-          style={{ maxHeight: isMobile ? 'calc(100dvh - 220px)' : desktopSplitHeight }}
+          style={{ maxHeight: isMobile ? 'calc(100dvh - 220px)' : `calc(${desktopSplitHeight} - var(--plan-composer-room, 3.75rem))` }}
         >
           <div data-today-pane className="recap-paper flex-1 overflow-y-auto min-h-0">
           <div
             className={cn(
               'flex min-h-full flex-col px-2 space-y-1',
-              // Composer room, plus the timer pill's own height while one shows (pm-05).
+              // Phone: composer room. Desktop: the pane already ends above the composer
+              // (--plan-composer-room), so only a little air. Both keep the timer pill's height while one shows (pm-05).
               isMobile
                 ? 'pb-[max(10rem,var(--timer-pill-reserve,0px))]'
-                : 'pb-[max(7rem,var(--timer-pill-reserve,0px))]',
+                : 'pb-[max(1.5rem,var(--timer-pill-reserve,0px))]',
             )}
           >
               {/* Upcoming is a page reached from here, not a nav row. With nothing due it is a quiet line, no link. */}
@@ -3503,6 +3523,8 @@ export function PlanView({
           {/* Fixed task input rendered separately so it stays at the current viewport bottom */}
           {!showOverlayForId && !voiceSheetOpen && showListPane && taskInputDock && (
             <div
+              ref={isMobile ? undefined : taskComposerDockRef}
+              data-testid="plan-task-composer-dock"
               className="today-dock-shift fixed z-[55] pointer-events-none"
               style={{
                 left: taskInputDock.left,

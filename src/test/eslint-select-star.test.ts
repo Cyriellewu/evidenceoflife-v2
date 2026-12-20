@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { ESLint } from 'eslint';
 
 const eslint = new ESLint({ overrideConfigFile: 'eslint.config.js' });
@@ -9,6 +9,12 @@ async function restrictedSyntaxErrors(code: string) {
 }
 
 describe("lint rule: no .select('*')", () => {
+  // The first lintText pays ESLint's one-off start-up: loading eslint.config.js,
+  // its plugins and the TypeScript parser (~1 s idle, well over 5 s on a loaded
+  // machine). That is setup, not the rule under test, so do it once here with
+  // its own budget instead of inside the first test's 5 s timeout.
+  beforeAll(() => eslint.lintText('', { filePath: 'src/__lint_fixture__.ts' }), 30_000);
+
   it("flags .select('*') and .select(\"*\")", async () => {
     expect(await restrictedSyntaxErrors("declare const q: any;\nq.from('t').select('*');\n")).toHaveLength(1);
     expect(await restrictedSyntaxErrors('declare const q: any;\nq.from("t").select("*");\n')).toHaveLength(1);
