@@ -4,14 +4,14 @@ import { Composer, ComposerIconButton } from '@/components/composer/Composer';
 import { DayRouteCard } from '@/components/views/DayRouteSheet';
 import { useAuth } from '@/hooks/useAuth';
 import { trackEvent } from '@/lib/analytics';
-import { Fragment, Suspense, lazy, useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect, ChangeEvent } from 'react';
+import { Fragment, Suspense, lazy, useMemo, useState, useRef, useCallback, useEffect, ChangeEvent } from 'react';
 import type { PostcardRequest } from '@/components/PostcardSheet';
 import { postcardTextFor } from '@/lib/postcard/input';
 import { autoClassifyTag } from '@/lib/autoTag';
 import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { classifyMood } from '@/lib/moodClassifier';
-import { MapPin, Image, Camera, Send, X, Smile, Pencil, Trash2, Check, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
+import { MapPin, Camera, Send, X, Smile, Pencil, Trash2, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
 import { RecapOptionRow, detectAutoTags } from '@/components/InputPlusMenu';
 import { ComposerPlusButton } from '@/components/composer/ComposerOptions';
 import { useReminders } from '@/hooks/useReminders';
@@ -94,6 +94,8 @@ import {
   buildYesterdayNudge,
 } from './today/todayHelpers';
 import { buildTodoEditPatch, todoEditSpan } from './today/todoEdit';
+import { momentEditValues, momentTimeUpdate } from './today/momentEdit';
+import { EntryEditor, type EntryKind, type EntryEditorValues } from './today/EntryEditor';
 import {
   MomentTimerSummary,
   ImportedEventTimeEditor,
@@ -371,40 +373,11 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const [liftedMiniIds, setLiftedMiniIds] = useState<Set<string>>(new Set());
   const toggleMergeExpand = (id: string) => setExpandedMergeIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleStreamExpand = (id: string) => setExpandedStreamIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const [editText, setEditText] = useState('');
-  // The editor shows the title and, under it, a visible "Write a note…" line
-  // (the note used to hide on the lines under the title, with nothing saying so).
-  const editTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const editNoteRef = useRef<HTMLTextAreaElement | null>(null);
-  const [editDetailText, setEditDetailText] = useState<string | null>(null);
-  // A new line in the title (Enter on a phone, or pasted lines) moves on to the note.
-  const setEditTitleText = useCallback((v: string) => {
-    const nl = v.indexOf('\n');
-    if (nl === -1) { setEditText(v); return; }
-    setEditText(v.slice(0, nl));
-    const moved = v.slice(nl + 1);
-    setEditDetailText(prev => [moved, prev ?? ''].filter(Boolean).join('\n'));
-    requestAnimationFrame(() => {
-      const el = editNoteRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(moved.length, moved.length);
-    });
-  }, []);
-  const [editEmoji, setEditEmoji] = useState<string | null>(null);
-  const [editLocation, setEditLocation] = useState<{ name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' } | null>(null);
-  const [editPhotos, setEditPhotos] = useState<string[]>([]);
-  const [editTags, setEditTags] = useState<string[]>([]);
-  // Time is edited inside the same card and saved with the same Save button
-  // (it used to have its own ✓/✗ — two saves in one card). null = no time row.
-  const [editTimeStart, setEditTimeStart] = useState<string | null>(null);
-  const [editTimeEnd, setEditTimeEnd] = useState('');
+  // What the open editor started from (see EntryEditor, shared with the Plan timeline).
+  const [editSeed, setEditSeed] = useState<{ kind: EntryKind; values: EntryEditorValues; focus: 'title' | 'notes' } | null>(null);
   const editMomentRef = useRef<Moment | null>(null);
   const editTodoRef = useRef<Todo | null>(null);
   const editTodoShownRef = useRef<{ at: Date; end?: Date | null }>({ at: new Date(0) });
-  // Which field the one moment editor opens on: title (tap title / pencil) or notes ("Add note" / tap note).
-  const [editFocus, setEditFocus] = useState<'title' | 'notes'>('title');
-  const [editLocationOpen, setEditLocationOpen] = useState(false);
   // Recap (read) card: which moment is searching for a brand-new place.
   const [placeSearchMomentId, setPlaceSearchMomentId] = useState<string | null>(null);
   const placeOptions = useMemo(
@@ -412,10 +385,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     [savedPlaces, historyMoments, allMoments],
   );
   const [editEmojiOpen, setEditEmojiOpen] = useState(false);
-  const editFileInputRef = useRef<HTMLInputElement>(null);
   
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const editRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // "Cut out" on the draft's one photo turns it into a keepsake sticker (see useKeepsakeCapture).
   const [keptPhoto, setKeptPhoto] = useState<KeptPhoto | null>(null);
@@ -812,18 +783,6 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     return () => cancelAnimationFrame(raf);
   }, [stuckMomentId, todayMode, momentCount]);
 
-  // Click outside saves, through the same saveEdit as the Save button (so time edits aren't dropped).
-  const saveEditRef = useRef<() => void>(() => {});
-  useEffect(() => {
-    if (!editingMoment) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target?.closest('[data-edit-popover="true"]')) return;
-      if (editRef.current && !editRef.current.contains(target as Node)) saveEditRef.current();
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [editingMoment]);
 
   // Inline timeline insertion handler
   const handleInlineInsert = useCallback(async (timeStr: string) => {
@@ -1129,171 +1088,71 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   };
 
   const startEdit = (moment: Moment, focus: 'title' | 'notes' = 'title') => {
-    const { subtitle, detail } = parseSubtitleDetail(moment.text);
-    setEditingMoment(moment.id);
-    setEditFocus(focus);
-    setEditText(subtitle);
-    setEditDetailText(detail ?? '');
-    setEditEmoji(moment.emoji || null);
-    setEditLocation(moment.location ? { ...moment.location, category: moment.location.category || 'other' } : null);
-    setEditPhotos(uniquePhotoList(moment.photos || []));
-    setEditTags(moment.tags || []);
     editMomentRef.current = moment;
     editTodoRef.current = null;
-    setEditTimeStart(moment.timer_started_at ? format(parseISO(moment.timer_started_at), 'HH:mm') : null);
-    setEditTimeEnd(moment.timer_ended_at ? format(parseISO(moment.timer_ended_at), 'HH:mm') : '');
+    setEditSeed({ kind: 'moment', values: momentEditValues(moment), focus });
+    setEditingMoment(moment.id);
   };
 
   /** Open a task in the same editor as a moment: title, note, start/end time,
-   *  tags and delete. Saves back to the task row (see saveEdit). Place and photos
-   *  stay moment-only: the todos table has no place columns, and task photos
-   *  would be stored inline in the row. `shownAt`/`shownEnd` are where the card
-   *  sits in the Recap when the task has no timer or plan of its own. */
+   *  tags and delete. Saves back to the task row (see saveEdit). `shownAt` /
+   *  `shownEnd` are where the card sits in the Recap when the task has no timer
+   *  or plan of its own. */
   const startTodoEdit = (todo: Todo, shownAt: Date, shownEnd?: Date | null) => {
-    setEditingMoment(todo.id);
-    setEditFocus('title');
-    setEditText(todo.title);
-    setEditDetailText(todo.note ?? '');
-    setEditEmoji(null);
-    setEditLocation(null);
-    setEditPhotos([]);
-    setEditTags(todo.tags || []);
     editMomentRef.current = null;
     editTodoRef.current = todo;
     editTodoShownRef.current = { at: shownAt, end: shownEnd };
     const span = todoEditSpan(todo, shownAt, shownEnd);
-    setEditTimeStart(span.start);
-    setEditTimeEnd(span.end);
+    setEditSeed({
+      kind: 'todo',
+      values: { title: todo.title, note: todo.note ?? '', location: null, photos: [], tags: todo.tags || [], start: span.start, end: span.end },
+      focus: 'title',
+    });
+    setEditingMoment(todo.id);
   };
 
   // Editing a moment with no time or place: a newly added photo's EXIF fills
   // the empty one (shown as the usual time / place chips, editable before Save).
-  const prefillEditFromPhotos = async (files: File[]) => {
+  const prefillEditFromPhotos = async (files: File[], has: { time: boolean; place: boolean }) => {
     const original = editMomentRef.current;
-    if (!original) return;
+    if (!original) return {};
     const { readPhotoExif, photoPrefill } = await import('@/lib/photoExif');
     const exifs = await Promise.all(files.map(f => readPhotoExif(f)));
-    if (editMomentRef.current?.id !== original.id) return;
+    if (editMomentRef.current?.id !== original.id) return {};
     const fill = photoPrefill(exifs, {
       dateKey: format(parseISO(original.date || original.createdAt), 'yyyy-MM-dd'),
-      hasTime: editTimeStart !== null,
-      hasPlace: editLocation !== null,
+      hasTime: has.time,
+      hasPlace: has.place,
     });
-    if (fill.time) setEditTimeStart(prev => prev ?? fill.time!);
-    if (!fill.coords) return;
-    const place = await placeForCoords(fill.coords).catch(() => null);
-    if (place && editMomentRef.current?.id === original.id) setEditLocation(prev => prev ?? place);
+    const place = fill.coords ? await placeForCoords(fill.coords).catch(() => null) : null;
+    if (editMomentRef.current?.id !== original.id) return {};
+    return { time: fill.time ?? undefined, place };
   };
 
-  const handleEditFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.currentTarget.files || []);
-    // Clear before validation/read so rejected files and retries never stick.
-    e.currentTarget.value = '';
-    if (!files.length) return;
-    const validFiles = files.filter(f => validatePhotoFile(f));
-    if (!canAddMorePhotos(editPhotos.length, validFiles.length)) return;
-    void prefillEditFromPhotos(validFiles);
-
-    validFiles.forEach(file => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const dataUrl = event.target?.result as string;
-        if (dataUrl) {
-          setEditPhotos(prev => uniquePhotoList([...prev, dataUrl]));
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-    
-  };
-
-  const removeEditPhoto = (index: number) => {
-    setEditPhotos(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const saveEdit = () => {
+  const saveEdit = (values: EntryEditorValues) => {
     const todoOriginal = editTodoRef.current;
     if (editingMoment && todoOriginal?.id === editingMoment) {
-      const patch = buildTodoEditPatch(todoOriginal, {
-        title: editText,
-        note: editDetailText ?? '',
-        tags: editTags,
-        start: editTimeStart,
-        end: editTimeEnd,
-      }, todoEditSpan(todoOriginal, editTodoShownRef.current.at, editTodoShownRef.current.end));
+      const patch = buildTodoEditPatch(todoOriginal, values,
+        todoEditSpan(todoOriginal, editTodoShownRef.current.at, editTodoShownRef.current.end));
       if (patch) onUpdateTodo?.(todoOriginal.id, patch);
-      editTodoRef.current = null;
-      setEditingMoment(null);
-      return;
-    }
-    if (editingMoment && onEditMoment) {
-      const finalText = joinTitleNote(editText, editDetailText);
-      const timeUpdate: Partial<Moment> = {};
+    } else if (editingMoment && onEditMoment) {
       const original = editMomentRef.current;
-      if (original?.id === editingMoment && original.timer_started_at && editTimeStart) {
-        const origStart = format(parseISO(original.timer_started_at), 'HH:mm');
-        const origEnd = original.timer_ended_at ? format(parseISO(original.timer_ended_at), 'HH:mm') : '';
-        if (editTimeStart !== origStart || editTimeEnd !== origEnd) {
-          const fallbackDateStr = format(parseISO(original.date || original.createdAt), 'yyyy-MM-dd');
-          const span = buildTimerSpanISO(editTimeStart, editTimeEnd || editTimeStart, {
-            anchorISO: original.timer_started_at,
-            fallbackDateStr,
-          });
-          if (span) {
-            Object.assign(timeUpdate, editTimeEnd
-              ? { timer_started_at: span.startISO, timer_ended_at: span.endISO, timer_seconds: span.seconds }
-              : { timer_started_at: span.startISO });
-          }
-        }
-      } else if (original?.id === editingMoment && !original.timer_started_at && editTimeStart) {
-        // A time prefilled from a photo's EXIF on a moment that had none.
-        const span = buildTimerSpanISO(editTimeStart, editTimeEnd || editTimeStart, {
-          fallbackDateStr: format(parseISO(original.date || original.createdAt), 'yyyy-MM-dd'),
-        });
-        if (span) {
-          Object.assign(timeUpdate, editTimeEnd
-            ? { timer_started_at: span.startISO, timer_ended_at: span.endISO, timer_seconds: span.seconds }
-            : { timer_started_at: span.startISO });
-        }
-      }
       onEditMoment(editingMoment, {
-        text: finalText || undefined,
-        emoji: editEmoji || undefined,
-        location: editLocation ?? null,
-        photos: uniquePhotoList(editPhotos),
-        tags: editTags,
-        ...timeUpdate,
+        text: joinTitleNote(values.title, values.note) || undefined,
+        emoji: original?.emoji || undefined,
+        location: values.location ?? null,
+        photos: uniquePhotoList(values.photos),
+        tags: values.tags,
+        ...(original?.id === editingMoment ? momentTimeUpdate(original, values.start, values.end) : {}),
       } as Partial<Moment>);
     }
+    editTodoRef.current = null;
     setEditingMoment(null);
   };
-  saveEditRef.current = saveEdit;
   const cancelEdit = () => {
     editTodoRef.current = null;
     setEditingMoment(null);
   };
-
-  // The note line grows with what is written (long notes wrap, never scroll inside a tiny box).
-  useLayoutEffect(() => {
-    const el = editNoteRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [editDetailText, editingMoment]);
-
-  // Opening the editor from a note puts the caret at the end of the note;
-  // from anywhere else, at the end of the title.
-  useEffect(() => {
-    if (!editingMoment) return;
-    const id = requestAnimationFrame(() => {
-      const el = editFocus === 'notes' ? editNoteRef.current : editTextareaRef.current;
-      if (!el) return;
-      const pos = el.value.length;
-      el.focus();
-      el.setSelectionRange(pos, pos);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [editingMoment, editFocus]);
 
   useEffect(() => {
     if (todayMode === 'plan') return;
@@ -2314,159 +2173,20 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                           }
                           // The one Recap editor, shared by moments and tasks: title, note,
                           // start/end time, tags and delete; place and photos where the record has them.
-                          const renderEntryEditor = (kind: 'moment' | 'todo', onDelete?: () => void) => (
-                                <div ref={editRef} data-edit-popover="true">
-                                  <Composer
-                                    value={editText}
-                                    onChange={setEditTitleText}
-                                    onSubmit={saveEdit}
-                                    canSubmit
-                                    sendLabel={lang === 'zh' ? '保存' : 'Save'}
-                                    sendIcon={<Check size={18} strokeWidth={2.6} />}
-                                    autoFocus
-                                    textareaRef={editTextareaRef}
-                                    testId={kind === 'todo' ? 'recap-todo-edit-text' : 'moment-edit-text'}
-                                    ariaLabel={kind === 'todo' ? (lang === 'zh' ? '编辑任务' : 'Edit task') : (lang === 'zh' ? '编辑记录' : 'Edit moment')}
-                                    placeholder={t('today.placeholder')}
-                                    maxRows={{ phone: 8, desktop: 12 }}
-                                    onPaste={(e) => {
-                                      const items = e.clipboardData?.items;
-                                      if (!items) return;
-                                      for (const item of Array.from(items)) {
-                                        if (item.type.startsWith('image/')) {
-                                          e.preventDefault();
-                                          const file = item.getAsFile();
-                                          if (!file) continue;
-                                          const reader = new FileReader();
-                                          reader.onload = (ev) => {
-                                            const dataUrl = ev.target?.result as string;
-                                            if (dataUrl) setEditPhotos(prev => uniquePhotoList([...prev, dataUrl]));
-                                          };
-                                          reader.readAsDataURL(file);
-                                        }
-                                      }
-                                    }}
-                                    onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); } }}
-                                    below={(
-                                      <div className="space-y-2">
-                                        {/* The note, always visible under the title: the same quiet "Write a note…" line as a task's editor. */}
-                                        <textarea
-                                          ref={editNoteRef}
-                                          data-testid={kind === 'todo' ? 'recap-todo-note-input' : 'moment-edit-note'}
-                                          value={editDetailText ?? ''}
-                                          onChange={e => setEditDetailText(e.target.value)}
-                                          onKeyDown={e => {
-                                            if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
-                                            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveEdit(); }
-                                          }}
-                                          rows={1}
-                                          aria-label={lang === 'zh' ? '备注' : 'Note'}
-                                          placeholder={t('recap.notePlaceholder')}
-                                          className="block w-full resize-none overflow-hidden break-words border-0 bg-transparent p-0 font-handwriting leading-relaxed text-foreground/85 placeholder:text-muted-foreground/55 focus:outline-none"
-                                          style={{ fontSize: '16px' }}
-                                        />
-                                        {/* Same strip size as the view card's photo row. */}
-                                        {editPhotos.length > 0 && (
-                                          <SortablePhotoStrip photos={editPhotos} onReorder={setEditPhotos} onRemove={removeEditPhoto} size="lg" />
-                                        )}
-                                        {(editLocation || editTimeStart !== null || editTags.some(tag => tag !== KEEPSAKE_TAG)) && <div className="flex flex-wrap items-center gap-2">
-                                          {editTimeStart !== null && (
-                                            // Chips look like the place chip; the native time input sits invisibly on top so iOS still shows its wheel.
-                                            <>
-                                              <label className="relative inline-flex h-7 items-center gap-1.5 rounded-full bg-[hsl(var(--surface-inset))] px-2.5 text-footnote tabular-nums text-foreground">
-                                                <Clock size={12} className="flex-shrink-0 text-muted-foreground" />
-                                                <span>{editTimeStart}</span>
-                                                <input
-                                                  type="time"
-                                                  value={editTimeStart}
-                                                  onChange={e => e.target.value && setEditTimeStart(e.target.value)}
-                                                  aria-label={lang === 'zh' ? '开始时间' : 'Start time'}
-                                                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                                                />
-                                              </label>
-                                              <label className={cn(
-                                                'relative inline-flex h-7 items-center rounded-full px-2.5 text-footnote tabular-nums',
-                                                editTimeEnd ? 'bg-[hsl(var(--surface-inset))] text-foreground' : 'bg-[hsl(var(--surface-inset))]/60 text-muted-foreground',
-                                              )}>
-                                                <span>{editTimeEnd || (lang === 'zh' ? '+ 结束' : '+ End')}</span>
-                                                <input
-                                                  type="time"
-                                                  value={editTimeEnd}
-                                                  onChange={e => setEditTimeEnd(e.target.value)}
-                                                  aria-label={lang === 'zh' ? '结束时间' : 'End time'}
-                                                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                                                />
-                                              </label>
-                                            </>
-                                          )}
-                                          {editLocation && (
-                                            <div className="flex h-7 items-center gap-1 rounded-full bg-primary/10 pl-2.5 pr-1 text-footnote">
-                                              <PlaceChipPicker
-                                                testId="edit-place-picker"
-                                                current={editLocation}
-                                                options={placeOptions}
-                                                lang={lang}
-                                                onSelect={setEditLocation}
-                                                onClear={() => setEditLocation(null)}
-                                                onSearchNew={() => setEditLocationOpen(true)}
-                                                onViewOnMap={onFocusLocationOnMap ? () => onFocusLocationOnMap({ name: editLocation.name, lat: editLocation.lat, lng: editLocation.lng }) : undefined}
-                                              >
-                                                <button type="button" data-testid="edit-place-chip" className="flex min-w-0 items-center gap-1.5 py-1" title={lang === 'zh' ? '换个地点' : 'Change place'}>
-                                                  <MapPin size={12} className="flex-shrink-0 text-primary/80" />
-                                                  <span className="max-w-[55vw] truncate sm:max-w-[220px]">{editLocation.name}</span>
-                                                </button>
-                                              </PlaceChipPicker>
-                                              <button type="button" onClick={() => setEditLocation(null)} className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" aria-label={lang === 'zh' ? '去掉地点' : 'Remove place'}>
-                                                <X size={12} />
-                                              </button>
-                                            </div>
-                                          )}
-                                          {editTags.map((tag, ti) => tag === KEEPSAKE_TAG ? null : (
-                                            <span key={ti} className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-footnote text-primary">
-                                              <DoodleTagLabel tag={tag} className="text-caption2" />
-                                              <button type="button" onClick={() => setEditTags(prev => prev.filter((_, i) => i !== ti))} aria-label={lang === 'zh' ? '去掉标签' : 'Remove tag'}><X size={10} /></button>
-                                            </span>
-                                          ))}
-                                        </div>}
-                                      </div>
-                                    )}
-                                    leading={
-                                      <>
-                                        {kind === 'moment' && (
-                                          <>
-                                            <ComposerIconButton onClick={() => editFileInputRef.current?.click()} ariaLabel={lang === 'zh' ? '添加照片' : 'Add photo'} testId="moment-edit-photo">
-                                              <Image size={17} />
-                                            </ComposerIconButton>
-                                            <ComposerIconButton onClick={() => setEditLocationOpen(true)} active={!!editLocation} ariaLabel={lang === 'zh' ? '地点' : 'Place'}>
-                                              <MapPin size={17} />
-                                            </ComposerIconButton>
-                                          </>
-                                        )}
-                                      </>
-                                    }
-                                    trailing={
-                                      <>
-                                        {onDelete && (
-                                          <ComposerIconButton onClick={() => { editTodoRef.current = null; setEditingMoment(null); onDelete(); }} ariaLabel={lang === 'zh' ? '删除' : 'Delete'} className="hover:!text-destructive" testId="entry-edit-delete">
-                                            <Trash2 size={16} />
-                                          </ComposerIconButton>
-                                        )}
-                                        <ComposerIconButton onClick={cancelEdit} ariaLabel={lang === 'zh' ? '取消' : 'Cancel'}>
-                                          <X size={18} />
-                                        </ComposerIconButton>
-                                      </>
-                                    }
-                                  />
-                                  {kind === 'moment' && <input ref={editFileInputRef} type="file" accept="image/*" multiple onChange={handleEditFileChange} className="hidden" />}
-                                  {kind === 'moment' && editLocationOpen && (
-                                    <LocationPopover
-                                      presentation="sheet"
-                                      mapCenter={editLocation}
-                                      onSelect={(loc) => { setEditLocation(loc); setEditLocationOpen(false); }}
-                                      onClose={() => setEditLocationOpen(false)}
-                                    />
-                                  )}
-                                </div>
+                          const renderEntryEditor = (kind: EntryKind, onDelete?: () => void) => editSeed && (
+                            <EntryEditor
+                              key={editingMoment ?? ''}
+                              kind={kind}
+                              initial={editSeed.values}
+                              focus={editSeed.focus}
+                              onSave={saveEdit}
+                              onCancel={cancelEdit}
+                              onDelete={onDelete ? () => { cancelEdit(); onDelete(); } : undefined}
+                              placeholder={t('today.placeholder')}
+                              placeOptions={placeOptions}
+                              onViewOnMap={onFocusLocationOnMap}
+                              prefillFromPhotos={kind === 'moment' ? prefillEditFromPhotos : undefined}
+                            />
                           );
                           const renderSegment = (item: TaggedItem, ii: number) => {
                           const meta = cardMeta.get(item);
