@@ -569,3 +569,11 @@ Owner, on a phone screenshot of the drawn "Vietnamese pho" note: "抽出来为�
 ## Stamp album uses the new engraved stamps (owner, 2026-12-19)
 
 Owner, on the Map's Visited cities list: "这个不错 但 stamps 列表还是旧的 很丑" (the list is good, but the stamp album still had the old, ugly stamps). The album's Travel page (`TravelStampsSection`) now draws every city and country with the same `CollectibleStamp` as the Map list (same `?stampStyle` look), and its empty slots are upright to match. The old `TravelStamp` component is removed.
+
+### Swipe reveals Delete; it never deletes by itself (2026-12-19)
+
+Owner: "不是啊task里面左滑可以出来删除哪个button点了才能删除不是划了就删了".
+A left swipe on a task or checklist row slides it open to show a red Delete
+button (iOS style). Only a tap on that button deletes. A short swipe springs
+back, and a tap on the row, a tap elsewhere or a right swipe closes it.
+Rejected: deleting as soon as the swipe passes a threshold.

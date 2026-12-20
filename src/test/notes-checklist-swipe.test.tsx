@@ -48,11 +48,32 @@ function drag(el: Element, dx: number, dy = 0) {
 }
 
 describe('SwipeToDeleteRow', () => {
-  it('deletes when dragged left past the threshold', () => {
+  it('a left swipe only reveals Delete; tapping Delete deletes', () => {
     const onDelete = vi.fn();
     render(<SwipeToDeleteRow onDelete={onDelete}><span>row</span></SwipeToDeleteRow>);
     drag(screen.getByText('row'), -(SWIPE_DELETE_PX + 20));
+    // Owner: swiping must not delete by itself.
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(screen.getByTestId('swipe-row')).toHaveAttribute('data-swipe-open', 'true');
+    fireEvent.click(screen.getByTestId('swipe-delete'));
     expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('an open row closes on a tap on the row, a tap elsewhere, or a swipe back right', () => {
+    const onDelete = vi.fn();
+    render(<div><SwipeToDeleteRow onDelete={onDelete}><span>row</span></SwipeToDeleteRow><p>outside</p></div>);
+    const row = screen.getByText('row');
+    drag(row, -(SWIPE_DELETE_PX + 20));
+    fireEvent.pointerDown(row, { clientX: 200, clientY: 100, pointerId: 2, pointerType: 'touch' });
+    fireEvent.pointerUp(row, { clientX: 200, clientY: 100, pointerId: 2, pointerType: 'touch' });
+    expect(screen.getByTestId('swipe-row')).not.toHaveAttribute('data-swipe-open');
+    drag(row, -(SWIPE_DELETE_PX + 20));
+    fireEvent.pointerDown(screen.getByText('outside'));
+    expect(screen.getByTestId('swipe-row')).not.toHaveAttribute('data-swipe-open');
+    drag(row, -(SWIPE_DELETE_PX + 20));
+    drag(row, 150);
+    expect(screen.getByTestId('swipe-row')).not.toHaveAttribute('data-swipe-open');
+    expect(onDelete).not.toHaveBeenCalled();
   });
 
   it('snaps back on a short swipe', () => {
@@ -100,12 +121,14 @@ describe('Notes checklist rows', () => {
     expect(screen.queryByRole('button', { name: 'Links & images' })).toBeNull();
   });
 
-  it('ticks an item and deletes another by swiping left, with Undo', async () => {
+  it('ticks an item and deletes another by swiping left then tapping Delete, with Undo', async () => {
     setup();
     fireEvent.click(screen.getAllByRole('button', { name: 'Toggle item' })[0]);
     expect(screen.getAllByTestId('doodle-checkbox').some(c => c.getAttribute('data-checked') === 'true')).toBe(true);
 
     drag(screen.getByRole('button', { name: 'Charger' }), -(SWIPE_DELETE_PX + 30));
+    expect(screen.getByRole('button', { name: 'Charger' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Charger' })).toBeNull());
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('button', { name: 'Charger' })).toBeInTheDocument();
