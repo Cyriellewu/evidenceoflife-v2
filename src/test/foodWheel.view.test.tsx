@@ -40,7 +40,7 @@ describe('FoodDrawSheet', () => {
     expect(screen.queryByTestId('food-wheel-result')).toBeNull();
   });
 
-  it('with reduced motion, drawing jumps straight to the injected result as a small taped note with only the name', () => {
+  it('with reduced motion, drawing jumps straight to the injected result as a small taped note with its dish sticker and name', () => {
     setReduced(true);
     render(R({ random: () => 0.5 }));
     fireEvent.click(drawBtn());
@@ -48,7 +48,7 @@ describe('FoodDrawSheet', () => {
     expect(within(screen.getByTestId('food-wheel-result')).getByTestId('food-wheel-result-name').textContent).toBe('Eggplant & mince');
     expect(screen.getAllByTestId('food-tape')).toHaveLength(1);
     expect(screen.getByTestId('food-wheel-result-sticker').textContent).toBe('Eggplant & mince');
-    expect(screen.queryAllByTestId(/^dish-doodle-/)).toHaveLength(0);
+    expect(screen.getByTestId('food-wheel-result-sticker').querySelector('[data-sticker="dish-eggplant"]')).not.toBeNull();
   });
 
   it('shakes the cup, then a stick comes out and the slip settles on the pick', () => {

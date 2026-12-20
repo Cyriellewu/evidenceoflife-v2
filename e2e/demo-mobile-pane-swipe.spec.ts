@@ -49,8 +49,8 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   const cdp = await page.context().newCDPSession(page);
   const tab = (name: string) => page.getByTestId('today-switcher-dock').locator('[role=tab]').filter({ hasText: new RegExp(`^${name}$`) });
 
-  // A phone opens Plan on Tasks.
-  await expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
+  // A phone opens Day on Recap (owner).
+  await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
   await switchToRecap(page);
   await expectComposerFullWidth(page, /What happened/i);
 
