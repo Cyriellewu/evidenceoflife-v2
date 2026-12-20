@@ -73,6 +73,7 @@ import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { isDishSticker, pickRecapSticker, type RecapStickerKind } from '@/lib/recapSticker';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
+import { autocorrectTitle } from '@/lib/titleAutocorrect';
 import { toast } from 'sonner';
 
 import {
@@ -174,6 +175,8 @@ interface TodayViewProps {
   homepageImageUrl?: string;
   onOpenVoiceSheet?: (seedText?: string) => void;
   voiceSheetOpen?: boolean;
+  /** The person's recent titles and tags (Index's voiceVocabulary): spells brand names in new moments. */
+  vocabulary?: string[];
   /** A moment just stuck on from the food wheel: Recap scrolls to it and its sticker presses on once. */
   stuckMomentId?: string | null;
   /** Opens the "What to eat" draw card. The Recap shows its margin-note entry only on today. */
@@ -190,7 +193,7 @@ const DEFAULT_BEDTIME_MINUTE = 30;
 const DEFAULT_WAKE_HOUR = 8;
 const DEFAULT_WAKE_MINUTE = 0;
 
-export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onDeleteTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen, stuckMomentId, onOpenFood }: TodayViewProps) {
+export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, recordedDates, getMomentsForDate, onAddMoment, onEditMoment, onDeleteMoment, onFocusLocationOnMap, savedPlaces, todayMode, onTodayModeChange, todosDone, todosTotal, completedTodos, allTodos, allMoments, historyMoments, importedEvents = [], onUpdateTodo, onDeleteTodo, onUpdateImportedEvent, wakeHour: propWakeHour, wakeMinute: propWakeMinute, bedtimeHour: propBedtimeHour, bedtimeMinute: propBedtimeMinute, homepageImageUrl, onOpenVoiceSheet, voiceSheetOpen, vocabulary, stuckMomentId, onOpenFood }: TodayViewProps) {
   const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
@@ -838,9 +841,10 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
     setIsSubmitting(true);
     try {
-      const rawText = lightlyPolishRecapText(text);
+      const fixedText = autocorrectTitle(text, vocabulary);
+      const rawText = lightlyPolishRecapText(fixedText);
       // Lines under the first are the note (they used to be flattened into the title).
-      const finalText = momentTextFromComposer(text);
+      const finalText = momentTextFromComposer(fixedText);
 
       // If user didn't pick an emoji, try to auto-classify from text (only when there's text)
       let chosenEmoji: string | undefined = selectedEmoji || undefined;
@@ -899,7 +903,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     } finally {
       setIsSubmitting(false);
     }
-  }, [isSubmitting, text, selectedEmoji, selectedLocation, selectedPhotos, selectedLinks, selectedTags, onAddMoment, inputStartTime, inputEndTime, selectedDate, onEditMoment, reminderConfig, addReminder, allFinalTags, draftKeepsake, keep.settle]);
+  }, [isSubmitting, text, vocabulary, selectedEmoji, selectedLocation, selectedPhotos, selectedLinks, selectedTags, onAddMoment, inputStartTime, inputEndTime, selectedDate, onEditMoment, reminderConfig, addReminder, allFinalTags, draftKeepsake, keep.settle]);
 
   const addLinkPreview = useCallback(async (rawUrl: string) => {
     const url = normalizeUrl(rawUrl);
