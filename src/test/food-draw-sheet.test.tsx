@@ -60,12 +60,13 @@ describe('FoodDrawSheet container', () => {
     for (const h of screen.queryAllByRole('heading')) expect(h.className).toContain('sr-only');
   });
 
-  it('the result is a small sticky note with only the dish name, then Draw again and Stick on today', () => {
+  it('the result is a small sticky note with the dish sticker and name, then Draw again and Stick on today', () => {
     render(<FoodDrawSheet open onOpenChange={() => {}} random={() => 0} onStickToday={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Draw a stick' }));
     const note = screen.getByTestId('food-wheel-result-sticker');
     expect(note.textContent).toBe('Udon');
-    expect(note.querySelector('[data-testid^="dish-doodle-"]')).toBeNull();
+    // Owner (2026-12-19): "抽出来为啥没有贴纸" — the pick shows its dish sticker, the same one the Recap gets.
+    expect(note.querySelector('[data-sticker="dish-udon"]')).not.toBeNull();
     expect(note.className).toContain('note-tone');
     // The cup and the big "Draw again" under it give way to the note.
     expect(screen.queryByTestId('food-cup')).toBeNull();
