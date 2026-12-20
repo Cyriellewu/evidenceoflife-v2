@@ -174,6 +174,15 @@ describe('PlanView tasks', () => {
     expect(input).toHaveValue('');
   });
 
+  it('spells a misheard brand name right before saving the task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: '回复linkedinin' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(spies.addTodo).toHaveBeenCalledTimes(1));
+    expect(spies.addTodo.mock.calls[0][0]).toBe('回复LinkedIn');
+  });
+
   it('reads "tomorrow 3pm" from the composer: previews the day and time, then files the task there', async () => {
     renderPlan();
     await screen.findByText('Draft project notes');

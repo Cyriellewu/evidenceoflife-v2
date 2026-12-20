@@ -804,6 +804,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               homepageImageUrl={profile?.homepage_image_url ?? undefined}
               onOpenVoiceSheet={openVoiceSheet}
               voiceSheetOpen={voiceSheetOpen}
+              vocabulary={voiceVocabulary}
             />
             {todayMode === 'plan' && (
               <PlanView
@@ -837,6 +838,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 upcomingNow={glanceNow}
                 onOpenVoiceSheet={openVoiceSheet}
                 voiceSheetOpen={voiceSheetOpen}
+                vocabulary={voiceVocabulary}
                 overlayOpen={!!activeSheet}
                 onSwitchToRecap={() => setTodayMode('recap')}
                 firstRunGuide={showFirstRunGuide ? { steps: firstRunSteps, onDismiss: handleDismissFirstRunGuide } : undefined}

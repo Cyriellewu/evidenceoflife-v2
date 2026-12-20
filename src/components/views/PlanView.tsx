@@ -103,6 +103,7 @@ import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
 import { useTimerPillReserve } from '@/lib/timerPillReserve';
 import { scrollToTask } from '@/lib/scrollToTask';
 import { pickOngoingTaskId } from '@/lib/ongoingTask';
+import { autocorrectTitle } from '@/lib/titleAutocorrect';
 
 
 
@@ -1493,6 +1494,7 @@ export function PlanView({
   onViewFullTimeline,
   onOpenVoiceSheet,
   voiceSheetOpen,
+  vocabulary,
   overlayOpen,
   onSwitchToRecap,
   firstRunGuide,
@@ -1536,6 +1538,8 @@ export function PlanView({
   onViewFullTimeline?: () => void;
   onOpenVoiceSheet?: (seedText?: string) => void;
   voiceSheetOpen?: boolean;
+  /** The person's recent titles and tags (Index's voiceVocabulary): spells brand names in new tasks. */
+  vocabulary?: string[];
   overlayOpen?: boolean;
   onSwitchToRecap?: () => void;
   /** New-account checklist; when set it replaces the empty-list placeholder. */
@@ -2482,7 +2486,7 @@ export function PlanView({
   const handleAdd = async (startTimer = false) => {
     if (isAddingQuick || !newTitle.trim()) return;
     const typedWhen = quickTask;
-    const plainTitle = typedWhen ? typedWhen.title : newTitle.trim();
+    const plainTitle = autocorrectTitle(typedWhen ? typedWhen.title : newTitle.trim(), vocabulary);
     const emoji = selectedEmoji;
     setNewTitle(''); setSelectedEmoji(null); setIsAddingQuick(true);
     setPlusMenuOpen(false); // collapse the time-slot/options menu on submit

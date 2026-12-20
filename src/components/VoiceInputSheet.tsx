@@ -18,6 +18,7 @@ import { detailWithPlace, itemsFromSmartInput, resolveSpokenPlace, shouldAskServ
 import { readCachedGeoCoords, type GeoCoords } from '@/lib/geoCoords';
 import { LocationPopover } from '@/components/LocationPopover';
 import { readDictationLang, saveDictationLang, type DictationLang } from '@/lib/dictationLang';
+import { autocorrectTitle } from '@/lib/titleAutocorrect';
 
 type Created = { kind: 'moment' | 'todo' | 'due'; id: string; itemId: string };
 type MaybeId = { id: string } | string | null | undefined | void;
@@ -230,7 +231,9 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
     // places. Short items with a time ("meeting at 4pm") are parsed here, on the
     // device. The public demo has no backend, so it always parses locally; the
     // local parse is also the fallback when the server fails.
-    const local = parseVoicePlan(userText, { now: clockNow(), selectedDate });
+    // On-device spelling fix for brand words ("linkedinin" -> LinkedIn); smart-input does its own.
+    const local = parseVoicePlan(userText, { now: clockNow(), selectedDate })
+      .map(r => ({ ...r, title: autocorrectTitle(r.title, vocabulary) }));
     const localUsable = local.length > 0 && (isDemo || (!looksLikeQuestionOrEdit(userText) && planHasSignal(local)));
     const serverFirst = shouldAskServerFirst(userText, isDemo);
     try {
@@ -303,7 +306,7 @@ export function VoiceInputSheet({ open, onOpenChange, onAddMoment, onAddTodo, on
       // Fallback: create as Plan item instead of failing
       const fallbackResult: SmartInputResult = {
         type: 'plan',
-        title: userText,
+        title: autocorrectTitle(userText, vocabulary),
         original_text: userText,
         tags: [],
         time_segment: 'anytime',

@@ -181,6 +181,15 @@ describe('TodayView quick capture', () => {
     expect(payload.text).toBe(`好久没看过日出${DETAIL_SEPARATOR}山顶很冷\n但值得`);
   });
 
+  it('spells brand words right before saving: built-in names and the person\'s own spellings', async () => {
+    const { onAddMoment } = renderToday({ vocabulary: ['NYSC 健身'] });
+    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: '回复linkedinin 然后去nysc' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
+    const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { text?: string };
+    expect(payload.text).toMatch(/^回复LinkedIn 然后去NYSC/);
+  });
+
   it('does not send an empty draft', () => {
     const { onAddMoment } = renderToday();
     const send = screen.getByRole('button', { name: 'Send' });
