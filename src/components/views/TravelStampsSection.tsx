@@ -1,4 +1,6 @@
-import { TravelStamp } from '@/components/TravelStamp';
+import { useMemo } from 'react';
+import { CollectibleStamp } from '@/components/map/CollectibleStamp';
+import { getStampStyle } from '@/lib/stampStyle';
 import { useStampDate } from '@/hooks/useStampDate';
 import { useLanguage } from '@/hooks/useLanguage';
 import { countryStampName, emptySlotsFor, stampLabel, type CityStamp, type TravelStamps } from '@/lib/travelStamps';
@@ -6,7 +8,7 @@ import { countryStampName, emptySlotsFor, stampLabel, type CityStamp, type Trave
 function EmptySlot({ wide }: { wide?: boolean }) {
   return (
     <li aria-hidden data-testid="travel-empty-slot" className="flex justify-center">
-      <span className={`m-1 block rounded-md border border-dashed border-foreground/20 ${wide ? 'aspect-[7/5] w-[88%]' : 'aspect-[23/28] w-[78%]'}`} />
+      <span className={`m-1 block rounded-md border border-dashed border-foreground/20 ${wide ? 'aspect-[4/5] w-full max-w-[120px]' : 'aspect-[23/28] w-[78%]'}`} />
     </li>
   );
 }
@@ -31,6 +33,8 @@ export function TravelStampsSection({ stamps, onOpenCity }: {
 }) {
   const { lang, t } = useLanguage();
   const dateOf = useStampDate();
+  // The same engraved stamps as the Map's Visited cities list (owner: the album still showed the old ones).
+  const look = useMemo(() => getStampStyle(), []);
   const open = (c: CityStamp) => onOpenCity?.(c.id, c.lat != null && c.lng != null ? { name: c.city, lat: c.lat, lng: c.lng } : undefined);
 
   return (
@@ -45,8 +49,8 @@ export function TravelStampsSection({ stamps, onOpenCity }: {
               const { month, year } = dateOf(c.firstVisit);
               return (
                 <li key={c.key} className={`flex justify-center ${i % 2 ? 'mt-4' : ''}`}>
-                  <div role="img" aria-label={stampLabel(name, month, year, lang)} data-testid="travel-country-item" className="w-full max-w-[168px]">
-                    <TravelStamp kind="country" name={name} month={month} year={year} />
+                  <div role="img" aria-label={stampLabel(name, month, year, lang)} data-testid="travel-country-item" className="w-full max-w-[120px]">
+                    <CollectibleStamp look={look} name={name} month={month} year={year} lang={lang} />
                   </div>
                 </li>
               );
@@ -69,7 +73,7 @@ export function TravelStampsSection({ stamps, onOpenCity }: {
                   aria-label={stampLabel(c.city, month, year, lang)}
                   className="w-full max-w-[112px] p-0.5 transition-transform active:scale-95"
                 >
-                  <TravelStamp kind="city" name={c.city} month={month} year={year} />
+                  <CollectibleStamp look={look} name={c.city} country={c.country ?? undefined} month={month} year={year} lang={lang} />
                 </button>
               </li>
             );
