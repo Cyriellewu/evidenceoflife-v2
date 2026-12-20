@@ -47,6 +47,13 @@ const STAGES: readonly { strokes: readonly string[]; wash?: string }[] = [
   },
 ];
 
+/** A small second sprout beside a full tree: a session that ran well past its target. */
+const BONUS_SPROUT = [
+  'M40 40.5 C40 38.5 40.3 36.5 40 34.5',
+  'M40 37.5 C37.5 37.5 36 36 36.2 34 C38.5 34 40 35.5 40 37.5',
+  'M40 36 C42.3 35.7 43.6 34 43.5 32.2 C41.4 32.4 40 34 40 36',
+] as const;
+
 /** Exposed so tests and callers agree on how many growth stages exist. */
 export const DOODLE_TREE_STAGES = STAGES.length;
 
@@ -61,10 +68,12 @@ interface DoodleTreeProps {
   muted?: boolean;
   /** Shake the edge with the shared wobble filter. Off for tiny glyphs, where the strokes are hand-bent enough. */
   wobble?: boolean;
+  /** Past the target by half as long again: a small extra sprout (overtime is never punished). */
+  bonus?: boolean;
   className?: string;
 }
 
-export function DoodleTree({ stage, color, size = 48, muted = false, wobble = true, className }: DoodleTreeProps) {
+export function DoodleTree({ stage, color, size = 48, muted = false, wobble = true, bonus = false, className }: DoodleTreeProps) {
   const s = Math.min(STAGES.length - 1, Math.max(0, Math.floor(stage)));
   const { strokes, wash } = STAGES[s];
   return (
@@ -72,6 +81,7 @@ export function DoodleTree({ stage, color, size = 48, muted = false, wobble = tr
       aria-hidden
       data-testid="doodle-tree"
       data-stage={s}
+      data-bonus={bonus ? 'true' : undefined}
       viewBox="0 0 48 48"
       width={size}
       height={size}
@@ -88,6 +98,7 @@ export function DoodleTree({ stage, color, size = 48, muted = false, wobble = tr
       {strokes.map((d) => (
         <path key={d} d={d} />
       ))}
+      {bonus && BONUS_SPROUT.map((d) => <path key={d} d={d} strokeWidth={1.7} />)}
     </svg>
   );
 }

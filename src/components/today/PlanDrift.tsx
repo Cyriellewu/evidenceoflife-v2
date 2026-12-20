@@ -8,7 +8,9 @@ import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { TimeTexture, TextureSlot } from '@/components/today/TimeTexture';
-import { focusedMinutes } from '@/lib/dayTime';
+import { focusedMinutes, focusIntervalsMs } from '@/lib/dayTime';
+import { groveStages } from '@/lib/focusTarget';
+import { DoodleTree } from '@/components/DoodleTree';
 import {
   partitionUnionMinutesByTag,
   type TaggedMinuteSlot,
@@ -375,6 +377,28 @@ function buildExecutionSlots(
   return { planned, actual };
 }
 
+const GROVE_SHOWN = 6;
+
+/**
+ * The day's grove beside "2h 10m focused": one small tree per finished focus
+ * stretch, grown as far as that stretch went (Forest's forest view, kept to one
+ * line). Running timers are not in it yet; nothing here ever withers.
+ */
+function DayGrove({ stages, zh }: { stages: number[]; zh: boolean }) {
+  if (stages.length === 0) return null;
+  const shown = stages.slice(0, GROVE_SHOWN);
+  const more = stages.length - shown.length;
+  const label = zh ? `今天专注了 ${stages.length} 段` : `${stages.length} focus ${stages.length === 1 ? 'session' : 'sessions'} today`;
+  return (
+    <span data-testid="focus-grove" data-count={stages.length} role="img" aria-label={label} title={label} className="flex flex-shrink-0 items-end self-end text-primary">
+      {shown.map((st, i) => (
+        <DoodleTree key={i} stage={st} color="currentColor" size={16} wobble={false} className="-mx-0.5 opacity-80" />
+      ))}
+      {more > 0 && <span className="ml-1 text-caption2 tabular-nums leading-none text-muted-foreground">+{more}</span>}
+    </span>
+  );
+}
+
 export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, defaultCollapsed = false, rhythmPalette, rhythmPresetId }: PlanDriftProps) {
   const { t, lang } = useLanguage();
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
@@ -401,6 +425,11 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
     [allTodos, allMoments, todayDateStr, tick],
   );
   const bestStretchLabel = useMemo(() => computeBestStretch(chartActual), [chartActual]);
+  const groveStageList = useMemo(() => groveStages(focusIntervalsMs(
+    (allTodos || []).filter(t => !!t.timer_ended_at),
+    (allMoments || []).filter(m => !isMomentTimerRunning(m)),
+    todayDateStr,
+  )), [allTodos, allMoments, todayDateStr]);
   const chartNowMin = useMemo(() => {
     const today = new Date(`${todayDateStr}T00:00:00`);
     const now = new Date();
@@ -485,6 +514,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
           <span className={cn('text-footnote leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
             {focusWord}
           </span>
+          <DayGrove stages={groveStageList} zh={lang === 'zh'} />
         </span>
 
         {hasPlan && (
@@ -571,6 +601,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
               <span className={cn('text-footnote leading-none text-muted-foreground', lang !== 'zh' && 'lowercase')}>
                 {focusWord}
               </span>
+              <DayGrove stages={groveStageList} zh={lang === 'zh'} />
             </div>
           </div>
           {(planRatio != null && totalPlannedMin > 0) || remainingStr ? (

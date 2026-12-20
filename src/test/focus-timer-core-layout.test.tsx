@@ -64,11 +64,12 @@ afterEach(() => {
 });
 
 describe('the default timer is cut down to its core', () => {
-  it('the running timer shows at most 3 controls: Minimize, Pause, Finish', () => {
+  it('the running timer shows at most 4 controls: about-how-long, Minimize, Pause, Finish', () => {
     setup();
     const names = screen.getAllByRole('button').map(b => b.getAttribute('aria-label') || b.textContent?.trim());
-    expect(names.length).toBeLessThanOrEqual(3);
-    expect(names).toEqual(['Minimize', 'Pause', 'Finish']);
+    // The fourth is the quiet "about 25m" target line (Forest's "set the length"), nothing else.
+    expect(names.length).toBeLessThanOrEqual(4);
+    expect(names).toEqual(['about 25m, change about how long', 'Minimize', 'Pause', 'Finish']);
   });
 
   it('stop + save is 2 taps: Finish, then Save', () => {
