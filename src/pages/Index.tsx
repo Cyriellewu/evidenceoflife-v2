@@ -46,6 +46,7 @@ import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
 import { ProfileView } from '@/components/views/ProfileView';
 import { StickyNotesView } from '@/components/views/StickyNotesView';
 import { VoiceInputSheet } from '@/components/VoiceInputSheet';
+import { buildVocabulary } from '@/lib/voiceSmartSplit';
 import { useMoments } from '@/hooks/useMoments';
 import { useTodos, type Todo } from '@/hooks/useTodos';
 import { collectRunningSteps, collectRunningTodos } from '@/lib/focusTimer';
@@ -468,6 +469,21 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const todosTotal = todos.length;
   const completedTodos = useMemo(() => todos.filter(t => t.is_completed), [todos]);
   const dateMoments = useMemo(() => getMomentsForDate(selectedDateStr), [getMomentsForDate, selectedDateStr]);
+  // Voice sheet helpers, from data already loaded (no extra queries): words the
+  // person uses, so smart-input can spell dictated English right, and where
+  // they last were, to search a spoken place near it.
+  const voiceVocabulary = useMemo(
+    () => buildVocabulary([
+      ...todos.map(t => t.title),
+      ...pastDayOpenTodos.map(t => t.title),
+      ...moments.slice(0, 200).flatMap(m => m.tags ?? []),
+    ]),
+    [todos, pastDayOpenTodos, moments],
+  );
+  const voicePlaceBias = useMemo(() => {
+    const loc = allLocations[0]?.location;
+    return loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) ? { lat: loc.lat, lng: loc.lng } : null;
+  }, [allLocations]);
   const prevDayMoments = useMemo(() => getMomentsForDate(prevDateStr), [getMomentsForDate, prevDateStr]);
 
   // Filter imported events for selected date (compare in local time, not UTC)
@@ -1091,6 +1107,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           open={voiceSheetOpen}
           onOpenChange={setVoiceSheetOpen}
           seedText={voiceSeed}
+          vocabulary={voiceVocabulary}
+          placeBias={voicePlaceBias}
           onAddMoment={handleAddMoment}
           onAddTodo={(title, seg, options) => addTodo(title, seg as Parameters<typeof addTodo>[1], undefined, options)}
           onAddDue={(title, dueDate, _isHabit) => addDue(title, _isHabit ? undefined : dueDate)}
