@@ -219,6 +219,8 @@ interface Draft {
   title: string;
   done: boolean;
   tomorrow: boolean;
+  /** said "today" explicitly: stops a "tomorrow" carrying over */
+  today: boolean;
   seg?: Seg;
   clock?: ClockHit;
   dur?: number;
@@ -244,7 +246,7 @@ const EN_PAST_VERB = /^(?:i\s+)?(?:wrote|did|had|made|went|ran|worked|studied|co
 const EN_FUTURE_CUE = /\b(?:will|going to|gonna|need to|have to|has to|should|must|remind|later)\b/i;
 
 function parsePart(raw: string): Draft {
-  const d: Draft = { raw, title: '', done: false, tomorrow: false };
+  const d: Draft = { raw, title: '', done: false, tomorrow: false, today: false };
   let s = raw.replace(/\b([ap])\.m\.?/gi, '$1m').replace(/\s+/g, ' ').trim();
 
   // Day words
@@ -258,7 +260,7 @@ function parsePart(raw: string): Draft {
     if (w) d.seg = w === 'night' ? 'evening' : (w as Seg);
     s = r.s;
   }
-  r = cutRe(s, /今天|今日|今儿|\btoday\b/i); if (r.m) s = r.s;
+  r = cutRe(s, /今天|今日|今儿|\btoday\b/i); if (r.m) { d.today = true; s = r.s; }
 
   // Durations, relative past ("2 hours ago"), relative future ("in 2 hours")
   for (let guard = 0; guard < 4; guard++) {
@@ -352,6 +354,7 @@ const SPLIT = /[，,;；。！？!?、\n]+|\.(?=\s|$)|\s+(?:and then|and also|af
 function merge(into: Draft, from: Draft): void {
   into.done ||= from.done;
   into.tomorrow ||= from.tomorrow;
+  into.today ||= from.today;
   into.seg ??= from.seg;
   into.clock ??= from.clock;
   into.dur ??= from.dur;
@@ -371,6 +374,15 @@ function draftsFrom(text: string): Draft[] {
     if (next && next.title && !next.clock && next.relPast == null && next.relFuture == null) merge(next, d);
     else if (out.length) merge(out[out.length - 1], d);
     else if (next && next.title) merge(next, d);
+  }
+  // "明天上午去健身，下午准备面试，晚上吃饭": a clause that only names a time of
+  // day ("下午…") stays on the day said before it. A clause with no time cue
+  // ("…，买鱼油") is not carried, and "today" resets it.
+  let carryTomorrow = false;
+  for (const d of out) {
+    if (d.tomorrow) carryTomorrow = true;
+    else if (d.today || d.done) carryTomorrow = false;
+    else if (carryTomorrow && (d.seg || d.clock)) d.tomorrow = true;
   }
   return out;
 }

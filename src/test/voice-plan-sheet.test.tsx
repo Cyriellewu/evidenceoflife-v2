@@ -53,14 +53,15 @@ describe('speak-your-plan review sheet', () => {
   });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('parses a spoken plan locally into reviewable items without calling smart-input', async () => {
+  it('a long spoken plan asks smart-input first and falls back to the local parse when it fails', async () => {
     const props = mkProps();
     render(<VoiceInputSheet {...props} />);
     await say('I wrote the report 2 hours ago, meeting at 4pm for an hour, buy fish oil');
     await screen.findByText('wrote the report', { selector: 'p' });
     expect(screen.getByText('meeting', { selector: 'p' })).toBeTruthy();
     expect(screen.getByText('buy fish oil', { selector: 'p' })).toBeTruthy();
-    expect(invoke).not.toHaveBeenCalled();
+    // invoke is unmocked here (resolves undefined), so the server attempt fails
+    expect(invoke).toHaveBeenCalledTimes(1);
     // nothing is written until the user confirms
     expect(props.onAddTodo).not.toHaveBeenCalled();
     expect(props.onAddMoment).not.toHaveBeenCalled();
