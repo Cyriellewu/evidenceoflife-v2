@@ -46,9 +46,26 @@ export function GoogleCalendarButton() {
       <div className={ROW}>
         <CalendarDays size={17} className="flex-shrink-0 text-muted-foreground" />
         <span className="flex-1 text-subhead text-foreground">Google Calendar</span>
-        {gcal.syncing
+        {gcal.syncing || gcal.calendarsStatus === 'loading'
           ? <Loader2 size={16} className="animate-spin text-muted-foreground" />
-          : <span className="text-subhead text-muted-foreground">{zh ? '已连接' : 'Connected'}</span>}
+          : gcal.calendarsStatus === 'reconnect'
+            ? (
+              <button type="button" onClick={gcal.connect} className="text-subhead text-primary">
+                {zh ? '重新连接' : 'Reconnect'}
+              </button>
+            )
+            : gcal.calendarsStatus === 'failed'
+              ? (
+                <button
+                  type="button"
+                  onClick={gcal.reloadCalendars}
+                  className="text-subhead text-muted-foreground"
+                  aria-label={zh ? '暂时没连上 Google，重试' : "Couldn't reach Google, retry"}
+                >
+                  {zh ? '暂时没连上 · ' : "Couldn't reach · "}<span className="text-primary">{zh ? '重试' : 'Retry'}</span>
+                </button>
+              )
+              : <span className="text-subhead text-muted-foreground">{zh ? '已连接' : 'Connected'}</span>}
       </div>
       <label className={ROW}>
         <span className="flex-1 text-subhead text-foreground">{zh ? '在 App 里显示日程' : 'Show events in app'}</span>
