@@ -641,3 +641,13 @@ Owner, on the daily artwork at the top of Day: "oh, so that's what you meant? OK
   - A: the label on one line, the credit on the next, both under the painting only.
   - B: label and credit as one sentence across the whole header row (2 lines on a phone, 1 on desktop).
   - C: the painting taped in (square corners, one strip of tape like the sticky note) with the label and credit handwritten under it.
+
+
+## Holiday decorations (owner, 2026-12-20)
+
+Owner: "It's almost Christmas — at Christmas and the small holidays, add little decorations." Small static marker drawings in the doodle set's style (double-pass ink, muted surface-token inks), always decorative (`aria-hidden`, no pointer events) and never over a control.
+
+- **When:** `src/lib/holidays.ts` maps the local date: Christmas Dec 20–26, New Year Dec 31–Jan 1, Lunar New Year eve through 初五 and Mid-Autumn from a 2026–2030 table (offline), Valentine's Feb 14, Halloween Oct 31, US Thanksgiving (4th Thu Nov). Birthdays are out of scope.
+- **Escape:** Settings → Look → "Holiday decorations" switch, on by default, remembered on the device (`eol.holidayDecor` in localStorage, like haptics; no migration).
+- **Three looks to choose from, `?holiday=a|b|c` (temporary, default a; `?holiday=off` hides):** A, one small motif (holly sprig, lantern, heart, pumpkin, maple leaf, mooncake, streamer) written before the month in the Day header; B, a sagging string of lights (lanterns, hearts or little flags by holiday) inside the artwork's top edge, clipped by its rounded corners; C, a round holiday postmark in the empty right end of the Recap's first line (in flow, it pushes the Recap down ~44px) plus a snow cap and round flakes on the artwork (Christmas/New Year) or the motif tucked in the artwork's corner (other holidays). `?holidayDate=YYYY-MM-DD` previews any date. The artwork keeps its size in all three; no sparkles or star glyphs (snow is round dots).
+- The owner's pick becomes the only look; the other two and the `?holiday` switch then go.

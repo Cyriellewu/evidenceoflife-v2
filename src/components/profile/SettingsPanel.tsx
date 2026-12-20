@@ -18,6 +18,9 @@ import { WidgetKeyRow } from '@/components/WidgetKeyRow';
 import { PasswordSetting } from '@/components/PasswordSetting';
 import { StorageImage } from '@/components/StorageImage';
 import { SlidingSegmented } from '@/components/SlidingSegmented';
+import { Switch } from '@/components/ui/switch';
+import { useHolidayDecorPref } from '@/components/HolidayDecor';
+import { setHolidayDecorEnabled } from '@/lib/holidays';
 import { buildEvidenceExport, serializeEvidenceExport, evidenceExportFilename } from '@/lib/exportEvidence';
 import { formatClockHM } from '@/lib/timeFormat';
 import { Moment } from '@/types';
@@ -72,6 +75,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
   const { profile, updateProfile, uploadHomepageImage } = useProfile();
   const { lang, setLang } = useLanguage();
   const { user, isDemo, signOut } = useAuth();
+  const holidayDecor = useHolidayDecorPref();
   const { mode, setMode } = useTheme();
   const { saved: savedAccent, customHex, setAccent, previewAccent, options: accentOptions } = useAccentColor();
   // Settings apply as you change them; each group quietly confirms the write.
@@ -288,6 +292,14 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
                 zh={zh}
               />
             </div>
+            <Row label={zh ? '节日装饰' : 'Holiday decorations'}>
+              <Switch
+                data-testid="settings-holiday-decor"
+                checked={holidayDecor}
+                onCheckedChange={setHolidayDecorEnabled}
+                aria-label={zh ? '节日装饰' : 'Holiday decorations'}
+              />
+            </Row>
             <Row label={zh ? '语言' : 'Language'}>
               <Segmented
                 ariaLabel={zh ? '语言' : 'Language'}

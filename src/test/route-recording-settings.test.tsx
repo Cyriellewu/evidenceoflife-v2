@@ -52,7 +52,7 @@ describe('location recording control in Settings', () => {
     localStorage.setItem('app-language', 'en');
     wrap(<SettingsPanel moments={[]} onBack={() => {}} />);
     expect(screen.getByText(EN)).toBeInTheDocument();
-    const sw = screen.getByRole('switch');
+    const sw = screen.getByRole('switch', { name: new RegExp(EN) });
     expect(sw).toHaveAttribute('aria-checked', 'false');
     const seen = vi.fn();
     window.addEventListener('eol:route-recording-change', seen);
@@ -71,7 +71,7 @@ describe('location recording control in Settings', () => {
     localStorage.setItem('app-language', 'en');
     localStorage.setItem('eol:route-recording:v1:u1', '1');
     wrap(<SettingsPanel moments={[]} onBack={() => {}} />);
-    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: new RegExp(EN) })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('has Chinese copy', () => {
@@ -85,7 +85,7 @@ describe('location recording control in Settings', () => {
     localStorage.setItem('app-language', 'en');
     auth.value = { user: null, isDemo: true };
     wrap(<SettingsPanel moments={[]} onBack={() => {}} />);
-    const sw = screen.getByRole('switch');
+    const sw = screen.getByRole('switch', { name: new RegExp(EN) });
     expect(sw).toBeDisabled();
     expect(screen.getByText('Not available in the demo.')).toBeInTheDocument();
     fireEvent.click(sw);
