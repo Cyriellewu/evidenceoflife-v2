@@ -4,7 +4,6 @@ import { DoodleStamp, DoodleSticker } from '@/components/DoodleIcons';
 import { SheetHeader } from '@/components/sheet/SheetShell';
 import { TravelStampsSection } from '@/components/views/TravelStampsSection';
 import { useTravelStamps } from '@/hooks/useTravelStamps';
-import { getAlbumLayout } from '@/lib/albumLayout';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
 import type { KeepsakePostmarkInfo } from '@/components/views/today/RecapScrapbook';
 import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
@@ -87,12 +86,32 @@ export function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { ti
 }
 
 /**
+ * The way back to the Map from the travel album (owner, 2026-12-21: no pointed
+ * "‹ Map" arrow, no × and no "Map" word either). Nothing is drawn: browser Back
+ * and the phone's edge swipe close the album (useBackToClose in Index). A
+ * keyboard user still gets a button that appears on focus.
+ */
+function AlbumBackControl({ onClose }: { onClose: () => void }) {
+  const { t } = useLanguage();
+  return (
+    <button
+      type="button"
+      data-testid="album-back"
+      onClick={onClose}
+      className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-3 focus-visible:top-2 focus-visible:z-20 focus-visible:min-h-11 focus-visible:rounded-lg focus-visible:bg-background focus-visible:px-3 focus-visible:text-subhead focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {t('travel.backToMap')}
+    </button>
+  );
+}
+
+/**
  * The postmark album: one stamp (place and date) for every keepsake you have cut
  * out, newest first, on a page of dot paper, grouped by month. Built only from the
  * moments the app already holds: no photo is shown or fetched here, and nothing new
  * is queried. Tapping a stamp opens that day on Today.
  */
-export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, momentFallback, onOpenCity, initialTab = 'keepsakes', lockTab = false }: {
+export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, momentFallback, onOpenCity, onClose, initialTab = 'keepsakes', lockTab = false }: {
   moments: Moment[];
   onOpenDate: (day: string) => void;
   onMakeSticker?: () => void;
@@ -102,6 +121,8 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
   momentFallback?: boolean;
   /** Tapping a city stamp: open that city on the Map. */
   onOpenCity?: (cityId: string, center?: { name: string; lat: number; lng: number }) => void;
+  /** The travel album (the Map's) draws its own way back instead of a title bar; see AlbumBackControl. */
+  onClose?: () => void;
   initialTab?: 'keepsakes' | 'travel';
   /** Show only `initialTab` and no tab switcher: Profile's Collection is keepsakes only, the Map's stamps are travel only. */
   lockTab?: boolean;
@@ -109,7 +130,8 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
   const { lang, t } = useLanguage();
   const [tab, setTab] = useState<'keepsakes' | 'travel'>(initialTab);
   const stamps = useTravelStamps(cities, moments, momentFallback);
-  const albumLayout = useMemo(() => getAlbumLayout(), []);
+  // The Map's travel album has no title: the stamps say what the page is (owner, 2026-12-21).
+  const travelOnly = lockTab && tab === 'travel';
   const { formatDate } = useDateLocale();
   const entries = useMemo(
     () => buildKeepsakeEntries(moments, lang, formatDate),
@@ -126,11 +148,12 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
     return out;
   }, [entries]);
   return (
-    <div className="flex h-full flex-col" data-testid="postmark-album">
-      <SheetHeader
+    <div className="relative flex h-full flex-col" data-testid="postmark-album">
+      {travelOnly && onClose && <AlbumBackControl onClose={onClose} />}
+      {!travelOnly && <SheetHeader
         title={lockTab ? t(tab === 'keepsakes' ? 'collection.title' : 'travel.title') : t('postmarks.title')}
         subtitle={tab === 'keepsakes' && entries.length > 0 ? t('postmarks.count').replace('{n}', String(entries.length)) : undefined}
-      />
+      />}
       {!lockTab && <div role="tablist" aria-label={t('postmarks.title')} className="mx-auto mt-1 flex w-full max-w-[420px] gap-1 px-4">
         {(['keepsakes', 'travel'] as const).map((id) => (
           <button
@@ -148,7 +171,7 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
       </div>}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3">
         {tab === 'travel' ? (
-          <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className={`mx-auto w-full max-w-[420px] px-3 pb-8 pt-5 sm:max-w-[560px] ${albumLayout === 'default' ? '' : 'lg:max-w-[720px]'}`}>
+          <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className={`mx-auto w-full max-w-[420px] pb-8 sm:max-w-[560px] lg:max-w-[720px] ${!travelOnly ? 'px-3 pt-5' : 'px-1 pt-2'}`}>
             <TravelStampsSection stamps={stamps} onOpenCity={onOpenCity} />
           </div>
         ) : (

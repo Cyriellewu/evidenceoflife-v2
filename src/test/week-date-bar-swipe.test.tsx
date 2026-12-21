@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+// No LanguageProvider here: render in English, as the assertions expect.
+vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { WeekDateBar, weekSwipeDirection } from '@/components/WeekDateBar';
 

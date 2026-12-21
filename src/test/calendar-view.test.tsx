@@ -54,13 +54,17 @@ const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 // file headroom instead of letting the 5 s default fail a correct test.
 vi.setConfig({ testTimeout: 20_000 });
 
+// These specs pin the journal month wall (`?calType=classic`); the default quiet
+// look is covered in calendar-type-scale.test.tsx.
 beforeEach(() => {
+  window.history.replaceState(null, '', '/?calType=classic');
   vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   vi.setSystemTime(new Date(2026, 3, 8, 12, 0, 0));
   localStorage.clear();
   localStorage.setItem('calendar-default-view', 'month');
 });
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   vi.useRealTimers();
   document.getElementById('mobile-nav-center')?.remove();
   Reflect.deleteProperty(HTMLElement.prototype, 'offsetParent');

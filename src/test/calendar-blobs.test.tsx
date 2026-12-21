@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarView } from '@/components/views/CalendarView';
 import { blobLevel } from '@/components/DoodleCircle';
 import { dayBlobStyle } from '@/components/Calendar/dayBlob';
@@ -28,6 +28,12 @@ const dayRecords = new Map([
   ['2026-04-08', { date: '2026-04-08', moments: [mk('a', 'First note'), mk('b', 'Second note')] }],
 ]) as never;
 const props = { dayRecords, getMomentsForDate: () => [], todos: [], initialDate: new Date(2026, 3, 8) };
+
+
+// These specs pin the journal month wall (`?calType=classic`); the default quiet
+// look is covered in calendar-type-scale.test.tsx.
+beforeEach(() => window.history.replaceState(null, '', '/?calType=classic'));
+afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('day blobs', () => {
   it('scales intensity with how much was logged', () => {

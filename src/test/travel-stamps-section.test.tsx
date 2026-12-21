@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
 import { LanguageProvider } from '@/hooks/useLanguage';
-import { emptySlotsFor } from '@/lib/travelStamps';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
 import type { Moment } from '@/types';
 
@@ -33,32 +32,29 @@ describe('Travel tab of the postmark album', () => {
     expect(screen.getByRole('tab', { name: 'Travel' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('shows the count line and one stamp per city and per country', () => {
+  // Owner, 2026-12-21: "a bit ugly". The default page is the cities under a handwritten
+  // country line: no count line, no country stamps repeating that line, no empty slots.
+  it('shows one stamp per city under its country line, and nothing else', () => {
     wrap(<PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} cities={cities} />);
     openTravel();
-    expect(screen.getByTestId('travel-count')).toHaveTextContent('2 countries · 4 cities');
     expect(screen.getAllByTestId('travel-city-item')).toHaveLength(4);
-    expect(screen.getAllByTestId('travel-country-item')).toHaveLength(2);
+    expect(screen.getAllByTestId('album-country').map((s) => s.querySelector('h3')?.textContent)).toEqual(['France', 'Japan', 'Elsewhere']);
     // oldest first; first-visit month and year are on the stamp
     expect(screen.getAllByTestId('travel-city-item')[0]).toHaveAttribute('aria-label', 'Paris, Jun 2024');
-    expect(screen.getAllByTestId('travel-country-item')[1]).toHaveAttribute('aria-label', 'Japan, Mar 2025');
-  });
-
-  it('uses the singular in the count line', () => {
-    wrap(<PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} cities={[cities[0]]} />);
-    openTravel();
-    expect(screen.getByTestId('travel-count')).toHaveTextContent('1 country · 1 city');
+    expect(screen.queryByTestId('travel-count')).toBeNull();
+    expect(screen.queryByTestId('travel-country-item')).toBeNull();
+    expect(screen.queryByTestId('travel-empty-slot')).toBeNull();
+    expect(screen.queryByTestId('travel-invite')).toBeNull();
+    expect(screen.getByTestId('travel-section').innerHTML).not.toContain('border-dashed');
   });
 
   it('follows the UI language: Chinese country names and dates, never mixed with English', () => {
     localStorage.setItem('app-language', 'zh');
     wrap(<PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} cities={cities} />);
     openTravel();
-    expect(screen.getByTestId('travel-count')).toHaveTextContent('2 个国家 · 4 座城市');
-    const countries = screen.getAllByTestId('travel-country-item');
-    expect(countries.map((c) => c.getAttribute('aria-label'))).toEqual(['法国, 2024年6月', '日本, 2025年3月']);
-    expect(countries[1]).toHaveTextContent('日本');
-    expect(countries[1]).not.toHaveTextContent('Japan');
+    expect(screen.getAllByTestId('album-country').map((s) => s.querySelector('h3')?.textContent)).toEqual(['法国', '日本', '其他地方']);
+    expect(screen.getAllByTestId('travel-city-item')[0]).toHaveAttribute('aria-label', 'Paris, 2024年6月');
+    expect(screen.getByTestId('travel-section')).not.toHaveTextContent('Japan');
   });
 
   it('every city stamp is its own button and opens that city', () => {
@@ -69,22 +65,19 @@ describe('Travel tab of the postmark album', () => {
     expect(onOpenCity).toHaveBeenCalledWith('c2', { name: 'Tokyo', lat: 35.68, lng: 139.7 });
   });
 
-  it('uses the same engraved stamps as the Map list, for cities and countries', () => {
+  it('uses the same engraved stamps as the Map list', () => {
     wrap(<PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} cities={[city('p', 'Paris', 'France', ['2024-06-03']), cities[3]]} />);
     openTravel();
     for (const item of screen.getAllByTestId('travel-city-item')) {
       expect(item.querySelector('[data-testid="collectible-stamp"]')).not.toBeNull();
     }
-    for (const item of screen.getAllByTestId('travel-country-item')) {
-      expect(item.querySelector('[data-testid="collectible-stamp"]')).not.toBeNull();
-    }
   });
 
-  it('leaves at least a third of each page empty', () => {
-    for (let n = 1; n < 30; n++) for (const cols of [2, 3]) expect(emptySlotsFor(n, cols) / (n + emptySlotsFor(n, cols))).toBeGreaterThanOrEqual(1 / 3 - 1e-9);
-    wrap(<PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} cities={cities} />);
+  it('never shows an "Unknown" stamp for a saved row whose city failed to geocode', () => {
+    wrap(<PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} cities={[cities[0], city('u', 'Unknown', null, ['2024-06-05'], 48.86, 2.34)]} />);
     openTravel();
-    expect(screen.getAllByTestId('travel-empty-slot').length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('travel-city-item')).toHaveLength(1);
+    expect(screen.getByTestId('travel-section')).not.toHaveTextContent(/unknown/i);
   });
 
   it('with nothing saved it invites the first trip', () => {
@@ -99,6 +92,6 @@ describe('Travel tab of the postmark album', () => {
     wrap(<PostmarkAlbumView moments={[m]} onOpenDate={vi.fn()} cities={[]} momentFallback />);
     openTravel();
     expect(await screen.findAllByTestId('travel-city-item', {}, { timeout: 8000 })).toHaveLength(1);
-    expect(screen.getByTestId('travel-country-item')).toHaveAttribute('aria-label', 'United States, Apr 2026');
+    expect(screen.getByTestId('album-country').querySelector('h3')).toHaveTextContent('United States');
   });
 });

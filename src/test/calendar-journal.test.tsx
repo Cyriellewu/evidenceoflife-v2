@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/StorageImage', () => ({
   StorageImage: ({ src, alt, onClick, className }: { src: string; alt: string; onClick?: () => void; className?: string }) => (
@@ -52,6 +52,12 @@ function renderPage(onOpenItem = vi.fn()) {
   render(<MonthDayPage date={new Date('2026-04-08T12:00:00')} lang="en" items={items} onPrev={vi.fn()} onNext={vi.fn()} onOpenItem={onOpenItem} onAddToDay={vi.fn()} />);
   return onOpenItem;
 }
+
+
+// These specs pin the journal month wall (`?calType=classic`); the default quiet
+// look is covered in calendar-type-scale.test.tsx.
+beforeEach(() => window.history.replaceState(null, '', '/?calType=classic'));
+afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('Calendar desktop day pane is an agenda written on the page', () => {
   it('lists one unboxed line per entry: muted tabular time, activity-colour dot, title', () => {

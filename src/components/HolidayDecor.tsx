@@ -10,6 +10,7 @@ import {
   resolveHolidayDecor,
   type HolidayId,
   type HolidayVariant,
+  type XmasHatSide,
 } from '@/lib/holidays';
 
 /*
@@ -27,6 +28,8 @@ const INK = {
   rose: 'hsl(var(--surface-rose-accent))',
   blue: 'hsl(var(--surface-dusty-blue-accent))',
   ink: 'hsl(var(--foreground) / 0.7)',
+  /** Fur trim: the same white as the snow cap. */
+  snow: 'white',
 } as const;
 
 function subscribePref(onChange: () => void) {
@@ -196,6 +199,53 @@ export function HolidayMotif({ holiday, size, className }: { holiday: HolidayId;
       focusable="false"
     >
       <MotifArt id={holiday} />
+    </svg>
+  );
+}
+
+/* ---------- a, Christmas: a little Santa hat on the day numeral ---------- */
+
+/** Brick red in light mode (--destructive); in dark the berry terracotta, since dark --destructive is a pale salmon. */
+const SANTA_RED = 'fill-destructive dark:fill-[hsl(var(--surface-peach-accent))]';
+
+/**
+ * A small hand-drawn Santa hat (owner: "圣诞logo好丑弄个小帽子呗"). Red body that
+ * flops over to one side, a white fur band and pom-pom, all outlined in the
+ * same soft ink as the other motifs. Sized in em so it follows the numeral.
+ * Place it inside a `relative` box; `side` picks the corner it sits on.
+ */
+export function SantaHat({ side = 'left', className }: { side?: XmasHatSide; className?: string }) {
+  return (
+    <svg
+      data-testid="holiday-santa-hat"
+      data-side={side}
+      viewBox="0 0 28 24"
+      aria-hidden="true"
+      focusable="false"
+      className={cn(
+        'pointer-events-none absolute top-[-0.2em] w-[0.6em] overflow-visible',
+        side === 'left'
+          ? '-left-[0.16em] -rotate-[20deg]'
+          : '-right-[0.18em] rotate-[20deg] -scale-x-100',
+        className,
+      )}
+    >
+      <g {...STROKE} stroke={INK.ink} strokeWidth={1.3}>
+        <Inked>
+          {/* body: rises to the left, the tip flops over to the right */}
+          <path
+            d="M4.6 16.4 C5.2 11.2 7.6 6.2 12.6 4.4 C16.8 2.9 21.2 4.6 23.4 9.4 C23.6 10 23.4 10.6 22.8 10.4 C21.4 8.6 19.6 8.2 18.4 9 C19.4 11.4 20.2 13.8 20.6 16.2"
+            className={SANTA_RED}
+          />
+          {/* fur band */}
+          <path
+            d="M3 17.6 C2.8 16 3.8 15.3 5.2 15.4 C9.4 14.9 15.2 14.8 20.6 15.2 C22 15.3 22.8 16.1 22.6 17.5 C22.4 19 21.4 19.6 20 19.6 C15 20 9.2 20.1 4.8 19.8 C3.6 19.7 3.1 18.8 3 17.6 Z"
+            fill={INK.snow}
+          />
+          {/* pom-pom */}
+          <path d="M23.4 9.2 C25 9 26.2 10.2 26 11.8 C25.8 13.2 24.4 14 23 13.6 C21.6 13.2 21 11.8 21.6 10.6 C22 9.8 22.6 9.3 23.4 9.2 Z" fill={INK.snow} />
+        </Inked>
+      </g>
     </svg>
   );
 }

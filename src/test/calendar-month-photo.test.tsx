@@ -64,13 +64,19 @@ const pageDate = () => screen.getByTestId('month-day-page').getAttribute('data-d
 // instead of letting the 5 s default fail a correct test.
 vi.setConfig({ testTimeout: 20_000 });
 
+// These specs pin the journal month wall (`?calType=classic`); the default quiet
+// look is covered in calendar-type-scale.test.tsx.
 beforeEach(() => {
+  window.history.replaceState(null, '', '/?calType=classic');
   vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   vi.setSystemTime(new Date(2026, 3, 8, 12, 0, 0));
   localStorage.clear();
   localStorage.setItem('calendar-default-view', 'month');
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  vi.useRealTimers();
+});
 
 describe('dayCoverPhoto / stepFocusDay', () => {
   it('prefers a kept moment, then the earliest with photos; null without any', () => {

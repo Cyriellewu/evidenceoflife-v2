@@ -30,6 +30,16 @@ test.describe('Plan Tasks pane @phone', () => {
     // The artwork is part of the page's look: the owner rejected the shrunken 54-60px capsule.
     const art = (await header.locator('img').first().boundingBox())!;
     expect(art.height, 'artwork height').toBeGreaterThanOrEqual(84);
+    // The credit is a caption inside the painting, not a block under it (owner,
+    // 2026-12-21), and the "Painting of the day" label is gone.
+    // (No caption when the museum image failed and a bundled fallback shows.)
+    const creditEl = page.getByTestId('today-artwork-credit');
+    if (await creditEl.count()) {
+      const credit = (await creditEl.boundingBox())!;
+      expect(credit.y, 'credit inside the artwork').toBeGreaterThanOrEqual(art.y - 0.5);
+      expect(credit.y + credit.height, 'credit inside the artwork').toBeLessThanOrEqual(art.y + art.height + 0.5);
+    }
+    await expect(header).not.toContainText('Painting of the day');
     // The month is written in full, not cut off.
     const month = page.getByTestId('today-month');
     await expect(month).toBeVisible();

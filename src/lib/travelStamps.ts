@@ -1,5 +1,5 @@
 import { countryCodeFromLatLng, countryCodeFromName, countryLabel, gazetteerCityName, cityFromPlaceNames } from '@/lib/placeGeo';
-import { isChineseName, rollUpCity } from '@/lib/cityRollup';
+import { isChineseName, isPlaceholderCityName, rollUpCity } from '@/lib/cityRollup';
 import type { Moment } from '@/types';
 
 /** One place you have been, in the shape the collector needs. Built from saved cities or, in the demo, from moments. */
@@ -60,7 +60,8 @@ export function collectTravelStamps(sources: TravelSource[]): TravelStamps {
   const cities = new Map<string, CityStamp>();
   for (const s of sources) {
     const saved = s.name?.trim();
-    if (!saved) continue;
+    // Never an "Unknown" stamp (owner, 2026-12-21): the sources name those rows first.
+    if (!saved || isPlaceholderCityName(saved)) continue;
     const dates = s.visitDates.filter(Boolean).map(day).sort();
     let code = countryCodeFromName(s.country)
       ?? (s.lat != null && s.lng != null ? countryCodeFromLatLng(s.lat, s.lng) : null);
@@ -103,14 +104,40 @@ export function collectTravelStamps(sources: TravelSource[]): TravelStamps {
   return { countries: [...countries.values()].sort(byFirstVisit), cities: cityList };
 }
 
-/** The saved city rows, as sources. Dates come from the visits already loaded. */
-export function travelSourcesFromCities(
-  cities: Array<{ id: string; name: string; country: string | null; lat: number; lng: number; places: Array<{ visits: Array<{ date: string }> }> }>,
-): TravelSource[] {
-  return cities.map((c) => ({
-    id: c.id, name: c.name, country: c.country, lat: c.lat, lng: c.lng,
-    visitDates: c.places.flatMap((p) => p.visits.map((v) => v.date)),
-  }));
+type SavedPlace = { name?: string | null; lat?: number | null; lng?: number | null; visits: Array<{ date: string }> };
+type SavedCity = { id: string; name: string; country: string | null; lat: number; lng: number; places: SavedPlace[] };
+
+/** A real point: a missing coordinate is saved as 0, 0. */
+const pointOf = (p: { lat?: number | null; lng?: number | null }): { lat: number; lng: number } | null =>
+  p.lat != null && p.lng != null && Number.isFinite(p.lat) && Number.isFinite(p.lng) && !(p.lat === 0 && p.lng === 0)
+    ? { lat: p.lat, lng: p.lng } : null;
+
+/**
+ * The saved city rows, as sources. Dates come from the visits already loaded.
+ *
+ * A row saved as "Unknown" / "未知" (a failed reverse geocode) is named the way
+ * the Map's city list names it, never stamped as "Unknown": it joins the saved
+ * city within 30 km, else takes the town its place names end with, else the
+ * bundled gazetteer's city (when loaded). A row nothing can name is left out.
+ */
+export function travelSourcesFromCities(cities: SavedCity[]): TravelSource[] {
+  const named = cities.filter((c) => !isPlaceholderCityName(c.name) && pointOf(c));
+  return cities.flatMap((c) => {
+    const visitDates = c.places.flatMap((p) => p.visits.map((v) => v.date));
+    if (!isPlaceholderCityName(c.name)) {
+      return [{ id: c.id, name: c.name, country: c.country, lat: c.lat, lng: c.lng, visitDates }];
+    }
+    const at = pointOf(c) ?? c.places.map(pointOf).find(Boolean) ?? null;
+    if (!at) return [];
+    const home = named
+      .map((n) => ({ n, d: km(n, at) }))
+      .filter(({ d }) => d <= CLUSTER_KM)
+      .sort((a, b) => a.d - b.d)[0]?.n;
+    if (home) return [{ id: c.id, name: home.name, country: c.country ?? home.country, lat: at.lat, lng: at.lng, visitDates }];
+    const places = c.places.filter((p): p is SavedPlace & { name: string } => !!p.name);
+    const name = cityFromPlaceNames(places) || gazetteerCityName(at.lat, at.lng);
+    return name && !isPlaceholderCityName(name) ? [{ id: c.id, name, country: c.country, lat: at.lat, lng: at.lng, visitDates }] : [];
+  });
 }
 
 const CLUSTER_KM = 30;
@@ -149,6 +176,11 @@ export function countryStampName(c: { code: string | null; country: string }, la
   return c.code ? countryLabel(c.code, lang) : c.country;
 }
 
+/** The country printed on a city's stamp, in the UI language when the country is known (never "Japan" on a Chinese page). */
+export function cityStampCountry(c: { countryCode: string | null; country: string | null }, lang: string): string | undefined {
+  return c.countryCode ? countryLabel(c.countryCode, lang) : c.country ?? undefined;
+}
+
 // ---- Stamp look: one family, muted inks, kept in one place -------------------
 
 /** Paper and the small fixed set of inks every travel stamp is printed in. */
@@ -175,13 +207,6 @@ export function stampTiltFor(name: string): number {
 /** Stamps from newest to oldest, for the Map strip. */
 export function latestStamps(stamps: TravelStamps, n: number): CityStamp[] {
   return [...stamps.cities].reverse().slice(0, n);
-}
-
-/** Empty slots so a stamp page is never full: at least a third of it is left for the next trip. */
-export function emptySlotsFor(filled: number, cols: number): number {
-  if (filled === 0) return cols;
-  const total = Math.ceil((filled + Math.ceil(filled / 2)) / cols) * cols;
-  return total - filled;
 }
 
 /** Accessible name of a stamp: the place and when you first went. */

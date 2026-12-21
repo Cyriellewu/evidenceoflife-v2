@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { vi, describe, expect, it } from 'vitest';
+// No LanguageProvider here: render in English, as the assertions expect.
+vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 import { DoodleHeatCell, hatchPath } from '@/components/DoodleHeat';
 import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 import type { Moment } from '@/types';

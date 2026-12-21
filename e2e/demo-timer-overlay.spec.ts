@@ -62,7 +62,7 @@ test.describe('end time edit (1280x800)', () => {
 
   async function expectSavedSessionShort(page: Page) {
     await pickTodayPane(page, 'Recap');
-    const row = page.locator('li, div').filter({ hasText: /^10:00\s*Draft project notes/ }).last();
+    const row = page.locator('li, div').filter({ hasText: /^10:00(\s*saved)?\s*Draft project notes/ }).last();
     await expect(row).toBeVisible();
     // ended at 10:40, not at "now" (11:30 = 1h 30m)
     await expect(row.getByText(/^(39|40)m$/)).toBeVisible();
