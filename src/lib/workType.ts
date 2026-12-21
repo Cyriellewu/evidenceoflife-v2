@@ -39,6 +39,19 @@ export const WORK_TYPE_META: Record<WorkType, { label: string; shortLabel: strin
   },
 };
 
+const WORK_TYPE_LABEL_ZH: Record<WorkType, string> = {
+  deep: '深度',
+  shallow: '浅层',
+  admin: '事务',
+  errand: '跑腿',
+  recovery: '恢复',
+};
+
+/** The work type's name in the app language. */
+export function workTypeLabel(type: WorkType, lang: string): string {
+  return lang === 'zh' ? WORK_TYPE_LABEL_ZH[type] : WORK_TYPE_META[type].label;
+}
+
 export type WorkTypeOverrideMap = Record<string, WorkType>;
 
 function normalizeText(value: string): string {

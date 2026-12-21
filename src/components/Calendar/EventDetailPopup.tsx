@@ -5,7 +5,7 @@ import { cn, isImeEnter } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useReminders } from '@/hooks/useReminders';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
-import { WorkType, WORK_TYPE_META } from '@/lib/workType';
+import { WorkType, WORK_TYPE_META, workTypeLabel } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
 import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
@@ -138,10 +138,10 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
               "text-xs px-2 py-0.5 rounded-full font-medium",
               event.type === 'todo' ? "bg-primary/15 text-primary" : event.type === 'imported' ? "bg-accent text-accent-foreground" : "bg-primary/10 text-primary/80"
             )}>
-              {event.type === 'todo' ? 'Task' : event.type === 'imported' ? 'Calendar' : 'Moment'}
+              {event.type === 'todo' ? (lang === 'zh' ? '任务' : 'Task') : event.type === 'imported' ? (lang === 'zh' ? '日历' : 'Calendar') : (lang === 'zh' ? '瞬间' : 'Moment')}
             </span>
           </div>
-          <button onClick={onClose} aria-label="Close" className="p-1 text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={onClose} aria-label={lang === 'zh' ? '关闭' : 'Close'} className="p-1 text-muted-foreground hover:text-foreground transition-colors">
             <X size={16} />
           </button>
         </div>
@@ -159,7 +159,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
               className="flex-1 text-base font-medium bg-secondary/50 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30"
               autoFocus
             />
-            <button onClick={handleSave} aria-label="Save" className="p-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors">
+            <button onClick={handleSave} aria-label={lang === 'zh' ? '保存' : 'Save'} className="p-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors">
               <Check size={14} />
             </button>
           </div>
@@ -183,11 +183,11 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
               className="rounded-full px-3 py-1 text-xs font-medium transition-colors hover:brightness-[0.98]"
               style={{ color: WORK_TYPE_META[workType].color, backgroundColor: WORK_TYPE_META[workType].bg }}
             >
-              {WORK_TYPE_META[workType].label}
+              {workTypeLabel(workType, lang)}
             </button>
             {showWorkTypeMenu && (
               <div className="absolute left-0 top-full mt-2 z-20 min-w-[180px] rounded-2xl border border-border bg-card p-2 shadow-xl">
-                <p className="px-2 pb-1 text-caption text-muted-foreground/55">Task Type</p>
+                <p className="px-2 pb-1 text-caption text-muted-foreground/55">{lang === 'zh' ? '任务类型' : 'Task Type'}</p>
                 <div className="space-y-1">
                   {(['deep', 'shallow', 'admin', 'errand', 'recovery'] as WorkType[]).map((type) => {
                     const meta = WORK_TYPE_META[type];
@@ -199,7 +199,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
                         onClick={() => { setWorkType(event.type as 'todo' | 'moment', event.id, type); setShowWorkTypeMenu(false); }}
                         className={cn('flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors', active ? 'bg-secondary/70' : 'hover:bg-secondary/50')}
                       >
-                        <span className="font-medium" style={{ color: meta.color }}>{meta.label}</span>
+                        <span className="font-medium" style={{ color: meta.color }}>{workTypeLabel(type, lang)}</span>
                         {active && <Check size={12} className="text-muted-foreground" />}
                       </button>
                     );
@@ -380,7 +380,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
 
       {selectedPhoto && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/72 p-6" onClick={() => setSelectedPhoto(null)}>
-          <button type="button" onClick={() => setSelectedPhoto(null)} aria-label="Close photo" className="absolute right-5 top-5 rounded-full bg-white/12 p-2 text-white/90 transition-colors hover:bg-white/20">
+          <button type="button" onClick={() => setSelectedPhoto(null)} aria-label={lang === 'zh' ? '关闭照片' : 'Close photo'} className="absolute right-5 top-5 rounded-full bg-white/12 p-2 text-white/90 transition-colors hover:bg-white/20">
             <X size={18} />
           </button>
           <StorageImage src={selectedPhoto} alt="" className="max-h-[88vh] max-w-[88vw] rounded-2xl object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
