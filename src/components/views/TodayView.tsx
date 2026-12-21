@@ -20,7 +20,7 @@ import { Moment, MomentLinkPreview, TodayMode } from '@/types';
 import { Todo } from '@/hooks/useTodos';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
-import { getArtworkLayout } from '@/lib/artworkLayout';
+import { getArtCreditPlacement } from '@/lib/artCredit';
 import { normalizeUrl, extractFirstUrl } from '@/lib/linkUtils';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -630,7 +630,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const shownArtwork = homepageImageUrl ? undefined : artworkForSrc(headerImageSrc, artworkCandidates);
   const holidayDecor = useHolidayDecor();
   // Temporary owner comparison switch, read once per load.
-  const artworkLayout = useMemo(() => getArtworkLayout(), []);
+  const artCredit = useMemo(() => getArtCreditPlacement(), []);
 
   // Sort moments by effective start time (timer_started_at or createdAt), chronologically
   const sortedMoments = useMemo(() => {
@@ -1362,16 +1362,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         className="hidden"
       />
       {/* Date + painting — balanced split on phone (image leads, date breathes).
-          The painting is labelled "Painting of the day" with a quiet credit, laid
-          out one of three ways while the owner compares (?artwork=a|b|c). */}
-      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header" data-artwork-layout={artworkLayout}>
+          The painting's credit is a small caption inside it, on a soft scrim
+          (owner: a credit under it wasted a whole block). ?artCredit=inside-top
+          moves it to the top edge while the owner compares. */}
+      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header" data-art-credit={artCredit}>
         <div
           className="grid grid-cols-[64%_minmax(0,1fr)] items-stretch gap-x-3 sm:gap-x-5 md:grid-cols-[50%_minmax(0,1fr)] lg:grid-cols-[62%_minmax(0,1fr)]"
         >
           {/* Left: homepage image (or the day's painting) */}
           <div className="relative col-start-1 row-start-1 min-w-0">
             <div
-              className={cn('relative overflow-hidden select-none', artworkLayout === 'c' ? 'rounded-[3px]' : 'rounded-2xl')}
+              className="relative overflow-hidden rounded-2xl select-none"
               style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
               onDragStart={(e) => e.preventDefault()}
               onMouseDown={(e) => e.preventDefault()}
@@ -1398,38 +1399,29 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               {holidayDecor?.variant === 'c' && (isSnowyHoliday(holidayDecor.holiday)
                 ? <HolidaySnow holiday={holidayDecor.holiday} />
                 : <HolidayCornerMotif holiday={holidayDecor.holiday} />)}
-            </div>
-            {artworkLayout === 'c' && (
-              // Taped into the page, like the sticky note under the tasks.
-              <span
-                aria-hidden
-                className="pointer-events-none absolute -top-1.5 left-1/2 h-4 w-11 -translate-x-1/2 -rotate-2 rounded-[2px] bg-primary/30 dark:bg-primary/40"
-              />
-            )}
-          </div>
-
-          {shownArtwork && (
-            <a
-              href={shownArtwork.artworkUrl}
-              target="_blank"
-              rel="noreferrer"
-              data-testid="today-artwork-credit"
-              title={`${shownArtwork.title} — ${shownArtwork.artist}, ${shownArtwork.year}`}
-              className={cn(
-                'row-start-2 mb-1 mt-1.5 min-w-0 break-words px-1 text-muted-foreground transition-colors hover:text-foreground',
-                artworkLayout === 'a' && 'col-start-1 block text-caption2',
-                artworkLayout === 'b' && 'col-span-2 flex flex-wrap items-baseline gap-x-2 text-caption2',
-                artworkLayout === 'c' && 'col-start-1 block font-caption text-subhead leading-tight',
+              {shownArtwork && (
+                <a
+                  href={shownArtwork.artworkUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  draggable={false}
+                  data-testid="today-artwork-credit"
+                  title={`${shownArtwork.title} — ${shownArtwork.artist}, ${shownArtwork.year}`}
+                  className={cn(
+                    'absolute inset-x-0 z-[2] block px-2.5 text-caption2 text-white [text-shadow:0_1px_2px_hsl(var(--overlay-backdrop))] from-[hsl(var(--overlay-backdrop))] to-transparent',
+                    // Inside-top steps below the garland / snow cap and left of the corner motif.
+                    artCredit === 'inside-top'
+                      ? cn('top-0 bg-gradient-to-b pb-4', holidayDecor?.variant === 'b' ? 'pt-6' : holidayDecor?.variant === 'c' ? 'pr-8 pt-3' : 'pt-1.5')
+                      : 'bottom-0 bg-gradient-to-t pb-1.5 pt-4',
+                  )}
+                >
+                  <span className="line-clamp-2 break-words">
+                    <i>{shownArtwork.title}</i>, {shownArtwork.artist}
+                  </span>
+                </a>
               )}
-            >
-              <span className={cn(artworkLayout === 'c' ? 'text-foreground/85' : 'font-handwriting text-footnote text-foreground/75', artworkLayout !== 'b' && 'block')}>
-                {t('today.painting')}
-              </span>
-              <span className="min-w-0">
-                {artworkLayout === 'c' ? shownArtwork.title : <i>{shownArtwork.title}</i>}, {shownArtwork.artist}
-              </span>
-            </a>
-          )}
+            </div>
+          </div>
 
           {/* Right: date on top, Plan/Recap switch below. On phone it reads
               month, then the day numeral with weekday · year right under it, so
