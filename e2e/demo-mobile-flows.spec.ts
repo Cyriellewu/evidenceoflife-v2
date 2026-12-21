@@ -335,6 +335,9 @@ test.describe('calendar switcher hides while reading (390x844)', () => {
     await page.mouse.wheel(0, -20);
     await expect(wrap).toHaveAttribute('data-hidden', 'false');
 
+    // The quiet month grid is short: after scrolling, the pointer can rest on the
+    // sticky header, which does not scroll the page. Point at the grid again.
+    await list.first().hover();
     await page.mouse.wheel(0, 200);
     await expect(wrap).toHaveAttribute('data-hidden', 'true');
     // Hidden means not tappable; keyboard users can still switch.

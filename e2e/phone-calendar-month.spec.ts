@@ -80,27 +80,27 @@ test.describe('Calendar month @phone', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('a sideways swipe on the day page moves one day, the arrows too, and the month stays', async ({ page }) => {
+  test('a sideways swipe on the day page moves one day and the month stays; no day heading or arrows on a phone', async ({ page }) => {
     await cell(page, '2026-04-07').click();
     const dayPage = page.getByTestId('month-day-page');
     await dayPage.scrollIntoViewIfNeeded();
-    const title = page.getByTestId('month-day-title');
-    const tb = (await title.boundingBox())!;
-    const y = tb.y + tb.height / 2;
+    // The grid already shows the picked day: no "‹ Tue, Apr 7 ›" heading over the page (owner, 2026-12-21).
+    await expect(page.getByTestId('month-day-title')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Next day' })).toHaveCount(0);
+    const scroller = (await page.getByTestId('month-day-scroller').boundingBox())!;
+    const y = scroller.y + 40;
     const cdp = await page.context().newCDPSession(page);
     await swipe(cdp, [340, y], [100, y + 4]);
     await expect(dayPage).toHaveAttribute('data-date', '2026-04-08');
     await swipe(cdp, [100, y], [340, y + 4]);
     await expect(dayPage).toHaveAttribute('data-date', '2026-04-07');
-    await page.getByRole('button', { name: 'Next day' }).click();
-    await expect(dayPage).toHaveAttribute('data-date', '2026-04-08');
-    await expect(page.getByRole('heading', { level: 1 }).or(page.getByText('April 2026').first()).first()).toBeVisible();
-    await expectTapTarget(page.getByRole('button', { name: 'Next day' }), 44);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('April 2026');
+    await expect(cell(page, '2026-04-07')).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
-// The stress fixture puts many photos on Apr 8: the day is a small circled
-// stack of at most three prints, the only number in the cell is the date, and
+// The stress fixture puts many photos on Apr 8: the day is a stack of at most
+// three prints under its number (picked = a filled circle, `?calType=quiet`), the only number in the cell is the date, and
 // nothing overflows the page or clips the cell at any phone width.
 test.describe('Calendar month photo stack @phone', () => {
   test('many photos on one day: a stack of at most three prints, one number per cell, nothing overflows or is clipped', async ({ page }) => {
@@ -113,7 +113,8 @@ test.describe('Calendar month photo stack @phone', () => {
     expect(prints).toBeLessThanOrEqual(3);
     await c.click();
     await expect(c).toHaveAttribute('aria-pressed', 'true');
-    await expect(c.getByTestId('month-day-loop')).toHaveCount(1);
+    await expect(c.getByTestId('month-day-num')).toHaveClass(/rounded-full/);
+    await expect(c.getByTestId('month-day-stack')).toBeVisible();
     await expectNoHorizontalOverflow(page);
     for (const d of ['2026-04-07', '2026-04-08', '2026-04-09', '2026-04-11']) {
       await expectNotClipped(cell(page, d));
