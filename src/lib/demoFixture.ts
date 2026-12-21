@@ -206,3 +206,101 @@ export function buildDemoDues(day: string = STRESS_DAY): Array<{ id: string; tit
     { id: 'demo-due-rent', title: 'Rent', due_date: at(3) },
   ];
 }
+
+/**
+ * `/demo-app?fixture=sessions`: a day where focus sessions sit next to their
+ * tasks, for checking "one task, one entry" on Today, Plan and Calendar. Shaped
+ * like the owner's report with synthetic titles: a task dropped on its elapsed
+ * plan slot (done, 30m) after a longer tagged session (11:10–12:40); a task
+ * stopped without "Task is done" (open, banked seconds, no timer span) with an
+ * older untagged session matched by title; and a standalone session.
+ */
+export const SESSIONS_FIXTURE: boolean =
+  typeof window !== 'undefined' &&
+  (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('fixture') === 'sessions';
+    } catch {
+      return false;
+    }
+  })();
+
+export const SESSIONS_TITLES = {
+  done: 'Review interview notes',
+  open: 'Start practice problems',
+  solo: 'Reading',
+} as const;
+
+export function buildSessionTodos(day: string): Todo[] {
+  const base = {
+    date: day,
+    due_date: null,
+    created_at: localTime(day, '08:00'),
+    tags: [] as string[],
+    time_segment: 'morning' as const,
+  };
+  return [
+    {
+      ...base,
+      id: `sessions-todo-done-${day}`,
+      title: SESSIONS_TITLES.done,
+      progress: 100,
+      is_completed: true,
+      sort_order: 20,
+      timer_started_at: localTime(day, '11:10'),
+      timer_ended_at: localTime(day, '11:40'),
+      timer_seconds: 30 * 60,
+      plan_started_at: null,
+      plan_ended_at: null,
+    },
+    {
+      ...base,
+      id: `sessions-todo-open-${day}`,
+      title: SESSIONS_TITLES.open,
+      progress: 0,
+      is_completed: false,
+      sort_order: 21,
+      timer_started_at: null,
+      timer_ended_at: null,
+      timer_seconds: 51 * 60,
+      plan_started_at: localTime(day, '11:40'),
+      plan_ended_at: localTime(day, '12:35'),
+    },
+  ];
+}
+
+export function buildSessionMoments(day: string = STRESS_DAY): Moment[] {
+  const at = (time: string) => new Date(localTime(day, time)).toISOString();
+  const span = (from: string, to: string) => ({
+    timer_started_at: at(from),
+    timer_ended_at: at(to),
+    timer_seconds: (Date.parse(localTime(day, to)) - Date.parse(localTime(day, from))) / 1000,
+    createdAt: at(to),
+  });
+  return [
+    {
+      id: 'sessions-moment-done',
+      date: day,
+      text: SESSIONS_TITLES.done,
+      photos: [],
+      tags: ['focus-session', `todo-session:sessions-todo-done-${day}`],
+      ...span('11:10', '12:40'),
+    },
+    {
+      id: 'sessions-moment-legacy',
+      date: day,
+      text: SESSIONS_TITLES.open,
+      photos: [],
+      tags: ['focus-session'],
+      ...span('11:40', '12:31'),
+    },
+    {
+      id: 'sessions-moment-solo',
+      date: day,
+      text: SESSIONS_TITLES.solo,
+      photos: [],
+      tags: ['focus-session'],
+      ...span('20:00', '20:40'),
+    },
+  ];
+}

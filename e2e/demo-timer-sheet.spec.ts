@@ -118,7 +118,7 @@ test('an end time edited in the finish step is what gets saved', async ({ page }
   await done.click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await pickTodayPane(page, 'Recap');
-  const row = page.locator('li, div').filter({ hasText: /^10:00\s*Draft project notes/ }).last();
+  const row = page.locator('li, div').filter({ hasText: /^10:00(\s*saved)?\s*Draft project notes/ }).last();
   await expect(row).toBeVisible();
   await expect(row.getByText(/^(39|40)m$/)).toBeVisible();
   await expect(page.getByText('1h 30m', { exact: true })).toHaveCount(0);
