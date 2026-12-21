@@ -20,7 +20,7 @@ import { Moment, MomentLinkPreview, TodayMode } from '@/types';
 import { Todo } from '@/hooks/useTodos';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
-import { getArtworkLayout } from '@/lib/artworkLayout';
+import { getArtCreditPlacement } from '@/lib/artCredit';
 import { normalizeUrl, extractFirstUrl } from '@/lib/linkUtils';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -45,8 +45,8 @@ import {
 } from '@/components/ui/dialog';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
-import { HolidayCornerMotif, HolidayGarland, HolidayMotif, HolidayPostmark, HolidaySnow, useHolidayDecor } from '@/components/HolidayDecor';
-import { isSnowyHoliday } from '@/lib/holidays';
+import { HolidayCornerMotif, HolidayGarland, HolidayMotif, HolidayPostmark, HolidaySnow, SantaHat, useHolidayDecor } from '@/components/HolidayDecor';
+import { isSnowyHoliday, parseXmasHatSide } from '@/lib/holidays';
 import { artworkForSrc, getDailyArtworkCandidates, headerImageAlt, nextHeaderImageSrc, shouldRetryDailyArtwork } from '@/lib/dailyArtwork';
 
 const HEADER_FALLBACKS = { monet: monetPainting, still: dailyPainting };
@@ -60,6 +60,7 @@ import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { focusedMinutes } from '@/lib/dayTime';
+import { mergeFocusSessionsIntoTasks } from '@/lib/focusSessionMerge';
 import { KEEPSAKE_TAG, getMomentDisplayTags, withoutKeepsakeTag } from '@/lib/momentTags';
 import { useKeepsakeCapture, type KeptPhoto } from '@/hooks/useKeepsakeCapture';
 import { registerKeepsakeLander } from '@/lib/keepsakeJobs';
@@ -91,9 +92,9 @@ import {
   joinTitleNote,
   isStandaloneUrl,
   buildLocalLifeReplay,
-  isDuplicateFocusSession,
   groupConsecutiveSameTitle,
   summarizeRecapSegments,
+  taskShownSeconds,
   buildRecapClosing,
   buildYesterdayNudge,
 } from './today/todayHelpers';
@@ -116,8 +117,8 @@ import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { photoToFront } from "@/components/composer/photoReorder";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
-import { RecapHourRuler, RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
-import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planCascade, planRecapBlocks, planRecapRows, planSectionGroups, rulerHours, type CascadeCell, type RecapLayoutInput } from "@/components/views/today/recapLayout";
+import { RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
+import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planCascade, planRecapBlocks, planRecapRows, type CascadeCell, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
 /** Mobile Recap type grid: 34px time + 12px axis, then the content column. */
@@ -629,7 +630,10 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const shownArtwork = homepageImageUrl ? undefined : artworkForSrc(headerImageSrc, artworkCandidates);
   const holidayDecor = useHolidayDecor();
   // Temporary owner comparison switch, read once per load.
-  const artworkLayout = useMemo(() => getArtworkLayout(), []);
+  const artCredit = useMemo(() => getArtCreditPlacement(), []);
+  // Christmas in look a: a little hat on the day numeral instead of the holly before the month.
+  const santaHat = holidayDecor?.variant === 'a' && holidayDecor.holiday === 'christmas';
+  const xmasHatSide = useMemo(() => parseXmasHatSide(typeof window !== 'undefined' ? window.location.search : ''), []);
 
   // Sort moments by effective start time (timer_started_at or createdAt), chronologically
   const sortedMoments = useMemo(() => {
@@ -708,7 +712,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
   const timelineItems = useMemo(() => {
     type TimelineItem =
-      | { type: 'todo'; data: Todo; time: Date; endTime?: Date; isPlanOutline?: boolean }
+      // loggedSec: the task's focus sessions folded into this row (one task, one entry)
+      | { type: 'todo'; data: Todo; time: Date; endTime?: Date; isPlanOutline?: boolean; loggedSec?: number }
       | { type: 'moment'; data: Moment; time: Date; endTime?: Date; isPlanOutline?: boolean }
       | { type: 'imported'; data: ImportedEvent; time: Date; endTime?: Date; isPlanOutline?: boolean };
 
@@ -742,9 +747,38 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       items.push({ type: 'todo', data: todo, time, endTime, isPlanOutline: true });
     });
 
-    const shownTodos = items.filter(it => it.type === 'todo' && !it.isPlanOutline).map(it => it.data as Todo);
+    // One task, one entry (the rule Plan and Calendar use, src/lib/focusSessionMerge.ts):
+    // a task's focus-session moments fold into the task's row, which then spans the
+    // sessions and carries their logged time. Stopping without "Task is done" leaves
+    // the task open with no timer span, so it joins the page through its sessions.
+    // A task timing again right now keeps its earlier sessions beside it, as on Plan.
+    const dayTodos = new Map<string, Todo>();
+    for (const t of [...(completedTodos ?? []), ...(allTodos ?? [])]) if (!dayTodos.has(t.id)) dayTodos.set(t.id, t);
+    const fold = mergeFocusSessionsIntoTasks(
+      [...dayTodos.values()].filter(t => !(t.timer_started_at && !t.timer_ended_at)),
+      sortedMoments,
+    );
+    fold.byTodo.forEach((logged, id) => {
+      const todo = dayTodos.get(id)!;
+      const sStart = logged.startMs != null ? new Date(logged.startMs) : null;
+      const sEnd = logged.endMs != null ? new Date(logged.endMs) : null;
+      const at = items.findIndex(it => it.type === 'todo' && it.data.id === id);
+      if (at < 0) {
+        items.push({ type: 'todo', data: todo, time: sStart ?? parseISO(todo.created_at), endTime: sEnd ?? undefined, loggedSec: logged.seconds });
+        return;
+      }
+      const it = items[at];
+      items[at] = {
+        type: 'todo',
+        data: todo,
+        isPlanOutline: false,
+        time: sStart && sStart < it.time ? sStart : it.time,
+        endTime: sEnd && (!it.endTime || sEnd > it.endTime) ? sEnd : it.endTime,
+        loggedSec: logged.seconds,
+      };
+    });
     sortedMoments.forEach(moment => {
-      if (isDuplicateFocusSession(moment, shownTodos)) return;
+      if (fold.hiddenMomentIds.has(moment.id)) return;
       const time = moment.timer_started_at ? parseISO(moment.timer_started_at) : parseISO(moment.createdAt);
       const endTime = moment.timer_ended_at ? parseISO(moment.timer_ended_at) : undefined;
       items.push({ type: 'moment', data: moment, time, endTime });
@@ -911,7 +945,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const addLinkPreview = useCallback(async (rawUrl: string) => {
     const url = normalizeUrl(rawUrl);
     if (!url) {
-      toast.error('Invalid link');
+      toast.error(lang === 'zh' ? '链接无效' : 'Invalid link');
       return false;
     }
     const siteFallback = (() => {
@@ -938,7 +972,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
       if (error) {
         console.error('Link preview failed:', error);
-        toast.warning('Preview unavailable, link added anyway');
+        toast.warning(lang === 'zh' ? '没有预览，链接已添加' : 'Preview unavailable, link added anyway');
         return true;
       }
 
@@ -954,12 +988,12 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       return true;
     } catch (err) {
       console.error('Link preview exception:', err);
-      toast.warning('Preview unavailable, link added anyway');
+      toast.warning(lang === 'zh' ? '没有预览，链接已添加' : 'Preview unavailable, link added anyway');
       return true;
     } finally {
       setIsResolvingLink(false);
     }
-  }, []);
+  }, [lang]);
 
   const handleSendAndStartTimer = async () => {
 
@@ -1238,7 +1272,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           onClick={() => setShowMomentTimerOverlay(false)}
         >
           <p className="text-xs text-muted-foreground/60">
-            {momentTimerPaused ? 'Paused' : 'Focusing'}
+            {(momentTimerPaused ? (lang === 'zh' ? '已暂停' : 'Paused') : (lang === 'zh' ? '专注中' : 'Focusing'))}
           </p>
           <p className="text-base font-medium text-foreground/80">{timerMomentTitle}</p>
           <div className="text-5xl tabular-nums font-extralight text-foreground/30">
@@ -1246,17 +1280,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           </div>
           {momentTimerPaused && momentPauseElapsed > 0 && (
             <p className="text-sm tabular-nums text-muted-foreground/50">
-              paused {String(Math.floor(momentPauseElapsed / 60)).padStart(2, '0')}:{String(momentPauseElapsed % 60).padStart(2, '0')}
+              {lang === 'zh' ? '已暂停' : 'paused'} {String(Math.floor(momentPauseElapsed / 60)).padStart(2, '0')}:{String(momentPauseElapsed % 60).padStart(2, '0')}
             </p>
           )}
           <div className="flex items-center gap-6" onClick={e => e.stopPropagation()}>
-            <button onClick={() => { setMomentTimerPaused(p => !p); setMomentPauseElapsed(0); }} aria-label={momentTimerPaused ? 'Resume' : 'Pause'} className="w-12 h-12 rounded-full border border-border/50 flex items-center justify-center text-foreground/60 hover:text-foreground transition-colors">
+            <button onClick={() => { setMomentTimerPaused(p => !p); setMomentPauseElapsed(0); }} aria-label={(momentTimerPaused ? (lang === 'zh' ? '继续' : 'Resume') : (lang === 'zh' ? '暂停' : 'Pause'))} className="w-12 h-12 rounded-full border border-border/50 flex items-center justify-center text-foreground/60 hover:text-foreground transition-colors">
               {momentTimerPaused ? <Play size={20} /> : <Pause size={20} />}
             </button>
-            <button onClick={handleMomentTimerStop} aria-label="Stop timer" className="w-10 h-10 rounded-full border border-border/30 flex items-center justify-center text-primary/60 hover:text-primary transition-colors"><Square size={14} /></button>
-            <button onClick={handleMomentTimerCancel} aria-label="Cancel timer" className="w-10 h-10 rounded-full border border-border/30 flex items-center justify-center text-destructive/50 hover:text-destructive transition-colors"><X size={14} /></button>
+            <button onClick={handleMomentTimerStop} aria-label={lang === 'zh' ? '结束计时' : 'Stop timer'} className="w-10 h-10 rounded-full border border-border/30 flex items-center justify-center text-primary/60 hover:text-primary transition-colors"><Square size={14} /></button>
+            <button onClick={handleMomentTimerCancel} aria-label={lang === 'zh' ? '取消计时' : 'Cancel timer'} className="w-10 h-10 rounded-full border border-border/30 flex items-center justify-center text-destructive/50 hover:text-destructive transition-colors"><X size={14} /></button>
           </div>
-          <p className="text-xs text-muted-foreground/30 mt-4">tap anywhere to minimize</p>
+          <p className="text-xs text-muted-foreground/30 mt-4">{lang === 'zh' ? '点任意处收起' : 'tap anywhere to minimize'}</p>
         </div>
       )}
 
@@ -1331,16 +1365,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         className="hidden"
       />
       {/* Date + painting — balanced split on phone (image leads, date breathes).
-          The painting is labelled "Painting of the day" with a quiet credit, laid
-          out one of three ways while the owner compares (?artwork=a|b|c). */}
-      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header" data-artwork-layout={artworkLayout}>
+          The painting's credit is a small caption inside it, on a soft scrim
+          (owner: a credit under it wasted a whole block). ?artCredit=inside-top
+          moves it to the top edge while the owner compares. */}
+      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header" data-art-credit={artCredit}>
         <div
           className="grid grid-cols-[64%_minmax(0,1fr)] items-stretch gap-x-3 sm:gap-x-5 md:grid-cols-[50%_minmax(0,1fr)] lg:grid-cols-[62%_minmax(0,1fr)]"
         >
           {/* Left: homepage image (or the day's painting) */}
           <div className="relative col-start-1 row-start-1 min-w-0">
             <div
-              className={cn('relative overflow-hidden select-none', artworkLayout === 'c' ? 'rounded-[3px]' : 'rounded-2xl')}
+              className="relative overflow-hidden rounded-2xl select-none"
               style={{ minHeight: 88, height: 'clamp(88px, 24vw, 112px)' }}
               onDragStart={(e) => e.preventDefault()}
               onMouseDown={(e) => e.preventDefault()}
@@ -1367,50 +1402,46 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               {holidayDecor?.variant === 'c' && (isSnowyHoliday(holidayDecor.holiday)
                 ? <HolidaySnow holiday={holidayDecor.holiday} />
                 : <HolidayCornerMotif holiday={holidayDecor.holiday} />)}
-            </div>
-            {artworkLayout === 'c' && (
-              // Taped into the page, like the sticky note under the tasks.
-              <span
-                aria-hidden
-                className="pointer-events-none absolute -top-1.5 left-1/2 h-4 w-11 -translate-x-1/2 -rotate-2 rounded-[2px] bg-primary/30 dark:bg-primary/40"
-              />
-            )}
-          </div>
-
-          {shownArtwork && (
-            <a
-              href={shownArtwork.artworkUrl}
-              target="_blank"
-              rel="noreferrer"
-              data-testid="today-artwork-credit"
-              title={`${shownArtwork.title} — ${shownArtwork.artist}, ${shownArtwork.year}`}
-              className={cn(
-                'row-start-2 mb-1 mt-1.5 min-w-0 break-words px-1 text-muted-foreground transition-colors hover:text-foreground',
-                artworkLayout === 'a' && 'col-start-1 block text-caption2',
-                artworkLayout === 'b' && 'col-span-2 flex flex-wrap items-baseline gap-x-2 text-caption2',
-                artworkLayout === 'c' && 'col-start-1 block font-caption text-subhead leading-tight',
+              {shownArtwork && (
+                <a
+                  href={shownArtwork.artworkUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  draggable={false}
+                  data-testid="today-artwork-credit"
+                  title={`${shownArtwork.title} — ${shownArtwork.artist}, ${shownArtwork.year}`}
+                  className={cn(
+                    'absolute inset-x-0 z-[2] block px-2.5 text-caption2 text-white [text-shadow:0_1px_2px_hsl(var(--overlay-backdrop))] from-[hsl(var(--overlay-backdrop))] to-transparent',
+                    // Inside-top steps below the garland / snow cap and left of the corner motif.
+                    artCredit === 'inside-top'
+                      ? cn('top-0 bg-gradient-to-b pb-4', holidayDecor?.variant === 'b' ? 'pt-6' : holidayDecor?.variant === 'c' ? 'pr-8 pt-3' : 'pt-1.5')
+                      : 'bottom-0 bg-gradient-to-t pb-1.5 pt-4',
+                  )}
+                >
+                  <span className="line-clamp-2 break-words">
+                    <i>{shownArtwork.title}</i>, {shownArtwork.artist}
+                  </span>
+                </a>
               )}
-            >
-              <span className={cn(artworkLayout === 'c' ? 'text-foreground/85' : 'font-handwriting text-footnote text-foreground/75', artworkLayout !== 'b' && 'block')}>
-                {t('today.painting')}
-              </span>
-              <span className="min-w-0">
-                {artworkLayout === 'c' ? shownArtwork.title : <i>{shownArtwork.title}</i>}, {shownArtwork.artist}
-              </span>
-            </a>
-          )}
+            </div>
+          </div>
 
           {/* Right: date on top, Plan/Recap switch below. On phone it reads
               month, then the day numeral with weekday · year right under it, so
               the month never sits between the day and its weekday (owner). */}
           <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
             <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col items-end justify-end gap-1 sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
-              <span className="text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
-                {format(today, 'd')}
+              <span data-testid="today-day-numeral" className="text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
+                {santaHat ? (
+                  <span className="relative inline-block leading-none">
+                    <SantaHat side={xmasHatSide} />
+                    {format(today, 'd')}
+                  </span>
+                ) : format(today, 'd')}
               </span>
               <div className="contents min-w-0 max-w-full text-right sm:block sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
                 <span data-testid="today-month" className="order-first block max-w-full break-words text-title2 font-bold italic leading-tight text-primary sm:order-none">
-                  {holidayDecor?.variant === 'a' && (
+                  {holidayDecor?.variant === 'a' && !santaHat && (
                     <HolidayMotif holiday={holidayDecor.holiday} className="mr-1 inline-block h-[1.1em] w-[1.1em] align-[-0.18em]" />
                   )}
                   {formatDate(today, 'MMMM')}
@@ -1545,7 +1576,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               {isResolvingLink && (
                 <div className="flex items-center gap-2 rounded-[16px] bg-[hsl(var(--surface-soft))] px-3 py-2 text-footnote text-muted-foreground">
                   <Loader2 size={13} className="animate-spin" />
-                  <span>Loading link preview…</span>
+                  <span>{lang === 'zh' ? '正在加载链接预览…' : 'Loading link preview…'}</span>
                 </div>
               )}
             </div>
@@ -2148,7 +2179,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                 <button
                                   onClick={() => { resetInlineInsert(); setInlineInsertTime(midpointStr); }}
                                   data-testid="recap-fill-in"
-                                  className="w-full py-2 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
+                                  className="w-full py-2 lg:py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
                                 >
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
                                   {/* A gap with nothing logged — an invitation to fill it in, not a
@@ -2169,45 +2200,28 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                 </Fragment>
               );
 
-              // Wide pages: small sections (one or two entries) share a row of columns.
-              const sectionStarts: number[] = [];
-              const sectionCounts: number[] = [];
-              {
-                let seen = '';
-                threads.forEach((th, gi) => {
-                  const ph = getPhaseLabel(th.startTime.getHours());
-                  if (ph !== seen) { seen = ph; sectionStarts.push(gi); sectionCounts.push(0); }
-                  sectionCounts[sectionCounts.length - 1] += th.items.length;
-                });
-              }
-              const sectionGroups = planSectionGroups(sectionCounts);
-              const packedStarts = new Set(sectionGroups.filter(g => g.packed).flatMap(g => g.sections.map(si => sectionStarts[si])));
-              const COLUMNS_CLASS: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' };
-              const groupSections = (nodes: React.ReactNode[]) => sectionGroups.map(g => (g.packed ? (
-                <div key={`cols-${g.sections[0]}`} data-testid="recap-section-row" className={cn('lg:grid lg:items-start lg:gap-x-6', COLUMNS_CLASS[g.sections.length])}>
-                  {g.sections.map(si => nodes[sectionStarts[si]])}
-                </div>
-              ) : g.sections.map(si => nodes[sectionStarts[si]])));
-
+              // Wide pages: the whole day flows down one pair of masonry columns (owner: "too much white
+              // space"). Sections, headings and entries are items of that one flow (`lg:contents` on their
+              // wrappers), so a short section never leaves an empty band beside or below it, and the two
+              // columns are balanced once for the day instead of once per section.
               return (
-                <div data-testid="recap-stream" className="relative mx-auto min-w-0 w-full max-w-2xl overflow-x-clip px-0 sm:px-2 lg:max-w-4xl">
-                  {groupSections(threads.map((thread, gi) => {
+                <div data-testid="recap-stream" className="relative mx-auto min-w-0 w-full max-w-2xl overflow-x-clip px-0 sm:px-2 lg:max-w-3xl lg:columns-2 lg:gap-x-8">
+                  {threads.map((thread, gi) => {
                     const firstHour = thread.startTime.getHours();
                     const phase = getPhaseLabel(firstHour);
                     const showPhase = phase !== lastPhase;
                     if (showPhase) lastPhase = phase;
                     const { gapMinutes, midpointStr, gapLabel } = gapFor(gi);
                     if (!showPhase) return null;
-                    const colMode = packedStarts.has(gi);
 
                     return (
-                      <div key={gi} className="min-w-0">
+                      <div key={gi} className="min-w-0 lg:contents">
                         {/* Gap before a new section: an invitation to fill it in */}
-                        {showPhase && midpointStr && gapMinutes > 10 && renderInsert(midpointStr, gapMinutes, gapLabel)}
+                        {showPhase && midpointStr && gapMinutes > 10 && <div className="lg:break-inside-avoid">{renderInsert(midpointStr, gapMinutes, gapLabel)}</div>}
 
                         {/* Phase label — TimelineView section header style */}
                         {showPhase && (
-                          <div className={cn('relative z-10 flex items-center pb-2 pl-0.5 pr-2 sm:pr-3', gi === 0 ? 'pt-1' : 'pt-4')}>
+                          <div className={cn('relative z-10 flex items-center pb-2 pl-0.5 pr-2 sm:pr-3 lg:break-inside-avoid lg:break-after-avoid', gi === 0 ? 'pt-1' : 'pt-4 lg:pt-1')}>
                             {/* Flush left under the time column, straight on the dot paper (no backing patch). */}
                             <span className="flex items-center gap-2 pr-2">
                               <span aria-hidden="true" className="flex w-[18px] flex-shrink-0 items-center justify-center text-muted-foreground/70">
@@ -2238,7 +2252,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             const spanMin = it.endTime ? Math.round((it.endTime.getTime() - it.time.getTime()) / 60000) : 0;
                             if (it.type === 'todo') {
                               const td = it.data;
-                              const timed = Math.floor((td.timer_seconds || 0) / 60);
+                              const timed = Math.floor(taskShownSeconds(td, it.loggedSec) / 60);
                               return { id, textLength: td.title.length + (td.note?.length ?? 0), photoCount: 0, durationMin: it.isPlanOutline ? 0 : Math.max(timed, spanMin), hasNote: !!td.note?.trim() || (td.progress > 0 && td.progress < 100), pinned: editingMoment === td.id || expandedStreamIds.has(td.id) || mergeMembers.has(it) };
                             }
                             if (it.type === 'imported') {
@@ -2329,8 +2343,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
                           if (item.type === 'todo') {
                             const todo = item.data;
-                            const hasTime = todo.timer_started_at && todo.timer_ended_at;
-                            const durationMin = todo.timer_seconds ? Math.floor(todo.timer_seconds / 60) : 0;
+                            const hasTime = (todo.timer_started_at && todo.timer_ended_at) || item.loggedSec != null;
+                            const durationMin = Math.floor(taskShownSeconds(todo, item.loggedSec) / 60);
                             const hasProgress = todo.progress > 0 && todo.progress < 100;
                             const isSavedSession = !todo.is_completed && !isPlanOutline;
                             const todoDurLabel = durationMin >= 60
@@ -2363,7 +2377,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                   </span>
                                 ) : isSavedSession ? (
                                   <span data-testid="recap-todo-status" className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full">
-                                    <Timer size={8} strokeWidth={2.2} /> <span className="hidden sm:inline">saved</span>
+                                    <Timer size={8} strokeWidth={2.2} /> <span className="hidden sm:inline">{lang === 'zh' ? '已保存' : 'saved'}</span>
                                   </span>
                                 ) : undefined}
                               >
@@ -2483,7 +2497,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                     )}
                                     {event.source_file === 'manual' && (
                                       <span className="inline-flex items-center gap-0.5 text-caption2 font-medium text-muted-foreground/60 bg-muted/40 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
-                                        calendar
+                                        {lang === 'zh' ? '日历' : 'calendar'}
                                       </span>
                                     )}
                                   </div>
@@ -2714,30 +2728,28 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               </Fragment>
                             );
                           };
-                          const rulerLabels = rulerHours(thread.startTime.getHours(), threads[sectionIdx[sectionIdx.length - 1]].endTime.getHours());
+                          // No hour ruler: every entry writes its own time, so a ruler said it twice and took a gutter.
                           return (
-                            <div className="flex items-stretch gap-1">
-                              {/* flex: so the ruler stretches to the section's height and its marks spread down it (not stack at the top). */}
-                              {/* Phone (layout C) writes each time in the margin of its line, so the hour ruler would say it twice. */}
-                              {!isMobile && <div data-testid="recap-ruler-wrap" className={cn('flex', colMode && 'lg:hidden')}><RecapHourRuler hours={rulerLabels} /></div>}
-                              {/* Phone: rows stacked. Wide: the blocks flow down masonry columns (two, or one in a packed section), packed tight. */}
-                              <div data-testid="recap-page" className={cn('flex min-w-0 flex-1 flex-col lg:block', isMobile ? 'gap-y-1' : 'gap-y-5', colMode ? 'lg:columns-1' : 'lg:columns-2 lg:gap-x-6')}>
+                            <div className="flex lg:contents">
+                              {/* Phone: rows stacked. Wide: the blocks are items of the day's masonry columns. */}
+                              <div data-testid="recap-page" className={cn('flex min-w-0 flex-1 flex-col lg:contents', isMobile ? 'gap-y-1' : 'gap-y-5')}>
                                 {rows.map(row => {
                                   const rowInserts = row.cells.flatMap(bi => {
                                     const blk = blocks[bi];
                                     const its = blk.kind === 'card' ? [sectionItems[blk.index]] : blk.indices.map(k => sectionItems[k]);
-                                    return its.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="lg:mb-8 lg:break-inside-avoid">{insertFor.get(it)}</div>] : []));
+                                    return its.flatMap(it => (insertFor.has(it) ? [<div key={`gap-${itemId(it)}`} className="lg:break-inside-avoid">{insertFor.get(it)}</div>] : []));
                                   });
                                   const pairShort = row.kind === 'pair' && row.cells.every(bi => blockInput[bi].short);
                                   // Phone (layout C) never puts two entries side by side.
                                   const twoUp = !isMobile && (pairShort || isTwoUp(row));
                                   const left = row.side === 'left';
                                   const cellClass = (ci: number, isPhoto: boolean, bi: number) => {
-                                    const base = 'min-w-0 lg:mb-8 lg:break-inside-avoid';
+                                    // Wide: a column's items sit close (was mb-8, which with per-section columns left big bands).
+                                    const base = 'min-w-0 lg:mb-4 lg:break-inside-avoid';
                                     // Phone (layout C): a print tucks up under the print before it; one entry per line, no columns.
                                     if (isMobile) return cn(base, isPhoto && (cascadeOf(bi).overlap ? '-mt-6' : 'mt-3'), isPhoto && 'mb-1');
                                     // Slips stuck on the page: every other small note sits a touch to the side.
-                                    const slip = !isPhoto && !colMode && bi % 2 === 1 && 'lg:translate-x-3';
+                                    const slip = !isPhoto && bi % 2 === 1 && 'lg:translate-x-3';
                                     switch (row.kind) {
                                       case 'mixed': return cn(base, slip, !isPhoto && (left ? 'max-lg:self-start max-lg:ml-3' : 'max-lg:self-end max-lg:mr-3'));
                                       case 'duo': return cn(base, slip, twoUp && ci === 1 && 'max-lg:mt-10');
@@ -2776,7 +2788,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                           });
                                           return (
                                             <div key={`mini-${entries[0].id}`} className={cls}>
-                                              <RecapMiniRun journal={isMobile} className={cn('col-span-1 px-0 sm:grid-cols-2', colMode && 'lg:grid-cols-1')} entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
+                                              <RecapMiniRun journal={isMobile} className="col-span-1 px-0 sm:grid-cols-2" entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
                                             </div>
                                           );
                                         })}
@@ -2790,7 +2802,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                         })()}
                       </div>
                     );
-                  }))}
+                  })}
 
                 </div>
               );

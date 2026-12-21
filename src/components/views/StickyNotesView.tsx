@@ -102,6 +102,7 @@ function ItemMenu({ children, onDelete, onToggleLinks, linksOpen }: {
   onToggleLinks?: () => void;
   linksOpen?: boolean;
 }) {
+  const { lang } = useLanguage();
   return (
     <ContextMenu>
       <ContextMenuTrigger className="block">
@@ -109,9 +110,9 @@ function ItemMenu({ children, onDelete, onToggleLinks, linksOpen }: {
       </ContextMenuTrigger>
       <ContextMenuContent>
         {onToggleLinks && (
-          <ContextMenuItem onSelect={onToggleLinks}>{linksOpen ? 'Hide links & images' : 'Add link or image'}</ContextMenuItem>
+          <ContextMenuItem onSelect={onToggleLinks}>{linksOpen ? (lang === 'zh' ? '收起链接和图片' : 'Hide links & images') : (lang === 'zh' ? '添加链接或图片' : 'Add link or image')}</ContextMenuItem>
         )}
-        <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">Delete item</ContextMenuItem>
+        <ContextMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">{lang === 'zh' ? '删除' : 'Delete item'}</ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   );
@@ -356,7 +357,7 @@ function NoteCard({
               <div className="flex items-start gap-2 py-0.5">
                 <button
                   onClick={() => onToggleItem(item.id)}
-                  aria-label="Toggle item"
+                  aria-label={lang === 'zh' ? '勾选' : 'Toggle item'}
                   aria-pressed={false}
                   className={cn('mt-[1px] -m-[13px] flex-shrink-0 rounded-full p-[13px] text-current/60', focusRing, config.text)}
                 >
@@ -386,7 +387,7 @@ function NoteCard({
                 {hasAttachments && (
                   <button
                     onClick={() => setExpandedItemId(prev => prev === item.id ? null : item.id)}
-                    aria-label="Links & images"
+                    aria-label={lang === 'zh' ? '链接和图片' : 'Links & images'}
                     aria-expanded={expandedItemId === item.id}
                     className={cn('flex-shrink-0 p-2 -m-2 rounded text-current/70 hover:text-current', focusRing, config.text)}
                   >
@@ -421,7 +422,7 @@ function NoteCard({
                             </a>
                             <button
                               onClick={() => onRemoveItemLink(item.id, link.url)}
-                              aria-label="Remove link"
+                              aria-label={lang === 'zh' ? '移除链接' : 'Remove link'}
                               className={cn('flex-shrink-0 p-1.5 -m-1.5 rounded text-current/45 transition-colors hover:text-current', focusRing)}
                             >
                               <X size={12} />
@@ -433,7 +434,7 @@ function NoteCard({
                         <div key={`${item.id}-image-${index}`} className="group relative w-full overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
                           <button
                             onClick={() => onRemoveItemImage(item.id, image)}
-                            aria-label="Remove image"
+                            aria-label={lang === 'zh' ? '移除图片' : 'Remove image'}
                             className="absolute right-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/65"
                           >
                             <X size={12} />
@@ -458,7 +459,7 @@ function NoteCard({
                     <button
                       onClick={() => void submitItemLink(item.id)}
                       disabled={addingLinkForId === item.id || !(linkDrafts[item.id] || '').trim()}
-                      aria-label="Add link"
+                      aria-label={lang === 'zh' ? '添加链接' : 'Add link'}
                       className={cn('p-1.5 -m-1.5 rounded text-current/55 disabled:text-current/25 hover:text-current/90 transition-colors', focusRing, config.text)}
                     >
                       <Plus size={14} />
@@ -477,7 +478,7 @@ function NoteCard({
               <div className="flex items-start gap-2 py-0.5">
                 <button
                   onClick={() => onToggleItem(item.id)}
-                  aria-label="Toggle item"
+                  aria-label={lang === 'zh' ? '勾选' : 'Toggle item'}
                   aria-pressed
                   className={cn('mt-[1px] -m-[13px] flex-shrink-0 rounded-full p-[13px] text-current/60', focusRing, config.text)}
                 >
@@ -510,7 +511,7 @@ function NoteCard({
         <button
           onClick={submitItem}
           disabled={!draft.trim()}
-          aria-label="Add item"
+          aria-label={lang === 'zh' ? '添加一项' : 'Add item'}
           className={cn('h-8 w-8 flex items-center justify-center text-muted-foreground transition-all hover:text-foreground disabled:opacity-25', focusRing)}
         >
           <Plus size={14} />

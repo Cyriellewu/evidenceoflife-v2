@@ -639,6 +639,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
   // Postmarks sheet, one home each: Profile's Collection opens Keepsakes only, the Map's stamp strip "See all" opens Travel only.
   const [postmarksTab, setPostmarksTab] = useState<'keepsakes' | 'travel'>('keepsakes');
+  const travelAlbumOpen = activeSheet === 'postmarks' && postmarksTab === 'travel';
   const openPostmarks = useCallback((tab: 'keepsakes' | 'travel') => {
     setPostmarksTab(tab);
     setActiveSheet('postmarks');
@@ -747,7 +748,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 goToTab(tab);
               }}
               // Map has no top row either: the globe starts at the top edge (owner, 2026-12-17).
-              hideBar={!activeSheet && (activeTab === 'today' || activeTab === 'profile' || activeTab === 'map')}
+              // The Map's stamp album has no bar either: no title, no "‹ Map" (owner, 2026-12-21); it draws its own way back.
+              hideBar={travelAlbumOpen || (!activeSheet && (activeTab === 'today' || activeTab === 'profile' || activeTab === 'map'))}
               centerSlot={
                 activeSheet
                   ? (activeSheet === 'notes' || activeSheet === 'postmarks'
@@ -889,7 +891,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               like Today / Calendar / Map — same place, same transition on phone
               and desktop — not panels sliding in from the side. */}
           <PageTitleInTopBarContext.Provider value={isMobile}>
-          {activeSheet && (
+          {activeSheet && !travelAlbumOpen && (
             <SubPageBack
               key={activeSheet}
               label={t(PARENT_LABEL_KEY[activeTab] ?? 'nav.today')}
@@ -912,6 +914,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 onMakeSticker={() => navigate(STICKER_LAB_PATH)}
                 cities={placesData.cities}
                 momentFallback={isDemo}
+                onClose={closeSheet}
                 onOpenCity={(cityId, center) => {
                   const saved = placesData.cities.find((c) => c.id === cityId);
                   const target = center ?? (saved ? { name: saved.name, lat: saved.lat, lng: saved.lng } : null);

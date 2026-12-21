@@ -37,6 +37,7 @@ export function MomentTimerSummary({ title, elapsed, startedAt, onConfirm, onCan
   onConfirm: (data: { startTime: string; endTime: string }) => void;
   onCancel: () => void;
 }) {
+  const { lang } = useLanguage();
   const startDate = new Date(startedAt);
   const endDate = new Date();
   const [startTime, setStartTime] = useState(format(startDate, 'HH:mm'));
@@ -50,7 +51,7 @@ export function MomentTimerSummary({ title, elapsed, startedAt, onConfirm, onCan
     <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex items-center justify-center animate-fade-in">
       <div className="w-[320px] bg-card border border-border rounded-2xl p-6 space-y-5 shadow-xl">
         <div className="text-center space-y-1">
-          <p className="text-xs text-muted-foreground/60">Session complete</p>
+          <p className="text-xs text-muted-foreground/60">{lang === 'zh' ? '本段完成' : 'Session complete'}</p>
           <p className="text-base font-medium text-foreground">{title}</p>
         </div>
         <div className="text-center">
@@ -64,8 +65,8 @@ export function MomentTimerSummary({ title, elapsed, startedAt, onConfirm, onCan
           <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} className="bg-secondary rounded-lg px-2 py-1 text-sm tabular-nums text-center w-24 focus:outline-none focus:ring-1 focus:ring-primary" />
         </div>
         <div className="flex items-center gap-3 justify-center pt-1">
-          <button onClick={onCancel} aria-label="Discard" className="w-12 h-12 rounded-full border border-border/50 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors"><X size={20} /></button>
-          <button onClick={() => onConfirm({ startTime, endTime })} aria-label="Confirm" className="w-12 h-12 rounded-full bg-primary text-primary-foreground flex items-center justify-center hover:opacity-90 transition-opacity"><Check size={20} /></button>
+          <button onClick={onCancel} aria-label={lang === 'zh' ? '放弃' : 'Discard'} className="w-12 h-12 rounded-full border border-border/50 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors"><X size={20} /></button>
+          <button onClick={() => onConfirm({ startTime, endTime })} aria-label={lang === 'zh' ? '确认' : 'Confirm'} className="w-12 h-12 rounded-full bg-primary text-primary-foreground flex items-center justify-center hover:opacity-90 transition-opacity"><Check size={20} /></button>
         </div>
       </div>
     </div>
@@ -74,6 +75,7 @@ export function MomentTimerSummary({ title, elapsed, startedAt, onConfirm, onCan
 
 /* ── Moment time editor (start/end times) ── */
 export function MomentTimeEditor({ moment, onEditMoment }: { moment: Moment; onEditMoment?: (id: string, data: Partial<Moment>) => void }) {
+  const { lang } = useLanguage();
   const [isEditing, setIsEditing] = useState(false);
   const [editStart, setEditStart] = useState('');
   const [editEnd, setEditEnd] = useState('');
@@ -101,11 +103,11 @@ export function MomentTimeEditor({ moment, onEditMoment }: { moment: Moment; onE
   if (isEditing) {
     return (
       <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-        <input type="time" value={editStart} onChange={e => e.target.value && setEditStart(e.target.value)} className={recapTimeInputClassName} aria-label="Start time" />
+        <input type="time" value={editStart} onChange={e => e.target.value && setEditStart(e.target.value)} className={recapTimeInputClassName} aria-label={lang === 'zh' ? '开始时间' : 'Start time'} />
         <span className="text-muted-foreground text-xs">→</span>
-        <input type="time" value={editEnd} onChange={e => e.target.value && setEditEnd(e.target.value)} className={recapTimeInputClassName} aria-label="End time" />
-        <button onClick={handleSave} aria-label="Save" className="text-primary hover:text-primary/80"><Check size={12} /></button>
-        <button onClick={() => setIsEditing(false)} aria-label="Cancel" className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
+        <input type="time" value={editEnd} onChange={e => e.target.value && setEditEnd(e.target.value)} className={recapTimeInputClassName} aria-label={lang === 'zh' ? '结束时间' : 'End time'} />
+        <button onClick={handleSave} aria-label={lang === 'zh' ? '保存' : 'Save'} className="text-primary hover:text-primary/80"><Check size={12} /></button>
+        <button onClick={() => setIsEditing(false)} aria-label={lang === 'zh' ? '取消' : 'Cancel'} className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
       </div>
     );
   }
@@ -139,6 +141,7 @@ export function MomentTimeEditor({ moment, onEditMoment }: { moment: Moment; onE
 }
 
 export function ImportedEventTimeEditor({ event, onUpdate }: { event: ImportedEvent; onUpdate?: (id: string, data: Partial<ImportedEvent>) => void }) {
+  const { lang } = useLanguage();
   const [isEditing, setIsEditing] = useState(false);
   const [editStart, setEditStart] = useState('');
   const [editEnd, setEditEnd] = useState('');
@@ -176,21 +179,21 @@ export function ImportedEventTimeEditor({ event, onUpdate }: { event: ImportedEv
   if (isEditing) {
     return (
       <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-        <input type="time" value={editStart} onChange={e => e.target.value && setEditStart(e.target.value)} className={recapTimeInputClassName} aria-label="Start time" />
+        <input type="time" value={editStart} onChange={e => e.target.value && setEditStart(e.target.value)} className={recapTimeInputClassName} aria-label={lang === 'zh' ? '开始时间' : 'Start time'} />
         <span className="text-muted-foreground text-xs">→</span>
-        <input type="time" value={editEnd} onChange={e => e.target.value && setEditEnd(e.target.value)} className={recapTimeInputClassName} aria-label="End time" />
-        <button onClick={handleSave} aria-label="Save" className="text-primary hover:text-primary/80"><Check size={12} /></button>
-        <button onClick={() => setIsEditing(false)} aria-label="Cancel" className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
+        <input type="time" value={editEnd} onChange={e => e.target.value && setEditEnd(e.target.value)} className={recapTimeInputClassName} aria-label={lang === 'zh' ? '结束时间' : 'End time'} />
+        <button onClick={handleSave} aria-label={lang === 'zh' ? '保存' : 'Save'} className="text-primary hover:text-primary/80"><Check size={12} /></button>
+        <button onClick={() => setIsEditing(false)} aria-label={lang === 'zh' ? '取消' : 'Cancel'} className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
       </div>
     );
   }
 
   return (
     <button
-      aria-label="Edit event time"
+      aria-label={lang === 'zh' ? '修改时间' : 'Edit event time'}
       className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground/40 transition-colors hover:bg-muted/50 hover:text-muted-foreground"
       onClick={handleStartEdit}
-      title="Edit event time"
+      title={lang === 'zh' ? '修改时间' : 'Edit event time'}
     >
       <Clock3 size={12} />
     </button>

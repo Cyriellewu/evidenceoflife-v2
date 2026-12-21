@@ -8,7 +8,6 @@ vi.mock('@/components/StorageImage', () => ({
 }));
 
 import {
-  RecapHourRuler,
   RecapMiniRun,
   RecapPhotoCollage,
   StreamNode,
@@ -176,11 +175,6 @@ describe('small journal pieces', () => {
     const tape = screen.getByTestId('recap-washi');
     expect(tape.style.getPropertyValue('--tape')).toBe('rgb(10, 20, 30)');
     expect(tape.className).not.toContain('bg-primary');
-  });
-
-  it('RecapHourRuler lists the given hours', () => {
-    render(<RecapHourRuler hours={['09', '12', '15']} />);
-    expect(screen.getByTestId('recap-ruler')).toHaveTextContent('091215');
   });
 
   it('RecapMiniRun draws every entry as its own mini card (no fold, no "+N"), as a small flat paper note', () => {

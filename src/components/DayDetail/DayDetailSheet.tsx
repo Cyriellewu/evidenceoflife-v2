@@ -149,7 +149,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                   onClick={() => setShowAddForm(true)}
                   className="rounded-full h-8 px-3"
                 >
-                  Edit
+                  {lang === 'zh' ? '编辑' : 'Edit'}
                 </Button>
               )}
             </div>
@@ -268,7 +268,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                       }
                     }
                   }}
-                  placeholder="What did you do?"
+                  placeholder={lang === 'zh' ? '做了什么？' : 'What did you do?'}
                   className="flex-1 bg-transparent focus:outline-none text-foreground placeholder:text-muted-foreground text-sm"
                 />
               </div>
@@ -325,7 +325,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                   size="sm"
                   className="h-8 px-3 rounded-full"
                 >
-                  <span className="mr-1">Add</span>
+                  <span className="mr-1">{lang === 'zh' ? '添加' : 'Add'}</span>
                   <Send size={12} />
                 </Button>
               </div>
@@ -338,10 +338,10 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                 <Clock size={28} className="text-muted-foreground" />
               </div>
               <p className="text-muted-foreground text-lg font-medium">
-                Nothing recorded yet
+                {lang === 'zh' ? '还没有记录' : 'Nothing recorded yet'}
               </p>
               <p className="text-muted-foreground text-sm mt-1">
-                This day is still blank
+                {lang === 'zh' ? '这一天还是空白' : 'This day is still blank'}
               </p>
               {onAddMoment && (
                 <Button
@@ -349,7 +349,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                   className="mt-4 rounded-full"
                 >
                   <Plus size={16} className="mr-1" />
-                  Add moment
+                  {lang === 'zh' ? '添加瞬间' : 'Add moment'}
                 </Button>
               )}
             </div>
@@ -386,7 +386,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                       <p className="text-foreground text-sm leading-relaxed">
                         <span>{momentTitle(moment.text)}</span>
                         {shouldShowSampleTag(moment) && (
-                          <span className="ml-1 text-xs text-muted-foreground font-sans">(sample)</span>
+                          <span className="ml-1 text-xs text-muted-foreground font-sans">{lang === 'zh' ? '（示例）' : '(sample)'}</span>
                         )}
                       </p>
                     )}
@@ -418,7 +418,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
             <div className="space-y-2 mt-2">
               <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                 <CalendarDays size={12} />
-                Calendar events
+                {lang === 'zh' ? '日历事件' : 'Calendar events'}
               </h3>
               {importedEvents.map(ev => (
                 <div key={ev.id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-accent/30 border border-border/50">

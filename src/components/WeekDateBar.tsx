@@ -163,7 +163,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, dueMark
         type="button"
         onClick={() => navigate('prev')}
         className="hidden h-3 w-3 flex-shrink-0 items-center justify-center rounded-full sm:flex text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
-        aria-label="Previous week"
+        aria-label={lang === 'zh' ? '上一周' : 'Previous week'}
       >
         <ChevronLeft size={15} />
       </button>
@@ -310,7 +310,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, dueMark
         type="button"
         onClick={() => navigate('next')}
         className="hidden h-3 w-3 flex-shrink-0 items-center justify-center rounded-full sm:flex text-muted-foreground/55 hover:bg-muted/25 hover:text-foreground transition-colors"
-        aria-label="Next week"
+        aria-label={lang === 'zh' ? '下一周' : 'Next week'}
       >
         <ChevronRight size={15} />
       </button>

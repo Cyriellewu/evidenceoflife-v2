@@ -73,7 +73,7 @@ import { resolveStepLink, type DueLink } from '@/lib/dueLinks';
 import { getLinkDisplayName } from '@/components/views/dues/DueLinkItems';
 import { isStandaloneUrl } from '@/components/views/today/todayHelpers';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
-import { WorkType, WORK_TYPE_META, resolveWorkType, getWorkTypeKey } from '@/lib/workType';
+import { WorkType, WORK_TYPE_META, resolveWorkType, getWorkTypeKey, workTypeLabel } from '@/lib/workType';
 import { tidyTaskTitle } from '@/lib/tidyTaskTitle';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -592,6 +592,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const tagLabel = inferredTag
     ? inferredTag.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
     : null;
+  // Built-in categories read in the app language; a user's own tag stays as typed.
+  const categoryKey = `category.${inferredTag}`;
+  const tagText = inferredTag && tLang(categoryKey) !== categoryKey ? tLang(categoryKey) : tagLabel;
   const workType = getWorkType({ entity: 'todo', id: todo.id, title: todo.title, tags: todo.tags });
   const workTypeMeta = WORK_TYPE_META[workType];
   // Only treat the work type as "set" when the user deliberately picked one
@@ -604,13 +607,13 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const workTypeMatchesTag = !!tagLabel &&
     workTypeMeta?.shortLabel.toLowerCase() === tagLabel.toLowerCase();
   const statusLabel = todo.is_completed
-    ? 'Done'
+    ? tLang('plan.status.done')
     : isDoing
       ? null
       : hasRunningStep && isOngoing
         ? (lang === 'zh' ? '进行中' : 'Ongoing')
         : isScheduled
-            ? 'Planned'
+            ? tLang('plan.status.planned')
             : null;
 
   const storedDaily = isDailyRepeatTodo(todo);
@@ -858,7 +861,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   className="inline-flex max-w-[110px] min-w-0 items-center gap-1 text-muted-foreground/75"
                 >
                   <CategoryDoodle category={inferredTag} size={11} decorative />
-                  <span className="truncate">{tagLabel}</span>
+                  <span className="truncate">{tagText}</span>
                 </span>
               )}
               <Popover open={workTypeOpen} onOpenChange={setWorkTypeOpen}>
@@ -874,18 +877,17 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                           ? "hidden"
                           : hasExplicitWorkType ? "inline-flex" : "hidden group-hover:inline-flex"
                     )}
-                    title="Work type"
+                    title={tLang('plan.workType')}
                   >
-                    <span className="truncate">{workTypeMeta.shortLabel}</span>
+                    <span className="truncate">{workTypeLabel(workType, lang)}</span>
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-40 rounded-2xl p-1.5">
                   <div className="mb-1 px-2 py-1 text-caption font-semibold text-muted-foreground/70">
-                    Work Type
+                    {tLang('plan.workTypeHeading')}
                   </div>
                   <div className="space-y-1">
                     {WORK_TYPE_ORDER.map((type) => {
-                      const meta = WORK_TYPE_META[type];
                       const active = type === workType;
                       return (
                         <button
@@ -897,7 +899,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                             active ? 'bg-secondary text-foreground' : 'hover:bg-secondary/70 text-muted-foreground'
                           )}
                         >
-                          <span>{meta.label}</span>
+                          <span>{workTypeLabel(type, lang)}</span>
                           {active && <Check size={12} />}
                         </button>
                       );
@@ -922,8 +924,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             <input type="time"value={editStart} onChange={e => setEditStart(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs tabular-nums w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
             <span className="text-muted-foreground text-xs">→</span>
             <input type="time"value={editEnd} onChange={e => setEditEnd(e.target.value)} className="bg-secondary rounded px-1 py-0.5 text-xs tabular-nums w-[70px] focus:outline-none focus:ring-1 focus:ring-primary" />
-            <button onClick={handleSaveTime} aria-label="Save time" className="text-primary hover:text-primary/80"><Check size={12} /></button>
-            <button onClick={() => setIsEditingTime(false)} aria-label="Cancel editing time" className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
+            <button onClick={handleSaveTime} aria-label={tLang('plan.saveTime')} className="text-primary hover:text-primary/80"><Check size={12} /></button>
+            <button onClick={() => setIsEditingTime(false)} aria-label={tLang('plan.cancelEditTime')} className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
           </div>
         ) : null}
       </div>
@@ -981,7 +983,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             title={isExpanded
               ? (lang === 'zh' ? '收起步骤' : 'Collapse steps')
               : (lang === 'zh' ? (hasSteps ? '展开步骤' : '添加步骤') : (hasSteps ? 'Show steps' : 'Add steps'))}
-            aria-label={isExpanded ? 'Collapse steps' : 'Expand steps'}
+            aria-label={isExpanded ? tLang('plan.collapseSteps') : tLang('plan.expandSteps')}
             aria-expanded={isExpanded}
           >
             <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full">
@@ -1180,7 +1182,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 type="button"
                 onClick={() => onToggleStep(step.id, !step.is_completed)}
                 className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
-                aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
+                aria-label={step.is_completed ? tLang('plan.stepIncomplete') : tLang('plan.stepComplete')}
               >
                 <DoodleCheckbox round checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
               </button>
@@ -1212,7 +1214,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               type="button"
               onClick={() => onToggleStep(step.id, !step.is_completed)}
               className="flex-shrink-0 text-muted-foreground/55 hover:text-primary transition-colors"
-              aria-label={step.is_completed ? 'Mark step incomplete' : 'Mark step complete'}
+              aria-label={step.is_completed ? tLang('plan.stepIncomplete') : tLang('plan.stepComplete')}
             >
               <DoodleCheckbox round checked={step.is_completed} size={15} variant={step.id.charCodeAt(0) || 0} />
             </button>
@@ -1466,7 +1468,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             {TIME_SEGMENTS.filter(s => s.id !== segment).map(s => (
               <ContextMenuItem key={s.id} onSelect={() => onMoveToSegment(s.id)}>
                 <DoodlePhaseIcon phase={s.id} className="mr-2 text-muted-foreground" />
-                <span>{lang === 'zh' ? `移到 ${s.label}` : `Move to ${s.label}`}</span>
+                <span>{lang === 'zh' ? `移到${tLang(`plan.seg.${s.id}`)}` : `Move to ${s.label}`}</span>
               </ContextMenuItem>
             ))}
             <ContextMenuSeparator />
@@ -3330,7 +3332,7 @@ export function PlanView({
                         className="flex items-center gap-2 min-w-0"
                       >
                         <DoodlePhaseIcon phase={seg.id} className="text-muted-foreground/80" />
-                        <span className="text-headline text-foreground/70">{seg.label}</span>
+                        <span className="text-headline text-foreground/70">{tLang(`plan.seg.${seg.id}`)}</span>
                         {seg.todos.length > 0 && <span className="text-caption tabular-nums text-muted-foreground/55 font-normal">{seg.todos.length}</span>}
                         {collapsedSegments.has(seg.id)
                           ? <ChevronRight size={14} className="text-muted-foreground/55" />
@@ -3354,7 +3356,7 @@ export function PlanView({
                           setAddingSegment(addingSegment === seg.id ? null : seg.id);
                           setSegmentNewTitle('');
                         }}
-                        title={lang === 'zh' ? `添加到${seg.label}` : `Add to ${seg.label}`}
+                        title={lang === 'zh' ? `添加到${tLang(`plan.seg.${seg.id}`)}` : `Add to ${seg.label}`}
                         className="p-1 text-muted-foreground/40 hover:text-foreground transition-colors rounded-md hover:bg-[hsl(var(--surface-soft-hover))]"
                       >
                         <Plus size={14} />
@@ -3370,7 +3372,7 @@ export function PlanView({
                             <DoodleCheckbox round checked={false} size={17} className="m-px" />
                             <input autoFocus value={segmentNewTitle} onChange={e => setSegmentNewTitle(e.target.value)}
                               placeholder={lang === 'zh' ? '新任务' : 'New task'}
-                              aria-label={lang === 'zh' ? `添加到${seg.label}` : `Add to ${seg.label}`}
+                              aria-label={lang === 'zh' ? `添加到${tLang(`plan.seg.${seg.id}`)}` : `Add to ${seg.label}`}
                               enterKeyHint="done"
                               onKeyDown={async e => {
                                 if (isEnterSubmit(e) && segmentNewTitle.trim()) {
@@ -3672,12 +3674,12 @@ export function PlanView({
                         {reminderConfig.enabled && (
                           <div className="px-2.5 pt-1.5 pb-1 space-y-1.5">
                             <div className="flex gap-1.5">
-                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'browser' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.type === 'browser' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Web</button>
-                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'email' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.type === 'email' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>Email</button>
+                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'browser' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.type === 'browser' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>{tLang('plan.reminder.web')}</button>
+                              <button onClick={() => setReminderConfig(prev => ({ ...prev, type: 'email' }))} className={cn("flex-1 px-2.5 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.type === 'email' ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>{tLang('plan.reminder.email')}</button>
                             </div>
                             <div className="flex gap-1.5">
                               {[1, 3, 7, 30].map(d => (
-                                <button key={d} onClick={() => setReminderConfig(prev => ({ ...prev, intervalDays: d }))} className={cn("flex-1 px-2 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.intervalDays === d ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>{d}d</button>
+                                <button key={d} onClick={() => setReminderConfig(prev => ({ ...prev, intervalDays: d }))} className={cn("flex-1 px-2 py-1.5 rounded-lg text-footnote transition-colors", reminderConfig.intervalDays === d ? "bg-primary/10 text-primary font-medium" : "bg-secondary text-foreground hover:bg-secondary/80")}>{lang === 'zh' ? `${d}天` : `${d}d`}</button>
                               ))}
                             </div>
                           </div>
