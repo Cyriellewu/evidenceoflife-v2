@@ -9,7 +9,7 @@ import { fetchAllMoments, isMissingMomentLinksColumn, uploadPhotos } from '@/hoo
 import { hasTrackedFirstAction, markFirstActionTracked, trackEvent } from '@/lib/analytics';
 import { markCoreLoopSignal } from '@/lib/coreLoop';
 import { isUniqueViolation } from '@/lib/writeSafety';
-import { STRESS_FIXTURE, buildStressMoments } from '@/lib/demoFixture';
+import { SESSIONS_FIXTURE, STRESS_FIXTURE, buildSessionMoments, buildStressMoments } from '@/lib/demoFixture';
 import { DEMO_KEEPSAKE_IMAGE } from '@/lib/demoKeepsake';
 import { KEEPSAKE_TAG } from '@/lib/momentTags';
 import libraryImage from '@/assets/demo/library.webp';
@@ -223,7 +223,7 @@ export function useMoments() {
     }
 
     if (!user || isDemo) {
-      setMoments(isDemo ? [...buildDemoMoments(), ...(STRESS_FIXTURE ? buildStressMoments() : [])] : []);
+      setMoments(isDemo ? [...buildDemoMoments(), ...(STRESS_FIXTURE ? buildStressMoments() : []), ...(SESSIONS_FIXTURE ? buildSessionMoments() : [])] : []);
       setLoading(false);
       return;
     }

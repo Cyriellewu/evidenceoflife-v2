@@ -507,13 +507,12 @@ describe('TodayView recap timeline doodles', () => {
     moment({ id: 'c', timer_seconds: 1500, text: 'Tea', createdAt: new Date(`${DATE}T13:00:00`).toISOString() }),
   ];
 
-  it('lays entries out as paper cards with a sticker and their own time, with an hour ruler and no spine', () => {
+  it('lays entries out as paper cards with a sticker and their own time, with no hour ruler and no spine', () => {
     renderToday({}, entries);
     const stream = screen.getByTestId('recap-stream');
     expect(within(stream).queryAllByTestId('doodle-wavy-line')).toHaveLength(0);
-    expect(within(stream).getAllByTestId('recap-ruler').length).toBeGreaterThan(0);
-    // The ruler's wrapper is a flex box, so the ruler stretches over the whole section and its marks spread apart.
-    for (const wrap of within(stream).getAllByTestId('recap-ruler-wrap')) expect(wrap.className).toMatch(/(^|\s)flex(\s|$)/);
+    // Every entry writes its own time; an hour ruler said it twice and took a gutter (owner: too much white space).
+    expect(within(stream).queryAllByTestId('recap-ruler')).toHaveLength(0);
     expect(within(stream).getAllByTestId('recap-entry')).toHaveLength(3);
     const stickers = within(stream).getAllByTestId('recap-sticker');
     expect(stickers).toHaveLength(3);
@@ -698,16 +697,22 @@ describe('TodayView recap journal page', () => {
     expect(screen.getByTestId('recap-stats-line')).toHaveTextContent(/1\s*moment/);
   });
 
-  it('small sections share one row of columns on wide pages, each under its own heading, in time order', () => {
+  it('wide pages flow the whole day down one pair of masonry columns, headings in time order, no packed section rows', () => {
     renderToday({}, [
       moment({ id: 'a', text: 'Lunch', createdAt: at('12:10'), timer_seconds: 25 * 60 }),
       moment({ id: 'b', text: 'Cafe', createdAt: at('15:20'), timer_seconds: 25 * 60 }),
       moment({ id: 'c', text: 'River', createdAt: at('17:40'), timer_seconds: 25 * 60 }),
     ]);
-    const row = screen.getByTestId('recap-section-row');
-    expect(row.className).toContain('lg:grid-cols-3');
-    expect(within(row).getAllByTestId('recap-phase').map(e => e.textContent)).toEqual(['Midday', 'Afternoon', 'Evening']);
-    expect(within(row).getAllByTestId('recap-entry')).toHaveLength(3);
+    const stream = screen.getByTestId('recap-stream');
+    // One column flow for the day (not one per section), so a short section leaves no empty band beside it.
+    expect(stream.className).toContain('lg:columns-2');
+    for (const page of screen.getAllByTestId('recap-page')) {
+      expect(page.className).toContain('lg:contents');
+      expect(page.className).not.toContain('lg:columns-2');
+    }
+    expect(screen.queryByTestId('recap-section-row')).toBeNull();
+    expect(screen.getAllByTestId('recap-phase').map(e => e.textContent)).toEqual(['Midday', 'Afternoon', 'Evening']);
+    expect(within(stream).getAllByTestId('recap-entry')).toHaveLength(3);
   });
 
   it('a day of photo moments is a spread: print and text sit side by side in a row, notes share rows, nothing is boxed', () => {

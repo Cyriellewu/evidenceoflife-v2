@@ -9,8 +9,6 @@ import {
   SHORT_NOTE_CHARS,
   planRecapBlocks,
   planRecapRows,
-  planSectionGroups,
-  rulerHours,
   tapeCornerFor,
   tapeTiltFor,
   tiltFor,
@@ -168,20 +166,11 @@ describe('tilt', () => {
   });
 });
 
-describe('formatMinutes / rulerHours', () => {
+describe('formatMinutes', () => {
   it('formats short and long durations', () => {
     expect(formatMinutes(5)).toBe('5m');
     expect(formatMinutes(60)).toBe('1h');
     expect(formatMinutes(80)).toBe('1h 20m');
-  });
-  it('labels the first hour, then every third hour at least two hours later', () => {
-    expect(rulerHours(7, 8)).toEqual(['07']);
-    expect(rulerHours(7, 13)).toEqual(['07', '09', '12']);
-    expect(rulerHours(9, 12)).toEqual(['09', '12']);
-    // Never earlier than the first entry: 17:40 starts at 17, not 15.
-    expect(rulerHours(17, 17)).toEqual(['17']);
-    expect(rulerHours(17, 21)).toEqual(['17', '21']);
-    expect(rulerHours(8, 13)).toEqual(['08', '12']);
   });
 });
 
@@ -214,34 +203,6 @@ describe('half cards pair up', () => {
   });
 });
 
-describe('planSectionGroups (small sections share a row on wide pages)', () => {
-  it('Midday, Afternoon and Evening with one moment each become one row of three', () => {
-    expect(planSectionGroups([5, 1, 1, 1])).toEqual([
-      { sections: [0], packed: false },
-      { sections: [1, 2, 3], packed: true },
-    ]);
-  });
-
-  it('a big section always keeps a row of its own, and keeps reading order', () => {
-    const groups = planSectionGroups([1, 1, 4, 2, 1]);
-    expect(groups).toEqual([
-      { sections: [0, 1], packed: true },
-      { sections: [2], packed: false },
-      { sections: [3, 4], packed: true },
-    ]);
-    expect(groups.flatMap(g => g.sections)).toEqual([0, 1, 2, 3, 4]);
-  });
-
-  it('splits a long run evenly and never leaves a lone straggler when two columns would do', () => {
-    expect(planSectionGroups([1, 1, 1, 1]).map(g => g.sections)).toEqual([[0, 1], [2, 3]]);
-    expect(planSectionGroups([1, 1, 1, 1, 1]).map(g => g.sections)).toEqual([[0, 1, 2], [3, 4]]);
-  });
-
-  it('a lone small section is not packed; nothing gives nothing', () => {
-    expect(planSectionGroups([3, 1, 3])[1]).toEqual({ sections: [1], packed: false });
-    expect(planSectionGroups([])).toEqual([]);
-  });
-});
 
 describe('phone Recap layout C (diagonal cascade + margin notes)', () => {
   it('photos alternate sides, continuing the count across sections; text entries take no side', async () => {
