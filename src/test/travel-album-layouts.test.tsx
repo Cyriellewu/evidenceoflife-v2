@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TravelStampsSection } from '@/components/views/TravelStampsSection';
 import { LanguageProvider } from '@/hooks/useLanguage';
-import { getAlbumBack, getAlbumLayout } from '@/lib/albumLayout';
+import { getAlbumLayout } from '@/lib/albumLayout';
 import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
 import { citiesByCountry, citiesByYear, collectTravelStamps, visitCountText, type TravelSource } from '@/lib/travelStamps';
 
@@ -102,44 +102,19 @@ describe('album pages', () => {
   });
 });
 
-describe('album way back (?albumBack)', () => {
-  it('defaults to the round close; word and gesture are opt-in', () => {
-    expect(getAlbumBack('')).toBe('close');
-    expect(getAlbumBack('?albumBack=word')).toBe('word');
-    expect(getAlbumBack('?albumback=GESTURE')).toBe('gesture');
-    expect(getAlbumBack('?albumBack=chevron')).toBe('close');
-  });
-
-  const renderAlbum = (search: string) => {
-    withSearch(search);
+describe('album way back', () => {
+  it('draws nothing: no title, no arrow, no ×; a focus-only button still closes it', () => {
+    withSearch('');
     const onClose = vi.fn();
     render(<LanguageProvider><PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} cities={[]} initialTab="travel" lockTab onClose={onClose} /></LanguageProvider>);
-    return onClose;
-  };
-
-  it('has no title and no pointed arrow; the close button goes back to the Map', () => {
-    const onClose = renderAlbum('');
     expect(screen.queryByText('Travel stamps')).toBeNull();
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
-    const back = screen.getByRole('button', { name: 'Back to Map' });
-    expect(back).toHaveAttribute('data-variant', 'close');
-    expect(back.querySelector('[data-testid="doodle-x"]')).not.toBeNull();
-    expect(back.querySelector('.lucide-chevron-left')).toBeNull();
-    fireEvent.click(back);
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('word: the page name alone, no arrow', () => {
-    renderAlbum('?albumBack=word');
-    const back = screen.getByRole('button', { name: 'Back to Map' });
-    expect(back).toHaveTextContent(/^Map$/);
-    expect(back.querySelector('svg')).toBeNull();
-  });
-
-  it('gesture: nothing drawn, but a keyboard button is still there', () => {
-    renderAlbum('?albumBack=gesture');
+    expect(screen.queryByTestId('doodle-x')).toBeNull();
+    expect(document.querySelector('.lucide-chevron-left')).toBeNull();
     const back = screen.getByTestId('album-back');
     expect(back).toHaveClass('sr-only');
     expect(back).toHaveTextContent('Back to Map');
+    fireEvent.click(back);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

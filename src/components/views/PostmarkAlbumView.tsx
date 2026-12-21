@@ -1,11 +1,9 @@
 import { useId, useMemo, useState } from 'react';
 import { parseISO } from 'date-fns';
 import { DoodleStamp, DoodleSticker } from '@/components/DoodleIcons';
-import { DoodleX } from '@/components/DoodleCircle';
 import { SheetHeader } from '@/components/sheet/SheetShell';
 import { TravelStampsSection } from '@/components/views/TravelStampsSection';
 import { useTravelStamps } from '@/hooks/useTravelStamps';
-import { getAlbumBack, type AlbumBack } from '@/lib/albumLayout';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
 import type { KeepsakePostmarkInfo } from '@/components/views/today/RecapScrapbook';
 import { keepsakePostmarkFor } from '@/components/views/today/keepsakePostmark';
@@ -88,56 +86,22 @@ export function PostmarkStamp({ place, date, tilt }: KeepsakePostmarkInfo & { ti
 }
 
 /**
- * The way back to the Map from the travel album, per `?albumBack=` (owner,
- * 2026-12-21: no pointed "‹ Map" arrow). It floats over the top of the page
- * and stays there while you scroll; no bar, no title. Browser Back and the
- * phone's edge swipe close the album in every variant (useBackToClose in Index).
+ * The way back to the Map from the travel album (owner, 2026-12-21: no pointed
+ * "‹ Map" arrow, no × and no "Map" word either). Nothing is drawn: browser Back
+ * and the phone's edge swipe close the album (useBackToClose in Index). A
+ * keyboard user still gets a button that appears on focus.
  */
-function AlbumBackControl({ variant, onClose }: { variant: AlbumBack; onClose: () => void }) {
+function AlbumBackControl({ onClose }: { onClose: () => void }) {
   const { t } = useLanguage();
-  const label = t('travel.backToMap');
-  if (variant === 'word') {
-    return (
-      <div className="pointer-events-none sticky top-0 z-20 -mb-11 mx-auto flex h-11 w-full max-w-[420px] items-center px-3 sm:max-w-[560px] lg:max-w-[720px]">
-        <button
-          type="button"
-          data-testid="album-back"
-          data-variant="word"
-          onClick={onClose}
-          aria-label={label}
-          className="pointer-events-auto flex min-h-11 items-center rounded-full bg-background px-2 font-handwriting text-callout text-primary transition-opacity active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {t('nav.places')}
-        </button>
-      </div>
-    );
-  }
-  if (variant === 'gesture') {
-    return (
-      <button
-        type="button"
-        data-testid="album-back"
-        data-variant="gesture"
-        onClick={onClose}
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-3 focus-visible:top-2 focus-visible:z-20 focus-visible:min-h-11 focus-visible:rounded-lg focus-visible:bg-background focus-visible:px-3 focus-visible:text-subhead focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {label}
-      </button>
-    );
-  }
   return (
-    <div className="pointer-events-none sticky top-0 z-20 -mb-11 mx-auto flex h-11 w-full max-w-[420px] items-center justify-end px-2 sm:max-w-[560px] lg:max-w-[720px]">
-      <button
-        type="button"
-        data-testid="album-back"
-        data-variant="close"
-        onClick={onClose}
-        aria-label={label}
-        className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-background text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <DoodleX className="h-4 w-4" />
-      </button>
-    </div>
+    <button
+      type="button"
+      data-testid="album-back"
+      onClick={onClose}
+      className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-3 focus-visible:top-2 focus-visible:z-20 focus-visible:min-h-11 focus-visible:rounded-lg focus-visible:bg-background focus-visible:px-3 focus-visible:text-subhead focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {t('travel.backToMap')}
+    </button>
   );
 }
 
@@ -166,7 +130,6 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
   const { lang, t } = useLanguage();
   const [tab, setTab] = useState<'keepsakes' | 'travel'>(initialTab);
   const stamps = useTravelStamps(cities, moments, momentFallback);
-  const albumBack = useMemo(() => getAlbumBack(), []);
   // The Map's travel album has no title: the stamps say what the page is (owner, 2026-12-21).
   const travelOnly = lockTab && tab === 'travel';
   const { formatDate } = useDateLocale();
@@ -186,7 +149,7 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
   }, [entries]);
   return (
     <div className="relative flex h-full flex-col" data-testid="postmark-album">
-      {travelOnly && onClose && <AlbumBackControl variant={albumBack} onClose={onClose} />}
+      {travelOnly && onClose && <AlbumBackControl onClose={onClose} />}
       {!travelOnly && <SheetHeader
         title={lockTab ? t(tab === 'keepsakes' ? 'collection.title' : 'travel.title') : t('postmarks.title')}
         subtitle={tab === 'keepsakes' && entries.length > 0 ? t('postmarks.count').replace('{n}', String(entries.length)) : undefined}
@@ -208,7 +171,7 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
       </div>}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3">
         {tab === 'travel' ? (
-          <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className={`mx-auto w-full max-w-[420px] pb-8 sm:max-w-[560px] lg:max-w-[720px] ${!travelOnly ? 'px-3 pt-5' : albumBack === 'word' ? 'px-1 pt-11' : 'px-1 pt-2'}`}>
+          <div data-testid="postmark-page" role="tabpanel" aria-labelledby="postmark-tab-travel" className={`mx-auto w-full max-w-[420px] pb-8 sm:max-w-[560px] lg:max-w-[720px] ${!travelOnly ? 'px-3 pt-5' : 'px-1 pt-2'}`}>
             <TravelStampsSection stamps={stamps} onOpenCity={onOpenCity} />
           </div>
         ) : (
