@@ -7,7 +7,7 @@ import { PlaceChipPicker, type PickedPlace } from '@/components/PlaceChipPicker'
 import { DoodleTagLabel } from '@/components/DoodleEmoji';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
-import { WORK_TYPE_META, type WorkType, type WorkTypeEntity } from '@/lib/workType';
+import { WORK_TYPE_META, workTypeLabel, type WorkType, type WorkTypeEntity } from '@/lib/workType';
 import { KEEPSAKE_TAG } from '@/lib/momentTags';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { cn } from '@/lib/utils';
@@ -278,12 +278,12 @@ export function EntryEditor({
                     data-testid="entry-edit-category"
                     aria-haspopup="menu"
                     aria-expanded={typeMenuOpen}
-                    aria-label={`${lang === 'zh' ? '类别' : 'Category'}: ${WORK_TYPE_META[type].label}`}
+                    aria-label={`${lang === 'zh' ? '类别' : 'Category'}: ${workTypeLabel(type, lang)}`}
                     onClick={() => setTypeMenuOpen(o => !o)}
                     className="inline-flex h-7 items-center rounded-full px-2.5 text-footnote font-medium"
                     style={{ color: WORK_TYPE_META[type].color, backgroundColor: `${WORK_TYPE_META[type].color}24` }}
                   >
-                    {WORK_TYPE_META[type].label}
+                    {workTypeLabel(type, lang)}
                   </button>
                   {typeMenuOpen && (
                     <div role="menu" className="absolute left-0 top-full z-20 mt-1.5 min-w-[160px] rounded-2xl border border-border bg-card p-1.5 shadow-xl">
@@ -296,7 +296,7 @@ export function EntryEditor({
                           onClick={() => { setType(option); setTypeMenuOpen(false); }}
                           className={cn('flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-footnote', type === option ? 'bg-secondary/70' : 'hover:bg-secondary/50')}
                         >
-                          <span className="font-medium" style={{ color: WORK_TYPE_META[option].color }}>{WORK_TYPE_META[option].label}</span>
+                          <span className="font-medium" style={{ color: WORK_TYPE_META[option].color }}>{workTypeLabel(option, lang)}</span>
                           {type === option && <Check size={12} className="text-muted-foreground" />}
                         </button>
                       ))}

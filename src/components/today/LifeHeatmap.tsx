@@ -3,6 +3,7 @@ import { format, subDays, startOfWeek, addDays, getDay } from 'date-fns';
 import { Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
 import { DoodleHeatCell } from '@/components/DoodleHeat';
+import { useLanguage } from '@/hooks/useLanguage';
 
 interface LifeHeatmapProps {
   allMoments: Moment[];
@@ -18,14 +19,14 @@ interface LifeHeatmapProps {
 const MIN_LABEL_WEEKS = 3;
 
 /** Where each month name goes: the week its first column falls in, minus labels too close to a neighbour. */
-export function monthLabelsFor(weekStarts: Date[]): { label: string; weekIdx: number }[] {
+export function monthLabelsFor(weekStarts: Date[], zh = false): { label: string; weekIdx: number }[] {
   const starts: { label: string; weekIdx: number }[] = [];
   let lastMonth = -1;
   weekStarts.forEach((date, wi) => {
     const month = date.getMonth();
     if (month !== lastMonth) {
       lastMonth = month;
-      starts.push({ label: format(date, 'MMM'), weekIdx: wi });
+      starts.push({ label: zh ? `${month + 1}月` : format(date, 'MMM'), weekIdx: wi });
     }
   });
   return starts.filter((l, i) => {
@@ -35,6 +36,7 @@ export function monthLabelsFor(weekStarts: Date[]): { label: string; weekIdx: nu
 }
 
 export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeader = true, today: todayProp }: LifeHeatmapProps) {
+  const { lang } = useLanguage();
   const todayKey = todayProp ? format(todayProp, 'yyyy-MM-dd') : null;
   const { weeks, maxVal, totalDays } = useMemo(() => {
     const today = todayKey ? new Date(`${todayKey}T12:00:00`) : new Date();
@@ -114,7 +116,7 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
 
   // Month labels. A month that is only a sliver at the left edge (or the end) has no room
   // for its name, so it goes unlabelled instead of colliding with its neighbour.
-  const monthLabels = useMemo(() => monthLabelsFor(weeks.map(w => w[0].date)), [weeks]);
+  const monthLabels = useMemo(() => monthLabelsFor(weeks.map(w => w[0].date), lang === 'zh'), [weeks, lang]);
 
   const CELL = 10;
   const GAP = 2;
@@ -137,17 +139,17 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
     <div className="min-w-0">
       {showHeader && <div className="flex items-baseline justify-between gap-3 mb-2">
         <p className="text-footnote font-medium text-muted-foreground/70">
-          Life heatmap
+          {lang === 'zh' ? '生活热力图' : 'Life heatmap'}
         </p>
         <p className="text-caption tabular-nums text-muted-foreground/60">
-          {totalDays} active days
+          {totalDays} {lang === 'zh' ? '天有记录' : 'active days'}
         </p>
       </div>}
 
       <div className="flex">
         {/* Day letters stay put at the left edge; only the weeks scroll, so scrolling to "now" cannot cut them off. */}
         <div className="flex flex-shrink-0 flex-col" style={{ width: LABEL_W, marginTop: MONTH_ROW_H + 6, gap: GAP }} data-testid="life-heatmap-day-labels">
-          {['', 'M', '', 'W', '', 'F', ''].map((label, i) => (
+          {(lang === 'zh' ? ['', '一', '', '三', '', '五', ''] : ['', 'M', '', 'W', '', 'F', '']).map((label, i) => (
             <div key={i} className="flex items-center" style={{ height: CELL }}>
               <span className="text-caption2 tabular-nums text-muted-foreground/50">{label}</span>
             </div>
@@ -194,13 +196,13 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
 
       {/* Legend */}
       <div className="flex items-center gap-1 mt-2" style={{ paddingLeft: LABEL_W }}>
-        <span className="text-caption2 text-muted-foreground/50">Less</span>
+        <span className="text-caption2 text-muted-foreground/50">{lang === 'zh' ? '少' : 'Less'}</span>
         {[0, 0.25, 0.5, 0.75, 1].map((v, i) => (
           <div key={i} style={{ width: CELL, height: CELL }}>
             <DoodleHeatCell level={getLevel(v * (maxVal || 1))} color={INK} variant={i} />
           </div>
         ))}
-        <span className="text-caption2 text-muted-foreground/50">More</span>
+        <span className="text-caption2 text-muted-foreground/50">{lang === 'zh' ? '多' : 'More'}</span>
       </div>
     </div>
   );

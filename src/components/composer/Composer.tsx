@@ -15,6 +15,7 @@ import { ArrowUp, Check, Loader2, ListChecks, Mic, X } from 'lucide-react';
 import { useDictation } from '@/hooks/useDictation';
 import { joinSpoken } from '@/lib/dictationLang';
 import { cn, isEnterSubmit } from '@/lib/utils';
+import { useLanguage } from '@/hooks/useLanguage';
 import { LINE_HEIGHT_PX, composerHeight, isTouchComposer } from './composerLayout';
 
 /**
@@ -441,19 +442,20 @@ export function ComposerIconButton({
 
 /** Live dictation: a hand-drawn ink waveform that lifts when speech arrives, and the words so far. */
 function DictationPanel({ finals, interim, pulse, error }: { finals: string; interim: string; pulse: number; error: string | null }) {
+  const { lang } = useLanguage();
   return (
     <div className="px-4 pt-3" aria-live="polite">
       {!error && <InkWaveform pulse={pulse} />}
       <p className="mt-2 min-h-[22px] text-body leading-[22px] text-foreground sm:text-subhead">
         {error ? (
-          <span className="text-muted-foreground">Mic unavailable — check the browser permission.</span>
+          <span className="text-muted-foreground">{lang === 'zh' ? '麦克风不可用，请检查浏览器权限。' : 'Mic unavailable — check the browser permission.'}</span>
         ) : finals || interim ? (
           <>
             {finals}
             {interim && <span className="text-muted-foreground"> {interim}</span>}
           </>
         ) : (
-          <span className="text-muted-foreground">Listening…</span>
+          <span className="text-muted-foreground">{lang === 'zh' ? '正在听…' : 'Listening…'}</span>
         )}
       </p>
     </div>

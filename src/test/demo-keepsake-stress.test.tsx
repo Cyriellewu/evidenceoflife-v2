@@ -7,7 +7,7 @@ vi.mock('@/integrations/supabase/client', async () => {
 });
 const { authValue } = vi.hoisted(() => ({ authValue: { user: { id: 'demo-user' }, isDemo: true, authReady: true } }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => authValue }));
-vi.mock('@/lib/demoFixture', () => ({ STRESS_FIXTURE: true, buildStressMoments: () => [] }));
+vi.mock('@/lib/demoFixture', () => ({ STRESS_FIXTURE: true, buildStressMoments: () => [], SESSIONS_FIXTURE: false, buildSessionMoments: () => [] }));
 
 import { useMoments } from '@/hooks/useMoments';
 

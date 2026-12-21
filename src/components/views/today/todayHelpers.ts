@@ -475,42 +475,25 @@ export function buildYesterdayNudge(lang: string): string {
 }
 
 /**
- * A focus session saves a `focus-session` moment next to its task. When the
- * task itself is already in the Recap stream and the moment's span sits inside
- * the task's span, the moment is the same work: drop it so the task doesn't
- * show twice ("Integration round 1h 12m" + "☺ Integration round 1h12m").
- * The parent is found by the `todo-session:<id>` tag, or for older moments by
- * a unique title match (`<task title>` or `<task title> · <note>`).
+ * The time a Recap task row shows. Without folded sessions: its banked
+ * `timer_seconds`. With them (`loggedSec`, from `mergeFocusSessionsIntoTasks`):
+ * the longer of the sessions' time and the task's own timer span, so a task
+ * dropped on a 30-minute slot after a 90-minute session reads 1h 30m, and a
+ * stopped open task (banked seconds, no span) reads only this day's sessions.
  */
-const FOCUS_COVER_SLACK_MS = 2 * 60_000;
-export function isDuplicateFocusSession(
-  moment: { tags?: string[] | null; text?: string | null; timer_started_at?: string | null; timer_ended_at?: string | null; createdAt?: string },
-  shownTodos: { id: string; title: string; timer_started_at?: string | null; timer_ended_at?: string | null }[],
-): boolean {
-  const tags = moment.tags || [];
-  if (!tags.includes('focus-session')) return false;
-  const sessionTag = tags.find(t => t.startsWith('todo-session:'));
-  let parent = sessionTag ? shownTodos.find(t => t.id === sessionTag.slice('todo-session:'.length)) : undefined;
-  if (!parent && !sessionTag) {
-    const head = (moment.text || '').split(' · ')[0].trim();
-    const hits = head ? shownTodos.filter(t => t.title.trim() === head) : [];
-    if (hits.length === 1) parent = hits[0];
-  }
-  if (!parent?.timer_started_at || !parent.timer_ended_at) return false;
-  const startIso = moment.timer_started_at || moment.createdAt;
-  if (!startIso) return false;
-  const start = Date.parse(startIso);
-  const end = moment.timer_ended_at ? Date.parse(moment.timer_ended_at) : start;
-  const pStart = Date.parse(parent.timer_started_at);
-  const pEnd = Date.parse(parent.timer_ended_at);
-  if (![start, end, pStart, pEnd].every(Number.isFinite)) return false;
-  return start >= pStart - FOCUS_COVER_SLACK_MS && end <= pEnd + FOCUS_COVER_SLACK_MS;
+export function taskShownSeconds(
+  todo: { timer_started_at?: string | null; timer_ended_at?: string | null; timer_seconds?: number | null },
+  loggedSec?: number,
+): number {
+  const own = todo.timer_seconds || 0;
+  if (loggedSec == null) return own;
+  return Math.max(todo.timer_started_at && todo.timer_ended_at ? own : 0, loggedSec);
 }
 
 /**
  * Same-name entries that sit next to each other in the Recap list read as one
  * piece of work (two timers back to back on one task, two moments titled
- * alike). Same title rule as `isDuplicateFocusSession`: trim, case-fold, and
+ * alike). Title rule: trim, case-fold, and
  * only the head before " · ".
  */
 export function normalizeRecapTitle(title?: string | null): string {

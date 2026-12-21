@@ -18,7 +18,7 @@ import {
 } from '@/lib/recurringTodos';
 import { type DueLink, parseDueLinks, serializeDueLinks } from '@/lib/dueLinks';
 import { stableWriteUuid } from '@/lib/writeSafety';
-import { STRESS_FIXTURE, buildStressTodos, buildStressSteps } from '@/lib/demoFixture';
+import { SESSIONS_FIXTURE, STRESS_FIXTURE, buildSessionTodos, buildStressTodos, buildStressSteps } from '@/lib/demoFixture';
 import { guardedTimerWrite, type GuardedStopResult } from '@/lib/guardedTimerWrite';
 
 export interface Todo {
@@ -448,7 +448,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
       setTodos(prev => {
         if (!isDemo) return [];
         // Sample tasks deleted this visit stay deleted (PlanView refetches after every delete).
-        const seeded = [...buildDemoTodos(targetDate), ...(STRESS_FIXTURE ? buildStressTodos(targetDate) : [])]
+        const seeded = [...buildDemoTodos(targetDate), ...(STRESS_FIXTURE ? buildStressTodos(targetDate) : []), ...(SESSIONS_FIXTURE ? buildSessionTodos(targetDate) : [])]
           .filter(t => !demoDeletedIds.current.has(t.id));
         // Demo has no database: tasks added this visit (e.g. a meal from the food wheel) survive a refetch.
         const seededIds = new Set(seeded.map(t => t.id));
