@@ -45,8 +45,8 @@ import {
 } from '@/components/ui/dialog';
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
-import { HolidayCornerMotif, HolidayGarland, HolidayMotif, HolidayPostmark, HolidaySnow, useHolidayDecor } from '@/components/HolidayDecor';
-import { isSnowyHoliday } from '@/lib/holidays';
+import { HolidayCornerMotif, HolidayGarland, HolidayMotif, HolidayPostmark, HolidaySnow, SantaHat, useHolidayDecor } from '@/components/HolidayDecor';
+import { isSnowyHoliday, parseXmasHatSide } from '@/lib/holidays';
 import { artworkForSrc, getDailyArtworkCandidates, headerImageAlt, nextHeaderImageSrc, shouldRetryDailyArtwork } from '@/lib/dailyArtwork';
 
 const HEADER_FALLBACKS = { monet: monetPainting, still: dailyPainting };
@@ -630,6 +630,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const holidayDecor = useHolidayDecor();
   // Temporary owner comparison switch, read once per load.
   const artworkLayout = useMemo(() => getArtworkLayout(), []);
+  // Christmas in look a: a little hat on the day numeral instead of the holly before the month.
+  const santaHat = holidayDecor?.variant === 'a' && holidayDecor.holiday === 'christmas';
+  const xmasHatSide = useMemo(() => parseXmasHatSide(typeof window !== 'undefined' ? window.location.search : ''), []);
 
   // Sort moments by effective start time (timer_started_at or createdAt), chronologically
   const sortedMoments = useMemo(() => {
@@ -1405,12 +1408,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               the month never sits between the day and its weekday (owner). */}
           <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
             <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col items-end justify-end gap-1 sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
-              <span className="text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
-                {format(today, 'd')}
+              <span data-testid="today-day-numeral" className="text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
+                {santaHat ? (
+                  <span className="relative inline-block leading-none">
+                    <SantaHat side={xmasHatSide} />
+                    {format(today, 'd')}
+                  </span>
+                ) : format(today, 'd')}
               </span>
               <div className="contents min-w-0 max-w-full text-right sm:block sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
                 <span data-testid="today-month" className="order-first block max-w-full break-words text-title2 font-bold italic leading-tight text-primary sm:order-none">
-                  {holidayDecor?.variant === 'a' && (
+                  {holidayDecor?.variant === 'a' && !santaHat && (
                     <HolidayMotif holiday={holidayDecor.holiday} className="mr-1 inline-block h-[1.1em] w-[1.1em] align-[-0.18em]" />
                   )}
                   {formatDate(today, 'MMMM')}
