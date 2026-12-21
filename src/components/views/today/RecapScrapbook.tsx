@@ -250,34 +250,6 @@ export function WashiTape({ corner, tilt, color }: { corner: 'left' | 'right'; t
   );
 }
 
-/** One small hand-ticked mark, so the ruler is a few notches and not a spine. */
-function RulerTick() {
-  return (
-    <svg aria-hidden viewBox="0 0 8 4" className="h-1 w-2 flex-shrink-0 overflow-visible" fill="none">
-      <path d="M0.5 2.4 C2 1.2 4 3 7.5 1.6" stroke="currentColor" strokeWidth={1} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
-/**
- * The margin of the page: sparse hour labels (every third hour) with a small
- * tick, spread down the section. No continuous line. Each card carries its own
- * time, so this is orientation only.
- */
-export function RecapHourRuler({ hours }: { hours: string[] }) {
-  return (
-    <div
-      aria-hidden
-      data-testid="recap-ruler"
-      className={cn('flex w-7 flex-shrink-0 flex-col gap-6 pt-1 text-caption2 tabular-nums text-muted-foreground/60', hours.length > 1 && 'justify-between')}
-    >
-      {hours.map(h => (
-        <span key={h} className="flex items-center gap-0.5">{h}<RulerTick /></span>
-      ))}
-    </div>
-  );
-}
-
 export interface MiniEntry {
   id: string;
   /** The sticker this entry wears, and the colour it is drawn in. */
@@ -331,7 +303,7 @@ export function RecapMiniCard({ entry, onOpen }: { entry: MiniEntry; index?: num
   );
 }
 
-/** A run of mini notes: two to a row on a phone, three on wider pages (`className` can narrow that; with `journal`, it lays out the diary lines). */
+/** A run of mini notes: two to a row on a phone, three on wider pages (`className` can narrow that). */
 export function RecapMiniRun({ entries, onOpen, className, twoColumns = false, journal = false }: {
   entries: MiniEntry[]; onOpen: (id: string) => void; className?: string;
   /** Narrow side panels keep two to a row so titles wrap instead of cutting off. */ twoColumns?: boolean;
@@ -339,7 +311,7 @@ export function RecapMiniRun({ entries, onOpen, className, twoColumns = false, j
 }) {
   if (journal) {
     return (
-      <div data-testid="recap-mini-run" className={cn('flex min-w-0 flex-col', className)}>
+      <div data-testid="recap-mini-run" className="flex min-w-0 flex-col">
         {entries.map(entry => (
           <button
             key={entry.id}
@@ -667,7 +639,7 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
         data-look="print"
         className={cn('group min-w-0 max-w-full')}
       >
-        <div className={cn('flex min-w-0 gap-3 lg:gap-6', mediaStack ? 'flex-col lg:flex-row lg:items-center' : 'items-start lg:items-center', mediaBelow ? 'lg:flex-col lg:items-start' : mediaSide === 'right' && 'lg:flex-row-reverse')}>
+        <div className={cn('flex min-w-0 gap-3', /* Words right under their print (Today, wide): a small gap, not a band. */ mediaBelow ? 'lg:gap-3' : 'lg:gap-6', mediaStack ? 'flex-col lg:flex-row lg:items-center' : 'items-start lg:items-center', mediaBelow ? 'lg:flex-col lg:items-start' : mediaSide === 'right' && 'lg:flex-row-reverse')}>
           <div
             data-testid="recap-print"
             style={lean(tilt)}
