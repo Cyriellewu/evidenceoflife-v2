@@ -54,6 +54,7 @@ import { autoClassifyTag } from '@/lib/autoTag';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSwipeGesture } from '@/hooks/useSwipeGesture';
 import { stepMonth, viewSlideDirection, type CalendarViewMode } from '@/lib/calendarSwipe';
+import { getCalendarType } from '@/lib/calendarType';
 import { dayStackPhotos, stepFocusDay } from '@/lib/calendarMonth';
 import { mergeFocusSessionsIntoTasks } from '@/lib/focusSessionMerge';
 
@@ -118,6 +119,8 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const { getWorkType } = useWorkTypes();
   const { user, isDemo, authReady } = useAuth();
   const [currentDate, setCurrentDate] = useState(initialDate ?? new Date());
+  /** `?calType=quiet|compact|classic`: how loud the Month view's type is (read once per mount). */
+  const [calType] = useState(getCalendarType);
   /** Month-view focus day (Apple List): grid stays compact; agenda lists this day. */
   const [monthFocusDate, setMonthFocusDate] = useState<Date>(() => initialDate ?? new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -583,6 +586,10 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     return `${currentYear}`;
   };
 
+  // Month in the quiet / compact look: small one-line title, no chevrons on phones
+  // (swipe pages the month), no date heading over the day page.
+  const monthSmall = viewMode === 'month' && calType !== 'classic';
+
   return (
     <div className="relative flex-1 min-h-full flex flex-col pb-0">
       {/* Phones: stick just under the top bar (safe area + 40px bar + 1px border)
@@ -598,6 +605,18 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         {(() => {
           const titleNav = (
             <div className="flex min-w-0 items-center gap-0.5">
+              {monthSmall ? (
+                // Month (quiet / compact): one small line, Apple's "2026年 12月": the year
+                // muted, the month in ink, same size. No `font-display`: in Chinese
+                // `body.lang-zh .font-display` forces 1.5rem over any text-* size.
+                <h1 className="min-w-0 truncate whitespace-nowrap py-1 text-headline leading-none">
+                  {lang === 'zh' ? (
+                    <><span className="font-normal text-muted-foreground">{currentYear}年</span> <span>{currentDate.getMonth() + 1}月</span></>
+                  ) : (
+                    <><span>{format(currentDate, 'MMMM')}</span> <span className="font-normal text-muted-foreground">{currentYear}</span></>
+                  )}
+                </h1>
+              ) : (
               <span className="relative min-w-0 pb-1">
                 <h1 className={cn(
                 'min-w-0 truncate whitespace-nowrap font-display font-semibold leading-none tracking-tight',
@@ -607,13 +626,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 </h1>
                 {viewMode === 'month' && <DoodleUnderline variant={currentDate.getMonth()} animate={false} strokeWidth={1.6} />}
               </span>
+              )}
               {/* Quiet chevrons for Month/Year. Day and Week page by swiping, so on
                   phones they have none; desktop keeps them for mouse and keyboard. */}
  {viewMode !== 'day' && (<>
-              <button onClick={navigateBack} aria-label="Previous" className={cn('ml-1.5 flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', viewMode === 'week' && 'hidden md:inline-flex')}>
+              <button onClick={navigateBack} aria-label="Previous" className={cn('ml-1.5 flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', (viewMode === 'week' || monthSmall) && 'hidden md:inline-flex')}>
                 <ChevronLeft size={16} />
               </button>
-              <button onClick={navigateForward} aria-label="Next" className={cn('flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', viewMode === 'week' && 'hidden md:inline-flex')}>
+              <button onClick={navigateForward} aria-label="Next" className={cn('flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', (viewMode === 'week' || monthSmall) && 'hidden md:inline-flex')}>
                 <ChevronRight size={16} />
               </button>
               </>)}
@@ -874,7 +894,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             >
             <div className="grid grid-cols-7 mb-0.5">
               {(lang === 'zh' ? WEEKDAYS_CN : weekDays).map((day, i) => (
-                <div key={i} className="px-1.5 py-1.5 text-left text-caption text-muted-foreground lg:px-2">
+                <div
+                  key={i}
+                  className={cn(
+                    'text-caption text-muted-foreground',
+                    calType === 'classic' ? 'px-1.5 py-1.5 text-left lg:px-2' : 'py-1 text-center',
+                    calType === 'quiet' && (i === 0 || i === 6) && 'text-muted-foreground/60',
+                  )}
+                >
                   {day}
                 </div>
               ))}
@@ -884,7 +911,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               className="relative grid grid-cols-7 lg:auto-rows-[minmax(4.5rem,calc((100dvh-9.5rem)/var(--cal-weeks)))]"
               style={{ '--cal-weeks': Math.max(1, Math.ceil(days.length / 7)) } as CSSProperties}
             >
-              <MonthRules weeks={Math.max(1, Math.ceil(days.length / 7))} />
+              {calType !== 'quiet' && <MonthRules weeks={Math.max(1, Math.ceil(days.length / 7))} />}
               {days.map(day => {
                 const dateStr = format(day, 'yyyy-MM-dd');
                 const inMonth = isSameMonth(day, currentDate);
@@ -894,6 +921,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                     key={dateStr}
                     day={day}
                     inMonth={inMonth}
+                    look={calType}
                     isToday={isToday(day)}
                     isSelected={isSameDay(day, monthFocusDate)}
                     photos={(inMonth && stackPhotos.get(dateStr)) || []}
@@ -928,6 +956,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               focusedMin={monthFocusedMin}
               dues={dueTitlesByDay?.get(format(monthFocusDate, 'yyyy-MM-dd'))}
               slide={daySlide}
+              look={calType}
               onPrev={() => stepDay(-1)}
               onNext={() => stepDay(1)}
               onOpenItem={setOpenItem}
