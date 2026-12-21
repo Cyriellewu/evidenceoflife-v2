@@ -4,7 +4,7 @@ import { useStampDate } from '@/hooks/useStampDate';
 import { useLanguage } from '@/hooks/useLanguage';
 import type { StampStyle } from '@/lib/stampStyle';
 import {
-  citiesByCountry, citiesByYear, countryStampName, stampLabel, stampTiltFor, visitCountText,
+  citiesByCountry, citiesByYear, cityStampCountry, countryStampName, stampLabel, stampTiltFor, visitCountText,
   type CityStamp, type TravelStamps,
 } from '@/lib/travelStamps';
 
@@ -23,7 +23,7 @@ const when = (month: string | undefined, year: string | undefined, lang: string)
   month && year ? (lang === 'zh' ? `${year}年${month}` : `${month} ${year}`) : '';
 
 /** A city stamp as a button: the stamp is decorative, the label carries the words. */
-function CityStampButton({ c, look, open, className, bare }: { c: CityStamp; look: StampStyle; open: (c: CityStamp) => void; className?: string; bare?: boolean }) {
+function CityStampButton({ c, look, open, className, bare, noCountry }: { c: CityStamp; look: StampStyle; open: (c: CityStamp) => void; className?: string; bare?: boolean; noCountry?: boolean }) {
   const { lang } = useLanguage();
   const dateOf = useStampDate();
   const { month, year } = dateOf(c.firstVisit);
@@ -35,8 +35,28 @@ function CityStampButton({ c, look, open, className, bare }: { c: CityStamp; loo
       aria-label={stampLabel(c.city, month, year, lang)}
       className={`block w-full p-0.5 transition-transform active:scale-95 ${className ?? ''}`}
     >
-      <CollectibleStamp look={look} name={c.city} country={c.country ?? undefined} month={month} year={year} lang={lang} bare={bare} />
+      <CollectibleStamp look={look} name={c.city} country={noCountry ? undefined : cityStampCountry(c, lang)} month={month} year={year} lang={lang} bare={bare} />
     </button>
+  );
+}
+
+/**
+ * Loose: every city stamp on one page, bigger and a little crooked, alternate
+ * ones dropped a little so they sit like stamps laid out on paper rather than
+ * a grid. No captions or headings: the stamp prints the city and its postmark
+ * the month, and the button's label carries both for screen readers.
+ */
+export function LoosePage({ stamps, look, open }: PageProps) {
+  return (
+    <ul data-testid="album-loose" className="grid grid-cols-2 gap-x-5 gap-y-3 pb-6 sm:grid-cols-3 lg:grid-cols-4">
+      {stamps.cities.map((c, i) => (
+        <li key={c.id} className={`flex justify-center ${i % 2 === 1 ? 'translate-y-6' : ''}`}>
+          <div className="w-full max-w-[156px]">
+            <CityStampButton c={c} look={look} open={open} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -52,7 +72,7 @@ export function StockBookPage({ stamps, look, open }: PageProps) {
   return (
     <div data-testid="album-stock-book" className="space-y-7">
       {citiesByCountry(stamps).map(({ country, cities }) => {
-        const label = country ? countryStampName(country, lang) : lang === 'zh' ? '其他' : 'Elsewhere';
+        const label = country ? countryStampName(country, lang) : t('travel.elsewhere');
         const count = t(cities.length === 1 ? 'travel.cityOne' : 'travel.cityMany').replace('{n}', String(cities.length));
         return (
           <section key={country?.key ?? 'loose'} data-testid="album-strip">
@@ -69,7 +89,7 @@ export function StockBookPage({ stamps, look, open }: PageProps) {
                   const { month, year } = dateOf(c.firstVisit);
                   return (
                     <li key={c.id} className="w-[100px] shrink-0 text-center">
-                      <CityStampButton c={c} look={look} open={open} />
+                      <CityStampButton c={c} look={look} open={open} noCountry />
                       <p className="mt-2 break-words font-handwriting text-subhead leading-snug text-foreground">{c.city}</p>
                       {month && <p className="text-caption text-muted-foreground">{when(month, year, lang)}</p>}
                     </li>

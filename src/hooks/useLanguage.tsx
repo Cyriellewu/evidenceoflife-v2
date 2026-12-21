@@ -366,6 +366,8 @@ const translations: Record<string, Record<Lang, string>> = {
   'travel.cityMany': { zh: '{n} 座城市', en: '{n} cities' },
   'travel.emptyHint': { zh: '在地图里记下去过的地方，每座城市和国家都会盖上一枚邮戳。', en: 'Save the places you go on the Map. Each city and country gets its own stamp here.' },
   'travel.nextHint': { zh: '下一站，留给下一枚邮戳。', en: 'Room here for the next stop.' },
+  'travel.elsewhere': { zh: '其他地方', en: 'Elsewhere' },
+  'travel.backToMap': { zh: '回到地图', en: 'Back to Map' },
   'postmarks.nextHint': { zh: '下一枚邮戳，留给下一件收藏。', en: 'Room here for your next keepsake.' },
   'recap.keepAlt': { zh: '收藏', en: 'Keepsake' },
   'postcard.action': { zh: '明信片', en: 'Postcard' },

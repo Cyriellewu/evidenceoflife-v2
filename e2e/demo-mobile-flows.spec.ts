@@ -101,6 +101,16 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByText('Visited cities')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
+    // Owner (2026-12-21): no title, no pointed "‹ Map", no button at all; browser Back closes the album, one level.
+    await page.getByText('Stamp album').click();
+    await expect(page.getByTestId('postmark-album')).toBeVisible();
+    await expect(page.getByText('Travel stamps')).toHaveCount(0);
+    await expect(page.getByTestId('subpage-back')).toHaveCount(0);
+    await expect(page.getByTestId('album-back')).toHaveClass(/(^| )sr-only( |$)/);
+    await page.goBack();
+    await expect(page.getByTestId('postmark-album')).toHaveCount(0);
+    await expect(page.getByText('Visited cities')).toBeVisible();
+
     // At a root page with nothing open the same swipe opens the drawer.
     await goViaNav(page, 'Me');
     // Settings is a page over Me: Back returns to Me, not out of the app.
