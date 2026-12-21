@@ -6,7 +6,7 @@ import { openStress, shot, STRESS, taskRow } from './support/stress';
 // Phone matrix: the minimised focus timer is the small pill with its Finish
 // button inside (owner, 2026-12-20: back to the earlier, smaller timer), so
 // ending + saving stays two taps. The pill never covers the composer, the Today
-// switcher or the screen edge, and Finish opens "What did you do?" + Save.
+// switcher or the screen edge, and Finish opens the finish step (bar at 100% + Done).
 // `?timer=page` keeps the round journal bubble with a pencilled Finish beside it.
 
 const pill = (page: Page) => page.locator('[data-floating-timer]:visible').filter({ hasText: STRESS.longZh.slice(0, 4) });
@@ -38,7 +38,7 @@ async function expectFinishSitsWell(page: Page) {
 }
 
 test.describe('Phone timer pill Finish @phone', () => {
-  test('on Plan: the pill sits clear of the composer and switcher; one tap to Save', async ({ page }, info) => {
+  test('on Plan: the pill sits clear of the composer and switcher; Finish, Done', async ({ page }, info) => {
     await startLongZhTimer(page);
     await expectFinishSitsWell(page);
     await expect(bubble(page)).toHaveCount(0);
@@ -51,13 +51,13 @@ test.describe('Phone timer pill Finish @phone', () => {
     await expect(panel).toBeVisible();
     await expect(panel).toHaveAttribute('data-layout', 'b');
     await expect(panel).not.toHaveAttribute('data-step', 'running');
-    await expect(page.getByText('What did you do?')).toBeVisible();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('slider', { name: 'Progress' })).toHaveAttribute('aria-valuenow', '100');
+    await page.getByTestId('focus-save').click();
     await expect(page.getByTestId('focus-panel')).toHaveCount(0);
     await expect(page.locator('[data-floating-timer]:visible').filter({ hasText: STRESS.longZh.slice(0, 4) })).toHaveCount(0);
   });
 
-  test('on the Recap pane and on Calendar the same Finish sits clear and opens Save', async ({ page }, info) => {
+  test('on the Recap pane and on Calendar the same Finish sits clear and opens the finish step', async ({ page }, info) => {
     await startLongZhTimer(page);
     await pickTodayPane(page, 'Recap');
     await settle(finish(page));
@@ -70,8 +70,8 @@ test.describe('Phone timer pill Finish @phone', () => {
     await expectFinishSitsWell(page);
     await shot(page, info, 'pill-finish-calendar');
     await finish(page).click();
-    await expect(page.getByText('What did you do?')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+    await expect(page.getByTestId('focus-finish-step')).toBeVisible();
+    await expect(page.getByTestId('focus-save')).toBeVisible();
   });
 
   test('?timer=page: the round bubble keeps its pencilled Finish beside it', async ({ page }) => {
@@ -83,6 +83,6 @@ test.describe('Phone timer pill Finish @phone', () => {
     await expectTapTarget(f, 44);
     await expectNoOverlap(f, bubble(page));
     await f.click();
-    await expect(page.getByText('What did you do?')).toBeVisible();
+    await expect(page.getByTestId('focus-finish-step')).toBeVisible();
   });
 });

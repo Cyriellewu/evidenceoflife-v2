@@ -2,9 +2,9 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { pickTodayPane } from './support/phone';
 
 // The phone focus timer on /demo-app: starting covers nothing, the pill opens
-// the small sheet (owner, 2026-12-20: the full journal page was too big), and
-// Finish + Save (with an optional one line) ends the session; the Finish on the
-// pill goes straight to Save. `?timer=page` keeps the journal page and round
+// the focus card (big ring, no backdrop), and Finish + Done ends the session
+// with the task done; dragging the bar below 100% keeps it open. The Finish on
+// the pill goes straight to the finish step. `?timer=page` keeps the journal page and round
 // bubble (design B) to compare. An edited end time is what gets saved, and
 // every control stays on a small phone screen with a long title. The desktop
 // sheet and pill are covered by focus-timer-core-layout.test.tsx.
@@ -28,7 +28,7 @@ async function expectInViewport(page: Page, loc: Locator, label: string) {
   expect(box.y + box.height, `${label} bottom`).toBeLessThanOrEqual(vp.height + 0.5);
 }
 
-test('start covers nothing; the pill opens the small sheet, Finish + Save ends the session', async ({ page }) => {
+test('start covers nothing; the pill opens the focus card, Finish + Done completes the task', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 3, 8, 10, 0, 0) });
   await openDemo(page);
   await pickTodayPane(page, 'Tasks');
@@ -42,18 +42,18 @@ test('start covers nothing; the pill opens the small sheet, Finish + Save ends t
   await bubbles(page).first().click();
   const panel = page.getByTestId('focus-panel');
   await expect(panel).toHaveAttribute('data-layout', 'b');
-  // A small sheet over the page, not a full-screen page.
-  expect((await panel.boundingBox())!.height).toBeLessThan(844 / 2);
+  // A card over the page, not a full-screen page; the ring is the hero.
+  expect((await panel.boundingBox())!.height).toBeLessThan(844 * 0.6);
+  expect((await page.getByTestId('focus-ring').boundingBox())!.width).toBeGreaterThanOrEqual(170);
   await page.getByTestId('focus-finish').click();
-  await expect(page.getByText('What did you do?')).toBeVisible();
-  await page.getByLabel('What did you do?').fill('First pass done');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('slider', { name: 'Progress' })).toHaveAttribute('aria-valuenow', '100');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByTestId('focus-panel')).toHaveCount(0);
   await expect(bubbles(page)).toHaveCount(0);
-  await expect(page.getByText('Saved 12 min')).toBeVisible();
+  await expect(page.getByText('Completed "Draft project notes"', { exact: true })).toBeVisible();
 });
 
-test('?timer=page: the round bubble opens the journal page, Finish + Save ends the session', async ({ page }) => {
+test('?timer=page: the round bubble opens the journal page, Finish + Done ends the session', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 3, 8, 10, 0, 0) });
   await openDemo(page, '?timer=page');
   await pickTodayPane(page, 'Tasks');
@@ -74,15 +74,13 @@ test('?timer=page: the round bubble opens the journal page, Finish + Save ends t
     expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   }
   await page.getByTestId('focus-finish').click();
-  await expect(page.getByText('What did you do?')).toBeVisible();
-  await page.getByLabel('What did you do?').fill('First pass done');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByTestId('focus-panel')).toHaveCount(0);
   await expect(bubbles(page)).toHaveCount(0);
-  await expect(page.getByText('Saved 12 min')).toBeVisible();
+  await expect(page.getByText('Completed "Draft project notes"', { exact: true })).toBeVisible();
 });
 
-test('the Finish on the pill ends + saves in two taps', async ({ page }) => {
+test('the Finish on the pill ends in two taps; below 100% the session is saved and the task stays open', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 3, 8, 10, 0, 0) });
   await openDemo(page);
   await pickTodayPane(page, 'Tasks');
@@ -92,12 +90,18 @@ test('the Finish on the pill ends + saves in two taps', async ({ page }) => {
   await expect(finish).toHaveAccessibleName('Finish');
   expect((await finish.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await finish.click();
-  // Straight to "What did you do?" + Save, not the running page.
-  await expect(page.getByText('What did you do?')).toBeVisible();
+  // Straight to the finish step, not the running card.
+  await expect(page.getByTestId('focus-finish-step')).toBeVisible();
   await expect(page.getByTestId('focus-clock')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const bar = page.getByRole('slider', { name: 'Progress' });
+  await bar.focus();
+  for (let i = 0; i < 8; i++) await bar.press('ArrowLeft');
+  await page.getByRole('button', { name: 'Save 60%', exact: true }).click();
   await expect(bubbles(page)).toHaveCount(0);
   await expect(page.getByText('Saved 12 min')).toBeVisible();
+  // Still open, now at 60%.
+  await expect(page.getByTestId('task-timer-button').last()).toBeVisible();
+  await expect(page.getByText('Completed "Draft project notes"', { exact: true })).toHaveCount(0);
 });
 
 test('an end time edited in the finish step is what gets saved', async ({ page }) => {
@@ -111,12 +115,11 @@ test('an end time edited in the finish step is what gets saved', async ({ page }
   await expect(page.getByTestId('focus-panel')).toBeVisible();
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await page.getByLabel('End time').fill('10:40');
-  // 40 min reaches the task's planned 30 min, so "Task is done" starts ticked
-  // (defaultTaskDone); keep the task open here so the session row is checked.
-  const done = page.getByRole('checkbox', { name: 'Task is done' });
-  await expect(done).toHaveAttribute('aria-checked', 'true');
-  await done.click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  // Keep the task open here (bar below 100%) so the session row is checked.
+  const bar = page.getByRole('slider', { name: 'Progress' });
+  await bar.focus();
+  await bar.press('ArrowLeft');
+  await page.getByRole('button', { name: 'Save 95%', exact: true }).click();
   await pickTodayPane(page, 'Recap');
   const row = page.locator('li, div').filter({ hasText: /^10:00\s*Draft project notes/ }).last();
   await expect(row).toBeVisible();
@@ -124,7 +127,7 @@ test('an end time edited in the finish step is what gets saved', async ({ page }
   await expect(page.getByText('1h 30m', { exact: true })).toHaveCount(0);
 });
 
-test.describe('sheet and journal page stay on screen (360x740)', () => {
+test.describe('focus card and journal page stay on screen (360x740)', () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
   for (const query of ['', '?timer=page']) test(`long title${query ? ` (${query})` : ''}: running view and finish step fit the viewport`, async ({ page }) => {
@@ -147,8 +150,8 @@ test.describe('sheet and journal page stay on screen (360x740)', () => {
     await expectInViewport(page, page.getByRole('button', { name: 'Pause' }), 'pause');
     await expectInViewport(page, page.getByRole('button', { name: 'Finish', exact: true }), 'finish');
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
-    await expectInViewport(page, page.getByLabel('What did you do?'), 'note');
-    await expectInViewport(page, page.getByRole('button', { name: 'Save', exact: true }), 'save');
+    await expectInViewport(page, page.getByRole('slider', { name: 'Progress' }), 'progress');
+    await expectInViewport(page, page.getByRole('button', { name: 'Done', exact: true }), 'done');
     await expectInViewport(page, page.getByRole('button', { name: "Don't save" }), "don't save");
     await expectInViewport(page, page.getByRole('button', { name: 'Keep going' }), 'keep going');
     await expectInViewport(page, page.getByLabel('Start time'), 'start input');

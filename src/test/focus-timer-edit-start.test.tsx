@@ -205,9 +205,10 @@ describe('shiftEditedStart', () => {
 });
 
 describe('editing the start while the timer runs', () => {
-  it('shows a quiet "Started 15:30" line under the title', () => {
+  it('shows the start quietly under the clock, inside the ring ("from 15:30")', () => {
     setup();
-    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('Started 15:30');
+    expect(screen.getByTestId('focus-ring')).toContainElement(screen.getByTestId('focus-start-line'));
+    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('from 15:30');
     // No form until it is tapped.
     expect(screen.queryByTestId('focus-start-chips')).toBeNull();
     expect(screen.queryByLabelText('Start time')).toBeNull();
@@ -220,12 +221,12 @@ describe('editing the start while the timer runs', () => {
     expect(screen.getByTestId('focus-start-chips')).toBeInTheDocument();
     click(chip(EARLIER_15));
     expect(screen.getByTestId('focus-clock')).toHaveTextContent('45:00');
-    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('Started 15:15');
+    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('from 15:15');
     click(chip(EARLIER_15));
     click(chip(EARLIER_1H));
     expect(screen.getByTestId('focus-clock')).toHaveTextContent('2:00:00');
     expect(screen.getAllByTestId('focus-ring-progress')[0].getAttribute('data-progress')).toBe('100');
-    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('Started 14:00');
+    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('from 14:00');
     await flush();
     // Saved one after another: the last write is the start shown.
     expect(onUpdateStartTime).toHaveBeenLastCalledWith(at(14).toISOString());
@@ -245,12 +246,12 @@ describe('editing the start while the timer runs', () => {
     const { onUpdateStartTime } = setup();
     click(screen.getByTestId('focus-start-line'));
     for (let i = 0; i < 7; i++) click(chip(EARLIER_1H));
-    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('Started 08:30');
+    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('from 08:30');
     // 07:30 is past the 8 h cap (earliest 08:01).
     expect(chip(EARLIER_1H)).toBeDisabled();
     expect(chip(EARLIER_15)).toBeEnabled();
     click(chip(EARLIER_1H));
-    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('Started 08:30');
+    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('from 08:30');
     await flush();
     expect(onUpdateStartTime).toHaveBeenLastCalledWith(at(8, 30).toISOString());
   });
@@ -268,7 +269,7 @@ describe('editing the start while the timer runs', () => {
     click(screen.getByTestId('focus-start-line'));
     expect(screen.queryByTestId('focus-start-chips')).toBeNull();
     expect(onUpdateStartTime).not.toHaveBeenCalled();
-    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('Started 15:30');
+    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('from 15:30');
   });
 
   it('the phone sheet has the same start line', async () => {
@@ -285,7 +286,7 @@ describe('editing the start while the timer runs', () => {
   it('the phone journal page (?timer=page) has the same start line', async () => {
     setWidth(390);
     window.history.replaceState(null, '', '/?timer=page');
-    const { onUpdateStartTime } = setup({ layout: 'a' });
+    const { onUpdateStartTime } = setup();
     expect(screen.getByTestId('focus-panel').getAttribute('data-layout')).toBe('journal');
     click(screen.getByTestId('focus-start-line'));
     toTwoPm();
@@ -305,13 +306,27 @@ describe('editing the start while the timer runs', () => {
     click(screen.getByTestId('focus-start-line'));
     click(chip(EARLIER_15));
     click(chip(EARLIER_15));
-    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('Started 15:00');
+    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('from 15:00');
     // The first write (15:15) reaches the task before the second.
     rerender(view(makeTodo({ timer_started_at: at(15, 15).toISOString() })));
-    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('Started 15:00');
+    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('from 15:00');
     // A start nobody here wrote (restarted elsewhere) still wins.
     rerender(view(makeTodo({ timer_started_at: at(15, 50).toISOString() })));
-    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('Started 15:50');
+    expect(screen.getByTestId('focus-start-line')).toHaveTextContent('from 15:50');
+  });
+
+  it('a start moved while running is the start of the saved session', async () => {
+    const { onFinishAt, onComplete, onUpdateStartTime } = setup();
+    click(screen.getByTestId('focus-start-line'));
+    toTwoPm();
+    click(screen.getByTestId('focus-finish'));
+    click(screen.getByTestId('focus-save'));
+    await flush();
+    expect(onUpdateStartTime).toHaveBeenLastCalledWith(at(14).toISOString());
+    expect(onComplete).not.toHaveBeenCalled();
+    const [elapsed, progress, completed, , , startedAtISO] = onFinishAt.mock.calls[0];
+    expect([elapsed, progress, completed]).toEqual([2 * 3600, 100, true]);
+    expect(startedAtISO).toBe(at(14).toISOString());
   });
 
   it('without a way to save the start there is no start line', () => {
@@ -328,7 +343,7 @@ describe('editing the start on the finish screen', () => {
     expect((screen.getByLabelText('Start time') as HTMLInputElement).value).toBe('15:30');
     typeTime('Start time', '14:00');
     expect(screen.getByTestId('focus-finish-duration')).toHaveTextContent('2h');
-    click(screen.getByRole('button', { name: 'Save' }));
+    click(screen.getByTestId('focus-save'));
     expect(onSaveAndContinue).not.toHaveBeenCalled();
     expect(onComplete).not.toHaveBeenCalled();
     // Not written ahead of the save: the stop itself carries the start.
@@ -345,7 +360,7 @@ describe('editing the start on the finish screen', () => {
     const { onFinishAt } = setup({ initialStep: 'finish' });
     typeTime('Start time', '13:00');
     typeTime('End time', '15:00');
-    click(screen.getByRole('button', { name: 'Save' }));
+    click(screen.getByTestId('focus-save'));
     const [elapsed, , , endedAtISO, , startedAtISO] = onFinishAt.mock.calls[0];
     expect(elapsed).toBe(2 * 3600);
     expect(new Date(endedAtISO).getTime()).toBe(at(15).getTime());
@@ -357,11 +372,11 @@ describe('editing the start on the finish screen', () => {
     typeTime('End time', '15:40');
     typeTime('Start time', '15:45');
     expect(screen.getByRole('alert')).toHaveTextContent('Start must be before the end.');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByTestId('focus-save')).toBeDisabled();
     typeTime('Start time', '15:35');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
-    click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByTestId('focus-save')).toBeEnabled();
+    click(screen.getByTestId('focus-save'));
     expect(onSaveAndContinue).not.toHaveBeenCalled();
     expect(onFinishAt.mock.calls[0][0]).toBe(5 * 60);
   });
@@ -370,7 +385,7 @@ describe('editing the start on the finish screen', () => {
     setup({ initialStep: 'finish' });
     typeTime('Start time', '07:00');
     expect(screen.getByRole('alert')).toHaveTextContent(/Start can't be earlier than/);
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByTestId('focus-save')).toBeDisabled();
   });
 
   it('Keep going after a start edit keeps the corrected start', async () => {

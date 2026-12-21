@@ -12,7 +12,7 @@ import { DoodleTree } from '@/components/DoodleTree';
 import { wobblyArc } from '@/lib/timeRing';
 import { formatElapsedShort, getTimerLayout, journalTimerRequested, type TimerLayout } from '@/lib/timerLayout';
 import { FocusJournalPage, TimerBubbleFinish, TimerJournalBubble } from '@/components/FocusTimerJournal';
-import { chipLabel, defaultTaskDone, finishLine, focusGrowth, formatOvertime, formatTarget, getForestVariant, plannedMinutes, targetChoices } from '@/lib/focusTarget';
+import { chipLabel, focusGrowth, targetChoices } from '@/lib/focusTarget';
 import { moveFocusTargetStart, useFocusTarget } from '@/lib/focusTargetStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
@@ -32,7 +32,6 @@ const TREE_STAGES = [
 ];
 
 const FOCUS_RING_SEED = 5;
-const COMPACT_RING_PATH = wobblyArc(-90, 270, FOCUS_RING_SEED);
 
 function colorWithAlpha(color: string, alpha: number): string {
   if (/^#[0-9A-Fa-f]{6}$/.test(color)) {
@@ -120,7 +119,7 @@ const DEFAULT_SESSION_SEC = 25 * 60;
 interface FocusTimerOverlayProps {
   todo: Todo;
   onMinimize: () => void;
-  /** `note`: the optional one line typed in the finish step (ring and sheet layouts). */
+  /** `note`: no longer sent by the focus card (owner cut the note, 2026-12-21); kept for the callers. */
   onComplete: (elapsed: number, progress?: number, note?: string) => void;
   onSaveAndContinue: (elapsed: number, progress?: number, note?: string) => void;
   /** `startedAtISO`: only when the person corrected the session's start by hand. */
@@ -136,7 +135,7 @@ interface FocusTimerOverlayProps {
   accentColor?: string;
   /** a = ring, b = sheet, c = classic; defaults to `?timerLayout=` or the default. */
   layout?: TimerLayout;
-  /** Open straight on "What did you do?" (the pill's Finish button). */
+  /** Open straight on the finish step (the pill's Finish button). */
   initialStep?: 'running' | 'finish';
 }
 
@@ -162,18 +161,12 @@ export function FocusTimerOverlay({
   useBackToCloseWhileMounted(onMinimize, !previewMode);
   const isPhone = useIsMobile();
   const layout = layoutProp ?? getTimerLayout();
-  // Ring / sheet: the finish step ("What did you do?" + Save) replaces the running view.
+  // Focus card: the finish step (progress bar at 100% + Done) replaces the running view.
   const [finishing, setFinishing] = useState(initialStep === 'finish');
-  const [note, setNote] = useState('');
-  // "Task is done": null until the person taps it; until then it follows defaultTaskDone.
-  const [markDoneChoice, setMarkDoneChoice] = useState<boolean | null>(null);
   // The start typed on the finish screen (HH:mm); null = untouched, shows the session's start.
   const [startInput, setStartInput] = useState<string | null>(null);
   const [discardArmed, setDiscardArmed] = useState(false);
-  const noteRef = useRef('');
-  noteRef.current = layout === 'c' ? '' : note.trim();
-  // The note is passed only when there is one, so the classic callbacks keep their exact arguments.
-  const noteArgs = (): [] | [string] => (noteRef.current ? [noteRef.current] : []);
+  const cardRef = useRef<HTMLElement | null>(null);
   const [localPauseState, setLocalPauseState] = useState<PauseState>(externalPauseState ?? { pausedAt: null, totalPausedMs: 0 });
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showStopConfirm, setShowStopConfirm] = useState(false);
@@ -193,13 +186,12 @@ export function FocusTimerOverlay({
   const [endDayOffset, setEndDayOffset] = useState<number | null>(initialDraft?.edited ? initialDraft.dayOffset : null);
   // A start the person corrected ("I only started the timer at 4 but began at 2").
   // Shown at once; a running edit is also saved through onUpdateStartTime, one
-  // made on "What did you do?" travels with the stop itself (onFinishAt).
+  // made on the finish step travels with the stop itself (onFinishAt).
   const [startOverrideISO, setStartOverrideISO] = useState<string | null>(null);
   const [startEditorOpen, setStartEditorOpen] = useState(false);
   const savedStartRef = useRef<string | null>(null);
   // "About how long?" for this session; follows a corrected start once it is saved.
-  const { target, chosen: targetChosen, setTarget } = useFocusTarget({ ...todo, timer_started_at: savedStartRef.current ?? todo.timer_started_at });
-  const [targetEditorOpen, setTargetEditorOpen] = useState(false);
+  const { target } = useFocusTarget({ ...todo, timer_started_at: savedStartRef.current ?? todo.timer_started_at });
   const startWriteRef = useRef<Promise<unknown> | null>(null);
   // Starts this overlay wrote itself (chip taps land one after another).
   const writtenStartsRef = useRef<Set<number>>(new Set());
@@ -355,11 +347,12 @@ export function FocusTimerOverlay({
     if (p > 0 && p < 100) return { value: p, touched: true as const };
     return { value: 100, touched: false as const };
   };
-  const [completionProgress, setCompletionProgress] = useState(() => seedCompletion(todo.progress).value);
-  const [progressTouched, setProgressTouched] = useState(() => seedCompletion(todo.progress).touched);
+  // The focus card's bar always starts at 100% (= done, owner 2026-12-21); classic keeps its seed.
+  const [completionProgress, setCompletionProgress] = useState(() => (layout === 'c' ? seedCompletion(todo.progress).value : 100));
+  const [progressTouched, setProgressTouched] = useState(() => (layout === 'c' ? seedCompletion(todo.progress).touched : false));
 
   useEffect(() => {
-    const seeded = seedCompletion(todo.progress);
+    const seeded = layout === 'c' ? seedCompletion(todo.progress) : { value: 100, touched: false };
     setCompletionProgress(seeded.value);
     setProgressTouched(seeded.touched);
     const draft = endDrafts.get(endDraftKey(todo));
@@ -368,8 +361,6 @@ export function FocusTimerOverlay({
     setEndDayOffset(draft?.edited ? draft.dayOffset : null);
     setShowStopConfirm(false);
     setFinishing(initialStep === 'finish');
-    setNote('');
-    setMarkDoneChoice(null);
     setStartInput(null);
     setDiscardArmed(false);
     setStartOverrideISO(null);
@@ -402,6 +393,17 @@ export function FocusTimerOverlay({
     const id = setTimeout(() => setDiscardArmed(false), 3000);
     return () => clearTimeout(id);
   }, [discardArmed]);
+
+  // The focus card has no backdrop (the page keeps scrolling): a tap outside it minimises it.
+  useEffect(() => {
+    if (layout === 'c' || previewMode) return;
+    const onDown = (e: PointerEvent) => {
+      const card = cardRef.current;
+      if (card && e.target instanceof Node && !card.contains(e.target)) onMinimize();
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [layout, previewMode, onMinimize]);
 
   // Mirror the typed end into the draft store (cleared the moment a stop is sent).
   useEffect(() => {
@@ -459,7 +461,7 @@ export function FocusTimerOverlay({
 
   const handleComplete = useCallback(() => {
     clearEndDraft();
-    onComplete(sessionWorkingSec, 100, ...noteArgs());
+    onComplete(sessionWorkingSec, 100);
   }, [onComplete, sessionWorkingSec, clearEndDraft]);
 
   // 阶段性结束 / Record：保存本段计入历史、结束本轮计时器，任务仍开放。进度封顶 99%
@@ -469,7 +471,7 @@ export function FocusTimerOverlay({
       ? Math.min(99, completionProgress)
       : Math.max(0, Math.min(99, todo.progress || 0));
     clearEndDraft();
-    onSaveAndContinue(sessionWorkingSec, nextProgress, ...noteArgs());
+    onSaveAndContinue(sessionWorkingSec, nextProgress);
   }, [completionProgress, progressTouched, todo.progress, onSaveAndContinue, sessionWorkingSec, clearEndDraft]);
 
   const handlePrimaryEndAction = useCallback(() => {
@@ -500,9 +502,9 @@ export function FocusTimerOverlay({
         : Math.max(0, Math.min(99, todo.progress || 0));
     clearEndDraft();
     if (startOverrideISO) {
-      onFinishAt(chosenElapsedSec, nextProgress, completed, chosenEndDate.toISOString(), noteRef.current || undefined, startOverrideISO);
+      onFinishAt(chosenElapsedSec, nextProgress, completed, chosenEndDate.toISOString(), undefined, startOverrideISO);
     } else {
-      onFinishAt(chosenElapsedSec, nextProgress, completed, chosenEndDate.toISOString(), ...noteArgs());
+      onFinishAt(chosenElapsedSec, nextProgress, completed, chosenEndDate.toISOString());
     }
   }, [
     startOverrideISO,
@@ -770,7 +772,7 @@ export function FocusTimerOverlay({
     startWriteRef.current = prev.then(() => onUpdateStartTime(iso)).catch(() => {});
   };
   // Running: each chip moves the start at once and saves it to the task.
-  // "What did you do?": the start travels with the stop itself (onFinishAt).
+  // Finish step: the start travels with the stop itself (onFinishAt).
   const applyStartShift = (deltaMin: number, endMs: number | null, persist: boolean) => {
     const r = shiftStart(deltaMin, endMs);
     if (!r.ok) return;
@@ -786,16 +788,14 @@ export function FocusTimerOverlay({
     else fn();
   };
 
-  // ── Ring (a) and sheet (b) layouts ──
-  // The running view holds only the task, the elapsed time, Pause and Finish.
-  // Finish turns the same card into the one finish screen: start and end as
-  // time fields you can type into right there, the live duration, "What did
-  // you do?", "Task is done" and Save. No "change" link, no second step.
+  // ── The focus card (default; owner's ring design, 2026-12-21) ──
+  // Running: the title, a big ring with the tree and the clock, the start time
+  // (tap to move it), Pause and Finish. Finish: the session's times, one
+  // progress bar at 100% (= done) and Done. Not modal: the page keeps scrolling.
   const renderCoreLayout = () => {
     const zh = lang === 'zh';
-    // Phones get the small sheet; `?timer=page` keeps the full journal page to compare.
+    // `?timer=page` keeps the phone journal page to compare (running view only).
     const journal = isPhone && !previewMode && journalTimerRequested();
-    const isSheet = layout === 'b' && !journal;
     const clockFor = (sec: number) => {
       const h = Math.floor(sec / 3600);
       const m = Math.floor((sec % 3600) / 60);
@@ -807,7 +807,6 @@ export function FocusTimerOverlay({
     const canEditEnd = !!onFinishAt && !previewMode;
     // An overnight timer closes at the suggested end unless the user picks another.
     const usesSuggestedEnd = crossedDay && canEditEnd && !!suggestedEndDate;
-    const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
     const canEditStartFinish = !!onFinishAt && !previewMode && !!todo.timer_started_at;
 
     // The start typed on the finish screen, checked against the chosen end.
@@ -831,19 +830,13 @@ export function FocusTimerOverlay({
       ? forgottenEndInput
       : (crossedDay && suggestedEndLabel ? (forgottenEndInput || suggestedEndLabel) : nowHM);
     const startValue = startInput ?? (startedDate ? hmOf(startedDate) : '');
-    // Untouched, "Task is done" follows the rule in defaultTaskDone (and the live duration).
-    const markDone = markDoneChoice ?? defaultTaskDone({
-      elapsedSec: shownSec,
-      chosenTargetMin: targetChosen ? target : undefined,
-      plannedMin: plannedMinutes(todo),
-    });
 
+    // Untouched (100%) the task is done; below 100% the session is logged and the task stays open.
     const save = () => {
       if (timesBlocked || previewMode) return;
       afterStartWrite(() => {
-        if (hasEditedEnd || usesSuggestedEnd || (startOverrideISO && onFinishAt)) handleFinishAtSuggestion(markDone);
-        else if (markDone) handleComplete();
-        else handleContinueLater();
+        if (hasEditedEnd || usesSuggestedEnd || (startOverrideISO && onFinishAt)) handleFinishAtSuggestion(!isRecordingPartial);
+        else handlePrimaryEndAction();
       });
     };
     const keepGoing = () => {
@@ -859,13 +852,13 @@ export function FocusTimerOverlay({
       if (abs >= 60) return `${sign}${abs / 60}${zh ? '小时' : 'h'}`;
       return `${sign}${abs}${zh ? '分' : 'm'}`;
     };
-    // The chips under "Started 16:00": tap to move the start, then Done (or Reset).
+    // The chips under the start time: tap to move the start, then Done.
     const startChips = (endMs: number | null, persist: boolean, trailing: ReactNode) => (
       <div
         data-testid="focus-start-chips"
         role="group"
         aria-label={zh ? '调整开始时间' : 'Move the start'}
-        className={cn('flex flex-wrap items-center gap-1', !isSheet && !finishing && 'justify-center')}
+        className="flex flex-wrap items-center justify-center gap-1"
       >
         {START_STEPS.map(d => {
           const ok = shiftStart(d, endMs).ok;
@@ -885,24 +878,18 @@ export function FocusTimerOverlay({
         {trailing}
       </div>
     );
-    // A quiet "Started 15:30 ›" under the title; tapping it opens the chips.
+    // The start time under the clock ("from 10:00"); tapping it opens the chips.
     const startLine = canEditStartRunning ? (
-      <div className={cn('flex', !isSheet && 'justify-center')}>
-        <button
-          type="button"
-          data-testid="focus-start-line"
-          aria-expanded={startEditorOpen}
-          onClick={() => setStartEditorOpen(v => !v)}
-          aria-label={zh ? `开始于 ${startLabel}，修改开始时间` : `Started ${startLabel}, change the start time`}
-          className={cn(
-            'flex h-11 items-center gap-0.5 rounded-full font-handwriting text-footnote tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            isSheet ? '-ml-1 px-1' : 'px-3',
-          )}
-        >
-          <span>{zh ? `开始于 ${startLabel}` : `Started ${startLabel}`}</span>
-          <ChevronRight size={14} aria-hidden className={cn('transition-transform motion-reduce:transition-none', startEditorOpen && 'rotate-90')} />
-        </button>
-      </div>
+      <button
+        type="button"
+        data-testid="focus-start-line"
+        aria-expanded={startEditorOpen}
+        onClick={() => setStartEditorOpen(v => !v)}
+        aria-label={zh ? `开始于 ${startLabel}，修改开始时间` : `Started ${startLabel}, change the start time`}
+        className="flex h-11 items-center rounded-full px-3 font-handwriting text-footnote tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {zh ? `从 ${startLabel}` : `from ${startLabel}`}
+      </button>
     ) : null;
     const doneButton = (
       <button
@@ -917,70 +904,20 @@ export function FocusTimerOverlay({
       ? startChips(null, true, doneButton)
       : null;
 
-    // ── "About how long?" (learned from Forest: set the length, watch it grow toward it) ──
-    const forest = getForestVariant();
-    const canEditTarget = !previewMode && !!todo.timer_started_at;
-    // a / b: on the "Started 10:00" line ("about 30m"); c: beside the clock instead of "focused" ("of ~30m").
-    const targetWords = (() => {
-      if (target == null) return zh ? '不限时长' : 'open';
-      const over = growth.overSec >= 60 ? ` · ${formatOvertime(growth.overSec, zh)}` : '';
-      if (growth.reached) {
-        // Over: the full ring and tree already say "grown"; beside "Started 10:00" only "+12m" fits one line.
-        if (forest === 'c') return `${formatTarget(target, zh)}${over}`;
-        return over ? formatOvertime(growth.overSec, zh) : `${formatTarget(target, zh)} ${zh ? '长成了' : 'grown'}`;
-      }
-      if (forest === 'c') return zh ? `/ ${formatTarget(target, zh)}` : `of ${formatTarget(target)}`;
-      return zh ? formatTarget(target, zh) : `about ${chipLabel(target)}`;
-    })();
-    const targetLabel = canEditTarget ? (
-      <button
-        type="button"
-        data-testid="focus-target-line"
-        aria-expanded={targetEditorOpen}
-        onClick={() => setTargetEditorOpen(v => !v)}
-        aria-label={zh
-          ? `${targetWords}${target != null && growth.overSec >= 60 ? `（目标${formatTarget(target, zh)}）` : ''}，修改大约时长`
-          : `${targetWords}${target != null && growth.overSec >= 60 ? ` past ${formatTarget(target)}` : ''}, change about how long`}
-        className="-mx-1 flex h-11 items-center gap-0.5 rounded-full px-1 font-handwriting text-footnote tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span>{targetWords}</span>
-        <ChevronRight size={12} aria-hidden className={cn('transition-transform motion-reduce:transition-none', targetEditorOpen && 'rotate-90')} />
-      </button>
-    ) : null;
-    const runningTargetChips = canEditTarget && targetEditorOpen && !finishing ? (
-      <TargetChips
-        todo={todo}
-        target={target}
-        zh={zh}
-        onPick={(m) => setTarget(m)}
-        trailing={(
-          <button
-            type="button"
-            onClick={() => setTargetEditorOpen(false)}
-            className="flex h-11 min-w-[44px] items-center justify-center rounded-full px-2 text-footnote font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {zh ? '好' : 'Done'}
-          </button>
-        )}
-      />
-    ) : null;
-    // b: the tree grows inside a faint pencil outline of the full tree it is heading for.
-    const ghostTree = (size: number) => (
-      <span data-testid="focus-ghost-tree" className="relative flex flex-shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-        <DoodleTree stage={3} color="currentColor" size={size} wobble={false} className="absolute inset-0 text-muted-foreground opacity-25" />
-        <DoodleTree stage={currentStage} bonus={growth.bonus} color={isPaused ? 'currentColor' : treeColor} size={size} muted={isPaused} wobble={false} className={cn('relative', stageAnimating && 'animate-scale-in motion-reduce:animate-none')} />
-      </span>
-    );
-    // Finish: the tree stays at the stage it reached, with one kind, honest line.
-    const finishGrowth = focusGrowth(shownSec, target);
-    const finishWords = finishLine(shownSec, target, zh);
     const discard = () => {
       if (previewMode) return;
       if (!discardArmed) { setDiscardArmed(true); return; }
       clearEndDraft();
       onCancel();
     };
-    const openFinish = () => { setFinishing(true); setDiscardArmed(false); setStartInput(null); closeStartEditor(); };
+    const openFinish = () => {
+      setFinishing(true);
+      setDiscardArmed(false);
+      setStartInput(null);
+      setCompletionProgress(100);
+      setProgressTouched(false);
+      closeStartEditor();
+    };
 
     const pausedLine = isPaused
       ? (zh
@@ -994,35 +931,14 @@ export function FocusTimerOverlay({
       : null;
 
     const ringStroke = isPaused ? 'hsl(var(--muted-foreground))' : treeColor;
-    const miniRing = (size: number) => (
-      <span className="relative flex flex-shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-        <svg viewBox="40 40 184 184" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-          <path d={COMPACT_RING_PATH} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={12} strokeLinecap="round" strokeLinejoin="round" />
-          <path
-            data-testid="focus-ring-progress"
-            data-progress={Math.round(progressPct)}
-            d={COMPACT_RING_PATH}
-            pathLength={100}
-            fill="none"
-            stroke={ringStroke}
-            strokeWidth={12}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray={100}
-            strokeDashoffset={ringOffset}
-            className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
-          />
-        </svg>
-        <DoodleTree stage={currentStage} bonus={growth.bonus} color={isPaused ? 'currentColor' : treeColor} size={Math.round(size * 0.55)} muted={isPaused} wobble={false} />
-      </span>
-    );
+    const ringSize = isPhone ? 176 : 200;
 
     const minimizeButton = (
       <button
         type="button"
         onClick={() => onMinimize()}
         aria-label={zh ? '收起' : 'Minimize'}
-        className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+        className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
       >
         <ChevronDown size={18} />
       </button>
@@ -1051,12 +967,12 @@ export function FocusTimerOverlay({
     );
 
     const quietLine = (pausedLine || forgottenLine) && (
-      <p className={cn('mt-1 font-handwriting text-footnote text-muted-foreground', !isSheet && 'text-center')}>
+      <p className="mt-1 text-center font-handwriting text-footnote text-muted-foreground">
         {pausedLine || forgottenLine}
       </p>
     );
 
-    const timeField = 'h-11 min-w-0 appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-0.5 font-serif text-body tabular-nums text-foreground outline-none focus:border-primary focus:ring-0 aria-[invalid=true]:border-destructive [&::-webkit-calendar-picker-indicator]:opacity-40';
+    const timeField = 'h-11 w-[5.5rem] min-w-0 appearance-none rounded-none border-0 border-b border-transparent bg-transparent px-0.5 text-center font-serif text-body tabular-nums text-foreground outline-none hover:border-foreground/20 focus:border-primary focus:ring-0 aria-[invalid=true]:border-destructive [&::-webkit-calendar-picker-indicator]:hidden';
     const timeError = (() => {
       if (startCheck && 'reason' in startCheck) {
         if (startCheck.reason === 'too-early') {
@@ -1072,13 +988,10 @@ export function FocusTimerOverlay({
     })();
 
     const finishStep = (
-      <div data-testid="focus-finish-step">
-        <p className="font-serif text-footnote font-semibold leading-snug text-foreground/85 break-words">
-          {todo.title}
-          <span data-testid="focus-finish-duration" className="font-normal tabular-nums text-muted-foreground"> · {formatElapsedShort(shownSec, lang)}</span>
-        </p>
-        {/* Start and end are typed right here; the duration follows them live. */}
-        <div data-testid="focus-finish-times" className="mt-0.5 flex flex-wrap items-center gap-x-2">
+      <div data-testid="focus-finish-step" className="pt-1">
+        <p className="text-center font-serif text-body font-semibold leading-snug text-foreground break-words">{todo.title}</p>
+        {/* The session's times: quiet inline fields, so a forgotten or overnight one can be corrected. */}
+        <div data-testid="focus-finish-times" className="flex flex-wrap items-center justify-center gap-x-1">
           {canEditStartFinish ? (
             <>
               {startedDayOffset > 0 && <span className="text-footnote text-muted-foreground">{dayLabelForOffset(startedDayOffset)}</span>}
@@ -1121,49 +1034,42 @@ export function FocusTimerOverlay({
           ) : (
             <span className="font-serif text-body text-foreground/85">{zh ? '现在' : 'now'}</span>
           )}
+          <span data-testid="focus-finish-duration" className="font-serif text-body tabular-nums text-muted-foreground">· {formatElapsedShort(shownSec, lang)}</span>
         </div>
         {timeError && (
-          <p role="alert" className="text-caption leading-snug text-destructive">{timeError}</p>
+          <p role="alert" className="text-center text-caption leading-snug text-destructive">{timeError}</p>
         )}
-        {finishWords && (
-          <p data-testid="focus-finish-growth" data-stage={finishGrowth.stage} className="mt-1 flex items-center gap-1.5 font-handwriting text-footnote leading-snug text-muted-foreground">
-            <DoodleTree stage={finishGrowth.stage} bonus={finishGrowth.bonus} color={treeColor} size={22} wobble={false} />
-            <span>{finishWords}</span>
-          </p>
-        )}
-        <label htmlFor={`focus-note-${todo.id}`} className="mt-2 block font-handwriting text-title3 font-normal text-foreground">
-          {zh ? '做了什么？' : 'What did you do?'}
-        </label>
-        <input
-          id={`focus-note-${todo.id}`}
-          value={note}
-          onChange={e => setNote(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save(); }
-          }}
-          autoFocus={!coarse}
-          maxLength={200}
-          placeholder={zh ? '一句话，可不填' : 'One line, optional'}
-          className="mt-1 h-11 w-full appearance-none rounded-none border-0 border-b border-foreground/20 bg-transparent px-0 font-serif text-body text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-0"
-        />
+        {/* One bar, at 100% = done. Drag it down only when the task is not finished. */}
+        <div className="mt-3 flex items-center gap-3">
+          <Slider
+            data-testid="focus-progress"
+            thumbLabel={zh ? '完成进度' : 'Progress'}
+            value={[completionProgress]}
+            onValueChange={([v]) => { setCompletionProgress(v); setProgressTouched(true); }}
+            max={100}
+            step={5}
+            style={{ ['--slider-range' as string]: treeColor }}
+            className="h-11 min-w-0 flex-1"
+          />
+          <span data-testid="focus-progress-value" className="w-11 text-right text-footnote tabular-nums text-muted-foreground">{completionProgress}%</span>
+        </div>
         <button
           type="button"
-          role="checkbox"
-          aria-checked={markDone}
-          onClick={() => setMarkDoneChoice(!markDone)}
-          className="-ml-1 mt-1 flex h-11 items-center gap-2 px-1 text-footnote text-foreground/80"
+          data-testid="focus-save"
+          onClick={save}
+          disabled={timesBlocked}
+          className="mt-3 flex h-12 w-full items-center justify-center gap-1.5 rounded-full bg-primary text-subhead font-semibold text-primary-foreground transition-[filter] hover:brightness-105 disabled:opacity-40"
         >
-          <span
-            className={cn(
-              'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-colors',
-              markDone ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/35',
-            )}
-          >
-            {markDone && <Check size={12} strokeWidth={2.6} />}
-          </span>
-          {zh ? '任务完成了' : 'Task is done'}
+          {isRecordingPartial ? (
+            zh ? `保存 ${completionProgress}%` : `Save ${completionProgress}%`
+          ) : (
+            <>
+              <Check size={16} strokeWidth={2.4} />
+              {zh ? '完成' : 'Done'}
+            </>
+          )}
         </button>
-        <div className="mt-1 flex items-center gap-1">
+        <div className="mt-1 flex items-center justify-between">
           <button
             type="button"
             onClick={discard}
@@ -1177,19 +1083,9 @@ export function FocusTimerOverlay({
           <button
             type="button"
             onClick={keepGoing}
-            className="ml-auto flex h-11 items-center rounded-full px-3 text-footnote text-muted-foreground transition-colors hover:text-foreground"
+            className="flex h-11 items-center rounded-full px-2 text-footnote text-muted-foreground transition-colors hover:text-foreground"
           >
             {zh ? '继续计时' : 'Keep going'}
-          </button>
-          <button
-            type="button"
-            data-testid="focus-save"
-            onClick={save}
-            disabled={timesBlocked}
-            className="flex h-11 min-w-[112px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-footnote font-semibold text-primary-foreground transition-[filter] hover:brightness-105 disabled:opacity-40"
-          >
-            <Check size={15} strokeWidth={2.4} />
-            {zh ? '保存' : 'Save'}
           </button>
         </div>
       </div>
@@ -1215,120 +1111,67 @@ export function FocusTimerOverlay({
       );
     }
 
-    if (isSheet) {
-      return (
-        <div className="fixed inset-0 z-[80]" data-testid="focus-backdrop" onClick={() => onMinimize()}>
-          <DoodleWobbleDefs />
-          <section
-            role="dialog"
-            aria-label={todo.title}
-            data-testid="focus-panel"
-            data-layout="b"
-            data-step={finishing ? 'finish' : 'running'}
-            onClick={e => e.stopPropagation()}
-            className="absolute inset-x-3 bottom-[calc(max(4.75rem,calc(4.25rem+env(safe-area-inset-bottom)))+var(--today-switcher-h,0px))] mx-auto max-h-[calc(100dvh-7rem)] max-w-[420px] overflow-y-auto overscroll-contain rounded-2xl bg-[hsl(var(--surface-contrast))] px-4 pb-2 pt-3 shadow-[0_10px_36px_hsl(var(--foreground)/0.18)] animate-in fade-in-0 slide-in-from-bottom-3 duration-200 motion-reduce:animate-none md:bottom-6 md:left-auto md:right-6 md:mx-0 md:w-[380px]"
-          >
-            {finishing ? finishStep : (
-              <>
-                <div className="flex items-start gap-3" data-forest={forest}>
-                  <span className={cn('mt-0.5', isPaused && 'text-muted-foreground')}>{forest === 'b' ? ghostTree(44) : miniRing(44)}</span>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="font-serif text-subhead font-semibold leading-snug text-foreground break-words">{todo.title}</h2>
-                    <p className="flex flex-wrap items-baseline gap-x-2">
-                      <span data-testid="focus-clock" className={cn('font-serif text-title2 font-normal tabular-nums', isPaused ? 'text-muted-foreground' : 'text-foreground/85')}>{clock}</span>
-                      {forest === 'c' && targetLabel
-                        ? targetLabel
-                        : <span className="font-handwriting text-footnote text-muted-foreground">{zh ? '已专注' : 'focused'}</span>}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-1.5">
-                      {startLine}
-                      {forest !== 'c' && targetLabel}
-                    </div>
-                  </div>
-                  {minimizeButton}
-                </div>
-                {runningTargetChips}
-                {runningStartChips}
-                {quietLine}
-                {runningActions}
-              </>
-            )}
-          </section>
-        </div>
-      );
-    }
-
+    // No backdrop: the card floats over the page (bottom-right on desktop), the
+    // page behind keeps scrolling, and a tap outside the card minimises it.
     return (
-      <div
-        className="fixed inset-0 z-[80] overflow-hidden animate-fade-in backdrop-blur-md motion-reduce:animate-none"
-        style={{ backgroundColor: 'hsl(var(--overlay-backdrop))' }}
-        data-testid="focus-backdrop"
-        onClick={() => onMinimize()}
+      <section
+        ref={cardRef}
+        role="dialog"
+        aria-label={todo.title}
+        data-testid="focus-panel"
+        data-layout="b"
+        data-step={finishing ? 'finish' : 'running'}
+        className="fixed inset-x-3 bottom-[calc(max(4.75rem,calc(4.25rem+env(safe-area-inset-bottom)))+var(--today-switcher-h,0px))] z-[80] mx-auto max-h-[calc(100dvh-7rem)] max-w-[360px] overflow-y-auto overscroll-contain rounded-2xl bg-[hsl(var(--surface-contrast))] px-4 pb-3 pt-2 shadow-[0_10px_36px_hsl(var(--foreground)/0.18)] animate-in fade-in-0 slide-in-from-bottom-3 duration-200 motion-reduce:animate-none md:bottom-6 md:left-auto md:right-6 md:mx-0 md:w-[340px]"
       >
         <DoodleWobbleDefs />
-        <div className="relative z-10 flex min-h-full items-center justify-center px-4 py-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <section
-            role="dialog"
-            aria-label={todo.title}
-            data-testid="focus-panel"
-            data-layout="a"
-            data-step={finishing ? 'finish' : 'running'}
-            onClick={e => e.stopPropagation()}
-            className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[360px] overflow-y-auto overscroll-contain rounded-2xl bg-[hsl(var(--surface-contrast))] px-5 pb-3 pt-2 shadow-[0_18px_54px_hsl(var(--foreground)/0.15)]"
-          >
-            {finishing ? (
-              <div className="pt-2">
-                <div className="mb-2 flex justify-center">{miniRing(40)}</div>
-                {finishStep}
-              </div>
-            ) : (
-              <>
-                <div className="flex justify-end">{minimizeButton}</div>
-                <h2 className="mx-auto max-w-[300px] text-center font-serif text-body font-semibold leading-snug text-foreground break-words">
-                  {todo.title}
-                </h2>
+        {finishing ? finishStep : (
+          <>
+            <div className="grid grid-cols-[44px_1fr_44px] items-start">
+              <span aria-hidden />
+              <h2 className="pt-2.5 text-center font-serif text-body font-semibold leading-snug text-foreground break-words">{todo.title}</h2>
+              {minimizeButton}
+            </div>
+            <div
+              data-testid="focus-ring"
+              className="relative mx-auto mt-1 flex items-center justify-center"
+              style={{ width: ringSize, height: ringSize }}
+            >
+              <svg viewBox="40 40 184 184" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+                <path d={ringPath} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
+                <path
+                  data-testid="focus-ring-progress"
+                  data-progress={Math.round(progressPct)}
+                  d={ringPath}
+                  pathLength={100}
+                  fill="none"
+                  stroke={ringStroke}
+                  strokeWidth={7}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={100}
+                  strokeDashoffset={ringOffset}
+                  className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
+                  style={{ opacity: 0.9 }}
+                />
+              </svg>
+              <div className="relative z-10 flex flex-col items-center">
+                <span className={cn('flex h-12 w-12 items-center justify-center', stageAnimating && 'animate-scale-in motion-reduce:animate-none', isPaused && 'text-muted-foreground')}>
+                  <DoodleTree stage={currentStage} bonus={growth.bonus} color={isPaused ? 'currentColor' : treeColor} size={48} muted={isPaused} wobble={false} />
+                </span>
+                <span data-testid="focus-clock" className={cn('mt-1 font-serif text-title1 font-normal tabular-nums', isPaused ? 'text-muted-foreground' : 'text-foreground/85')}>
+                  {clock}
+                </span>
                 {startLine}
-                {runningStartChips}
-                <div className="mt-3 flex justify-center">
-                  <div data-testid="focus-ring" className="relative flex h-[208px] w-[208px] items-center justify-center">
-                    <svg viewBox="40 40 184 184" className="absolute inset-0 h-full w-full" aria-hidden>
-                      <path d={ringPath} fill="none" stroke="hsl(var(--focus-track))" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
-                      <path
-                        data-testid="focus-ring-progress"
-                        data-progress={Math.round(progressPct)}
-                        d={ringPath}
-                        pathLength={100}
-                        fill="none"
-                        stroke={ringStroke}
-                        strokeWidth={7}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeDasharray={100}
-                        strokeDashoffset={ringOffset}
-                        className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
-                        style={{ opacity: 0.9 }}
-                      />
-                    </svg>
-                    <div className="relative z-10 flex flex-col items-center">
-                      <span className={cn('flex h-12 w-12 items-center justify-center', stageAnimating && 'animate-scale-in motion-reduce:animate-none')}>
-                        <DoodleTree stage={currentStage} color={treeColor} size={48} muted={isPaused} />
-                      </span>
-                      <span data-testid="focus-clock" className={cn('mt-1 font-serif text-title1 font-normal tabular-nums', isPaused ? 'text-muted-foreground' : 'text-foreground/85')}>
-                        {clock}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                {quietLine}
-                {runningActions}
-              </>
-            )}
-          </section>
-        </div>
-      </div>
+              </div>
+            </div>
+            {runningStartChips}
+            {quietLine}
+            {runningActions}
+          </>
+        )}
+      </section>
     );
   };
-
   if (layout !== 'c') {
     return renderCoreLayout();
   }
@@ -1717,7 +1560,7 @@ interface FloatingTimerProps {
   pauseState?: PauseState;
   onClick: () => void;
   onTogglePause?: () => void;
-  /** Ring / sheet layouts: the trailing button opens "What did you do?" + Save instead of pausing. */
+  /** Focus card: the trailing button opens the finish step instead of pausing. */
   onFinish?: () => void;
   accentColor?: string;
   /** Override the accessible name (a step capsule reads "task · step"). */
