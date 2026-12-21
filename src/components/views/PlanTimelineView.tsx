@@ -2268,7 +2268,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   className="absolute left-3 top-3 rounded-full bg-background/90 px-2 py-[2px] font-semibold shadow-sm"
                   style={{ fontSize: pillFontSize, color: colorWithAlpha(0.7) }}
                 >
-                  Plan
+                  {t('plan.block.plan')}
                 </div>
               )}
             </div>
@@ -2375,7 +2375,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   className="absolute left-2 bottom-2 rounded-full bg-background/88 px-1.5 py-[1px] font-medium shadow-sm"
                   style={{ fontSize: pillFontSize }}
                 >
-                  {isTimerActive ? 'Doing' : block.isCompleted ? 'Done' : 'Actual'}
+                  {t(isTimerActive ? 'plan.block.doing' : block.isCompleted ? 'plan.block.done' : 'plan.block.actual')}
                 </div>
               )}
               {showCompactActualMiniLabel && (
@@ -2383,7 +2383,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-caption font-medium leading-none"
                   style={{ color: blockColor, fontSize: microLayout ? '13px' : slimBarLayout ? '13px' : '13px' }}
                 >
-                  Done
+                  {t('plan.block.done')}
                 </div>
               )}
             </div>
@@ -2881,14 +2881,14 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         {showCombinedBothMeta && block.isCompleted && (showPlanActualBars ? (
                           <div className="mt-1.5 space-y-[4px]" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-muted-foreground/50 flex-shrink-0 tabular-nums" style={{ fontSize: '13px', minWidth: '22px' }}>plan</span>
+                              <span className="text-muted-foreground/50 flex-shrink-0 tabular-nums" style={{ fontSize: '13px', minWidth: '22px' }}>{t('plan.bar.plan')}</span>
                               <div className="relative flex-1 h-[4px]">
                                 <DoodleBar pct={planBarPct} thickness={4} color={colorWithAlpha(0.35)} trackColor="hsl(var(--muted) / 0.3)" seed={1} />
                               </div>
                               <span className="text-muted-foreground/55 tabular-nums flex-shrink-0" style={{ fontSize: '13px', minWidth: '28px', textAlign: 'right' }}>{durationStr}</span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              <span className="flex-shrink-0 tabular-nums" style={{ fontSize: '13px', color: blockColor, minWidth: '22px' }}>done</span>
+                              <span className="flex-shrink-0 tabular-nums" style={{ fontSize: '13px', color: blockColor, minWidth: '22px' }}>{t('plan.bar.done')}</span>
                               <div className="relative flex-1 h-[4px]">
                                 <DoodleBar pct={actualBarPct} thickness={4} color={blockColor} trackColor="hsl(var(--muted) / 0.3)" seed={2} />
                               </div>
@@ -3298,7 +3298,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 <div className={cn('flex h-full min-w-0 items-center gap-2 px-3', isPastDrop && 'pl-3.5')}>
                   {isPastDrop && <span className="flex-shrink-0 text-footnote leading-none" style={{ color: previewColor }}>✓</span>}
                   <span className="min-w-0 flex-1 truncate text-footnote font-medium leading-none text-foreground/88">
-                    {previewTitle || (isPastDrop ? 'Log actual time' : 'Drop to schedule')}
+                    {previewTitle || t(isPastDrop ? 'plan.dropToLogActual' : 'plan.dropToSchedule')}
                   </span>
                   {!previewCompact && (
                     <span className="flex-shrink-0 tabular-nums text-caption2 leading-none text-muted-foreground/55">
@@ -3712,14 +3712,14 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                   <DoodleBlockOutline color="hsl(var(--primary) / 0.24)" radius={16} width={2} dash="6 4" />
                   <div className="flex items-center gap-2">
                     <span className="rounded-[7px] bg-background/80 px-1.5 py-0.5 text-caption font-semibold text-muted-foreground/80">
-                      Plan
+                      {t('plan.block.plan')}
                     </span>
                     <span className="truncate text-subhead font-medium text-foreground/85">
                       {tOr('plan.sampleBlock', 'Example task')}
                     </span>
                   </div>
                   <div className="mt-1 tabular-nums text-footnote text-muted-foreground/75">
-                    {tOr('plan.sampleTimeRange', '09:00 → 10:00')} <span className="text-muted-foreground/50">• 1h</span>
+                    {tOr('plan.sampleTimeRange', '09:00 → 10:00')} <span className="text-muted-foreground/50">• {lang === 'zh' ? '1小时' : '1h'}</span>
                   </div>
                 </div>
               </div>

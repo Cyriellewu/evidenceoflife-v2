@@ -1,5 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { vi, afterEach, describe, expect, it } from 'vitest';
+// No LanguageProvider here: render in English, as the assertions expect.
+vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 
 afterEach(cleanup);

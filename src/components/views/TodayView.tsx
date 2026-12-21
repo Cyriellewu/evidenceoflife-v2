@@ -911,7 +911,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const addLinkPreview = useCallback(async (rawUrl: string) => {
     const url = normalizeUrl(rawUrl);
     if (!url) {
-      toast.error('Invalid link');
+      toast.error(lang === 'zh' ? '链接无效' : 'Invalid link');
       return false;
     }
     const siteFallback = (() => {
@@ -938,7 +938,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
       if (error) {
         console.error('Link preview failed:', error);
-        toast.warning('Preview unavailable, link added anyway');
+        toast.warning(lang === 'zh' ? '没有预览，链接已添加' : 'Preview unavailable, link added anyway');
         return true;
       }
 
@@ -954,12 +954,12 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       return true;
     } catch (err) {
       console.error('Link preview exception:', err);
-      toast.warning('Preview unavailable, link added anyway');
+      toast.warning(lang === 'zh' ? '没有预览，链接已添加' : 'Preview unavailable, link added anyway');
       return true;
     } finally {
       setIsResolvingLink(false);
     }
-  }, []);
+  }, [lang]);
 
   const handleSendAndStartTimer = async () => {
 
@@ -1238,7 +1238,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           onClick={() => setShowMomentTimerOverlay(false)}
         >
           <p className="text-xs text-muted-foreground/60">
-            {momentTimerPaused ? 'Paused' : 'Focusing'}
+            {(momentTimerPaused ? (lang === 'zh' ? '已暂停' : 'Paused') : (lang === 'zh' ? '专注中' : 'Focusing'))}
           </p>
           <p className="text-base font-medium text-foreground/80">{timerMomentTitle}</p>
           <div className="text-5xl tabular-nums font-extralight text-foreground/30">
@@ -1246,17 +1246,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           </div>
           {momentTimerPaused && momentPauseElapsed > 0 && (
             <p className="text-sm tabular-nums text-muted-foreground/50">
-              paused {String(Math.floor(momentPauseElapsed / 60)).padStart(2, '0')}:{String(momentPauseElapsed % 60).padStart(2, '0')}
+              {lang === 'zh' ? '已暂停' : 'paused'} {String(Math.floor(momentPauseElapsed / 60)).padStart(2, '0')}:{String(momentPauseElapsed % 60).padStart(2, '0')}
             </p>
           )}
           <div className="flex items-center gap-6" onClick={e => e.stopPropagation()}>
-            <button onClick={() => { setMomentTimerPaused(p => !p); setMomentPauseElapsed(0); }} aria-label={momentTimerPaused ? 'Resume' : 'Pause'} className="w-12 h-12 rounded-full border border-border/50 flex items-center justify-center text-foreground/60 hover:text-foreground transition-colors">
+            <button onClick={() => { setMomentTimerPaused(p => !p); setMomentPauseElapsed(0); }} aria-label={(momentTimerPaused ? (lang === 'zh' ? '继续' : 'Resume') : (lang === 'zh' ? '暂停' : 'Pause'))} className="w-12 h-12 rounded-full border border-border/50 flex items-center justify-center text-foreground/60 hover:text-foreground transition-colors">
               {momentTimerPaused ? <Play size={20} /> : <Pause size={20} />}
             </button>
-            <button onClick={handleMomentTimerStop} aria-label="Stop timer" className="w-10 h-10 rounded-full border border-border/30 flex items-center justify-center text-primary/60 hover:text-primary transition-colors"><Square size={14} /></button>
-            <button onClick={handleMomentTimerCancel} aria-label="Cancel timer" className="w-10 h-10 rounded-full border border-border/30 flex items-center justify-center text-destructive/50 hover:text-destructive transition-colors"><X size={14} /></button>
+            <button onClick={handleMomentTimerStop} aria-label={lang === 'zh' ? '结束计时' : 'Stop timer'} className="w-10 h-10 rounded-full border border-border/30 flex items-center justify-center text-primary/60 hover:text-primary transition-colors"><Square size={14} /></button>
+            <button onClick={handleMomentTimerCancel} aria-label={lang === 'zh' ? '取消计时' : 'Cancel timer'} className="w-10 h-10 rounded-full border border-border/30 flex items-center justify-center text-destructive/50 hover:text-destructive transition-colors"><X size={14} /></button>
           </div>
-          <p className="text-xs text-muted-foreground/30 mt-4">tap anywhere to minimize</p>
+          <p className="text-xs text-muted-foreground/30 mt-4">{lang === 'zh' ? '点任意处收起' : 'tap anywhere to minimize'}</p>
         </div>
       )}
 
@@ -1545,7 +1545,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               {isResolvingLink && (
                 <div className="flex items-center gap-2 rounded-[16px] bg-[hsl(var(--surface-soft))] px-3 py-2 text-footnote text-muted-foreground">
                   <Loader2 size={13} className="animate-spin" />
-                  <span>Loading link preview…</span>
+                  <span>{lang === 'zh' ? '正在加载链接预览…' : 'Loading link preview…'}</span>
                 </div>
               )}
             </div>
@@ -2363,7 +2363,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                   </span>
                                 ) : isSavedSession ? (
                                   <span data-testid="recap-todo-status" className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full">
-                                    <Timer size={8} strokeWidth={2.2} /> <span className="hidden sm:inline">saved</span>
+                                    <Timer size={8} strokeWidth={2.2} /> <span className="hidden sm:inline">{lang === 'zh' ? '已保存' : 'saved'}</span>
                                   </span>
                                 ) : undefined}
                               >
@@ -2483,7 +2483,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                     )}
                                     {event.source_file === 'manual' && (
                                       <span className="inline-flex items-center gap-0.5 text-caption2 font-medium text-muted-foreground/60 bg-muted/40 px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto">
-                                        calendar
+                                        {lang === 'zh' ? '日历' : 'calendar'}
                                       </span>
                                     )}
                                   </div>

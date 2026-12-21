@@ -624,16 +624,16 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             // Phones: Search and Import share one overflow menu so nothing runs off the screen.
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" aria-label="More" className={cn(toolButton, 'flex-shrink-0')}>
+                <button type="button" aria-label={lang === 'zh' ? '更多' : 'More'} className={cn(toolButton, 'flex-shrink-0')}>
                   <MoreHorizontal size={18} />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[10rem]">
                 <DropdownMenuItem onSelect={() => setShowSearch(true)}>
-                  <Search size={15} className="mr-2" />Search
+                  <Search size={15} className="mr-2" />{lang === 'zh' ? '搜索' : 'Search'}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setShowICSManager(true)}>
-                  <Upload size={15} className="mr-2" />Import calendar
+                  <Upload size={15} className="mr-2" />{lang === 'zh' ? '导入日历' : 'Import calendar'}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -644,14 +644,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               <button
                 onClick={() => setShowICSManager(prev => !prev)}
                 className={cn(toolButton, showICSManager && 'bg-secondary text-foreground')}
-                title="Import calendar"
-                aria-label="Import calendar"
+                title={lang === 'zh' ? '导入日历' : 'Import calendar'}
+                aria-label={lang === 'zh' ? '导入日历' : 'Import calendar'}
               >
                 <Upload size={17} />
               </button>
               <button
                 onClick={() => setShowSearch(prev => !prev)}
-                aria-label="Search"
+                aria-label={lang === 'zh' ? '搜索' : 'Search'}
                 className={toolButton}
               >
                 <Search size={17} />
@@ -737,7 +737,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               <input
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search moments & tasks..."
+                placeholder={lang === 'zh' ? '搜索瞬间和任务…' : 'Search moments & tasks...'}
                 className="flex-1 bg-transparent text-subhead focus:outline-none placeholder:text-muted-foreground"
                 autoFocus
               />
@@ -748,7 +748,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             {searchQuery.trim() && (
               <div className="mt-2 max-h-60 overflow-y-auto space-y-1">
                 {searchResults.length === 0 ? (
-                  <p className="text-footnote text-muted-foreground/60 text-center py-3">No results</p>
+                  <p className="text-footnote text-muted-foreground/60 text-center py-3">{lang === 'zh' ? '没有结果' : 'No results'}</p>
                 ) : (
                   searchResults.map((r, i) => (
                     <div
@@ -773,7 +773,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                       <button
                         onClick={(e) => { e.stopPropagation(); handleDeleteEvent(r.id, r.type); }}
                         className="opacity-0 group-hover:opacity-100 p-1 text-muted-foreground hover:text-destructive transition-all flex-shrink-0"
-                        title="Delete"
+                        title={lang === 'zh' ? '删除' : 'Delete'}
                       >
                         <Trash2 size={12} />
                       </button>
