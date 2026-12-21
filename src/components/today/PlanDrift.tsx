@@ -575,7 +575,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
         <button
           onClick={() => setCollapsed(true)}
           className="group min-w-0 w-full rounded-[18px] px-2.5 py-2 text-left transition-colors hover:bg-muted/15"
-          aria-label="Collapse execution"
+          aria-label={lang === 'zh' ? '收起执行情况' : 'Collapse execution'}
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-1.5">

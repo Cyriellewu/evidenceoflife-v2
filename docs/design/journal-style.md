@@ -642,6 +642,7 @@ Owner, on the daily artwork at the top of Day: "oh, so that's what you meant? OK
   - B: label and credit as one sentence across the whole header row (2 lines on a phone, 1 on desktop).
   - C: the painting taped in (square corners, one strip of tape like the sticky note) with the label and credit handwritten under it.
 
+- **Superseded 2026-12-21:** see "Day header: credit back inside the painting" below. `?artwork=a|b|c` is gone.
 
 ## Holiday decorations (owner, 2026-12-20)
 
@@ -659,3 +660,25 @@ Owner: "计时器也非常难用，截止时间当时也不能改，只能后一
 - **Rejected:** the "change" links and the rows they opened (a second step for the same two times).
 - **Task is done default:** ticked when the session reached the target the person chose, or, with no chosen target, the task's planned length; never from the silent 25-min default. One pure function, `defaultTaskDone` in `src/lib/focusTarget.ts`. Not yet confirmed by the owner.
 - **Unchanged:** the running sheet (task, clock, Pause, Finish, "Started 16:00 ›" chips for correcting the start mid-session) and the classic `?timerLayout=c` panel.
+
+## Day header: credit back inside the painting (owner, 2026-12-21)
+Owner, on the phone (zh): "每日一画不要 而且画的名字之前在画里面现在单独占地方很浪费" ("drop 'Painting of the day'; the painting's name used to be inside the painting, now it takes its own space, which is wasteful").
+- **Rejected:** the "Painting of the day" / "每日一画" label (string removed), and the credit as its own block under the painting (about 56px of header on a phone, pushing the week strip down).
+- **Now:** the credit is a small caption inside the painting's frame: title in italics, then the artist, `text-caption2`, white on a soft bottom-up scrim of `--overlay-backdrop` plus a matching text shadow, so it reads on light and dark paintings. It wraps to at most two lines (`line-clamp-2`, full title, artist and year in `title`), never one line cut with "…", no pill, no caps. It still links to the museum page. The header is only the painting row now, so the week strip moved up by the freed space (phone 390: 67px). No caption on the user's own header image or a bundled fallback.
+- **Unchanged:** the painting's size (`clamp(88px,24vw,112px)`, 64% / 50% / 62% wide), the date block, holiday decor in the frame (the caption sits above the snowflakes and never under the garland or corner motif).
+- **Owner choosing, `?artCredit=inside-bottom|inside-top` (temporary, default bottom):** bottom-left over a scrim rising from the bottom edge; or top-left over a scrim falling from the top edge, stepping below the holiday garland / snow cap and left of the corner motif.
+- **Checked:** the date column beside the painting does not overflow at 375/390/430 (the zh month "十二月" with the holly motif ends 12px inside the header gutter); the cut-off right edge in the owner's screenshot is not this layout.
+
+## Today: one entry per task, and three page layouts (owner, 2026-12-21)
+Owner: "还是有重复的" / "而且布局很丑" (Today still shows a task twice, and the layout is ugly). Screenshot: "看amazon面试有没有什么面经" at 11:10 twice (done ⏱ 30m, and open ⏱ 1h30m), the cards scattered in a staggered two-column scrapbook with big gaps and ragged widths.
+- **Why it was still duplicated:** #430 folded focus sessions into their task on Plan and Calendar, not on Today. Today only hid a session that sat inside the task's own timer span (`isDuplicateFocusSession`). The owner's task was dropped on its elapsed 11:10–11:40 plan slot (done, 30m) after a timer session that ran 11:10–12:40, so the session poked out of the span and showed as a second, open card.
+- **Now:** Today uses the shared rule (`mergeFocusSessionsIntoTasks`): a task's sessions (by `todo-session:<id>` tag, or a unique title match for old rows) fold into the task's row, which spans them and shows the longer of the task's own time and the sessions' time (1h 30m, not 30m). Done only when the task is done; a stopped open task joins the page through its sessions with the "saved" mark. A task timing right now keeps its earlier sessions beside it, as on Plan. Synthetic repro: `/demo-app?fixture=sessions`.
+- **Wide-page layout: three were offered behind a temporary `?todayLayout=column|grid|scatter`** (column: the phone's layout C in one column; grid: written entries in two equal top-aligned columns; scatter: the paper-slip scrapbook). Phones keep layout C (owner-adopted).
+
+## Today: scatter chosen, without the white space (owner, 2026-12-21)
+Owner, on screenshots of the three: "我 prefer 3 但你留太多白了实际上" (I prefer 3, the scatter, but you actually leave too much white space). Column and grid and the `?todayLayout` switch are gone; scatter is the only wide-page Recap.
+- **Where the white space came from:** each time-of-day section was its own two-column masonry (`columns-2` per section), so every section balanced its columns separately and ended in a ragged bottom; runs of small sections were packed side by side in a grid row (`planSectionGroups`), so the shortest of them left an empty band under it; every slip had a 32px bottom margin; an hour ruler took a left gutter and spread its labels down the section height; the stream was 4xl wide, so ~300px slips and 260px prints floated in 430px columns.
+- **Now:** the whole day flows down one pair of masonry columns (`columns-2` on the stream, the section/row wrappers `lg:contents`), headings kept with their first entry (`break-after: avoid`); columns are balanced once for the day. Slips sit 16px apart, words sit right under their print, the hover-only "+ Fill in" strip is half as tall, the stream is 3xl wide. No hour ruler: every entry writes its own time, so the ruler said it twice.
+- **Kept:** paper slips and prints at their size, the small sideways stagger of every other slip, tape, tilts, the keepsake sticker. Reading order is down the left column then the right, like a diary spread.
+- Rejected: per-section columns and packed section rows (ragged bands), hour ruler on wide pages, cards floating at different heights far from each other.
+- Screenshots: desktop 1280 dark, before/after, on `/demo-app` and `/demo-app?fixture=sessions`.

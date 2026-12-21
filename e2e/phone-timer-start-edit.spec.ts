@@ -55,9 +55,9 @@ test.describe('Correcting the timer start @phone', () => {
     await expect(page.getByText(/^Saved 12[01] min/)).toBeVisible();
 
     await pickTodayPane(page, 'Recap');
-    const row = page.locator('li, div').filter({ hasText: new RegExp(`^14:00\\s*${STRESS.longEn}`) }).last();
+    const row = page.locator('li, div').filter({ hasText: new RegExp(`^14:00(\\s*saved)?\\s*${STRESS.longEn}`) }).last();
     await expect(row).toBeVisible();
-    await expect(row.getByText(/^2h(1m)?$/)).toBeVisible();
+    await expect(row.getByText(/^2h( ?1m)?$/)).toBeVisible();
   });
 
   test('finish screen: start and end are time fields there; a start past the 8 h cap blocks Save', async ({ page }) => {
