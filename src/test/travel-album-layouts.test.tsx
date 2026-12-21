@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TravelStampsSection } from '@/components/views/TravelStampsSection';
 import { LanguageProvider } from '@/hooks/useLanguage';
-import { getAlbumLayout } from '@/lib/albumLayout';
+import { getAlbumBack, getAlbumLayout } from '@/lib/albumLayout';
+import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
 import { citiesByCountry, citiesByYear, collectTravelStamps, visitCountText, type TravelSource } from '@/lib/travelStamps';
 
 const src = (id: string, name: string, country: string | null, dates: string[]): TravelSource => ({ id, name, country, visitDates: dates });
@@ -24,7 +25,8 @@ beforeEach(() => {
 afterEach(() => withSearch(''));
 
 describe('album layout switch', () => {
-  it('reads ?album=a|b|c and keeps the current page otherwise', () => {
+  it('reads ?album=loose|a|b|c and keeps the default page otherwise', () => {
+    expect(getAlbumLayout('?album=loose')).toBe('loose');
     expect(getAlbumLayout('?album=a')).toBe('a');
     expect(getAlbumLayout('?album=B')).toBe('b');
     expect(getAlbumLayout('?fixture=stress&album=c')).toBe('c');
@@ -84,9 +86,60 @@ describe('album pages', () => {
     expect(screen.getAllByTestId('travel-country-item')).toHaveLength(3);
   });
 
-  it('no parameter keeps the current page', () => {
+  it('loose: every city stamp on one page, no headings or captions', () => {
+    const open = renderPage('?album=loose');
+    expect(within(screen.getByTestId('album-loose')).getAllByTestId('travel-city-item')).toHaveLength(5);
+    expect(screen.queryByRole('heading')).toBeNull();
+    fireEvent.click(screen.getAllByTestId('travel-city-item')[0]);
+    expect(open).toHaveBeenCalledWith('p', undefined);
+  });
+
+  it('no parameter: cities under a country line, no empty slots', () => {
     renderPage('');
     expect(screen.queryByTestId('album-strip')).toBeNull();
-    expect(screen.getAllByTestId('travel-empty-slot').length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('album-country')).toHaveLength(4);
+    expect(screen.queryByTestId('travel-empty-slot')).toBeNull();
+  });
+});
+
+describe('album way back (?albumBack)', () => {
+  it('defaults to the round close; word and gesture are opt-in', () => {
+    expect(getAlbumBack('')).toBe('close');
+    expect(getAlbumBack('?albumBack=word')).toBe('word');
+    expect(getAlbumBack('?albumback=GESTURE')).toBe('gesture');
+    expect(getAlbumBack('?albumBack=chevron')).toBe('close');
+  });
+
+  const renderAlbum = (search: string) => {
+    withSearch(search);
+    const onClose = vi.fn();
+    render(<LanguageProvider><PostmarkAlbumView moments={[]} onOpenDate={vi.fn()} cities={[]} initialTab="travel" lockTab onClose={onClose} /></LanguageProvider>);
+    return onClose;
+  };
+
+  it('has no title and no pointed arrow; the close button goes back to the Map', () => {
+    const onClose = renderAlbum('');
+    expect(screen.queryByText('Travel stamps')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    const back = screen.getByRole('button', { name: 'Back to Map' });
+    expect(back).toHaveAttribute('data-variant', 'close');
+    expect(back.querySelector('[data-testid="doodle-x"]')).not.toBeNull();
+    expect(back.querySelector('.lucide-chevron-left')).toBeNull();
+    fireEvent.click(back);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('word: the page name alone, no arrow', () => {
+    renderAlbum('?albumBack=word');
+    const back = screen.getByRole('button', { name: 'Back to Map' });
+    expect(back).toHaveTextContent(/^Map$/);
+    expect(back.querySelector('svg')).toBeNull();
+  });
+
+  it('gesture: nothing drawn, but a keyboard button is still there', () => {
+    renderAlbum('?albumBack=gesture');
+    const back = screen.getByTestId('album-back');
+    expect(back).toHaveClass('sr-only');
+    expect(back).toHaveTextContent('Back to Map');
   });
 });

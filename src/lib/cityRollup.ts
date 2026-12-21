@@ -11,6 +11,13 @@
  * saved country, if any, matches.
  */
 
+/**
+ * A saved city row whose name is a placeholder: "Unknown" / "未知" is what a
+ * reverse geocode that failed when the place was saved leaves behind. Neither
+ * the Map city list nor the stamp album ever shows one as a city.
+ */
+export const isPlaceholderCityName = (name?: string | null): boolean => !name || /^(unknown|未知)$/i.test(name.trim());
+
 export interface CityRollupTarget {
   zh: string;
   en: string;

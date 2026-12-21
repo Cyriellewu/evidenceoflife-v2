@@ -1,5 +1,5 @@
 import { escapeHtml, photoMarkerHtml, MAP_PIN_COLOR } from '@/lib/photoMarker';
-import { rollUpCity } from '@/lib/cityRollup';
+import { isPlaceholderCityName, rollUpCity } from '@/lib/cityRollup';
 import { useState, useMemo, useEffect, useRef, useCallback, Component, type ErrorInfo, type ReactNode, type CSSProperties } from 'react';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { DoodleChevron } from '@/components/DoodleIcons';
@@ -120,7 +120,6 @@ const resolveCategory = (place: { name?: string; category?: string }): string =>
 };
 
 // Saved when reverse geocoding failed; treat it like no name at all.
-const isPlaceholderCityName = (name?: string) => !name || /^(unknown|未知)$/i.test(name.trim());
 
 // Districts (海淀区 / "Haidian District") get stored as a place's city. Map them
 // to their city so the card reads "北京市" / "Beijing" instead of "海淀区". The

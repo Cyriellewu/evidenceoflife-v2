@@ -658,3 +658,12 @@ Owner: "计时器也非常难用，截止时间当时也不能改，只能后一
 - **Rejected:** the "change" links and the rows they opened (a second step for the same two times).
 - **Task is done default:** ticked when the session reached the target the person chose, or, with no chosen target, the task's planned length; never from the silent 25-min default. One pure function, `defaultTaskDone` in `src/lib/focusTarget.ts`. Not yet confirmed by the owner.
 - **Unchanged:** the running sheet (task, clock, Pause, Finish, "Started 16:00 ›" chips for correcting the start mid-session) and the classic `?timerLayout=c` panel.
+
+## Stamp album: quiet page, no "Unknown", no pointed back arrow (owner, 2026-12-21)
+Owner, on the Map's stamp album (集邮册): "我的城市里面还有一个 unknown 不知道啥意思？在这个 list 里面都是对的呀"; "集邮册弄得有点丑丑的"; the "旅行邮戳" title "丑的要死"; and the "‹ 地图" back: "我不喜欢那个尖角返回上一层，能不能不要搞那种鬼东西？"
+- **"Unknown" stamp (bug):** a saved city row named "Unknown" / "未知" (a reverse geocode that failed when the place was saved) went into the album verbatim. The Map list never uses that name. The album now names such a row the way the list does: the saved city within 30 km, else the town its place names end with, else the bundled gazetteer; nothing → no stamp. `isPlaceholderCityName` lives in `src/lib/cityRollup.ts`, shared by both.
+- **No title, no bar:** the album page has no "Travel stamps" title on phone or desktop (the stamps say what it is) and the phone top bar is hidden, like the Map itself.
+- **Default page:** the cities under a handwritten country line (`text-headline`), their stamps in a 3 / 4 / 5 column grid with the month under each. Cut: the count line, the country stamps (they repeated the country line), the country tablet on each stamp under that line, the dashed empty slots (rejected twice now) and the "Room here for the next stop" line (empty state only).
+- **`?album=loose`:** every city stamp bigger on one page, alternate ones dropped, no captions or headings. `?album=a|b|c` still work.
+- **Way back, `?albumBack=` (temporary, default `close`):** `close` a small round hand-drawn × at the top right (the photo viewer's close); `word` a quiet handwritten "地图" / "Map" with no arrow; `gesture` nothing drawn (a keyboard button appears on focus). Browser Back and the phone's edge swipe close the album in all three (it stays one back layer). Rejected: the pointed "‹ Map" chevron. The other sub-pages (Notes, Upcoming, Collection) keep their "‹ Day" word for now.
+- Stamps in other looks print the country in the UI language ("日本", never "Japan" on a Chinese page).
