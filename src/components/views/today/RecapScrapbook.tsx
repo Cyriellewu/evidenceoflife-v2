@@ -331,7 +331,7 @@ export function RecapMiniCard({ entry, onOpen }: { entry: MiniEntry; index?: num
   );
 }
 
-/** A run of mini notes: two to a row on a phone, three on wider pages (`className` can narrow that). */
+/** A run of mini notes: two to a row on a phone, three on wider pages (`className` can narrow that; with `journal`, it lays out the diary lines). */
 export function RecapMiniRun({ entries, onOpen, className, twoColumns = false, journal = false }: {
   entries: MiniEntry[]; onOpen: (id: string) => void; className?: string;
   /** Narrow side panels keep two to a row so titles wrap instead of cutting off. */ twoColumns?: boolean;
@@ -339,7 +339,7 @@ export function RecapMiniRun({ entries, onOpen, className, twoColumns = false, j
 }) {
   if (journal) {
     return (
-      <div data-testid="recap-mini-run" className="flex min-w-0 flex-col">
+      <div data-testid="recap-mini-run" className={cn('flex min-w-0 flex-col', className)}>
         {entries.map(entry => (
           <button
             key={entry.id}

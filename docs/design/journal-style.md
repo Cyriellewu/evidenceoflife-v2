@@ -658,3 +658,14 @@ Owner: "计时器也非常难用，截止时间当时也不能改，只能后一
 - **Rejected:** the "change" links and the rows they opened (a second step for the same two times).
 - **Task is done default:** ticked when the session reached the target the person chose, or, with no chosen target, the task's planned length; never from the silent 25-min default. One pure function, `defaultTaskDone` in `src/lib/focusTarget.ts`. Not yet confirmed by the owner.
 - **Unchanged:** the running sheet (task, clock, Pause, Finish, "Started 16:00 ›" chips for correcting the start mid-session) and the classic `?timerLayout=c` panel.
+
+## Today: one entry per task, and three page layouts (owner, 2026-12-21)
+Owner: "还是有重复的" / "而且布局很丑" (Today still shows a task twice, and the layout is ugly). Screenshot: "看amazon面试有没有什么面经" at 11:10 twice (done ⏱ 30m, and open ⏱ 1h30m), the cards scattered in a staggered two-column scrapbook with big gaps and ragged widths.
+- **Why it was still duplicated:** #430 folded focus sessions into their task on Plan and Calendar, not on Today. Today only hid a session that sat inside the task's own timer span (`isDuplicateFocusSession`). The owner's task was dropped on its elapsed 11:10–11:40 plan slot (done, 30m) after a timer session that ran 11:10–12:40, so the session poked out of the span and showed as a second, open card.
+- **Now:** Today uses the shared rule (`mergeFocusSessionsIntoTasks`): a task's sessions (by `todo-session:<id>` tag, or a unique title match for old rows) fold into the task's row, which spans them and shows the longer of the task's own time and the sessions' time (1h 30m, not 30m). Done only when the task is done; a stopped open task joins the page through its sessions with the "saved" mark. A task timing right now keeps its earlier sessions beside it, as on Plan. Synthetic repro: `/demo-app?fixture=sessions`.
+- **Three wide-page layouts to choose from, `?todayLayout=column|grid|scatter` (temporary, default `column`).** Phones keep layout C in all three (owner-adopted).
+  - **column (recommended):** the phone's layout C on desktop too, in one column: time on a small line above the words, one hand-drawn margin rule, no paper box, prints always on the left with the words beside them, diary lines capped at 34rem so the sticker stays near the words. No hour ruler, no packed side-by-side sections, no offsets.
+  - **grid:** the same written entries in two equal columns, read left to right, every row top-aligned; a photo entry writes its words above its print inside its cell. No slips nudged sideways.
+  - **scatter:** the previous scrapbook (paper slips in masonry columns, packed small sections, hour ruler), unchanged.
+- Screenshots: desktop 1280 and phone 390, dark, of each, plus the before shot, on `/demo-app?fixture=sessions`.
+- The owner's pick becomes the only layout; the other two and the `?todayLayout` switch then go.

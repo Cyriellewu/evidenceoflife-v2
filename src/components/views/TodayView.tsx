@@ -21,6 +21,7 @@ import { Todo } from '@/hooks/useTodos';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { getArtworkLayout } from '@/lib/artworkLayout';
+import { getTodayLayout } from '@/lib/todayLayout';
 import { normalizeUrl, extractFirstUrl } from '@/lib/linkUtils';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -60,6 +61,7 @@ import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { focusedMinutes } from '@/lib/dayTime';
+import { mergeFocusSessionsIntoTasks } from '@/lib/focusSessionMerge';
 import { KEEPSAKE_TAG, getMomentDisplayTags, withoutKeepsakeTag } from '@/lib/momentTags';
 import { useKeepsakeCapture, type KeptPhoto } from '@/hooks/useKeepsakeCapture';
 import { registerKeepsakeLander } from '@/lib/keepsakeJobs';
@@ -91,9 +93,9 @@ import {
   joinTitleNote,
   isStandaloneUrl,
   buildLocalLifeReplay,
-  isDuplicateFocusSession,
   groupConsecutiveSameTitle,
   summarizeRecapSegments,
+  taskShownSeconds,
   buildRecapClosing,
   buildYesterdayNudge,
 } from './today/todayHelpers';
@@ -630,6 +632,11 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const holidayDecor = useHolidayDecor();
   // Temporary owner comparison switch, read once per load.
   const artworkLayout = useMemo(() => getArtworkLayout(), []);
+  // Temporary owner comparison switch for the Recap entries on wide pages (?todayLayout=column|grid|scatter).
+  const todayLayout = useMemo(() => getTodayLayout(), []);
+  // Entries written on the page (layout C): always on a phone, and on wide pages unless the old scrapbook is picked.
+  const journalPage = isMobile || todayLayout !== 'scatter';
+  const gridPage = !isMobile && todayLayout === 'grid';
 
   // Sort moments by effective start time (timer_started_at or createdAt), chronologically
   const sortedMoments = useMemo(() => {
@@ -708,7 +715,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
   const timelineItems = useMemo(() => {
     type TimelineItem =
-      | { type: 'todo'; data: Todo; time: Date; endTime?: Date; isPlanOutline?: boolean }
+      // loggedSec: the task's focus sessions folded into this row (one task, one entry)
+      | { type: 'todo'; data: Todo; time: Date; endTime?: Date; isPlanOutline?: boolean; loggedSec?: number }
       | { type: 'moment'; data: Moment; time: Date; endTime?: Date; isPlanOutline?: boolean }
       | { type: 'imported'; data: ImportedEvent; time: Date; endTime?: Date; isPlanOutline?: boolean };
 
@@ -742,9 +750,38 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       items.push({ type: 'todo', data: todo, time, endTime, isPlanOutline: true });
     });
 
-    const shownTodos = items.filter(it => it.type === 'todo' && !it.isPlanOutline).map(it => it.data as Todo);
+    // One task, one entry (the rule Plan and Calendar use, src/lib/focusSessionMerge.ts):
+    // a task's focus-session moments fold into the task's row, which then spans the
+    // sessions and carries their logged time. Stopping without "Task is done" leaves
+    // the task open with no timer span, so it joins the page through its sessions.
+    // A task timing again right now keeps its earlier sessions beside it, as on Plan.
+    const dayTodos = new Map<string, Todo>();
+    for (const t of [...(completedTodos ?? []), ...(allTodos ?? [])]) if (!dayTodos.has(t.id)) dayTodos.set(t.id, t);
+    const fold = mergeFocusSessionsIntoTasks(
+      [...dayTodos.values()].filter(t => !(t.timer_started_at && !t.timer_ended_at)),
+      sortedMoments,
+    );
+    fold.byTodo.forEach((logged, id) => {
+      const todo = dayTodos.get(id)!;
+      const sStart = logged.startMs != null ? new Date(logged.startMs) : null;
+      const sEnd = logged.endMs != null ? new Date(logged.endMs) : null;
+      const at = items.findIndex(it => it.type === 'todo' && it.data.id === id);
+      if (at < 0) {
+        items.push({ type: 'todo', data: todo, time: sStart ?? parseISO(todo.created_at), endTime: sEnd ?? undefined, loggedSec: logged.seconds });
+        return;
+      }
+      const it = items[at];
+      items[at] = {
+        type: 'todo',
+        data: todo,
+        isPlanOutline: false,
+        time: sStart && sStart < it.time ? sStart : it.time,
+        endTime: sEnd && (!it.endTime || sEnd > it.endTime) ? sEnd : it.endTime,
+        loggedSec: logged.seconds,
+      };
+    });
     sortedMoments.forEach(moment => {
-      if (isDuplicateFocusSession(moment, shownTodos)) return;
+      if (fold.hiddenMomentIds.has(moment.id)) return;
       const time = moment.timer_started_at ? parseISO(moment.timer_started_at) : parseISO(moment.createdAt);
       const endTime = moment.timer_ended_at ? parseISO(moment.timer_ended_at) : undefined;
       items.push({ type: 'moment', data: moment, time, endTime });
@@ -2180,7 +2217,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                   sectionCounts[sectionCounts.length - 1] += th.items.length;
                 });
               }
-              const sectionGroups = planSectionGroups(sectionCounts);
+              // Only the scrapbook packs small sections side by side; column and grid keep the day in order.
+              const sectionGroups = todayLayout === 'scatter' ? planSectionGroups(sectionCounts) : sectionCounts.map((_, i) => ({ sections: [i], packed: false }));
               const packedStarts = new Set(sectionGroups.filter(g => g.packed).flatMap(g => g.sections.map(si => sectionStarts[si])));
               const COLUMNS_CLASS: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' };
               const groupSections = (nodes: React.ReactNode[]) => sectionGroups.map(g => (g.packed ? (
@@ -2190,7 +2228,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               ) : g.sections.map(si => nodes[sectionStarts[si]])));
 
               return (
-                <div data-testid="recap-stream" className="relative mx-auto min-w-0 w-full max-w-2xl overflow-x-clip px-0 sm:px-2 lg:max-w-4xl">
+                <div data-testid="recap-stream" data-layout={isMobile ? undefined : todayLayout} className={cn('relative mx-auto min-w-0 w-full max-w-2xl overflow-x-clip px-0 sm:px-2', todayLayout !== 'column' && 'lg:max-w-4xl')}>
                   {groupSections(threads.map((thread, gi) => {
                     const firstHour = thread.startTime.getHours();
                     const phase = getPhaseLabel(firstHour);
@@ -2238,7 +2276,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             const spanMin = it.endTime ? Math.round((it.endTime.getTime() - it.time.getTime()) / 60000) : 0;
                             if (it.type === 'todo') {
                               const td = it.data;
-                              const timed = Math.floor((td.timer_seconds || 0) / 60);
+                              const timed = Math.floor(taskShownSeconds(td, it.loggedSec) / 60);
                               return { id, textLength: td.title.length + (td.note?.length ?? 0), photoCount: 0, durationMin: it.isPlanOutline ? 0 : Math.max(timed, spanMin), hasNote: !!td.note?.trim() || (td.progress > 0 && td.progress < 100), pinned: editingMoment === td.id || expandedStreamIds.has(td.id) || mergeMembers.has(it) };
                             }
                             if (it.type === 'imported') {
@@ -2288,9 +2326,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             const it = sectionItems[block.index];
                             return it.type === 'moment' && it.data.photos.length > 1 ? 'stack' : 'single';
                           }), cascadePhotos);
-                          if (isMobile) cascadePhotos = cascade.photos;
+                          if (journalPage) cascadePhotos = cascade.photos;
                           const cascadeOf = (bi: number): CascadeCell => cascade.cells[bi];
-                          const isTwoUp = (row: (typeof rows)[number]) => isMobile && row.cells.length === 2
+                          const isTwoUp = (row: (typeof rows)[number]) => journalPage && row.cells.length === 2
                             && row.cells.every(bi => blocks[bi].kind === 'card' && !blockInput[bi].solo && !blockInput[bi].photo);
                           const twoUpBlocks = new Set(rows.filter(isTwoUp).flatMap(row => row.cells));
                           const cardMeta = new Map<TaggedItem, { tape: boolean; side: 'left' | 'right'; media: boolean; stack: boolean; collage: boolean }>();
@@ -2301,7 +2339,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             const tape = media && tapeUsed < MAX_TAPE_STRIPS;
                             if (tape) tapeUsed += 1;
                             const bi = blocks.indexOf(block);
-                            cardMeta.set(it, { tape, side: (isMobile ? cascadeOf(bi).side : null) ?? rowSideOf.get(bi) ?? 'left', media, stack: media && twoUpBlocks.has(bi), collage: media && isMobile });
+                            cardMeta.set(it, { tape, side: journalPage && !isMobile ? 'left' : (isMobile ? cascadeOf(bi).side : null) ?? rowSideOf.get(bi) ?? 'left', media, stack: media && twoUpBlocks.has(bi), collage: media && journalPage });
                           }
                           // The one Recap editor, shared by moments and tasks: title, note,
                           // start/end time, tags and delete; place and photos where the record has them.
@@ -2329,8 +2367,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
                           if (item.type === 'todo') {
                             const todo = item.data;
-                            const hasTime = todo.timer_started_at && todo.timer_ended_at;
-                            const durationMin = todo.timer_seconds ? Math.floor(todo.timer_seconds / 60) : 0;
+                            const hasTime = (todo.timer_started_at && todo.timer_ended_at) || item.loggedSec != null;
+                            const durationMin = Math.floor(taskShownSeconds(todo, item.loggedSec) / 60);
                             const hasProgress = todo.progress > 0 && todo.progress < 100;
                             const isSavedSession = !todo.is_completed && !isPlanOutline;
                             const todoDurLabel = durationMin >= 60
@@ -2338,7 +2376,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               : `${durationMin}m`;
                             return (
                               <StreamNode
-                                journal={isMobile}
+                                journal={journalPage}
                                 key={`todo-${todo.id}${isPlanOutline ? '-plan' : ''}`}
                                 entryId={todo.id}
                                 textLength={todo.title.length + (todo.note?.length ?? 0)}
@@ -2436,7 +2474,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
                             return (
                               <StreamNode
-                                journal={isMobile}
+                                journal={journalPage}
                                 key={`imported-${event.id}`}
                                 entryId={event.id}
                                 textLength={event.title.length}
@@ -2528,7 +2566,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
                           return (
                             <StreamNode
-                              journal={isMobile}
+                              journal={journalPage}
                               key={`moment-${moment.id}`}
                               entryId={moment.id}
                               textLength={subtitle.length + (detail?.length ?? 0)}
@@ -2538,7 +2576,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               media={meta?.media ? (
                                 <RecapPhotoCollage
                                   className="w-full"
-                                  fill={isMobile}
+                                  fill={journalPage}
                                   photos={moment.photos}
                                   // Long-press one print onto another to swap them; saved as one moments update.
                                   onReorder={!keepsakeInfo && onEditMoment ? (next) => onEditMoment(moment.id, { photos: next }) : undefined}
@@ -2561,7 +2599,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               mediaBelow
                               // Phone: a photo always sits under its words and spans the column, so a short
                               // line never leaves an empty strip beside a half-width print (owner).
-                              mediaStack={moment.photos.length > 1 || !!meta?.stack || (isMobile && !keepsakeInfo)}
+                              mediaStack={moment.photos.length > 1 || !!meta?.stack || ((isMobile || gridPage) && !keepsakeInfo)}
                               collage={!!meta?.collage}
                               written={moment.links && moment.links.length > 0 ? false : undefined}
                               fresh={freshMomentIds.has(moment.id)}
@@ -2688,7 +2726,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             return (
                               <Fragment key={`merge-${item.type}-${mergeKey}`}>
                                 <StreamNode
-                                  journal={isMobile}
+                                  journal={journalPage}
                                   entryId={mergeKey}
                                   textLength={item.title.length}
                                   fullWidth
@@ -2719,9 +2757,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             <div className="flex items-stretch gap-1">
                               {/* flex: so the ruler stretches to the section's height and its marks spread down it (not stack at the top). */}
                               {/* Phone (layout C) writes each time in the margin of its line, so the hour ruler would say it twice. */}
-                              {!isMobile && <div data-testid="recap-ruler-wrap" className={cn('flex', colMode && 'lg:hidden')}><RecapHourRuler hours={rulerLabels} /></div>}
+                              {!journalPage && <div data-testid="recap-ruler-wrap" className={cn('flex', colMode && 'lg:hidden')}><RecapHourRuler hours={rulerLabels} /></div>}
                               {/* Phone: rows stacked. Wide: the blocks flow down masonry columns (two, or one in a packed section), packed tight. */}
-                              <div data-testid="recap-page" className={cn('flex min-w-0 flex-1 flex-col lg:block', isMobile ? 'gap-y-1' : 'gap-y-5', colMode ? 'lg:columns-1' : 'lg:columns-2 lg:gap-x-6')}>
+                              <div data-testid="recap-page" className={cn('flex min-w-0 flex-1 flex-col', journalPage ? 'gap-y-1' : 'gap-y-5 lg:block', !journalPage && (colMode ? 'lg:columns-1' : 'lg:columns-2 lg:gap-x-6'), gridPage && 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-10 lg:gap-y-3')}>
                                 {rows.map(row => {
                                   const rowInserts = row.cells.flatMap(bi => {
                                     const blk = blocks[bi];
@@ -2730,12 +2768,16 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                   });
                                   const pairShort = row.kind === 'pair' && row.cells.every(bi => blockInput[bi].short);
                                   // Phone (layout C) never puts two entries side by side.
-                                  const twoUp = !isMobile && (pairShort || isTwoUp(row));
+                                  const twoUp = !journalPage && (pairShort || isTwoUp(row));
                                   const left = row.side === 'left';
                                   const cellClass = (ci: number, isPhoto: boolean, bi: number) => {
+                                    // Grid: every cell starts on its row's top line; no tucks, no offsets.
+                                    if (gridPage) return 'min-w-0';
+                                    // Layout C: one entry per line, no columns. Phone: a print tucks up under the print before it.
+                                    // Wide column: every print on the left with its words beside it, and a diary line no wider
+                                    // than a page column, so its sticker stays near the words.
+                                    if (journalPage) return cn('min-w-0', isPhoto && (isMobile && cascadeOf(bi).overlap ? '-mt-6' : 'mt-3'), isPhoto && 'mb-1', !isMobile && !isPhoto && 'max-w-[34rem]');
                                     const base = 'min-w-0 lg:mb-8 lg:break-inside-avoid';
-                                    // Phone (layout C): a print tucks up under the print before it; one entry per line, no columns.
-                                    if (isMobile) return cn(base, isPhoto && (cascadeOf(bi).overlap ? '-mt-6' : 'mt-3'), isPhoto && 'mb-1');
                                     // Slips stuck on the page: every other small note sits a touch to the side.
                                     const slip = !isPhoto && !colMode && bi % 2 === 1 && 'lg:translate-x-3';
                                     switch (row.kind) {
@@ -2751,7 +2793,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                       <div
                                         data-testid="recap-row"
                                         data-kind={row.kind}
-                                        className={cn(twoUp ? 'grid grid-cols-2 items-start gap-x-3' : cn('flex flex-col', isMobile ? 'gap-y-1' : 'gap-y-4'), 'lg:contents')}
+                                        className={cn(twoUp ? 'grid grid-cols-2 items-start gap-x-3' : cn('flex flex-col', journalPage ? 'gap-y-1' : 'gap-y-4'), (!journalPage || gridPage) && 'lg:contents')}
                                       >
                                         {row.cells.map((bi, ci) => {
                                           const block = blocks[bi];
@@ -2775,8 +2817,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                             };
                                           });
                                           return (
-                                            <div key={`mini-${entries[0].id}`} className={cls}>
-                                              <RecapMiniRun journal={isMobile} className={cn('col-span-1 px-0 sm:grid-cols-2', colMode && 'lg:grid-cols-1')} entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
+                                            <div key={`mini-${entries[0].id}`} className={cn(cls, gridPage && 'lg:col-span-2')}>
+                                              <RecapMiniRun journal={journalPage} className={gridPage ? 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-10 lg:gap-y-3' : cn('col-span-1 px-0 sm:grid-cols-2', colMode && 'lg:grid-cols-1')} entries={entries} onOpen={(id) => setLiftedMiniIds(prev => new Set(prev).add(id))} />
                                             </div>
                                           );
                                         })}
