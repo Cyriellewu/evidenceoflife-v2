@@ -58,15 +58,15 @@ afterEach(() => {
 describe('phone (390px): the small sheet and the pill by default', () => {
   beforeEach(() => setWidth(390));
 
-  it('the running timer is the compact sheet, not a full page', () => {
-    const { onSaveAndContinue } = renderOverlay();
+  it('the running timer is the focus card, not a full page; Finish, Done completes', () => {
+    const { onComplete } = renderOverlay();
     const panel = screen.getByTestId('focus-panel');
     expect(panel).toHaveAttribute('data-layout', 'b');
     expect(screen.getByTestId('focus-clock')).toHaveTextContent('12:00');
+    expect(parseInt(screen.getByTestId('focus-ring').style.width, 10)).toBe(176);
     act(() => { fireEvent.click(screen.getByTestId('focus-finish')); });
-    expect(screen.getByText('What did you do?')).toBeInTheDocument();
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
-    expect(onSaveAndContinue).toHaveBeenCalledTimes(1);
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Done' })); });
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
   it('minimised, the timer is the pill with its Finish button inside', () => {
@@ -98,7 +98,7 @@ describe('phone (390px) with ?timer=page: the journal page to compare', () => {
   });
 
   it('renders the journal page with Pause and Finish as pencilled buttons', () => {
-    const { onSaveAndContinue } = renderOverlay();
+    const { onComplete } = renderOverlay();
     const panel = screen.getByTestId('focus-panel');
     expect(panel).toHaveAttribute('data-layout', 'journal');
     expect(panel).toHaveAttribute('data-step', 'running');
@@ -121,11 +121,10 @@ describe('phone (390px) with ?timer=page: the journal page to compare', () => {
     expect(finish.textContent).toBe('Finish');
     expect(pause.textContent).toBe('Pause');
 
-    // Finish still opens "What did you do?" + Save.
+    // Finish opens the same finish step: the bar at 100% and Done.
     act(() => { fireEvent.click(finish); });
-    expect(screen.getByText('What did you do?')).toBeInTheDocument();
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
-    expect(onSaveAndContinue).toHaveBeenCalledTimes(1);
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Done' })); });
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
   it('?timerLayout is desktop-only: a phone stays on the journal page', () => {

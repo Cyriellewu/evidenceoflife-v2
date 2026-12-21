@@ -252,7 +252,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
   // Global focus overlay state
   const [globalFocusId, setGlobalFocusId] = useState<string | null>(null);
-  // The pill's Finish opens the timer straight on "What did you do?".
+  // The pill's Finish opens the timer straight on its finish step (bar at 100% + Done).
   const [globalFocusStep, setGlobalFocusStep] = useState<'running' | 'finish'>('running');
   const timerLayout = getTimerLayout();
   const shellTimerRef = useRef<HTMLDivElement>(null);
@@ -976,7 +976,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               setGlobalFocusId(null);
               const r = await stopFocus('complete', focusTodo, { workingSec, progress });
               await saveFocusNote({ note, title: focusTodo.title, todoId: focusTodo.id, existingNote: focusTodo.note, result: r, editMoment: handleEditMoment, updateTodo });
-              // The ring and sheet layouts ask "What did you do?" before saving; only classic asks after.
+              // The focus card confirms with a toast; only classic asks "how did it feel" after.
               if (timerLayout === 'c' && workingSec > 0 && !r.stale) {
                 setFocusRecap({ momentId: r.momentId, title: focusTodo.title, workingSec, completed: r.completed });
               } else if (r.saved && !r.stale) {
@@ -1055,7 +1055,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       {landingDemoFocusTodo && !globalFocusId && (
         <FocusTimerOverlay
           todo={landingDemoFocusTodo}
-          layout="a"
+          layout="b"
           previewMode
           previewElapsedSec={24 * 60}
           onMinimize={() => {}}

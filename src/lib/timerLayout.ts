@@ -1,19 +1,19 @@
 /**
- * Which focus-timer layout to render. Read once from `?timerLayout=a|b|c`
+ * Which focus-timer layout to render. Read once from `?timerLayout=b|c`
  * (so a link can show the owner each variant) and cached for the session.
  *
- * - `a`: ring. A focus card over the page with one ring, the elapsed time,
- *   Pause and Finish. Everything else appears after Finish.
- * - `b` (default): sheet. No full overlay: the pill expands in place into a
- *   compact sheet, and Finish turns that sheet into "What did you do?" + Save.
- * - `c`: classic. The earlier overlay (ring, tree stage, end-time row, slider).
+ * - `b` (default): the focus card. No backdrop (the page keeps scrolling): the
+ *   title, a big ring with the tree and clock, the start time, Pause and
+ *   Finish; Finish shows one progress bar at 100% (= done) and Done.
+ * - `c`: classic. The earlier full-screen overlay (ring, tree stage, end-time
+ *   row, slider), kept for comparison and its tests.
  *
  * The param is desktop-only. A phone (max-width 767px) always gets `b`: the
  * small sheet over the page and the pill (owner, 2026-12-20: the full journal
  * page was too big). `?timer=page` brings back the journal page and round
  * bubble on a phone so the two can be compared (`journalTimerRequested`).
  */
-export type TimerLayout = 'a' | 'b' | 'c';
+export type TimerLayout = 'b' | 'c';
 
 export const DEFAULT_TIMER_LAYOUT: TimerLayout = 'b';
 
@@ -33,7 +33,7 @@ export function getTimerLayout(): TimerLayout {
   } catch {
     raw = null;
   }
-  cached = raw === 'a' || raw === 'b' || raw === 'c' ? raw : DEFAULT_TIMER_LAYOUT;
+  cached = raw === 'b' || raw === 'c' ? raw : DEFAULT_TIMER_LAYOUT;
   return cached;
 }
 
@@ -56,7 +56,7 @@ export function resetTimerLayoutForTests(): void {
   journalCached = null;
 }
 
-/** Starting a timer opens the full timer only where it is a focus mode (ring, classic). */
+/** Starting a timer opens the full timer only in the classic layout; the card waits for a tap on the pill. */
 export function timerOpensOnStart(layout: TimerLayout): boolean {
   return layout !== 'b';
 }

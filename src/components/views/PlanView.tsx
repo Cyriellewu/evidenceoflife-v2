@@ -1880,7 +1880,7 @@ export function PlanView({
   });
   const [pauseStateVersion, setPauseStateVersion] = useState(0);
   const [showOverlayForId, setShowOverlayForId] = useState<string | null>(null);
-  // The pill's Finish opens the timer straight on "What did you do?".
+  // The pill's Finish opens the timer straight on its finish step (bar at 100% + Done).
   const [overlayStep, setOverlayStep] = useState<'running' | 'finish'>('running');
   const timerLayout = getTimerLayout();
   useEffect(() => { if (showOverlayForId === null) setOverlayStep('running'); }, [showOverlayForId]);

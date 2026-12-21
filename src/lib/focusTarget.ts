@@ -74,72 +74,10 @@ export function focusGrowth(elapsedSec: number, targetMin: number | null): Focus
   return { pct, stage: stageForPct(pct), reached, overSec, bonus: reached && overSec >= refSec / 2 };
 }
 
-/** "+12m" / "+1h 5m" past the target. */
-export function formatOvertime(overSec: number, zh = false): string {
-  const totalMin = Math.floor(Math.max(0, overSec) / 60);
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  if (zh) return h > 0 ? `+${h}小时${m > 0 ? `${m}分` : ''}` : `+${m}分`;
-  return h > 0 ? `+${h}h${m > 0 ? ` ${m}m` : ''}` : `+${m}m`;
-}
-
-/** "~25m" / "~1h" / "约25分钟". */
-export function formatTarget(targetMin: number, zh = false): string {
-  if (zh) return targetMin >= 60 && targetMin % 60 === 0 ? `约${targetMin / 60}小时` : `约${targetMin}分钟`;
-  if (targetMin >= 60) {
-    const h = Math.floor(targetMin / 60);
-    const m = targetMin % 60;
-    return m > 0 ? `~${h}h ${m}m` : `~${h}h`;
-  }
-  return `~${targetMin}m`;
-}
-
 /** A chip's label: "15m", "1h", "45分". */
 export function chipLabel(targetMin: number, zh = false): string {
   if (targetMin >= 60 && targetMin % 60 === 0) return zh ? `${targetMin / 60}小时` : `${targetMin / 60}h`;
   return zh ? `${targetMin}分` : `${targetMin}m`;
-}
-
-/**
- * Whether "Task is done" starts ticked on the finish screen.
- *
- * - A target the person chose ("about 45m"): ticked once the session reached it.
- * - No chosen target (or "open"): ticked once the session is at least the
- *   task's planned length. The silent 25-minute default never ticks it, so a
- *   long unplanned task is not marked done after one Pomodoro.
- *
- * The owner has not confirmed this default yet: flip it here, nowhere else.
- */
-export function defaultTaskDone(input: {
-  elapsedSec: number;
-  /** minutes the person chose; `null` = chose "open"; `undefined` = never chose */
-  chosenTargetMin: number | null | undefined;
-  /** the task's planned length in minutes (`plannedMinutes`), or null */
-  plannedMin: number | null;
-}): boolean {
-  const sec = Math.max(0, Math.floor(input.elapsedSec));
-  if (typeof input.chosenTargetMin === 'number' && input.chosenTargetMin > 0) return sec >= input.chosenTargetMin * 60;
-  if (input.plannedMin != null && input.plannedMin > 0) return sec >= input.plannedMin * 60;
-  return false;
-}
-
-/**
- * The one honest, kind line on "What did you do?". Null for an open timer.
- * Early:  "18 of ~25 min — a sapling is still a plant."
- * At:     "~25 min, fully grown."
- * Over:   "~25 min, fully grown · +12m"
- */
-export function finishLine(elapsedSec: number, targetMin: number | null, zh = false): string | null {
-  if (targetMin == null || targetMin <= 0) return null;
-  const g = focusGrowth(elapsedSec, targetMin);
-  const min = Math.floor(Math.max(0, elapsedSec) / 60);
-  if (!g.reached) {
-    if (min < 1) return zh ? `约 ${targetMin} 分钟里的头几十秒——也算数。` : `Under a minute of ~${targetMin} — it still counts.`;
-    if (g.stage === 0) return zh ? `约 ${targetMin} 分钟里专注了 ${min} 分钟——种子已经发芽了。` : `${min} of ~${targetMin} min — the seed is in the ground.`;
-    return zh ? `约 ${targetMin} 分钟里专注了 ${min} 分钟——小树苗也是植物。` : `${min} of ~${targetMin} min — a sapling is still a plant.`;
-  }
-  const base = zh ? `约 ${targetMin} 分钟，长成了` : `~${targetMin} min, fully grown`;
-  return g.overSec >= 60 ? `${base} · ${formatOvertime(g.overSec, zh)}` : `${base}${zh ? '。' : '.'}`;
 }
 
 /**
@@ -160,32 +98,4 @@ export function groveStages(spans: ReadonlyArray<{ start: number; end: number }>
   return merged
     .filter(s => s.end - s.start >= 60_000)
     .map(s => focusGrowth((s.end - s.start) / 1000, DEFAULT_TARGET_MIN).stage);
-}
-
-/** How the target is shown in the running sheet (`?forest=a|b|c`). */
-export type ForestVariant = 'a' | 'b' | 'c';
-export const DEFAULT_FOREST_VARIANT: ForestVariant = 'a';
-
-let forestCached: ForestVariant | null = null;
-
-/**
- * a (default): the ring fills toward the target, "~25m" beside the clock.
- * b: no ring; the tree grows inside a faint outline of the full tree.
- * c: ring and tree as in a, plus a written "18 of ~25 min" under the clock.
- */
-export function getForestVariant(): ForestVariant {
-  if (forestCached) return forestCached;
-  let raw: string | null = null;
-  try {
-    raw = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('forest');
-  } catch {
-    raw = null;
-  }
-  forestCached = raw === 'a' || raw === 'b' || raw === 'c' ? raw : DEFAULT_FOREST_VARIANT;
-  return forestCached;
-}
-
-/** Tests only. */
-export function resetForestVariantForTests(): void {
-  forestCached = null;
 }

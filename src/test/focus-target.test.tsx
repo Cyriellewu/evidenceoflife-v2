@@ -4,14 +4,9 @@ import {
   DEFAULT_TARGET_MIN,
   chipLabel,
   defaultTargetMin,
-  finishLine,
   focusGrowth,
-  formatOvertime,
-  formatTarget,
-  getForestVariant,
   groveStages,
   plannedMinutes,
-  resetForestVariantForTests,
   stageForPct,
   targetChoices,
 } from '@/lib/focusTarget';
@@ -46,9 +41,6 @@ describe('growth toward the target', () => {
     const g = focusGrowth(37 * MIN, 25);
     expect(g).toMatchObject({ stage: 3, reached: true, pct: 100, overSec: 12 * MIN, bonus: false });
     expect(focusGrowth(38 * MIN, 25).bonus).toBe(true); // 13 ≥ 12.5
-    expect(formatOvertime(g.overSec)).toBe('+12m');
-    expect(formatOvertime(65 * MIN)).toBe('+1h 5m');
-    expect(formatOvertime(12 * MIN, true)).toBe('+12分');
   });
 
   it('an open timer grows on the 25-minute rhythm and is never "reached" or "over"', () => {
@@ -81,35 +73,6 @@ describe('default target and chips', () => {
     expect(targetChoices(plan(9, 0, 9, 30))).toEqual([15, 25, 30, 45, 60]);
     expect(targetChoices(plan(9, 0, 9, 45))).toEqual([15, 25, 45, 60]);
     expect([15, 60, 90].map(m => chipLabel(m))).toEqual(['15m', '1h', '90m']);
-    expect(formatTarget(25)).toBe('~25m');
-    expect(formatTarget(90)).toBe('~1h 30m');
-    expect(formatTarget(60, true)).toBe('约1小时');
-  });
-});
-
-describe('finish line: kind and honest', () => {
-  it('early: says how far it got, the sapling still counts', () => {
-    expect(finishLine(18 * MIN + 20, 25)).toBe('18 of ~25 min — a sapling is still a plant.');
-    expect(finishLine(3 * MIN, 25)).toBe('3 of ~25 min — the seed is in the ground.');
-    expect(finishLine(30, 25)).toBe('Under a minute of ~25 — it still counts.');
-    expect(finishLine(18 * MIN, 25, true)).toBe('约 25 分钟里专注了 18 分钟——小树苗也是植物。');
-  });
-
-  it('reached and over: fully grown, the extra minutes as a plain fact', () => {
-    expect(finishLine(25 * MIN, 25)).toBe('~25 min, fully grown.');
-    expect(finishLine(37 * MIN, 25)).toBe('~25 min, fully grown · +12m');
-  });
-
-  it('nothing for an open timer', () => {
-    expect(finishLine(18 * MIN, null)).toBeNull();
-  });
-
-  it('never mentions dying, withering or failing', () => {
-    for (const sec of [10, 5 * MIN, 18 * MIN, 25 * MIN, 50 * MIN]) {
-      for (const zh of [false, true]) {
-        expect(finishLine(sec, 25, zh) ?? '').not.toMatch(/die|dead|wither|fail|lost|枯|死|失败/i);
-      }
-    }
   });
 });
 
@@ -123,19 +86,6 @@ describe("the day's grove", () => {
       { start: at(12), end: at(12) + 30_000 },
     ])).toEqual([3, 1]);
     expect(groveStages([])).toEqual([]);
-  });
-});
-
-describe('?forest= variant', () => {
-  afterEach(() => { resetForestVariantForTests(); window.history.replaceState(null, '', '/'); });
-  it('defaults to a; reads a|b|c once', () => {
-    expect(getForestVariant()).toBe('a');
-    resetForestVariantForTests();
-    window.history.replaceState(null, '', '/?forest=b');
-    expect(getForestVariant()).toBe('b');
-    resetForestVariantForTests();
-    window.history.replaceState(null, '', '/?forest=zzz');
-    expect(getForestVariant()).toBe('a');
   });
 });
 
@@ -209,7 +159,6 @@ describe('the sheet and the pill', () => {
   beforeEach(() => {
     localStorage.setItem('app-language', 'en');
     resetTimerLayoutForTests();
-    resetForestVariantForTests();
     resetFocusTargetsForTests();
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
@@ -217,19 +166,18 @@ describe('the sheet and the pill', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
-    resetForestVariantForTests();
     window.history.replaceState(null, '', '/');
   });
 
-  it('the ring and tree follow the target; one tap on the target line changes it', () => {
-    renderSheet(makeTodo(15));
-    expect(screen.getByTestId('focus-target-line')).toHaveTextContent('about 25m');
+  it('the ring and tree fill toward the target chosen on the pill', () => {
+    const todo = makeTodo(15);
+    renderSheet(todo);
     expect(screen.getByTestId('focus-ring-progress')).toHaveAttribute('data-progress', '60');
-    click(screen.getByTestId('focus-target-line'));
-    click(screen.getByRole('button', { name: 'About 15 minutes' }));
+    cleanup();
+    writeFocusTarget(todo.id, todo.timer_started_at, 15);
+    renderSheet(todo);
     expect(screen.getByTestId('focus-ring-progress')).toHaveAttribute('data-progress', '100');
     expect(screen.getByTestId('doodle-tree')).toHaveAttribute('data-stage', '3');
-    expect(screen.getByTestId('focus-target-line')).toHaveTextContent('~15m grown');
   });
 
   it('defaults to the planned length of the task', () => {
@@ -237,48 +185,19 @@ describe('the sheet and the pill', () => {
       plan_started_at: new Date(2026, 5, 10, 14, 0).toISOString(),
       plan_ended_at: new Date(2026, 5, 10, 14, 40).toISOString(),
     }));
-    expect(screen.getByTestId('focus-target-line')).toHaveTextContent('about 40m');
     expect(screen.getByTestId('focus-ring-progress')).toHaveAttribute('data-progress', '50');
   });
 
-  it('over the target: "+12m", a full tree, nothing taken away', () => {
-    renderSheet(makeTodo(37));
-    expect(screen.getByTestId('focus-target-line')).toHaveTextContent('+12m');
-    expect(screen.getByTestId('focus-target-line')).toHaveAccessibleName('+12m past ~25m, change about how long');
-    expect(screen.getByTestId('doodle-tree')).toHaveAttribute('data-stage', '3');
-  });
-
-  it('finishing early keeps the stage reached, says so kindly, and offers Keep going', () => {
+  it('the card carries no target words; finishing early has no growth sentence, and Keep going returns', () => {
+    renderSheet(makeTodo(18));
+    expect(screen.queryByTestId('focus-target-line')).toBeNull();
+    expect(screen.queryByText(/about 25m|focused/)).toBeNull();
+    cleanup();
     renderSheet(makeTodo(18), 'finish');
-    const line = screen.getByTestId('focus-finish-growth');
-    expect(line).toHaveTextContent('18 of ~25 min — a sapling is still a plant.');
-    expect(line).toHaveAttribute('data-stage', '2');
-    expect(screen.getByRole('button', { name: 'Keep going' })).toBeInTheDocument();
+    expect(screen.queryByTestId('focus-finish-growth')).toBeNull();
+    expect(screen.queryByText(/sapling/)).toBeNull();
     click(screen.getByRole('button', { name: 'Keep going' }));
     expect(screen.getByTestId('focus-panel')).toHaveAttribute('data-step', 'running');
-  });
-
-  it('an open timer has no early line', () => {
-    const todo = makeTodo(18);
-    writeFocusTarget(todo.id, todo.timer_started_at, null);
-    renderSheet(todo, 'finish');
-    expect(screen.queryByTestId('focus-finish-growth')).toBeNull();
-  });
-
-  it('?forest=b: no ring, the tree grows inside the outline of the full tree', () => {
-    window.history.replaceState(null, '', '/?forest=b');
-    renderSheet(makeTodo(10));
-    expect(screen.queryByTestId('focus-ring-progress')).toBeNull();
-    expect(screen.getByTestId('focus-ghost-tree')).toBeInTheDocument();
-  });
-
-  it('?forest=c: "of ~25m" beside the clock, in place of "focused"', () => {
-    window.history.replaceState(null, '', '/?forest=c');
-    renderSheet(makeTodo(10));
-    const line = screen.getByTestId('focus-target-line');
-    expect(line).toHaveTextContent('of ~25m');
-    expect(line.parentElement).toContainElement(screen.getByTestId('focus-clock'));
-    expect(screen.queryByText('focused')).toBeNull();
   });
 
   it('the pill asks "About how long?" only in the first half minute, and one tap sets it', () => {

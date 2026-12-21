@@ -8,9 +8,9 @@ import { focusNoteText, focusSavedText, saveFocusNote } from '@/lib/focusNote';
 import { pillReservePx } from '@/lib/timerPillReserve';
 import type { Todo } from '@/hooks/useTodos';
 
-// The owner: "when I tap into the timer there is too much in it; it is hard to
-// use". The running timer holds the task, the time, Pause and Finish; stopping
-// and saving (with an optional one line) takes two taps.
+// The owner: "I just want a fairly minimal clock … and when it ends, it ends."
+// The running card holds the task, a big ring with the time, Pause and Finish.
+// Finish shows one progress bar at 100% (= done) and Done: two taps, done by default.
 
 const NOW = new Date(2026, 5, 10, 15, 0, 0);
 const START = new Date(2026, 5, 10, 14, 36, 0);
@@ -63,72 +63,93 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-describe('the default timer is cut down to its core', () => {
-  it('the running timer shows at most 4 controls: about-how-long, Minimize, Pause, Finish', () => {
+const progressSlider = () => screen.getByRole('slider', { name: 'Progress' });
+const nudgeDown = (times: number) => { for (let i = 0; i < times; i++) act(() => { fireEvent.keyDown(progressSlider(), { key: 'ArrowLeft' }); }); };
+
+describe('the focus card is a minimal clock', () => {
+  it('the running card shows only Minimize, Pause and Finish (plus the start time when it can be saved)', () => {
     setup();
     const names = screen.getAllByRole('button').map(b => b.getAttribute('aria-label') || b.textContent?.trim());
-    // The fourth is the quiet "about 25m" target line (Forest's "set the length"), nothing else.
-    expect(names.length).toBeLessThanOrEqual(4);
-    expect(names).toEqual(['about 25m, change about how long', 'Minimize', 'Pause', 'Finish']);
+    expect(names).toEqual(['Minimize', 'Pause', 'Finish']);
   });
 
-  it('stop + save is 2 taps: Finish, then Save', () => {
+  it('the ring is the hero: at least 176px', () => {
+    setup();
+    const ring = screen.getByTestId('focus-ring');
+    expect(parseInt(ring.style.width, 10)).toBeGreaterThanOrEqual(176);
+    expect(ring).toContainElement(screen.getByTestId('focus-clock'));
+  });
+
+  it('finishing is done by default: Finish, Done → completed at 100%', () => {
     const { onSaveAndContinue, onComplete, onFinishAt } = setup();
     let taps = 0;
     click(button('Finish')); taps++;
-    click(button('Save')); taps++;
-    expect(taps).toBeLessThanOrEqual(2);
-    expect(onSaveAndContinue).toHaveBeenCalledTimes(1);
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(progressSlider()).toHaveAttribute('aria-valuenow', '100');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    click(button('Done')); taps++;
+    expect(taps).toBe(2);
+    expect(onComplete).toHaveBeenCalledWith(24 * 60, 100);
+    expect(onSaveAndContinue).not.toHaveBeenCalled();
     expect(onFinishAt).not.toHaveBeenCalled();
-    const [elapsed, progress, note] = onSaveAndContinue.mock.calls[0];
-    expect(elapsed).toBe(24 * 60);
-    expect(progress).toBe(65); // task progress is kept, never invented
-    expect(note).toBeUndefined();
   });
 
-  it('the optional one line travels with Save; Enter saves too', () => {
-    const { onSaveAndContinue } = setup();
+  it('dragging the bar below 100% keeps the task open: the session is logged with that progress', () => {
+    const { onSaveAndContinue, onComplete } = setup();
     click(button('Finish'));
-    const input = screen.getByLabelText('What did you do?');
-    fireEvent.change(input, { target: { value: '  wired the API  ' } });
-    act(() => { fireEvent.keyDown(input, { key: 'Enter' }); });
-    expect(onSaveAndContinue.mock.calls[0][2]).toBe('wired the API');
+    nudgeDown(8); // 100 → 60 in 5% steps
+    expect(screen.getByTestId('focus-progress-value')).toHaveTextContent('60%');
+    click(button('Save 60%'));
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onSaveAndContinue).toHaveBeenCalledWith(24 * 60, 60);
   });
 
-  it('"Task is done" completes the task at 100%', () => {
+  it('back up to 100% means done again', () => {
     const { onComplete } = setup();
     click(button('Finish'));
-    click(screen.getByRole('checkbox', { name: 'Task is done' }));
-    click(button('Save'));
+    nudgeDown(2);
+    act(() => { fireEvent.keyDown(progressSlider(), { key: 'End' }); });
+    click(button('Done'));
     expect(onComplete).toHaveBeenCalledWith(24 * 60, 100);
   });
 
-  it('no jargon or stale numbers: no Seed stage, no past "Ends at", no "Previously"', () => {
+  it('no pile of text: no note, no "Task is done", no growth sentence, no "focused", no stale numbers', () => {
     setup();
-    const text = document.body.textContent ?? '';
-    expect(text).not.toMatch(/Seed|Sprout|Ends at|Previously|Task 65%/);
+    let text = document.body.textContent ?? '';
+    expect(text).not.toMatch(/Seed|Sprout|Ends at|Previously|Task 65%|focused|about \d/);
     expect(text).toContain('Draft project notes');
     expect(screen.getByTestId('focus-clock')).toHaveTextContent('24:00');
+    click(button('Finish'));
+    text = document.body.textContent ?? '';
+    expect(text).not.toMatch(/What did you do|Task is done|sapling|grown/);
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('every control is at least 44px tall and the sheet respects reduced motion', () => {
+  it('every control is at least 44px tall and the card respects reduced motion', () => {
     setup();
     for (const b of screen.getAllByRole('button')) expect(b.className).toMatch(/\bh-11\b|\bh-12\b|\bh-14\b/);
     expect(screen.getByTestId('focus-panel').className).toContain('motion-reduce:animate-none');
     click(button('Finish'));
-    for (const b of within(screen.getByTestId('focus-finish-step')).getAllByRole('button')) expect(b.className).toMatch(/\bh-11\b/);
+    for (const b of within(screen.getByTestId('focus-finish-step')).getAllByRole('button')) expect(b.className).toMatch(/\bh-11\b|\bh-12\b/);
   });
 
-  it('is the sheet layout unless the URL asks for another, and the URL is read once', () => {
+  it('has no backdrop; a tap outside the card minimises it, a tap inside does not', () => {
+    const { onMinimize } = setup();
+    expect(screen.queryByTestId('focus-backdrop')).toBeNull();
+    act(() => { fireEvent.pointerDown(screen.getByTestId('focus-clock')); });
+    expect(onMinimize).not.toHaveBeenCalled();
+    act(() => { fireEvent.pointerDown(document.body); });
+    expect(onMinimize).toHaveBeenCalledTimes(1);
+  });
+
+  it('is the card unless the URL asks for classic, and the URL is read once', () => {
     expect(DEFAULT_TIMER_LAYOUT).toBe('b');
     window.history.replaceState(null, '', '/demo-app?timerLayout=a');
-    expect(getTimerLayout()).toBe('a');
-    window.history.replaceState(null, '', '/demo-app?timerLayout=c');
-    expect(getTimerLayout()).toBe('a');
+    expect(getTimerLayout()).toBe('b'); // the old ring layout is gone
     resetTimerLayoutForTests();
+    window.history.replaceState(null, '', '/demo-app?timerLayout=c');
+    expect(getTimerLayout()).toBe('c');
     window.history.replaceState(null, '', '/demo-app?timerLayout=zzz');
-    expect(getTimerLayout()).toBe('b');
+    expect(getTimerLayout()).toBe('c');
   });
 });
 
@@ -136,7 +157,7 @@ describe('the finish step', () => {
   it('opens straight from the pill (initialStep=finish)', () => {
     setup({ initialStep: 'finish' });
     expect(screen.getByTestId('focus-finish-step')).toBeTruthy();
-    expect(screen.getByText('What did you do?')).toBeTruthy();
+    expect(button('Done')).toBeTruthy();
   });
 
   it('Keep going returns to the running timer without saving', () => {
@@ -163,15 +184,13 @@ describe('the finish step', () => {
     // The end is a time field on the finish screen itself, no "change" step first.
     fireEvent.change(screen.getByLabelText('End time'), { target: { value: '14:50' } });
     expect(screen.getByTestId('focus-finish-duration')).toHaveTextContent('14m');
-    fireEvent.change(screen.getByLabelText('What did you do?'), { target: { value: 'outline' } });
-    click(button('Save'));
+    click(button('Done'));
     expect(onSaveAndContinue).not.toHaveBeenCalled();
-    const [elapsed, progress, completed, iso, note] = onFinishAt.mock.calls[0];
+    const [elapsed, progress, completed, iso] = onFinishAt.mock.calls[0];
     expect(new Date(iso).getTime()).toBe(new Date(2026, 5, 10, 14, 50, 0).getTime());
     expect(elapsed).toBe(14 * 60);
-    expect(progress).toBe(65);
-    expect(completed).toBe(false);
-    expect(note).toBe('outline');
+    expect(progress).toBe(100);
+    expect(completed).toBe(true);
   });
 
   it('an end in the future blocks Save instead of saving now', () => {
@@ -179,7 +198,7 @@ describe('the finish step', () => {
     click(button('Finish'));
     fireEvent.change(screen.getByLabelText('End time'), { target: { value: '14:00' } }); // before start: rolls to tomorrow
     expect(screen.getByRole('alert')).toBeTruthy();
-    const save = button('Save') as HTMLButtonElement;
+    const save = button('Done') as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     click(save);
     expect(onFinishAt).not.toHaveBeenCalled();
@@ -193,9 +212,11 @@ describe('the finish step', () => {
     click(button('Finish'));
     expect((screen.getByLabelText('End time') as HTMLInputElement).value).toBe('22:25');
     expect(screen.getByTestId('focus-finish-times')).toHaveTextContent('Yesterday');
-    click(button('Save'));
+    nudgeDown(1);
+    click(button('Save 95%'));
     expect(onSaveAndContinue).not.toHaveBeenCalled();
     expect(new Date(onFinishAt.mock.calls[0][3]).getTime()).toBe(new Date(2026, 5, 9, 22, 25, 0).getTime());
+    expect(onFinishAt.mock.calls[0].slice(1, 3)).toEqual([95, false]);
   });
 
   it('pausing keeps the same card: Resume replaces Pause and the break is explained', () => {
@@ -220,17 +241,6 @@ describe('the finish step', () => {
   });
 });
 
-describe('ring layout (a) has the same core', () => {
-  it('ring, time, Pause, Finish; stop + save in 2 taps', () => {
-    const { onSaveAndContinue } = setup({ layout: 'a' });
-    expect(screen.getByTestId('focus-ring')).toBeTruthy();
-    expect(screen.getAllByRole('button')).toHaveLength(3);
-    click(button('Finish'));
-    click(button('Save'));
-    expect(onSaveAndContinue).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('the running pill', () => {
   const pill = (over: Partial<Todo> = {}, extra: Record<string, unknown> = {}) => render(
     <LanguageProvider>
@@ -245,7 +255,7 @@ describe('the running pill', () => {
     expect(chip.textContent).not.toMatch(/\d\d:\d\d/);
   });
 
-  it('with onFinish, its button opens Finish (stop + save from the pill: Finish, Save)', () => {
+  it('with onFinish, its button opens Finish (stop from the pill: Finish, Done)', () => {
     const onFinish = vi.fn();
     const onClick = vi.fn();
     pill({}, { onFinish, onClick });

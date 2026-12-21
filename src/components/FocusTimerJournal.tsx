@@ -207,7 +207,7 @@ export interface TimerBubbleFinishProps {
 /**
  * The small Finish beside the phone's bubble (owner: "可以加 finish"): the full
  * page's primary pencilled oval, smaller but still a 44px tap target. It opens
- * the timer straight on "What did you do?" + Save, and never also opens the bubble.
+ * the timer straight on its finish step, and never also opens the bubble.
  */
 export function TimerBubbleFinish({ title, zh, onFinish }: TimerBubbleFinishProps) {
   const word = zh ? '结束' : 'Finish';

@@ -97,18 +97,18 @@ test.describe('global timer chip (390x844)', () => {
     expect(finishBox.y + finishBox.height).toBeLessThanOrEqual(dock.y + 1);
   });
 
-  test('the Finish on the chip on another page opens the Save step', async ({ page }) => {
+  test('the Finish on the chip on another page opens the finish step; Done ends it', async ({ page }) => {
     await openDemo(page);
     await startTimerAndMinimize(page);
     await goTo(page, 'Calendar');
     await page.getByTestId('floating-timer-finish').filter({ visible: true }).click();
-    await expect(page.getByText('What did you do?')).toBeVisible();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('focus-finish-step')).toBeVisible();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByTestId('focus-panel')).toHaveCount(0);
     await expect(chips(page)).toHaveCount(0);
   });
 
-  test('tapping the chip on another page opens the small sheet', async ({ page }) => {
+  test('tapping the chip on another page opens the focus card', async ({ page }) => {
     await openDemo(page);
     await startTimerAndMinimize(page);
     await goTo(page, 'Calendar');

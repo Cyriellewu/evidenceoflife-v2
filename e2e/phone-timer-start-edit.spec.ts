@@ -4,7 +4,7 @@ import { pickTodayPane } from './support/phone';
 import { openStress, shot, STRESS, taskRow } from './support/stress';
 
 // Phone matrix: "I only started the timer at 4, but I really began at 2." The
-// running sheet has a quiet "Started 16:00" line under the clock; one tap opens
+// running card has a quiet "from 16:00" under the clock; one tap opens
 // small chips (−1h, −15m, −5m, +5m), the clock follows at once, and the saved
 // session is ~2 h starting at 14:00. On the finish screen start and end are
 // plain time fields beside each other (one screen, no "change" step).
@@ -29,7 +29,7 @@ test.describe('Correcting the timer start @phone', () => {
     await expect(panel).toHaveAttribute('data-layout', 'b');
 
     const line = page.getByTestId('focus-start-line');
-    await expect(line).toContainText('Started 16:00');
+    await expect(line).toContainText('from 16:00');
     await expectTapTarget(line, 44);
     await line.click();
     const chips = page.getByTestId('focus-start-chips');
@@ -42,15 +42,17 @@ test.describe('Correcting the timer start @phone', () => {
     await earlier1h(page).click();
     await earlier1h(page).click();
     await expect(page.getByTestId('focus-clock')).toHaveText(/^2:01:\d\d$/);
-    await expect(line).toContainText('Started 14:00');
+    await expect(line).toContainText('from 14:00');
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(chips).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
 
     await page.getByTestId('focus-finish').click();
-    await expect(page.getByText('What did you do?')).toBeVisible();
     await expect(page.getByLabel('Start time')).toHaveValue('14:00');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    // Keep the task open (bar below 100%) so the toast and the Recap row show the session.
+    await page.getByRole('slider', { name: 'Progress' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.getByRole('button', { name: 'Save 95%', exact: true }).click();
     await expect(page.getByTestId('focus-panel')).toHaveCount(0);
     await expect(page.getByText(/^Saved 12[01] min/)).toBeVisible();
 
@@ -60,7 +62,7 @@ test.describe('Correcting the timer start @phone', () => {
     await expect(row.getByText(/^2h( ?1m)?$/)).toBeVisible();
   });
 
-  test('finish screen: start and end are time fields there; a start past the 8 h cap blocks Save', async ({ page }) => {
+  test('finish screen: start and end are time fields there; a start past the 8 h cap blocks Done', async ({ page }) => {
     await startAtFour(page);
     await page.getByTestId('floating-timer-finish').filter({ visible: true }).click();
     const start = page.getByLabel('Start time');
@@ -70,11 +72,13 @@ test.describe('Correcting the timer start @phone', () => {
     // The earliest start is 08:02 (8 h back).
     await start.fill('07:00');
     await expect(page.getByRole('alert')).toContainText("Start can't be earlier than");
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await expect(page.getByTestId('focus-save')).toBeDisabled();
     await start.fill('15:00');
     await expect(page.getByTestId('focus-finish-step')).toContainText('1h 1m');
     await expectNoHorizontalOverflow(page);
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('slider', { name: 'Progress' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.getByRole('button', { name: 'Save 95%', exact: true }).click();
     await expect(page.getByText(/^Saved 6[01] min/)).toBeVisible();
   });
 });
