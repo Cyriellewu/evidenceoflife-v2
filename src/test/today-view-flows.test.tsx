@@ -557,18 +557,25 @@ describe('TodayView header date (owner restored it after pm-09)', () => {
   });
 });
 
-describe('TodayView daily painting label (owner: "a bit confusing")', () => {
-  it('says what the image is and credits it under the painting, not as a cut-off pill on it', () => {
+describe('TodayView daily painting credit (owner: "the name used to be inside the painting")', () => {
+  it('credits the painting in a small caption inside the image, with no "Painting of the day" label', () => {
     renderToday();
     const header = screen.getByTestId('today-header');
     const credit = within(header).getByTestId('today-artwork-credit');
-    expect(credit).toHaveTextContent('Painting of the day');
+    // Owner: "每日一画不要" — the label is gone; the credit is only title and artist.
+    expect(header).not.toHaveTextContent(/Painting of the day|每日一画/);
+    expect(credit.textContent).toMatch(/\S, \S/);
     expect(credit.getAttribute('href')).toMatch(/^https:\/\/www\.artic\.edu\/artworks\/\d+$/);
-    // Rejected: a frosted glass pill over the painting that truncated the title.
-    expect(credit.className).not.toMatch(/truncate|backdrop-blur|absolute/);
+    // Inside the painting's frame (beside the image), not its own block under it.
+    expect(credit.parentElement?.querySelector('img')).not.toBeNull();
+    expect(credit.className).toContain('absolute');
+    expect(credit.className).toContain('text-caption2');
+    // Never a cut-off one-liner or a glass pill: wraps to two lines, full text in title.
+    expect(credit.className).not.toMatch(/truncate|backdrop-blur|rounded-full|uppercase/);
+    expect(credit.getAttribute('title')).toContain(credit.textContent?.split(',')[0]?.trim() ?? '');
   });
 
-  it('shows no painting label for the owner\'s own header image', () => {
+  it('shows no painting credit for the owner\'s own header image', () => {
     renderToday({ homepageImageUrl: 'https://example.com/me.jpg' });
     expect(screen.queryByTestId('today-artwork-credit')).not.toBeInTheDocument();
   });
