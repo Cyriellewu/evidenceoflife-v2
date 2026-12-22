@@ -505,9 +505,12 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     () => mergeGoogleWithImported(dateImportedEvents, googleDayEvents),
     [dateImportedEvents, googleDayEvents],
   );
-  // Running timers for the shell chip + overlay: this day's, plus one that
-  // started yesterday and is still going (same rule the Plan view uses).
-  const activeTimerTodos = useMemo(() => collectRunningTodos(todos, prevDayTodos), [todos, prevDayTodos]);
+  // Running timers for the shell chip + overlay: this day's, plus any on a task
+  // filed on an earlier day (carried over, or started yesterday) that is still going.
+  const activeTimerTodos = useMemo(
+    () => collectRunningTodos(todos, [...pastDayOpenTodos, ...(prevDayTodos || [])]),
+    [todos, pastDayOpenTodos, prevDayTodos],
+  );
   // Step timers aren't todos; give them a capsule too (tap opens Plan).
   const runningSteps = useMemo(() => collectRunningSteps(stepsByParent, todos), [stepsByParent, todos]);
   // /demo-app (publicDemo) runs real timers; only the scripted landing embeds don't.

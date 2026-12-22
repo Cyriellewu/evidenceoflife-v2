@@ -29,16 +29,30 @@ let spies: Spies;
 let carryExtra = false;
 let restingExtra = false;
 let withMoments = false;
+// A carried task held in state, so updateTodo patches it like useTodos patches pastDayOpenTodos.
+let carryLive = false;
 function Harness() {
   const api = useTodos(DATE, { sideEffects: false });
   const apiRef = useRef(api);
   apiRef.current = api;
+  const [liveCarry, setLiveCarry] = useState<typeof api.todos>([]);
   // Created once per render tree so call history survives re-renders.
   const [stable] = useState(() => {
     const wrap = <K extends keyof Spies>(key: K) =>
       vi.fn((...args: unknown[]) => (apiRef.current[key] as (...a: unknown[]) => unknown)(...args));
-    return { addTodo: wrap('addTodo'), updateTodo: wrap('updateTodo'), deleteTodo: wrap('deleteTodo'), restoreTodo: wrap('restoreTodo') };
+    const update = wrap('updateTodo');
+    const updateTodo = vi.fn((id: string, patch: Partial<(typeof api.todos)[number]>) => {
+      setLiveCarry(rows => rows.map(t => (t.id === id ? { ...t, ...patch } : t)));
+      return update(id, patch);
+    });
+    return { addTodo: wrap('addTodo'), updateTodo, deleteTodo: wrap('deleteTodo'), restoreTodo: wrap('restoreTodo') };
   });
+  if (carryLive && liveCarry.length === 0 && api.todos[0]) {
+    setLiveCarry([{
+      ...api.todos[0], id: 'carry-live', title: 'LeetCode carried', date: '2026-06-07', is_completed: false, parent_due_id: null,
+      timer_started_at: null, timer_ended_at: null, timer_seconds: 0, plan_started_at: null, plan_ended_at: null,
+    }]);
+  }
   Object.assign(spies, stable);
   return (
     <>
@@ -53,7 +67,7 @@ function Harness() {
               timer_started_at: new Date(Date.now() - 30 * 60_000).toISOString(),
               timer_ended_at: new Date(Date.now() - 60_000).toISOString(), timer_seconds: 1200,
             }]
-            : api.pastDayOpenTodos}
+            : carryLive ? [...api.pastDayOpenTodos, ...liveCarry] : api.pastDayOpenTodos}
         onAddMoment={withMoments ? (async () => null) : undefined}
         stepsByParent={api.stepsByParent}
         toggleRecurring={api.toggleRecurring}
@@ -94,7 +108,7 @@ beforeEach(() => {
   localStorage.setItem('app-language', 'en');
   localStorage.setItem('plan-list-default', 'grouped');
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; restingExtra = false; withMoments = false; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; restingExtra = false; withMoments = false; carryLive = false; });
 
 describe('PlanView tasks', () => {
   it('the composer has the shared "+" that opens one inline row of options (no sheet)', async () => {
@@ -314,6 +328,21 @@ describe('PlanView type and carried-over marker', () => {
     // Same flex row as the title, so it adds no line to the card.
     expect(marker.parentElement).toBe(title.parentElement);
     expect(marker.parentElement).toHaveClass('flex', 'items-baseline');
+  });
+});
+
+describe('PlanView timer on a task carried over from an earlier day (owner report)', () => {
+  it('starting it shows the running timer: the pill floats and the row reads as timing', async () => {
+    carryLive = true;
+    renderPlan();
+    await screen.findByText('LeetCode carried');
+    const row = screen.getByText('LeetCode carried').closest('[draggable]') as HTMLElement;
+    expect(document.querySelector('[data-floating-timer]')).toBeNull();
+    fireEvent.click(within(row).getByTestId('task-timer-button'));
+    await waitFor(() => expect(spies.updateTodo).toHaveBeenCalledWith('carry-live', expect.objectContaining({ timer_ended_at: null })));
+    await waitFor(() => expect(document.querySelector('[data-floating-timer]')).not.toBeNull());
+    expect(document.querySelector('[data-floating-timer]')).toHaveTextContent('LeetCode carried');
+    expect(within(row).getByTestId('task-timer-button')).toHaveAttribute('title', 'Show timer');
   });
 });
 
