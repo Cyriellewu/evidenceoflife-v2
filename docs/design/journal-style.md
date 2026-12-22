@@ -727,3 +727,8 @@ Owner: "电脑上 text 和 recap 的调换也是非常难看" (on the desktop, t
 - All three are plain `role=tablist` / `role=tab` buttons with `aria-selected`, arrow keys move between them, and keep the `today-mode-toggle-plan` / `today-mode-toggle-recap` test ids. No sliding thumb, so nothing animates across.
 - **Rejected:** the sliding pen-stroke underline (owner, above); a single "Recap ⇄" swap link (arrows read as chevrons and it hides which mode you are in); a glass pill (rejected before). A first draft of A with a large corner radius pinched the loop into pointed ends; the radius is now small so the ends stay round.
 - The owner's pick becomes the only look and `?modeSwitch` goes.
+
+## Santa hat: brighter, moves more (owner, 2026-12-22)
+Owner: "上面那个圣诞帽可以让它会动一下，然后可以颜色再亮一点，那颜色太深了" (let the hat move, and make it brighter, the colour is too dark).
+- **Now:** a new `--holiday-red` token, a clear Santa red (light `2 74% 55%`, dark `3 78% 62%`), instead of the brick `--destructive` / terracotta. The sway comes every 4s instead of 6s and swings wider (−32° to −9° around the resting −20°), with the pom-pom swinging further behind it. Still off under prefers-reduced-motion.
+- **Rejected:** the brick red / berry terracotta for the hat (too dark, read as brown).

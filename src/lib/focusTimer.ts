@@ -50,9 +50,9 @@ export function isTimerRunning(t: TimerFields, now = Date.now()): boolean {
 }
 
 /**
- * Every timer the shell chip should show: this day's running todos plus one
- * carried over from yesterday that is still going (a cross-midnight session),
- * each once. The predicate is wrapped on purpose: handing it straight to
+ * Every timer the shell chip should show: this day's running todos plus any
+ * from earlier days that are still going (a cross-midnight session, or a task
+ * carried over from an earlier day and started today), each once. The predicate is wrapped on purpose: handing it straight to
  * `filter` feeds the array index in as `now`, and every timer then reads as
  * "starts in the future", so no chip ever showed outside the Plan view.
  */
@@ -62,9 +62,12 @@ export function collectRunningTodos<T extends { id: string; timer_started_at: st
   now = Date.now(),
 ): T[] {
   const running = todos.filter(t => isTodoTimerRunning(t, now));
-  const carried = (prevDayTodos ?? []).filter(
-    t => isTodoTimerRunning(t, now) && !todos.some(td => td.id === t.id),
-  );
+  const seen = new Set(todos.map(t => t.id));
+  const carried = (prevDayTodos ?? []).filter(t => {
+    if (seen.has(t.id) || !isTodoTimerRunning(t, now)) return false;
+    seen.add(t.id);
+    return true;
+  });
   return [...running, ...carried];
 }
 

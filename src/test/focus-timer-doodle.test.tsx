@@ -173,6 +173,11 @@ describe('collectRunningTodos (what the shell chip is built from)', () => {
     const prev = [todo({ id: 'a' }), todo({ id: 'night', timer_started_at: minutesAgo(600) })];
     expect(collectRunningTodos(today, prev, now).map(t => t.id)).toEqual(['a', 'night']);
   });
+
+  it('lists a running carried-over task once even when it is in both earlier-day lists', () => {
+    const carried = todo({ id: 'leetcode', timer_started_at: minutesAgo(1) });
+    expect(collectRunningTodos([], [carried, carried], now).map(t => t.id)).toEqual(['leetcode']);
+  });
 });
 
 describe('collectRunningSteps (shell capsule for sub-step timers)', () => {
