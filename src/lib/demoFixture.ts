@@ -11,6 +11,11 @@
 // the query string) keeps the fixture.
 import type { Todo, TodoStep } from '@/hooks/useTodos';
 import type { Moment } from '@/types';
+import libraryImage from '@/assets/demo/library.webp';
+import coffeeImage from '@/assets/demo/coffee.webp';
+import pastryImage from '@/assets/demo/pastry.webp';
+import riverImage from '@/assets/demo/river.webp';
+import cathedralImage from '@/assets/demo/cathedral.webp';
 
 export const STRESS_FIXTURE: boolean =
   typeof window !== 'undefined' &&
@@ -293,6 +298,31 @@ export function buildSessionMoments(day: string = STRESS_DAY): Moment[] {
       photos: [],
       tags: ['focus-session'],
       ...span('11:40', '12:31'),
+    },
+    // The owner's desktop Recap report: a one-word moment with five photos next to task slips,
+    // and a two-photo moment (prints drawn together, words right with them).
+    {
+      id: 'sessions-moment-cozy',
+      date: day,
+      text: 'cozy',
+      photos: [riverImage, libraryImage, cathedralImage, coffeeImage, pastryImage],
+      tags: ['life'],
+      createdAt: at('16:23'),
+      timer_started_at: at('16:23'),
+      timer_ended_at: null,
+      timer_seconds: 0,
+      location: { name: '3333 Broadway', lat: 40.8183, lng: -73.9561, category: 'other' },
+    },
+    {
+      id: 'sessions-moment-pair',
+      date: day,
+      text: 'Walked home the long way',
+      photos: [cathedralImage, riverImage],
+      tags: ['life'],
+      createdAt: at('18:05'),
+      timer_started_at: at('18:05'),
+      timer_ended_at: null,
+      timer_seconds: 0,
     },
     {
       id: 'sessions-moment-solo',

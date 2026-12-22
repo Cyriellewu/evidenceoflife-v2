@@ -48,7 +48,26 @@ interface CollageProps {
   onReorder?: (photos: string[]) => void;
   /** Phone layout C: a stack of prints spans its column instead of stopping at 300px. */
   fill?: boolean;
+  /**
+   * Wide Today Recap only, several photos (temporary `?recapDesk=a|b`, owner to choose):
+   * 'a' a small fanned pile of up to 3 prints, 'b' every print laid out in equal rows (up to 6).
+   * Both fill their column. Leave it out for the phone, Calendar and Profile look.
+   */
+  desk?: RecapDeskLook;
 }
+
+export type RecapDeskLook = 'a' | 'b';
+
+/** Desktop pile (`desk="a"`): this many prints are fanned out; the rest are a quiet "+N" beside it. */
+export const DESK_FAN_MAX = 3;
+/** Desktop rows (`desk="b"`): this many prints are laid out; the rest are a quiet "+N" under them. */
+export const DESK_GRID_MAX = 6;
+
+/** Fan geometry by print count (prints are 52% wide): left edge (% of the column), tilt (deg) and stacking order. The first photo is the top print; the last ~8% is left for "+N". */
+const FAN: Record<number, { left: number; tilt: number; z: number }[]> = {
+  2: [{ left: 0, tilt: -2, z: 2 }, { left: 38, tilt: 3, z: 1 }],
+  3: [{ left: 20, tilt: -1, z: 3 }, { left: 0, tilt: -5, z: 1 }, { left: 40, tilt: 5, z: 2 }],
+};
 
 /** A round postmark: one hand-drawn ring around the place and the date. Decorative (the info is in the image alt). */
 export function KeepsakePostmark({ place, date }: KeepsakePostmarkInfo) {
@@ -109,10 +128,11 @@ interface PrintTileProps {
   overlay?: ReactNode;
   onOpen?: (index: number) => void;
   swappable: boolean;
+  style?: CSSProperties;
 }
 
 /** One print of the collage. With `swappable`, it is both a drag handle and a drop target. */
-function PrintTile({ id, index, photo, alt, className, caption, overlay, onOpen, swappable }: PrintTileProps) {
+function PrintTile({ id, index, photo, alt, className, caption, overlay, onOpen, swappable, style }: PrintTileProps) {
   const drag = useDraggable({ id, disabled: !swappable });
   const drop = useDroppable({ id, disabled: !swappable });
   const setRef = (el: HTMLElement | null) => { drag.setNodeRef(el); drop.setNodeRef(el); };
@@ -126,7 +146,7 @@ function PrintTile({ id, index, photo, alt, className, caption, overlay, onOpen,
       data-main={index === 0 ? 'true' : undefined}
       data-captioned={caption ? 'true' : undefined}
       data-swap-target={target ? 'true' : undefined}
-      style={t ? { transform: `translate3d(${t.x}px, ${t.y}px, 0)` } : undefined}
+      style={t ? { ...style, transform: `translate3d(${t.x}px, ${t.y}px, 0)` } : style}
       className={cn(
         TILE,
         // A captioned print is the photo plus its foot; the foot grows with a second line, the photo gives way.
@@ -161,7 +181,7 @@ function PrintTile({ id, index, photo, alt, className, caption, overlay, onOpen,
  * first photo is the main (big) print; with `onReorder`, a long-press drag of
  * one print onto another swaps them.
  */
-export function RecapPhotoCollage({ photos: given, alt, onOpen, className, kind = 'photo', postmark, caption, onReorder, fill = false }: CollageProps) {
+export function RecapPhotoCollage({ photos: given, alt, onOpen, className, kind = 'photo', postmark, caption, onReorder, fill = false, desk }: CollageProps) {
   // The new order shows at once; the saved one replaces it when it comes back.
   const [pending, setPending] = useState<string[] | null>(null);
   const givenKey = given.join('\n');
@@ -203,6 +223,63 @@ export function RecapPhotoCollage({ photos: given, alt, onOpen, className, kind 
   const tile = (i: number, cls: string, overlay?: ReactNode) => (
     <PrintTile key={ids[i]} id={ids[i]} index={i} photo={photos[i]} alt={alt} className={cls} caption={i === 0 ? note || undefined : undefined} overlay={overlay} onOpen={onOpen} swappable={swappable} />
   );
+  if (desk && photos.length > 1) {
+    const max = desk === 'a' ? DESK_FAN_MAX : DESK_GRID_MAX;
+    const n = Math.min(photos.length, max);
+    const rest = photos.length - n;
+    const deskSwappable = !!onReorder;
+    const deskTile = (i: number, cls: string, style?: CSSProperties, withCaption = i === 0) => (
+      <PrintTile key={ids[i]} id={ids[i]} index={i} photo={photos[i]} alt={alt} className={cls} caption={withCaption ? note || undefined : undefined} onOpen={onOpen} swappable={deskSwappable} style={style} />
+    );
+    // The photos left over are written on the page in pencil, not a circle over a print.
+    const moreMark = rest > 0 && (
+      <button
+        type="button"
+        data-testid="recap-collage-more"
+        aria-label={`+${rest}`}
+        onClick={onOpen ? () => onOpen(n) : undefined}
+        className="font-handwriting text-subhead tabular-nums text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        +{rest}
+      </button>
+    );
+    if (desk === 'a') {
+      const fan = FAN[n];
+      return (
+        <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+          <div data-testid="recap-collage" data-variant="fan" data-desk="a" className={cn('relative w-full px-1 pt-1', className)}>
+            {/* The top print stays in the flow (it sets the height); the others fan out behind it. */}
+            <div className="relative w-full">
+              {fan.map((f, i) => deskTile(
+                i,
+                cn('aspect-[4/5] w-[52%] rotate-[var(--fan)] motion-reduce:rotate-0', i === 0 ? 'relative' : '!absolute top-0'),
+                { left: `${f.left}%`, zIndex: f.z, '--fan': `${f.tilt}deg` } as CSSProperties,
+              ))}
+            </div>
+            {moreMark && <span className="absolute bottom-1 right-0 z-10">{moreMark}</span>}
+          </div>
+        </DndContext>
+      );
+    }
+    // 'b': every print the same size, in rows: 2 or 4 make two columns, 3, 5 and 6 make three.
+    const cols = n === 2 || n === 4 ? 2 : 3;
+    return (
+      <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+        <div data-testid="recap-collage" data-variant="grid" data-desk="b" className={cn('w-full', className)}>
+          <div className={cn('grid w-full gap-2', cols === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+            {photos.slice(0, n).map((_, i) => deskTile(i, 'aspect-[4/5] w-full rotate-[var(--fan)] motion-reduce:rotate-0', { '--fan': `${[-1, 0.8, -0.6, 1, -0.8, 0.6][i]}deg` } as CSSProperties, false))}
+          </div>
+          {/* The place is written under the prints (a caption on one print would make it taller than the rest). */}
+          {(note || moreMark) && (
+            <div className="mt-1.5 flex items-baseline gap-3 px-0.5">
+              {note && <span aria-hidden data-testid="photo-caption" className="min-w-0 break-words font-caption text-subhead leading-tight text-muted-foreground">{note}</span>}
+              {moreMark && <span className="ml-auto">{moreMark}</span>}
+            </div>
+          )}
+        </div>
+      </DndContext>
+    );
+  }
   return (
     <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onDragStart} onDragEnd={onDragEnd}>
       <div data-testid="recap-collage" data-variant={variant} className={cn('w-full', className)}>
@@ -491,7 +568,7 @@ function JournalEntry({ entryId, timeStr, color, sticker, fresh, onStickerClick,
  * The tilt (print only) and tape corner derive from the entry id, never random per
  * render. Shared by Today's Recap, the Calendar month day page and the Profile.
  */
-export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, written, fullWidth = false, journal = false, mediaFull = false, children }: {
+export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck = false, entryId = '', textLength = 0, editing = false, wide = false, tape = false, cardIndex = 0, headerExtra, sticker = 'star', onStickerClick, stickerLabel, media, mediaSide = 'left', mediaStack = false, mediaBelow = false, collage = false, written, fullWidth = false, journal = false, mediaFull = false, mediaFill = false, children }: {
   fresh?: boolean; /** A dish just stuck on from the food wheel: its sticker presses on once (not under reduced motion). */ stuck?: boolean; timeStr?: string; color: string; isPlanOutline?: boolean; isLast?: boolean; children: ReactNode;
   /** Stable id: the tilt and tape corner are derived from it, never random per render. */
   entryId?: string; textLength?: number; editing?: boolean; wide?: boolean; tape?: boolean; cardIndex?: number; headerExtra?: ReactNode;
@@ -519,6 +596,8 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
   journal?: boolean;
   /** Layout C with `mediaStack`: the prints span the column under the words (phone Calendar day page). */
   mediaFull?: boolean;
+  /** Wide Today Recap, several prints (`RecapPhotoCollage` `desk`): they fill the column and the words sit right under them. */
+  mediaFill?: boolean;
   /** Kept for callers that still pass them; the sticker replaced the dot. */
   nodeVariant?: number; nodeIndex?: number;
 }) {
@@ -637,13 +716,15 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
         data-fresh={fresh ? 'true' : undefined}
         data-testid="recap-entry"
         data-look="print"
-        className={cn('group min-w-0 max-w-full')}
+        data-span={mediaFill || editing ? 'true' : undefined}
+        // Wide Today: a set width, so the entry can sit at either side of its column (the page zigzags).
+        className={cn('group min-w-0 max-w-full', mediaFill ? 'lg:w-full' : mediaBelow && 'lg:w-[272px]')}
       >
-        <div className={cn('flex min-w-0 gap-3', /* Words right under their print (Today, wide): a small gap, not a band. */ mediaBelow ? 'lg:gap-3' : 'lg:gap-6', mediaStack ? 'flex-col lg:flex-row lg:items-center' : 'items-start lg:items-center', mediaBelow ? 'lg:flex-col lg:items-start' : mediaSide === 'right' && 'lg:flex-row-reverse')}>
+        <div className={cn('flex min-w-0 gap-3', /* Words right under their print (Today, wide): a small gap, not a band. */ mediaFill ? 'lg:gap-2' : mediaBelow ? 'lg:gap-3' : 'lg:gap-6', mediaStack ? 'flex-col lg:flex-row lg:items-center' : 'items-start lg:items-center', mediaBelow ? 'lg:flex-col lg:items-start' : mediaSide === 'right' && 'lg:flex-row-reverse')}>
           <div
             data-testid="recap-print"
             style={lean(tilt)}
-            className={cn('relative min-w-0 flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0', mediaBelow ? 'lg:w-full lg:max-w-[260px]' : mediaStack ? 'lg:w-[300px]' : 'lg:w-[300px] lg:max-w-[300px]', mediaStack ? 'w-full max-w-[300px]' : 'w-[54%] max-w-[230px]')}
+            className={cn('relative min-w-0 flex-shrink-0 rotate-[var(--tilt)] motion-reduce:rotate-0', mediaFill ? 'lg:w-full lg:max-w-none' : mediaBelow ? 'lg:w-full lg:max-w-[260px]' : mediaStack ? 'lg:w-[300px]' : 'lg:w-[300px] lg:max-w-[300px]', mediaStack ? 'w-full max-w-[300px]' : 'w-[54%] max-w-[230px]')}
           >
             {tape && <WashiTape corner={tapeCornerFor(entryId)} tilt={tapeTiltFor(entryId)} color={color} />}
             {media}
@@ -664,6 +745,7 @@ export function StreamNode({ timeStr, color, isPlanOutline, fresh = false, stuck
       data-fresh={fresh ? 'true' : undefined}
       data-testid="recap-entry"
       data-look={isWritten ? 'written' : 'note'}
+      data-span={editing || fullWidth ? 'true' : undefined}
       className={cn('group min-w-0 max-w-full', wide ? 'col-span-2' : cardIndex % 2 === 1 && 'mt-3')}
     >
       <div

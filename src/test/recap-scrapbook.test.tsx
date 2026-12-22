@@ -47,6 +47,55 @@ describe('RecapPhotoCollage', () => {
   });
 });
 
+describe('RecapPhotoCollage desk looks (wide Today, ?recapDesk=a|b)', () => {
+  it.each([
+    [2, 2, null],
+    [3, 3, null],
+    [5, 3, '+2'],
+  ])('a: %i photos fan out %i prints, no circle over a print', (n, shown, more) => {
+    const onOpen = vi.fn();
+    render(<RecapPhotoCollage desk="a" photos={photos(n)} alt="Cozy · 16:23" caption="3333 Broadway" onOpen={onOpen} />);
+    expect(screen.getByTestId('recap-collage')).toHaveAttribute('data-variant', 'fan');
+    expect(screen.getAllByTestId('photo-thumb')).toHaveLength(shown);
+    // The place is written on the top print only.
+    expect(screen.getAllByTestId('photo-caption')).toHaveLength(1);
+    const mark = screen.queryByTestId('recap-collage-more');
+    if (more) {
+      expect(mark).toHaveTextContent(more);
+      // Written beside the pile, not laid over a photo.
+      expect(mark!.closest('[data-testid="photo-thumb"]')).toBeNull();
+      fireEvent.click(mark!);
+      expect(onOpen).toHaveBeenCalledWith(shown);
+    } else expect(mark).toBeNull();
+  });
+
+  it.each([
+    [2, 'grid-cols-2'],
+    [4, 'grid-cols-2'],
+    [5, 'grid-cols-3'],
+  ])('b: %i photos are all laid out as equal prints (%s)', (n, cols) => {
+    render(<RecapPhotoCollage desk="b" photos={photos(n)} alt="Cozy · 16:23" caption="3333 Broadway" />);
+    const collage = screen.getByTestId('recap-collage');
+    expect(collage).toHaveAttribute('data-variant', 'grid');
+    expect(collage.innerHTML).toContain(cols);
+    expect(screen.getAllByTestId('photo-thumb')).toHaveLength(n);
+    expect(screen.queryByTestId('recap-collage-more')).toBeNull();
+    // The place is written once, under the prints, not on one of them.
+    expect(screen.getByTestId('photo-caption').closest('[data-testid="photo-thumb"]')).toBeNull();
+  });
+
+  it('b: more than six photos show six and a written "+N"', () => {
+    render(<RecapPhotoCollage desk="b" photos={photos(8)} alt="Trip" />);
+    expect(screen.getAllByTestId('photo-thumb')).toHaveLength(6);
+    expect(screen.getByTestId('recap-collage-more')).toHaveTextContent('+2');
+  });
+
+  it('a single photo ignores the desk look', () => {
+    render(<RecapPhotoCollage desk="b" photos={photos(1)} alt="One" />);
+    expect(screen.getByTestId('recap-collage')).toHaveAttribute('data-variant', 'single');
+  });
+});
+
 describe('RecapPhotoCollage kind="sticker" (keepsake)', () => {
   it('draws one frameless sticker with a shadow, and the same testids', () => {
     render(<RecapPhotoCollage kind="sticker" photos={['data:image/webp;base64,AAAA']} alt="Keepsake: cup" postmark={{ place: 'Joe Coffee', date: 'Apr 8' }} />);
