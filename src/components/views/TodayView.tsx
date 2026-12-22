@@ -20,7 +20,6 @@ import { Moment, MomentLinkPreview, TodayMode } from '@/types';
 import { Todo } from '@/hooks/useTodos';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
-import { getArtCreditPlacement } from '@/lib/artCredit';
 import { normalizeUrl, extractFirstUrl } from '@/lib/linkUtils';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -629,8 +628,6 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   }, [dailyArtwork.imageUrl, homepageImageUrl]);
   const shownArtwork = homepageImageUrl ? undefined : artworkForSrc(headerImageSrc, artworkCandidates);
   const holidayDecor = useHolidayDecor();
-  // Temporary owner comparison switch, read once per load.
-  const artCredit = useMemo(() => getArtCreditPlacement(), []);
   // Christmas in look a: a little hat on the day numeral instead of the holly before the month.
   const santaHat = holidayDecor?.variant === 'a' && holidayDecor.holiday === 'christmas';
   const [hatHop, setHatHop] = useState(0);
@@ -1366,9 +1363,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       />
       {/* Date + painting — balanced split on phone (image leads, date breathes).
           The painting's credit is a small caption inside it, on a soft scrim
-          (owner: a credit under it wasted a whole block). ?artCredit=inside-top
-          moves it to the top edge while the owner compares. */}
-      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header" data-art-credit={artCredit}>
+          (owner: a credit under it wasted a whole block). */}
+      <div className="shrink-0 overflow-hidden px-3 pb-1.5 pt-2 sm:px-6" data-testid="today-header">
         <div
           className="grid grid-cols-[64%_minmax(0,1fr)] items-stretch gap-x-3 sm:gap-x-5 md:grid-cols-[50%_minmax(0,1fr)] lg:grid-cols-[62%_minmax(0,1fr)]"
         >
@@ -1410,13 +1406,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                   draggable={false}
                   data-testid="today-artwork-credit"
                   title={`${shownArtwork.title} — ${shownArtwork.artist}, ${shownArtwork.year}`}
-                  className={cn(
-                    'absolute inset-x-0 z-[2] block px-2.5 text-caption2 text-white [text-shadow:0_1px_2px_hsl(var(--overlay-backdrop))] from-[hsl(var(--overlay-backdrop))] to-transparent',
-                    // Inside-top steps below the garland / snow cap and left of the corner motif.
-                    artCredit === 'inside-top'
-                      ? cn('top-0 bg-gradient-to-b pb-4', holidayDecor?.variant === 'b' ? 'pt-6' : holidayDecor?.variant === 'c' ? 'pr-8 pt-3' : 'pt-1.5')
-                      : 'bottom-0 bg-gradient-to-t pb-1.5 pt-4',
-                  )}
+                  className="absolute inset-x-0 bottom-0 z-[2] block bg-gradient-to-t from-[hsl(var(--overlay-backdrop))] to-transparent px-2.5 pb-1.5 pt-4 text-caption2 text-white [text-shadow:0_1px_2px_hsl(var(--overlay-backdrop))]"
                 >
                   <span className="line-clamp-2 break-words">
                     <i>{shownArtwork.title}</i>, {shownArtwork.artist}

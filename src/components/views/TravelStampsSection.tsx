@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
 import { CollectibleStamp } from '@/components/map/CollectibleStamp';
 import { getStampStyle } from '@/lib/stampStyle';
-import { getAlbumLayout } from '@/lib/albumLayout';
-import { LoosePage, PassportPages, ScrapbookPage, StockBookPage } from '@/components/views/TravelAlbumPages';
 import { useStampDate } from '@/hooks/useStampDate';
 import { useLanguage } from '@/hooks/useLanguage';
 import { citiesByCountry, countryStampName, stampLabel, type CityStamp, type TravelStamps } from '@/lib/travelStamps';
@@ -24,23 +22,11 @@ export function TravelStampsSection({ stamps, onOpenCity }: {
   // The same engraved stamps as the Map's Visited cities list.
   const look = useMemo(() => getStampStyle(), []);
   const open = (c: CityStamp) => onOpenCity?.(c.id, c.lat != null && c.lng != null ? { name: c.city, lat: c.lat, lng: c.lng } : undefined);
-  const layout = useMemo(() => getAlbumLayout(), []);
 
   if (stamps.cities.length === 0) {
     return (
       <div data-testid="travel-section" className="flex min-h-[50vh] items-center justify-center">
         <p data-testid="travel-invite" className="max-w-[18rem] text-center text-footnote text-muted-foreground">{t('travel.emptyHint')}</p>
-      </div>
-    );
-  }
-
-  if (layout !== 'default') {
-    return (
-      <div data-testid="travel-section" data-album={layout}>
-        {layout === 'loose' ? <LoosePage stamps={stamps} look={look} open={open} />
-          : layout === 'a' ? <StockBookPage stamps={stamps} look={look} open={open} />
-            : layout === 'b' ? <PassportPages stamps={stamps} open={open} />
-              : <ScrapbookPage stamps={stamps} look={look} open={open} />}
       </div>
     );
   }

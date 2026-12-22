@@ -213,7 +213,7 @@ export function latestStamps(stamps: TravelStamps, n: number): CityStamp[] {
 export const stampLabel = (name: string, month?: string, year?: string, lang = 'en') =>
   month && year ? `${name}, ${lang === 'zh' ? `${year}年${month}` : `${month} ${year}`}` : name;
 
-// ---- Album pages (temporary `?album=a|b|c`) ------------------------------------
+// ---- Album page ---------------------------------------------------------------
 
 /** The city stamps under each country, countries in first-visit order; cities with no country go last. */
 export function citiesByCountry(stamps: TravelStamps): Array<{ country: CountryStamp | null; cities: CityStamp[] }> {
@@ -224,23 +224,4 @@ export function citiesByCountry(stamps: TravelStamps): Array<{ country: CountryS
   const loose = stamps.cities.filter((c) => !(c.countryCode ?? c.country));
   if (loose.length) out.push({ country: null, cities: loose });
   return out.filter((g) => g.cities.length > 0);
-}
-
-/** The city stamps by the year you first went, newest year first, oldest stamp first inside a year. Undated last. */
-export function citiesByYear(stamps: TravelStamps): Array<{ year: string | null; cities: CityStamp[] }> {
-  const map = new Map<string | null, CityStamp[]>();
-  for (const c of stamps.cities) {
-    const y = c.firstVisit ? c.firstVisit.slice(0, 4) : null;
-    map.set(y, [...(map.get(y) ?? []), c]);
-  }
-  return [...map.entries()]
-    .sort(([a], [b]) => (a && b ? b.localeCompare(a) : a ? -1 : 1))
-    .map(([year, cities]) => ({ year, cities }));
-}
-
-/** "3 visits" / "3 次到访"; empty when no visit is known. */
-export function visitCountText(n: number, lang: string): string {
-  if (n <= 0) return '';
-  if (lang === 'zh') return `${n} 次到访`;
-  return `${n} ${n === 1 ? 'visit' : 'visits'}`;
 }

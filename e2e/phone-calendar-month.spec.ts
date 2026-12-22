@@ -100,7 +100,7 @@ test.describe('Calendar month @phone', () => {
 });
 
 // The stress fixture puts many photos on Apr 8: the day is a stack of at most
-// three prints under its number (picked = a filled circle, `?calType=quiet`), the only number in the cell is the date, and
+// three prints under its number (picked = a filled circle), the only number in the cell is the date, and
 // nothing overflows the page or clips the cell at any phone width.
 test.describe('Calendar month photo stack @phone', () => {
   test('many photos on one day: a stack of at most three prints, one number per cell, nothing overflows or is clipped', async ({ page }) => {

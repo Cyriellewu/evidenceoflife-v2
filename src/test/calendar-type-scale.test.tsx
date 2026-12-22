@@ -24,7 +24,6 @@ vi.mock('@/components/Calendar/WeekView', () => ({ WeekView: () => null }));
 
 import { CalendarView } from '@/components/views/CalendarView';
 import { MonthDayCell } from '@/components/Calendar/MonthDayCell';
-import { getCalendarType } from '@/lib/calendarType';
 
 const mo = (id: string, date: string, time: string, extra: Record<string, unknown> = {}) => ({
   id, date, text: `Note ${id}`, createdAt: `${date}T${time}:00`, tags: [], photos: [] as string[], ...extra,
@@ -39,16 +38,7 @@ const setSearch = (q: string) => window.history.replaceState(null, '', `/${q}`);
 
 afterEach(() => { setSearch(''); langState.lang = 'en'; });
 
-describe('getCalendarType', () => {
-  it('defaults to quiet and accepts compact / classic', () => {
-    expect(getCalendarType('')).toBe('quiet');
-    expect(getCalendarType('?calType=compact')).toBe('compact');
-    expect(getCalendarType('?calType=CLASSIC')).toBe('classic');
-    expect(getCalendarType('?calType=loud')).toBe('quiet');
-  });
-});
-
-describe('Month, quiet (default): one small hierarchy', () => {
+describe('Month: one small hierarchy', () => {
   it('the title is one small line (no display face, which zh bumps to 1.5rem), year muted', () => {
     render(<CalendarView {...props} />);
     const h1 = screen.getByRole('heading', { level: 1 });
@@ -102,28 +92,8 @@ describe('Month, quiet (default): one small hierarchy', () => {
   });
 });
 
-describe('Month, compact and classic', () => {
-  it('compact keeps the journal marks with small type and the small header', () => {
-    setSearch('?calType=compact');
-    render(<CalendarView {...props} />);
-    expect(screen.getByRole('heading', { level: 1 }).className).toContain('text-headline');
-    const picked = cellOf('2026-04-08');
-    expect(picked).toHaveAttribute('data-look', 'compact');
-    expect(within(picked).getByTestId('month-day-loop')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Next day' })).toBeNull();
-  });
-
-  it('classic is the old look: display title and the day heading with arrows', () => {
-    setSearch('?calType=classic');
-    render(<CalendarView {...props} />);
-    expect(screen.getByRole('heading', { level: 1 }).className).toContain('font-display');
-    expect(screen.getByTestId('month-day-title')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next day' })).toBeInTheDocument();
-  });
-});
-
-describe('MonthDayCell quiet: today', () => {
-  const base = { day: new Date('2026-04-08T12:00:00'), inMonth: true, photos: [], count: 0, onSelect: vi.fn(), onOpenDay: vi.fn(), look: 'quiet' as const };
+describe('MonthDayCell: today', () => {
+  const base = { day: new Date('2026-04-08T12:00:00'), inMonth: true, photos: [], count: 0, onSelect: vi.fn(), onOpenDay: vi.fn() };
   it('today picked is a filled accent circle; today not picked is accent ink', () => {
     const { rerender } = render(<MonthDayCell {...base} isToday isSelected />);
     expect(screen.getByTestId('month-day-num').className).toMatch(/bg-primary text-primary-foreground/);
