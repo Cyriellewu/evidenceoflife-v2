@@ -716,17 +716,12 @@ Owner, on the hat: "搞得灵动点" (make it livelier).
 - **Off** under prefers-reduced-motion (the hat simply sits there). CSS only (`.santa-hat*` in `src/index.css`), no JS timers.
 - **Not added:** sparkles, snow puffs or a bell sound (owner dislikes sparkles).
 
-## Desktop Tasks/Recap switch (owner choosing, 2026-12-22)
+## Desktop Tasks/Recap switch: slashed pair (owner picked C, 2026-12-22)
 
-Owner: "电脑上 text 和 recap 的调换也是非常难看" (on the desktop, the Tasks/Recap switch is also very ugly). It was `SlidingSegmented` ink: two words with a short pen stroke sliding under the current one, i.e. an underline tab toggle. The phone keeps its own Day pane pill (`PlanPaneSwitcher`); only the desktop header switch (`TodayModeToggle`) changes.
+Owner: "电脑上 text 和 recap 的调换也是非常难看" (on the desktop, the Tasks/Recap switch is also very ugly). It was `SlidingSegmented` ink: two words with a short pen stroke sliding under the current one, i.e. an underline tab toggle. The phone keeps its own Day pane pill (`PlanPaneSwitcher`); only the desktop header switch (`TodayModeToggle`) changed.
 
-- **Three looks behind a temporary `?modeSwitch=a|b|c` (default a):**
-  - **A, pencilled loop:** "Tasks  Recap" in handwriting (`text-subhead`), the current word in ink inside a soft pencilled loop (`SketchOutline`, primary ink, drawn twice like the phone timer's Pause/Finish ovals), the other muted. No fill, no underline.
-  - **B, paper segment:** one small rounded segment in `bg-muted` with the current half filled `bg-background` and a faint shadow. No glass blur, no border.
-  - **C, slashed pair:** "Tasks / Recap", the current word in ink, the other muted, a faint slash between. No mark at all.
-- All three are plain `role=tablist` / `role=tab` buttons with `aria-selected`, arrow keys move between them, and keep the `today-mode-toggle-plan` / `today-mode-toggle-recap` test ids. No sliding thumb, so nothing animates across.
-- **Rejected:** the sliding pen-stroke underline (owner, above); a single "Recap ⇄" swap link (arrows read as chevrons and it hides which mode you are in); a glass pill (rejected before). A first draft of A with a large corner radius pinched the loop into pointed ends; the radius is now small so the ends stay round.
-- The owner's pick becomes the only look and `?modeSwitch` goes.
+- **Chosen (owner), C, slashed pair:** "Tasks / Recap" in handwriting (`text-subhead`), the current word in ink, the other muted, a faint slash between. No mark, no fill, no underline, nothing slides. Plain `role=tablist` / `role=tab` buttons with `aria-selected`; arrow keys switch; test ids `today-mode-toggle-plan` / `today-mode-toggle-recap`.
+- **Rejected (compared behind a temporary `?modeSwitch=a|b|c`, now removed):** A, the current word inside a pencilled loop (`SketchOutline`); B, a small paper-toned segment with the current half filled `bg-background`. Also rejected: the sliding pen-stroke underline (owner, above), a single "Recap ⇄" swap link (arrows read as chevrons and it hides which mode you are in), and a glass pill (rejected before).
 
 ## Santa hat: brighter, moves more (owner, 2026-12-22)
 Owner: "上面那个圣诞帽可以让它会动一下，然后可以颜色再亮一点，那颜色太深了" (let the hat move, and make it brighter, the colour is too dark).
