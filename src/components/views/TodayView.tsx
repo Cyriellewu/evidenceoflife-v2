@@ -46,7 +46,7 @@ import {
 import monetPainting from '@/assets/monet-impression-sunrise.jpg';
 import dailyPainting from '@/assets/daily-painting.jpg';
 import { HolidayCornerMotif, HolidayGarland, HolidayMotif, HolidayPostmark, HolidaySnow, SantaHat, useHolidayDecor } from '@/components/HolidayDecor';
-import { isSnowyHoliday, parseXmasHatSide } from '@/lib/holidays';
+import { isSnowyHoliday } from '@/lib/holidays';
 import { artworkForSrc, getDailyArtworkCandidates, headerImageAlt, nextHeaderImageSrc, shouldRetryDailyArtwork } from '@/lib/dailyArtwork';
 
 const HEADER_FALLBACKS = { monet: monetPainting, still: dailyPainting };
@@ -633,7 +633,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const artCredit = useMemo(() => getArtCreditPlacement(), []);
   // Christmas in look a: a little hat on the day numeral instead of the holly before the month.
   const santaHat = holidayDecor?.variant === 'a' && holidayDecor.holiday === 'christmas';
-  const xmasHatSide = useMemo(() => parseXmasHatSide(typeof window !== 'undefined' ? window.location.search : ''), []);
+  const [hatHop, setHatHop] = useState(0);
 
   // Sort moments by effective start time (timer_started_at or createdAt), chronologically
   const sortedMoments = useMemo(() => {
@@ -1433,8 +1433,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
             <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col items-end justify-end gap-1 sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
               <span data-testid="today-day-numeral" className="text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {santaHat ? (
-                  <span className="relative inline-block leading-none">
-                    <SantaHat side={xmasHatSide} />
+                  <span className="relative inline-block leading-none" onClick={() => setHatHop((n) => n + 1)}>
+                    <SantaHat hop={hatHop} />
                     {format(today, 'd')}
                   </span>
                 ) : format(today, 'd')}

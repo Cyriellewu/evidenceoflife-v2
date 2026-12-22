@@ -3,7 +3,6 @@ import {
   HOLIDAY_DECOR_KEY,
   holidayFor,
   holidayLabel,
-  parseXmasHatSide,
   isHolidayDecorEnabled,
   parseHolidayParams,
   resolveHolidayDecor,
@@ -135,11 +134,3 @@ describe('holiday decor preference', () => {
   });
 });
 
-describe('parseXmasHatSide', () => {
-  it('defaults to the left corner and reads ?xmasHat=left|right', () => {
-    expect(parseXmasHatSide('')).toBe('left');
-    expect(parseXmasHatSide('?xmasHat=RIGHT')).toBe('right');
-    expect(parseXmasHatSide('?xmasHat=left')).toBe('left');
-    expect(parseXmasHatSide('?xmasHat=top')).toBe('left');
-  });
-});
