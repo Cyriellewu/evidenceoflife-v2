@@ -159,21 +159,9 @@ export function resolveHolidayDecor(
 
 /**
  * Christmas in look `a` (owner, 2026-12-21: "圣诞logo好丑弄个小帽子呗"): the holly
- * sprig before the month is replaced by a small Santa hat perched on the day
- * numeral. Temporary `?xmasHat=left|right` so the owner can pick the corner
- * (default `left`).
+ * sprig before the month is replaced by a small Santa hat perched on the top-left
+ * of the day numeral (owner picked left, 2026-12-22).
  */
-export type XmasHatSide = 'left' | 'right';
-export const DEFAULT_XMAS_HAT_SIDE: XmasHatSide = 'left';
-
-export function parseXmasHatSide(search: string): XmasHatSide {
-  try {
-    const raw = new URLSearchParams(search).get('xmasHat')?.toLowerCase();
-    return raw === 'left' || raw === 'right' ? raw : DEFAULT_XMAS_HAT_SIDE;
-  } catch {
-    return DEFAULT_XMAS_HAT_SIDE;
-  }
-}
 
 /* Device preference, the same localStorage pattern as haptics: on unless turned off. */
 export const HOLIDAY_DECOR_KEY = 'eol.holidayDecor';
