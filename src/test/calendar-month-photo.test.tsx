@@ -64,17 +64,13 @@ const pageDate = () => screen.getByTestId('month-day-page').getAttribute('data-d
 // instead of letting the 5 s default fail a correct test.
 vi.setConfig({ testTimeout: 20_000 });
 
-// These specs pin the journal month wall (`?calType=classic`); the default quiet
-// look is covered in calendar-type-scale.test.tsx.
 beforeEach(() => {
-  window.history.replaceState(null, '', '/?calType=classic');
   vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   vi.setSystemTime(new Date(2026, 3, 8, 12, 0, 0));
   localStorage.clear();
   localStorage.setItem('calendar-default-view', 'month');
 });
 afterEach(() => {
-  window.history.replaceState(null, '', '/');
   vi.useRealTimers();
 });
 
@@ -100,7 +96,7 @@ describe('dayCoverPhoto / stepFocusDay', () => {
 });
 
 describe('Month photo wall', () => {
-  it('a day with photos is a small stack of real prints, cover in front with the date on its paper corner, never a "+n"; the kept moment wins', () => {
+  it('a day with photos is a small stack of real prints, cover in front with the date above it, never a "+n"; the kept moment wins', () => {
     render(<CalendarView {...props} />);
     const c = cell(8);
     expect(c).toHaveAttribute('data-kind', 'photo');
@@ -112,7 +108,7 @@ describe('Month photo wall', () => {
     // The only number in the cell is the date (the old "9+" read like a second date).
     expect(c.textContent).toBe('8');
     expect(within(c).queryByTestId('month-day-more')).toBeNull();
-    expect(within(front).getByTestId('month-day-num')).toHaveTextContent('8');
+    expect(within(c).getByTestId('month-day-num')).toHaveTextContent('8');
     // Three photos on the 8th: three prints, the cover first then the rest in time order; one photo: one print.
     const srcs = Array.from(within(c).getByTestId('month-day-stack').querySelectorAll('img')).map(i => i.getAttribute('src'));
     expect(srcs.sort()).toEqual(['/p/early.jpg', '/p/kept.jpg', '/p/kept2.jpg']);
@@ -125,24 +121,13 @@ describe('Month photo wall', () => {
     expect(front.outerHTML).not.toMatch(/border-white|border-\[3px\]|border-b-\[7px\]|bg-white/);
   });
 
-  it('the numeral is plain text in one type size on days without a photo; on a photo day it is a paper corner, never a filled circle', () => {
-    render(<CalendarView {...props} />);
-    for (const n of [10, 12]) {
-      const num = Array.from(cell(n).querySelectorAll('span')).find(el => el.textContent === String(n) && el.children.length <= 1)!;
-      expect(num.className).toContain('text-subhead');
-      expect(num.className).not.toMatch(/rounded-full|bg-/);
-    }
-    expect(within(cell(8)).getByTestId('month-day-num').className).not.toContain('rounded-full');
-    expect(cell(8).querySelector('.bg-gradient-to-b')).toBeNull();
-  });
-
-  it('a day with entries but no photo gets exactly one mark (a doodle or a dot) in an activity colour: no colour blob, no image', () => {
+  it('a day with entries but no photo gets exactly one mark (a short bar) in an activity colour: no colour blob, no image', () => {
     render(<CalendarView {...props} />);
     const c = cell(10);
     expect(c).toHaveAttribute('data-kind', 'marks');
     expect(within(c).queryByTestId('doodle-blob')).toBeNull();
     expect(within(c).queryByTestId('doodle-node')).toBeNull();
-    expect(within(c).queryAllByTestId('month-day-doodle').length + within(c).queryAllByTestId('month-day-dot').length).toBe(1);
+    expect(within(c).getAllByTestId('month-day-bar')).toHaveLength(1);
     expect(within(c).getByTestId('month-day-marks').children).toHaveLength(1);
     expect(c.querySelector('img')).toBeNull();
   });
@@ -163,28 +148,9 @@ describe('Month photo wall', () => {
     expect(grid.querySelector('img[src="/p/apr30.jpg"]')).not.toBeNull();
   });
 
-  it('circles the picked day in the primary accent (no filled tint): a photo day gets one loop around the whole print; today is underlined only when not picked', () => {
-    render(<CalendarView {...props} />);
-    const stroke = (el: Element) => el.querySelector('path')!.getAttribute('stroke');
-    // Today (the 8th, a photo day) is picked at first: one loop round date and photo, no underline.
-    const loop = within(cell(8)).getByTestId('month-day-loop');
-    expect(stroke(loop)).toContain('--primary');
-    expect(loop.parentElement).toBe(within(cell(8)).getByTestId('month-day-stack'));
-    expect(within(cell(8)).queryByTestId('doodle-underline')).toBeNull();
-    fireEvent.click(cell(10));
-    expect(stroke(within(cell(10)).getByTestId('doodle-circle'))).toContain('--primary');
-    expect(cell(10).className).not.toContain('bg-primary');
-    expect(within(cell(8)).queryByTestId('month-day-loop')).toBeNull();
-    expect(within(cell(8)).getByTestId('doodle-underline')).toBeInTheDocument();
-    expect(cell(10)).toHaveAttribute('aria-pressed', 'true');
-    expect(cell(12).querySelector('[data-testid="doodle-circle"]')).toBeNull();
-    expect(screen.getAllByTestId('doodle-circle')).toHaveLength(1);
-    expect(screen.queryAllByTestId('month-day-loop')).toHaveLength(0);
-  });
-
   it('keeps tap targets at least 44px tall', () => {
     render(<CalendarView {...props} />);
-    expect(cell(8).className).toContain('min-h-[3.75rem]');
+    expect(cell(8).className).toContain('min-h-[3.25rem]');
   });
 });
 
@@ -196,11 +162,8 @@ describe('Month wall layout', () => {
     expect(bar.className).toContain('bg-transparent');
   });
 
-  it('draws faint pencil rules between the weeks without taking a grid cell, and keeps marks inside their cell', () => {
+  it('keeps marks inside their cell', () => {
     render(<CalendarView {...props} />);
-    const rules = screen.getByTestId('month-rules');
-    expect(rules.querySelectorAll('svg').length).toBeGreaterThanOrEqual(4);
-    expect(rules.className).toContain('absolute');
     expect(screen.getAllByTestId('month-day-cell')).toHaveLength(35);
     expect(cell(8).className).toContain('items-center');
     expect(within(cell(8)).getByTestId('month-day-stack').className).not.toContain('absolute');
@@ -217,8 +180,8 @@ describe('Month day page', () => {
     expect(screen.queryByTestId('month-day-agenda')).toBeNull();
     fireEvent.click(cell(10));
     expect(pageDate()).toBe('2026-04-10');
-    expect(screen.getByTestId('month-day-title')).toHaveTextContent('Fri, Apr 10');
-    expect(screen.getByTestId('month-day-page')).toHaveTextContent('2 events');
+    expect(screen.getByTestId('month-day-page')).toHaveTextContent('Fri, Apr 10');
+    expect(screen.getByTestId('month-day-count')).toHaveTextContent('2 events');
   });
 
   it('reuses the phone Recap journal layout: prints under their words, small entries as diary lines', () => {
@@ -248,32 +211,34 @@ describe('Month day page', () => {
     expect(within(empty).getByRole('button', { name: 'Add' })).toBeInTheDocument();
   });
 
-  it('the page heading uses the same display face as the page title, not the handwriting face', () => {
-    render(<CalendarView {...props} />);
-    const cls = screen.getByTestId('month-day-title').className;
-    expect(cls).toContain('font-display');
-    expect(cls).not.toContain('font-handwriting');
-  });
-
-  it('next / previous day buttons step one day', () => {
-    render(<CalendarView {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
-    expect(pageDate()).toBe('2026-04-09');
-    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    expect(pageDate()).toBe('2026-04-07');
-    expect(heading()).toBe('April 2026');
+  it('next / previous day buttons (desktop) step one day', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('min-width: 1024px'), media: query, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(<CalendarView {...props} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+      expect(pageDate()).toBe('2026-04-09');
+      fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+      expect(pageDate()).toBe('2026-04-07');
+      expect(heading()).toBe('April 2026');
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it('crossing a month edge moves the grid with the day, both ways', () => {
     render(<CalendarView {...props} />);
     fireEvent.click(cell(30));
     expect(pageDate()).toBe('2026-04-30');
-    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    fireEvent.keyDown(cell(30), { key: 'ArrowRight' });
     expect(pageDate()).toBe('2026-05-01');
     expect(heading()).toBe('May 2026');
     expect(cell(1)).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    fireEvent.keyDown(cell(1), { key: 'ArrowLeft' });
     expect(pageDate()).toBe('2026-04-30');
     expect(heading()).toBe('April 2026');
     expect(cell(30)).toHaveAttribute('aria-pressed', 'true');
@@ -313,9 +278,9 @@ describe('Month day page', () => {
 
   it('arrow keys step days, but not while typing in a field', () => {
     render(<CalendarView {...props} />);
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Next day' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(cell(8), { key: 'ArrowRight' });
     expect(pageDate()).toBe('2026-04-09');
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Previous day' }), { key: 'ArrowLeft' });
+    fireEvent.keyDown(cell(9), { key: 'ArrowLeft' });
     fireEvent.keyDown(cell(8), { key: 'ArrowLeft' });
     expect(pageDate()).toBe('2026-04-07');
     const input = document.createElement('input');

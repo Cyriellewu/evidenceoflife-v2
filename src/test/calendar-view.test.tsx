@@ -54,10 +54,7 @@ const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 // file headroom instead of letting the 5 s default fail a correct test.
 vi.setConfig({ testTimeout: 20_000 });
 
-// These specs pin the journal month wall (`?calType=classic`); the default quiet
-// look is covered in calendar-type-scale.test.tsx.
 beforeEach(() => {
-  window.history.replaceState(null, '', '/?calType=classic');
   vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   vi.setSystemTime(new Date(2026, 3, 8, 12, 0, 0));
   localStorage.clear();
@@ -165,8 +162,6 @@ describe('CalendarView: month by swipe', () => {
     for (const name of ['Next', 'Previous']) {
       expect(screen.getByRole('button', { name })).toHaveClass('hidden', 'md:inline-flex');
     }
-    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
-    expect(screen.getByRole('button', { name: 'Next' })).not.toHaveClass('hidden');
   });
 
   it('keeps the quiet chevrons for keyboards and screen readers', () => {
@@ -247,37 +242,6 @@ describe('CalendarView: Day and Week swipe through time, not views', () => {
     open('Day');
     swipe(screen.getByTestId('calendar-body'), [200, 200], [260, 420]);
     expect(heading()).toBe('April 8, 2026');
-  });
-});
-
-describe('CalendarView: doodles', () => {
-  it('circles today, and only today', () => {
-    render(<CalendarView {...baseProps} />);
-    const circles = screen.getAllByTestId('doodle-circle');
-    expect(circles).toHaveLength(1);
-    expect(circles[0].closest('button')).toHaveTextContent('8');
-  });
-
-  it('in a month without today there is no underline; the picked day is circled in the accent, with no filled tint', () => {
-    render(<CalendarView {...baseProps} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    const picked = screen.getByRole('button', { name: /^1/, pressed: true });
-    expect(picked).toHaveTextContent('1');
-    expect(picked.className).not.toContain('bg-primary');
-    expect(within(picked).getByTestId('doodle-circle').querySelector('path')!.getAttribute('stroke')).toContain('--primary');
-    expect(screen.getAllByTestId('doodle-circle')).toHaveLength(1);
-  });
-
-  it('circles the picked day (not a tint); today, no longer picked, is underlined', () => {
-    render(<CalendarView {...baseProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /^14/ }));
-    const day = screen.getByRole('button', { name: /^14/ });
-    expect(day.className).not.toContain('bg-primary');
-    expect(within(day).getByTestId('doodle-circle').querySelector('path')!.getAttribute('stroke')).toContain('--primary');
-    const today = screen.getByRole('button', { name: /^8/ });
-    expect(within(today).queryByTestId('doodle-circle')).toBeNull();
-    expect(within(today).getByTestId('doodle-underline')).toBeInTheDocument();
-    expect(screen.getAllByTestId('doodle-circle')).toHaveLength(1);
   });
 });
 

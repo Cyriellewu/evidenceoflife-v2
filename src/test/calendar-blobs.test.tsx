@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CalendarView } from '@/components/views/CalendarView';
 import { blobLevel } from '@/components/DoodleCircle';
 import { dayBlobStyle } from '@/components/Calendar/dayBlob';
@@ -30,11 +30,6 @@ const dayRecords = new Map([
 const props = { dayRecords, getMomentsForDate: () => [], todos: [], initialDate: new Date(2026, 3, 8) };
 
 
-// These specs pin the journal month wall (`?calType=classic`); the default quiet
-// look is covered in calendar-type-scale.test.tsx.
-beforeEach(() => window.history.replaceState(null, '', '/?calType=classic'));
-afterEach(() => window.history.replaceState(null, '', '/'));
-
 describe('day blobs', () => {
   it('scales intensity with how much was logged', () => {
     expect([0, 1, 2, 3, 4, 5, 9].map(blobLevel)).toEqual([0, 1, 2, 3, 3, 4, 4]);
@@ -43,14 +38,14 @@ describe('day blobs', () => {
     expect(dayBlobStyle([{ color: 'red' }, { color: 'blue' }, { color: 'blue' }])).toEqual({ level: 3, color: 'blue' });
     expect(dayBlobStyle([]).color).toBe('hsl(var(--primary))');
   });
-  it('Month: a day with records and no photo shows one category doodle or dot, never a colour blob; an empty day is only its number', () => {
+  it('Month: a day with records and no photo shows one short colour bar, never a colour blob; an empty day is only its number', () => {
     render(<CalendarView {...props} />);
     const cell8 = screen.getByRole('button', { name: /^8/ });
     expect(cell8).toHaveAttribute('data-kind', 'marks');
     expect(within(cell8).queryByTestId('doodle-blob')).toBeNull();
     expect(within(cell8).queryByTestId('doodle-node')).toBeNull();
     expect(within(cell8).getAllByTestId('month-day-marks')).toHaveLength(1);
-    expect(within(cell8).queryAllByTestId('month-day-doodle').length + within(cell8).queryAllByTestId('month-day-dot').length).toBe(1);
+    expect(within(cell8).getAllByTestId('month-day-bar')).toHaveLength(1);
     const cell9 = screen.getByRole('button', { name: /^9/ });
     expect(cell9).toHaveAttribute('data-kind', 'empty');
     expect(cell9.querySelector('svg')).toBeNull();

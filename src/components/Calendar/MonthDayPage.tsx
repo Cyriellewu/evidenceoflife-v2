@@ -10,7 +10,6 @@ import { pickRecapSticker } from '@/lib/recapSticker';
 import { resolveWorkType } from '@/lib/workType';
 import { DoodleSleepingCat } from '@/components/doodles';
 import { formatShortDate } from '@/lib/timeFormat';
-import type { CalendarType } from '@/lib/calendarType';
 
 /** The entry's sticker; Deep / Admin entries (incl. the person's own override) wear the work one. */
 function stickerFor(it: DayPageItem) {
@@ -59,13 +58,6 @@ interface MonthDayPageProps {
   onNext: () => void;
   onOpenItem: (item: DayPageItem) => void;
   onAddToDay: () => void;
-  /**
-   * `?calType` look. `classic` (default here): a "‹ Wed, Apr 8 ›" heading over the
-   * day. `quiet` / `compact`: no heading or arrows on a phone (the grid already
-   * marks the day; tap another day or swipe the day section), only the count as
-   * a small caption; desktop gets one small muted date line with small arrows.
-   */
-  look?: CalendarType;
 }
 
 /**
@@ -129,7 +121,7 @@ function DayAgenda({ items, zh, onOpenItem, onOpenPhotos }: {
  * through the forwarded ref.
  */
 export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function MonthDayPage(
-  { date, lang, items, dues = [], focusedMin = 0, slide, onPrev, onNext, onOpenItem, onAddToDay, look = 'classic' },
+  { date, lang, items, dues = [], focusedMin = 0, slide, onPrev, onNext, onOpenItem, onAddToDay },
   ref,
 ) {
   const zh = lang === 'zh';
@@ -144,24 +136,10 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
   const countLabel = (zh ? `${count} 条` : `${count} event${count === 1 ? '' : 's'}`)
     + (focusedMin > 0 ? ` · ${formatMinutes(focusedMin)} ${zh ? '专注' : 'focused'}` : '');
   const smallArrow = 'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground';
-  const arrow = 'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:opacity-60';
 
   return (
     <section ref={ref} data-testid="month-day-page" data-date={dateKey} data-day-swipe className="min-w-0">
-      {look === 'classic' ? (
-      <div className="mb-2 flex items-center justify-between gap-1">
-        <button type="button" onClick={onPrev} aria-label={zh ? '前一天' : 'Previous day'} className={arrow}>
-          <ChevronLeft size={20} />
-        </button>
-        <div className="min-w-0 flex-1 text-center" aria-live="polite">
-          <h2 data-testid="month-day-title" className="truncate font-display font-semibold text-headline text-foreground">{title}</h2>
-          {count > 0 && <p className="text-caption text-muted-foreground">{countLabel}</p>}
-        </div>
-        <button type="button" onClick={onNext} aria-label={zh ? '后一天' : 'Next day'} className={arrow}>
-          <ChevronRight size={20} />
-        </button>
-      </div>
-      ) : desktop ? (
+      {desktop ? (
         // Desktop: one small muted line, small arrows for the mouse (arrow keys work too).
         <div className="mb-1 flex items-center gap-1">
           <p data-testid="month-day-title" aria-live="polite" className="min-w-0 flex-1 truncate text-footnote text-muted-foreground">
@@ -196,7 +174,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
 
       <div key={dateKey} data-slide={slide} className="min-w-0">
         {count === 0 ? (
-          <div data-testid="month-day-empty" className={`flex items-center justify-between gap-3 py-2${look === 'classic' ? ' border-t border-border/35' : ''}`}>
+          <div data-testid="month-day-empty" className="flex items-center justify-between gap-3 py-2">
             <p className="flex min-w-0 items-center gap-2 text-footnote text-muted-foreground">
               <DoodleSleepingCat size={28} className="text-muted-foreground/80" />
               {zh ? '这一天还没有记录' : 'Nothing here yet'}

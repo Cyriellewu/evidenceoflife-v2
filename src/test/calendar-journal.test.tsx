@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/StorageImage', () => ({
   StorageImage: ({ src, alt, onClick, className }: { src: string; alt: string; onClick?: () => void; className?: string }) => (
@@ -24,7 +24,6 @@ vi.mock('@/components/views/ICSImportManager', () => ({ ICSImportManager: () => 
 vi.mock('@/components/Calendar/DayView', () => ({ DayView: () => null }));
 vi.mock('@/components/Calendar/WeekView', () => ({ WeekView: () => null }));
 
-import { CalendarView } from '@/components/views/CalendarView';
 import { MonthDayPage, type DayPageItem } from '@/components/Calendar/MonthDayPage';
 
 const originalMatchMedia = window.matchMedia;
@@ -53,11 +52,6 @@ function renderPage(onOpenItem = vi.fn()) {
   return onOpenItem;
 }
 
-
-// These specs pin the journal month wall (`?calType=classic`); the default quiet
-// look is covered in calendar-type-scale.test.tsx.
-beforeEach(() => window.history.replaceState(null, '', '/?calType=classic'));
-afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('Calendar desktop day pane is an agenda written on the page', () => {
   it('lists one unboxed line per entry: muted tabular time, activity-colour dot, title', () => {
@@ -95,19 +89,5 @@ describe('Calendar desktop day pane is an agenda written on the page', () => {
     renderPage();
     expect(screen.queryByTestId('month-day-agenda')).toBeNull();
     expect(screen.getByTestId('month-day-recap')).toBeInTheDocument();
-  });
-});
-
-describe('Calendar month wall gridlines', () => {
-  it('are faint pencil rules (10% ink or lighter), from a token, not a hex', () => {
-    render(<CalendarView dayRecords={new Map() as never} getMomentsForDate={() => []} todos={[]} initialDate={new Date(2026, 3, 8)} />);
-    const svg = screen.getByTestId('month-rules').querySelector('svg')!;
-    const cls = svg.getAttribute('class') ?? '';
-    const m = cls.match(/text-foreground\/(\[?[\d.]+\]?)/);
-    expect(m, cls).not.toBeNull();
-    const raw = m![1].replace(/[[\]]/g, '');
-    const alpha = raw.includes('.') ? Number(raw) : Number(raw) / 100;
-    expect(alpha).toBeLessThanOrEqual(0.1);
-    expect(cls).not.toMatch(/#[0-9a-f]{3,6}/i);
   });
 });
