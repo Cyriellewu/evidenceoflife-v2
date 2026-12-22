@@ -715,3 +715,15 @@ Owner, on the hat: "搞得灵动点" (make it livelier).
 - **Now:** the hat drops onto the numeral with a small overshoot when Today opens, then about every 6s it sways from its brim (±7°) and settles; the pom-pom swings a beat behind from the tip. Tapping the numeral replays a small hop. Most of each cycle is still, so it never competes with the page.
 - **Off** under prefers-reduced-motion (the hat simply sits there). CSS only (`.santa-hat*` in `src/index.css`), no JS timers.
 - **Not added:** sparkles, snow puffs or a bell sound (owner dislikes sparkles).
+
+## Desktop Tasks/Recap switch (owner choosing, 2026-12-22)
+
+Owner: "电脑上 text 和 recap 的调换也是非常难看" (on the desktop, the Tasks/Recap switch is also very ugly). It was `SlidingSegmented` ink: two words with a short pen stroke sliding under the current one, i.e. an underline tab toggle. The phone keeps its own Day pane pill (`PlanPaneSwitcher`); only the desktop header switch (`TodayModeToggle`) changes.
+
+- **Three looks behind a temporary `?modeSwitch=a|b|c` (default a):**
+  - **A, pencilled loop:** "Tasks  Recap" in handwriting (`text-subhead`), the current word in ink inside a soft pencilled loop (`SketchOutline`, primary ink, drawn twice like the phone timer's Pause/Finish ovals), the other muted. No fill, no underline.
+  - **B, paper segment:** one small rounded segment in `bg-muted` with the current half filled `bg-background` and a faint shadow. No glass blur, no border.
+  - **C, slashed pair:** "Tasks / Recap", the current word in ink, the other muted, a faint slash between. No mark at all.
+- All three are plain `role=tablist` / `role=tab` buttons with `aria-selected`, arrow keys move between them, and keep the `today-mode-toggle-plan` / `today-mode-toggle-recap` test ids. No sliding thumb, so nothing animates across.
+- **Rejected:** the sliding pen-stroke underline (owner, above); a single "Recap ⇄" swap link (arrows read as chevrons and it hides which mode you are in); a glass pill (rejected before). A first draft of A with a large corner radius pinched the loop into pointed ends; the radius is now small so the ends stay round.
+- The owner's pick becomes the only look and `?modeSwitch` goes.
