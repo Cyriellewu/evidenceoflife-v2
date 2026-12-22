@@ -204,8 +204,8 @@ export function HolidayMotif({ holiday, size, className }: { holiday: HolidayId;
 
 /* ---------- a, Christmas: a little Santa hat on the day numeral ---------- */
 
-/** Brick red in light mode (--destructive); in dark the berry terracotta, since dark --destructive is a pale salmon. */
-const SANTA_RED = 'fill-destructive dark:fill-[hsl(var(--surface-peach-accent))]';
+/** A bright Santa red in both themes (owner: the brick red was too dark). */
+const SANTA_RED = 'fill-[hsl(var(--holiday-red))]';
 
 /**
  * A small hand-drawn Santa hat (owner: "圣诞logo好丑弄个小帽子呗"). Red body that

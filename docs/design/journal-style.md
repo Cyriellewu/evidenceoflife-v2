@@ -715,3 +715,8 @@ Owner, on the hat: "搞得灵动点" (make it livelier).
 - **Now:** the hat drops onto the numeral with a small overshoot when Today opens, then about every 6s it sways from its brim (±7°) and settles; the pom-pom swings a beat behind from the tip. Tapping the numeral replays a small hop. Most of each cycle is still, so it never competes with the page.
 - **Off** under prefers-reduced-motion (the hat simply sits there). CSS only (`.santa-hat*` in `src/index.css`), no JS timers.
 - **Not added:** sparkles, snow puffs or a bell sound (owner dislikes sparkles).
+
+## Santa hat: brighter, moves more (owner, 2026-12-22)
+Owner: "上面那个圣诞帽可以让它会动一下，然后可以颜色再亮一点，那颜色太深了" (let the hat move, and make it brighter, the colour is too dark).
+- **Now:** a new `--holiday-red` token, a clear Santa red (light `2 74% 55%`, dark `3 78% 62%`), instead of the brick `--destructive` / terracotta. The sway comes every 4s instead of 6s and swings wider (−32° to −9° around the resting −20°), with the pom-pom swinging further behind it. Still off under prefers-reduced-motion.
+- **Rejected:** the brick red / berry terracotta for the hat (too dark, read as brown).
