@@ -117,7 +117,7 @@ import { SortablePhotoStrip } from "@/components/composer/SortablePhotoStrip";
 import { photoToFront } from "@/components/composer/photoReorder";
 import { DayDistributionChart } from "@/components/views/today/DayDistributionChart";
 import { bucketDayDistribution, type DistributionItem } from "@/components/views/today/dayDistribution";
-import { RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry, type RecapDeskLook } from "@/components/views/today/RecapScrapbook";
+import { RecapMiniRun, RecapPhotoCollage, StreamNode, type MiniEntry } from "@/components/views/today/RecapScrapbook";
 import { MAX_TAPE_STRIPS, SHORT_NOTE_CHARS, formatMinutes, planCascade, planRecapBlocks, planRecapRows, type CascadeCell, type RecapLayoutInput } from "@/components/views/today/recapLayout";
 
 
@@ -202,11 +202,6 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const isMobile = useIsMobile();
   const isDesktop = useIsDesktop();
-  // Temporary (owner to choose): how a moment with several photos is drawn on wide pages.
-  // ?recapDesk=a a small fanned pile (default), b every print in equal rows. Read once; in-app navigation drops the query.
-  const [recapDesk] = useState<RecapDeskLook>(() => {
-    try { return new URLSearchParams(window.location.search).get('recapDesk') === 'b' ? 'b' : 'a'; } catch { return 'a'; }
-  });
   const isDarkMode = useIsDarkMode();
   const { getWorkType } = useWorkTypes();
   const { isDemo, user } = useAuth();
@@ -2533,7 +2528,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                           // The print's handwritten caption already names the place: don't repeat it in the text.
                           const printCaption = meta?.media && !keepsakeInfo ? placeCaptionFor(moment.location, lang) : undefined;
                           // Wide pages: several photos are all on the page together (owner: "the desktop has room"), words right under them.
-                          const deskLook = isDesktop && !keepsakeInfo && moment.photos.length > 1 ? recapDesk : undefined;
+                          const deskGrid = isDesktop && !keepsakeInfo && moment.photos.length > 1;
                           const hasTimer = moment.timer_started_at && moment.timer_ended_at;
                           const durationSec = moment.timer_seconds || 0;
                           const durationMin = Math.floor(durationSec / 60);
@@ -2554,7 +2549,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                 <RecapPhotoCollage
                                   className="w-full"
                                   fill={isMobile}
-                                  desk={deskLook}
+                                  desk={deskGrid}
                                   photos={moment.photos}
                                   // Long-press one print onto another to swap them; saved as one moments update.
                                   onReorder={!keepsakeInfo && onEditMoment ? (next) => onEditMoment(moment.id, { photos: next }) : undefined}
@@ -2575,7 +2570,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               ) : undefined}
                               mediaSide={meta?.side}
                               mediaBelow
-                              mediaFill={!!deskLook}
+                              mediaFill={deskGrid}
                               // Phone: a photo always sits under its words and spans the column, so a short
                               // line never leaves an empty strip beside a half-width print (owner).
                               mediaStack={moment.photos.length > 1 || !!meta?.stack || (isMobile && !keepsakeInfo)}
