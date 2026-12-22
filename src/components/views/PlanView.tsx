@@ -36,7 +36,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
-import { collectRunningSteps, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause } from '@/lib/focusTimer';
+import { collectRunningSteps, collectRunningTodos, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause } from '@/lib/focusTimer';
 import { TIMER_AUTO_STOPPED_EVENT } from '@/hooks/useTimerAutoStop';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
@@ -1946,11 +1946,13 @@ export function PlanView({
   // "follows" into today: live growth + floating pill + reset-on-new-task all
   // treat it as active. Only bookkeeping/overlay consume this list, never the
   // task-list render, so no duplicate row appears.
+  // Tasks carried over from earlier days (pastDayOpenTodos) are listed on today
+  // but filed on their own day: a timer started on one must count too, or it
+  // runs with no pill and an idle row (owner report: a carried task's timer).
   const prevDayActiveTimerTodos = useMemo(
-    () => (prevDayTodos || []).filter(
-      t => isActivelyRunningTodo(t) && !pendingStopIds.has(t.id) && !todos.some(td => td.id === t.id),
-    ),
-    [prevDayTodos, pendingStopIds, todos],
+    () => collectRunningTodos(todos, [...pastDayOpenTodos, ...(prevDayTodos || [])])
+      .filter(t => !pendingStopIds.has(t.id) && !todos.some(td => td.id === t.id)),
+    [prevDayTodos, pastDayOpenTodos, pendingStopIds, todos],
   );
   const activeTimerTodos = useMemo(
     () => [...todayActiveTimerTodos, ...prevDayActiveTimerTodos],
@@ -2922,7 +2924,9 @@ export function PlanView({
   );
 
   const overlayTodo = showOverlayForId
-    ? (todos.find(t => t.id === showOverlayForId) ?? (prevDayTodos || []).find(t => t.id === showOverlayForId))
+    ? (todos.find(t => t.id === showOverlayForId)
+      ?? pastDayOpenTodos.find(t => t.id === showOverlayForId)
+      ?? (prevDayTodos || []).find(t => t.id === showOverlayForId))
     : null;
   // The focus timer's ink: the tag's colour, else the work type's.
   const focusAccentFor = (t: Todo): string | undefined => {
@@ -3027,7 +3031,7 @@ export function PlanView({
     { id: 'reminder' as const, label: lang === 'zh' ? '提醒' : 'Reminder', active: reminderConfig.enabled || recurringUntilDone, onSelect: () => { setOptionsRowOpen(false); setPlusMenuOpen(true); } },
   ];
 
-  const resetPromptTodo = resetPromptTodoId ? todos.find(t => t.id === resetPromptTodoId) : null;
+  const resetPromptTodo = resetPromptTodoId ? (todos.find(t => t.id === resetPromptTodoId) ?? pastDayOpenTodos.find(t => t.id === resetPromptTodoId)) : null;
   const timerDockVisible = !captureSheetOpen && !overlayOpen && (activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 || runningSteps.length > 0);
   // Task list and timeline keep the pill's height free at the bottom (pm-05).
   useTimerPillReserve(timerDockRef, timerDockVisible);
