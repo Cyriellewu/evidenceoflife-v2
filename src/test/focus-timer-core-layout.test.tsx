@@ -262,7 +262,25 @@ describe('the running pill', () => {
     click(screen.getByRole('button', { name: 'Finish' }));
     expect(onFinish).toHaveBeenCalledTimes(1);
     expect(onClick).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+  });
+
+  // Owner report "这个 pause is not working": the pill's only button was Finish,
+  // so a tap meant to pause opened the finish step. Pause now sits beside it.
+  it('with onFinish, Pause still pauses from the pill and never opens Finish', () => {
+    const onFinish = vi.fn();
+    const onClick = vi.fn();
+    const onTogglePause = vi.fn();
+    pill({}, { onFinish, onClick, onTogglePause });
+    click(screen.getByRole('button', { name: 'Pause' }));
+    expect(onTogglePause).toHaveBeenCalledTimes(1);
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('a paused pill offers Resume beside Finish', () => {
+    pill({}, { onFinish: vi.fn(), isPaused: true, pauseState: { pausedAt: NOW.getTime() - 60_000, totalPausedMs: 0 } });
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
   });
 });
 
