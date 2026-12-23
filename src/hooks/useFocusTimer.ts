@@ -16,7 +16,7 @@
  * Without a guard the old order applies: moment first, then the todo.
  */
 import { useCallback } from 'react';
-import { planStop, togglePause as togglePauseState, type PauseState, type PlanStopKind, type PlanStopResult, type PlanStopTodo } from '@/lib/focusTimer';
+import { planStop, togglePause as togglePauseState, workEndMs, type PauseState, type PlanStopKind, type PlanStopResult, type PlanStopTodo } from '@/lib/focusTimer';
 import { clearPauseState, getPauseState, setPauseState } from '@/lib/pauseStore';
 import { trackTimerCompleted } from '@/lib/coreLoop';
 import { focusSessionMomentId } from '@/lib/writeSafety';
@@ -45,7 +45,7 @@ export interface StopArgs {
   progress?: number | null;
   /** finish_at only */
   completed?: boolean;
-  /** defaults to now */
+  /** defaults to now, or to the moment the current pause began */
   endedAtISO?: string;
   /** a start the person corrected by hand; the guard still matches the saved start */
   startedAtISO?: string | null;
@@ -68,7 +68,12 @@ export function useFocusTimer(deps: FocusTimerDeps) {
   const { viewedDate, isDemo, userId, updateTodo, stopTimerGuarded, addMoment, onSaveFailed } = deps;
 
   const stop = useCallback(async (kind: PlanStopKind, todo: PlanStopTodo, args: StopArgs): Promise<StopResult> => {
-    const endedAtISO = args.endedAtISO ?? new Date().toISOString();
+    // Finishing while paused ends the session when the break began, not now
+    // (the worked seconds already leave the break out).
+    const startMs = todo.timer_started_at ? new Date(todo.timer_started_at).getTime() : NaN;
+    const endedAtISO = args.endedAtISO ?? new Date(
+      Number.isFinite(startMs) ? workEndMs(getPauseState(todo.id), startMs, Date.now()) : Date.now(),
+    ).toISOString();
     const plan = planStop({
       kind,
       todo,

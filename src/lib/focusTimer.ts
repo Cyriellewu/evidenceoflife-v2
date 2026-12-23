@@ -189,6 +189,27 @@ export function livePausedAt(pause: PauseState | undefined, startMs: number): nu
   return at != null && at >= startMs ? at : null;
 }
 
+/**
+ * The last moment of work in the session starting at `startMs`: the moment the
+ * current pause began, or `now` while running. A paused session's block stops
+ * growing here, and Finish while paused ends the session here (as auto-stop does).
+ */
+export function workEndMs(pause: PauseState | undefined, startMs: number, now: number): number {
+  const at = livePausedAt(pause, startMs);
+  return at != null ? Math.min(at, now) : now;
+}
+
+/**
+ * Paused time inside a session that ends at `endMs`: the finished pauses plus
+ * whatever part of the current pause lies before `endMs`. Ending at the moment
+ * the pause began therefore subtracts that pause zero times, not twice.
+ */
+export function pausedMsBefore(pause: PauseState | undefined, startMs: number, endMs: number): number {
+  const at = livePausedAt(pause, startMs);
+  const ongoing = at != null ? Math.max(0, endMs - at) : 0;
+  return Math.max(0, pause?.totalPausedMs ?? 0) + ongoing;
+}
+
 /** Seconds of real work in the current session (pauses excluded, never negative). */
 export function sessionElapsedSec(startISO: string | null | undefined, pause: PauseState | undefined, now: number): number {
   const start = toMs(startISO);

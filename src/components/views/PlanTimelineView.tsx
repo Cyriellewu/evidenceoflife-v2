@@ -147,6 +147,9 @@ interface PlanTimelineViewProps {
   onDeleteGoogleEvent?: (eventId: string) => Promise<boolean>;
   activeTimerIds?: Set<string>;
   getTimerElapsed?: (todoId: string) => number;
+  /** Epoch ms of a running timer's last moment of work: when its current pause
+   *  began, or now. A paused live block stops growing there. Omitted = now. */
+  getTimerWorkEndMs?: (todoId: string) => number;
   /** Fired when the user STARTS a rest break from the timeline's Rest toggle.
    *  The Plan view uses it to pause every running task timer at once, so a rest
    *  window stops all live clocks together. */
@@ -166,7 +169,7 @@ const TL_EDGE_FADE = {
   maskImage: 'linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 32px), transparent 100%)',
 } as const;
 
-export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos, prevDayMoments, date, onUpdateTodo, onAddTodo, onDropTodo, onUnscheduleTodo, onDeleteTodo, onRenameTodo, onStartTimer, onUpdateMoment, onDeleteMoment, onUpdateGoogleEvent, onDeleteGoogleEvent, activeTimerIds, getTimerElapsed, onRestStart, onRestEnd, rhythmPresetId }: PlanTimelineViewProps) {
+export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos, prevDayMoments, date, onUpdateTodo, onAddTodo, onDropTodo, onUnscheduleTodo, onDeleteTodo, onRenameTodo, onStartTimer, onUpdateMoment, onDeleteMoment, onUpdateGoogleEvent, onDeleteGoogleEvent, activeTimerIds, getTimerElapsed, getTimerWorkEndMs, onRestStart, onRestEnd, rhythmPresetId }: PlanTimelineViewProps) {
   const { t, lang } = useLanguage();
   const { getWorkType } = useWorkTypes();
   // Phone: a narrower hour rail and tighter short blocks so titles get the width.
@@ -438,17 +441,25 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   // later block that visually overlap get placed in the SAME column and stack on
   // top of each other. We extend active blocks' effective end to now purely for
   // the overlap/column computation (rendering still uses the live values).
+  // A paused timer's live end is the moment the pause began, on the same axis
+  // as "now" (so a pause that began before midnight still lines up).
+  const liveEndMinFor = useCallback((todoId: string) => {
+    if (!getTimerWorkEndMs) return nowPreciseMin;
+    const behindMs = Math.max(0, Date.now() - getTimerWorkEndMs(todoId));
+    return nowPreciseMin - behindMs / 60000;
+  }, [getTimerWorkEndMs, nowPreciseMin]);
+
   const blocksForColumns = useMemo(() => {
     if (!activeTimerIds || activeTimerIds.size === 0) return planBlocks;
-    const liveEnd = Math.round(nowPreciseMin);
     return planBlocks.map(b => {
       if (!activeTimerIds.has(b.id)) return b;
+      const liveEnd = Math.round(liveEndMinFor(b.id));
       const extendedEnd = Math.max(b.endMin, liveEnd);
       const extendedActualEnd = b.actualEndMin != null ? Math.max(b.actualEndMin, liveEnd) : b.actualEndMin;
       if (extendedEnd === b.endMin && extendedActualEnd === b.actualEndMin) return b;
       return { ...b, endMin: extendedEnd, actualEndMin: extendedActualEnd };
     });
-  }, [planBlocks, activeTimerIds, nowPreciseMin]);
+  }, [planBlocks, activeTimerIds, liveEndMinFor]);
 
   const positioned = useMemo(() => assignColumns(blocksForColumns), [blocksForColumns]);
 
@@ -1552,11 +1563,12 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     // While a timer is running the activity is happening *right now*, so the live
     // actual block should always reach the "now" line — never leave a gap below it.
     // We extend to whichever is later: the accumulated focused minutes, or the
-    // current wall-clock moment (when viewing today).
+    // current wall-clock moment (when viewing today). A paused timer stops at
+    // the moment the pause began and grows again after Resume.
     const liveActualEnd = isTimerActive
       ? Math.max(
           actualStart + (getTimerElapsed ? Math.max(1, Math.ceil(getTimerElapsed(parentTimerId) / 60)) : 1),
-          isViewingToday ? nowPreciseMin : 0,
+          isViewingToday ? liveEndMinFor(parentTimerId) : 0,
         )
       : null;
     const baseActualEnd = isDraggingThis && dragging?.target === 'actual' && dragPreview
