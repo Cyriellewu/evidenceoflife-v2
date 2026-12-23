@@ -1,6 +1,10 @@
 // The next deadlines, written on the page under the week strip so they are seen
 // without a tap. Data comes from the dues Index already loaded. With nothing due
 // the one quiet line is itself the way in to all the dues (owner: "you can tap it").
+//
+// Owner (2026-12-23): "这样写好乱" about title + "Fri • in 2 days" + "all ›" on the last row.
+// Every date is now one word (see relativeDue), written in a diary margin left of its title
+// (owner picked this layout, "c", over a date column and a one-line sentence).
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { DoodleThumbtack } from '@/components/doodles';
@@ -14,7 +18,7 @@ interface Props {
   onViewDues?: () => void;
 }
 
-/** A hand-drawn "›": one uneven stroke, not a font glyph. */
+/** A hand-drawn "›": one uneven stroke, not a font glyph. Only on the empty-state line. */
 function Chevron() {
   return (
     <svg aria-hidden viewBox="0 0 8 12" width={8} height={12} fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round">
@@ -28,25 +32,30 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues }: Pr
   const shown = items.slice(0, GLANCE_MAX);
   const more = items.length - shown.length;
   const allText = more > 0 ? fillUpcoming(t('upcoming.allMore'), { n: more }) : t('upcoming.all');
+  const dated = shown.map(d => ({ ...d, rel: relativeDue(d.due_date, now, t) }));
+  const dateTone = (overdue: boolean) => (overdue ? 'text-destructive/80' : 'text-muted-foreground');
 
-  // "all ›" closes the due list on its last line instead of floating at the far edge of the pane.
-  const allLink = onViewDues && (
-    <button
-      type="button"
-      onClick={onViewDues}
-      aria-label={upcomingLabel}
-      className="-my-2 inline-flex min-h-9 shrink-0 items-center gap-1 px-1.5 font-handwriting text-footnote text-muted-foreground/80 transition-colors hover:text-foreground"
-    >
-      <span>{allText}</span>
-      <Chevron />
-    </button>
-  );
+  // "all" trails the last due as a small muted word (owner: not on its own line); no arrow.
+  const allLink = (className?: string) =>
+    onViewDues && (
+      <button
+        type="button"
+        onClick={onViewDues}
+        aria-label={upcomingLabel}
+        className={cn(
+          'inline-flex min-h-9 items-center font-handwriting text-footnote text-muted-foreground/80 transition-colors hover:text-foreground',
+          className,
+        )}
+      >
+        {allText}
+      </button>
+    );
 
-  return (
-    <div data-testid="plan-shortcuts" className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 px-1 pb-1 pt-1 font-handwriting text-subhead">
-      <DoodleThumbtack size={20} className="mt-0.5 shrink-0 text-muted-foreground" />
-      {shown.length === 0 ? (
-        onViewDues ? (
+  if (shown.length === 0) {
+    return (
+      <div data-testid="plan-shortcuts" className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 px-1 pb-1 pt-1 font-handwriting text-subhead">
+        <DoodleThumbtack size={20} className="mt-0.5 shrink-0 text-muted-foreground" />
+        {onViewDues ? (
           <button
             type="button"
             data-testid="plan-nothing-due"
@@ -58,22 +67,26 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues }: Pr
           </button>
         ) : (
           <p data-testid="plan-nothing-due" className="min-w-0 leading-snug text-muted-foreground">{t('upcoming.nothing')}</p>
-        )
-      ) : (
-      <ul className="min-w-0">
-        {shown.map((d, i) => {
-          const rel = relativeDue(d.due_date, now, t);
-          const last = i === shown.length - 1;
-          return (
-            <li key={d.id} data-testid="plan-due-line" data-overdue={rel.overdue ? 'true' : undefined} className="flex min-w-0 items-baseline gap-2 leading-snug">
-              <span className="min-w-0 truncate text-foreground/90">{d.title}</span>
-              <span className={cn('shrink-0', rel.overdue ? 'text-destructive/80' : 'text-muted-foreground')}>{rel.text}</span>
-              {last && allLink && <span className="ml-1 shrink-0">{allLink}</span>}
-            </li>
-          );
-        })}
+        )}
+      </div>
+    );
+  }
+
+  // A diary margin: the date words in a narrow right-aligned left column, titles beside them,
+  // "all" trailing the last title. The dates replace the thumbtack in the margin.
+  return (
+    <div data-testid="plan-shortcuts" className="px-1 pb-1 pt-1 font-handwriting text-subhead">
+      <ul className="grid grid-cols-[minmax(2.75rem,auto)_minmax(0,1fr)] gap-x-3 leading-snug">
+        {dated.map((d, i) => (
+          <li key={d.id} data-testid="plan-due-line" data-overdue={d.rel.overdue ? 'true' : undefined} className="col-span-2 grid grid-cols-subgrid items-baseline">
+            <span className={cn('text-right text-footnote', dateTone(d.rel.overdue))}>{d.rel.text}</span>
+            <span className="min-w-0 break-words text-foreground/90">
+              {d.title}
+              {i === dated.length - 1 && allLink('-my-3 ml-3 align-baseline px-0.5')}
+            </span>
+          </li>
+        ))}
       </ul>
-      )}
     </div>
   );
 }

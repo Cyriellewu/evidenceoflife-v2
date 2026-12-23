@@ -34,7 +34,8 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(lines[0]).toHaveTextContent('Rent');
     expect(lines[0]).toHaveTextContent('tomorrow');
     expect(lines[1]).toHaveTextContent('Essay');
-    expect(lines[1]).toHaveTextContent('Fri · in 2 days');
+    expect(lines[1]).toHaveTextContent('Fri');
+    expect(lines[1]).not.toHaveTextContent('in 2 days');
     expect(lines[2]).toHaveTextContent('Visa');
     expect(lines[2]).toHaveTextContent('Apr 15');
     expect(screen.queryByText('Done one')).toBeNull();
@@ -42,17 +43,26 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('all · +1 more');
   });
 
-  it('"all ›" closes the last due line', () => {
+  it('diary margin: one date word before each title, "all" trailing the last title (not its own line)', () => {
     renderGlance([due('1', 'Essay', '2026-04-10'), due('2', 'Rent', '2026-04-11')]);
     const lines = screen.getAllByTestId('plan-due-line');
     const all = screen.getByRole('button', { name: 'Upcoming' });
-    expect(lines[1]).toContainElement(all);
     expect(lines[0]).not.toContainElement(all);
-    // No dot between a title and its date: the date's muted ink already separates them.
-    expect(lines[0].textContent).toBe('EssayFri · in 2 days');
-    expect(screen.getByTestId('plan-shortcuts').className).toContain('grid-cols-[1.25rem_minmax(0,1fr)]');
+    expect(lines[1]).toContainElement(all);
+    expect(all).toHaveTextContent(/^all$/);
+    expect(lines[0].textContent).toBe('FriEssay');
+    expect(lines[1].textContent).toBe('SatRentall');
+    // The dates are the margin now: no thumbtack (owner read it as an overdue dot).
+    expect(screen.getByTestId('plan-shortcuts').querySelector('svg')).toBeNull();
     // "what to eat?" no longer lives in Plan's glance.
     expect(screen.queryByRole('button', { name: 'What to eat' })).toBeNull();
+  });
+
+  it('Chinese: weekday and overdue words in the margin', () => {
+    localStorage.setItem('app-language', 'zh');
+    renderGlance([due('1', '还书', '2026-04-07'), due('2', '论文', '2026-04-10')]);
+    expect(screen.getAllByTestId('plan-due-line').map(l => l.textContent)).toEqual(['昨天还书', '周五论文全部']);
+    expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('全部');
   });
 
   it('an overdue due gets the warning tone, an upcoming one does not', () => {
@@ -61,7 +71,7 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(late).toHaveAttribute('data-overdue', 'true');
     expect(within(late).getByText('yesterday').className).toContain('text-destructive');
     expect(ok).not.toHaveAttribute('data-overdue');
-    expect(within(ok).getByText(/in 2 days/).className).not.toContain('text-destructive');
+    expect(within(ok).getByText('Fri').className).not.toContain('text-destructive');
   });
 
   it('"all" calls onViewDues', () => {

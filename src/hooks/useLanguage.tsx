@@ -190,7 +190,6 @@ const translations: Record<string, Record<Lang, string>> = {
   'upcoming.tomorrow': { zh: '明天', en: 'tomorrow' },
   'upcoming.yesterday': { zh: '昨天', en: 'yesterday' },
   'upcoming.daysAgo': { zh: '逾期{n}天', en: '{n} days ago' },
-  'upcoming.inDays': { zh: '{wd} · {n}天后', en: '{wd} · in {n} days' },
   'upcoming.monthDay': { zh: '{m}月{d}日', en: '{mon} {d}' },
   'upcoming.wd.0': { zh: '周日', en: 'Sun' },
   'upcoming.wd.1': { zh: '周一', en: 'Mon' },
