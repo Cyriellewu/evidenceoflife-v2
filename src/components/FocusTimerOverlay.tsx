@@ -1729,7 +1729,29 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
           sessionClock
         )}
       </span>
-      {onFinish ? (
+      {/* Pause sits beside Finish: the pill's only button used to be Finish, so a
+          tap meant to pause opened the finish step instead (owner report). */}
+      {onTogglePause && (
+        <button
+          type="button"
+          data-block-action="true"
+          data-testid="floating-timer-pause"
+          aria-label={isPaused ? (lang === 'zh' ? '继续' : 'Resume') : (lang === 'zh' ? '暂停' : 'Pause')}
+          title={isPaused ? (lang === 'zh' ? '继续' : 'Resume') : (lang === 'zh' ? '暂停' : 'Pause')}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onTogglePause();
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center"
+        >
+          <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-border/50 bg-[hsl(var(--surface-contrast)/0.85)] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground">
+            {isPaused ? <Play size={13} className="fill-current" /> : <Pause size={13} />}
+          </span>
+        </button>
+      )}
+      {onFinish && (
         <button
           type="button"
           data-block-action="true"
@@ -1746,24 +1768,6 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
         >
           <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-border/50 bg-[hsl(var(--surface-contrast)/0.85)] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground">
             <Square size={11} className="fill-current" />
-          </span>
-        </button>
-      ) : onTogglePause && (
-        <button
-          type="button"
-          data-block-action="true"
-          aria-label={isPaused ? (lang === 'zh' ? '继续' : 'Resume') : (lang === 'zh' ? '暂停' : 'Pause')}
-          title={isPaused ? (lang === 'zh' ? '继续' : 'Resume') : (lang === 'zh' ? '暂停' : 'Pause')}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onTogglePause();
-          }}
-          onPointerDown={(e) => e.stopPropagation()}
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-border/50 bg-[hsl(var(--surface-contrast)/0.85)] text-foreground/70 transition-colors hover:bg-[hsl(var(--surface-soft-hover))] hover:text-foreground">
-            {isPaused ? <Play size={13} className="fill-current" /> : <Pause size={13} />}
           </span>
         </button>
       )}
