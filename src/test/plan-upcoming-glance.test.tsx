@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PlanUpcomingGlance, readDuesLayout } from '@/components/views/PlanUpcomingGlance';
+import { PlanUpcomingGlance } from '@/components/views/PlanUpcomingGlance';
 import { WeekDateBar } from '@/components/WeekDateBar';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import { dueDayKeys, pickUpcoming, type GlanceDue } from '@/lib/upcomingGlance';
@@ -43,46 +43,25 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('all · +1 more');
   });
 
-  it('one date word per due, and "all" is its own line, not glued to a due (layout a, the default)', () => {
+  it('diary margin: one date word before each title, "all" its own line under the titles', () => {
     renderGlance([due('1', 'Essay', '2026-04-10'), due('2', 'Rent', '2026-04-11')]);
     const lines = screen.getAllByTestId('plan-due-line');
     const all = screen.getByRole('button', { name: 'Upcoming' });
-    expect(screen.getByTestId('plan-shortcuts')).toHaveAttribute('data-layout', 'a');
     lines.forEach(l => expect(l).not.toContainElement(all));
     expect(all).toHaveTextContent(/^all$/);
-    expect(lines[0].textContent).toBe('EssayFri');
-    expect(lines[1].textContent).toBe('RentSat');
-    // No thumbtack beside the list: owner read it as an overdue dot.
+    expect(lines[0].textContent).toBe('FriEssay');
+    expect(lines[1].textContent).toBe('SatRent');
+    // The dates are the margin now: no thumbtack (owner read it as an overdue dot).
     expect(screen.getByTestId('plan-shortcuts').querySelector('svg')).toBeNull();
     // "what to eat?" no longer lives in Plan's glance.
     expect(screen.queryByRole('button', { name: 'What to eat' })).toBeNull();
   });
 
-  it('layout b writes one sentence: Due: title (date) · title (date), then "all"', () => {
-    renderGlance([due('1', 'Library books', '2026-04-07'), due('2', 'Essay', '2026-04-10')], { layout: 'b' });
-    const strip = screen.getByTestId('plan-shortcuts');
-    expect(strip).toHaveAttribute('data-layout', 'b');
-    expect(strip.textContent).toBe('Due: Library books (yesterday) · Essay (Fri)all');
-  });
-
-  it('layout c puts the date word in the margin before each title', () => {
-    renderGlance([due('1', 'Essay', '2026-04-10')], { layout: 'c' });
-    expect(screen.getByTestId('plan-shortcuts')).toHaveAttribute('data-layout', 'c');
-    expect(screen.getByTestId('plan-due-line').textContent).toBe('FriEssay');
-    expect(screen.getByRole('button', { name: 'Upcoming' })).toBeInTheDocument();
-  });
-
-  it('?dues= picks the layout, anything else falls back to a', () => {
-    expect(readDuesLayout('?dues=b')).toBe('b');
-    expect(readDuesLayout('?dues=c')).toBe('c');
-    expect(readDuesLayout('?dues=x')).toBe('a');
-    expect(readDuesLayout('')).toBe('a');
-  });
-
-  it('Chinese: weekday words and full-width punctuation in the sentence layout', () => {
+  it('Chinese: weekday and overdue words in the margin', () => {
     localStorage.setItem('app-language', 'zh');
-    renderGlance([due('1', '还书', '2026-04-07'), due('2', '论文', '2026-04-10')], { layout: 'b' });
-    expect(screen.getByTestId('plan-shortcuts').textContent).toBe('截止：还书（昨天） · 论文（周五）全部');
+    renderGlance([due('1', '还书', '2026-04-07'), due('2', '论文', '2026-04-10')]);
+    expect(screen.getAllByTestId('plan-due-line').map(l => l.textContent)).toEqual(['昨天还书', '周五论文']);
+    expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('全部');
   });
 
   it('an overdue due gets the warning tone, an upcoming one does not', () => {

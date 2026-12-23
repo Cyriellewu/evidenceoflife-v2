@@ -199,7 +199,6 @@ const translations: Record<string, Record<Lang, string>> = {
   'upcoming.wd.5': { zh: '周五', en: 'Fri' },
   'upcoming.wd.6': { zh: '周六', en: 'Sat' },
   'upcoming.all': { zh: '全部', en: 'all' },
-  'upcoming.due': { zh: '截止', en: 'Due' },
   'upcoming.allMore': { zh: '全部 · 另有{n}项', en: 'all · +{n} more' },
   'upcoming.nothing': { zh: '本周没有截止', en: 'nothing due this week' },
   'upcoming.food': { zh: '吃什么？', en: 'what to eat?' },

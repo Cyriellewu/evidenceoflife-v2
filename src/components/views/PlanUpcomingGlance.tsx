@@ -3,20 +3,12 @@
 // the one quiet line is itself the way in to all the dues (owner: "you can tap it").
 //
 // Owner (2026-12-23): "这样写好乱" about title + "Fri • in 2 days" + "all ›" on the last row.
-// Every date is now one word (see relativeDue), and three tidy layouts are offered behind a
-// temporary `?dues=a|b|c` (default a) for the owner to choose; the losers get removed.
+// Every date is now one word (see relativeDue), written in a diary margin left of its title
+// (owner picked this layout, "c", over a date column and a one-line sentence).
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { DoodleThumbtack } from '@/components/doodles';
 import { fillUpcoming, GLANCE_MAX, relativeDue, type GlanceDue } from '@/lib/upcomingGlance';
-
-export type DuesLayout = 'a' | 'b' | 'c';
-
-/** Temporary owner switch: `?dues=a|b|c`, default a. */
-export function readDuesLayout(search: string = typeof window !== 'undefined' ? window.location.search : ''): DuesLayout {
-  const v = new URLSearchParams(search).get('dues');
-  return v === 'b' || v === 'c' ? v : 'a';
-}
 
 interface Props {
   items: GlanceDue[];
@@ -24,8 +16,6 @@ interface Props {
   /** Accessible names (the visible text is handwritten and differs). */
   upcomingLabel: string;
   onViewDues?: () => void;
-  /** Overrides `?dues=` (tests). */
-  layout?: DuesLayout;
 }
 
 /** A hand-drawn "›": one uneven stroke, not a font glyph. Only on the empty-state line. */
@@ -37,9 +27,8 @@ function Chevron() {
   );
 }
 
-export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues, layout }: Props) {
-  const { t, lang } = useLanguage();
-  const variant = layout ?? readDuesLayout();
+export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues }: Props) {
+  const { t } = useLanguage();
   const shown = items.slice(0, GLANCE_MAX);
   const more = items.length - shown.length;
   const allText = more > 0 ? fillUpcoming(t('upcoming.allMore'), { n: more }) : t('upcoming.all');
@@ -83,59 +72,19 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues, layo
     );
   }
 
-  if (variant === 'b') {
-    // (b) One quiet sentence that wraps: "Due: Return library books (yesterday) · Essay draft (Fri) · Rent (Sat)  all".
-    const zh = lang === 'zh';
-    return (
-      <div data-testid="plan-shortcuts" data-layout="b" className="px-2 pb-1 pt-1 font-handwriting text-subhead leading-relaxed">
-        <span className="text-muted-foreground">{t('upcoming.due')}{zh ? '：' : ': '}</span>
-        <ul className="inline">
-          {dated.map((d, i) => (
-            <li key={d.id} data-testid="plan-due-line" data-overdue={d.rel.overdue ? 'true' : undefined} className="inline">
-              {/* A title and its date stay on one line together unless the title alone is wider than the line. */}
-              <span className="inline-block max-w-full">
-                <span className="text-foreground/90">{d.title}</span>
-                <span className={dateTone(d.rel.overdue)}>{zh ? `（${d.rel.text}）` : ` (${d.rel.text})`}</span>
-              </span>
-              {i < dated.length - 1 && <span aria-hidden className="text-muted-foreground/60">{' · '}</span>}
-            </li>
-          ))}
-        </ul>
-        {allLink('-my-2 ml-3 align-baseline')}
-      </div>
-    );
-  }
-
-  if (variant === 'c') {
-    // (c) A diary margin: the date words in a narrow right-aligned left column, titles beside them,
-    // "all" under the titles. The dates replace the thumbtack in the margin.
-    return (
-      <div data-testid="plan-shortcuts" data-layout="c" className="px-1 pb-1 pt-1 font-handwriting text-subhead">
-        <ul className="grid grid-cols-[minmax(2.75rem,auto)_minmax(0,1fr)] gap-x-3 leading-snug">
-          {dated.map(d => (
-            <li key={d.id} data-testid="plan-due-line" data-overdue={d.rel.overdue ? 'true' : undefined} className="col-span-2 grid grid-cols-subgrid items-baseline">
-              <span className={cn('text-right text-footnote', dateTone(d.rel.overdue))}>{d.rel.text}</span>
-              <span className="min-w-0 break-words text-foreground/90">{d.title}</span>
-            </li>
-          ))}
-          {onViewDues && <li className="col-start-2">{allLink('-mb-2 -mt-1.5 -ml-0.5 px-0.5')}</li>}
-        </ul>
-      </div>
-    );
-  }
-
-  // (a) Title left, one date word right-aligned in a muted column; "all" a quiet line below.
+  // A diary margin: the date words in a narrow right-aligned left column, titles beside them,
+  // "all" under the titles. The dates replace the thumbtack in the margin.
   return (
-    <div data-testid="plan-shortcuts" data-layout="a" className="px-2 pb-1 pt-1 font-handwriting text-subhead">
-      <ul className="grid grid-cols-[minmax(0,auto)_auto] justify-start gap-x-6 leading-snug">
+    <div data-testid="plan-shortcuts" className="px-1 pb-1 pt-1 font-handwriting text-subhead">
+      <ul className="grid grid-cols-[minmax(2.75rem,auto)_minmax(0,1fr)] gap-x-3 leading-snug">
         {dated.map(d => (
           <li key={d.id} data-testid="plan-due-line" data-overdue={d.rel.overdue ? 'true' : undefined} className="col-span-2 grid grid-cols-subgrid items-baseline">
+            <span className={cn('text-right text-footnote', dateTone(d.rel.overdue))}>{d.rel.text}</span>
             <span className="min-w-0 break-words text-foreground/90">{d.title}</span>
-            <span className={cn('text-right', dateTone(d.rel.overdue))}>{d.rel.text}</span>
           </li>
         ))}
+        {onViewDues && <li className="col-start-2">{allLink('-mb-2 -mt-1.5 -ml-0.5 px-0.5')}</li>}
       </ul>
-      {allLink('-mb-2 -mt-1.5 -ml-0.5 px-0.5')}
     </div>
   );
 }
