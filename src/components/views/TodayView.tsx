@@ -58,6 +58,7 @@ import { DoodleBar } from '@/components/DoodleProgress';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { focusedMinutes } from '@/lib/dayTime';
 import { mergeFocusSessionsIntoTasks } from '@/lib/focusSessionMerge';
 import { KEEPSAKE_TAG, getMomentDisplayTags, withoutKeepsakeTag } from '@/lib/momentTags';
@@ -200,6 +201,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const { t, lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
   const isMobile = useIsMobile();
+  const isDesktop = useIsDesktop();
   const isDarkMode = useIsDarkMode();
   const { getWorkType } = useWorkTypes();
   const { isDemo, user } = useAuth();
@@ -2041,6 +2043,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               } as const;
               const getPhaseLabel = (hour: number): string => phaseLabels[phaseForHour(hour)];
               let lastPhase = '';
+              // Wide pages: counts the day's paper notes and prints in order, so every other one sits at the far side of its column.
+              let zigzag = 0;
               // Journal-page accents are budgeted per day: tape on the first photo cards only.
               let tapeUsed = 0;
               // Phone (layout C): prints alternate sides down the whole day, not per section.
@@ -2523,6 +2527,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                           const keepsakeInfo = moment.photos.length > 0 ? keepsakePostmarkFor(moment, lang, formatDate) : null;
                           // The print's handwritten caption already names the place: don't repeat it in the text.
                           const printCaption = meta?.media && !keepsakeInfo ? placeCaptionFor(moment.location, lang) : undefined;
+                          // Wide pages: several photos are all on the page together (owner: "the desktop has room"), words right under them.
+                          const deskGrid = isDesktop && !keepsakeInfo && moment.photos.length > 1;
                           const hasTimer = moment.timer_started_at && moment.timer_ended_at;
                           const durationSec = moment.timer_seconds || 0;
                           const durationMin = Math.floor(durationSec / 60);
@@ -2543,6 +2549,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                 <RecapPhotoCollage
                                   className="w-full"
                                   fill={isMobile}
+                                  desk={deskGrid}
                                   photos={moment.photos}
                                   // Long-press one print onto another to swap them; saved as one moments update.
                                   onReorder={!keepsakeInfo && onEditMoment ? (next) => onEditMoment(moment.id, { photos: next }) : undefined}
@@ -2563,6 +2570,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               ) : undefined}
                               mediaSide={meta?.side}
                               mediaBelow
+                              mediaFill={deskGrid}
                               // Phone: a photo always sits under its words and spans the column, so a short
                               // line never leaves an empty strip beside a half-width print (owner).
                               mediaStack={moment.photos.length > 1 || !!meta?.stack || (isMobile && !keepsakeInfo)}
@@ -2738,8 +2746,10 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                     const base = 'min-w-0 lg:mb-4 lg:break-inside-avoid';
                                     // Phone (layout C): a print tucks up under the print before it; one entry per line, no columns.
                                     if (isMobile) return cn(base, isPhoto && (cascadeOf(bi).overlap ? '-mt-6' : 'mt-3'), isPhoto && 'mb-1');
-                                    // Slips stuck on the page: every other small note sits a touch to the side.
-                                    const slip = !isPhoto && bi % 2 === 1 && 'lg:translate-x-3';
+                                    // Slips and prints stuck on the page: every other one sits at the far side of its column, so the
+                                    // page zigzags and no empty strip runs down the middle of the page (owner: "so much white space in the middle").
+                                    // An entry that needs the column (photos filling it, one being edited) carries data-span and stays put.
+                                    const slip = blocks[bi].kind === 'card' && zigzag++ % 2 === 1 && 'lg:pr-1 lg:[&>:not([data-span])]:ml-auto lg:[&>:not([data-span])]:w-fit';
                                     switch (row.kind) {
                                       case 'mixed': return cn(base, slip, !isPhoto && (left ? 'max-lg:self-start max-lg:ml-3' : 'max-lg:self-end max-lg:mr-3'));
                                       case 'duo': return cn(base, slip, twoUp && ci === 1 && 'max-lg:mt-10');
