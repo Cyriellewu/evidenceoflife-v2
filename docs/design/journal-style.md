@@ -716,6 +716,13 @@ Owner, on the hat: "搞得灵动点" (make it livelier).
 - **Off** under prefers-reduced-motion (the hat simply sits there). CSS only (`.santa-hat*` in `src/index.css`), no JS timers.
 - **Not added:** sparkles, snow puffs or a bell sound (owner dislikes sparkles).
 
+## Desktop Tasks/Recap switch: slashed pair (owner picked C, 2026-12-22)
+
+Owner: "电脑上 text 和 recap 的调换也是非常难看" (on the desktop, the Tasks/Recap switch is also very ugly). It was `SlidingSegmented` ink: two words with a short pen stroke sliding under the current one, i.e. an underline tab toggle. The phone keeps its own Day pane pill (`PlanPaneSwitcher`); only the desktop header switch (`TodayModeToggle`) changed.
+
+- **Chosen (owner), C, slashed pair:** "Tasks / Recap" in handwriting (`text-subhead`), the current word in ink, the other muted, a faint slash between. No mark, no fill, no underline, nothing slides. Plain `role=tablist` / `role=tab` buttons with `aria-selected`; arrow keys switch; test ids `today-mode-toggle-plan` / `today-mode-toggle-recap`.
+- **Rejected (compared behind a temporary `?modeSwitch=a|b|c`, now removed):** A, the current word inside a pencilled loop (`SketchOutline`); B, a small paper-toned segment with the current half filled `bg-background`. Also rejected: the sliding pen-stroke underline (owner, above), a single "Recap ⇄" swap link (arrows read as chevrons and it hides which mode you are in), and a glass pill (rejected before).
+
 ## Santa hat: brighter, moves more (owner, 2026-12-22)
 Owner: "上面那个圣诞帽可以让它会动一下，然后可以颜色再亮一点，那颜色太深了" (let the hat move, and make it brighter, the colour is too dark).
 - **Now:** a new `--holiday-red` token, a clear Santa red (light `2 74% 55%`, dark `3 78% 62%`), instead of the brick `--destructive` / terracotta. The sway comes every 4s instead of 6s and swings wider (−32° to −9° around the resting −20°), with the pom-pom swinging further behind it. Still off under prefers-reduced-motion.

@@ -23,4 +23,10 @@ describe('TodayModeToggle', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Recap' }));
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('moves to the other mode with the arrow keys', () => {
+    const onChange = renderToggle('plan');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Tasks' }), { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenCalledWith('recap');
+  });
 });
