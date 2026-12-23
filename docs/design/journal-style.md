@@ -745,3 +745,4 @@ Owner, on the small list of deadlines at the top of Plan: "这样写好乱" (wri
 - **Rejected (compared behind a temporary `?dues=a|b|c`, now removed):** a, title left with its date right-aligned in a muted column past the longest title and "all" on a line below; b, one sentence "Due: Return library books (yesterday) · Essay draft (Fri) · Rent (Sat)  all".
 - **Rejected:** weekday plus "in N days"; "all ›" on the last due row; the pointed/hand-drawn chevron after "all"; truncating titles (they wrap now).
 - Screenshots: before and after, desktop 1280 and phone 390, light and dark, on `/demo-app`.
+- **Follow-up (owner, 2026-12-23):** "all不应该单独一行" — "all" now trails the last due title as a small muted word, not its own line.

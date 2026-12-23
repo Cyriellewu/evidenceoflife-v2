@@ -35,7 +35,7 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues }: Pr
   const dated = shown.map(d => ({ ...d, rel: relativeDue(d.due_date, now, t) }));
   const dateTone = (overdue: boolean) => (overdue ? 'text-destructive/80' : 'text-muted-foreground');
 
-  // "all" is its own quiet word, never glued to a due line; no arrow.
+  // "all" trails the last due as a small muted word (owner: not on its own line); no arrow.
   const allLink = (className?: string) =>
     onViewDues && (
       <button
@@ -73,17 +73,19 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues }: Pr
   }
 
   // A diary margin: the date words in a narrow right-aligned left column, titles beside them,
-  // "all" under the titles. The dates replace the thumbtack in the margin.
+  // "all" trailing the last title. The dates replace the thumbtack in the margin.
   return (
     <div data-testid="plan-shortcuts" className="px-1 pb-1 pt-1 font-handwriting text-subhead">
       <ul className="grid grid-cols-[minmax(2.75rem,auto)_minmax(0,1fr)] gap-x-3 leading-snug">
-        {dated.map(d => (
+        {dated.map((d, i) => (
           <li key={d.id} data-testid="plan-due-line" data-overdue={d.rel.overdue ? 'true' : undefined} className="col-span-2 grid grid-cols-subgrid items-baseline">
             <span className={cn('text-right text-footnote', dateTone(d.rel.overdue))}>{d.rel.text}</span>
-            <span className="min-w-0 break-words text-foreground/90">{d.title}</span>
+            <span className="min-w-0 break-words text-foreground/90">
+              {d.title}
+              {i === dated.length - 1 && allLink('-my-3 ml-3 align-baseline px-0.5')}
+            </span>
           </li>
         ))}
-        {onViewDues && <li className="col-start-2">{allLink('-mb-2 -mt-1.5 -ml-0.5 px-0.5')}</li>}
       </ul>
     </div>
   );

@@ -43,14 +43,15 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('all · +1 more');
   });
 
-  it('diary margin: one date word before each title, "all" its own line under the titles', () => {
+  it('diary margin: one date word before each title, "all" trailing the last title (not its own line)', () => {
     renderGlance([due('1', 'Essay', '2026-04-10'), due('2', 'Rent', '2026-04-11')]);
     const lines = screen.getAllByTestId('plan-due-line');
     const all = screen.getByRole('button', { name: 'Upcoming' });
-    lines.forEach(l => expect(l).not.toContainElement(all));
+    expect(lines[0]).not.toContainElement(all);
+    expect(lines[1]).toContainElement(all);
     expect(all).toHaveTextContent(/^all$/);
     expect(lines[0].textContent).toBe('FriEssay');
-    expect(lines[1].textContent).toBe('SatRent');
+    expect(lines[1].textContent).toBe('SatRentall');
     // The dates are the margin now: no thumbtack (owner read it as an overdue dot).
     expect(screen.getByTestId('plan-shortcuts').querySelector('svg')).toBeNull();
     // "what to eat?" no longer lives in Plan's glance.
@@ -60,7 +61,7 @@ describe('Plan shows the next deadlines without a tap', () => {
   it('Chinese: weekday and overdue words in the margin', () => {
     localStorage.setItem('app-language', 'zh');
     renderGlance([due('1', '还书', '2026-04-07'), due('2', '论文', '2026-04-10')]);
-    expect(screen.getAllByTestId('plan-due-line').map(l => l.textContent)).toEqual(['昨天还书', '周五论文']);
+    expect(screen.getAllByTestId('plan-due-line').map(l => l.textContent)).toEqual(['昨天还书', '周五论文全部']);
     expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('全部');
   });
 
