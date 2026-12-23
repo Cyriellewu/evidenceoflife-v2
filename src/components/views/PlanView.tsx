@@ -36,7 +36,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
-import { collectRunningSteps, collectRunningTodos, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause } from '@/lib/focusTimer';
+import { collectRunningSteps, collectRunningTodos, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause, workEndMs } from '@/lib/focusTimer';
 import { TIMER_AUTO_STOPPED_EVENT } from '@/hooks/useTimerAutoStop';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
@@ -2881,6 +2881,18 @@ export function PlanView({
     }
     return getTimerElapsedForId(id);
   }, [runningStepByParent, todos, getTimerElapsedForId]);
+  // A paused timer's block stops at the moment the pause began. The pause store
+  // is read on each call (pauseStateVersion re-renders on every change).
+  const getTimelineTimerWorkEndMs = useCallback((id: string) => {
+    const now = Date.now();
+    const todo = todos.find(t => t.id === id);
+    if (runningStepByParent.has(id) && todo && !isActivelyRunningTodo(todo)) return now;
+    const anyDay = todo ?? pastDayOpenTodos.find(t => t.id === id) ?? (prevDayTodos || []).find(t => t.id === id);
+    const startedAtISO = freshTimerStarts[id] ?? anyDay?.timer_started_at;
+    const startMs = startedAtISO ? new Date(startedAtISO).getTime() : NaN;
+    if (!Number.isFinite(startMs)) return now;
+    return workEndMs(pauseStatesRef.current.get(id), startMs, now);
+  }, [runningStepByParent, todos, pastDayOpenTodos, prevDayTodos, freshTimerStarts]);
 
   // Currently-running step timers, surfaced as LIVE step sub-segments on the
   // timeline. A step's durable `step-session` moment is only written when it
@@ -3747,6 +3759,7 @@ export function PlanView({
               onDeleteMoment={onDeleteMoment}
               activeTimerIds={timelineActiveTimerIds}
               getTimerElapsed={getTimelineTimerElapsed}
+              getTimerWorkEndMs={getTimelineTimerWorkEndMs}
             />
           </div>
         </div>

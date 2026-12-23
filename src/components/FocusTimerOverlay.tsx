@@ -240,6 +240,16 @@ export function FocusTimerOverlay({
   const rawElapsed = previewMode ? 0 : now - startedAt;
   const currentPauseMs = isPaused ? (now - pauseState.pausedAt!) : 0;
   const totalPaused = pauseState.totalPausedMs + currentPauseMs;
+  // The last moment of work: when the current break began, or now. Finishing
+  // while paused ends the session here, so the break is not counted as work time.
+  const workEnd = isPaused ? Math.min(pauseState.pausedAt!, now) : now;
+  // Paused time before a chosen end: a session that ends when the break began
+  // subtracts that break zero times, not twice.
+  const { pausedAt: pauseStartMs, totalPausedMs: finishedPausesMs } = pauseState;
+  const pausedMsUntil = useCallback(
+    (endMs: number) => finishedPausesMs + (pauseStartMs !== null ? Math.max(0, endMs - pauseStartMs) : 0),
+    [pauseStartMs, finishedPausesMs],
+  );
   const workingMs = Math.max(0, rawElapsed - totalPaused);
   // Only cap during the first 2s for freshly started timers (prevents DB round-trip flash).
   // For ongoing timers being resumed, skip the cap so elapsed shows correctly immediately.
@@ -255,7 +265,7 @@ export function FocusTimerOverlay({
   const looksForgotten = !previewMode && !isPaused && (sessionWorkingSec >= 4 * 3600 || crossedDay);
   // Same day → "now" (never shortens real work); overnight → plan end or start + 25m.
   const suggestedEndDate = startedDate
-    ? suggestForgottenEnd({ startedAt, now, planEndedAtISO: todo.plan_ended_at, defaultSessionSec: DEFAULT_SESSION_SEC })
+    ? suggestForgottenEnd({ startedAt, now: workEnd, planEndedAtISO: todo.plan_ended_at, defaultSessionSec: DEFAULT_SESSION_SEC })
     : null;
   const suggestedEndLabel = suggestedEndDate
     ? `${String(suggestedEndDate.getHours()).padStart(2, '0')}:${String(suggestedEndDate.getMinutes()).padStart(2, '0')}`
@@ -290,7 +300,7 @@ export function FocusTimerOverlay({
     Math.max(0, endDayOffset ?? startedDaysAgo)
   );
   const suggestedEndElapsedSec = suggestedEndDate && Number.isFinite(startedAt)
-    ? Math.max(60, Math.floor((suggestedEndDate.getTime() - startedAt - totalPaused) / 1000))
+    ? Math.max(60, Math.floor((suggestedEndDate.getTime() - startedAt - pausedMsUntil(suggestedEndDate.getTime())) / 1000))
     : DEFAULT_SESSION_SEC;
 
   // Progress + tree growth tied to the CURRENT session only, toward its target
@@ -454,7 +464,7 @@ export function FocusTimerOverlay({
   // of quietly saving "now".
   const endInvalid = hasTypedEnd && !parsedTypedEnd;
   const typedElapsedSec = parsedTypedEnd
-    ? Math.max(60, Math.floor((parsedTypedEnd.getTime() - startedAt - totalPaused) / 1000))
+    ? Math.max(60, Math.floor((parsedTypedEnd.getTime() - startedAt - pausedMsUntil(parsedTypedEnd.getTime())) / 1000))
     : null;
 
   const clearEndDraft = useCallback(() => { endDrafts.delete(endDraftKey(todo)); }, [todo.id, todo.timer_started_at]);
@@ -488,7 +498,7 @@ export function FocusTimerOverlay({
 
     const chosenElapsedSec = Math.max(
       60,
-      Math.floor((chosenEndDate.getTime() - startedAt - totalPaused) / 1000)
+      Math.floor((chosenEndDate.getTime() - startedAt - pausedMsUntil(chosenEndDate.getTime())) / 1000)
     );
 
     // When NOT completing (e.g. closing a forgotten timer), never fabricate a
@@ -517,7 +527,7 @@ export function FocusTimerOverlay({
     parsedTypedEnd,
     startedDate,
     startedAt,
-    totalPaused,
+    pausedMsUntil,
     clearEndDraft,
   ]);
 
@@ -549,7 +559,7 @@ export function FocusTimerOverlay({
     const span = buildTimerSpanISO(startHM, trimmed, { anchorISO, fallbackDateStr });
     if (!span) return;
     const endDate = new Date(span.endISO);
-    const elapsedSec = Math.max(60, Math.floor((endDate.getTime() - startedAt - totalPaused) / 1000));
+    const elapsedSec = Math.max(60, Math.floor((endDate.getTime() - startedAt - pausedMsUntil(endDate.getTime())) / 1000));
     if (onFinishAt) {
       const nextProgress = progressTouched
         ? Math.min(99, completionProgress)
@@ -564,7 +574,7 @@ export function FocusTimerOverlay({
     todo.progress,
     startedAt,
     startedDate,
-    totalPaused,
+    pausedMsUntil,
     onFinishAt,
     onUpdateEndTime,
     completionProgress,
@@ -725,7 +735,8 @@ export function FocusTimerOverlay({
       </button>
     </span>
   ) : null;
-  const nowHM = `${pad(new Date(now).getHours())}:${pad(new Date(now).getMinutes())}`;
+  // The end a plain Finish saves: now, or when the current break began.
+  const workEndHM = `${pad(new Date(workEnd).getHours())}:${pad(new Date(workEnd).getMinutes())}`;
   const resetEndToNow = () => {
     setEndEditedByUser(false);
     setForgottenEndInput(crossedDay && suggestedEndLabel ? suggestedEndLabel : '');
@@ -733,7 +744,7 @@ export function FocusTimerOverlay({
     setEditingStart(false);
   };
   const startEndEdit = () => {
-    setForgottenEndInput(forgottenEndInput || (crossedDay && suggestedEndLabel ? suggestedEndLabel : nowHM));
+    setForgottenEndInput(forgottenEndInput || (crossedDay && suggestedEndLabel ? suggestedEndLabel : workEndHM));
     if (!crossedDay) setEndDayOffset(0);
     setEndEditedByUser(true);
   };
@@ -828,7 +839,7 @@ export function FocusTimerOverlay({
     };
     const endValue = endEditedByUser
       ? forgottenEndInput
-      : (crossedDay && suggestedEndLabel ? (forgottenEndInput || suggestedEndLabel) : nowHM);
+      : (crossedDay && suggestedEndLabel ? (forgottenEndInput || suggestedEndLabel) : workEndHM);
     const startValue = startInput ?? (startedDate ? hmOf(startedDate) : '');
 
     // Untouched (100%) the task is done; below 100% the session is logged and the task stays open.
@@ -1474,7 +1485,7 @@ export function FocusTimerOverlay({
                           className="flex items-center gap-1.5 rounded-full px-2 py-1 text-caption font-medium text-foreground/75 transition-colors hover:text-foreground"
                         >
                           <Timer size={12} />
-                          <span className="tabular-nums">{lang === 'zh' ? '现在' : 'Now'} {nowHM}</span>
+                          <span className="tabular-nums">{isPaused ? (lang === 'zh' ? '暂停于' : 'Paused at') : (lang === 'zh' ? '现在' : 'Now')} {workEndHM}</span>
                           <span className="text-muted-foreground/60">{lang === 'zh' ? '修改' : 'Edit'}</span>
                         </button>
                       )}
