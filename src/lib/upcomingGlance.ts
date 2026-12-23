@@ -50,14 +50,17 @@ export function dueTitlesByDay(dues: GlanceDue[], now: Date): Map<string, string
 const fill = (text: string, vars: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
 
-/** "today", "tomorrow", "Fri · in 3 days", "Apr 20"; overdue reads "yesterday" / "2 days ago". */
+/**
+ * One date word per deadline: "today", "tomorrow", "Fri", "Apr 20"; overdue reads "yesterday" / "2 days ago".
+ * Never weekday plus "in N days" (owner: the date said twice, "这样写好乱").
+ */
 export function relativeDue(dueDate: string, now: Date, t: (key: string) => string): { text: string; overdue: boolean } {
   const due = parseISO(dueDate);
   const n = differenceInCalendarDays(due, now);
   if (n < 0) return { text: n === -1 ? t('upcoming.yesterday') : fill(t('upcoming.daysAgo'), { n: -n }), overdue: true };
   if (n === 0) return { text: t('upcoming.today'), overdue: false };
   if (n === 1) return { text: t('upcoming.tomorrow'), overdue: false };
-  if (n <= 6) return { text: fill(t('upcoming.inDays'), { wd: t(`upcoming.wd.${due.getDay()}`), n }), overdue: false };
+  if (n <= 6) return { text: t(`upcoming.wd.${due.getDay()}`), overdue: false };
   return { text: fill(t('upcoming.monthDay'), { mon: format(due, 'MMM'), m: due.getMonth() + 1, d: due.getDate() }), overdue: false };
 }
 

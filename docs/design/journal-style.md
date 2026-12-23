@@ -736,3 +736,14 @@ Owner, on the desktop Today Recap (a moment "cozy" at 16:23 with five photos bes
 - **Rejected (a), a small fanned pile:** up to 3 prints fanned with the place on the top print's foot and a pencilled "+N" beside it. The pile hides most of each back print, and with 4+ photos it still showed only 3.
 - **Rejected:** the trio with a circled "+2" on wide pages (hides photos the desktop has room for, and its uneven bottom pushes the words away); words beside the pile (a column is too narrow for both); single prints stretched to the column width (too big for one photo; the zigzag closes the middle instead).
 - Synthetic repro: `/demo-app?fixture=sessions` (a five-photo "cozy" moment at 16:23 and a two-photo moment at 18:05).
+
+## Plan dues strip: one date word, three tidy layouts (owner choosing, 2026-12-23)
+Owner, on the small list of deadlines at the top of Plan: "这样写好乱" (written like this it's so messy). It read `● Return library books yesterday / Essay draft Fri • in 2 days / Rent Sat • in 3 days all ›`.
+- **What was wrong:** each row mixed formats ("yesterday" vs "Fri • in 2 days", which says the date twice); the dates sat right after titles of different lengths, so nothing lined up; "all ›" was glued to the last row; the thumbtack doodle beside the overdue row read as an overdue dot.
+- **Now, in every layout:** one date word per deadline: today / tomorrow / Mon–Sun within the week / "Apr 20" further out; overdue says "yesterday" or "3 days ago" in the warm `text-destructive/80` ink, no dot. zh: 今天 / 明天 / 周五 / 4月20日 / 昨天 / 逾期3天. "all" (全部) is its own quiet word with no arrow. The week strip's flags still mark the due days. The empty state ("nothing due this week") is unchanged.
+- **Three layouts behind a temporary `?dues=a|b|c` (default a), owner to choose:**
+  - **a, list with a date column:** title left, its date word right-aligned in a muted column just past the longest title (not at the far edge of the pane); "all" a quiet line under the list. No thumbtack.
+  - **b, one sentence:** "Due: Return library books (yesterday) · Essay draft (Fri) · Rent (Sat)  all", wrapping between items (a title and its date stay together); zh uses 截止： and full-width brackets.
+  - **c, diary margin:** the date words in a narrow right-aligned left column where the thumbtack was, titles beside them, "all" under the titles.
+- **Rejected:** weekday plus "in N days"; "all ›" on the last due row; the pointed/hand-drawn chevron after "all"; truncating titles (they wrap now).
+- Screenshots (before/a/b/c, desktop 1280 and phone 390, light and dark): `/demo-app` and `/demo-app?dues=b|c`.
