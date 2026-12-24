@@ -754,6 +754,12 @@ Owner, with a phone screenshot (zh, dark): "美国" over one New York stamp, "�
 - **Stamp size:** never smaller than before (was ~100px wide at 390; a and b are now up to 8rem, ~144px, c 7rem, ~126px, with neighbours overlapping). Artwork unchanged.
 - Synthetic repro: `/demo-app` (1 stamp), `/demo-app?fixture=stress` (3), `/demo-app?fixture=travel` (9 cities in 4 countries).
 
+## Calendar day sheet: no leftovers on an empty day (owner, 2026-12-24)
+Owner, tapping an empty December day in Calendar and then its add button: "calendar 里面如果是空白的，往里面加东西的页面非常之难看，你自己看看。又有叉又有放大又有编辑，就肯定是历史残留问题" (if a day is empty, the page for adding to it is very ugly; it has an ×, an expand button and an Edit button, clearly history that was never cleaned up).
+- **What was there:** header "Thu, Dec 24" + an outlined "Edit" pill (it only opened the same add form as the button below) + the shared sheet's round expand toggle (70vh → 92vh) + its round × (phones only); under a rule, a clock in a grey filled circle, "Nothing recorded yet / This day is still blank" and a big filled "+ Add moment" pill, in a fixed 70vh sheet with most of it empty.
+- **Now:** the header is the date and a quiet borderless ×. The date title (with a small chevron) opens the full Day view, when the calendar offers it. No Edit, no expand. An empty day gets a short sheet: one line, "Nothing here yet" (这一天还是空白), with a plain text "+ Add moment" beside it, the same ink as the month page's "+ Add". A day with moments keeps its list and its 70vh height, with the same text "+ Add moment" under the entries. Esc, a tap outside and Back still close it.
+- **Rejected:** boxed grey icon circles and two-line empty states in sheets; an "Edit" pill that only opens an add form; an expand toggle on a short sheet; two round icon buttons stacked in a sheet corner.
+
 ## Sidebar and phone drawer: no squiggles, coloured icons (owner, 2026-12-24)
 Owner, on the phone drawer: "侧边栏这个，打开这个，每个都有个波浪线，这个东西非常难看" (open the sidebar: every one has a wavy line, very ugly). The drawer had a long hand-drawn wavy rule under the logo and a wavy ink underline under the current word (今天).
 - **Now:** a plain thin rule under the logo row (the same faint `border-border/35` as the footer rule); no underline on any nav word. Each nav icon has its own colour from the habit hues, which flip with the theme: Day ochre (`--habit-hue-cream`), Calendar dusty blue (`--habit-hue-dusty`), Map sage (`--habit-hue-sage`), Me rose (`--habit-hue-rose`). Same on the desktop rail.
