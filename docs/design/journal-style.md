@@ -753,3 +753,11 @@ Owner, with a phone screenshot (zh, dark): "美国" over one New York stamp, "�
 - **Layout:** the big country heading over each single stamp is gone. Three layouts to choose from, `?stamps=a|b|c` (temporary, default a): **a** album grid, 2 stamps a row on a phone, 3 / 4 wider, each a little crooked, "United States · Mar 2026" (`text-caption`, muted) under each; **b** the same grid, but a country with several cities gets its name small in handwriting above its group, single cities flow together with the country in their caption; **c** a loose collage, 3 a row on a phone, stamps overlapping a little at livelier angles, the month pencilled (handwriting) under each.
 - **Stamp size:** never smaller than before (was ~100px wide at 390; a and b are now up to 8rem, ~144px, c 7rem, ~126px, with neighbours overlapping). Artwork unchanged.
 - Synthetic repro: `/demo-app` (1 stamp), `/demo-app?fixture=stress` (3), `/demo-app?fixture=travel` (9 cities in 4 countries).
+
+## Sidebar and phone drawer: no squiggles, coloured icons (owner, 2026-12-24)
+Owner, on the phone drawer: "侧边栏这个，打开这个，每个都有个波浪线，这个东西非常难看" (open the sidebar: every one has a wavy line, very ugly). The drawer had a long hand-drawn wavy rule under the logo and a wavy ink underline under the current word (今天).
+- **Now:** a plain thin rule under the logo row (the same faint `border-border/35` as the footer rule); no underline on any nav word. Each nav icon has its own colour from the habit hues, which flip with the theme: Day ochre (`--habit-hue-cream`), Calendar dusty blue (`--habit-hue-dusty`), Map sage (`--habit-hue-sage`), Me rose (`--habit-hue-rose`). Same on the desktop rail.
+- **Owner reference (2026-12-24):** another app's drawer: each line with its own coloured line icon, bold names, the current line a soft rounded lighter row (no border), a thin header rule. Taken as the look, not copied: our doodle icons and handwriting stay.
+- **Current line (owner picked a, 2026-12-24):** a soft rounded `bg-muted` row, all words in ink.
+- **Rejected:** the wavy underline under the current word; the hand-drawn wavy rule under the logo; pills, glass, borders around the current line.
+- **Not changed yet:** the desktop rail's hand-drawn right edge (`DoodleWavyLine`) — ask the owner if it should go too.

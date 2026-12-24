@@ -68,7 +68,7 @@ test.describe('push drawer (390x844)', () => {
 });
 
 test.describe('drawer redesign (390x844)', () => {
-  test('dims the pushed card and shows the divider and the ink-underlined current line', async ({ page }) => {
+  test('dims the pushed card and shows the divider and the softly filled current line', async ({ page }) => {
     await openDemo(page);
     await openDrawer(page);
     const dialog = page.getByRole('dialog');
@@ -82,7 +82,7 @@ test.describe('drawer redesign (390x844)', () => {
     const current = dialog.locator('button[aria-current="page"]');
     await expect(current).toHaveCount(1);
     await expect(current).toHaveText('Day');
-    await expect(current.getByTestId('doodle-underline')).toBeVisible();
+    await expect(current.getByTestId('doodle-underline')).toHaveCount(0);
   });
 });
 

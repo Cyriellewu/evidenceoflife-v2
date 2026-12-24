@@ -178,6 +178,24 @@ export function timelineDropPatch(o: {
 }
 
 /**
+ * What ticking a task done writes to its timer when nothing is running and
+ * nothing was planned (PlanView's checkbox): a short default span ending now.
+ * A task that already logged time keeps it: "Save and continue" and the 8h
+ * auto-stop leave it open with no span, the total banked in timer_seconds and
+ * the session as a focus-session moment. A made-up span ending at the tick
+ * would replace that total and stretch the task's row to the tick time (an
+ * 8h session ticked after midnight filled Recap to 24:00, no gap to fill in).
+ */
+export function autoDoneTimerPatch(t: TimerFields, durationMinutes: number, now: number): TimerFields {
+  if ((t.timer_seconds ?? 0) > 0 || t.timer_ended_at) return {};
+  return {
+    timer_started_at: new Date(now - durationMinutes * 60_000).toISOString(),
+    timer_ended_at: new Date(now).toISOString(),
+    timer_seconds: durationMinutes * 60,
+  };
+}
+
+/**
  * The pause that applies to the session starting at `startMs`. A pause that
  * began BEFORE the session started belongs to an earlier session (the timer was
  * stopped and restarted elsewhere, e.g. by the Claude connector, leaving this

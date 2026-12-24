@@ -209,8 +209,25 @@ export async function readPhotoExif(file: Blob): Promise<PhotoExif | null> {
 }
 
 /**
+ * The day a new moment made from these photos belongs to: the viewed day when a
+ * photo was taken on it, else the earliest photo's own day. A capture dated after
+ * `todayKey` is a wrong camera clock and is ignored. Null when no photo is dated.
+ */
+export function photoDayKey(
+  exifs: ReadonlyArray<PhotoExif | null>,
+  ctx: { viewedKey: string; todayKey: string },
+): string | null {
+  const days = exifs
+    .map(e => e?.takenAt?.dateKey)
+    .filter((d): d is string => !!d && d <= ctx.todayKey)
+    .sort();
+  if (days.includes(ctx.viewedKey)) return ctx.viewedKey;
+  return days[0] ?? null;
+}
+
+/**
  * What a batch of photos may prefill. The time is the earliest capture on
- * `dateKey` (a photo from another day never moves this moment); the place is
+ * `dateKey` (see photoDayKey for which day that is); the place is
  * the first photo with GPS that is not dated another day. A value the moment already has is never replaced.
  */
 export function photoPrefill(
