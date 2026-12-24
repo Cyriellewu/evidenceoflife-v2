@@ -67,6 +67,8 @@ import { useTimerPillReserve } from '@/lib/timerPillReserve';
 import { scrollToTask } from '@/lib/scrollToTask';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 import { isPhotoReorderOnly } from '@/components/composer/photoReorder';
+import { buildPlaceOptions } from '@/components/PlaceChipPicker';
+import { setKnownPlaces } from '@/lib/knownPlaces';
 
 function safeTimeLabel(value: string | null | undefined) {
   if (!value) return null;
@@ -304,6 +306,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const dueMarks = useMemo(() => dueDayKeys(upcomingGlance), [upcomingGlance]);
   const monthDues = useMemo(() => dueTitlesByDay(upcomingGlance, glanceNow), [upcomingGlance, glanceNow]);
   const placesData = usePlaces();
+  // The place picker matches these first and searches around them when there is no GPS fix (no extra query).
+  useEffect(() => { setKnownPlaces(buildPlaceOptions(placesData.cities, moments)); }, [placesData.cities, moments]);
   const momentStats = useMemo(() => getStats(), [getStats]);
   const showFirstRunGuide = isFirstRun && !guideDismissed;
   const firstRunSteps = useMemo(() => getFirstRunSteps(todos, moments.length), [todos, moments.length]);

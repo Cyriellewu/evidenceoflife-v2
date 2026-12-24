@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { haversineMeters, sanitizePlaceName } from '@/lib/geoPlaceName';
 import type { GeoCoords } from '@/lib/geoCoords';
+import { CJK_RE, fuzzyWordMatch, textWords } from '@/lib/placeFuzzy';
 
 export type GeoPlaceResult = {
   name: string;
@@ -11,6 +12,8 @@ export type GeoPlaceResult = {
   city?: string;
   /** Other names the place goes by: brand, operator, alternative names. */
   alias?: string;
+  /** Names in other languages (OSM name:zh …): matched, never displayed. */
+  otherNames?: string;
 };
 
 type SearchOpts = {
@@ -19,6 +22,8 @@ type SearchOpts = {
   coords?: GeoCoords | null;
   /** Photon only: restrict to this box [minLon, minLat, maxLon, maxLat]. */
   bbox?: [number, number, number, number];
+  /** Photon only: restrict to an OSM tag, e.g. "amenity:cafe". */
+  osmTag?: string;
 };
 
 /** "Near me" for search: about 60 km around the person. */
@@ -55,16 +60,32 @@ function initials(name: string): string {
   return fold(name.split(',')[0]).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w => w[0]).join('');
 }
 
-export function placeMatchScore(place: { name: string; alias?: string }, q: string): number {
-  const text = compactFold(`${place.name} ${place.alias ?? ''}`);
+export function placeMatchScore(place: { name: string; alias?: string; otherNames?: string }, q: string): number {
+  const raw = `${place.name} ${place.alias ?? ''} ${place.otherNames ?? ''}`;
+  const text = compactFold(raw);
   const qC = compactFold(q);
   if (!text || !qC) return 0;
-  const words = queryWords(q).filter(w => text.includes(compactFold(w))).length;
+  const qWords = queryWords(q);
+  const matched = qWords.filter(w => text.includes(compactFold(w)));
+  const words = matched.length;
   // "Columbia University" itself beats "Columbia University Bookstore".
   const exact = compactFold(place.name.split(',')[0]) === qC ? 1 : 0;
   // "nysc" for New York Sports Club.
   const acronym = /^[a-z]{2,6}$/.test(qC) && (initials(place.name) === qC || initials(place.alias ?? '') === qC) ? 3 : 0;
-  return words + (text.includes(qC) ? 2 : 0) + exact + acronym;
+  const nameWords = textWords(raw);
+  // "Ro" / "Rock": a word that starts with what was typed beats one that merely contains it (Broadway).
+  const firstTyped = textWords(q)[0] ?? '';
+  const prefix = firstTyped && nameWords.some(w => w.startsWith(firstTyped)) ? 1 : 0;
+  const base = words + (text.includes(qC) ? 2 : 0) + exact + acronym;
+  if (base > 0) return base + prefix;
+  // Typos: "rockerfeler" / "rockerfe" for Rockefeller. Every unmatched
+  // long-enough word must be close to a name word; worth less than a real match.
+  const typoWords = qWords.filter(w => !matched.includes(w) && w.length >= 5 && !CJK_RE.test(w));
+  if (typoWords.length > 0 && typoWords.length === qWords.length && typoWords.every(w => fuzzyWordMatch(w, nameWords))) return 1;
+  // Typed in Chinese, place known only by a Latin-script name: the geocoder
+  // matched it on a name we don't have (name:zh), so we can't judge — keep it, ranked low.
+  if (CJK_RE.test(q) && !CJK_RE.test(raw)) return 0.5;
+  return 0;
 }
 
 export function placeMatchesQuery(name: string, q: string, alias?: string): boolean {
@@ -242,6 +263,8 @@ export function mapOverpassElements(
         .map(v => (v ?? '').trim())
         .filter(v => v && !rawName.toLowerCase().includes(v.toLowerCase())),
     )].join(' · ');
+    const otherNames = [tags['name:zh'], tags['name:zh-Hans'], tags['name:zh-Hant']]
+      .map(v => (v ?? '').trim()).filter(v => v && v !== rawName).join(' ');
     mapped.push({
       name,
       lat,
@@ -250,6 +273,7 @@ export function mapOverpassElements(
       distance_m: Math.round(haversineMeters(origin, { lat, lng })),
       ...(city ? { city } : {}),
       ...(alias ? { alias } : {}),
+      ...(otherNames ? { otherNames } : {}),
     });
   }
   mapped.sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0));
@@ -285,6 +309,7 @@ async function photonSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
     params.set('location_bias_scale', '0.1');
   }
   if (opts.bbox) params.set('bbox', opts.bbox.map(n => n.toFixed(5)).join(','));
+  if (opts.osmTag) params.set('osm_tag', opts.osmTag);
   const json = (await fetchJson(`https://photon.komoot.io/api/?${params.toString()}`)) as {
     features?: Array<{
       geometry?: { coordinates?: [number, number] };
@@ -483,7 +508,7 @@ const GENERIC_PLACE_WORDS = new Set([
  */
 export function overpassNameQuery(safe: string, coords: GeoCoords): string {
   const around = `(around:${NAME_SEARCH_RADIUS_M},${coords.lat},${coords.lng})`;
-  const keys = '^(name|name:en|alt_name|official_name|short_name|old_name|brand|operator)$';
+  const keys = '^(name|name:en|name:zh|alt_name|official_name|short_name|old_name|brand|operator)$';
   const all = queryWords(safe);
   const specific = all.filter(w => !GENERIC_PLACE_WORDS.has(w));
   const terms = (specific.length > 0 ? specific : all.length > 0 ? all : [safe.toLowerCase()]).slice(0, 4);
@@ -619,25 +644,79 @@ export async function nominatimSearch(opts: SearchOpts): Promise<GeoPlaceResult[
 const within = <T,>(p: Promise<T>, ms: number, fallback: T): Promise<T> =>
   Promise.race([p.catch(() => fallback), new Promise<T>(resolve => setTimeout(() => resolve(fallback), ms))]);
 
+/**
+ * A few everyday category words (English / Chinese) → the OSM tag Photon can
+ * filter on, so "cafe" or "图书馆" lists cafes / libraries near the person
+ * even when their names don't say so.
+ */
+const CATEGORY_TAGS: Array<[RegExp, string, string]> = [
+  [/^(cafes?|coffee( shop)?|咖啡(店|馆|厅)?)$/, 'amenity:cafe', 'cafe'],
+  [/^(restaurants?|food|餐厅|餐馆|饭店|饭馆)$/, 'amenity:restaurant', 'restaurant'],
+  [/^(bars?|pubs?|酒吧)$/, 'amenity:bar', 'bar'],
+  [/^(librar(y|ies)|图书馆)$/, 'amenity:library', 'library'],
+  [/^(museums?|博物馆|美术馆)$/, 'tourism:museum', 'museum'],
+  [/^(parks?|公园)$/, 'leisure:park', 'park'],
+  [/^(supermarkets?|grocery|groceries|超市)$/, 'shop:supermarket', 'supermarket'],
+];
+
+export function categoryQuery(q: string): { osmTag: string; word: string } | null {
+  const v = q.trim().toLowerCase().replace(/\s+/g, ' ');
+  const hit = CATEGORY_TAGS.find(([re]) => re.test(v));
+  return hit ? { osmTag: hit[1], word: hit[2] } : null;
+}
+
+/** With something nearby, results this far away are noise (FAO in Italy for FAO Schwarz in Manhattan). */
+const FAR_DROP_M = 1_500_000;
+
+/**
+ * A misspelt word ("rockerfeler") finds nothing; its first letters usually
+ * do. Only for one longish Latin word, so at most one extra request.
+ */
+function typoPrefix(q: string): string | null {
+  if (CJK.test(q) || !/^[\p{L}'-]{7,}$/u.test(q)) return null;
+  return q.slice(0, 5);
+}
+
 export async function searchPlaces(opts: SearchOpts): Promise<GeoPlaceResult[]> {
   const q = opts.q.trim();
   if (q.length < 2) return [];
   const limit = opts.limit ?? 8;
-  // Knowing where the person is: ask for places around them first (Photon in a
-  // box around them + OSM by name nearby), then the wider world, and rank
-  // near-first. Without coords, behave as before.
+  // Knowing where the person is (a GPS fix, or the area of their saved
+  // places): ask for places around them first (Photon in a box around them +
+  // OSM by name nearby), then the wider world, and rank near-first. Without
+  // coords, behave as before.
   if (opts.coords) {
-    const [local, nameNear, global] = await Promise.all([
-      within(photonSearch({ ...opts, q, limit: 12, bbox: bboxAround(opts.coords) }), 5_000, [] as GeoPlaceResult[]),
-      within(overpassNameSearch(q, opts.coords), 4_500, [] as GeoPlaceResult[]),
+    const coords = opts.coords;
+    const category = categoryQuery(q);
+    const [local, nameNear, global, ofKind] = await Promise.all([
+      within(photonSearch({ ...opts, q, limit: 12, bbox: bboxAround(coords) }), 5_000, [] as GeoPlaceResult[]),
+      within(overpassNameSearch(q, coords), 4_500, [] as GeoPlaceResult[]),
       within(photonSearch({ ...opts, q, limit: 8 }), 5_000, [] as GeoPlaceResult[]),
+      category
+        ? within(photonSearch({ ...opts, q: category.word, limit: 12, bbox: bboxAround(coords, 5_000), osmTag: category.osmTag }), 5_000, [] as GeoPlaceResult[])
+        : Promise.resolve([] as GeoPlaceResult[]),
     ]);
     // Photon hits carry their street / neighbourhood in `alias`, so an address
     // query ("3333 Broadway") still matches a building named something else.
-    const relevant = (list: GeoPlaceResult[]) => list.filter(r => placeMatchesQuery(r.name, q, r.alias));
+    const relevant = (list: GeoPlaceResult[]) => list.filter(r => placeMatchScore(r, q) > 0);
+    // With something near, drop what is thousands of km away.
+    const trimFar = (list: GeoPlaceResult[]) =>
+      list.some(r => (r.distance_m ?? Infinity) <= LOCAL_SEARCH_RADIUS_M)
+        ? list.filter(r => (r.distance_m ?? 0) <= FAR_DROP_M)
+        : list;
+    // Category hits are the right kind of place by tag; nearest first, not by name.
+    if (ofKind.length > 0) {
+      return trimFar(mergeSearchResults([ofKind, relevant(nameNear), relevant(local)], coords, limit));
+    }
     // OSM-by-name first so its brand/operator alias survives de-duplication.
-    const merged = mergeSearchResults([relevant(nameNear), relevant(local), relevant(global)], opts.coords, limit, LOCAL_SEARCH_RADIUS_M, q);
-    if (merged.length > 0) return merged;
+    let merged = mergeSearchResults([relevant(nameNear), relevant(local), relevant(global)], coords, limit, LOCAL_SEARCH_RADIUS_M, q);
+    const prefix = merged.length === 0 ? typoPrefix(q) : null;
+    if (prefix) {
+      // Keep only what still resembles the whole word typed.
+      const retry = await within(photonSearch({ ...opts, q: prefix, limit: 12 }), 5_000, [] as GeoPlaceResult[]);
+      merged = mergeSearchResults([relevant(retry)], coords, limit, LOCAL_SEARCH_RADIUS_M, q);
+    }
+    if (merged.length > 0) return trimFar(merged);
     // Photon and Overpass found nothing (or are down): ask Nominatim directly,
     // then the edge proxy.
     const nomi = relevant(await within(nominatimSearch({ ...opts, q }), 6_500, [] as GeoPlaceResult[]));
