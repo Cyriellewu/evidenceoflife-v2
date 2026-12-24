@@ -13,7 +13,8 @@ const LINK = 'inline-flex min-h-11 items-center px-1 font-handwriting text-subhe
 /**
  * "About today": one free-text line about the whole day (typed or dictated),
  * split into a caption per moment on request. One call per press, never
- * automatic; the demo splits locally. The captions only fill the inputs below.
+ * automatic; the demo splits locally. Signed-in people see a line saying the
+ * text goes to an AI service. The captions only fill the inputs below.
  */
 export function AboutTodaySplit({ groups, disabled, onSplit }: {
   groups: DaySplitGroup[];
@@ -105,6 +106,8 @@ export function AboutTodaySplit({ groups, disabled, onSplit }: {
         </button>
         {note && <p data-testid="about-today-note" role="status" className="text-footnote text-muted-foreground">{note}</p>}
       </div>
+      {/* The demo splits on the device, so only signed-in people are told their text leaves it. */}
+      {!isDemo && <p data-testid="about-today-ai-notice" className="text-footnote text-muted-foreground">{t('batch.splitAiNotice')}</p>}
     </div>
   );
 }

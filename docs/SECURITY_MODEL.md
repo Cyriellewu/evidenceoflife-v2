@@ -70,6 +70,7 @@ each function enforces its own model:
 | `life-replay` | Requires user JWT (`requireUser`) |
 | `link-preview` | Requires user JWT (`requireUser`) |
 | `smart-input` | Requires user JWT (`auth.getUser`) |
+| `day-split` | Requires user JWT (`auth.getUser`); best-effort per-user, per-isolate call limit and body/text/moment caps |
 | `geo` | Requires user JWT (`auth.getUser`) |
 | `image-proxy` | Called from `<img src>`; requires matching anon apikey **and** an Origin/Referer on the allowlist |
 
