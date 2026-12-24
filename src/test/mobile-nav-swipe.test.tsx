@@ -171,20 +171,6 @@ describe('MobileNavChrome drawer redesign', () => {
     expect(document.querySelectorAll('[role="dialog"] [data-testid="doodle-underline"]')).toHaveLength(0);
   });
 
-  it('?navActive=b marks the lit line with ink alone: no fill, the others muted', async () => {
-    window.history.replaceState(null, '', '/?navActive=b');
-    try {
-      setup(true);
-      const { screen } = await import('@testing-library/react');
-      const day = screen.getByTestId('drawer-item-today');
-      expect(day.className).not.toMatch(/(^| )bg-muted( |$)/);
-      expect(day.className).toContain('text-foreground');
-      expect(screen.getByTestId('drawer-item-calendar').className).toContain('text-muted-foreground');
-    } finally {
-      window.history.replaceState(null, '', '/');
-    }
-  });
-
   it('dims the pushed card with the overlay scrim token, not the foreground colour', async () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync('src/index.css', 'utf8');

@@ -37,16 +37,6 @@ export const NAV_TINT: Partial<Record<TabType, string>> = {
   profile: 'text-[hsl(var(--habit-hue-rose))]',
 };
 
-/**
- * How the current nav line is marked, while the owner compares (temporary `?navActive=a|b`):
- * a — a soft rounded filled row (default); b — no fill, current word in ink, the others muted.
- */
-export type NavActiveStyle = 'a' | 'b';
-export function navActiveStyle(): NavActiveStyle {
-  if (typeof window === 'undefined') return 'a';
-  return new URLSearchParams(window.location.search).get('navActive') === 'b' ? 'b' : 'a';
-}
-
 // Primary navigation tabs (full-page views)
 export const tabConfig: { id: TabType; icon: DoodleIcon; labelKey: string }[] = [
   { id: 'today', icon: DoodleSun, labelKey: 'nav.today' },

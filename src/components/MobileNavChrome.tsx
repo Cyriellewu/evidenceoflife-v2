@@ -8,7 +8,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
 import { BrandLogo } from '@/components/BrandLogo';
 import { StorageImage } from '@/components/StorageImage';
-import { NAV_TINT, navActiveStyle, phoneNavItems, type PhoneNavItem } from '@/components/navConfig';
+import { NAV_TINT, phoneNavItems, type PhoneNavItem } from '@/components/navConfig';
 import { AXIS_LOCK_PX, lockAxis, openProgress, shouldClose } from '@/lib/navSwipe';
 import { swipeHaptic } from '@/lib/haptics';
 import { hasBackLayer, lastPopstateAt } from '@/hooks/useBackToClose';
@@ -320,11 +320,10 @@ export function MobileNavChrome({
 
 /**
  * One drawer line: the doodle icon in its own colour and a handwritten word. The lit one has a
- * soft rounded fill (`?navActive=a`, default) or, with `b`, no fill: its word in ink, the others muted.
+ * soft rounded fill (owner pick, 2026-12-24).
  * No underline (owner: the wavy underline was ugly).
  */
 function DrawerLine({ item, active, onClick, leading }: { item: PhoneNavItem; active: boolean; onClick: () => void; leading?: ReactNode }) {
-  const filled = navActiveStyle() === 'a';
   return (
     <button
       type="button"
@@ -333,9 +332,7 @@ function DrawerLine({ item, active, onClick, leading }: { item: PhoneNavItem; ac
       aria-current={active ? 'page' : undefined}
       className={cn(
         'flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        filled
-          ? active ? 'bg-muted text-foreground' : 'text-foreground'
-          : active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+        active ? 'bg-muted text-foreground' : 'text-foreground',
       )}
     >
       {leading ?? <NavDoodleIcon icon={item.icon} active={active} size={24} strokeWidth={active ? 2.1 : 1.8} className={cn('flex-shrink-0', NAV_TINT[item.id])} aria-hidden />}
