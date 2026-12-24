@@ -18,6 +18,7 @@ import { clearPauseState, getPauseState } from '@/lib/pauseStore';
 import { trackTimerCompleted } from '@/lib/coreLoop';
 import { extractLeadingEmoji } from '@/lib/emoji';
 import { focusSessionMomentId } from '@/lib/writeSafety';
+import { saveAutoStopNotice } from '@/lib/autoStopNotice';
 import type { Todo } from '@/hooks/useTodos';
 
 /** Fired on window after a timer is auto-stopped, so a mounted view can drop its local timer UI state. */
@@ -100,6 +101,8 @@ export function useTimerAutoStop({ todos, isDemo, userId, lang, updateTodo, addM
           if (error || !matched || matched.length === 0) return;
           if (userId) trackTimerCompleted(userId, plan.reason === 'long-break' ? 'auto_stop_long_break' : 'auto_stop_forgotten', plan.sessionSec);
           clearPauseState(todo.id);
+          // Lets the task row say it was auto-stopped and show what it logged.
+          saveAutoStopNotice(todo.id, { endISO: plan.endISO, sessionSec: plan.sessionSec });
           window.dispatchEvent(new CustomEvent(TIMER_AUTO_STOPPED_EVENT, { detail: { id: todo.id } }));
           await logFocusSessionMoment(todo, plan.sessionSec, plan.endISO);
           // The row is already stopped; this brings the Index lists in line.
