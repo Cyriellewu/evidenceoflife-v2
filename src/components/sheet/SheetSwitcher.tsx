@@ -1,4 +1,4 @@
-import { SlidingSegmented } from '@/components/SlidingSegmented';
+import { SlashedTabs } from '@/components/SlashedTabs';
 
 export interface SheetSwitcherOption<K extends string> {
   key: K;
@@ -6,8 +6,10 @@ export interface SheetSwitcherOption<K extends string> {
 }
 
 /**
- * Segmented title used when two related sheets share one nav entry
- * (Deadlines + Habits). Rendered in place of the sheet title.
+ * Title used when two related sheets share one nav entry (Deadlines + Habits),
+ * rendered in place of the sheet title. The same slashed pair as the desktop
+ * Tasks / Recap switch: current word in ink, the other muted, no underline
+ * (owner, 2026-12-24).
  */
 export function SheetSwitcher<K extends string>({
   options,
@@ -19,11 +21,11 @@ export function SheetSwitcher<K extends string>({
   onChange: (key: K) => void;
 }) {
   return (
-    <SlidingSegmented<K>
+    <SlashedTabs<K>
       ariaLabel={options.map(o => o.label).join(' / ')}
       value={value}
-      buttonClassName="px-3.5 py-1 text-subhead"
-      options={options.map(o => ({ value: o.key, label: o.label, onSelect: () => onChange(o.key) }))}
+      onChange={onChange}
+      options={options.map(o => ({ value: o.key, label: o.label }))}
     />
   );
 }

@@ -40,7 +40,18 @@ describe('HabitsView check-in', () => {
     expect(screen.getByText('1 of 1 today')).toBeInTheDocument();
     fireEvent.click(undo);
     await screen.findByRole('button', { name: 'Check in: Drink water' });
-    expect(screen.getByText('0 of 1 today')).toBeInTheDocument();
+    // No-shame rule: nothing done yet shows no "0 of 1 today".
+    expect(screen.queryByText('0 of 1 today')).toBeNull();
+    expect(screen.queryByTestId('habits-done-today')).toBeNull();
+  });
+
+  it('shows the done / total count only once something is done', async () => {
+    renderHabits();
+    await addHabit('Stretch');
+    expect(screen.queryByTestId('habits-done-today')).toBeNull();
+    expect(screen.getByText('This week')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check in: Stretch' }));
+    expect(await screen.findByTestId('habits-done-today')).toHaveTextContent('1/ 1 today');
   });
 
   it('opens a details card from the tile with check-in, undo and edit', async () => {

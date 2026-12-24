@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft } from 'lucide-react';
 
 /**
- * "‹ Day" / "‹ Map" in the phone top bar's leading slot (#mobile-nav-leading,
- * the spot a Map city's back button uses). Renders nothing where that bar is
- * hidden (desktop has the side nav).
+ * The way back from a phone sub-page (Upcoming, Notes, the keepsake album) in
+ * the top bar's leading slot (#mobile-nav-leading). Not drawn: the owner goes
+ * back with the left-edge swipe or the phone's Back (owner, 2026-12-24: "just
+ * let me swipe back, no back-to-today mark"), like the Map's stamp album. It
+ * stays a real button for keyboard and screen-reader users and shows itself
+ * only while focused. Renders nothing where that bar is hidden (desktop has
+ * the side nav).
  */
 export function SubPageBack({ label, onBack }: { label: string; onBack: () => void }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -19,9 +22,8 @@ export function SubPageBack({ label, onBack }: { label: string; onBack: () => vo
       type="button"
       onClick={onBack}
       data-testid="subpage-back"
-      className="-ml-1.5 flex min-h-11 items-center pr-1 font-handwriting text-callout text-primary transition-opacity active:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      className="sr-only focus-visible:not-sr-only focus-visible:-ml-1.5 focus-visible:flex focus-visible:min-h-11 focus-visible:items-center focus-visible:rounded-lg focus-visible:px-1.5 focus-visible:font-handwriting focus-visible:text-callout focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <ChevronLeft size={20} strokeWidth={2.4} className="-mr-0.5 flex-shrink-0" aria-hidden />
       {label}
     </button>,
     slot,

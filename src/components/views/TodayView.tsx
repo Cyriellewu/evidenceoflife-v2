@@ -21,7 +21,9 @@ import { Todo } from '@/hooks/useTodos';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { normalizeUrl, extractFirstUrl } from '@/lib/linkUtils';
-import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
+import { validatePhotoFile, canAddMorePhotos, MAX_PHOTOS } from '@/lib/photoValidation';
+import { usePhotoBatchOffer } from '@/hooks/usePhotoBatchOffer';
+import { PhotoBatchHint } from '@/components/today/PhotoBatchHint';
 import { LocationPopover } from '@/components/LocationPopover';
 import { PlaceChipPicker, buildPlaceOptions, type PickedPlace } from '@/components/PlaceChipPicker';
 import type { CityWithPlaces } from '@/hooks/usePlaces';
@@ -128,6 +130,7 @@ const STREAM_TIME_RAIL_PAD = 'pt-1 text-right pr-0.5 sm:pt-[3px] sm:pr-3';
 // Notes are written in one place: an existing note shows under its item (tap to edit); a task
 // without one gets a note line inside its editor (tap the title). No per-card "Add note" link.
 const PostcardSheet = lazy(() => import('@/components/PostcardSheet'));
+const PhotoBatchSheet = lazy(() => import('@/components/today/PhotoBatchSheet'));
 
 
 type MomentEditUpdates = Partial<Omit<Moment, 'location'>> & {
@@ -149,8 +152,12 @@ interface TodayViewProps {
     tags?: string[];
     location?: { name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' };
     isSpecial?: boolean;
-    /** "yyyy-MM-dd" the moment is filed on; the host's viewed day when omitted. */
+    /** "yyyy-MM-dd" the moment is filed on; the host's viewed day when omitted.
+     *  Batch photo import files each moment on its photos' own day and time. */
     date?: string;
+    timer_started_at?: string | null;
+    timer_ended_at?: string | null;
+    timer_seconds?: number | null;
   }) => Promise<Moment | undefined> | void;
   onEditMoment?: (id: string, data: MomentEditUpdates) => void;
   onDeleteMoment?: (id: string) => void;
@@ -517,6 +524,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     await loadGazetteer();
     return autoFillCapturePlace(here, known, place, lang);
   }, [historyMoments, lang]);
+
+  // Several photos picked at once may be several moments: offer to sort them (see PhotoBatchSheet).
+  const photoBatch = usePhotoBatchOffer(format(selectedDate, 'yyyy-MM-dd'));
 
   const prefillComposerFromPhotos = useCallback(async (files: File[]) => {
     const { readPhotoExif, photoPrefill, photoDayKey } = await import('@/lib/photoExif');
@@ -1175,7 +1185,11 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     e.currentTarget.value = '';
     if (!files.length) return;
     const validFiles = files.filter(f => validatePhotoFile(f));
+    // More than one moment can hold: go straight to sorting them into moments.
+    if (selectedPhotos.length === 0 && validFiles.length > MAX_PHOTOS) { photoBatch.consider(validFiles, { openNow: true }); return; }
     if (!canAddMorePhotos(selectedPhotos.length, validFiles.length)) return;
+    if (selectedPhotos.length === 0 && validFiles.length >= 2) photoBatch.consider(validFiles);
+    else photoBatch.clear();
     // Read EXIF from the original files: the uploaded copy is re-encoded later.
     void prefillComposerFromPhotos(validFiles);
 
@@ -1194,6 +1208,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
   const removePhoto = (index: number) => {
     if (keep.busy) keep.cancel(); // the photo being cut out is going away
+    photoBatch.clear();
     setSelectedPhotos(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -1357,6 +1372,23 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           note={lightboxPhotos.momentId && lightboxPhotos.photos.length > 1 && lightboxPhotos.index === 0 ? t('recap.mainPhoto') : undefined}
           className="z-[60]"
         />
+      )}
+
+      {photoBatch.batch && (
+        <Suspense fallback={null}>
+          <PhotoBatchSheet
+            open={photoBatch.open}
+            onOpenChange={photoBatch.setOpen}
+            batch={photoBatch.batch}
+            nameCoords={placeForCoords}
+            onAddMoment={onAddMoment}
+            onSaved={({ remaining }) => {
+              // The photos now live in their moments; the composer starts empty.
+              if (photoBatch.batch && selectedPhotosRef.current.length === photoBatch.batch.files.size) setSelectedPhotos([]);
+              photoBatch.keepOnly(remaining);
+            }}
+          />
+        </Suspense>
       )}
 
       {postcardReq && (
@@ -1580,6 +1612,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               busyLabel={keep.busy && selectedPhotos.length === 1 ? t('recap.keepWorking') : undefined}
               className="px-2.5 pt-2.5"
             />
+          )}
+          {photoBatch.batch && photoBatch.batch.groups.length >= 2 && selectedPhotos.length === photoBatch.batch.files.size && (
+            <PhotoBatchHint count={photoBatch.batch.groups.length} onSort={() => photoBatch.setOpen(true)} />
           )}
           {selectedPhotos.length === 1 && !keep.pending && cutOutAvailable() && (
             <div className="flex flex-wrap items-center gap-x-3 px-2.5 pt-1">
@@ -2221,19 +2256,15 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               <div className="flex-1 pl-2 pr-1">
                                 <button
                                   onClick={() => { resetInlineInsert(); setInlineInsertTime(midpointStr); }}
+                                  data-gap-minutes={gapMinutes}
                                   data-testid="recap-fill-in"
                                   className="w-full py-2 lg:py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
                                 >
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
-                                  {/* A gap with nothing logged — an invitation to fill it in, not a
-                                      duration that was recorded. Say so, so "1h 13m" isn't read as time spent. */}
+                                  {/* A gap is an invitation to fill in, never a count of unlogged time
+                                      (no-shame rule: no "you should have, but didn't" signals). */}
                                   <span className="text-caption text-primary/45 group-hover/insert:text-primary/65 whitespace-nowrap transition-colors">
                                     + {lang === 'zh' ? '补记' : 'Fill in'}
-                                    {gapMinutes >= 45 && (
-                                      <span className="ml-1 text-muted-foreground/45">
-                                        {lang === 'zh' ? `· 中间空了 ${gapLabel}` : `· ${gapLabel} unlogged`}
-                                      </span>
-                                    )}
                                   </span>
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
                                 </button>

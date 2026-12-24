@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 export const MAX_PHOTO_PICK_BYTES = 25 * 1024 * 1024;
 const MAX_FILE_SIZE = MAX_PHOTO_PICK_BYTES;
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp', 'image/heic', 'image/heif'];
-const MAX_PHOTOS = 10;
+export const MAX_PHOTOS = 10;
 
 export function validatePhotoFile(file: File): boolean {
   if (!ALLOWED_TYPES.includes(file.type)) {

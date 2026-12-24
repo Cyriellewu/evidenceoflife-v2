@@ -33,7 +33,6 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues }: Pr
   const more = items.length - shown.length;
   const allText = more > 0 ? fillUpcoming(t('upcoming.allMore'), { n: more }) : t('upcoming.all');
   const dated = shown.map(d => ({ ...d, rel: relativeDue(d.due_date, now, t) }));
-  const dateTone = (overdue: boolean) => (overdue ? 'text-destructive/80' : 'text-muted-foreground');
 
   // "all" trails the last due as a small muted word (owner: not on its own line); no arrow.
   const allLink = (className?: string) =>
@@ -79,7 +78,7 @@ export function PlanUpcomingGlance({ items, now, upcomingLabel, onViewDues }: Pr
       <ul className="grid grid-cols-[minmax(2.75rem,auto)_minmax(0,1fr)] gap-x-3 leading-snug">
         {dated.map((d, i) => (
           <li key={d.id} data-testid="plan-due-line" data-overdue={d.rel.overdue ? 'true' : undefined} className="col-span-2 grid grid-cols-subgrid items-baseline">
-            <span className={cn('text-right text-footnote', dateTone(d.rel.overdue))}>{d.rel.text}</span>
+            <span className="text-right text-footnote text-muted-foreground">{d.rel.text}</span>
             <span className="min-w-0 break-words text-foreground/90">
               {d.title}
               {i === dated.length - 1 && allLink('-my-3 ml-3 align-baseline px-0.5')}
