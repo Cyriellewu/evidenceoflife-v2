@@ -152,7 +152,8 @@ interface TodayViewProps {
     tags?: string[];
     location?: { name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' };
     isSpecial?: boolean;
-    /** Batch photo import files each moment on its photos' own day and time. */
+    /** "yyyy-MM-dd" the moment is filed on; the host's viewed day when omitted.
+     *  Batch photo import files each moment on its photos' own day and time. */
     date?: string;
     timer_started_at?: string | null;
     timer_ended_at?: string | null;
@@ -486,8 +487,24 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   // the picked photo was taken. Both show as chips the user can change or drop.
   const [locationFromPhoto, setLocationFromPhoto] = useState(false);
   const [photoTime, setPhotoTime] = useState<string | null>(null);
-  const photoPrefillStateRef = useRef({ location: selectedLocation, autoFilled: locationAutoFilled, photoTime });
-  photoPrefillStateRef.current = { location: selectedLocation, autoFilled: locationAutoFilled, photoTime };
+  // The day the photos were taken ("yyyy-MM-dd"), set with photoTime: the moment is filed there.
+  const [photoDay, setPhotoDay] = useState<string | null>(null);
+  const photoPrefillStateRef = useRef({ location: selectedLocation, autoFilled: locationAutoFilled, photoTime, photoDay });
+  photoPrefillStateRef.current = { location: selectedLocation, autoFilled: locationAutoFilled, photoTime, photoDay };
+  // Which day a new composer moment is saved on: the photos' day, else the viewed
+  // day, but never a day that has not happened yet (then today, at the current time).
+  const composerDay = useCallback(() => {
+    if (photoTime !== null && photoDay) return photoDay;
+    const now = isDemo ? '2026-04-08' : format(new Date(), 'yyyy-MM-dd');
+    return selectedDateStr > now ? now : selectedDateStr;
+  }, [photoTime, photoDay, isDemo, selectedDateStr]);
+  const tellFiledElsewhere = useCallback((day: string) => {
+    if (day === selectedDateStr) return;
+    const label = format(parseISO(day), lang === 'zh' ? 'M月d日' : 'MMM d');
+    toast.success(lang === 'zh' ? `记在了 ${label}` : `Saved to ${label}`, {
+      action: { label: lang === 'zh' ? '去看看' : 'Go there', onClick: () => onSelectedDateChange(new Date(`${day}T00:00:00`)) },
+    });
+  }, [selectedDateStr, lang, onSelectedDateChange]);
 
   // Name a coordinate the same way the "here" chip does: a saved place within
   // range wins, else reverse geocoding, else the local gazetteer / coordinates.
@@ -512,17 +529,23 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   const photoBatch = usePhotoBatchOffer(format(selectedDate, 'yyyy-MM-dd'));
 
   const prefillComposerFromPhotos = useCallback(async (files: File[]) => {
-    const { readPhotoExif, photoPrefill } = await import('@/lib/photoExif');
+    const { readPhotoExif, photoPrefill, photoDayKey } = await import('@/lib/photoExif');
     const exifs = await Promise.all(files.map(f => readPhotoExif(f)));
     const cur = photoPrefillStateRef.current;
+    const viewedKey = format(selectedDate, 'yyyy-MM-dd');
+    // A photo from another day files the moment on that day (owner, 2026-12-24).
+    const day = (cur.photoTime !== null && cur.photoDay)
+      || photoDayKey(exifs, { viewedKey, todayKey: isDemo ? '2026-04-08' : format(new Date(), 'yyyy-MM-dd') })
+      || viewedKey;
     const fill = photoPrefill(exifs, {
-      dateKey: format(selectedDate, 'yyyy-MM-dd'),
+      dateKey: day,
       hasTime: cur.photoTime !== null,
       // The device's "here" guess is not the user's choice; the photo's own position is better.
       hasPlace: Boolean(cur.location) && !cur.autoFilled,
     });
     if (fill.time) {
       setPhotoTime(fill.time);
+      setPhotoDay(day);
       setInputStartTime(fill.time);
       setInputEndTime(fill.time);
     }
@@ -534,7 +557,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     setSelectedLocation(place);
     setLocationAutoFilled(false);
     setLocationFromPhoto(true);
-  }, [selectedDate, placeForCoords]);
+  }, [selectedDate, placeForCoords, isDemo]);
   // Auto cut-out (opt-in, server only): exactly one attached photo starts a background cut-out, once per photo.
   useEffect(() => {
     if (selectedPhotos.length === 0) { autoTriedRef.current = null; return; }
@@ -550,7 +573,16 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     }, 350);
     return () => clearTimeout(timer);
   }, [autoKeep, serverCutout, selectedPhotos, draftKeepsake, keep.busy, keep.pending, keep.start]);
-  const composing = Boolean(text.trim() || selectedPhotos.length > 0);
+  // Only a text moment gets the device's "here": a photo moment's place comes from
+  // the photo's own GPS or from the user, never from where the phone is now
+  // (owner, 2026-12-24: a Rockefeller Center photo with no GPS was saved as Columbia).
+  const composing = Boolean(text.trim()) && selectedPhotos.length === 0;
+  useEffect(() => {
+    if (selectedPhotos.length > 0 && locationAutoFilled) {
+      setSelectedLocation(null);
+      setLocationAutoFilled(false);
+    }
+  }, [selectedPhotos.length, locationAutoFilled]);
   useEffect(() => {
     if (!composing || !isSelectedToday || selectedLocation || autoLocDismissedRef.current || autoLocBusyRef.current) return;
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
@@ -583,7 +615,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         // No real name from reverse geocoding: leave the place empty (a known place in range may still match).
         await loadGazetteer(); // local chunk: lets a remote spot be named "Near X" instead of coordinates
         const chosen = autoFillCapturePlace(here, known, place, lang);
-        if (cancelled || !chosen || autoLocDismissedRef.current) return;
+        if (cancelled || !chosen || autoLocDismissedRef.current || selectedPhotosRef.current.length > 0) return;
         setSelectedLocation(prev => prev ?? chosen);
         setLocationAutoFilled(true);
       } finally {
@@ -782,7 +814,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         type: 'todo',
         data: todo,
         isPlanOutline: false,
-        time: sStart && sStart < it.time ? sStart : it.time,
+        // a done task with no span of its own (its time was banked from sessions) is
+        // placed by created_at only as a stand-in: its sessions say when it ran
+        time: sStart && (sStart < it.time || !todo.timer_started_at) ? sStart : it.time,
         endTime: sEnd && (!it.endTime || sEnd > it.endTime) ? sEnd : it.endTime,
         loggedSec: logged.seconds,
       };
@@ -901,6 +935,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       }
 
       const finalTags = draftKeepsake ? [...allFinalTags, KEEPSAKE_TAG] : allFinalTags;
+      const dateStr = composerDay();
       const result = await onAddMoment({
         ...(draftKeepsake ? { id: draftKeepsake.id } : {}),
         text: finalText,
@@ -909,11 +944,12 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         links: selectedLinks,
         location: selectedLocation || undefined,
         tags: finalTags.length > 0 ? finalTags : undefined,
+        date: dateStr,
       });
-      keep.settle({ momentId: result ? result.id : undefined, dateStr: format(selectedDate, 'yyyy-MM-dd'), photos: selectedPhotos });
+      keep.settle({ momentId: result ? result.id : undefined, dateStr, photos: selectedPhotos });
+      if (result) tellFiledElsewhere(dateStr);
 
       if (result && result.id && inputStartTime && onEditMoment) {
-        const dateStr = format(selectedDate, 'yyyy-MM-dd');
         const startISO = new Date(`${dateStr}T${inputStartTime}:00`).toISOString();
         const isSameTime = !inputEndTime || inputEndTime === inputStartTime;
         const endISO = isSameTime ? undefined : new Date(`${dateStr}T${inputEndTime}:00`).toISOString();
@@ -950,7 +986,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     } finally {
       setIsSubmitting(false);
     }
-  }, [isSubmitting, text, vocabulary, selectedEmoji, selectedLocation, selectedPhotos, selectedLinks, selectedTags, onAddMoment, inputStartTime, inputEndTime, selectedDate, onEditMoment, reminderConfig, addReminder, allFinalTags, draftKeepsake, keep.settle]);
+  }, [isSubmitting, text, vocabulary, selectedEmoji, selectedLocation, selectedPhotos, selectedLinks, selectedTags, onAddMoment, inputStartTime, inputEndTime, onEditMoment, reminderConfig, addReminder, allFinalTags, draftKeepsake, keep.settle, composerDay, tellFiledElsewhere]);
 
   const addLinkPreview = useCallback(async (rawUrl: string) => {
     const url = normalizeUrl(rawUrl);
@@ -1012,6 +1048,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                   try {
                     const finalText = momentTextFromComposer(text);
                     const finalTags = draftKeepsake ? [...allFinalTags, KEEPSAKE_TAG] : allFinalTags;
+                    const dateStr = composerDay();
                     const result = await onAddMoment({
                       ...(draftKeepsake ? { id: draftKeepsake.id } : {}),
                       text: finalText,
@@ -1020,10 +1057,11 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                       links: selectedLinks,
                       location: selectedLocation || undefined,
                       tags: finalTags.length > 0 ? finalTags : undefined,
+                      date: dateStr,
                     });
-                    keep.settle({ momentId: result ? result.id : undefined, dateStr: format(selectedDate, 'yyyy-MM-dd'), photos: selectedPhotos });
+                    keep.settle({ momentId: result ? result.id : undefined, dateStr, photos: selectedPhotos });
+                    if (result) tellFiledElsewhere(dateStr);
                     if (result && result.id && inputStartTime && onEditMoment) {
-                      const dateStr = format(selectedDate, 'yyyy-MM-dd');
                       const startISO = new Date(`${dateStr}T${inputStartTime}:00`).toISOString();
                       const isSameTime = !inputEndTime || inputEndTime === inputStartTime;
                       const endISO = isSameTime ? undefined : new Date(`${dateStr}T${inputEndTime}:00`).toISOString();
@@ -1616,6 +1654,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               {photoTime && (
                 <div className="flex items-center gap-1 rounded-full bg-[hsl(var(--surface-inset))] pl-2.5 pr-1 text-footnote animate-fade-in" data-testid="photo-time-chip">
                   <Clock size={12} className="flex-shrink-0 text-muted-foreground" />
+                  {photoDay && photoDay !== selectedDateStr && (
+                    <span>{format(parseISO(photoDay), lang === 'zh' ? 'M月d日' : 'MMM d')}</span>
+                  )}
                   <span className="tabular-nums">{photoTime}</span>
                   <span className="flex-shrink-0 text-caption text-muted-foreground">{lang === 'zh' ? '· 照片' : '· photo'}</span>
                   <button
@@ -2086,12 +2127,19 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               // Phone (layout C): prints alternate sides down the whole day, not per section.
               let cascadePhotos = 0;
 
+              // The gap before a thread starts at the latest end of everything before it,
+              // not the previous thread's end: a long task overlapping later short entries
+              // (an 8h session with a 5m photo inside) still covers that time.
+              const coveredUntil = threads.reduce<number[]>((acc, th, i) => {
+                acc.push(Math.max(i > 0 ? acc[i - 1] : -Infinity, th.endTime.getTime()));
+                return acc;
+              }, []);
               const gapFor = (idx: number) => {
                 const th = threads[idx];
-                const prevThread = idx > 0 ? threads[idx - 1] : null;
-                const gapMinutes = prevThread ? Math.round((th.startTime.getTime() - prevThread.endTime.getTime()) / 60000) : 0;
-                const midpointTime = prevThread && gapMinutes > 10
-                  ? new Date(prevThread.endTime.getTime() + (th.startTime.getTime() - prevThread.endTime.getTime()) / 2)
+                const prevEnd = idx > 0 ? coveredUntil[idx - 1] : null;
+                const gapMinutes = prevEnd != null ? Math.round((th.startTime.getTime() - prevEnd) / 60000) : 0;
+                const midpointTime = prevEnd != null && gapMinutes > 10
+                  ? new Date(prevEnd + (th.startTime.getTime() - prevEnd) / 2)
                   : null;
                 const gapLabel = gapMinutes >= 60
                   ? `${Math.floor(gapMinutes / 60)}h${gapMinutes % 60 > 0 ? ` ${gapMinutes % 60}m` : ''}`
