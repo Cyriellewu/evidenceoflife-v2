@@ -12,7 +12,7 @@ import { NavRow, NAV_ICON_SIZE } from '@/components/NavRow';
 import { DoodleWavyLine } from '@/components/DoodleCircle';
 import { DoodleRule } from '@/components/DoodleDivider';
 import { StorageImage } from '@/components/StorageImage';
-import { SHEET_KEYS_BY_TAB, sheetGroups, sheetItemLabel, tabConfig, type SheetKey } from '@/components/navConfig';
+import { NAV_TINT, SHEET_KEYS_BY_TAB, sheetGroups, sheetItemLabel, tabConfig, type SheetKey } from '@/components/navConfig';
 import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 
 interface SideNavProps {
@@ -187,6 +187,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
             <NavRow
               key={id}
               icon={icon}
+              tint={NAV_TINT[id]}
               label={t(labelKey)}
               active={activeTab === id}
               collapsed={!expanded}
@@ -290,7 +291,7 @@ export function SideNav({ activeTab, activeSheet, onTabChange, variant = 'rail' 
               profile?.avatar_url ? (
                 <StorageImage src={profile.avatar_url} alt="" className="h-[22px] w-[22px] flex-shrink-0 rounded-full object-cover" />
               ) : (
-                <DoodleProfile size={NAV_ICON_SIZE} strokeWidth={1.85} className="flex-shrink-0 text-foreground/70" />
+                <DoodleProfile size={NAV_ICON_SIZE} strokeWidth={1.85} className={cn('flex-shrink-0', NAV_TINT.profile)} />
               )
             }
           />
