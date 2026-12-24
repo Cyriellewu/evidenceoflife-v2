@@ -753,3 +753,11 @@ Owner (iPhone, zh): "你要是在这标一个那么大的数字的话，它把�
 - **Titles wrap in full** on every row (no `line-clamp`, no "…"); desktop rows grow past 50px when a title needs more lines.
 - **Tags have colour again,** from `TAG_CATEGORY_COLORS` / `WORK_TYPE_META` via `getActivityAccentColor` (softened toward the ink in dark; the dark timeline's saturation cap made every tag the same grey-lilac). Work types got marks from the approved doodle set: Deep flame, Shallow coffee cup, Recovery sprout, Admin folder, Errand bag.
 - **Three looks to choose from, `?tags=a|b|c` (temporary, default b):** a, icon and word in the tag colour, no background; b, a small chip tinted with the tag colour (~12–18%, like the liked `FloatingTimer` pill), closest to the earlier coloured tags; c, a small coloured dot with the word left muted. The owner's pick becomes the only look.
+
+## Sidebar and phone drawer: no squiggles, coloured icons (owner, 2026-12-24)
+Owner, on the phone drawer: "侧边栏这个，打开这个，每个都有个波浪线，这个东西非常难看" (open the sidebar: every one has a wavy line, very ugly). The drawer had a long hand-drawn wavy rule under the logo and a wavy ink underline under the current word (今天).
+- **Now:** a plain thin rule under the logo row (the same faint `border-border/35` as the footer rule); no underline on any nav word. Each nav icon has its own colour from the habit hues, which flip with the theme: Day ochre (`--habit-hue-cream`), Calendar dusty blue (`--habit-hue-dusty`), Map sage (`--habit-hue-sage`), Me rose (`--habit-hue-rose`). Same on the desktop rail.
+- **Owner reference (2026-12-24):** another app's drawer: each line with its own coloured line icon, bold names, the current line a soft rounded lighter row (no border), a thin header rule. Taken as the look, not copied: our doodle icons and handwriting stay.
+- **Current line (owner picked a, 2026-12-24):** a soft rounded `bg-muted` row, all words in ink.
+- **Rejected:** the wavy underline under the current word; the hand-drawn wavy rule under the logo; pills, glass, borders around the current line.
+- **Not changed yet:** the desktop rail's hand-drawn right edge (`DoodleWavyLine`) — ask the owner if it should go too.

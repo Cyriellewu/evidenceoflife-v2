@@ -26,6 +26,17 @@ export function tabForSheet(sheet: SheetKey, postmarksTab: 'keepsakes' | 'travel
 /** The sticker tool is a page of its own, reached from the Postmarks sheet. */
 export const STICKER_LAB_PATH = '/lab/sticker';
 
+/**
+ * Each nav line's icon has its own ink colour (owner reference, 2026-12-24), from the
+ * habit hues so it flips with the theme: Day ochre, Calendar dusty blue, Map sage, Me rose.
+ */
+export const NAV_TINT: Partial<Record<TabType, string>> = {
+  today: 'text-[hsl(var(--habit-hue-cream))]',
+  calendar: 'text-[hsl(var(--habit-hue-dusty))]',
+  map: 'text-[hsl(var(--habit-hue-sage))]',
+  profile: 'text-[hsl(var(--habit-hue-rose))]',
+};
+
 // Primary navigation tabs (full-page views)
 export const tabConfig: { id: TabType; icon: DoodleIcon; labelKey: string }[] = [
   { id: 'today', icon: DoodleSun, labelKey: 'nav.today' },
