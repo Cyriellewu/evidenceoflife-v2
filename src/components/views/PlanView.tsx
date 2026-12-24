@@ -80,7 +80,6 @@ import { tidyTaskTitle } from '@/lib/tidyTaskTitle';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { getActivityAccentColor } from '@/lib/activityColors';
-import { getTaskTagStyle, type TaskTagStyle } from '@/lib/taskTagStyle';
 import { FirstRunChecklist } from '@/components/FirstRunChecklist';
 import type { FirstRunSteps } from '@/lib/firstRun';
 import { trackEvent } from '@/lib/analytics';
@@ -493,11 +492,11 @@ function WorkTypeDoodle({ type, size }: { type: WorkType; size: number }) {
 }
 
 /**
- * One coloured tag on the task meta line (category or work type). `tagStyle`
- * is the owner's comparison switch (`?tags=a|b|c`, see taskTagStyle.ts).
+ * One coloured tag on the task meta line (category or work type): a small chip
+ * tinted with the tag's colour, icon and word in that colour. Owner picked this
+ * look (b) on 2026-12-24 over a bare coloured word (a) and a coloured dot (c).
  */
-function TaskTagMark({ tagStyle, accent, isDark, icon, children }: {
-  tagStyle: TaskTagStyle;
+function TaskTagMark({ accent, isDark, icon, children }: {
   accent: string | undefined;
   isDark: boolean;
   icon: ReactNode;
@@ -507,21 +506,13 @@ function TaskTagMark({ tagStyle, accent, isDark, icon, children }: {
   // saturation hard), so start from the light-mode tag colour and soften it
   // toward the ink in dark instead; otherwise every tag reads the same grey-lilac.
   const ink = accent && isDark ? `color-mix(in srgb, ${accent} 78%, hsl(var(--foreground)) 22%)` : accent;
-  if (tagStyle === 'c') {
-    return (
-      <span data-tag-style="c" className="inline-flex min-w-0 items-center gap-1">
-        <span aria-hidden className="h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ backgroundColor: ink ?? 'hsl(var(--muted-foreground))' }} />
-        {children}
-      </span>
-    );
-  }
   return (
     <span
-      data-tag-style={tagStyle}
-      className={cn('inline-flex min-w-0 items-center gap-1', tagStyle === 'b' && 'rounded-full px-1 leading-snug')}
+      data-testid="task-tag-chip"
+      className="inline-flex min-w-0 items-center gap-1 rounded-full px-1 leading-snug"
       style={{
         color: ink,
-        backgroundColor: tagStyle === 'b' && accent ? `color-mix(in srgb, ${accent} ${isDark ? 18 : 12}%, transparent)` : undefined,
+        backgroundColor: accent ? `color-mix(in srgb, ${accent} ${isDark ? 18 : 12}%, transparent)` : undefined,
       }}
     >
       {icon}
@@ -677,7 +668,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     onToggleRecurring(next);
   };
   const isDark = useIsDarkMode();
-  const tagStyle = getTaskTagStyle();
   const suppressTitleClickRef = useRef(false);
   const titleClickTimerRef = useRef<number | null>(null);
 
@@ -909,7 +899,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               {tagLabel && (
                 <span data-testid="plan-task-tag" className="inline-flex max-w-[110px] min-w-0 items-center text-muted-foreground/75">
                   <TaskTagMark
-                    tagStyle={tagStyle}
                     accent={getActivityAccentColor({ title: todo.title, tags: todo.tags, isDarkMode: false })}
                     isDark={isDark}
                     icon={<CategoryDoodle category={inferredTag} size={11} decorative />}
@@ -934,7 +923,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                     title={tLang('plan.workType')}
                   >
                     <TaskTagMark
-                      tagStyle={tagStyle}
                       accent={getActivityAccentColor({ fallback: workTypeMeta?.color, isDarkMode: false })}
                       isDark={isDark}
                       icon={<WorkTypeDoodle type={workType} size={11} />}

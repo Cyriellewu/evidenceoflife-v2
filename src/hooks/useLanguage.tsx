@@ -224,7 +224,6 @@ const translations: Record<string, Record<Lang, string>> = {
   // Plan Drift
   'drift.title': { zh: '计划偏移', en: 'Plan Drift' },
   'drift.completed': { zh: '已完成', en: 'completed' },
-  'drift.missed': { zh: '没赶上', en: 'Skipped' },
   'drift.overtime': { zh: '超时', en: 'Overtime' },
   'drift.unplanned': { zh: '计划外', en: 'Unplanned' },
   'drift.task': { zh: '个任务', en: 'task' },
@@ -298,7 +297,6 @@ const translations: Record<string, Record<Lang, string>> = {
   'recap.setTime': { zh: '设置时间', en: 'Set time' },
   'recap.startTime': { zh: '开始', en: 'Start' },
   'recap.endTime': { zh: '结束', en: 'End' },
-  'recap.missed': { zh: '没赶上', en: 'Skipped' },
   'recap.notes': { zh: '备注', en: 'Notes' },
   'recap.notePlaceholder': { zh: '写点什么…', en: 'Write a note…' },
   'recap.editMoment': { zh: '编辑瞬间', en: 'Edit moment' },

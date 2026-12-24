@@ -40,7 +40,7 @@ happened, never proof owed to anyone else.
 | --- | --- |
 | treat, cure, diagnose, symptom | Medical claims. The product is not a clinical tool (`landing.faq.medical.a` says so) and must not imply it is. |
 | "fix your ADHD" | Frames the person as broken and promises an outcome we cannot support. |
-| streak / fail / missed as judgments | Shame undercuts the core idea that a moved or unfinished task is still part of the record. Ship copy already reflects this: `recap.missed` and `drift.missed` display "Skipped" / 没赶上, and `landing.mod.habits.body` rejects "a streak machine designed to shame you". |
+| streak / fail / missed as judgments | Shame undercuts the core idea that a moved or unfinished task is still part of the record. Ship copy already reflects this: a planned task that was never started carries no mark at all (the earlier "Skipped" / 没赶上 label and list were removed), and `landing.mod.habits.body` rejects "a streak machine designed to shame you". |
 | productivity hack | Implies a trick for doing more. The product is about seeing what happened, not squeezing out output. |
 
 Mentioning streaks to reject them (as `landing.mod.habits.body` does) is fine;
