@@ -36,7 +36,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
-import { collectRunningSteps, collectRunningTodos, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause, workEndMs } from '@/lib/focusTimer';
+import { autoDoneTimerPatch, collectRunningSteps, collectRunningTodos, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause, workEndMs } from '@/lib/focusTimer';
 import { TIMER_AUTO_STOPPED_EVENT } from '@/hooks/useTimerAutoStop';
 import { getAutoStopNotice } from '@/lib/autoStopNotice';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
@@ -191,15 +191,7 @@ function getAutoDoneDurationMinutes(todo: Todo): number {
 }
 
 function getAutoDoneTimerUpdates(todo: Todo): Partial<Todo> {
-  const durationMinutes = getAutoDoneDurationMinutes(todo);
-  const endedAt = new Date();
-  const startedAt = new Date(endedAt.getTime() - durationMinutes * 60_000);
-
-  return {
-    timer_started_at: startedAt.toISOString(),
-    timer_ended_at: endedAt.toISOString(),
-    timer_seconds: durationMinutes * 60,
-  };
+  return autoDoneTimerPatch(todo, getAutoDoneDurationMinutes(todo), Date.now()) as Partial<Todo>;
 }
 
 /* ── Rotating second tick SVG ── */
