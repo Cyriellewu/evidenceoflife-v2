@@ -35,6 +35,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
+import { parkThought, unparkThought } from '@/lib/parkThought';
 import { toast } from 'sonner';
 import { collectRunningSteps, collectRunningTodos, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause, workEndMs } from '@/lib/focusTimer';
 import { TIMER_AUTO_STOPPED_EVENT } from '@/hooks/useTimerAutoStop';
@@ -1430,7 +1431,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   }
                   if (stepCount > 0) setShowAddStepInput(false);
                 }}
-                placeholder={lang === 'zh' ? '添加步骤或粘贴链接…' : 'Add step or paste a link…'}
+                placeholder={stepCount === 0
+                  ? (lang === 'zh' ? '第一小步是什么？' : "What's the first tiny step?")
+                  : (lang === 'zh' ? '添加步骤或粘贴链接…' : 'Add step or paste a link…')}
                 className="flex-1 min-w-0 bg-transparent font-serif text-subhead md:text-body placeholder:text-muted-foreground/40 focus:outline-none"
                 autoFocus={showAddStepInput}
               />
@@ -3046,15 +3049,40 @@ export function PlanView({
     }
   }, [captureDraft, captureMood, capturePhotos, captureLinks, captureLocation, captureDraftStorageKey, isSavingCapture, onAddMoment]);
 
+  // "To Notes": a stray thought mid-task goes to the "Later" note, not the todo
+  // list (todos carry forward and would clutter it). The user stays on the task.
+  const parkTypedThought = useCallback(async () => {
+    const text = newTitle.trim();
+    setOptionsRowOpen(false);
+    if (!text) { taskInputRef.current?.focus(); return; }
+    setNewTitle('');
+    const authOpts = { userId: user?.id, isDemo };
+    try {
+      const parked = await parkThought(text, { ...authOpts, lang: lang === 'zh' ? 'zh' : 'en' });
+      if (!parked) return;
+      showUndoToast({
+        description: lang === 'zh' ? '已记到笔记' : 'Saved to Notes',
+        undoLabel: lang === 'zh' ? '撤销' : 'Undo',
+        onUndo: () => { void unparkThought(parked, authOpts).then(() => setNewTitle(prev => prev || text)); },
+      });
+    } catch (error) {
+      console.error('Failed to save the thought to Notes:', error);
+      setNewTitle(prev => prev || text);
+      toast.error(lang === 'zh' ? '没记上，再试一次' : "Couldn't save it. Try again.");
+    }
+  }, [newTitle, user?.id, isDemo, lang]);
+
   // The Tasks "+" row. A task has no photo or place of its own, so Photo and Place
   // log a Recap moment through the existing capture sheet (it auto-fills the
   // place); Reminder opens the existing options menu (time slot, reminders, repeat).
+  // To Notes parks the typed line (above).
   const taskComposerOptions: ComposerOption[] = [
     ...(onAddMoment ? [
       { id: 'photo' as const, label: lang === 'zh' ? '照片' : 'Photo', onSelect: () => { setOptionsRowOpen(false); setCaptureSheetOpen(true); captureFileInputRef.current?.click(); } },
       { id: 'place' as const, label: lang === 'zh' ? '位置' : 'Place', onSelect: () => { setOptionsRowOpen(false); setCaptureSheetOpen(true); } },
     ] : []),
     { id: 'reminder' as const, label: lang === 'zh' ? '提醒' : 'Reminder', active: reminderConfig.enabled || recurringUntilDone, onSelect: () => { setOptionsRowOpen(false); setPlusMenuOpen(true); } },
+    { id: 'note' as const, label: lang === 'zh' ? '记到笔记' : 'To Notes', onSelect: () => { void parkTypedThought(); } },
   ];
 
   const resetPromptTodo = resetPromptTodoId ? (todos.find(t => t.id === resetPromptTodoId) ?? pastDayOpenTodos.find(t => t.id === resetPromptTodoId)) : null;
