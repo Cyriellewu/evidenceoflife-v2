@@ -6,6 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k, setLang: () => {} }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
+const auth = { demo: false };
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ isDemo: auth.demo }) }));
+const invoke = vi.fn();
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: (...args: unknown[]) => invoke(...args) } } }));
 
 import { PhotoBatchSheet } from '@/components/today/PhotoBatchSheet';
 import { clusterPhotos, describePhoto } from '@/lib/photoBatch';
@@ -45,7 +49,7 @@ function setup(onAddMoment = vi.fn(async (d: { date: string }) => ({ id: `m-${d.
 const groups = () => screen.getAllByTestId('batch-group');
 const counts = () => groups().map(g => within(g).getAllByTestId('batch-photo').length);
 
-beforeEach(() => { nameCoords.mockClear(); });
+beforeEach(() => { nameCoords.mockClear(); invoke.mockReset(); auth.demo = false; });
 
 describe('PhotoBatchSheet', () => {
   it('lists the proposed moments with time, place and photo count, naming each place once', async () => {
@@ -127,5 +131,74 @@ describe('PhotoBatchSheet', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
     expect(onSaved.mock.calls[0][0].dates).toHaveLength(2);
     expect(onSaved.mock.calls[0][0].remaining).toHaveLength(1);
+  });
+
+  describe('About today', () => {
+    const captionValues = () => screen.getAllByTestId('batch-caption').map(i => (i as HTMLInputElement).value);
+    const split = async (text: string) => {
+      fireEvent.change(screen.getByTestId('about-today-text'), { target: { value: text } });
+      await act(async () => { fireEvent.click(screen.getByTestId('about-today-split')); });
+    };
+
+    it('sends only the text and per-moment time, place name and photo count, then fills the captions to edit and save', async () => {
+      invoke.mockResolvedValue({ data: { captions: [
+        { index: 0, caption: 'Late walk', place: null },
+        { index: 1, caption: 'Picked up the pin', place: null },
+        { index: 2, caption: 'Walked around Rockefeller Center', place: 'Rockefeller Center' },
+      ] }, error: null });
+      const { onAddMoment } = setup();
+      await screen.findByText('Columbia University');
+      await split('Walk, then picked up the pin, then Rockefeller Center');
+      expect(invoke).toHaveBeenCalledTimes(1);
+      const [name, { body }] = invoke.mock.calls[0];
+      expect(name).toBe('day-split');
+      expect(body).toEqual({
+        text: 'Walk, then picked up the pin, then Rockefeller Center',
+        lang: 'en',
+        groups: [
+          { index: 0, start: '21:10', end: '21:10', place: null, photos: 1 },
+          { index: 1, start: '11:02', end: '11:20', place: 'Columbia University', photos: 2 },
+          { index: 2, start: '15:00', end: '15:05', place: null, photos: 2 },
+        ],
+      });
+      expect(JSON.stringify(body)).not.toMatch(/40\.8|-73\.9|data:/); // no coordinates, no photos
+      expect(captionValues()).toEqual(['Late walk', 'Picked up the pin', 'Walked around Rockefeller Center']);
+      // The place they named: the third moment's photos have GPS, so the name goes on those coordinates.
+      fireEvent.click(within(groups()[2]).getByTestId('batch-place-hint-use'));
+      expect(within(groups()[2]).getByTestId('batch-group-place').textContent).toBe('Rockefeller Center');
+      // Still editable before saving; nothing was saved by the split.
+      expect(onAddMoment).not.toHaveBeenCalled();
+      fireEvent.change(within(groups()[1]).getByTestId('batch-caption'), { target: { value: 'Picked up my pin' } });
+      await act(async () => { fireEvent.click(screen.getByTestId('batch-save')); });
+      await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(3));
+      const calls = onAddMoment.mock.calls.map(c => c[0] as unknown as Record<string, unknown>);
+      expect(calls.map(c => c.text)).toEqual(['Late walk', 'Picked up my pin', 'Walked around Rockefeller Center']);
+      expect(calls[2].location).toEqual({ name: 'Rockefeller Center', lat: CAFE.lat, lng: CAFE.lng, category: 'other' });
+    });
+
+    it('never replaces a caption the person typed', async () => {
+      invoke.mockResolvedValue({ data: { captions: [0, 1, 2].map(index => ({ index, caption: `c${index}`, place: null })) }, error: null });
+      setup();
+      fireEvent.change(within(groups()[1]).getByTestId('batch-caption'), { target: { value: 'my own words' } });
+      await split('something');
+      expect(captionValues()).toEqual(['c0', 'my own words', 'c2']);
+    });
+
+    it('a failed call falls back to the local splitter and says so', async () => {
+      invoke.mockResolvedValue({ data: null, error: new Error('500') });
+      setup();
+      await split('先在家，然后去图书馆，晚上吃火锅');
+      expect(screen.getByTestId('about-today-note').textContent).toBe('batch.splitFallback');
+      expect(captionValues()).toEqual(['先在家', '去图书馆', '晚上吃火锅']);
+    });
+
+    it('demo: splits locally without any network call', async () => {
+      auth.demo = true;
+      setup();
+      await split('Library. Then lunch');
+      expect(invoke).not.toHaveBeenCalled();
+      expect(captionValues()).toEqual(['Library', 'lunch', '']);
+      expect(screen.queryByTestId('about-today-note')).toBeNull();
+    });
   });
 });

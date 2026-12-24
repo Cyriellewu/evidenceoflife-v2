@@ -60,6 +60,10 @@ test('photos picked at once are sorted into moments and saved on their own times
   const sheet = page.getByTestId('photo-batch-sheet');
   await expect(sheet.getByTestId('batch-group')).toHaveCount(2);
   await expect(sheet.getByTestId('batch-group-time')).toHaveText(['11:02–11:20', '15:40']);
+  // "About today" splits locally in the demo (no network) and only fills the inputs.
+  await sheet.getByTestId('about-today-text').fill('Reading at the library, then a walk in the park');
+  await sheet.getByTestId('about-today-split').click();
+  await expect(sheet.getByTestId('batch-caption').nth(1)).toHaveValue('a walk in the park');
   await sheet.getByTestId('batch-caption').first().fill('Library morning');
   await sheet.getByTestId('batch-save').click();
   await expect(sheet).toHaveCount(0, { timeout: 15_000 });
