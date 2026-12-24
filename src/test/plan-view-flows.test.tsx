@@ -130,16 +130,17 @@ describe('PlanView tasks', () => {
     fireEvent.click(plus);
     const row = screen.getByTestId('composer-options');
     expect(plus).toHaveAttribute('aria-expanded', 'true');
-    // Only what works for a task: Photo and Place log a Recap moment, Reminder opens the task options.
-    expect(within(row).getAllByRole('button').map(b => b.textContent)).toEqual(['Photo', 'Place', 'Reminder']);
+    // Only what works for a task: Photo and Place log a Recap moment, Reminder opens the task options,
+    // To Notes parks the typed line in Notes.
+    expect(within(row).getAllByRole('button').map(b => b.textContent)).toEqual(['Photo', 'Place', 'Reminder', 'To Notes']);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('without a moment handler the Tasks row offers only Reminder', async () => {
+  it('without a moment handler the Tasks row offers only Reminder and To Notes', async () => {
     renderPlan();
     await screen.findByText('Draft project notes');
     fireEvent.click(screen.getByTestId('composer-plus'));
-    expect(within(screen.getByTestId('composer-options')).getAllByRole('button').map(b => b.textContent)).toEqual(['Reminder']);
+    expect(within(screen.getByTestId('composer-options')).getAllByRole('button').map(b => b.textContent)).toEqual(['Reminder', 'To Notes']);
   });
 
   it('keeps the work-type chip laid out while its popover is open so the popover never drifts to the top-left', async () => {
@@ -627,13 +628,72 @@ describe('PlanView task delete on phone (owner report)', () => {
     const card = (await screen.findByText('Water the plants')).closest('[data-testid="plan-task-card"]') as HTMLElement;
     fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
     const panel = within(card).getByTestId('plan-task-steps');
-    expect(within(panel).getByPlaceholderText(/Add step or paste a link/)).toBeInTheDocument();
+    // A task with no steps asks for the first tiny step instead.
+    expect(within(panel).getByPlaceholderText("What's the first tiny step?")).toBeInTheDocument();
+    expect(within(panel).queryByPlaceholderText(/Add step or paste a link/)).toBeNull();
     // The steps panel offers no way to delete the whole task.
     expect(within(panel).queryByRole('button', { name: 'Delete task' })).toBeNull();
     fireEvent.click(within(panel).getByRole('button', { name: 'Remove step' }));
     expect(spies.deleteTodo).not.toHaveBeenCalled();
     expect(screen.getByText('Water the plants')).toBeInTheDocument();
-    expect(within(card).queryByPlaceholderText(/Add step or paste a link/)).toBeNull();
+    expect(within(card).queryByPlaceholderText("What's the first tiny step?")).toBeNull();
+  });
+
+  it('a step-less task asks for the first tiny step, and pasting a link there still adds a link step', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: 'Book the dentist' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    const card = (await screen.findByText('Book the dentist')).closest('[data-testid="plan-task-card"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    const input = within(card).getByPlaceholderText("What's the first tiny step?");
+    fireEvent.paste(input, { clipboardData: { getData: () => 'https://example.com/booking' } });
+    expect(await within(card).findByText('example.com')).toBeInTheDocument();
+  });
+});
+
+describe('PlanView "To Notes" in the composer + row', () => {
+  beforeEach(() => { localStorage.removeItem('sticky-notes-v2'); });
+
+  const storedNotes = () => JSON.parse(localStorage.getItem('sticky-notes-v2') || '[]') as { title: string; items: { text: string }[] }[];
+
+  it('parks the typed line in the "Later" note and clears the composer without adding a task', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const composer = screen.getByPlaceholderText('Add a task...');
+    fireEvent.change(composer, { target: { value: 'Look up flights later' } });
+    fireEvent.click(screen.getByTestId('composer-plus'));
+    fireEvent.click(screen.getByTestId('composer-option-note'));
+    expect(await screen.findByText('Saved to Notes')).toBeInTheDocument();
+    expect(composer).toHaveValue('');
+    expect(spies.addTodo).not.toHaveBeenCalled();
+    const later = storedNotes().find(n => n.title === 'Later');
+    expect(later?.items.map(i => i.text)).toEqual(['Look up flights later']);
+    // The + row closes after the save.
+    expect(screen.queryByTestId('composer-options')).toBeNull();
+  });
+
+  it('Undo takes the line back out of Notes and returns it to the composer', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    const composer = screen.getByPlaceholderText('Add a task...');
+    fireEvent.change(composer, { target: { value: 'Email the landlord' } });
+    fireEvent.click(screen.getByTestId('composer-plus'));
+    fireEvent.click(screen.getByTestId('composer-option-note'));
+    await screen.findByText('Saved to Notes');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(composer).toHaveValue('Email the landlord'));
+    expect(storedNotes().find(n => n.title === 'Later')).toBeUndefined();
+  });
+
+  it('with nothing typed, To Notes saves nothing and puts the cursor in the composer', async () => {
+    renderPlan();
+    await screen.findByText('Draft project notes');
+    fireEvent.click(screen.getByTestId('composer-plus'));
+    fireEvent.click(screen.getByTestId('composer-option-note'));
+    expect(screen.getByPlaceholderText('Add a task...')).toHaveFocus();
+    expect(localStorage.getItem('sticky-notes-v2')).toBeNull();
+    expect(screen.queryByText('Saved to Notes')).toBeNull();
   });
 });
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DoodlePhotoFrame } from '@/components/doodles';
-import { DoodleClock, DoodleLink, DoodlePin } from '@/components/DoodleIcons';
+import { DoodleClock, DoodleLink, DoodleNote, DoodlePin } from '@/components/DoodleIcons';
 
 /**
  * The composer's "+", the same in the Tasks and Recap panes: one round button
@@ -41,13 +41,14 @@ export function ComposerPlusButton({
   );
 }
 
-export type ComposerOptionId = 'photo' | 'link' | 'reminder' | 'place';
+export type ComposerOptionId = 'photo' | 'link' | 'reminder' | 'place' | 'note';
 
 const OPTION_ICONS: Record<ComposerOptionId, (props: { size?: number; className?: string }) => JSX.Element> = {
   photo: DoodlePhotoFrame,
   link: DoodleLink,
   reminder: DoodleClock,
   place: DoodlePin,
+  note: DoodleNote,
 };
 
 export interface ComposerOption {

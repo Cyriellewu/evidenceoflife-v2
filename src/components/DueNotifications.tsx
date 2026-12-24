@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { X, Clock, AlertTriangle } from 'lucide-react';
-import { format, differenceInHours, differenceInDays, isPast, parseISO } from 'date-fns';
+import { X, Clock } from 'lucide-react';
+import { format, differenceInHours, differenceInCalendarDays, isPast, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { DueWithStats } from '@/hooks/useDues';
@@ -9,7 +9,7 @@ interface DueNotification {
   id: string;
   title: string;
   dueDate: string;
-  type: 'overdue' | 'urgent' | 'upcoming';
+  type: 'today' | 'tomorrow';
   timeLabel: string;
   dateLabel: string;
 }
@@ -60,41 +60,31 @@ export function DueNotifications({ dues, onNavigateToDues }: DueNotificationsPro
 
       const dueDate = parseISO(due.due_date);
       if (!Number.isFinite(dueDate.getTime())) continue;
+      // No-shame rule: a past deadline never pops a toast. Only what is due
+      // today or tomorrow, in neutral colours.
+      if (isPast(dueDate)) continue;
       const hoursUntil = differenceInHours(dueDate, now);
-      const daysUntil = differenceInDays(dueDate, now);
+      const daysUntil = differenceInCalendarDays(dueDate, now);
       const dateLabel = format(dueDate, 'M/d');
 
-      if (isPast(dueDate)) {
-        const daysAgo = Math.abs(daysUntil);
+      if (daysUntil === 0) {
         result.push({
-          id: due.id, title: due.title, dueDate: due.due_date, type: 'overdue',
-          timeLabel: daysAgo === 0
-            ? (lang === 'zh' ? '今天到期' : 'Due today')
-            : daysAgo === 1
-              ? (lang === 'zh' ? '昨天到期' : 'Overdue')
-              : (lang === 'zh' ? `已逾期 ${daysAgo}天` : `${daysAgo}d overdue`),
-          dateLabel,
-        });
-      } else if (hoursUntil <= 24) {
-        result.push({
-          id: due.id, title: due.title, dueDate: due.due_date, type: 'urgent',
-          timeLabel: hoursUntil <= 1
+          id: due.id, title: due.title, dueDate: due.due_date, type: 'today',
+          timeLabel: hoursUntil < 1
             ? (lang === 'zh' ? '<1小时' : '<1 hr')
-            : (lang === 'zh' ? `${Math.ceil(hoursUntil)}小时后` : `${Math.ceil(hoursUntil)}h left`),
+            : (lang === 'zh' ? `${hoursUntil}小时后` : `${hoursUntil}h left`),
           dateLabel,
         });
-      } else if (daysUntil <= 3) {
+      } else if (daysUntil === 1) {
         result.push({
-          id: due.id, title: due.title, dueDate: due.due_date, type: 'upcoming',
-          timeLabel: daysUntil === 1
-            ? (lang === 'zh' ? '明天' : 'Tomorrow')
-            : (lang === 'zh' ? `${daysUntil}天后` : `In ${daysUntil} days`),
+          id: due.id, title: due.title, dueDate: due.due_date, type: 'tomorrow',
+          timeLabel: lang === 'zh' ? '明天' : 'Tomorrow',
           dateLabel,
         });
       }
     }
 
-    const order = { overdue: 0, urgent: 1, upcoming: 2 };
+    const order = { today: 0, tomorrow: 1 };
     result.sort((a, b) => order[a.type] - order[b.type]);
     return result;
   }, [dues, lang]);
@@ -119,15 +109,8 @@ export function DueNotifications({ dues, onNavigateToDues }: DueNotificationsPro
 
   const notif = activeNotifications[0];
 
-  const accent =
-    notif.type === 'overdue' ? 'text-red-500' :
-    notif.type === 'urgent' ? 'text-orange-500' :
-    'text-primary';
-
-  const iconBg =
-    notif.type === 'overdue' ? 'bg-red-500/10' :
-    notif.type === 'urgent' ? 'bg-orange-500/10' :
-    'bg-primary/10';
+  const accent = 'text-muted-foreground';
+  const iconBg = 'bg-muted/60';
 
   return (
     <div
@@ -141,9 +124,7 @@ export function DueNotifications({ dues, onNavigateToDues }: DueNotificationsPro
         onClick={onNavigateToDues}
       >
         <div className={cn('shrink-0 w-7 h-7 rounded-full flex items-center justify-center', iconBg, accent)}>
-          {notif.type === 'overdue'
-            ? <AlertTriangle size={13} />
-            : <Clock size={13} />}
+          <Clock size={13} />
         </div>
 
         <div className="flex-1 min-w-0">
@@ -167,10 +148,7 @@ export function DueNotifications({ dues, onNavigateToDues }: DueNotificationsPro
       {activeNotifications.length > 1 && (
         <div className="mt-1.5 flex items-center gap-2 bg-card/90 backdrop-blur-xl border border-border/40 rounded-2xl shadow px-3 py-2 cursor-pointer max-w-[260px]"
           onClick={onNavigateToDues}>
-          <div className={cn('shrink-0 w-7 h-7 rounded-full flex items-center justify-center',
-            activeNotifications[1].type === 'overdue' ? 'bg-red-500/10 text-red-500' :
-            activeNotifications[1].type === 'urgent' ? 'bg-orange-500/10 text-orange-500' : 'bg-primary/10 text-primary'
-          )}>
+          <div className={cn('shrink-0 w-7 h-7 rounded-full flex items-center justify-center', iconBg, accent)}>
             <Clock size={13} />
           </div>
           <p className="flex-1 text-footnote font-medium truncate text-foreground">{activeNotifications[1].title}</p>

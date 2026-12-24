@@ -313,12 +313,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
 
               <div className="inline-flex items-center gap-1.5 px-1 py-1 text-left">
                 {timeLeft && (
-                  <span className={cn(
-                    "font-medium leading-none",
-                    timeLeft.overdue
-                      ? "rounded-full bg-destructive/15 px-2 py-0.5 text-destructive"
-                      : "text-muted-foreground/80"
-                  )}>
+                  <span className="font-medium leading-none text-muted-foreground/80">
                     {timeLeft.text}
                   </span>
                 )}

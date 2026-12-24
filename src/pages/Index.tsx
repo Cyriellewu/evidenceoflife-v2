@@ -67,6 +67,8 @@ import { useTimerPillReserve } from '@/lib/timerPillReserve';
 import { scrollToTask } from '@/lib/scrollToTask';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 import { isPhotoReorderOnly } from '@/components/composer/photoReorder';
+import { buildPlaceOptions } from '@/components/PlaceChipPicker';
+import { setKnownPlaces } from '@/lib/knownPlaces';
 
 function safeTimeLabel(value: string | null | undefined) {
   if (!value) return null;
@@ -230,6 +232,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   useTabNavigation({ activeTab, activeSheet, setActiveTab, scrollRef: mainScrollRef, enabled: !isEmbeddedDemo, onEdgeBack: () => setMobileNavOpen(true) });
   // Back (gesture or button) closes a sub-page instead of leaving the app.
   const closeSheet = useCallback(() => setActiveSheet(null), []);
+  const upcomingOpen = activeSheet === 'dues' || activeSheet === 'habits';
   useBackToClose({ field: 'eolSheet', openKey: activeSheet, close: closeSheet, enabled: !isEmbeddedDemo, holdKey: activeTab });
   const openDues = useCallback(() => setActiveSheet('dues'), []);
   // Notes has no nav row: the sticky note on Day opens it, on that note's tab.
@@ -304,6 +307,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const dueMarks = useMemo(() => dueDayKeys(upcomingGlance), [upcomingGlance]);
   const monthDues = useMemo(() => dueTitlesByDay(upcomingGlance, glanceNow), [upcomingGlance, glanceNow]);
   const placesData = usePlaces();
+  // The place picker matches these first and searches around them when there is no GPS fix (no extra query).
+  useEffect(() => { setKnownPlaces(buildPlaceOptions(placesData.cities, moments)); }, [placesData.cities, moments]);
   const momentStats = useMemo(() => getStats(), [getStats]);
   const showFirstRunGuide = isFirstRun && !guideDismissed;
   const firstRunSteps = useMemo(() => getFirstRunSteps(todos, moments.length), [todos, moments.length]);
@@ -552,7 +557,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     });
     // Auto-create visit in places system when moment has location
     if (newMoment && data.location && data.location.lat && data.location.lng) {
-      placesData.recordVisitFromMoment(data.location, data.date ?? selectedDateStr, newMoment.id, newMoment.photos);
+      placesData.recordVisitFromMoment(data.location, newMoment.date || (data.date ?? selectedDateStr), newMoment.id, newMoment.photos);
     }
     return newMoment;
   }, [addMoment, selectedDateStr, placesData]);
@@ -738,7 +743,15 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             }}
           />
         </AppSectionErrorBoundary>
-        <main ref={mainScrollRef} className="flex-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 md:pb-0 lg:px-4">
+        <main ref={mainScrollRef}
+          className={cn(
+            'flex-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 md:pb-0 lg:px-4',
+            // Upcoming fills exactly what is left under the top bar, so its composer
+            // rests on the bottom edge (one safe-area inset, this padding) instead of
+            // wherever a 100dvh guess ended (owner, 2026-12-24: "it floats").
+            upcomingOpen && 'flex flex-col',
+          )}
+        >
           <AppSectionErrorBoundary label="MainContent">
           {(publicDemo || !landingDemoMode) && (
             <MobileNavChrome
@@ -928,8 +941,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
               />
             </div>
           )}
-          {(activeSheet === 'dues' || activeSheet === 'habits') && (
-            <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
+          {upcomingOpen && (
+            <div className="mx-auto flex min-h-0 w-full max-w-[880px] flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-1">
               {activeSheet === 'habits'
                 ? <HabitsView titleSlot={upcomingSwitcher} />
                 : (

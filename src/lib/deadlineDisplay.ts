@@ -38,7 +38,7 @@ export function deadlineBucket(dueDate: string | null, now: Date = new Date()): 
   return 'later';
 }
 
-/** "23:59 · 还剩 6 小时" / "周六 · 还有 1 天" / "已过期 2 天". */
+/** "23:59 · 还剩 6 小时" / "周六 · 还有 1 天" / "2 天前到期". A past deadline is stated, not flagged urgent. */
 export function describeDeadline(dueDate: string, lang: string, now: Date = new Date()): { text: string; urgent: boolean } {
   // A date-only deadline ("2026-04-07") means the whole day, not its first minute.
   const due = /^\d{4}-\d{2}-\d{2}$/.test(dueDate) ? endOfDay(parseISO(dueDate)) : parseISO(dueDate);
@@ -56,9 +56,9 @@ export function describeDeadline(dueDate: string, lang: string, now: Date = new 
     // Days late are calendar days (as in the Plan glance), so yesterday is always 1d.
     const late = Math.max(1, Math.round(-mins / 60));
     const lateText = days < 0
-      ? (zh ? `已过期 ${-days} 天` : `${-days}d overdue`)
-      : (zh ? `已过期 ${late} 小时` : `${late}h overdue`);
-    return { text: `${when} · ${lateText}`, urgent: true };
+      ? (zh ? `${-days} 天前到期` : `due ${-days}d ago`)
+      : (zh ? `${late} 小时前到期` : `due ${late}h ago`);
+    return { text: `${when} · ${lateText}`, urgent: false };
   }
   if (mins < 60) return { text: `${when} · ${zh ? `还剩 ${mins} 分钟` : `${mins} min left`}`, urgent: true };
   if (mins < 24 * 60) {

@@ -80,12 +80,20 @@ describe('shared segmented control', () => {
     expect(screen.queryByTestId('sliding-ink')).toBeNull();
   });
 
-  it('SheetSwitcher (Deadlines / Habits) now uses it', () => {
+  it('SheetSwitcher (Deadlines / Habits) is the slashed word pair, not the underline ink (owner, 2026-12-24)', () => {
     const onChange = vi.fn();
     render(<SheetSwitcher options={[{ key: 'dues', label: 'Deadlines' }, { key: 'habits', label: 'Habits' }]} value="dues" onChange={onChange} />);
-    expect(screen.getByRole('tablist')).toHaveAttribute('data-variant', 'ink');
+    const list = screen.getByRole('tablist');
+    expect(list).not.toHaveAttribute('data-variant');
+    expect(list.className).toContain('font-handwriting');
+    expect(list).toHaveTextContent('Deadlines/Habits');
+    expect(screen.queryByTestId('sliding-ink')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Deadlines' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Habits' }).className).toContain('text-muted-foreground');
     fireEvent.click(screen.getByRole('tab', { name: 'Habits' }));
     expect(onChange).toHaveBeenCalledWith('habits');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Deadlines' }), { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith('habits');
   });
 });
 
