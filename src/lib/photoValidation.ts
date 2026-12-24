@@ -8,8 +8,12 @@ const MAX_FILE_SIZE = MAX_PHOTO_PICK_BYTES;
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp', 'image/heic', 'image/heif'];
 export const MAX_PHOTOS = 10;
 
+// Some desktop browsers report an empty type for .heic/.heif files; trust the extension then.
+const HEIF_NAME = /\.(heic|heif)$/i;
+
 export function validatePhotoFile(file: File): boolean {
-  if (!ALLOWED_TYPES.includes(file.type)) {
+  const typeOk = ALLOWED_TYPES.includes(file.type) || (!file.type && HEIF_NAME.test(file.name));
+  if (!typeOk) {
     toast.error(`Invalid file type: ${file.type}. Only PNG, JPEG, GIF, WebP, HEIC allowed.`);
     return false;
   }
