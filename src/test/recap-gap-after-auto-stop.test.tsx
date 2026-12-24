@@ -2,7 +2,7 @@
 // (US Eastern): 五道题 ran 11:19–19:19 and was closed by the 8h guard
 // (useTimerAutoStop: one focus-session moment of 8h AND the task's banked
 // timer_seconds = 8h), Groceries at 23:47. The Recap drew 五道题 to midnight
-// and showed no "+ 补记 · 中间空了 4h 28m" between the two sections.
+// and offered no "+ 补记" for the 4h 28m gap between the two sections.
 //
 // Cause: ticking the auto-stopped task done (PlanView checkbox, ~00:08) took it
 // for a task that never ran (no timer_started_at, no plan) and wrote a made-up
@@ -130,7 +130,7 @@ describe.each([
     expect(col('23')).toMatch(/· 13m/);
 
     const insert = within(stream).getByTestId('recap-fill-in');
-    expect(insert.textContent).toContain('4h 28m');
+    expect(insert.dataset.gapMinutes).toBe(String(4 * 60 + 28));
     expect(screen.getByTestId('recap-stats-line').textContent).toContain('8h15m');
   });
 });
@@ -154,8 +154,7 @@ describe.each([
     // one gap only: 五道题 and the 15:35 moment overlap, so nothing is unlogged between them
     const inserts = within(stream).getAllByTestId('recap-fill-in');
     expect(inserts).toHaveLength(1);
-    expect(inserts[0].textContent).toContain('4h 28m');
-    expect(inserts[0].textContent).not.toContain('8h 8m');
+    expect(inserts[0].dataset.gapMinutes).toBe(String(4 * 60 + 28));
 
     const cols = chartColumns();
     const col = (h: string) => cols.find(c => c.startsWith(`${h}:00–`)) ?? '';

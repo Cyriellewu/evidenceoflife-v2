@@ -2221,6 +2221,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                               <div className="flex-1 pl-2 pr-1">
                                 <button
                                   onClick={() => { resetInlineInsert(); setInlineInsertTime(midpointStr); }}
+                                  data-gap-minutes={gapMinutes}
                                   data-testid="recap-fill-in"
                                   className="w-full py-2 lg:py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
                                 >
