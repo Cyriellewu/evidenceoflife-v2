@@ -153,20 +153,22 @@ describe('MobileNavChrome menu button', () => {
 });
 
 describe('MobileNavChrome drawer redesign', () => {
-  it('has a hand-inked rule under the logo row; lines are ink doodles + handwritten words, the lit one underlined in ink (no fill)', async () => {
+  it('has a plain thin rule under the logo row; lines are coloured doodles + handwritten words, the lit one filled softly, never underlined', async () => {
     setup(true);
     const { screen } = await import('@testing-library/react');
     const divider = screen.getByTestId('drawer-header-divider');
-    expect(divider.querySelector('[data-testid="doodle-rule"]')).not.toBeNull();
-    expect(divider.className).not.toContain('border-t');
+    expect(divider.querySelector('[data-testid="doodle-rule"]')).toBeNull();
+    expect(divider.className).toContain('border-t');
     expect(divider.previousElementSibling).toBe(screen.getByTestId('drawer-wordmark').parentElement);
     const day = screen.getByTestId('drawer-item-today');
     expect(day).toHaveAttribute('aria-current', 'page');
-    expect(day.querySelector('[data-testid="doodle-icon-sun"]')).not.toBeNull();
-    expect(day.querySelector('[data-testid="doodle-underline"]')).not.toBeNull();
+    expect(day.querySelector('[data-testid="doodle-icon-sun"]')!.getAttribute('class')).toContain('--habit-hue-cream');
+    expect(screen.getByTestId('drawer-item-calendar').querySelector('svg')!.getAttribute('class')).toContain('--habit-hue-dusty');
     expect(day.querySelector('[data-testid="nav-label"]')!.className).toContain('font-handwriting');
-    expect(day.className).not.toMatch(/\bbg-|border|ring-1|glass/);
-    expect(screen.getByTestId('drawer-item-calendar').querySelector('[data-testid="doodle-underline"]')).toBeNull();
+    expect(day.className).toContain('bg-muted');
+    expect(day.className).not.toMatch(/border|ring-1|glass/);
+    expect(screen.getByTestId('drawer-item-calendar').className).not.toMatch(/(^| )bg-muted( |$)/);
+    expect(document.querySelectorAll('[role="dialog"] [data-testid="doodle-underline"]')).toHaveLength(0);
   });
 
   it('dims the pushed card with the overlay scrim token, not the foreground colour', async () => {

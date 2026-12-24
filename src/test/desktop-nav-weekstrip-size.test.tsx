@@ -39,15 +39,12 @@ describe('expanded desktop sidebar', () => {
     expect(document.querySelectorAll('nav [data-testid="doodle-rule"]')).toHaveLength(0);
   });
 
-  it('icons share one muted colour; only the selected one is primary', () => {
+  it('each page icon has its own colour from the habit hues (no new palette), selected or not', () => {
     renderExpanded();
     const icons = Array.from(document.querySelectorAll('nav [data-testid^="doodle-icon-"]'));
-    const primary = icons.filter((s) => s.getAttribute('class')!.includes('text-primary'));
-    expect(primary).toHaveLength(1);
-    for (const s of icons) {
-      if (!primary.includes(s)) expect(s.getAttribute('class')).toContain('text-foreground/70');
-      expect(s.getAttribute('style') ?? '').not.toContain('nav-tint');
-    }
+    const tints = icons.map((s) => s.getAttribute('class')!.match(/--habit-hue-[a-z]+/)?.[0]);
+    expect(tints).toEqual(['--habit-hue-cream', '--habit-hue-dusty', '--habit-hue-sage']);
+    for (const s of icons) expect(s.getAttribute('class')).not.toContain('text-primary');
   });
 
   it('labels are chrome in the handwriting face (picker-page design system), not the brand font', () => {
