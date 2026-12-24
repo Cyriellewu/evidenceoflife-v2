@@ -4,7 +4,7 @@ import { useState, useRef, ChangeEvent } from 'react';
 import { format, parseISO } from 'date-fns';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
-import { MapPin, Clock, Plus, X, Image, Send, Smile, CalendarDays } from 'lucide-react';
+import { MapPin, Plus, X, Image, Send, Smile, CalendarDays, ChevronRight } from 'lucide-react';
 import { Moment } from '@/types';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import { LocationPopover } from '@/components/LocationPopover';
 import { EmojiGrid } from '@/components/today/EmojiGrid';
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -41,11 +42,13 @@ interface DayDetailSheetProps {
     links?: import('@/types').MomentLinkPreview[];
     location?: { name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' };
   }) => void;
+  /** Open this day in the full Day view; the date title becomes the way there. */
+  onOpenDay?: (date: Date) => void;
 }
 
 const emojis = ['🛒', '🍜', '☕', '💻', '🏃', '✈️', '🎬', '🎵', '📚', '🌳', '✨'];
 
-export function DayDetailSheet({ open, onOpenChange, date, moments, importedEvents, onAddMoment }: DayDetailSheetProps) {
+export function DayDetailSheet({ open, onOpenChange, date, moments, importedEvents, onAddMoment, onOpenDay }: DayDetailSheetProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
@@ -119,6 +122,20 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
     setShowAddForm(false);
   };
 
+  // The one way to start adding: a plain text button, under the day's entries
+  // (or beside "Nothing here yet" on an empty day).
+  const addButton = onAddMoment ? (
+    <button
+      type="button"
+      data-testid="day-sheet-add"
+      onClick={() => setShowAddForm(true)}
+      className="inline-flex min-h-11 flex-shrink-0 items-center gap-1 rounded-full px-3 text-footnote font-medium text-primary transition-colors hover:bg-primary/10"
+    >
+      <Plus size={14} aria-hidden />
+      {lang === 'zh' ? '添加瞬间' : 'Add moment'}
+    </button>
+  ) : null;
+
   const resetAndClose = () => {
     setShowAddForm(false);
     setText('');
@@ -132,31 +149,40 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
       if (!isOpen) resetAndClose();
       onOpenChange(isOpen);
     }}>
-      <SheetContent 
-        side="bottom" 
-        className="bottom-sheet h-[70vh] overflow-hidden flex flex-col"
+      {/* One header: the date (opens the full day) and a quiet ×. The shared
+          expand/close buttons and an "Edit" that only opened the add form were
+          leftovers (owner, 2026-12-24). An empty day gets a short sheet. */}
+      <SheetContent
+        side="bottom"
+        expandable={false}
+        hideClose
+        className={cn('bottom-sheet overflow-hidden flex flex-col', isEmpty ? 'max-h-[70vh]' : 'h-[70vh]')}
       >
-        <SheetHeader className="px-1 pb-4 border-b border-border">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <SheetTitle className="text-xl font-semibold">
-                {formatShortDate(date, lang)}
-              </SheetTitle>
-              {onAddMoment && !showAddForm && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setShowAddForm(true)}
-                  className="rounded-full h-8 px-3"
+        <SheetHeader className="px-1 pb-3 border-b border-border/50">
+          <div className="flex items-center justify-between gap-3">
+            <SheetTitle className="text-xl font-semibold">
+              {onOpenDay ? (
+                <button
+                  type="button"
+                  data-testid="day-sheet-open-day"
+                  onClick={() => onOpenDay(date)}
+                  className="inline-flex items-center gap-1 rounded-md transition-colors hover:text-foreground/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {lang === 'zh' ? '编辑' : 'Edit'}
-                </Button>
-              )}
-            </div>
+                  {formatShortDate(date, lang)}
+                  <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
+                </button>
+              ) : formatShortDate(date, lang)}
+            </SheetTitle>
+            <SheetClose
+              aria-label={lang === 'zh' ? '关闭' : 'Close'}
+              className="-mr-1 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X size={18} aria-hidden />
+            </SheetClose>
           </div>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto py-4 space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto py-4 space-y-4">
           {/* Hidden file input */}
           <input
             ref={fileInputRef}
@@ -332,27 +358,15 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
             </div>
           )}
 
-          {isEmpty && !showAddForm ? (
-            <div className="flex flex-col items-center justify-center h-full text-center py-12">
-              <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mb-4">
-                <Clock size={28} className="text-muted-foreground" />
+          {isEmpty ? (
+            !showAddForm && (
+              <div data-testid="day-sheet-empty" className="flex items-center justify-between gap-3">
+                <p className="text-footnote text-muted-foreground">
+                  {lang === 'zh' ? '这一天还是空白' : 'Nothing here yet'}
+                </p>
+                {addButton}
               </div>
-              <p className="text-muted-foreground text-lg font-medium">
-                {lang === 'zh' ? '还没有记录' : 'Nothing recorded yet'}
-              </p>
-              <p className="text-muted-foreground text-sm mt-1">
-                {lang === 'zh' ? '这一天还是空白' : 'This day is still blank'}
-              </p>
-              {onAddMoment && (
-                <Button
-                  onClick={() => setShowAddForm(true)}
-                  className="mt-4 rounded-full"
-                >
-                  <Plus size={16} className="mr-1" />
-                  {lang === 'zh' ? '添加瞬间' : 'Add moment'}
-                </Button>
-              )}
-            </div>
+            )
           ) : (
             sorted.map((moment, index) => (
               <article 
@@ -442,6 +456,8 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
               ))}
             </div>
           )}
+
+          {!isEmpty && !showAddForm && addButton}
         </div>
       </SheetContent>
     </Sheet>

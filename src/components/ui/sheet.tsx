@@ -55,11 +55,13 @@ interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {
   expandable?: boolean;
+  /** Drop the round × when the sheet draws its own close (it still closes on Esc, outside tap, Back). */
+  hideClose?: boolean;
   overlayClassName?: string;
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = "right", className, children, expandable = true, overlayClassName, ...props }, ref) => {
+  ({ side = "right", className, children, expandable = true, hideClose = false, overlayClassName, ...props }, ref) => {
     const [expanded, setExpanded] = React.useState(false);
     const expandClassName =
       side === "right"
@@ -101,10 +103,10 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
           )}
           {/* Desktop closes by clicking outside or Esc, so the × only shows on
               phones, where the sheet is full width and there is no outside. */}
-          <SheetPrimitive.Close className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-background/88 text-muted-foreground shadow-sm transition-colors hover:bg-secondary/65 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none sm:hidden">
+          {!hideClose && <SheetPrimitive.Close className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-background/88 text-muted-foreground shadow-sm transition-colors hover:bg-secondary/65 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none sm:hidden">
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
-          </SheetPrimitive.Close>
+          </SheetPrimitive.Close>}
         </div>
       </SheetPrimitive.Content>
     </SheetPortal>
