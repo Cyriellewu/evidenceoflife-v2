@@ -17,7 +17,7 @@ describe('deadline display', () => {
     expect(describeDeadline('2026-11-06T15:40', 'en', NOW)).toEqual({ text: '15:40 · 40 min left', urgent: true });
     expect(describeDeadline('2026-11-08T23:59', 'zh', NOW)).toEqual({ text: '周日 · 还有 2 天', urgent: false });
     expect(describeDeadline('2026-11-20T23:59', 'en', NOW).text).toBe('Nov 20 · 14 days left');
-    expect(describeDeadline('2026-11-04T23:59', 'zh', NOW)).toEqual({ text: '11月4日 · 已过期 2 天', urgent: true });
+    expect(describeDeadline('2026-11-04T23:59', 'zh', NOW)).toEqual({ text: '11月4日 · 2 天前到期', urgent: false });
   });
 
   it('picks an icon from the title', () => {

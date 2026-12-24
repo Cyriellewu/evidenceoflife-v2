@@ -75,7 +75,7 @@ export const SheetComposer = forwardRef<HTMLTextAreaElement, SheetComposerProps>
       onSortDictation={onSortDictation}
       sendLabel="Submit"
       className={cn(
-        'sticky bottom-2 z-40 mx-auto max-w-[720px] mb-[env(safe-area-inset-bottom)]',
+        'sticky bottom-2 z-40 mx-auto max-w-[720px]',
         className,
       )}
     />

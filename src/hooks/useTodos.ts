@@ -18,7 +18,7 @@ import {
 } from '@/lib/recurringTodos';
 import { type DueLink, parseDueLinks, serializeDueLinks } from '@/lib/dueLinks';
 import { stableWriteUuid } from '@/lib/writeSafety';
-import { SESSIONS_FIXTURE, STRESS_FIXTURE, buildSessionTodos, buildStressTodos, buildStressSteps } from '@/lib/demoFixture';
+import { SESSIONS_FIXTURE, STRESS_FIXTURE, buildSessionTodos, buildStressCarriedTodos, buildStressTodos, buildStressSteps } from '@/lib/demoFixture';
 import { guardedTimerWrite, type GuardedStopResult } from '@/lib/guardedTimerWrite';
 
 export interface Todo {
@@ -455,7 +455,7 @@ export function useTodos(date?: string, options?: { sideEffects?: boolean }) {
         const added = prev.filter(t => t.date === targetDate && !seededIds.has(t.id));
         return [...added, ...seeded];
       });
-      setPastDayOpenTodos([]);
+      setPastDayOpenTodos(isDemo && STRESS_FIXTURE ? buildStressCarriedTodos(targetDate).filter(t => !demoDeletedIds.current.has(t.id)) : []);
       setStepsByParent(isDemo ? { ...buildDemoSteps(targetDate), ...(STRESS_FIXTURE ? buildStressSteps(targetDate) : {}) } : {});
       setLoading(false);
       return;

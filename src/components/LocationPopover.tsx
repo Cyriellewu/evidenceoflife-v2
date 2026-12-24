@@ -1,4 +1,4 @@
-import { forwardRef, useState, useEffect, useCallback, useRef } from 'react';
+import { forwardRef, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { MapPin, Navigation, Search, Loader2, X, Map as MapIcon } from 'lucide-react';
 import { LocationMapPicker } from '@/components/LocationMapPicker';
@@ -26,6 +26,7 @@ import {
 import { toast } from 'sonner';
 import { detectedPlaceName } from '@/lib/capturePlace';
 import { loadGazetteer } from '@/lib/placeGeo';
+import { getKnownPlaces, isSamePlace, knownPlacesAnchor, matchKnownPlaces } from '@/lib/knownPlaces';
 
 type LocationCategory = 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other';
 
@@ -100,7 +101,13 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     const asSheet = presentation === 'sheet' || (presentation === 'auto' && isMobile);
 
     const [search, setSearch] = useState('');
+    // Places around the person (nothing typed).
     const [results, setResults] = useState<GeoPlaceResult[]>([]);
+    // Geocoder results, tagged with the query they answer: they show only
+    // while that is still what's typed, so an older query's list never
+    // lingers under newer text.
+    const [found, setFound] = useState<{ q: string; items: GeoPlaceResult[] } | null>(null);
+    const searchSeqRef = useRef(0);
     const [isSearching, setIsSearching] = useState(false);
     const [isGettingLocation, setIsGettingLocation] = useState(false);
     const [geoHint, setGeoHint] = useState<string | null>(null);
@@ -142,37 +149,47 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       }
     }, [lang, rememberCoords]);
 
-    const runSearch = useCallback(async (q: string, coords: { lat: number; lng: number } | null) => {
+    /**
+     * Where to centre a search: the GPS fix; else the moment's own place; else
+     * the middle of the person's saved places (no prompt, no extra query).
+     * Only a real fix measures distances "from you".
+     */
+    const searchAnchor = useCallback((): { coords: { lat: number; lng: number } | null; isFix: boolean } => {
+      if (coordsRef.current) return { coords: coordsRef.current, isFix: true };
+      return { coords: mapCenter ?? knownPlacesAnchor(getKnownPlaces()), isFix: false };
+    }, [mapCenter]);
+
+    const runSearch = useCallback(async (q: string, coords: { lat: number; lng: number } | null, isFix: boolean) => {
       const trimmed = q.trim();
-      if (trimmed.length < 2) {
-        setResults([]);
-        return;
-      }
+      if (trimmed.length < 2) return;
+      const seq = ++searchSeqRef.current;
+      let next: GeoPlaceResult[] = [];
       try {
-        setIsSearching(true);
         setNearbyEmpty(false);
-        let next = await searchPlaces({ q: trimmed, limit: 10, coords });
+        next = await searchPlaces({ q: trimmed, limit: 10, coords });
         // Zero hits: ask the server geocoder once so street addresses resolve.
-        if (next.length === 0) {
+        if (next.length === 0 && seq === searchSeqRef.current) {
           next = await edgeSearch({ q: trimmed, limit: 10, coords }).catch(() => [] as GeoPlaceResult[]);
         }
-        if (searchRef.current.trim() !== trimmed) return;
-        setResults(next);
       } catch {
-        if (searchRef.current.trim() === trimmed) setResults([]);
-      } finally {
-        if (searchRef.current.trim() === trimmed) setIsSearching(false);
+        next = [];
       }
+      // A newer query (or a cleared box) owns the list now.
+      if (seq !== searchSeqRef.current) return;
+      setFound({ q: trimmed, items: isFix ? next : next.map(({ distance_m: _d, ...r }) => r) });
     }, []);
 
     useEffect(() => {
+      // Any edit invalidates the request in flight, even before the debounce fires.
+      searchSeqRef.current += 1;
       const q = search.trim();
       if (!q || q.length < 2) return;
       const handle = window.setTimeout(() => {
-        void runSearch(q, coordsRef.current);
+        const { coords, isFix } = searchAnchor();
+        void runSearch(q, coords, isFix);
       }, 280);
       return () => window.clearTimeout(handle);
-    }, [search, coordsEpoch, runSearch]);
+    }, [search, coordsEpoch, runSearch, searchAnchor]);
 
     const loadNearby = useCallback(async (opts?: { forceGps?: boolean }) => {
       const forceGps = opts?.forceGps === true;
@@ -221,7 +238,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
             toast.error(errorMsg || geoErrorMessage('unknown', lang));
             return;
           }
-          await runSearch(q, coords);
+          await runSearch(q, coords, true);
         } finally {
           setIsGettingLocation(false);
         }
@@ -302,6 +319,22 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     ) : null;
 
     const hasQuery = search.trim().length >= 2;
+    const trimmedSearch = search.trim();
+    const knownPlaces = getKnownPlaces();
+    // The person's own places that match, listed before any geocoder result.
+    const savedMatches = useMemo(
+      () => (hasQuery ? matchKnownPlaces(knownPlaces, trimmedSearch) : []),
+      [hasQuery, knownPlaces, trimmedSearch],
+    );
+    const searchPending = hasQuery && found?.q !== trimmedSearch;
+    const listed: GeoPlaceResult[] = hasQuery
+      ? [
+          ...savedMatches,
+          ...(found?.q === trimmedSearch ? found.items : []).filter(r => !savedMatches.some(k => isSamePlace(k, r))),
+        ]
+      : results;
+    // No fix and nothing typed: the person's own places, most visited / recent first.
+    const savedSuggestions = !hasQuery && results.length === 0 && !coordsRef.current ? knownPlaces.slice(0, 6) : [];
     const headerTitle = lang === 'zh' ? '选择地点' : 'Choose a place';
     const useCurrentLabel = hasQuery
       ? (lang === 'zh' ? '在附近搜索' : 'Search near me')
@@ -341,7 +374,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
 
     const typedName = search.trim();
     const canSaveHere = coordsRef.current !== null;
-    const typedRow = hasQuery && !isSearching ? (
+    const typedRow = hasQuery && !searchPending ? (
       <button
         type="button"
         onClick={handleUseTyped}
@@ -365,9 +398,9 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
 
     const resultsList = (
       <div className={cn('overflow-y-auto overscroll-contain', asSheet ? 'min-h-0 flex-1' : 'max-h-[min(280px,42vh)]')}>
-        {results.length > 0 || (hasQuery && !isSearching && !isGettingLocation) ? (
+        {listed.length > 0 || (hasQuery && !searchPending && !isGettingLocation) ? (
           <div className="divide-y divide-border/35 py-1">
-            {results.map((r, i) => (
+            {listed.map((r, i) => (
               <PlaceRow
                 key={`${r.lat}-${r.lng}-${r.name}`}
                 place={r}
@@ -376,12 +409,32 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
                 onPick={() => handleSelectResult(r)}
               />
             ))}
-            {typedRow}
+            {searchPending ? (
+              <div data-testid="place-searching" className="flex items-center gap-2 px-4 py-3 text-footnote text-muted-foreground/60">
+                <Loader2 size={13} className="animate-spin" />
+                {lang === 'zh' ? '正在搜索…' : 'Searching…'}
+              </div>
+            ) : typedRow}
           </div>
-        ) : isSearching || isGettingLocation ? (
-          <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-muted-foreground/60">
+        ) : searchPending || isSearching || isGettingLocation ? (
+          <div data-testid={searchPending ? 'place-searching' : undefined} className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-muted-foreground/60">
             <Loader2 size={20} className="animate-spin" />
-            <span className="text-footnote">{lang === 'zh' ? '正在查找附近地点…' : 'Finding places near you…'}</span>
+            <span className="text-footnote">
+              {searchPending
+                ? (lang === 'zh' ? '正在搜索…' : 'Searching…')
+                : (lang === 'zh' ? '正在查找附近地点…' : 'Finding places near you…')}
+            </span>
+          </div>
+        ) : savedSuggestions.length > 0 ? (
+          <div className="py-1" data-testid="place-saved-suggestions">
+            <p className="px-4 pb-1 pt-2 text-footnote text-muted-foreground/60">
+              {lang === 'zh' ? '你去过的地方' : 'Your places'}
+            </p>
+            <div className="divide-y divide-border/35">
+              {savedSuggestions.map((r) => (
+                <PlaceRow key={`${r.lat}-${r.lng}-${r.name}`} place={r} lang={lang} onPick={() => handleSelectResult(r)} />
+              ))}
+            </div>
           </div>
         ) : nearbyEmpty ? (
           <div className="flex flex-col gap-1 py-2" data-testid="place-nearby-empty">

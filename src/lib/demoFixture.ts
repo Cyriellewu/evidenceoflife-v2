@@ -93,6 +93,46 @@ export function buildStressTodos(day: string): Todo[] {
   ];
 }
 
+/** Calendar day `n` days before `day` (yyyy-MM-dd), without time-zone drift. */
+function daysBefore(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00`);
+  d.setDate(d.getDate() - n);
+  const p = (v: number) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/**
+ * Open tasks from earlier days, listed on today with their original day (the
+ * carried-over marker). Long titles, so the marker must never squeeze them.
+ */
+export function buildStressCarriedTodos(day: string): Todo[] {
+  const mk = (n: number, daysAgo: number, title: string, segment: Todo['time_segment'], tags: string[]): Todo => {
+    const date = daysBefore(day, daysAgo);
+    return {
+      id: `stress-carried-${n}-${date}`,
+      title,
+      date,
+      due_date: null,
+      created_at: localTime(date, '08:00'),
+      timer_started_at: null,
+      timer_ended_at: null,
+      timer_seconds: 0,
+      plan_started_at: null,
+      plan_ended_at: null,
+      time_segment: segment,
+      progress: 0,
+      is_completed: false,
+      sort_order: 20 + n,
+      tags,
+    };
+  };
+  return [
+    mk(1, 2, '整理相册然后把作品集投递给三家出版社', 'afternoon', ['work']),
+    mk(2, 4, 'Sign the NDA and send the immigration paperwork back to the recruiter', 'evening', ['admin']),
+    mk(3, 4, 'Budget', 'evening', []),
+  ];
+}
+
 export function buildStressSteps(day: string): Record<string, TodoStep[]> {
   const mk = (parent: string, n: number, title: string, done: boolean, extra: Partial<TodoStep> = {}): TodoStep => ({
     id: `stress-step-${parent}-${n}`,
@@ -333,4 +373,46 @@ export function buildSessionMoments(day: string = STRESS_DAY): Moment[] {
       ...span('20:00', '20:40'),
     },
   ];
+}
+
+/**
+ * `/demo-app?fixture=travel`: trips to eight more cities in four countries, so the
+ * stamp album can be judged with a full page (the plain demo has one stamp,
+ * `?fixture=stress` three). Several cities per country (US, China, Japan) and a
+ * single one (Hungary). Moments on past days only, no photos, synthetic places.
+ */
+export const TRAVEL_FIXTURE: boolean =
+  typeof window !== 'undefined' &&
+  (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('fixture') === 'travel';
+    } catch {
+      return false;
+    }
+  })();
+
+export function buildTravelMoments(): Moment[] {
+  const trips: Array<[string, string, number, number]> = [
+    ['2025-09-14', 'Fenway Park, Boston', 42.3467, -71.0972],
+    ['2025-10-03', 'Ferry Building, San Francisco', 37.7955, -122.3937],
+    ['2025-11-21', 'Pike Place Market, Seattle', 47.6097, -122.3422],
+    ['2026-01-09', 'Fisherman’s Bastion, Budapest', 47.5021, 19.0348],
+    ['2026-02-12', '天坛, 北京', 39.8822, 116.4066],
+    ['2026-02-18', '外滩, 上海', 31.2400, 121.4900],
+    ['2026-03-05', 'Senso-ji, Tokyo', 35.7148, 139.7967],
+    ['2026-03-08', 'Fushimi Inari, Kyoto', 34.9671, 135.7727],
+  ];
+  return trips.map(([date, name, lat, lng], i) => ({
+    id: `travel-moment-${i}`,
+    date,
+    text: '',
+    emoji: '✈️',
+    photos: [],
+    tags: ['life'],
+    createdAt: `${date}T10:00:00`,
+    timer_started_at: null,
+    timer_ended_at: null,
+    timer_seconds: 0,
+    location: { name, lat, lng, category: 'other' },
+  }));
 }

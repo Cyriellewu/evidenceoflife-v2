@@ -3,7 +3,7 @@ import {
   format, startOfYear, endOfYear, eachDayOfInterval, getDay, getMonth, startOfWeek,
   subYears, addYears, isToday, isBefore, parseISO, differenceInDays,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, CalendarDays, Activity, Clock, Tag, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, Clock, Tag, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Moment, DayRecord } from '@/types';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
@@ -198,7 +198,7 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
       </header>
 
       {/* Year Stats */}
-      <div className="grid grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-3 gap-3 mb-6">
         <div className="p-3 rounded-xl bg-card border border-border text-center">
           <CalendarDays size={16} className="mx-auto mb-1 text-primary" />
           <p className="text-xl font-bold">{stats.totalDays}</p>
@@ -208,11 +208,6 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
           <Clock size={16} className="mx-auto mb-1 text-primary" />
           <p className="text-xl font-bold">{stats.totalMoments}</p>
           <p className="text-caption text-muted-foreground">{lang === 'zh' ? '总记录' : 'Total Moments'}</p>
-        </div>
-        <div className="p-3 rounded-xl bg-card border border-border text-center">
-          <Activity size={16} className="mx-auto mb-1 text-primary" />
-          <p className="text-xl font-bold">{stats.totalDays > 0 ? Math.round(stats.totalMoments / stats.totalDays) : 0}</p>
-          <p className="text-caption text-muted-foreground">{lang === 'zh' ? '日均记录' : 'Per Day'}</p>
         </div>
         <div className="p-3 rounded-xl bg-card border border-border text-center">
           <Tag size={16} className="mx-auto mb-1 text-primary" />

@@ -105,7 +105,7 @@ export function loadStartNotes(isDemo: boolean): StickyNote[] {
   return isDemo && untouched ? buildDemoNotes() : loadLocalNotes();
 }
 
-function saveLocalNotes(notes: StickyNote[]) {
+export function saveLocalNotes(notes: StickyNote[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
 }
 

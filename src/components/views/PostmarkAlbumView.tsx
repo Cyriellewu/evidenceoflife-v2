@@ -111,14 +111,12 @@ function AlbumBackControl({ onClose }: { onClose: () => void }) {
  * moments the app already holds: no photo is shown or fetched here, and nothing new
  * is queried. Tapping a stamp opens that day on Today.
  */
-export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, momentFallback, onOpenCity, onClose, initialTab = 'keepsakes', lockTab = false }: {
+export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, onOpenCity, onClose, initialTab = 'keepsakes', lockTab = false }: {
   moments: Moment[];
   onOpenDate: (day: string) => void;
   onMakeSticker?: () => void;
-  /** Saved cities (with visits) for the Travel tab. */
+  /** Saved cities (with visits) for the Travel tab; moment locations they do not cover are stamped too. */
   cities?: CityWithPlaces[];
-  /** Build the Travel tab from moment locations when there are no saved cities (public demo). */
-  momentFallback?: boolean;
   /** Tapping a city stamp: open that city on the Map. */
   onOpenCity?: (cityId: string, center?: { name: string; lat: number; lng: number }) => void;
   /** The travel album (the Map's) draws its own way back instead of a title bar; see AlbumBackControl. */
@@ -129,7 +127,7 @@ export function PostmarkAlbumView({ moments, onOpenDate, onMakeSticker, cities, 
 }) {
   const { lang, t } = useLanguage();
   const [tab, setTab] = useState<'keepsakes' | 'travel'>(initialTab);
-  const stamps = useTravelStamps(cities, moments, momentFallback);
+  const stamps = useTravelStamps(cities, moments);
   // The Map's travel album has no title: the stamps say what the page is (owner, 2026-12-21).
   const travelOnly = lockTab && tab === 'travel';
   const { formatDate } = useDateLocale();

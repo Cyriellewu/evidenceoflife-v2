@@ -35,7 +35,7 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(page.getByText('Deadlines', { exact: true })).toBeVisible();
     // The demo seeds sample deadlines (buildDemoDues), so the page lists them instead of the empty state.
     await expect(page.getByText('Essay draft').first()).toBeVisible();
-    await expect(page.getByText('Nothing due. Type a deadline below')).toHaveCount(0);
+    await expect(page.getByText('Nothing due. Add one below.')).toHaveCount(0);
 
     await goViaNav(page, 'Day');
     // Upcoming was opened from the Tasks list, so Day comes back on Tasks (its parent).
@@ -45,18 +45,30 @@ test.describe('demo mobile flows (390x844)', () => {
   test('Back from a sub-page or card stays in the app on the parent page', async ({ page }) => {
     await openDemo(page);
 
-    // Upcoming: a "‹ Day" word top-left, and the phone's Back closes the page.
+    // Upcoming: no visible "‹ Day" mark (owner, 2026-12-24: "just let me swipe back");
+    // it stays a keyboard / screen-reader button. The phone's Back closes the page.
     await goViaNav(page, 'Upcoming');
     await expect(page.getByText('Deadlines', { exact: true })).toBeVisible();
     await expect(page.getByTestId('subpage-back')).toHaveText('Day');
+    await expect(page.getByTestId('subpage-back')).toHaveClass(/(^| )sr-only( |$)/);
     await page.goBack();
     await expect(page).toHaveURL(/\/demo-app/);
     await expect(page.getByText('Deadlines', { exact: true })).toHaveCount(0);
     await expect(page.getByTestId('plan-shortcuts')).toBeVisible();
 
-    // The back word does the same, and leaves no extra history behind.
+    // The left-edge swipe does the same, and leaves no extra history behind:
+    // the next Back is not dead and does not leave the app.
     await page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' }).click();
-    await page.getByTestId('subpage-back').click();
+    await expect(page.getByText('Deadlines', { exact: true })).toBeVisible();
+    await edgeSwipe(page);
+    await expect(page.getByText('Deadlines', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('plan-shortcuts')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // The keyboard button (focus it, press Enter) does the same.
+    await page.getByTestId('plan-shortcuts').getByRole('button', { name: 'Upcoming' }).click();
+    await page.getByTestId('subpage-back').focus();
+    await page.keyboard.press('Enter');
     await expect(page.getByText('Deadlines', { exact: true })).toHaveCount(0);
     await expect(page.getByTestId('plan-shortcuts')).toBeVisible();
 
@@ -129,7 +141,7 @@ test.describe('demo mobile flows (390x844)', () => {
     await openDemo(page);
     await goViaNav(page, 'Upcoming');
 
-    const composer = page.getByPlaceholder(/Add a deadline/i);
+    const composer = page.getByPlaceholder('e.g. essay due Fri');
     await expect(composer).toBeVisible();
     const box = await composer.boundingBox();
     const viewport = page.viewportSize()!;
@@ -138,9 +150,10 @@ test.describe('demo mobile flows (390x844)', () => {
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
     expect(box!.y).toBeGreaterThan(0);
-    // The composer is now one slim row, so its text box sits at the bottom of the card;
-    // the demo banner pushes the sheet a few px past the fold, so allow that slack.
-    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 8);
+    // It rests on the bottom edge (owner, 2026-12-24: it used to float above it):
+    // fully on screen, and no more than a small gap below it.
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+    expect(box!.y + box!.height).toBeGreaterThan(viewport.height - 40);
     // Below the sticky menu bar, and nothing is painted over it.
     const menuBar = await page.getByTestId('mobile-top-bar').boundingBox();
     expect(box!.y).toBeGreaterThanOrEqual(menuBar!.y + menuBar!.height);
@@ -185,7 +198,7 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(textarea).toHaveCount(0);
   });
 
-  test('a long task title wraps to at most two lines and keeps the full title on hover', async ({ page }) => {
+  test('a long task title wraps in full (no clamp, no ellipsis) and keeps the full title on hover', async ({ page }) => {
     await openDemo(page);
     await expandDock(page);
     await page.getByRole('tab', { name: 'Tasks', exact: true }).filter({ visible: true }).click();
@@ -197,9 +210,9 @@ test.describe('demo mobile flows (390x844)', () => {
     await expect(title).toBeVisible();
     const short = page.locator('p[title="Draft project notes"]').first();
     const [h1, h2] = [(await title.boundingBox())!.height, (await short.boundingBox())!.height];
-    // Wraps instead of cutting off after a few words, but never past two lines.
+    // Wraps instead of cutting off after a few words, and every line is shown (owner dislikes truncation).
     expect(h1).toBeGreaterThan(h2 * 1.5);
-    expect(h1).toBeLessThanOrEqual(h2 * 2 + 2);
+    expect(await title.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
     await expect(title).toHaveAttribute('title', long);
     if (process.env.ROW_SHOT) await page.screenshot({ path: process.env.ROW_SHOT });
   });
