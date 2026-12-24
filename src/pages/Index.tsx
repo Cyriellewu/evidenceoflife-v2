@@ -916,7 +916,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
                 onOpenDate={(day) => { setActiveSheet(null); handleOpenDate(day); }}
                 onMakeSticker={() => navigate(STICKER_LAB_PATH)}
                 cities={placesData.cities}
-                momentFallback={isDemo}
                 onClose={closeSheet}
                 onOpenCity={(cityId, center) => {
                   const saved = placesData.cities.find((c) => c.id === cityId);

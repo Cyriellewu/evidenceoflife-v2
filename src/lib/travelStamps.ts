@@ -140,6 +140,23 @@ export function travelSourcesFromCities(cities: SavedCity[]): TravelSource[] {
   });
 }
 
+/**
+ * Everywhere you have been, as the Map's Visited cities list counts it: the saved
+ * city rows, plus the towns of moment locations that no saved row covers (an older
+ * moment, or a visit sync that never wrote a row). Owner (2026-12-24): "I've been
+ * to many cities, but each country shows only one." The album used to read the
+ * saved rows alone, so those towns were on the Map but had no stamp. A moment
+ * town within 30 km of a saved city or saved place is already that city (visits
+ * are projections of moments), so it adds nothing and is not counted twice.
+ */
+export function travelSourcesFromCitiesAndMoments(cities: SavedCity[], moments: Moment[]): TravelSource[] {
+  const saved = travelSourcesFromCities(cities);
+  const covered = cities.flatMap((c) => [pointOf(c), ...c.places.map(pointOf)]).filter((p): p is { lat: number; lng: number } => !!p);
+  const gaps = travelSourcesFromMoments(moments)
+    .filter((s) => s.lat == null || s.lng == null || !covered.some((p) => km(p, { lat: s.lat!, lng: s.lng! }) <= CLUSTER_KM));
+  return [...saved, ...gaps];
+}
+
 const CLUSTER_KM = 30;
 const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
   const r = Math.PI / 180;
