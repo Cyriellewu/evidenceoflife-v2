@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exifTimeToLocal, photoPrefill, readExifFromBytes, readPhotoExif, type PhotoExif } from '@/lib/photoExif';
+import { exifTimeToLocal, photoDayKey, photoPrefill, readExifFromBytes, readPhotoExif, type PhotoExif } from '@/lib/photoExif';
 
 /**
  * Synthetic JPEG: SOI, APP1 "Exif" with a TIFF block (IFD0 → Exif IFD + GPS IFD),
@@ -178,5 +178,23 @@ describe('photoPrefill', () => {
     expect(photoPrefill([{ gps: { lat: 5, lng: 6 } }], { dateKey: '2026-04-08', hasTime: false, hasPlace: false }))
       .toEqual({ coords: { lat: 5, lng: 6 } });
     expect(photoPrefill([null, null], { dateKey: '2026-04-08', hasTime: false, hasPlace: false })).toEqual({});
+  });
+});
+
+describe('photoDayKey', () => {
+  const at = (dateKey: string, time = '15:34'): PhotoExif => ({ takenAt: { dateKey, time } });
+  const ctx = { viewedKey: '2026-12-27', todayKey: '2026-12-24' };
+
+  it('files the moment on the photo’s day when it differs from the viewed day', () => {
+    expect(photoDayKey([at('2026-12-23'), at('2026-12-23', '15:36')], ctx)).toBe('2026-12-23');
+  });
+  it('keeps the viewed day when any photo was taken on it', () => {
+    expect(photoDayKey([at('2026-12-20'), at('2026-12-22')], { viewedKey: '2026-12-22', todayKey: '2026-12-24' })).toBe('2026-12-22');
+  });
+  it('otherwise takes the earliest photo day', () => {
+    expect(photoDayKey([at('2026-12-22'), null, at('2026-12-20')], ctx)).toBe('2026-12-20');
+  });
+  it('ignores a capture dated after today (wrong camera clock) and undated photos', () => {
+    expect(photoDayKey([at('2027-01-05'), { gps: { lat: 1, lng: 2 } }, null], ctx)).toBeNull();
   });
 });
