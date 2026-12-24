@@ -771,7 +771,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         type: 'todo',
         data: todo,
         isPlanOutline: false,
-        time: sStart && sStart < it.time ? sStart : it.time,
+        // a done task with no span of its own (its time was banked from sessions) is
+        // placed by created_at only as a stand-in: its sessions say when it ran
+        time: sStart && (sStart < it.time || !todo.timer_started_at) ? sStart : it.time,
         endTime: sEnd && (!it.endTime || sEnd > it.endTime) ? sEnd : it.endTime,
         loggedSec: logged.seconds,
       };
@@ -2050,12 +2052,19 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               // Phone (layout C): prints alternate sides down the whole day, not per section.
               let cascadePhotos = 0;
 
+              // The gap before a thread starts at the latest end of everything before it,
+              // not the previous thread's end: a long task overlapping later short entries
+              // (an 8h session with a 5m photo inside) still covers that time.
+              const coveredUntil = threads.reduce<number[]>((acc, th, i) => {
+                acc.push(Math.max(i > 0 ? acc[i - 1] : -Infinity, th.endTime.getTime()));
+                return acc;
+              }, []);
               const gapFor = (idx: number) => {
                 const th = threads[idx];
-                const prevThread = idx > 0 ? threads[idx - 1] : null;
-                const gapMinutes = prevThread ? Math.round((th.startTime.getTime() - prevThread.endTime.getTime()) / 60000) : 0;
-                const midpointTime = prevThread && gapMinutes > 10
-                  ? new Date(prevThread.endTime.getTime() + (th.startTime.getTime() - prevThread.endTime.getTime()) / 2)
+                const prevEnd = idx > 0 ? coveredUntil[idx - 1] : null;
+                const gapMinutes = prevEnd != null ? Math.round((th.startTime.getTime() - prevEnd) / 60000) : 0;
+                const midpointTime = prevEnd != null && gapMinutes > 10
+                  ? new Date(prevEnd + (th.startTime.getTime() - prevEnd) / 2)
                   : null;
                 const gapLabel = gapMinutes >= 60
                   ? `${Math.floor(gapMinutes / 60)}h${gapMinutes % 60 > 0 ? ` ${gapMinutes % 60}m` : ''}`
