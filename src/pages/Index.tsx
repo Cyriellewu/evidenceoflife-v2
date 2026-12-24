@@ -552,7 +552,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     });
     // Auto-create visit in places system when moment has location
     if (newMoment && data.location && data.location.lat && data.location.lng) {
-      placesData.recordVisitFromMoment(data.location, selectedDateStr, newMoment.id, newMoment.photos);
+      placesData.recordVisitFromMoment(data.location, data.date ?? selectedDateStr, newMoment.id, newMoment.photos);
     }
     return newMoment;
   }, [addMoment, selectedDateStr, placesData]);

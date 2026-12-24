@@ -746,3 +746,11 @@ Owner, on the small list of deadlines at the top of Plan: "这样写好乱" (wri
 - **Rejected:** weekday plus "in N days"; "all ›" on the last due row; the pointed/hand-drawn chevron after "all"; truncating titles (they wrap now).
 - Screenshots: before and after, desktop 1280 and phone 390, light and dark, on `/demo-app`.
 - **Follow-up (owner, 2026-12-23):** "all不应该单独一行" — "all" now trails the last due title as a small muted word, not its own line.
+
+## Sidebar and phone drawer: no squiggles, coloured icons (owner, 2026-12-24)
+Owner, on the phone drawer: "侧边栏这个，打开这个，每个都有个波浪线，这个东西非常难看" (open the sidebar: every one has a wavy line, very ugly). The drawer had a long hand-drawn wavy rule under the logo and a wavy ink underline under the current word (今天).
+- **Now:** a plain thin rule under the logo row (the same faint `border-border/35` as the footer rule); no underline on any nav word. Each nav icon has its own colour from the habit hues, which flip with the theme: Day ochre (`--habit-hue-cream`), Calendar dusty blue (`--habit-hue-dusty`), Map sage (`--habit-hue-sage`), Me rose (`--habit-hue-rose`). Same on the desktop rail.
+- **Owner reference (2026-12-24):** another app's drawer: each line with its own coloured line icon, bold names, the current line a soft rounded lighter row (no border), a thin header rule. Taken as the look, not copied: our doodle icons and handwriting stay.
+- **Current line (owner picked a, 2026-12-24):** a soft rounded `bg-muted` row, all words in ink.
+- **Rejected:** the wavy underline under the current word; the hand-drawn wavy rule under the logo; pills, glass, borders around the current line.
+- **Not changed yet:** the desktop rail's hand-drawn right edge (`DoodleWavyLine`) — ask the owner if it should go too.
