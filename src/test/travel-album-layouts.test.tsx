@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TravelStampsSection } from '@/components/views/TravelStampsSection';
 import { LanguageProvider } from '@/hooks/useLanguage';
@@ -38,11 +38,33 @@ describe('album pages', () => {
     return onOpenCity;
   };
 
-  it('cities under a country line, no empty slots', () => {
+  // Owner, 2026-12-24: a big country heading over each single stamp. Three layouts
+  // to choose from behind ?stamps=a|b|c; the default is the album grid.
+  it('a (default): one grid, oldest first, no country headings, no empty slots', () => {
     renderPage('');
-    expect(screen.queryByTestId('album-strip')).toBeNull();
-    expect(screen.getAllByTestId('album-country')).toHaveLength(4);
+    expect(screen.getByTestId('travel-section')).toHaveAttribute('data-album-layout', 'a');
+    expect(screen.queryAllByTestId('album-country')).toHaveLength(0);
+    expect(screen.getAllByTestId('travel-city-item').map((b) => b.getAttribute('aria-label')?.split(',')[0])).toEqual(['Paris', 'Tokyo', 'Kyoto', 'Springfield', '北京']);
+    expect(screen.getAllByTestId('album-caption')[0]).toHaveTextContent('France · Jun 2024');
     expect(screen.queryByTestId('travel-empty-slot')).toBeNull();
+  });
+
+  it('b: a country line only over a country with several cities; single cities flow together', () => {
+    renderPage('?stamps=b');
+    expect(screen.getByTestId('travel-section')).toHaveAttribute('data-album-layout', 'b');
+    const groups = screen.getAllByTestId('album-country');
+    expect(groups.map((g) => g.querySelector('h3')?.textContent)).toEqual(['Japan']);
+    expect(groups[0].querySelectorAll('[data-testid="travel-city-item"]')).toHaveLength(2);
+    expect(screen.getAllByTestId('travel-city-item')).toHaveLength(5);
+  });
+
+  it('c: a loose collage with every stamp; an unknown value falls back to a', () => {
+    renderPage('?stamps=c');
+    expect(screen.getByTestId('travel-section')).toHaveAttribute('data-album-layout', 'c');
+    expect(screen.getAllByTestId('travel-city-item')).toHaveLength(5);
+    cleanup();
+    renderPage('?stamps=zz');
+    expect(screen.getByTestId('travel-section')).toHaveAttribute('data-album-layout', 'a');
   });
 });
 

@@ -374,3 +374,45 @@ export function buildSessionMoments(day: string = STRESS_DAY): Moment[] {
     },
   ];
 }
+
+/**
+ * `/demo-app?fixture=travel`: trips to eight more cities in four countries, so the
+ * stamp album can be judged with a full page (the plain demo has one stamp,
+ * `?fixture=stress` three). Several cities per country (US, China, Japan) and a
+ * single one (Hungary). Moments on past days only, no photos, synthetic places.
+ */
+export const TRAVEL_FIXTURE: boolean =
+  typeof window !== 'undefined' &&
+  (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('fixture') === 'travel';
+    } catch {
+      return false;
+    }
+  })();
+
+export function buildTravelMoments(): Moment[] {
+  const trips: Array<[string, string, number, number]> = [
+    ['2025-09-14', 'Fenway Park, Boston', 42.3467, -71.0972],
+    ['2025-10-03', 'Ferry Building, San Francisco', 37.7955, -122.3937],
+    ['2025-11-21', 'Pike Place Market, Seattle', 47.6097, -122.3422],
+    ['2026-01-09', 'Fisherman’s Bastion, Budapest', 47.5021, 19.0348],
+    ['2026-02-12', '天坛, 北京', 39.8822, 116.4066],
+    ['2026-02-18', '外滩, 上海', 31.2400, 121.4900],
+    ['2026-03-05', 'Senso-ji, Tokyo', 35.7148, 139.7967],
+    ['2026-03-08', 'Fushimi Inari, Kyoto', 34.9671, 135.7727],
+  ];
+  return trips.map(([date, name, lat, lng], i) => ({
+    id: `travel-moment-${i}`,
+    date,
+    text: '',
+    emoji: '✈️',
+    photos: [],
+    tags: ['life'],
+    createdAt: `${date}T10:00:00`,
+    timer_started_at: null,
+    timer_ended_at: null,
+    timer_seconds: 0,
+    location: { name, lat, lng, category: 'other' },
+  }));
+}
