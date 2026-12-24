@@ -5,6 +5,8 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Button } from '@/components/ui/button';
 import { LocationPopover } from '@/components/LocationPopover';
 import { StorageImage } from '@/components/StorageImage';
+import { AboutTodaySplit } from '@/components/today/AboutTodaySplit';
+import type { DaySplitResult } from '@/lib/daySplit';
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { DoodleUnderline } from '@/components/DoodleCircle';
@@ -127,6 +129,10 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
   // A place the person chose for a moment (its photos had none, or it could not be named).
   const [manualPlaces, setManualPlaces] = useState<Record<string, CapturePlace>>({});
   const [pickingFor, setPickingFor] = useState<string | null>(null);
+  // Captions the split filled in (a later split may replace them; the person's own never).
+  const [splitFilled, setSplitFilled] = useState<Record<string, string>>({});
+  // A place the person named for a moment in "About today".
+  const [placeHints, setPlaceHints] = useState<Record<string, string>>({});
   const anyWithoutGps = useMemo(() => batch.groups.some(g => g.photos.some(p => !p.gps)), [batch.groups]);
   const thumbs = useObjectUrls(batch.files);
   const placeJobs = useRef(new Map<string, Promise<CapturePlace | null>>());
@@ -154,6 +160,25 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
   }, [groups]);
 
   const saving = progress !== null;
+
+  const applySplit = (result: DaySplitResult, text: string) => {
+    const filled: Record<string, string> = { ...splitFilled };
+    const hints: Record<string, string> = {};
+    let captions = result.captions;
+    // Nothing fitted anywhere: keep the person's words on the first moment rather than lose them.
+    if (captions.every(c => !c) && groups.length) captions = [text.slice(0, 200), ...captions.slice(1)];
+    setGroups(groups.map((g, i) => {
+      const next = captions[i];
+      const place = result.places[i];
+      if (place) hints[g.id] = place;
+      const mine = g.caption.trim() && filled[g.id] !== g.caption;
+      if (!next || mine) return g;
+      filled[g.id] = next;
+      return { ...g, caption: next };
+    }));
+    setSplitFilled(filled);
+    setPlaceHints(hints);
+  };
   const edit = (next: BatchGroup[]) => { setGroups(next); setPicked(null); setFailed(0); };
   const n = groups.length;
   const countLabel = (k: number) => t(k === 1 ? 'batch.photoOne' : 'batch.photoMany').replace('{n}', String(k));
@@ -202,7 +227,17 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
         {anyWithoutGps && <p data-testid="batch-no-gps" className="mt-1 text-footnote text-muted-foreground">{t('batch.noGps')}</p>}
       </div>
 
-      <ol className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 pt-2">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 pt-2">
+      <AboutTodaySplit
+        disabled={saving}
+        groups={groups.map((g, index) => {
+          const span = groupSpan(g);
+          const shown = manualPlaces[g.id] ?? (span.gps ? places[coordKey(span.gps)] : null);
+          return { index, start: span.start, end: span.end, place: shown?.name ?? null, photos: g.photos.length };
+        })}
+        onSplit={applySplit}
+      />
+      <ol>
         {groups.map((g, gi) => {
           const span = groupSpan(g);
           const photoPlace = span.gps ? places[coordKey(span.gps)] : null;
@@ -231,6 +266,25 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
                 )}
                 <span className="text-footnote text-muted-foreground">· {countLabel(g.photos.length)}</span>
               </div>
+              {placeHints[g.id] && placeHints[g.id] !== place?.name && (
+                <p data-testid="batch-place-hint" className="flex flex-wrap items-baseline gap-x-2 text-footnote text-muted-foreground">
+                  <span>{t('batch.placeHint').replace('{place}', placeHints[g.id])}</span>
+                  <button
+                    type="button"
+                    data-testid="batch-place-hint-use"
+                    disabled={saving}
+                    onClick={() => {
+                      const name = placeHints[g.id];
+                      // The photos' own position under the name they gave; without GPS, pick it on the map.
+                      if (span.gps) setManualPlaces(prev => ({ ...prev, [g.id]: { name, lat: span.gps!.lat, lng: span.gps!.lng, category: 'other' } }));
+                      else setPickingFor(g.id);
+                    }}
+                    className={cn(BATCH_LINK, 'min-h-9 text-foreground/85')}
+                  >
+                    {span.gps ? t('batch.placeHintUse') : t('batch.placeHintPick')}
+                  </button>
+                </p>
+              )}
               {pickingFor === g.id && (
                 <LocationPopover
                   presentation="popover"
@@ -298,6 +352,7 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
           );
         })}
       </ol>
+      </div>
 
       <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-t border-border/40 px-5 pt-3">
         {failed > 0 && !saving && (

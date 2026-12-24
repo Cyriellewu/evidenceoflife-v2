@@ -20,6 +20,10 @@ verify_jwt = false
 [functions.smart-input]
 verify_jwt = false
 
+# "About today" → captions per photo moment; same Bearer user check as smart-input.
+[functions.day-split]
+verify_jwt = false
+
 [functions.link-preview]
 verify_jwt = false
 
