@@ -467,8 +467,12 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
   const coveredPlannedMin = drift.categories.reduce((s, c) => s + Math.min(c.plannedMin, c.actualMin), 0);
   const planRatio = totalPlannedMin > 0 ? Math.round((coveredPlannedMin / totalPlannedMin) * 100) : null;
   const focusWord = lang === 'zh' ? '专注' : 'focused';
-  const planRatioLabel = planRatio == null ? '' : lang === 'zh' ? `计划时间的 ${planRatio}%` : `${planRatio}% of planned time`;
-  const missedLabel = lang === 'zh' ? '项没赶上' : 'skipped';
+  // No-shame rule: two plain durations, never a percentage of the plan.
+  const planRatioLabel = planRatio == null
+    ? ''
+    : lang === 'zh'
+      ? `计划 ${fmtDur(totalPlannedMin)} · 实际 ${fmtDur(coveredPlannedMin)}`
+      : `Planned ${fmtDur(totalPlannedMin)} · Actual ${fmtDur(coveredPlannedMin)}`;
   const leftWord = lang === 'zh' ? '剩余' : 'left';
 
   // Ambient "X left" — only meaningful when the user is viewing today.
@@ -495,7 +499,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
     return (
       <button
         onClick={() => setCollapsed(false)}
-        className="group flex w-full items-center gap-3 rounded-[14px] px-3 py-1.5 text-left transition-colors hover:bg-muted/20"
+        className="group flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[14px] px-3 py-1.5 text-left transition-colors hover:bg-muted/20"
       >
         <span className="flex flex-shrink-0 items-baseline gap-1.5">
           {isRealToday && hasRunningTimer && (
@@ -517,27 +521,15 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
           <DayGrove stages={groveStageList} zh={lang === 'zh'} />
         </span>
 
+        {/* Two plain durations; no progress bar, which drew the same "% of plan".
+            On a narrow phone the pair wraps onto its own line rather than being cut. */}
         {hasPlan && (
-          <span className="flex min-w-0 flex-1 items-center gap-1.5">
-            <span className="relative block h-[1.5px] flex-1 overflow-hidden rounded-full bg-foreground/[0.045]">
-              <span
-                className="block h-full rounded-full bg-primary/40 transition-[width] duration-700 ease-out"
-                style={{ width: `${Math.min(100, Math.max(2, planRatio ?? 0))}%` }}
-              />
-            </span>
-            <span className="flex-shrink-0 tabular-nums text-footnote leading-none text-muted-foreground">
-              {planRatioLabel}
-            </span>
+          <span className="ml-auto flex-shrink-0 whitespace-nowrap tabular-nums text-footnote leading-none text-muted-foreground">
+            {planRatioLabel}
           </span>
         )}
 
         {!hasPlan && <span className="flex-1" />}
-
-        {drift.totalMissed > 0 && (
-          <span className="inline-flex flex-shrink-0 items-center text-footnote leading-none tabular-nums text-muted-foreground">
-            {drift.totalMissed} {missedLabel}
-          </span>
-        )}
 
         {rhythmPalette && (
           <span
@@ -608,7 +600,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
             <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[19px]">
               {planRatio != null && totalPlannedMin > 0 && (
                 <span
-                  title={lang === 'zh' ? '计划的事情里实际做了多少' : 'How much of your plan you actually did'}
+                  data-testid="plan-drift-planned-actual"
                   className="inline-flex items-center rounded-full border border-border/35 bg-background/45 px-2 py-0.5 tabular-nums text-caption2 font-medium text-muted-foreground/58"
                 >
                   {planRatioLabel}

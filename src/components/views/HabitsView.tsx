@@ -2,7 +2,6 @@ import { Composer } from '@/components/composer/Composer';
 import { useState, useMemo, useRef, useEffect, useId, type ReactNode } from 'react';
 import { format, subDays } from 'date-fns';
 import { Trash2 } from 'lucide-react';
-import { DoodleFlame } from '@/components/doodles';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -162,8 +161,9 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
     <div className="flex h-full w-full flex-col overflow-hidden">
       <SheetHeader
         title={titleSlot ?? (lang === 'zh' ? '习惯' : 'Habits')}
+        // No-shame rule: "0 of N today" is never shown; the count appears once something is done.
         subtitle={
-          habits.length === 0
+          habits.length === 0 || doneToday === 0
             ? undefined
             : lang === 'zh'
               ? `今日 ${doneToday} / ${habits.length}`
@@ -288,7 +288,8 @@ function SummaryHero({
   return (
     <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/60 bg-[hsl(var(--surface-soft))] px-5 py-4">
       <div className="min-w-0 shrink-0">
-        <div className="flex items-baseline gap-1.5 whitespace-nowrap leading-none">
+        {doneToday > 0 && (
+        <div data-testid="habits-done-today" className="mb-1.5 flex items-baseline gap-1.5 whitespace-nowrap leading-none">
           <span className="text-[34px] font-semibold tabular-nums tracking-[-0.03em] text-foreground">
             {doneToday}
           </span>
@@ -296,7 +297,8 @@ function SummaryHero({
             / {total} {lang === 'zh' ? '已打卡' : 'today'}
           </span>
         </div>
-        <p className="mt-1.5 text-caption2 font-semibold text-muted-foreground/70">
+        )}
+        <p className="text-caption2 font-semibold text-muted-foreground/70">
           {lang === 'zh' ? '本周节奏' : 'This week'}
         </p>
       </div>
@@ -359,7 +361,6 @@ export function HabitTile({
   const todayCount = habit.dailyCounts?.[todayKey] || 0;
   const targetCount = Math.max(1, habit.targetCount || 1);
   const met = todayCount >= targetCount;
-  const streak = habit.currentStreak;
 
   const inkVar = `var(--habit-hue-${hue})`;
   const hueCls = HUE_CLASSES[hue];
@@ -391,16 +392,6 @@ export function HabitTile({
         className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full opacity-25 blur-2xl"
         style={{ background: `hsl(${inkVar})` }}
       />
-
-      {streak >= 2 && (
-        <span
-          className="absolute right-3 top-3 z-[1] inline-flex items-center gap-0.5 font-handwriting text-caption leading-none"
-          style={{ color: `hsl(${inkVar})` }}
-        >
-          <DoodleFlame size={16} />
-          {streak}d
-        </span>
-      )}
 
       <div className="relative min-w-0">
         <button
@@ -511,8 +502,7 @@ function HabitDetailsDialog({
         <DialogHeader>
           <DialogTitle className="break-words pr-6">{habit?.title}</DialogTitle>
           <DialogDescription>
-            {zh ? `今日 ${todayCount} / ${target}` : `${todayCount} of ${target} today`}
-            {habit && habit.currentStreak >= 2 ? (zh ? ` · 连续 ${habit.currentStreak} 天` : ` · ${habit.currentStreak}-day streak`) : ''}
+            {todayCount > 0 ? (zh ? `今日 ${todayCount} / ${target}` : `${todayCount} of ${target} today`) : ''}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-2">

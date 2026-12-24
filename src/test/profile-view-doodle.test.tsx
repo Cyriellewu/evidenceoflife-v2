@@ -6,7 +6,8 @@ import type { Moment } from '@/types';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() }, from: vi.fn() } }));
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: null }) }));
-vi.mock('@/hooks/useDues', () => ({ useDues: () => ({ dues: [] }) }));
+const duesRef = vi.hoisted(() => ({ dues: [] as unknown[] }));
+vi.mock('@/hooks/useDues', () => ({ useDues: () => ({ dues: duesRef.dues }) }));
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
 vi.mock('@/components/today/LifeHeatmap', () => ({ LifeHeatmap: () => null }));
 vi.mock('@/components/views/LifeCalendar', () => ({ LifeCalendar: () => null }));
@@ -26,6 +27,26 @@ const moments = [
 
 const renderProfile = () =>
   render(<ProfileView stats={{ daysRecorded: 2, momentsCaptured: 3, placesVisited: 0, tasksDone: 0 }} moments={moments} dayRecords={new Map()} getMomentsForDate={() => []} />);
+
+describe('ProfileView coming up', () => {
+  it('lists only deadlines from today on, never past-due ones (no-shame rule)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 6, 12));
+    duesRef.dues = [
+      { id: 'a', title: 'Old library books', due_date: '2026-03-02T10:00:00', is_completed: false, steps: [] },
+      { id: 'b', title: 'Essay draft', due_date: '2026-03-09T10:00:00', is_completed: false, steps: [] },
+    ];
+    try {
+      renderProfile();
+      const list = screen.getByTestId('profile-coming-up');
+      expect(within(list).getByText('Essay draft')).toBeTruthy();
+      expect(within(list).queryByText('Old library books')).toBeNull();
+    } finally {
+      duesRef.dues = [];
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('ProfileView photos', () => {
   it('groups the album by month, newest first, with a doodle underline per month title', () => {
@@ -66,7 +87,9 @@ describe('ProfileView recent digest', () => {
     expect(within(days[0]).getByText('Walked the canal')).toBeTruthy();
     expect(within(days[0]).getByText(/\+1 more/)).toBeTruthy();
     expect(within(days[0]).queryByText('Lunch')).toBeNull();
-    expect(screen.getByTestId('recent-week').textContent).toContain('This week: 1 day, 2 moments');
+    // No-shame rule: no "This week: d days, m moments" tally above the days.
+    expect(screen.queryByTestId('recent-week')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/This week: \d/);
   });
 
   it('writes each recent day straight on the page (no grey paper box) with its photos as small tilted prints', () => {

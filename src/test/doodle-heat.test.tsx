@@ -7,10 +7,13 @@ import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 import type { Moment } from '@/types';
 
 describe('DoodleHeatCell', () => {
-  it('level 0 is a plain wobbly square; levels 1-4 add denser hatching', () => {
+  it('level 0 is a faint dot, not a grey square; levels 1-4 add denser hatching', () => {
     const { container, rerender } = render(<DoodleHeatCell level={0} color="red" />);
     expect(screen.getByTestId('doodle-heat-cell')).toHaveAttribute('aria-hidden', 'true');
-    expect(container.querySelectorAll('path')).toHaveLength(1);
+    expect(container.querySelectorAll('path')).toHaveLength(0);
+    const dot = screen.getByTestId('doodle-heat-empty');
+    expect(dot.tagName.toLowerCase()).toBe('circle');
+    expect(Number(dot.getAttribute('fill-opacity'))).toBeLessThanOrEqual(0.25);
     const strokes = [1, 2, 3, 4].map(l => (hatchPath(l as 1 | 2 | 3 | 4).match(/M/g) || []).length);
     expect(strokes).toEqual([1, 2, 3, 4]);
     rerender(<DoodleHeatCell level={3} color="red" variant={2} />);
