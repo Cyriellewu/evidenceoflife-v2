@@ -997,6 +997,11 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         moments={momentsForSelectedDate}
         importedEvents={importedEventsForSelectedDate}
         onAddMoment={onAddMoment}
+        onOpenDay={(day) => {
+          setShowDayDetail(false);
+          setCurrentDate(day);
+          setViewMode('day');
+        }}
       />
 
     </div>
