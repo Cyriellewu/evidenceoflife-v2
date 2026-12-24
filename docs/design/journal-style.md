@@ -754,6 +754,13 @@ Owner, with a phone screenshot (zh, dark): "美国" over one New York stamp, "�
 - **Stamp size:** never smaller than before (was ~100px wide at 390; a and b are now up to 8rem, ~144px, c 7rem, ~126px, with neighbours overlapping). Artwork unchanged.
 - Synthetic repro: `/demo-app` (1 stamp), `/demo-app?fixture=stress` (3), `/demo-app?fixture=travel` (9 cities in 4 countries).
 
+## Plan task rows on the phone: carried date on the meta line, coloured tags back (owner, 2026-12-24)
+Owner (iPhone, zh): "你要是在这标一个那么大的数字的话，它把旁边的字都挤得换行了" — a task carried over from an earlier day showed "· 12月20日" in bold as its own column beside the title, so the title wrapped in a narrow column, left one orphan character ("准备doordash面 / 经") or was cut with "…". And on the grey meta words: "之前是那种像标签儿一样，不同颜色的小标签儿一样，这个就很难看", and 深层/浅层 had no little logo.
+- **Carried date:** a short muted date at the start of the meta line ("12/20" in zh, "Dec 20" in en; tooltip says it was carried over), same handwriting size as the tags, never on the title's line.
+- **Titles wrap in full** on every row (no `line-clamp`, no "…"); desktop rows grow past 50px when a title needs more lines.
+- **Tags have colour again,** from `TAG_CATEGORY_COLORS` / `WORK_TYPE_META` via `getActivityAccentColor` (softened toward the ink in dark; the dark timeline's saturation cap made every tag the same grey-lilac). Work types got marks from the approved doodle set: Deep flame, Shallow coffee cup, Recovery sprout, Admin folder, Errand bag.
+- **Three looks to choose from, `?tags=a|b|c` (temporary, default b):** a, icon and word in the tag colour, no background; b, a small chip tinted with the tag colour (~12–18%, like the liked `FloatingTimer` pill), closest to the earlier coloured tags; c, a small coloured dot with the word left muted. The owner's pick becomes the only look.
+
 ## Upcoming page (截止 / 习惯): no back mark, slashed pair, one quiet line, composer on the floor (owner, 2026-12-24)
 Owner sent a phone screenshot of the page opened from Plan's dues strip (zh, dark) with no words, then: "你点到这个截止里面，你看这输入框它也没贴底，不知道为什么它飘在上面。然后还有一个返回今天的这个东西，感觉有点丑。" / "你就让它左右滑就返回就完了呗，不需要有个返回今天的标志。" (open 截止: the input box doesn't sit on the bottom, it floats above it; the back-to-Today thing is ugly; just let me swipe back, no back-to-Today mark).
 - **Back:** no visible "‹ 今天" / "‹ Day" on any phone sub-page (Upcoming, Notes, the keepsake album). The left-edge swipe and the phone's Back go back one level, as before. `SubPageBack` stays as a screen-reader / keyboard button (`sr-only`, shown only while focused), like the stamp album's. Desktop never had it (the side nav is the way back). Rejected: the pointed red chevron, and redrawing it as a doodle arrow.

@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
   checkAll,
-  countLines,
   expectHeightAtMost,
   expectMaxLines,
   expectNoHorizontalOverflow,
@@ -84,7 +83,8 @@ test.describe('Plan Tasks pane @phone', () => {
     await expect(row.getByText('Ongoing', { exact: true })).toBeVisible();
   });
 
-  test('row meta chips fit in 2 lines and the row stays under 132px', async ({ page }) => {
+  // Titles wrap in full now (no 2-line clamp), so the 79-char steps task is four lines at 375/390 (~162px).
+  test('row meta chips fit in 2 lines and the row stays under 180px', async ({ page }) => {
     await checkAll(
       ALL_TITLES.flatMap((title): Array<[string, () => Promise<void>]> => [
         [`meta of "${title.slice(0, 24)}"`, async () => {
@@ -92,27 +92,21 @@ test.describe('Plan Tasks pane @phone', () => {
           await meta.scrollIntoViewIfNeeded();
           await expectMaxLines(meta, 2);
         }],
-        [`height of "${title.slice(0, 24)}"`, async () => expectHeightAtMost(taskRow(page, title), 132)],
+        [`height of "${title.slice(0, 24)}"`, async () => expectHeightAtMost(taskRow(page, title), 180)],
       ]),
     );
   });
 
-  test('long titles wrap to at most 2 lines; titles that fit in 2 lines are not clipped', async ({ page }) => {
+  test('long titles wrap in full: never line-clamped or clipped with an ellipsis (owner, 2026-12-24)', async ({ page }) => {
     await checkAll(
       [STRESS.longEn, STRESS.longZh, STRESS.stepsTask].map((title) => [
         title.slice(0, 28),
         async () => {
           const t = taskTitle(page, title);
           await t.scrollIntoViewIfNeeded();
-          const m = await t.evaluate((el) => {
-            const cs = getComputedStyle(el);
-            return { h: el.getBoundingClientRect().height, lh: parseFloat(cs.lineHeight), clamp: cs.webkitLineClamp };
-          });
-          expect(m.clamp, 'title is line-clamped').toBe('2');
-          expect(m.h, `title box ${m.h}px is taller than 2 lines of ${m.lh}px`).toBeLessThanOrEqual(m.lh * 2 + 1);
-          // Natural line count (clipped lines still lay out): a title that needs <= 2 lines is shown in full.
-          const natural = await countLines(t);
-          if (natural <= 2) await expectNotClipped(t);
+          const clamp = await t.evaluate((el) => getComputedStyle(el).webkitLineClamp);
+          expect(clamp, 'title is not line-clamped').toBe('none');
+          await expectNotClipped(t);
         },
       ]),
     );

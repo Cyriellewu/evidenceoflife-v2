@@ -328,16 +328,32 @@ describe('PlanView type and carried-over marker', () => {
     expect(heading).not.toHaveClass('text-footnote', 'text-subhead');
   });
 
-  it('a carried-over task shows its day inline next to the title, bold and not italic, not on its own line', async () => {
+  it('a carried-over task shows a short muted date on the meta line, not as a column beside the title (owner: it squeezed the title)', async () => {
     carryExtra = true;
     renderPlan();
     const title = await screen.findByText('Carried errand');
     const marker = await screen.findByTestId('carried-day-marker');
-    expect(marker).toHaveTextContent('· Jun 8');
-    expect(marker).toHaveClass('font-semibold', 'not-italic', 'text-footnote');
-    // Same flex row as the title, so it adds no line to the card.
-    expect(marker.parentElement).toBe(title.parentElement);
-    expect(marker.parentElement).toHaveClass('flex', 'items-baseline');
+    expect(marker).toHaveTextContent(/^Jun 8$/);
+    expect(marker).not.toHaveClass('font-semibold');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    expect(within(card).getByTestId('plan-task-meta').contains(marker)).toBe(true);
+    // The title's own line holds only the title, so nothing takes its width.
+    const titleP = title.closest('p') as HTMLElement;
+    expect(titleP.parentElement!.contains(marker)).toBe(false);
+    expect(titleP.className).not.toMatch(/line-clamp|truncate/);
+  });
+
+  it('zh: the carried date is a compact M/d on the meta line, never a sibling of the title', async () => {
+    localStorage.setItem('app-language', 'zh');
+    carryExtra = true;
+    renderPlan();
+    const title = await screen.findByText('Carried errand');
+    const marker = await screen.findByTestId('carried-day-marker');
+    expect(marker).toHaveTextContent(/^6\/8$/);
+    const titleP = title.closest('p') as HTMLElement;
+    expect(Array.from(titleP.parentElement!.children)).toEqual([titleP]);
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    expect(within(card).getByTestId('plan-task-meta').contains(marker)).toBe(true);
   });
 });
 
@@ -357,12 +373,12 @@ describe('PlanView timer on a task carried over from an earlier day (owner repor
 });
 
 describe('PlanView task row title height', () => {
-  it('clamps the title to 2 lines (wrapping long words) with the full title in the title attribute', async () => {
+  it('wraps the whole title (long words break), never clamped or cut with an ellipsis (owner dislikes truncation)', async () => {
     renderPlan();
     const title = await screen.findByText('Draft project notes');
     const p = title.closest('p') as HTMLElement;
-    expect(p).toHaveClass('line-clamp-2', 'break-words', 'min-w-0');
-    expect(p.className).not.toMatch(/\btruncate\b/);
+    expect(p).toHaveClass('break-words', 'min-w-0');
+    expect(p.className).not.toMatch(/\btruncate\b|line-clamp/);
     expect(p).toHaveAttribute('title', 'Draft project notes');
   });
 
@@ -508,7 +524,7 @@ describe('PlanView task card with steps', () => {
     }
   });
 
-  it('renders a CJK title clamped to 2 lines with the delete control moved off the collapsed row on phone', async () => {
+  it('renders a CJK title that wraps in full with the delete control moved off the collapsed row on phone', async () => {
     renderPlan();
     await screen.findByText('Draft project notes');
     const input = screen.getByPlaceholderText('Add a task...');
@@ -516,7 +532,8 @@ describe('PlanView task card with steps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
     const cjk = await screen.findByText('整理逐字稿');
     const p = cjk.closest('p') as HTMLElement;
-    expect(p).toHaveClass('line-clamp-2', 'min-w-0');
+    expect(p).toHaveClass('break-words', 'min-w-0');
+    expect(p.className).not.toMatch(/line-clamp|\btruncate\b/);
     const card = cjk.closest('[data-testid="plan-task-card"]') as HTMLElement;
     // Header trash is desktop-only so the title gets the phone row width.
     expect(within(card).getByRole('button', { name: 'Delete' })).toHaveClass('hidden', 'md:flex');
