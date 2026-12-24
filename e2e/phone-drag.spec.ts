@@ -40,6 +40,9 @@ test.describe('Plan Tasks touch drag @phone', () => {
     // Put the row near the top so the Afternoon header is also on screen.
     await page.evaluate(() => document.querySelector('div[draggable="true"]')?.scrollIntoView({ block: 'start' }));
     await row.scrollIntoViewIfNeeded();
+    // Titles wrap in full, so this row can be four lines tall at 375px: bring it to the
+    // top so the Afternoon header sits above the floating timer pill, not under it.
+    await row.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await expect(afternoon).toBeVisible();
     const sectionOf = async () => {
       const r = (await taskRow(page, STRESS.stepsTask).boundingBox())!;

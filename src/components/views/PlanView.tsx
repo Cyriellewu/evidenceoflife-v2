@@ -6,7 +6,7 @@ import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
 import { ComposerOptionRow, ComposerPlusButton, type ComposerOption } from '@/components/composer/ComposerOptions';
 import { isTouchComposer } from '@/components/composer/composerLayout';
-import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect, type ReactNode } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { PlanStickyNote } from '@/components/views/PlanStickyNote';
 import { PlanUpcomingGlance } from '@/components/views/PlanUpcomingGlance';
@@ -59,7 +59,7 @@ import { Moment } from '@/types';
 import type { MomentLinkPreview } from '@/types';
 import { CategoryDoodle } from '@/components/doodles/CategoryDoodle';
 import { DoodlePhaseIcon } from '@/components/DoodlePhaseIcon';
-import { DoodleTickLong } from '@/components/doodles';
+import { DoodleCoffee, DoodleFlame, DoodleSprout, DoodleTickLong } from '@/components/doodles';
 import { AnytimeIcon, MorningIcon, AfternoonIcon, EveningIcon } from './segmentIcons';
 import { useAuth } from '@/hooks/useAuth';
 import { LocationPopover } from '@/components/LocationPopover';
@@ -80,6 +80,7 @@ import { tidyTaskTitle } from '@/lib/tidyTaskTitle';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { getActivityAccentColor } from '@/lib/activityColors';
+import { getTaskTagStyle, type TaskTagStyle } from '@/lib/taskTagStyle';
 import { FirstRunChecklist } from '@/components/FirstRunChecklist';
 import type { FirstRunSteps } from '@/lib/firstRun';
 import { trackEvent } from '@/lib/analytics';
@@ -483,6 +484,52 @@ function DoneTodoRow({ todo, onReopen, onDelete, onDragStart, onDragEnd }: {
   );
 }
 
+/** Work types had no mark of their own; reuse doodles from the approved set (admin/errand share the category drawings). */
+function WorkTypeDoodle({ type, size }: { type: WorkType; size: number }) {
+  if (type === 'deep') return <DoodleFlame size={size} />;
+  if (type === 'shallow') return <DoodleCoffee size={size} />;
+  if (type === 'recovery') return <DoodleSprout size={size} />;
+  return <CategoryDoodle category={type === 'admin' ? 'admin' : 'shopping'} size={size} decorative />;
+}
+
+/**
+ * One coloured tag on the task meta line (category or work type). `tagStyle`
+ * is the owner's comparison switch (`?tags=a|b|c`, see taskTagStyle.ts).
+ */
+function TaskTagMark({ tagStyle, accent, isDark, icon, children }: {
+  tagStyle: TaskTagStyle;
+  accent: string | undefined;
+  isDark: boolean;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  // Small text needs more colour than the dark timeline fills (which cap
+  // saturation hard), so start from the light-mode tag colour and soften it
+  // toward the ink in dark instead; otherwise every tag reads the same grey-lilac.
+  const ink = accent && isDark ? `color-mix(in srgb, ${accent} 78%, hsl(var(--foreground)) 22%)` : accent;
+  if (tagStyle === 'c') {
+    return (
+      <span data-tag-style="c" className="inline-flex min-w-0 items-center gap-1">
+        <span aria-hidden className="h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ backgroundColor: ink ?? 'hsl(var(--muted-foreground))' }} />
+        {children}
+      </span>
+    );
+  }
+  return (
+    <span
+      data-tag-style={tagStyle}
+      className={cn('inline-flex min-w-0 items-center gap-1', tagStyle === 'b' && 'rounded-full px-1 leading-snug')}
+      style={{
+        color: ink,
+        backgroundColor: tagStyle === 'b' && accent ? `color-mix(in srgb, ${accent} ${isDark ? 18 : 12}%, transparent)` : undefined,
+      }}
+    >
+      {icon}
+      {children}
+    </span>
+  );
+}
+
 function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTime, onUpdateProgress, isTiming, timerElapsed, isPaused, onDragStart, onDragEnd, onToggleWithProgress, steps, onAddStep, onToggleStep, onDeleteStep, onStartStepTimer, onStopStepTimer, onUpdateStepPlanTime, onUpdateStepTitle, onUpdateStepLink, carriedFromDate, onToggleRecurring, onReopen, ongoingTaskId, segment, onMoveToSegment }: {
   todo: Todo; onToggle: () => void; onDelete: () => void; onFocus: () => void;
   onUpdateTitle: (title: string) => void; onUpdateTime: (startTime: string, endTime: string) => void;
@@ -630,6 +677,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     onToggleRecurring(next);
   };
   const isDark = useIsDarkMode();
+  const tagStyle = getTaskTagStyle();
   const suppressTitleClickRef = useRef(false);
   const titleClickTimerRef = useRef<number | null>(null);
 
@@ -702,8 +750,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     <SwipeToDeleteRow onDelete={onDelete} touchOnly maxHoldMs={TOUCH_DRAG_HOLD_MS}>
     <div
       className={cn(
-        "group relative flex w-full select-none items-start gap-3 px-1.5 md:h-[50px] md:items-center",
-        "min-h-[50px] py-3.5 md:py-0"
+        // min-h (not a fixed height) on desktop too: titles wrap instead of being cut, so a long one may need more than 50px.
+        "group relative flex w-full select-none items-start gap-3 px-1.5 md:items-center",
+        "min-h-[50px] py-3.5 md:py-1.5"
       )}
       draggable={!isEditing}
       data-task-row={todo.id}
@@ -748,7 +797,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           <div className="relative flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
             <p
               className={cn(
-                "min-w-0 break-words font-serif text-subhead font-semibold leading-snug cursor-pointer line-clamp-2 transition-colors md:text-body md:leading-tight",
+                "min-w-0 break-words font-serif text-subhead font-semibold leading-snug cursor-pointer transition-colors md:text-body md:leading-tight",
                 todo.is_completed
                   ? "text-muted-foreground transition-colors duration-200"
                   : isDaily
@@ -774,15 +823,6 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               {/* One line when done (a two-line title would get a strike through the box, not the words). */}
               <DoodleStrikeText done={todo.is_completed} variant={todo.id.charCodeAt(0) || 0}>{todo.title}</DoodleStrikeText>
             </p>
-            {carriedFromDate && (
-              <span
-                data-testid="carried-day-marker"
-                className="flex-shrink-0 whitespace-nowrap text-footnote font-semibold not-italic text-muted-foreground/80"
-                title={lang === 'zh' ? '从往日延续 · 还没做' : 'Carried over from a past day'}
-              >
-                {`· ${format(new Date(`${carriedFromDate}T00:00:00`), lang === 'zh' ? 'M月d日' : 'MMM d')}`}
-              </span>
-            )}
           </div>
         )}
         {!isEditing && (
@@ -838,6 +878,16 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               </span>
             )}
             <div className="contents font-handwriting text-footnote text-muted-foreground/70">
+              {/* Carried over from an earlier day: a short muted date on the meta line, so it never takes width from the title. */}
+              {carriedFromDate && (
+                <span
+                  data-testid="carried-day-marker"
+                  className="whitespace-nowrap tabular-nums text-muted-foreground/70"
+                  title={lang === 'zh' ? '从往日延续 · 还没做' : 'Carried over from a past day'}
+                >
+                  {format(new Date(`${carriedFromDate}T00:00:00`), lang === 'zh' ? 'M/d' : 'MMM d')}
+                </span>
+              )}
               {statusLabel && (
                 <span className="inline-flex items-center gap-1 whitespace-nowrap">
                   {todo.is_completed
@@ -857,11 +907,15 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               {/* Tag and work type wrap as one unit, so a lone "Deep"/"Admin" never drops under the title by itself. */}
               <span data-testid="plan-task-meta-group" className="inline-flex min-w-0 items-center gap-x-2 whitespace-nowrap">
               {tagLabel && (
-                <span
-                  className="inline-flex max-w-[110px] min-w-0 items-center gap-1 text-muted-foreground/75"
-                >
-                  <CategoryDoodle category={inferredTag} size={11} decorative />
-                  <span className="truncate">{tagText}</span>
+                <span data-testid="plan-task-tag" className="inline-flex max-w-[110px] min-w-0 items-center text-muted-foreground/75">
+                  <TaskTagMark
+                    tagStyle={tagStyle}
+                    accent={getActivityAccentColor({ title: todo.title, tags: todo.tags, isDarkMode: false })}
+                    isDark={isDark}
+                    icon={<CategoryDoodle category={inferredTag} size={11} decorative />}
+                  >
+                    <span className="truncate">{tagText}</span>
+                  </TaskTagMark>
                 </span>
               )}
               <Popover open={workTypeOpen} onOpenChange={setWorkTypeOpen}>
@@ -879,7 +933,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                     )}
                     title={tLang('plan.workType')}
                   >
-                    <span className="truncate">{workTypeLabel(workType, lang)}</span>
+                    <TaskTagMark
+                      tagStyle={tagStyle}
+                      accent={getActivityAccentColor({ fallback: workTypeMeta?.color, isDarkMode: false })}
+                      isDark={isDark}
+                      icon={<WorkTypeDoodle type={workType} size={11} />}
+                    >
+                      <span className="truncate">{workTypeLabel(workType, lang)}</span>
+                    </TaskTagMark>
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-40 rounded-2xl p-1.5">

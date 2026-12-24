@@ -6,8 +6,8 @@ import { pickTodayPane } from './support/phone';
 // overlap or tap-target problems, so these measure layout in a real browser.
 const LONG_EN = 'Integration round with the payments team about reconcile flows and refunds'; // 73 chars
 const LONG_ZH = '整理逐字稿并同步给所有相关同事确认细节'; // 19 CJK chars (~38 columns wide)
-// Header row bound: title (22px) + up to two meta lines (20px each) + gap + 20px padding = ~86px; allow slack.
-const MAX_ROW_HEIGHT = 132;
+// Header row bound: title (the 73-char title is four 22px lines at 375px; it wraps, never clamps) + up to two meta lines (20px each) + gap + 28px padding = ~162px; allow slack.
+const MAX_ROW_HEIGHT = 180;
 
 for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
   test.describe(`Tasks card layout (${vp.width}x${vp.height})`, () => {
@@ -54,14 +54,15 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
     }
 
     for (const [label, longTitle] of [['long English', LONG_EN], ['CJK', LONG_ZH]] as const) {
-      test(`${label} title wraps to at most two lines, clear of the chevron and timer, meta at most two lines`, async ({ page }) => {
+      test(`${label} title wraps in full (no ellipsis), clear of the chevron and timer, meta at most two lines`, async ({ page }) => {
         await openTasks(page);
         await rename(page, 'Draft project notes', longTitle);
         const c = card(page);
         const title = c.locator(`p[title="${longTitle}"]`);
         const t = (await title.boundingBox())!;
-        // At most two lines (line-clamp-2): well under three line boxes.
-        expect(t.height).toBeLessThan(60);
+        // Wraps in full: nothing is clipped (no line-clamp / ellipsis), and it stays a few lines.
+        expect(await title.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+        expect(t.height).toBeLessThan(90);
         const chevron = (await c.getByRole('button', { name: 'Expand steps' }).boundingBox())!;
         const timer = (await c.getByTestId('task-timer-button').last().boundingBox())!;
         expect(t.x + t.width).toBeLessThanOrEqual(chevron.x + 0.5);
