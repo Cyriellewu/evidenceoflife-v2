@@ -571,9 +571,9 @@ export function DuesView({
       {!hasFutureCommitments && lockedMode && !lastAdded && (
         <div data-testid="upcoming-empty" className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
           {isDeadlineMode
-            ? <DoodleCalendar size={44} strokeWidth={1.5} className="text-foreground/45" />
-            : <DoodleHabit size={44} strokeWidth={1.5} className="text-foreground/45" />}
-          <p className="max-w-[18rem] font-handwriting text-title3 text-foreground/80">
+            ? <DoodleCalendar size={32} strokeWidth={1.5} className="text-muted-foreground/60" />
+            : <DoodleHabit size={32} strokeWidth={1.5} className="text-muted-foreground/60" />}
+          <p className="max-w-[18rem] text-balance font-handwriting text-subhead text-muted-foreground">
             {isDeadlineMode ? t('dues.emptyDeadlines') : t('dues.emptyHabits')}
           </p>
         </div>
@@ -774,7 +774,9 @@ export function DuesView({
 
       </div>
 
-      <div className="flex-shrink-0 px-4 pb-4 pt-3">
+      {/* The main scroll area already keeps the safe-area inset below the page
+          (Index <main>), so only a small gap here; md has no inset there. */}
+      <div className="flex-shrink-0 px-4 pb-1 pt-3 md:pb-4">
         {/* Bottom composer — shared by Deadlines and Habits */}
         <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoUploadForNew} />
         {!voiceSheetOpen && (
