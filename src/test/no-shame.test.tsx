@@ -79,6 +79,30 @@ describe('PlanDrift', () => {
     expect(text).not.toContain('计划时间的');
     expect(text).not.toContain('项没赶上');
   });
+
+  for (const lang of ['en', 'zh'] as const) {
+    it(`lists no "Skipped" / 没赶上 tasks under the chart (${lang}, open)`, () => {
+      localStorage.setItem('app-language', lang);
+      render(
+        <LanguageProvider>
+          <PlanDrift allTodos={[done, untouched]} completedTodos={[done]} allMoments={[]} todayDateStr={day} defaultCollapsed={false} />
+        </LanguageProvider>,
+      );
+      const text = document.body.textContent ?? '';
+      expect(text).not.toContain('Skipped');
+      expect(text).not.toContain('没赶上');
+    });
+  }
+});
+
+describe('Recap plan outline', () => {
+  it('a planned task that never started carries no "Skipped" / 没赶上 pill, and the copy is gone', () => {
+    expect(read('src/components/views/TodayView.tsx')).not.toContain("t('recap.missed')");
+    expect(read('src/components/today/PlanDrift.tsx')).not.toContain("t('drift.missed')");
+    const copy = read('src/hooks/useLanguage.tsx');
+    expect(copy).not.toContain('没赶上');
+    expect(copy).not.toMatch(/'(recap|drift)\.missed'/);
+  });
 });
 
 describe('Profile heatmap', () => {
