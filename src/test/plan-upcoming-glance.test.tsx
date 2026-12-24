@@ -65,11 +65,12 @@ describe('Plan shows the next deadlines without a tap', () => {
     expect(screen.getByRole('button', { name: 'Upcoming' })).toHaveTextContent('全部');
   });
 
-  it('an overdue due gets the warning tone, an upcoming one does not', () => {
+  it('an overdue due is marked but stays muted, like an upcoming one (no-shame rule)', () => {
     renderGlance([due('1', 'Library books', '2026-04-07'), due('2', 'Essay', '2026-04-10')]);
     const [late, ok] = screen.getAllByTestId('plan-due-line');
     expect(late).toHaveAttribute('data-overdue', 'true');
-    expect(within(late).getByText('yesterday').className).toContain('text-destructive');
+    expect(within(late).getByText('yesterday').className).toContain('text-muted-foreground');
+    expect(within(late).getByText('yesterday').className).not.toContain('text-destructive');
     expect(ok).not.toHaveAttribute('data-overdue');
     expect(within(ok).getByText('Fri').className).not.toContain('text-destructive');
   });

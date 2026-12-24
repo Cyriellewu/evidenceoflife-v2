@@ -19,7 +19,8 @@ export function getTimeLeft(due: string, t: (key: string) => string, isCompleted
     if (days > 0) parts.push(`${days}d`);
     if (hrs > 0) parts.push(`${hrs}h`);
     if (mins > 0 && days === 0) parts.push(`${mins}m`);
-    return { text: `${parts.join(' ')} ${t('dues.overdue')}`, urgent: true, overdue: true };
+    // Factual, not an alarm: "due 2d ago" (no-shame rule).
+    return { text: t('dues.overdue').replace('{t}', parts.join(' ')), urgent: false, overdue: true };
   }
   const days = Math.floor(totalMins / (60 * 24));
   const hrs = Math.floor((totalMins % (60 * 24)) / 60);
@@ -62,8 +63,6 @@ export function HabitPunchCard({ dueId, totalCount }: { dueId: string; totalCoun
     });
   }, [completedDates]);
 
-  const doneCount = useMemo(() => days.filter(d => d.done).length, [days]);
-
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5 flex-wrap" style={{ height: 36 }}>
@@ -74,7 +73,6 @@ export function HabitPunchCard({ dueId, totalCount }: { dueId: string; totalCoun
           )} style={{ width: 8, height: 8, gap: 6 }} />
         ))}
       </div>
-      {doneCount > 0 && <span className="text-footnote font-medium text-muted-foreground">{doneCount} / 28 days</span>}
     </div>
   );
 }

@@ -2176,15 +2176,10 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                   className="w-full py-2 lg:py-1 flex items-center gap-2 opacity-0 group-hover/insert:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
                                 >
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
-                                  {/* A gap with nothing logged — an invitation to fill it in, not a
-                                      duration that was recorded. Say so, so "1h 13m" isn't read as time spent. */}
+                                  {/* A gap is an invitation to fill in, never a count of unlogged time
+                                      (no-shame rule: no "you should have, but didn't" signals). */}
                                   <span className="text-caption text-primary/45 group-hover/insert:text-primary/65 whitespace-nowrap transition-colors">
                                     + {lang === 'zh' ? '补记' : 'Fill in'}
-                                    {gapMinutes >= 45 && (
-                                      <span className="ml-1 text-muted-foreground/45">
-                                        {lang === 'zh' ? `· 中间空了 ${gapLabel}` : `· ${gapLabel} unlogged`}
-                                      </span>
-                                    )}
                                   </span>
                                   <div className="flex-1 h-px bg-primary/15 group-hover/insert:bg-primary/25 transition-colors" />
                                 </button>

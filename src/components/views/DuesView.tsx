@@ -461,8 +461,8 @@ export function DuesView({
   const noDateDeadlines = activeDeadlines.filter(d => !d.due_date);
   const deadlineGroups = (() => {
     const labels: Record<DeadlineBucket, string> = lang === 'zh'
-      ? { overdue: '已过期', today: '今天', week: '本周', later: '之后', none: '没有日期' }
-      : { overdue: 'Overdue', today: 'Today', week: 'This week', later: 'Later', none: 'No date' };
+      ? { overdue: '之前的', today: '今天', week: '本周', later: '之后', none: '没有日期' }
+      : { overdue: 'Earlier', today: 'Today', week: 'This week', later: 'Later', none: 'No date' };
     const sorted = [...activeDeadlines].sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'));
     return (['overdue', 'today', 'week', 'later', 'none'] as DeadlineBucket[])
       .map(key => ({ key, label: labels[key], items: sorted.filter(d => deadlineBucket(d.due_date, anchoredNow) === key) }))
@@ -636,7 +636,10 @@ export function DuesView({
             <section key={group.key} className="mb-5">
               <h3 className="mb-2 flex items-baseline gap-2 px-1 text-[17px] font-semibold text-foreground">
                 {group.label}
-                <span className="text-footnote font-normal text-muted-foreground">{group.items.length}</span>
+                {/* No-shame rule: past deadlines are "Earlier", never a count of what slipped. */}
+                {group.key !== 'overdue' && (
+                  <span className="text-footnote font-normal text-muted-foreground">{group.items.length}</span>
+                )}
               </h3>
               <div className="divide-y divide-border/60 overflow-hidden rounded-[18px] bg-card shadow-[0_1px_2px_hsl(var(--foreground)/0.04)] ring-1 ring-border/50">
                 {group.items.map(due => (

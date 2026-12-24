@@ -29,6 +29,7 @@ import { useBackToClose } from '@/hooks/useBackToClose';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 import { buildRecentDigest, localDay } from '@/lib/recentDigest';
 import { formatShortDate, formatShortDateKey } from '@/lib/timeFormat';
+import { deadlineBucket } from '@/lib/deadlineDisplay';
 
 interface ProfileViewProps {
   stats: {
@@ -165,11 +166,13 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
   const photosByMonth = useMemo(() => groupInOrder(recentPhotos, p => localDay(p.date).slice(0, 7)), [recentPhotos]);
 
   const upcomingDues = useMemo(() => {
+    const now = anchoredToday(isDemo);
+    // "Coming up" means ahead: a deadline from an earlier day is not listed here.
     return dues
-      .filter(due => !due.is_completed && due.due_date)
+      .filter(due => !due.is_completed && due.due_date && deadlineBucket(due.due_date, now) !== 'overdue')
       .sort((a, b) => new Date(a.due_date!).getTime() - new Date(b.due_date!).getTime())
       .slice(0, 3);
-  }, [dues]);
+  }, [dues, isDemo]);
 
   const randomMemory = useMemo(() => {
     const pastMoments = moments.filter(m => m.date !== todayStr && (m.text || m.emoji));
@@ -344,13 +347,6 @@ export function ProfileView({ stats, moments, dayRecords, getMomentsForDate, tod
         <Section title={zh ? '最近记录' : 'Recent'}>
           {digest.days.length > 0 ? (
             <>
-              {digest.week.moments > 0 && (
-              <p data-testid="recent-week" className="mb-3 text-footnote text-muted-foreground">
-                {zh
-                  ? `本周：${digest.week.days} 天，${digest.week.moments} 条记录${digest.week.focusSeconds > 0 ? `，${formatDuration(digest.week.focusSeconds, lang)}` : ''}`
-                  : `This week: ${digest.week.days} ${digest.week.days === 1 ? 'day' : 'days'}, ${digest.week.moments} ${digest.week.moments === 1 ? 'moment' : 'moments'}${digest.week.focusSeconds > 0 ? `, ${formatDuration(digest.week.focusSeconds, lang)}` : ''}`}
-              </p>
-              )}
               {/* Each day is written straight on the page: the date in hand, its headline, a print or two. */}
               <ol data-testid="recent-timeline" className="space-y-5">
                 {digest.days.map(day => {

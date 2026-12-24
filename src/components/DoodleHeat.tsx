@@ -22,7 +22,7 @@ export function hatchPath(level: 1 | 2 | 3 | 4): string {
 }
 
 interface DoodleHeatCellProps {
-  /** 0 = nothing; 1..4 = pencil hatching that gets denser (4 also tints the cell). */
+  /** 0 = nothing (a faint dot); 1..4 = pencil hatching that gets denser (4 also tints the cell). */
   level: 0 | 1 | 2 | 3 | 4;
   /** Any CSS colour: the activity colour or the primary token. */
   color: string;
@@ -47,7 +47,8 @@ export function DoodleHeatCell({ level, color, variant = 0, className }: DoodleH
       className={cn('pointer-events-none block h-full w-full overflow-visible', className)}
     >
       {level === 0 ? (
-        <path d={d} fill="hsl(var(--muted))" />
+        // An empty day is a faint dot, not a grey box: nothing to read as "missed".
+        <circle cx={5} cy={5} r={1.1} fill="hsl(var(--muted-foreground))" fillOpacity={0.22} data-testid="doodle-heat-empty" />
       ) : (
         <>
           <path d={d} fill={color} fillOpacity={level === 4 ? 0.4 : 0.1} stroke={color} strokeOpacity={0.6} strokeWidth={0.8} strokeLinejoin="round" />
