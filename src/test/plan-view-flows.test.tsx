@@ -21,6 +21,7 @@ import { PlanView } from '@/components/views/PlanView';
 import { useTodos } from '@/hooks/useTodos';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import { Toaster } from '@/components/ui/toaster';
+import { saveAutoStopNotice } from '@/lib/autoStopNotice';
 
 const DATE = '2026-06-10';
 type Spies = Record<'addTodo' | 'updateTodo' | 'deleteTodo' | 'restoreTodo', ReturnType<typeof vi.fn>>;
@@ -28,6 +29,9 @@ let spies: Spies;
 
 let carryExtra = false;
 let restingExtra = false;
+// A task the forgotten-timer guard stopped: the row shape useTimerAutoStop writes.
+let autoStoppedExtra = false;
+const AUTO_STOP_END = '2026-06-08T20:00:00.000Z';
 let withMoments = false;
 // A carried task held in state, so updateTodo patches it like useTodos patches pastDayOpenTodos.
 let carryLive = false;
@@ -67,7 +71,12 @@ function Harness() {
               timer_started_at: new Date(Date.now() - 30 * 60_000).toISOString(),
               timer_ended_at: new Date(Date.now() - 60_000).toISOString(), timer_seconds: 1200,
             }]
-            : carryLive ? [...api.pastDayOpenTodos, ...liveCarry] : api.pastDayOpenTodos}
+            : autoStoppedExtra && api.todos[0]
+              ? [...api.pastDayOpenTodos, {
+                ...api.todos[0], id: 'auto-1', title: 'Five problems', date: '2026-06-08', is_completed: false, parent_due_id: null,
+                timer_started_at: null, timer_ended_at: AUTO_STOP_END, timer_seconds: 8 * 3600,
+              }]
+              : carryLive ? [...api.pastDayOpenTodos, ...liveCarry] : api.pastDayOpenTodos}
         onAddMoment={withMoments ? (async () => null) : undefined}
         stepsByParent={api.stepsByParent}
         toggleRecurring={api.toggleRecurring}
@@ -108,7 +117,7 @@ beforeEach(() => {
   localStorage.setItem('app-language', 'en');
   localStorage.setItem('plan-list-default', 'grouped');
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; restingExtra = false; withMoments = false; carryLive = false; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); carryExtra = false; restingExtra = false; autoStoppedExtra = false; withMoments = false; carryLive = false; });
 
 describe('PlanView tasks', () => {
   it('the composer has the shared "+" that opens one inline row of options (no sheet)', async () => {
@@ -388,6 +397,23 @@ describe('PlanView reopened task with logged time', () => {
     expect(within(row).queryByText('20m')).toBeNull();
     // The timer button can still pick the work back up.
     expect(within(row).getByTitle('Resume timer')).toBeInTheDocument();
+  });
+
+  it('a task the 8h guard auto-stopped says so and shows the time it logged', async () => {
+    autoStoppedExtra = true;
+    saveAutoStopNotice('auto-1', { endISO: AUTO_STOP_END, sessionSec: 8 * 3600 });
+    renderPlan();
+    const title = await screen.findByText('Five problems');
+    const row = title.closest('[draggable]') as HTMLElement;
+    expect(within(row).getByTestId('plan-task-autostopped')).toHaveTextContent('Auto-stopped · 8h logged');
+  });
+
+  it('drops the auto-stopped note once the task has a newer session', async () => {
+    autoStoppedExtra = true;
+    saveAutoStopNotice('auto-1', { endISO: '2026-06-07T20:00:00.000Z', sessionSec: 8 * 3600 });
+    renderPlan();
+    const row = (await screen.findByText('Five problems')).closest('[draggable]') as HTMLElement;
+    expect(within(row).queryByTestId('plan-task-autostopped')).toBeNull();
   });
 });
 

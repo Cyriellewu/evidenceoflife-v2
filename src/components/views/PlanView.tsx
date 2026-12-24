@@ -38,6 +38,7 @@ import { showUndoToast } from '@/lib/undoToast';
 import { toast } from 'sonner';
 import { collectRunningSteps, collectRunningTodos, isTodoTimerRunning as isActivelyRunningTodo, timelineDropPatch, togglePause, workEndMs } from '@/lib/focusTimer';
 import { TIMER_AUTO_STOPPED_EVENT } from '@/hooks/useTimerAutoStop';
+import { getAutoStopNotice } from '@/lib/autoStopNotice';
 import { onPauseChange, pauseStates as sharedPauseStates, savePauseStates } from '@/lib/pauseStore';
 import { format } from 'date-fns';
 import { parseQuickTask } from '@/lib/quickDue';
@@ -563,6 +564,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const priorWorkSec = todo.timer_seconds || 0;
   const isResting = !isTiming && !todo.is_completed && priorWorkSec > 0 && !!todo.timer_ended_at;
   const canContinueWhenDone = !!todo.is_completed && priorWorkSec > 0 && !!todo.timer_ended_at;
+  // The 8h guard stopped this timer: say so and show what it logged, or the
+  // task reads as if the work was erased (owner report 2026-12-23).
+  const autoStop = useMemo(
+    () => (isTiming ? null : getAutoStopNotice(todo)),
+    [isTiming, todo],
+  );
 
   const handleSaveTitle = () => {
     const cleaned = tidyTaskTitle(editTitle);
@@ -908,6 +915,13 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </PopoverContent>
               </Popover>
               </span>
+              {autoStop && (
+                <span data-testid="plan-task-autostopped" className="whitespace-nowrap">
+                  {lang === 'zh'
+                    ? `自动停止 · 记了${formatElapsedShort(autoStop.sessionSec, lang)}`
+                    : `Auto-stopped · ${formatElapsedShort(autoStop.sessionSec, lang)} logged`}
+                </span>
+              )}
               {hasProgress && !hasSteps && (
                 <span data-testid="plan-task-progress" className="inline-flex flex-shrink-0 items-center gap-1.5 text-footnote text-primary/80">
                   <span className="relative inline-block h-1 w-4">

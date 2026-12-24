@@ -26,6 +26,7 @@ vi.mock('sonner', () => ({ toast: h.toast }));
 
 import { useTimerAutoStop } from '@/hooks/useTimerAutoStop';
 import type { Todo } from '@/hooks/useTodos';
+import { getAutoStopNotice } from '@/lib/autoStopNotice';
 
 const startedAt = new Date(Date.now() - 9 * 3600_000).toISOString();
 const todo = { id: 't1', title: 'Forgotten', timer_started_at: startedAt, timer_ended_at: null, timer_seconds: 0, tags: [] } as unknown as Todo;
@@ -58,6 +59,10 @@ describe('useTimerAutoStop', () => {
     expect(updateTodo.mock.calls[0][1]).toMatchObject({ timer_started_at: null });
     expect(h.trackTimerCompleted).toHaveBeenCalledTimes(1);
     expect(h.toast).toHaveBeenCalledTimes(1);
+    // The task row can say it was auto-stopped and show the 8h it logged.
+    const end = (h.update.mock.calls[0][0] as { timer_ended_at: string }).timer_ended_at;
+    expect(getAutoStopNotice({ id: 't1', timer_started_at: null, timer_ended_at: end, is_completed: false }))
+      .toEqual({ endISO: end, sessionSec: 8 * 3600 });
   });
 
   it('does nothing in demo', async () => {
