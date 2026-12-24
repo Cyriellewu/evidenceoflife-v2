@@ -174,8 +174,8 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
       <div className="flex-1 overflow-y-auto px-5 pb-4 pt-4">
         {habits.length === 0 ? (
           <div data-testid="upcoming-empty" className="flex h-full flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
-            <DoodleHabit size={44} strokeWidth={1.5} className="text-foreground/45" />
-            <p className="max-w-[18rem] font-handwriting text-title3 text-foreground/80">{t('dues.emptyHabits')}</p>
+            <DoodleHabit size={32} strokeWidth={1.5} className="text-muted-foreground/60" />
+            <p className="max-w-[18rem] text-balance font-handwriting text-subhead text-muted-foreground">{t('dues.emptyHabits')}</p>
           </div>
         ) : (
           <>
@@ -204,7 +204,8 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         )}
       </div>
 
-      <div className="flex-shrink-0 px-4 pb-4 pt-3">
+      {/* Safe-area inset: kept once, by the main scroll area (Index <main>). */}
+      <div className="flex-shrink-0 px-4 pb-1 pt-3 md:pb-4">
         <Composer
           value={draft}
           onChange={setDraft}
@@ -212,7 +213,6 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
           textareaRef={draftRef}
           placeholder={lang === 'zh' ? '新习惯…' : 'New habit…'}
           sendLabel={lang === 'zh' ? '添加习惯' : 'Add habit'}
-          className="mb-[env(safe-area-inset-bottom)]"
         />
       </div>
 

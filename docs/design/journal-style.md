@@ -746,3 +746,12 @@ Owner, on the small list of deadlines at the top of Plan: "这样写好乱" (wri
 - **Rejected:** weekday plus "in N days"; "all ›" on the last due row; the pointed/hand-drawn chevron after "all"; truncating titles (they wrap now).
 - Screenshots: before and after, desktop 1280 and phone 390, light and dark, on `/demo-app`.
 - **Follow-up (owner, 2026-12-23):** "all不应该单独一行" — "all" now trails the last due title as a small muted word, not its own line.
+
+## Upcoming page (截止 / 习惯): no back mark, slashed pair, one quiet line, composer on the floor (owner, 2026-12-24)
+Owner sent a phone screenshot of the page opened from Plan's dues strip (zh, dark) with no words, then: "你点到这个截止里面，你看这输入框它也没贴底，不知道为什么它飘在上面。然后还有一个返回今天的这个东西，感觉有点丑。" / "你就让它左右滑就返回就完了呗，不需要有个返回今天的标志。" (open 截止: the input box doesn't sit on the bottom, it floats above it; the back-to-Today thing is ugly; just let me swipe back, no back-to-Today mark).
+- **Back:** no visible "‹ 今天" / "‹ Day" on any phone sub-page (Upcoming, Notes, the keepsake album). The left-edge swipe and the phone's Back go back one level, as before. `SubPageBack` stays as a screen-reader / keyboard button (`sr-only`, shown only while focused), like the stamp album's. Desktop never had it (the side nav is the way back). Rejected: the pointed red chevron, and redrawing it as a doodle arrow.
+- **Switch:** 截止 / 习惯 is the same slashed word pair as the desktop Tasks / Recap switch (shared `SlashedTabs`): current word in ink, the other muted, a faint slash, handwriting `text-subhead`. Rejected: the underline tab toggle (`SlidingSegmented` ink).
+- **Empty state:** one short quiet line, `text-subhead` muted, `text-balance` so it never leaves an orphan ("暂时没有截止，在下面加一个。" / "Nothing due. Add one below."; habits likewise), with a smaller faint doodle. Rejected: the big three-line "暂时没有截止任务。在下面写一个，比如「周五交论文」。" ending in an orphaned "文」。".
+- **Composer placeholder:** "比如：周五交论文" / "e.g. essay due Fri", short enough not to be cut at 375px. Rejected: "加个截止任务，比如「周五交论文」" (cut mid-character, "比如「月").
+- **Composer on the floor:** it floated because the bottom safe-area inset was added three times (the composer's own `mb-[env(safe-area-inset-bottom)]`, its wrapper's `pb-4`, and `<main>`'s `pb-[max(0.5rem,env(safe-area-inset-bottom))]`, about 84pt on an iPhone) and the page height was a `calc(100dvh-4rem)` guess. Now the page fills exactly what is left under the top bar and the inset is kept once, by `<main>`. Habits' composer the same.
+- **Kept:** "已完成 23 ⌄" folded section.
