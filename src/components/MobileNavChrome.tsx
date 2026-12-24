@@ -3,14 +3,12 @@ import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
 import { useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { NavDoodleIcon } from '@/components/DoodleIcons';
-import { DoodleUnderline } from '@/components/DoodleCircle';
 import { TabType } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProfile } from '@/hooks/useProfile';
-import { DoodleRule } from '@/components/DoodleDivider';
 import { BrandLogo } from '@/components/BrandLogo';
 import { StorageImage } from '@/components/StorageImage';
-import { phoneNavItems, type PhoneNavItem } from '@/components/navConfig';
+import { NAV_TINT, phoneNavItems, type PhoneNavItem } from '@/components/navConfig';
 import { AXIS_LOCK_PX, lockAxis, openProgress, shouldClose } from '@/lib/navSwipe';
 import { swipeHaptic } from '@/lib/haptics';
 import { hasBackLayer, lastPopstateAt } from '@/hooks/useBackToClose';
@@ -285,7 +283,8 @@ export function MobileNavChrome({
                 Evidence of life
               </span>
             </div>
-            <div data-testid="drawer-header-divider" className="mx-4"><DoodleRule variant={0} className="text-foreground/25" /></div>
+            {/* A plain thin rule under the logo row (owner: the hand-drawn wavy rule was ugly). */}
+            <div data-testid="drawer-header-divider" className="mx-4 border-t border-border/35" />
             <nav
               aria-label={lang === 'zh' ? '导航' : 'Navigation'}
               className="min-h-0 flex-1 touch-pan-y overflow-y-auto px-3 pb-3 pt-4"
@@ -319,7 +318,11 @@ export function MobileNavChrome({
   );
 }
 
-/** One drawer line: the ink doodle icon and a handwritten word; the lit one is underlined in ink, no fill. */
+/**
+ * One drawer line: the doodle icon in its own colour and a handwritten word. The lit one has a
+ * soft rounded fill (owner pick, 2026-12-24).
+ * No underline (owner: the wavy underline was ugly).
+ */
 function DrawerLine({ item, active, onClick, leading }: { item: PhoneNavItem; active: boolean; onClick: () => void; leading?: ReactNode }) {
   return (
     <button
@@ -328,14 +331,13 @@ function DrawerLine({ item, active, onClick, leading }: { item: PhoneNavItem; ac
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex min-h-12 w-full items-center gap-3.5 rounded-lg px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+        'flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        active ? 'bg-muted text-foreground' : 'text-foreground',
       )}
     >
-      {leading ?? <NavDoodleIcon icon={item.icon} active={active} size={24} strokeWidth={active ? 2.1 : 1.8} className="flex-shrink-0" aria-hidden />}
+      {leading ?? <NavDoodleIcon icon={item.icon} active={active} size={24} strokeWidth={active ? 2.1 : 1.8} className={cn('flex-shrink-0', NAV_TINT[item.id])} aria-hidden />}
       <span className="relative whitespace-nowrap">
         <NavLabel className="text-title3 leading-none">{item.label}</NavLabel>
-        {active && <DoodleUnderline variant={1} animate={false} strokeWidth={2.2} color="currentColor" className="-bottom-2" />}
       </span>
     </button>
   );

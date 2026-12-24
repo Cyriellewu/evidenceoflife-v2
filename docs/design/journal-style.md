@@ -755,3 +755,11 @@ Owner sent a phone screenshot of the page opened from Plan's dues strip (zh, dar
 - **Composer placeholder:** "比如：周五交论文" / "e.g. essay due Fri", short enough not to be cut at 375px. Rejected: "加个截止任务，比如「周五交论文」" (cut mid-character, "比如「月").
 - **Composer on the floor:** it floated because the bottom safe-area inset was added three times (the composer's own `mb-[env(safe-area-inset-bottom)]`, its wrapper's `pb-4`, and `<main>`'s `pb-[max(0.5rem,env(safe-area-inset-bottom))]`, about 84pt on an iPhone) and the page height was a `calc(100dvh-4rem)` guess. Now the page fills exactly what is left under the top bar and the inset is kept once, by `<main>`. Habits' composer the same.
 - **Kept:** "已完成 23 ⌄" folded section.
+
+## Sidebar and phone drawer: no squiggles, coloured icons (owner, 2026-12-24)
+Owner, on the phone drawer: "侧边栏这个，打开这个，每个都有个波浪线，这个东西非常难看" (open the sidebar: every one has a wavy line, very ugly). The drawer had a long hand-drawn wavy rule under the logo and a wavy ink underline under the current word (今天).
+- **Now:** a plain thin rule under the logo row (the same faint `border-border/35` as the footer rule); no underline on any nav word. Each nav icon has its own colour from the habit hues, which flip with the theme: Day ochre (`--habit-hue-cream`), Calendar dusty blue (`--habit-hue-dusty`), Map sage (`--habit-hue-sage`), Me rose (`--habit-hue-rose`). Same on the desktop rail.
+- **Owner reference (2026-12-24):** another app's drawer: each line with its own coloured line icon, bold names, the current line a soft rounded lighter row (no border), a thin header rule. Taken as the look, not copied: our doodle icons and handwriting stay.
+- **Current line (owner picked a, 2026-12-24):** a soft rounded `bg-muted` row, all words in ink.
+- **Rejected:** the wavy underline under the current word; the hand-drawn wavy rule under the logo; pills, glass, borders around the current line.
+- **Not changed yet:** the desktop rail's hand-drawn right edge (`DoodleWavyLine`) — ask the owner if it should go too.

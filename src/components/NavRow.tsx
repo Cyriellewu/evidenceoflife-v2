@@ -14,13 +14,15 @@ interface NavRowProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
   active: boolean;
   /** Icon-only (the collapsed desktop rail). The label stays as aria-label. */
   collapsed?: boolean;
+  /** The icon's own colour class (`NAV_TINT`); without one the icon is ink, primary when selected. */
+  tint?: string;
 }
 
 /**
- * The one nav row: icon + label, 44px tall, regular weight. The selected row
- * differs only by the picker page's faint fill and a primary-coloured icon.
+ * The one nav row: icon + label, 44px tall, regular weight, each icon in its own colour.
+ * The selected row has a soft rounded fill (owner pick, 2026-12-24).
  */
-export function NavRow({ icon: Icon, leading, label, active, collapsed = false, className, ...rest }: NavRowProps) {
+export function NavRow({ icon: Icon, leading, label, active, collapsed = false, tint, className, ...rest }: NavRowProps) {
   return (
     <button
       type="button"
@@ -41,7 +43,7 @@ export function NavRow({ icon: Icon, leading, label, active, collapsed = false, 
           active={active}
           size={NAV_ICON_SIZE}
           strokeWidth={1.85}
-          className={cn('flex-shrink-0', active ? 'text-primary' : 'text-foreground/70')}
+          className={cn('flex-shrink-0', tint ?? (active ? 'text-primary' : 'text-foreground/70'))}
           aria-hidden
         />
       )}
