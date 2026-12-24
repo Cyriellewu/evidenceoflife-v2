@@ -361,6 +361,7 @@ const translations: Record<string, Record<Lang, string>> = {
   'batch.aboutPlaceholder': { zh: '说说今天（可不填）：先去了哪，然后做了什么…', en: 'About today (optional): where you went first, then what…' },
   'batch.split': { zh: '分到各条', en: 'Split into moments' },
   'batch.splitting': { zh: '正在分…', en: 'Splitting…' },
+  'batch.splitAiNotice': { zh: '文字会发给 AI 服务来分段', en: 'Your text is sent to an AI service to split it' },
   'batch.splitFallback': { zh: '没分好，手动改一下。', en: "Couldn't split it well. Adjust by hand." },
   'batch.mic': { zh: '用语音说', en: 'Dictate' },
   'batch.micDone': { zh: '说完了', en: 'Done dictating' },

@@ -1,5 +1,7 @@
 process.env.TZ = 'America/New_York';
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -192,6 +194,15 @@ describe('PhotoBatchSheet', () => {
       expect(captionValues()).toEqual(['先在家', '去图书馆', '晚上吃火锅']);
     });
 
+    it('tells a signed-in person, next to the split action, that the text goes to an AI service', () => {
+      setup();
+      const about = screen.getByTestId('about-today');
+      expect(within(about).getByTestId('about-today-split')).toBeTruthy();
+      expect(within(about).getByTestId('about-today-ai-notice').textContent).toBe('batch.splitAiNotice');
+      const src = readFileSync(resolve(__dirname, '../hooks/useLanguage.tsx'), 'utf8');
+      expect(src).toContain("'batch.splitAiNotice': { zh: '文字会发给 AI 服务来分段', en: 'Your text is sent to an AI service to split it' }");
+    });
+
     it('demo: splits locally without any network call', async () => {
       auth.demo = true;
       setup();
@@ -199,6 +210,8 @@ describe('PhotoBatchSheet', () => {
       expect(invoke).not.toHaveBeenCalled();
       expect(captionValues()).toEqual(['Library', 'lunch', '']);
       expect(screen.queryByTestId('about-today-note')).toBeNull();
+      // Nothing leaves the device in the demo, so no AI notice.
+      expect(screen.queryByTestId('about-today-ai-notice')).toBeNull();
     });
   });
 });

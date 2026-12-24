@@ -1,6 +1,9 @@
 // Run: deno test --no-check supabase/functions/day-split/handler.test.ts
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { handleDaySplit, MAX_DAY_TEXT, MAX_SPLIT_GROUPS, parseSplitInput, type SplitDeps, validateSplitOutput } from "./handler.ts";
+import {
+  createSplitLimiter, handleDaySplit, MAX_BODY_BYTES, MAX_DAY_TEXT, MAX_SPLIT_GROUPS, parseSplitInput,
+  SPLITS_PER_HOUR, SPLITS_PER_MINUTE, type SplitDeps, validateSplitOutput,
+} from "./handler.ts";
 
 // Synthetic input only.
 const groups = [
@@ -9,10 +12,11 @@ const groups = [
 ];
 const body = { text: "Library, then lunch", lang: "en", groups };
 
-function deps(opts: { authorized?: boolean; reply?: Response } = {}) {
+function deps(opts: { authorized?: boolean; reply?: Response; now?: () => number } = {}) {
   const calls: unknown[] = [];
   const d: SplitDeps = {
-    authorize: () => Promise.resolve(opts.authorized ?? true),
+    authorize: (h) => Promise.resolve((opts.authorized ?? true) ? `user-${h.slice(7)}` : null),
+    limiter: createSplitLimiter(opts.now),
     complete: (messages) => {
       calls.push(messages);
       return Promise.resolve(opts.reply ?? Response.json({
@@ -75,4 +79,44 @@ Deno.test("validateSplitOutput rejects malformed JSON and repeated indexes", () 
   assertEquals(validateSplitOutput({ captions: [{ index: 0, caption: "a" }, { index: 0, caption: "b" }] }, 2), null);
   const ok = validateSplitOutput({ captions: [{ index: 0, caption: "y".repeat(500), place: null }] }, 1);
   assert(ok && ok.captions[0].caption!.length === 200);
+});
+
+Deno.test("an oversized body is a 413 and never reaches the model", async () => {
+  const { d, calls } = deps();
+  const big = { ...body, text: "x".repeat(MAX_BODY_BYTES + 1) };
+  assertEquals((await handleDaySplit(post(big), d)).status, 413);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("rate limit: per user per minute, with Retry-After, before any model call", async () => {
+  let t = 1_000_000;
+  const { d, calls } = deps({ now: () => t });
+  for (let i = 0; i < SPLITS_PER_MINUTE; i++) assertEquals((await handleDaySplit(post(body), d)).status, 200);
+  const blocked = await handleDaySplit(post(body), d);
+  assertEquals(blocked.status, 429);
+  assert(Number(blocked.headers.get("Retry-After")) > 0);
+  assertEquals(calls.length, SPLITS_PER_MINUTE);
+  // Another user is not affected.
+  assertEquals((await handleDaySplit(post(body, "Bearer other-jwt"), d)).status, 200);
+  // A minute later the first user may split again.
+  t += 60_000;
+  assertEquals((await handleDaySplit(post(body), d)).status, 200);
+});
+
+Deno.test("rate limit: per user per hour", () => {
+  let t = 0;
+  const limiter = createSplitLimiter(() => t);
+  for (let i = 0; i < SPLITS_PER_HOUR; i++) {
+    assertEquals(limiter.hit("u"), 0);
+    t += 11_000; // stays under the per-minute cap
+  }
+  assert(limiter.hit("u") > 0);
+  t += 60 * 60_000;
+  assertEquals(limiter.hit("u"), 0);
+});
+
+Deno.test("an invalid body does not use up the limit", async () => {
+  const { d } = deps();
+  for (let i = 0; i < SPLITS_PER_MINUTE + 2; i++) assertEquals((await handleDaySplit(post({ text: "hi" }), d)).status, 400);
+  assertEquals((await handleDaySplit(post(body), d)).status, 200);
 });

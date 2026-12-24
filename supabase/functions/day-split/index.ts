@@ -1,7 +1,11 @@
 // "About today" → one caption per photo moment. Request handling lives in handler.ts.
-// Auth: the same Bearer + supabase.auth.getUser() check as smart-input.
+// Auth: the same Bearer + supabase.auth.getUser() check as smart-input; the
+// rate-limit key is the user id from that verified token, never from the body.
 import { createClient } from "npm:@supabase/supabase-js@2.111.0";
-import { handleDaySplit, corsHeaders, SPLIT_TOOL } from "./handler.ts";
+import { createSplitLimiter, handleDaySplit, corsHeaders, SPLIT_TOOL } from "./handler.ts";
+
+// One per isolate: best-effort, see handler.ts.
+const limiter = createSplitLimiter();
 
 Deno.serve(async (req) => {
   try {
@@ -13,8 +17,9 @@ Deno.serve(async (req) => {
           { global: { headers: { Authorization: authHeader } } },
         );
         const { data: userData, error: userError } = await supabase.auth.getUser();
-        return !userError && !!userData?.user;
+        return !userError && userData?.user ? userData.user.id : null;
       },
+      limiter,
       complete: (messages) => {
         const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
         if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");

@@ -15,6 +15,48 @@ export const MAX_DAY_TEXT = 2000;
 export const MAX_SPLIT_GROUPS = 30;
 export const MAX_CAPTION = 200;
 const MAX_PLACE = 80;
+/** A full request (2000 chars of text, 30 moments) is well under this. */
+export const MAX_BODY_BYTES = 16 * 1024;
+
+// ---------------------------------------------------------------- limiter
+// Per user, per isolate, in memory. Best-effort: it bounds cost from one
+// signed-in account hammering the button, it is not a security control. Each
+// cold start, and each concurrent isolate, starts with a fresh count.
+export const SPLITS_PER_MINUTE = 6;
+export const SPLITS_PER_HOUR = 40;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const MAX_TRACKED_USERS = 1000;
+
+export interface SplitLimiter {
+  /** Records one call for the user; returns seconds to wait when over the limit, else 0. */
+  hit: (userId: string) => number;
+}
+
+export function createSplitLimiter(now: () => number = Date.now): SplitLimiter {
+  const seen = new Map<string, number[]>();
+  return {
+    hit(userId) {
+      const t = now();
+      if (seen.size > MAX_TRACKED_USERS) {
+        for (const [k, v] of seen) if (!v.length || t - v[v.length - 1] >= HOUR) seen.delete(k);
+      }
+      const recent = (seen.get(userId) ?? []).filter(x => t - x < HOUR);
+      const lastMinute = recent.filter(x => t - x < MINUTE);
+      if (lastMinute.length >= SPLITS_PER_MINUTE) {
+        seen.set(userId, recent);
+        return Math.max(1, Math.ceil((lastMinute[0] + MINUTE - t) / 1000));
+      }
+      if (recent.length >= SPLITS_PER_HOUR) {
+        seen.set(userId, recent);
+        return Math.max(1, Math.ceil((recent[0] + HOUR - t) / 1000));
+      }
+      recent.push(t);
+      seen.set(userId, recent);
+      return 0;
+    },
+  };
+}
 
 export interface SplitGroup { index: number; start: string | null; end: string | null; place: string | null; photos: number }
 export interface SplitInput { text: string; lang: 'zh' | 'en'; groups: SplitGroup[] }
@@ -121,26 +163,37 @@ export function validateSplitOutput(raw: unknown, groupCount: number): SplitOutp
 }
 
 export interface SplitDeps {
-  /** True when the Bearer token belongs to a signed-in user. */
-  authorize: (authHeader: string) => Promise<boolean>;
+  /** The signed-in user's id taken from the verified Bearer token, or null. */
+  authorize: (authHeader: string) => Promise<string | null>;
+  /** Per-user call limit, checked after auth and validation, before the model call. */
+  limiter: SplitLimiter;
   /** One chat completion with the tool; resolves to the gateway's HTTP response. */
   complete: (messages: ReturnType<typeof buildMessages>) => Promise<Response>;
   log?: (message: string) => void;
 }
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra } });
 
 export async function handleDaySplit(req: Request, deps: SplitDeps): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const authHeader = req.headers.get('Authorization');
   if (!authHeader?.startsWith('Bearer ')) return json({ error: 'Unauthorized' }, 401);
-  if (!(await deps.authorize(authHeader))) return json({ error: 'Unauthorized' }, 401);
+  const userId = await deps.authorize(authHeader);
+  if (!userId) return json({ error: 'Unauthorized' }, 401);
 
-  const body = await req.json().catch(() => null);
+  const declared = Number(req.headers.get('Content-Length') ?? 0);
+  if (declared > MAX_BODY_BYTES) return json({ error: 'Body too large' }, 413);
+  const raw = await req.text().catch(() => '');
+  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return json({ error: 'Body too large' }, 413);
+  let body: unknown = null;
+  try { body = JSON.parse(raw); } catch { /* invalid JSON is a 400 below */ }
   const input = parseSplitInput(body);
   if (typeof input === 'string') return json({ error: input }, 400);
+
+  const wait = deps.limiter.hit(userId);
+  if (wait > 0) return json({ error: 'Too many splits, please try again later.' }, 429, { 'Retry-After': String(wait) });
 
   const res = await deps.complete(buildMessages(input));
   if (!res.ok) {
