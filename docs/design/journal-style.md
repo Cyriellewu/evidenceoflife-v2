@@ -746,3 +746,10 @@ Owner, on the small list of deadlines at the top of Plan: "这样写好乱" (wri
 - **Rejected:** weekday plus "in N days"; "all ›" on the last due row; the pointed/hand-drawn chevron after "all"; truncating titles (they wrap now).
 - Screenshots: before and after, desktop 1280 and phone 390, light and dark, on `/demo-app`.
 - **Follow-up (owner, 2026-12-23):** "all不应该单独一行" — "all" now trails the last due title as a small muted word, not its own line.
+
+## Plan task rows on the phone: carried date on the meta line, coloured tags back (owner, 2026-12-24)
+Owner (iPhone, zh): "你要是在这标一个那么大的数字的话，它把旁边的字都挤得换行了" — a task carried over from an earlier day showed "· 12月20日" in bold as its own column beside the title, so the title wrapped in a narrow column, left one orphan character ("准备doordash面 / 经") or was cut with "…". And on the grey meta words: "之前是那种像标签儿一样，不同颜色的小标签儿一样，这个就很难看", and 深层/浅层 had no little logo.
+- **Carried date:** a short muted date at the start of the meta line ("12/20" in zh, "Dec 20" in en; tooltip says it was carried over), same handwriting size as the tags, never on the title's line.
+- **Titles wrap in full** on every row (no `line-clamp`, no "…"); desktop rows grow past 50px when a title needs more lines.
+- **Tags have colour again,** from `TAG_CATEGORY_COLORS` / `WORK_TYPE_META` via `getActivityAccentColor` (softened toward the ink in dark; the dark timeline's saturation cap made every tag the same grey-lilac). Work types got marks from the approved doodle set: Deep flame, Shallow coffee cup, Recovery sprout, Admin folder, Errand bag.
+- **Three looks to choose from, `?tags=a|b|c` (temporary, default b):** a, icon and word in the tag colour, no background; b, a small chip tinted with the tag colour (~12–18%, like the liked `FloatingTimer` pill), closest to the earlier coloured tags; c, a small coloured dot with the word left muted. The owner's pick becomes the only look.

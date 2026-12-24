@@ -70,8 +70,16 @@ describe('Tasks pane rows are written on the page, not boxed', () => {
     expect(card.getAttribute('style') ?? '').not.toMatch(/background|border|box-shadow/);
     const meta = within(card).getByTestId('plan-task-meta');
     expect(meta.textContent).toMatch(/Planned/);
-    // Meta is plain text: no filled or rounded chip anywhere inside it.
-    expect(meta.querySelectorAll('[class*="rounded-full"], [class*="bg-"]')).toHaveLength(0);
+    // Meta is quiet text: no grey filled boxes. The only chips are the small
+    // colour-tinted tags the owner asked back for (default ?tags=b), tinted
+    // from the tag colour, never a grey bg- class.
+    expect(meta.querySelectorAll('[class*="bg-"]')).toHaveLength(0);
+    for (const chip of Array.from(meta.querySelectorAll<HTMLElement>('[class*="rounded-full"]'))) {
+      if (chip.getAttribute('aria-hidden') === 'true') continue; // the step-timer dot
+      expect(chip).toHaveAttribute('data-tag-style', 'b');
+      // jsdom drops color-mix() from inline styles, so check the tint is not a grey utility fill instead.
+      expect(chip.className).not.toMatch(/(^|\s)bg-/);
+    }
     expect(within(card).queryByText(/Add note/)).toBeNull();
     expect(within(card).queryByRole('button', { name: /note/i })).toBeNull();
   });

@@ -93,6 +93,46 @@ export function buildStressTodos(day: string): Todo[] {
   ];
 }
 
+/** Calendar day `n` days before `day` (yyyy-MM-dd), without time-zone drift. */
+function daysBefore(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00`);
+  d.setDate(d.getDate() - n);
+  const p = (v: number) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/**
+ * Open tasks from earlier days, listed on today with their original day (the
+ * carried-over marker). Long titles, so the marker must never squeeze them.
+ */
+export function buildStressCarriedTodos(day: string): Todo[] {
+  const mk = (n: number, daysAgo: number, title: string, segment: Todo['time_segment'], tags: string[]): Todo => {
+    const date = daysBefore(day, daysAgo);
+    return {
+      id: `stress-carried-${n}-${date}`,
+      title,
+      date,
+      due_date: null,
+      created_at: localTime(date, '08:00'),
+      timer_started_at: null,
+      timer_ended_at: null,
+      timer_seconds: 0,
+      plan_started_at: null,
+      plan_ended_at: null,
+      time_segment: segment,
+      progress: 0,
+      is_completed: false,
+      sort_order: 20 + n,
+      tags,
+    };
+  };
+  return [
+    mk(1, 2, '整理相册然后把作品集投递给三家出版社', 'afternoon', ['work']),
+    mk(2, 4, 'Sign the NDA and send the immigration paperwork back to the recruiter', 'evening', ['admin']),
+    mk(3, 4, 'Budget', 'evening', []),
+  ];
+}
+
 export function buildStressSteps(day: string): Record<string, TodoStep[]> {
   const mk = (parent: string, n: number, title: string, done: boolean, extra: Partial<TodoStep> = {}): TodoStep => ({
     id: `stress-step-${parent}-${n}`,
