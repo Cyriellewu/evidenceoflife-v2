@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TravelStampsSection } from '@/components/views/TravelStampsSection';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import { PostmarkAlbumView } from '@/components/views/PostmarkAlbumView';
-import { citiesByCountry, collectTravelStamps, type TravelSource } from '@/lib/travelStamps';
+import { collectTravelStamps, type TravelSource } from '@/lib/travelStamps';
 
 const src = (id: string, name: string, country: string | null, dates: string[]): TravelSource => ({ id, name, country, visitDates: dates });
 const stamps = collectTravelStamps([
@@ -23,14 +23,6 @@ beforeEach(() => {
 });
 afterEach(() => withSearch(''));
 
-describe('album grouping', () => {
-  it('groups cities under their country, cities without one last', () => {
-    expect(citiesByCountry(stamps).map((g) => [g.country?.code ?? null, g.cities.map((c) => c.city)])).toEqual([
-      ['FR', ['Paris']], ['JP', ['Tokyo', 'Kyoto']], ['CN', ['北京']], [null, ['Springfield']],
-    ]);
-  });
-});
-
 describe('album pages', () => {
   const renderPage = (search: string, onOpenCity = vi.fn()) => {
     withSearch(search);
@@ -38,33 +30,30 @@ describe('album pages', () => {
     return onOpenCity;
   };
 
-  // Owner, 2026-12-24: a big country heading over each single stamp. Three layouts
-  // to choose from behind ?stamps=a|b|c; the default is the album grid.
-  it('a (default): one grid, oldest first, no country headings, no empty slots', () => {
+  // Owner, 2026-12-24: a big country heading over each single stamp. Of three
+  // layouts behind ?stamps=a|b|c the owner picked a, the album grid; the switch is gone.
+  it('one grid, oldest first, no country headings, no empty slots', () => {
     renderPage('');
-    expect(screen.getByTestId('travel-section')).toHaveAttribute('data-album-layout', 'a');
     expect(screen.queryAllByTestId('album-country')).toHaveLength(0);
     expect(screen.getAllByTestId('travel-city-item').map((b) => b.getAttribute('aria-label')?.split(',')[0])).toEqual(['Paris', 'Tokyo', 'Kyoto', 'Springfield', '北京']);
-    expect(screen.getAllByTestId('album-caption')[0]).toHaveTextContent('France · Jun 2024');
+    const captions = screen.getAllByTestId('album-caption');
+    expect(captions[0]).toHaveTextContent('France · Jun 2024');
+    // Every stamp carries its country in its own caption (no group headings).
+    expect(captions[1]).toHaveTextContent('Japan · Mar 2025');
+    expect(captions[2]).toHaveTextContent('Japan · Mar 2025');
     expect(screen.queryByTestId('travel-empty-slot')).toBeNull();
+    expect(screen.getByTestId('travel-section').querySelector('ul')?.className).toMatch(/grid-cols-2/);
   });
 
-  it('b: a country line only over a country with several cities; single cities flow together', () => {
-    renderPage('?stamps=b');
-    expect(screen.getByTestId('travel-section')).toHaveAttribute('data-album-layout', 'b');
-    const groups = screen.getAllByTestId('album-country');
-    expect(groups.map((g) => g.querySelector('h3')?.textContent)).toEqual(['Japan']);
-    expect(groups[0].querySelectorAll('[data-testid="travel-city-item"]')).toHaveLength(2);
-    expect(screen.getAllByTestId('travel-city-item')).toHaveLength(5);
-  });
-
-  it('c: a loose collage with every stamp; an unknown value falls back to a', () => {
-    renderPage('?stamps=c');
-    expect(screen.getByTestId('travel-section')).toHaveAttribute('data-album-layout', 'c');
-    expect(screen.getAllByTestId('travel-city-item')).toHaveLength(5);
-    cleanup();
-    renderPage('?stamps=zz');
-    expect(screen.getByTestId('travel-section')).toHaveAttribute('data-album-layout', 'a');
+  it('the old ?stamps=b / ?stamps=c values change nothing: still the one grid', () => {
+    for (const search of ['?stamps=b', '?stamps=c']) {
+      renderPage(search);
+      expect(screen.queryAllByTestId('album-country')).toHaveLength(0);
+      expect(screen.getAllByTestId('travel-city-item')).toHaveLength(5);
+      expect(screen.getAllByTestId('album-caption')[1]).toHaveTextContent('Japan · Mar 2025');
+      expect(screen.getByTestId('travel-section')).not.toHaveAttribute('data-album-layout');
+      cleanup();
+    }
   });
 });
 

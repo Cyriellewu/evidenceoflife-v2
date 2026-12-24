@@ -40,7 +40,7 @@ illustrative counter-example, not existing copy.
 | # | Do (shipped) | Don't | Rule |
 | --- | --- | --- | --- |
 | 1 | `focusRecap.noteQuestion`: "What got done? (optional)" / 做成了什么？（可选） | "Write what you accomplished" with no way to skip | 3 |
-| 2 | `drift.missed` / `recap.missed`: "Skipped" / 没赶上 | "Missed" or "Failed" in red | 4 |
+| 2 | A planned task that was never started: no mark at all on Recap or in the plan-vs-actual card (the earlier "Skipped" / 没赶上 label and list were removed) | "Missed" or "Failed" in red; a list of what was not done | 4 |
 | 3 | `focusRecap.save`: "Keep evidence" / 留下证据 | "Submit your daily log" | 2, 7 |
 | 4 | `horizon.empty`: "Nothing here yet" / 这段时间还没有记录 | "You didn't record anything this week" | 4 |
 | 5 | `recap.generateFailed`: "Could not generate story" / 生成失败 | "You need more entries to get a story" | 4 |
@@ -75,9 +75,9 @@ the existing sources instead of restating them here:
 > "Log a moment") instead of `useLanguage` keys. The wording already follows
 > rules 2–4; move the strings to keys in a separate change. Not fixed here.
 
-> TODO (owner): validate this tone with real users (e.g. whether "Skipped" still
-> reads as judgment in either language) and record findings via the
-> user-feedback issue template.
+> TODO (owner): validate this tone with real users (e.g. whether any remaining
+> plan-vs-actual wording still reads as judgment in either language) and record
+> findings via the user-feedback issue template.
 
 ---
 

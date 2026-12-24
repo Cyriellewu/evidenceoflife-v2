@@ -71,17 +71,33 @@ describe('Tasks pane rows are written on the page, not boxed', () => {
     const meta = within(card).getByTestId('plan-task-meta');
     expect(meta.textContent).toMatch(/Planned/);
     // Meta is quiet text: no grey filled boxes. The only chips are the small
-    // colour-tinted tags the owner asked back for (default ?tags=b), tinted
-    // from the tag colour, never a grey bg- class.
+    // colour-tinted tags the owner picked (look b, 2026-12-24), tinted from the
+    // tag colour, never a grey bg- class.
     expect(meta.querySelectorAll('[class*="bg-"]')).toHaveLength(0);
     for (const chip of Array.from(meta.querySelectorAll<HTMLElement>('[class*="rounded-full"]'))) {
       if (chip.getAttribute('aria-hidden') === 'true') continue; // the step-timer dot
-      expect(chip).toHaveAttribute('data-tag-style', 'b');
+      expect(chip).toHaveAttribute('data-testid', 'task-tag-chip');
       // jsdom drops color-mix() from inline styles, so check the tint is not a grey utility fill instead.
       expect(chip.className).not.toMatch(/(^|\s)bg-/);
     }
     expect(within(card).queryByText(/Add note/)).toBeNull();
     expect(within(card).queryByRole('button', { name: /note/i })).toBeNull();
+  });
+
+  it('tags have one look, the tinted chip; the old ?tags= comparison switch is gone', async () => {
+    window.history.replaceState(null, '', '/demo-app?tags=c');
+    try {
+      render(<LanguageProvider><Harness /></LanguageProvider>);
+      const title = await screen.findByText('Draft project notes');
+      const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+      const tag = within(card).getByTestId('plan-task-tag');
+      const chip = within(tag).getByTestId('task-tag-chip');
+      expect(chip.className).toMatch(/rounded-full/);
+      expect(chip).toHaveTextContent('Focus');
+      expect(card.querySelector('[data-tag-style]')).toBeNull();
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
   });
 
   it('tag and work type wrap as one nowrap unit, so a lone work type never orphans under the title', async () => {

@@ -188,11 +188,6 @@ export function travelSourcesFromMoments(moments: Moment[]): TravelSource[] {
   });
 }
 
-/** What a country stamp reads: the UI language's name when we know the country, else the saved text. */
-export function countryStampName(c: { code: string | null; country: string }, lang: string): string {
-  return c.code ? countryLabel(c.code, lang) : c.country;
-}
-
 /** The country printed on a city's stamp, in the UI language when the country is known (never "Japan" on a Chinese page). */
 export function cityStampCountry(c: { countryCode: string | null; country: string | null }, lang: string): string | undefined {
   return c.countryCode ? countryLabel(c.countryCode, lang) : c.country ?? undefined;
@@ -229,16 +224,3 @@ export function latestStamps(stamps: TravelStamps, n: number): CityStamp[] {
 /** Accessible name of a stamp: the place and when you first went. */
 export const stampLabel = (name: string, month?: string, year?: string, lang = 'en') =>
   month && year ? `${name}, ${lang === 'zh' ? `${year}年${month}` : `${month} ${year}`}` : name;
-
-// ---- Album page ---------------------------------------------------------------
-
-/** The city stamps under each country, countries in first-visit order; cities with no country go last. */
-export function citiesByCountry(stamps: TravelStamps): Array<{ country: CountryStamp | null; cities: CityStamp[] }> {
-  const out = stamps.countries.map((country) => ({
-    country: country as CountryStamp | null,
-    cities: stamps.cities.filter((c) => (c.countryCode ?? c.country?.toLowerCase()) === country.key),
-  }));
-  const loose = stamps.cities.filter((c) => !(c.countryCode ?? c.country));
-  if (loose.length) out.push({ country: null, cities: loose });
-  return out.filter((g) => g.cities.length > 0);
-}

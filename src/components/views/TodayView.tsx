@@ -2441,11 +2441,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                 // Like a moment's, the sticker opens the task's editor.
                                 stickerLabel={isPlanOutline ? undefined : `${lang === 'zh' ? '编辑任务' : 'Edit task'} · ${todo.title || timeStr}`}
                                 onStickerClick={isPlanOutline ? undefined : () => startTodoEdit(todo, item.time, item.endTime)}
-                                headerExtra={isPlanOutline ? (
-                                  <span data-testid="recap-todo-status" className="inline-flex items-center text-caption2 font-medium text-muted-foreground/60 bg-foreground/[0.04] px-1.5 py-0.5 rounded-full">
-                                    {t('recap.missed')}
-                                  </span>
-                                ) : todo.is_completed ? (
+                                // A plan-outline entry (planned, never started) gets no mark: nothing says "you should have, but didn't".
+                                headerExtra={isPlanOutline ? undefined : todo.is_completed ? (
                                   <span data-testid="recap-todo-status" className="inline-flex items-center gap-0.5 text-caption2 font-medium text-primary/70 bg-primary/8 px-1.5 py-0.5 rounded-full">
                                     <RecapDoneMark />
                                   </span>
