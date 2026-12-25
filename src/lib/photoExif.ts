@@ -6,8 +6,11 @@
  * stores or uploads them. The uploaded copy is the re-encoded one made by the
  * upload path, not these bytes.
  *
- * Only JPEG (APP1 "Exif" → TIFF) is parsed. HEIC/HEIF, PNG, WebP and anything
- * malformed return null, and the caller simply prefills nothing.
+ * Formats: JPEG (APP1 "Exif"), HEIC/HEIF/AVIF (the "Exif" item found through
+ * meta → iinf/iloc), PNG ("eXIf" chunk) and WebP ("EXIF" chunk). All end in the
+ * same TIFF parser. Anything else, or malformed data, returns null and the
+ * caller simply prefills nothing. A photo without GPS gets no place: there is
+ * deliberately no device-location fallback.
  */
 
 export interface PhotoExif {
@@ -16,7 +19,11 @@ export interface PhotoExif {
   gps?: { lat: number; lng: number };
 }
 
-/** APP1 is at most 64 KB and sits right after SOI; 256 KB covers any APP0/APP2 before it. */
+/**
+ * APP1 is at most 64 KB and sits right after SOI; 256 KB covers any APP0/APP2
+ * before it, and a HEIC's meta box. A HEIC's Exif item may sit further in;
+ * readPhotoExif then reads just that range.
+ */
 const HEAD_BYTES = 256 * 1024;
 
 const TAG_EXIF_IFD = 0x8769;
@@ -150,39 +157,172 @@ function parseTiff(t: Tiff): PhotoExif {
   return out;
 }
 
-/** Parse EXIF from the first bytes of a file. Null for non-JPEG, no EXIF, or malformed data. */
+/** Parse the TIFF block at `base` (bytes up to `end`). Null when invalid or empty. */
+function tiffExif(buffer: ArrayBuffer, base: number, end: number): PhotoExif | null {
+  const view = new DataView(buffer, 0, Math.min(end, buffer.byteLength));
+  if (base + 8 > view.byteLength) return null;
+  const order = view.getUint16(base);
+  if (order !== 0x4949 && order !== 0x4d4d) return null;
+  const le = order === 0x4949;
+  if (view.getUint16(base + 2, le) !== 42) return null;
+  const parsed = parseTiff({ view, base, le });
+  return parsed.takenAt || parsed.gps ? parsed : null;
+}
+
+const fourCC = (v: DataView, at: number) =>
+  String.fromCharCode(v.getUint8(at), v.getUint8(at + 1), v.getUint8(at + 2), v.getUint8(at + 3));
+
+function readJpeg(buffer: ArrayBuffer, view: DataView): PhotoExif | null {
+  let p = 2;
+  while (p + 4 <= view.byteLength) {
+    if (view.getUint8(p) !== 0xff) return null;
+    const marker = view.getUint8(p + 1);
+    if (marker === 0xff) { p += 1; continue; } // fill byte
+    if (marker === 0xda || marker === 0xd9) return null; // image data / end: no EXIF before it
+    const len = view.getUint16(p + 2);
+    if (len < 2) return null;
+    const start = p + 4;
+    if (marker === 0xe1 && start + 14 <= view.byteLength && fourCC(view, start) === 'Exif' && view.getUint16(start + 4) === 0) {
+      return tiffExif(buffer, start + 6, p + 2 + len);
+    }
+    p += 2 + len;
+  }
+  return null;
+}
+
+/** ISOBMFF boxes in [from, to): type, payload start and end. Stops at a malformed size. */
+function* boxes(v: DataView, from: number, to: number): Generator<{ type: string; start: number; end: number }> {
+  let p = from;
+  const limit = Math.min(to, v.byteLength);
+  while (p + 8 <= limit) {
+    let size = v.getUint32(p);
+    let head = 8;
+    if (size === 1) {
+      if (p + 16 > limit) return;
+      size = v.getUint32(p + 8) * 2 ** 32 + v.getUint32(p + 12);
+      head = 16;
+    } else if (size === 0) {
+      size = limit - p; // runs to the end of the enclosing range
+    }
+    if (size < head) return;
+    yield { type: fourCC(v, p + 4), start: p + head, end: p + size };
+    p += size;
+  }
+}
+
+/** Unsigned big-endian integer of 0, 4 or 8 bytes (other widths are invalid in iloc). */
+function uint(v: DataView, at: number, size: number): number {
+  if (size === 0) return 0;
+  if (size === 4) return v.getUint32(at);
+  if (size === 8) return v.getUint32(at) * 2 ** 32 + v.getUint32(at + 4);
+  throw new RangeError('bad iloc field size');
+}
+
+/**
+ * Where a HEIF file keeps its Exif item, as an absolute byte range. The range
+ * may lie past `view` (iPhones put it in mdat); null when there is none.
+ */
+export function heifExifRange(v: DataView): { start: number; length: number } | null {
+  if (v.byteLength < 12 || fourCC(v, 4) !== 'ftyp') return null;
+  const meta = [...boxes(v, 0, v.byteLength)].find(b => b.type === 'meta');
+  if (!meta) return null;
+  let exifId: number | null = null;
+  let loc: { method: number; offset: number; length: number } | null = null;
+  const ilocs = new Map<number, { method: number; offset: number; length: number }>();
+  let idatStart = -1;
+  for (const b of boxes(v, meta.start + 4, meta.end)) { // meta is a FullBox: skip version/flags
+    const ver = v.getUint8(b.start);
+    if (b.type === 'iinf') {
+      const listAt = b.start + 4 + (ver === 0 ? 2 : 4);
+      for (const infe of boxes(v, listAt, b.end)) {
+        const iv = v.getUint8(infe.start);
+        if (infe.type !== 'infe' || iv < 2) continue;
+        const idSize = iv === 2 ? 2 : 4;
+        const id = idSize === 2 ? v.getUint16(infe.start + 4) : v.getUint32(infe.start + 4);
+        if (fourCC(v, infe.start + 4 + idSize + 2) === 'Exif') { exifId = id; break; }
+      }
+    } else if (b.type === 'iloc') {
+      const sizes = v.getUint16(b.start + 4);
+      const [offSize, lenSize, baseSize, idxSize] = [sizes >> 12, (sizes >> 8) & 15, (sizes >> 4) & 15, ver > 0 ? sizes & 15 : 0];
+      let p = b.start + 6;
+      const count = ver < 2 ? v.getUint16(p) : v.getUint32(p);
+      p += ver < 2 ? 2 : 4;
+      for (let i = 0; i < count; i++) {
+        const id = ver < 2 ? v.getUint16(p) : v.getUint32(p);
+        p += ver < 2 ? 2 : 4;
+        const method = ver > 0 ? v.getUint16(p) & 15 : 0;
+        if (ver > 0) p += 2;
+        p += 2; // data_reference_index
+        const base = uint(v, p, baseSize);
+        p += baseSize;
+        const extents = v.getUint16(p);
+        p += 2;
+        const first = { offset: 0, length: 0 };
+        for (let e = 0; e < extents; e++) {
+          p += idxSize;
+          const off = uint(v, p, offSize);
+          const len = uint(v, p + offSize, lenSize);
+          if (e === 0) Object.assign(first, { offset: off, length: len });
+          p += offSize + lenSize;
+        }
+        // A split Exif item would need its extents glued together; none seen in practice.
+        if (extents === 1) ilocs.set(id, { method, offset: base + first.offset, length: first.length });
+      }
+    } else if (b.type === 'idat') {
+      idatStart = b.start;
+    }
+  }
+  if (exifId !== null) loc = ilocs.get(exifId) ?? null;
+  if (!loc || loc.length < 8) return null;
+  if (loc.method === 0) return { start: loc.offset, length: loc.length };
+  if (loc.method === 1 && idatStart >= 0) return { start: idatStart + loc.offset, length: loc.length };
+  return null;
+}
+
+/** A HEIF Exif item: a 4-byte offset to the TIFF header (past "Exif\0\0"), then the TIFF block. */
+function heifItemExif(buffer: ArrayBuffer, start: number, length: number): PhotoExif | null {
+  const v = new DataView(buffer);
+  if (start + 4 > v.byteLength) return null;
+  return tiffExif(buffer, start + 4 + v.getUint32(start), start + length);
+}
+
+/** PNG "eXIf" and WebP "EXIF" chunks hold a bare TIFF block (WebP sometimes with an "Exif\0\0" prefix). */
+function readPngOrWebp(buffer: ArrayBuffer, v: DataView): PhotoExif | null {
+  if (v.byteLength >= 8 && v.getUint32(0) === 0x89504e47 && v.getUint32(4) === 0x0d0a1a0a) {
+    for (let p = 8; p + 8 <= v.byteLength;) {
+      const len = v.getUint32(p);
+      const type = fourCC(v, p + 4);
+      if (type === 'eXIf') return tiffExif(buffer, p + 8, p + 8 + len);
+      if (type === 'IDAT' || type === 'IEND') return null;
+      p += 12 + len;
+    }
+    return null;
+  }
+  if (v.byteLength >= 12 && fourCC(v, 0) === 'RIFF' && fourCC(v, 8) === 'WEBP') {
+    for (let p = 12; p + 8 <= v.byteLength;) {
+      const len = v.getUint32(p + 4, true);
+      if (fourCC(v, p) === 'EXIF') {
+        const at = p + 8 + (p + 14 <= v.byteLength && fourCC(v, p + 8) === 'Exif' ? 6 : 0);
+        return tiffExif(buffer, at, p + 8 + len);
+      }
+      p += 8 + len + (len & 1);
+    }
+  }
+  return null;
+}
+
+/**
+ * Parse EXIF from the first bytes of a file (JPEG, HEIC/HEIF, PNG, WebP). Null
+ * when there is no EXIF, it is malformed, or (HEIC) it lies past these bytes.
+ */
 export function readExifFromBytes(buffer: ArrayBuffer): PhotoExif | null {
   try {
     const view = new DataView(buffer);
-    if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return null; // not a JPEG (e.g. HEIC)
-    let p = 2;
-    while (p + 4 <= view.byteLength) {
-      if (view.getUint8(p) !== 0xff) return null;
-      const marker = view.getUint8(p + 1);
-      if (marker === 0xff) { p += 1; continue; } // fill byte
-      if (marker === 0xda || marker === 0xd9) return null; // image data / end: no EXIF before it
-      const len = view.getUint16(p + 2);
-      if (len < 2) return null;
-      const start = p + 4;
-      if (
-        marker === 0xe1 &&
-        start + 14 <= view.byteLength &&
-        view.getUint32(start) === 0x45786966 && // "Exif"
-        view.getUint16(start + 4) === 0
-      ) {
-        const base = start + 6;
-        const order = view.getUint16(base);
-        if (order !== 0x4949 && order !== 0x4d4d) return null;
-        const le = order === 0x4949;
-        if (view.getUint16(base + 2, le) !== 42) return null;
-        const segmentEnd = Math.min(view.byteLength, p + 2 + len);
-        const tiff: Tiff = { view: new DataView(buffer, 0, segmentEnd), base, le };
-        const parsed = parseTiff(tiff);
-        return parsed.takenAt || parsed.gps ? parsed : null;
-      }
-      p += 2 + len;
-    }
-    return null;
+    if (view.byteLength < 4) return null;
+    if (view.getUint16(0) === 0xffd8) return readJpeg(buffer, view);
+    const heif = heifExifRange(view);
+    if (heif) return heifItemExif(buffer, heif.start, heif.length);
+    return readPngOrWebp(buffer, view);
   } catch {
     return null;
   }
@@ -202,7 +342,15 @@ function headBytes(file: Blob): Promise<ArrayBuffer> {
 /** Read capture time and GPS from a picked file, before any re-encoding. Never throws. */
 export async function readPhotoExif(file: Blob): Promise<PhotoExif | null> {
   try {
-    return readExifFromBytes(await headBytes(file));
+    const head = await headBytes(file);
+    const fromHead = readExifFromBytes(head);
+    if (fromHead) return fromHead;
+    // HEIC: the meta box is near the start but the Exif item can sit deep in mdat.
+    const range = heifExifRange(new DataView(head));
+    if (!range || range.start + range.length <= head.byteLength) return null;
+    const length = Math.min(range.length, HEAD_BYTES);
+    const item = await headBytes(file.slice(range.start, range.start + length));
+    return heifItemExif(item, 0, length);
   } catch {
     return null;
   }
