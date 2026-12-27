@@ -15,7 +15,8 @@ import { cascadeTiltFor, collageShown, collageVariant, tapeCornerFor, tapeTiltFo
    the mini cards for small entries, and the one round stamp. Presentational only. */
 
 /* A thin paper frame, wider at the foot: a small print, not a bare crop. */
-const TILE = 'relative min-w-0 rounded-[3px] bg-white/90 p-1 pb-2.5 shadow-[0_1px_2px_hsl(var(--foreground)/0.18),0_6px_10px_-6px_hsl(var(--foreground)/0.4)] dark:bg-white/85';
+/* `recap-print-tile` is only a hook for the `?paper` options (index.css); it draws nothing by itself. */
+const TILE = 'recap-print-tile relative min-w-0 rounded-[3px] bg-white/90 p-1 pb-2.5 shadow-[0_1px_2px_hsl(var(--foreground)/0.18),0_6px_10px_-6px_hsl(var(--foreground)/0.4)] dark:bg-white/85';
 const PRINT = 'relative h-full w-full overflow-hidden rounded-[1px] bg-muted/30';
 const IMG = 'block h-full w-full cursor-pointer object-cover';
 
@@ -53,7 +54,15 @@ interface CollageProps {
    * size in rows (up to 6) across the column. Leave it out for the phone, Calendar and Profile look.
    */
   desk?: boolean;
+  /**
+   * Temporary `?paper=c` option (Today Recap only): the photos are one accordion-folded strip of
+   * paper, every photo a pleat, scrolling sideways when it is wider than the column. Wins over `desk`.
+   */
+  accordion?: boolean;
 }
+
+/** Accordion strip (`?paper=c`): this many pleats at most; the rest are a quiet "+N" under the strip. */
+export const ACCORDION_MAX = 8;
 
 /** Wide Today rows (`desk`): this many prints are laid out; the rest are a quiet "+N" under them. */
 export const DESK_GRID_MAX = 6;
@@ -134,6 +143,8 @@ function PrintTile({ id, index, photo, alt, className, caption, overlay, onOpen,
       data-photo-index={index}
       data-main={index === 0 ? 'true' : undefined}
       data-captioned={caption ? 'true' : undefined}
+      // Which way a die-cut print leans under `?paper=b|c` (index.css); nothing reads it otherwise.
+      data-turn={index % 2 === 0 ? 'l' : 'r'}
       data-swap-target={target ? 'true' : undefined}
       style={t ? { ...style, transform: `translate3d(${t.x}px, ${t.y}px, 0)` } : style}
       className={cn(
@@ -170,7 +181,7 @@ function PrintTile({ id, index, photo, alt, className, caption, overlay, onOpen,
  * first photo is the main (big) print; with `onReorder`, a long-press drag of
  * one print onto another swaps them.
  */
-export function RecapPhotoCollage({ photos: given, alt, onOpen, className, kind = 'photo', postmark, caption, onReorder, fill = false, desk }: CollageProps) {
+export function RecapPhotoCollage({ photos: given, alt, onOpen, className, kind = 'photo', postmark, caption, onReorder, fill = false, desk, accordion = false }: CollageProps) {
   // The new order shows at once; the saved one replaces it when it comes back.
   const [pending, setPending] = useState<string[] | null>(null);
   const givenKey = given.join('\n');
@@ -212,6 +223,53 @@ export function RecapPhotoCollage({ photos: given, alt, onOpen, className, kind 
   const tile = (i: number, cls: string, overlay?: ReactNode) => (
     <PrintTile key={ids[i]} id={ids[i]} index={i} photo={photos[i]} alt={alt} className={cls} caption={i === 0 ? note || undefined : undefined} overlay={overlay} onOpen={onOpen} swappable={swappable} />
   );
+  if (accordion && photos.length > 1) {
+    const n = Math.min(photos.length, ACCORDION_MAX);
+    const rest = photos.length - n;
+    return (
+      <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+        <div data-testid="recap-collage" data-variant="accordion" className={cn('w-full min-w-0', className)}>
+          {/* Scrolls sideways when the strip is wider than the column (the pane swipe leaves a scrolling strip alone). */}
+          <div data-testid="recap-accordion" className="paper-accordion -mx-1 overflow-x-auto overflow-y-hidden px-1 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {/* Pleats share the column; past ~4–5 they keep a minimum width and the strip scrolls. */}
+            <div className="paper-accordion-strip flex w-full">
+              {photos.slice(0, n).map((_, i) => (
+                // Every other pleat folds away from the light: the skew alternates, so the creases zigzag.
+                <div key={ids[i]} data-pleat={i % 2 === 0 ? 'up' : 'down'} className="paper-pleat relative min-w-[80px] flex-1 lg:min-w-[76px]">
+                  <PrintTile
+                    id={ids[i]}
+                    index={i}
+                    photo={photos[i]}
+                    alt={alt}
+                    className="paper-pleat-panel aspect-[3/4] w-full !rounded-none p-0 px-[3px] py-[6px] !shadow-none"
+                    onOpen={onOpen}
+                    swappable={!!onReorder}
+                  />
+                  <span aria-hidden className="paper-pleat-shade pointer-events-none absolute inset-0" />
+                </div>
+              ))}
+            </div>
+          </div>
+          {(note || rest > 0) && (
+            <div className="mt-1 flex items-baseline gap-3 px-0.5">
+              {note && <span aria-hidden data-testid="photo-caption" className="min-w-0 break-words font-caption text-subhead leading-tight text-muted-foreground">{note}</span>}
+              {rest > 0 && (
+                <button
+                  type="button"
+                  data-testid="recap-collage-more"
+                  aria-label={`+${rest}`}
+                  onClick={onOpen ? () => onOpen(n) : undefined}
+                  className="ml-auto font-handwriting text-subhead tabular-nums text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  +{rest}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </DndContext>
+    );
+  }
   if (desk && photos.length > 1) {
     const n = Math.min(photos.length, DESK_GRID_MAX);
     const rest = photos.length - n;

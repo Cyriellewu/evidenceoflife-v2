@@ -1477,6 +1477,82 @@
   box-shadow: 0 1px 1px hsl(0 0% 0% / 0.12), 0 6px 12px -8px hsl(0 0% 0% / 0.5);
 }
 
+/* ── Temporary `?paper=a|b|c` comparison (Today Recap only; owner picks one) ──
+   The Recap pane carries data-paper only when the param is set, so without it
+   none of this applies. Grain is an inline SVG noise (no image request), drawn
+   as a background so it never sits over the words or the photos.
+   a: grain + a matte lifted-sheet shadow (contact + ambient). No gloss, no sheen.
+   b: a + die-cut prints (thick even paper edge, own contact shadow, ±0.6° lean).
+   c: b + an accordion-folded strip for 4+ photos (RecapPhotoCollage `accordion`). */
+:root {
+  --paper-grain: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='m' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.035' numOctaves='2' seed='8' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.22 0 0 0 0 0.17 0 0 0 0 0.1 0.3 0 0 0 -0.12'/></filter><filter id='g' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.22 0 0 0 0 0.17 0 0 0 0 0.1 0.5 0 0 0 -0.2'/></filter><rect width='100%25' height='100%25' filter='url(%23m)'/><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
+  --paper-grain-print: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='m' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.035' numOctaves='2' seed='8' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.22 0 0 0 0 0.17 0 0 0 0 0.1 0.16 0 0 0 -0.065'/></filter><filter id='g' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.22 0 0 0 0 0.17 0 0 0 0 0.1 0.3 0 0 0 -0.125'/></filter><rect width='100%25' height='100%25' filter='url(%23m)'/><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
+  --paper-lift: 0 0.5px 0.5px hsl(30 20% 15% / 0.14), 0 1px 2px hsl(30 20% 15% / 0.1), 0 12px 22px -14px hsl(30 20% 15% / 0.4);
+  --print-paper: 40 33% 99%;
+  --print-cut-shadow: 0 0 0 0.5px hsl(30 20% 15% / 0.1), 0 1px 1.5px hsl(30 20% 15% / 0.22), 0 6px 10px -6px hsl(30 20% 15% / 0.35);
+  --pleat-shade: 30 20% 10% / 0.16;
+  --pleat-crease: 30 20% 10% / 0.14;
+  --pleat-drop: drop-shadow(0 1px 1px hsl(30 20% 15% / 0.2)) drop-shadow(0 8px 7px hsl(30 20% 15% / 0.22));
+}
+.dark {
+  --paper-grain: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='m' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.035' numOctaves='2' seed='8' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 0.95 0 0 0 0 0.86 0.08 0 0 0 -0.035'/></filter><filter id='g' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 0.95 0 0 0 0 0.86 0.22 0 0 0 -0.095'/></filter><rect width='100%25' height='100%25' filter='url(%23m)'/><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
+  --paper-lift: 0 1px 1px hsl(0 0% 0% / 0.55), 0 2px 4px hsl(0 0% 0% / 0.35), 0 16px 28px -16px hsl(0 0% 0% / 0.85);
+  --print-paper: 40 16% 86%;
+  --print-cut-shadow: 0 1px 1.5px hsl(0 0% 0% / 0.6), 0 6px 12px -6px hsl(0 0% 0% / 0.8);
+  --pleat-shade: 0 0% 0% / 0.3;
+  --pleat-crease: 0 0% 0% / 0.3;
+  --pleat-drop: drop-shadow(0 1px 1px hsl(0 0% 0% / 0.6)) drop-shadow(0 8px 8px hsl(0 0% 0% / 0.6));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --paper-grain: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='m' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.035' numOctaves='2' seed='8' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 0.95 0 0 0 0 0.86 0.08 0 0 0 -0.035'/></filter><filter id='g' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 0.95 0 0 0 0 0.86 0.22 0 0 0 -0.095'/></filter><rect width='100%25' height='100%25' filter='url(%23m)'/><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
+    --paper-lift: 0 1px 1px hsl(0 0% 0% / 0.55), 0 2px 4px hsl(0 0% 0% / 0.35), 0 16px 28px -16px hsl(0 0% 0% / 0.85);
+    --print-paper: 40 16% 86%;
+    --print-cut-shadow: 0 1px 1.5px hsl(0 0% 0% / 0.6), 0 6px 12px -6px hsl(0 0% 0% / 0.8);
+    --pleat-shade: 0 0% 0% / 0.3;
+    --pleat-crease: 0 0% 0% / 0.3;
+    --pleat-drop: drop-shadow(0 1px 1px hsl(0 0% 0% / 0.6)) drop-shadow(0 8px 8px hsl(0 0% 0% / 0.6));
+  }
+}
+/* a (and b, c): every slip and print frame is grained paper with a lifted-sheet shadow. */
+[data-paper] .recap-card {
+  background-image: var(--paper-grain);
+  box-shadow: var(--paper-lift);
+}
+[data-paper] .recap-print-tile {
+  background-image: var(--paper-grain-print);
+  box-shadow: var(--paper-lift);
+}
+/* b, c: photos are die-cut prints. Thick even paper edge, a small own contact shadow. */
+[data-paper='b'] .recap-print-tile,
+[data-paper='c'] .recap-print-tile {
+  background-color: hsl(var(--print-paper));
+}
+[data-paper='b'] .recap-print-tile:not(.paper-pleat-panel),
+[data-paper='c'] .recap-print-tile:not(.paper-pleat-panel) {
+  padding: 8px;
+  border-radius: 7px;
+  box-shadow: var(--print-cut-shadow);
+}
+[data-paper='b'] .recap-print-tile[data-captioned]:not(.paper-pleat-panel),
+[data-paper='c'] .recap-print-tile[data-captioned]:not(.paper-pleat-panel) {
+  padding-bottom: 5px;
+}
+/* Only the print leans (the words stay level). `rotate` composes with the drag transform. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-paper='b'] .recap-print-tile[data-turn='l']:not(.paper-pleat-panel),
+  [data-paper='c'] .recap-print-tile[data-turn='l']:not(.paper-pleat-panel) { rotate: -0.6deg; }
+  [data-paper='b'] .recap-print-tile[data-turn='r']:not(.paper-pleat-panel),
+  [data-paper='c'] .recap-print-tile[data-turn='r']:not(.paper-pleat-panel) { rotate: 0.6deg; }
+}
+/* c: the accordion strip. Pleats skew in turn so the creases zigzag; every other
+   pleat faces away from the light (a flat shade, not a gradient). */
+.paper-accordion-strip { filter: var(--pleat-drop); }
+.paper-pleat[data-pleat='up'] { transform: skewY(-5deg); }
+.paper-pleat[data-pleat='down'] { transform: skewY(5deg); }
+.paper-pleat[data-pleat='down'] .paper-pleat-shade { background: hsl(var(--pleat-shade)); }
+.paper-pleat + .paper-pleat .paper-pleat-shade { box-shadow: inset 1px 0 0 hsl(var(--pleat-crease)); }
+
 /* Postmark album page: a quiet sheet of dot paper in the card tone. */
 .postmark-page {
   background-color: hsl(var(--card));

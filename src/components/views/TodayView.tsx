@@ -78,6 +78,7 @@ import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { isDishSticker, pickRecapSticker, type RecapStickerKind } from '@/lib/recapSticker';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
+import { ACCORDION_MIN_PHOTOS, getRecapPaper } from '@/lib/recapPaper';
 import { autocorrectTitle } from '@/lib/titleAutocorrect';
 import { toast } from 'sonner';
 
@@ -466,6 +467,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   }, []);
   const [recapInputDock, setRecapInputDock] = useState<{ left: number; width: number } | null>(null);
   const artworkCandidates = useMemo(() => getDailyArtworkCandidates(selectedDate), [selectedDate]);
+  // Temporary owner comparison switch (read once per load): ?paper=a|b|c. No param = today's look.
+  const paperLook = useMemo(() => getRecapPaper(), []);
   const dailyArtwork = artworkCandidates[0];
   const [headerImageSrc, setHeaderImageSrc] = useState(homepageImageUrl || dailyArtwork.imageUrl);
   
@@ -1753,7 +1756,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
       {/* Moments list */}
       {/* Unified iOS-style timeline: merge completed todos + moments */}
-      <div ref={recapContentRef} data-today-pane className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(max(10rem,var(--recap-dock-h,0px)+4rem)+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
+      <div ref={recapContentRef} data-today-pane data-paper={paperLook === 'off' ? undefined : paperLook} className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(max(10rem,var(--recap-dock-h,0px)+4rem)+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
         <div className="min-w-0 w-full lg:grid lg:grid-cols-[minmax(260px,3fr)_minmax(0,7fr)] lg:gap-6 lg:items-start">
           {!isMobile && (
             <div className="mb-5 lg:mb-0 flex flex-col gap-3">
@@ -2627,6 +2630,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                   className="w-full"
                                   fill={isMobile}
                                   desk={deskGrid}
+                                  accordion={paperLook === 'c' && !keepsakeInfo && moment.photos.length >= ACCORDION_MIN_PHOTOS}
                                   photos={moment.photos}
                                   // Long-press one print onto another to swap them; saved as one moments update.
                                   onReorder={!keepsakeInfo && onEditMoment ? (next) => onEditMoment(moment.id, { photos: next }) : undefined}
