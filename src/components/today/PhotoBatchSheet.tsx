@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpToLine, MapPin } from 'lucide-react';
 import { parseISO } from 'date-fns';
 import { toast } from 'sonner';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -7,6 +8,7 @@ import { LocationPopover } from '@/components/LocationPopover';
 import { StorageImage } from '@/components/StorageImage';
 import { AboutTodaySplit } from '@/components/today/AboutTodaySplit';
 import type { DaySplitResult } from '@/lib/daySplit';
+import { getBatchUi } from '@/lib/batchUi';
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { DoodleUnderline } from '@/components/DoodleCircle';
@@ -50,7 +52,39 @@ export interface PhotoBatchSheetProps {
 
 const coordKey = (c: { lat: number; lng: number }) => `${c.lat.toFixed(4)},${c.lng.toFixed(4)}`;
 
-export const BATCH_LINK = 'inline-flex min-h-11 items-center px-1 font-handwriting text-subhead text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-sm disabled:opacity-40 disabled:hover:no-underline';
+/** A soft rounded fill: the sheet's tappable controls (place, merge, photo actions). */
+const CHIP = 'inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-3 font-handwriting text-subhead text-foreground/85 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-40';
+
+/** The moment's line: a field that grows with the text, so a split caption is never cut off. */
+function CaptionField({ value, onChange, disabled, placeholder, label }: {
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  placeholder: string;
+  label: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight) el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      data-testid="batch-caption"
+      value={value}
+      disabled={disabled}
+      rows={1}
+      onChange={e => onChange(e.currentTarget.value.replace(/\n/g, ' '))}
+      placeholder={placeholder}
+      aria-label={label}
+      maxLength={280}
+      className="mt-3 block w-full resize-none overflow-hidden rounded-[10px] border border-input bg-card px-3 py-2 font-handwriting text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-50"
+    />
+  );
+}
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -133,6 +167,8 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
   const [splitFilled, setSplitFilled] = useState<Record<string, string>>({});
   // A place the person named for a moment in "About today".
   const [placeHints, setPlaceHints] = useState<Record<string, string>>({});
+  const ui = useMemo(() => getBatchUi(), []);
+  const [gpsHelp, setGpsHelp] = useState(false);
   const anyWithoutGps = useMemo(() => batch.groups.some(g => g.photos.some(p => !p.gps)), [batch.groups]);
   const thumbs = useObjectUrls(batch.files);
   const placeJobs = useRef(new Map<string, Promise<CapturePlace | null>>());
@@ -223,12 +259,22 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
         <Title className="font-handwriting text-title3 font-normal text-foreground">
           <span className="relative inline-block pb-1">{title}<DoodleUnderline /></span>
         </Title>
-        <p className="mt-1 text-footnote text-muted-foreground">{t('batch.subtitle')}</p>
-        {anyWithoutGps && <p data-testid="batch-no-gps" className="mt-1 text-footnote text-muted-foreground">{t('batch.noGps')}</p>}
+        <p data-testid="batch-subtitle" className="mt-1 text-footnote text-muted-foreground">{t(n === 1 ? 'batch.subtitleOne' : 'batch.subtitleMany').replace('{n}', String(n))}</p>
+        {anyWithoutGps && (
+          <p data-testid="batch-no-gps" className="text-footnote text-muted-foreground">
+            {t('batch.noGps')}{' '}
+            <button type="button" data-testid="batch-no-gps-why" aria-expanded={gpsHelp} onClick={() => setGpsHelp(v => !v)} className="inline-flex min-h-9 items-center rounded-sm px-1 text-foreground/85 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
+              {t('batch.noGpsWhy')}
+            </button>
+          </p>
+        )}
+        {anyWithoutGps && gpsHelp && <p data-testid="batch-no-gps-help" className="text-footnote text-muted-foreground">{t('batch.noGpsHelp')}</p>}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 pt-2">
+      {/* pb: the last moment's caption and notes scroll fully clear of the footer. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-2">
       <AboutTodaySplit
+        variant={ui}
         disabled={saving}
         groups={groups.map((g, index) => {
           const span = groupSpan(g);
@@ -249,25 +295,50 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
           const time = span.untimed ? t('batch.noTime') : `${span.start}${span.end && span.end !== span.start ? `–${span.end}` : ''}`;
           const pickedIndex = g.photos.findIndex(p => p.id === picked);
           return (
-            <li key={g.id} data-testid="batch-group" className={cn('py-3', gi > 0 && 'border-t border-border/40')}>
+            <li
+              key={g.id}
+              data-testid="batch-group"
+              className={cn(ui === 'b' ? 'mt-3 rounded-2xl bg-muted/50 p-3' : cn('py-4', gi > 0 && 'border-t border-border/40'))}
+            >
               {showDate && (
                 <p data-testid="batch-group-date" className="pb-1 text-footnote text-muted-foreground">
                   {formatDate(parseISO(span.dateKey), lang === 'zh' ? 'M月d日 EEEE' : 'EEEE, MMM d')}
                 </p>
               )}
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span data-testid="batch-group-time" className="font-handwriting text-headline tabular-nums text-foreground">
+              {/* One line: time on the left, photo count on the right. Never wraps into an orphan "·". */}
+              <div className="flex items-baseline justify-between gap-3">
+                <span data-testid="batch-group-time" className="whitespace-nowrap font-handwriting text-headline tabular-nums text-foreground">
                   {span.weak && <span aria-hidden title={t('batch.weakTime')}>≈</span>}{time}
                 </span>
-                {place?.name ? (
-                  <button type="button" data-testid="batch-group-place" disabled={saving} onClick={() => setPickingFor(pickingFor === g.id ? null : g.id)} className="min-w-0 break-words text-left text-subhead text-foreground/85 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-sm">{place.name}</button>
-                ) : !placePending && (
-                  <button type="button" data-testid="batch-add-place" disabled={saving} onClick={() => setPickingFor(pickingFor === g.id ? null : g.id)} className={cn(BATCH_LINK, 'min-h-9')}>{t('batch.addPlace')}</button>
+                <span data-testid="batch-group-count" className="whitespace-nowrap text-footnote text-muted-foreground">{countLabel(g.photos.length)}</span>
+              </div>
+              {(span.weak || span.untimed) && (
+                <p data-testid="batch-group-note" className="text-footnote text-muted-foreground">{t(span.untimed ? 'batch.noTimeHint' : 'batch.weakTime')}</p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {/* Still naming the photos' place: no chip yet. */}
+                {!placePending && (
+                  <button
+                    type="button"
+                    data-testid={place?.name ? 'batch-group-place' : 'batch-add-place'}
+                    disabled={saving}
+                    aria-expanded={pickingFor === g.id}
+                    onClick={() => setPickingFor(pickingFor === g.id ? null : g.id)}
+                    className={cn(CHIP, 'min-w-0 max-w-full', place?.name ? 'text-foreground' : 'text-foreground/80')}
+                  >
+                    <MapPin size={15} aria-hidden className="flex-shrink-0 text-[hsl(var(--habit-hue-sage))]" />
+                    <span className="min-w-0 break-words text-left">{place?.name ?? t('batch.addPlace')}</span>
+                  </button>
                 )}
-                <span className="text-footnote text-muted-foreground">· {countLabel(g.photos.length)}</span>
+                {gi > 0 && (
+                  <button type="button" data-testid="batch-merge-up" disabled={saving} onClick={() => edit(mergeWithPrevious(groups, gi))} className={cn(CHIP, 'ml-auto bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                    <ArrowUpToLine size={15} aria-hidden className="flex-shrink-0" />
+                    {t('batch.mergeUp')}
+                  </button>
+                )}
               </div>
               {placeHints[g.id] && placeHints[g.id] !== place?.name && (
-                <p data-testid="batch-place-hint" className="flex flex-wrap items-baseline gap-x-2 text-footnote text-muted-foreground">
+                <p data-testid="batch-place-hint" className="mt-1 flex flex-wrap items-center gap-x-2 text-footnote text-muted-foreground">
                   <span>{t('batch.placeHint').replace('{place}', placeHints[g.id])}</span>
                   <button
                     type="button"
@@ -279,7 +350,7 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
                       if (span.gps) setManualPlaces(prev => ({ ...prev, [g.id]: { name, lat: span.gps!.lat, lng: span.gps!.lng, category: 'other' } }));
                       else setPickingFor(g.id);
                     }}
-                    className={cn(BATCH_LINK, 'min-h-9 text-foreground/85')}
+                    className={cn(CHIP, 'h-8')}
                   >
                     {span.gps ? t('batch.placeHintUse') : t('batch.placeHintPick')}
                   </button>
@@ -294,11 +365,9 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
                   onClose={() => setPickingFor(null)}
                 />
               )}
-              {(span.weak || span.untimed) && (
-                <p data-testid="batch-group-note" className="text-footnote text-muted-foreground">{t(span.untimed ? 'batch.noTimeHint' : 'batch.weakTime')}</p>
-              )}
 
-              <div className="mt-2 flex flex-wrap gap-2">
+              {/* An even grid: every thumbnail the same square, rows aligned, nothing else inside it. */}
+              <div data-testid="batch-photo-grid" className={cn('mt-3 grid gap-1.5', ui === 'b' ? 'grid-cols-3' : 'grid-cols-4')}>
                 {g.photos.map((p, pi) => (
                   <button
                     key={p.id}
@@ -309,44 +378,36 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
                     disabled={saving}
                     onClick={() => setPicked(picked === p.id ? null : p.id)}
                     className={cn(
-                      'relative h-16 w-16 overflow-hidden rounded-md bg-muted/30 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 active:scale-95',
-                      picked === p.id && 'ring-2 ring-primary ring-offset-2 ring-offset-[hsl(var(--toolbar-background))]',
+                      'relative aspect-square w-full overflow-hidden rounded-lg bg-muted/40 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 active:scale-95',
+                      picked === p.id && 'ring-2 ring-primary',
                     )}
                   >
                     {thumbs.get(p.id) && <StorageImage src={thumbs.get(p.id)!} alt="" className="h-full w-full object-cover" draggable={false} />}
                   </button>
                 ))}
-                {gi > 0 && (
-                  <button type="button" data-testid="batch-merge-up" disabled={saving} onClick={() => edit(mergeWithPrevious(groups, gi))} className={cn(BATCH_LINK, 'ml-auto min-h-9 self-center')}>
-                    {t('batch.mergeUp')}
-                  </button>
-                )}
               </div>
 
               {pickedIndex >= 0 && (
-                <div data-testid="batch-photo-actions" className="mt-1 flex flex-wrap gap-x-3">
+                <div data-testid="batch-photo-actions" className="mt-2 flex flex-wrap gap-2">
                   {gi > 0 && (
-                    <button type="button" data-testid="batch-to-prev" disabled={groups[gi - 1].photos.length >= MAX_GROUP_PHOTOS} onClick={() => edit(movePhoto(groups, gi, pickedIndex, -1))} className={BATCH_LINK}>{t('batch.toPrev')}</button>
+                    <button type="button" data-testid="batch-to-prev" disabled={groups[gi - 1].photos.length >= MAX_GROUP_PHOTOS} onClick={() => edit(movePhoto(groups, gi, pickedIndex, -1))} className={CHIP}>{t('batch.toPrev')}</button>
                   )}
                   {gi < n - 1 && (
-                    <button type="button" data-testid="batch-to-next" disabled={groups[gi + 1].photos.length >= MAX_GROUP_PHOTOS} onClick={() => edit(movePhoto(groups, gi, pickedIndex, 1))} className={BATCH_LINK}>{t('batch.toNext')}</button>
+                    <button type="button" data-testid="batch-to-next" disabled={groups[gi + 1].photos.length >= MAX_GROUP_PHOTOS} onClick={() => edit(movePhoto(groups, gi, pickedIndex, 1))} className={CHIP}>{t('batch.toNext')}</button>
                   )}
                   {pickedIndex > 0 && (
-                    <button type="button" data-testid="batch-split" onClick={() => edit(splitAt(groups, gi, pickedIndex))} className={BATCH_LINK}>{t('batch.splitHere')}</button>
+                    <button type="button" data-testid="batch-split" onClick={() => edit(splitAt(groups, gi, pickedIndex))} className={CHIP}>{t('batch.splitHere')}</button>
                   )}
-                  <button type="button" data-testid="batch-remove" onClick={() => edit(removePhoto(groups, gi, pickedIndex))} className={BATCH_LINK}>{t('batch.leaveOut')}</button>
+                  <button type="button" data-testid="batch-remove" onClick={() => edit(removePhoto(groups, gi, pickedIndex))} className={CHIP}>{t('batch.leaveOut')}</button>
                 </div>
               )}
 
-              <input
-                data-testid="batch-caption"
+              <CaptionField
                 value={g.caption}
                 disabled={saving}
-                onChange={e => { const v = e.currentTarget.value; setGroups(prev => prev.map(o => (o.id === g.id ? { ...o, caption: v } : o))); }}
+                onChange={v => setGroups(prev => prev.map(o => (o.id === g.id ? { ...o, caption: v } : o)))}
                 placeholder={t('batch.caption')}
-                aria-label={`${t('batch.caption')} ${time}`}
-                maxLength={280}
-                className="mt-2 h-10 w-full border-b border-border/60 bg-transparent font-handwriting text-base text-foreground placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:outline-none"
+                label={`${t('batch.caption')} ${time}`}
               />
             </li>
           );
@@ -358,7 +419,7 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
         {failed > 0 && !saving && (
           <p data-testid="batch-failed" role="status" className="mr-auto text-footnote text-destructive">{t('batch.failed').replace('{n}', String(failed))}</p>
         )}
-        <button type="button" onClick={onClose} disabled={saving} className={BATCH_LINK}>{t('batch.cancel')}</button>
+        <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>{t('batch.cancel')}</Button>
         <Button type="button" data-testid="batch-save" onClick={() => void save()} disabled={saving || n === 0}>
           {progress
             ? t('batch.saving').replace('{i}', String(progress.i)).replace('{n}', String(progress.n))

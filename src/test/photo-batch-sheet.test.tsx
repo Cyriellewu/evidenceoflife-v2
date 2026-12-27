@@ -67,7 +67,33 @@ describe('PhotoBatchSheet', () => {
     // No GPS (the first photo) or no name: a quiet way to add a place, and one line on why.
     expect(within(groups()[0]).getByTestId('batch-add-place')).toBeTruthy();
     expect(within(groups()[2]).getByTestId('batch-add-place')).toBeTruthy();
-    expect(screen.getByTestId('batch-no-gps').textContent).toBe('batch.noGps');
+    // One short line; the iPhone tip only on "Why?".
+    expect(screen.getByTestId('batch-no-gps').textContent).toBe('batch.noGps batch.noGpsWhy');
+    expect(screen.queryByTestId('batch-no-gps-help')).toBeNull();
+    fireEvent.click(screen.getByTestId('batch-no-gps-why'));
+    expect(screen.getByTestId('batch-no-gps-help').textContent).toBe('batch.noGpsHelp');
+    // The count sits on the time's line, with no leading "·" to orphan.
+    expect(groups().map(g => within(g).getByTestId('batch-group-count').textContent)).toEqual(['batch.photoOne', 'batch.photoMany', 'batch.photoMany']);
+    expect(screen.getByTestId('batch-subtitle').textContent).toBe('batch.subtitleMany');
+  });
+
+  it('?batchui=b: the split is the composer send button and photos sit in a 3-column grid', () => {
+    window.history.replaceState(null, '', '/?batchui=b');
+    try {
+      setup();
+      expect(screen.getByTestId('about-today').getAttribute('data-variant')).toBe('b');
+      expect(screen.getByTestId('about-today-split').hasAttribute('data-send')).toBe(true);
+      expect(screen.getAllByTestId('batch-photo-grid')[0].className).toContain('grid-cols-3');
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('default (a): a real split button and a 4-column grid', () => {
+    setup();
+    expect(screen.getByTestId('about-today').getAttribute('data-variant')).toBe('a');
+    expect(screen.getByTestId('about-today-split').hasAttribute('data-send')).toBe(false);
+    expect(screen.getAllByTestId('batch-photo-grid')[0].className).toContain('grid-cols-4');
   });
 
   it('never fills a place the photos did not carry', async () => {
