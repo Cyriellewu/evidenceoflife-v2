@@ -231,6 +231,27 @@ export function buildStressMoments(day: string = STRESS_DAY): Moment[] {
       timer_started_at: at('16:40'),
       location: { name: 'Dubai Marina Promenade', lat: 25.0805, lng: 55.1403, category: 'other' },
     },
+    // Owner's phone Recap report: a single landscape print with no words and no place (so no
+    // caption), then, two hours later, another single print. The first must not cover the second's time.
+    {
+      ...common,
+      id: 'stress-moment-print',
+      text: '',
+      emoji: '📷',
+      photos: [stressPhoto(15)],
+      createdAt: at('17:52'),
+      timer_started_at: at('17:52'),
+    },
+    {
+      ...common,
+      id: 'stress-moment-sunset',
+      text: 'Sunset on the walk back.',
+      emoji: '🌇',
+      photos: [stressPhoto(16)],
+      createdAt: at('19:47'),
+      timer_started_at: at('19:47'),
+      location: { name: '3333 Broadway', lat: 40.8183, lng: -73.9561, category: 'other' },
+    },
   ];
 }
 

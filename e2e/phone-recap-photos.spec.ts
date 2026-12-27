@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { pickTodayPane } from './support/phone';
 import { openStress } from './support/stress';
-import { expectNoHorizontalOverflow, settle } from './support/layout';
+import { expectNoHorizontalOverflow, expectNoOverlap, settle } from './support/layout';
 
 // Owner (2026-12-18), from a real-phone screenshot of Recap:
 // 1. "a lot of empty space on the left and right": stacked prints must use the column.
@@ -103,5 +103,39 @@ test.describe('Recap photos on a phone @phone', () => {
     await page.keyboard.press('Escape');
     await expect(viewer).toHaveCount(0);
     await expect.poll(() => thumbSrc(thumbs.nth(0))).toBe(third);
+  });
+
+  // Owner (2026-12-27), real-phone screenshot: a single print with no caption covered the next
+  // entry's time ("16:34" half hidden under the frame's corner), and the "+ Fill in" line of the
+  // two-hour gap after it was gone. A phone print sits under its own time, so it must never tuck
+  // up under the print before it.
+  test('a single print never covers the next entry\'s time, nor the fill-in line between them', async ({ page }) => {
+    await openRecapStress(page);
+    const entry = (id: string) => page.locator(`[data-testid="recap-entry"][data-entry-id="${id}"]`);
+    const frame = (id: string) => entry(id).getByTestId('photo-thumb').first();
+    const time = (id: string) => entry(id).getByTestId('recap-time');
+    const sunset = entry('stress-moment-sunset');
+    await sunset.scrollIntoViewIfNeeded();
+    await settle(sunset);
+    const bottom = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height; };
+    const top = async (l: Locator) => (await l.boundingBox())!.y;
+    // The plain print (no words, no place: no caption) and the print before it are both single.
+    await expect(entry('stress-moment-print').getByTestId('photo-caption')).toHaveCount(0);
+    for (const [prev, next] of [['demo-moment-4', 'stress-moment-print'], ['stress-moment-print', 'stress-moment-sunset']] as const) {
+      await expect(time(next)).toBeVisible();
+      expect(await bottom(frame(prev)), `${prev}'s frame must end above ${next}'s time`).toBeLessThanOrEqual(await top(time(next)));
+      await expectNoOverlap(frame(prev), time(next));
+    }
+    // The two-hour gap keeps its fill-in line, clear of the print above and the time below.
+    const [lo, hi] = [await top(entry('stress-moment-print')), await top(sunset)];
+    const fills = page.getByTestId('recap-fill-in');
+    const between: Locator[] = [];
+    for (const f of await fills.all()) { const y = await top(f); if (y > lo && y < hi) between.push(f); }
+    expect(between, 'one fill-in line between the two prints').toHaveLength(1);
+    const fill = between[0];
+    await expect(fill).toBeVisible();
+    expect(Number(await fill.getAttribute('data-gap-minutes'))).toBeGreaterThanOrEqual(60);
+    await expectNoOverlap(frame('stress-moment-print'), fill);
+    await expectNoOverlap(fill, time('stress-moment-sunset'));
   });
 });

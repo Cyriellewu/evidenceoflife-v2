@@ -743,12 +743,12 @@ describe('TodayView recap journal page', () => {
       // No two entries share a row, and no hour ruler: every line writes its own time above its words.
       for (const row of screen.getAllByTestId('recap-row')) expect(row.className).not.toContain('grid-cols-2');
       expect(screen.queryByTestId('recap-ruler')).toBeNull();
-      // Prints step down the page on alternating sides; the second tucks under the first.
+      // Prints step down the page on alternating sides. Each writes its time above its print, so the
+      // second never tucks up under the first (it would hide that time: owner's phone report, 2026-12-27).
       const prints = screen.getAllByTestId('recap-entry').filter(e => e.getAttribute('data-look') === 'print');
       expect(prints.map(p => p.getAttribute('data-layout'))).toEqual(['cascade', 'cascade']);
       expect(prints.map(p => within(p).getByTestId('recap-print').getAttribute('data-side'))).toEqual(['left', 'right']);
-      expect(prints[1].parentElement!.className).toContain('-mt-6');
-      expect(prints[0].parentElement!.className).not.toContain('-mt-6');
+      for (const p of prints) expect(p.parentElement!.className).not.toContain('-mt-6');
       // The words are written beside the print, never inside it.
       const words = within(prints[0]).getByTestId('recap-words');
       expect(within(prints[0]).getByTestId('recap-print')).not.toContainElement(words);
