@@ -25,7 +25,8 @@ const CITY_TAIL = /\b(new york city|new york|nyc|ny|manhattan|brooklyn|queens|br
 
 /** "333 Broadway, New York, NY 10013" -> "333 broadway". */
 export function normalizePlaceName(name: string): string {
-  let head = (name ?? '').split(',')[0].toLowerCase();
+  // "2150, Amsterdam Avenue": a house number saved as its own segment stays with its street.
+  let head = (name ?? '').replace(/^\s*(\d+[a-z]?)\s*,\s*/i, '$1 ').split(',')[0].toLowerCase();
   head = head.replace(/[.'’"]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   head = head.replace(CITY_TAIL, '').trim();
   return head.split(' ').map((w) => STREET_ABBREVIATIONS[w] ?? w).join(' ');
@@ -67,9 +68,13 @@ export function arePlacesDuplicates(a: DedupablePlace, b: DedupablePlace): boole
   return distance <= SAME_NAME_METERS && namesMatch(normalizePlaceName(a.name), normalizePlaceName(b.name));
 }
 
-/** Most visits wins; the more recent visit breaks a tie. */
-const outranks = (a: DedupablePlace, b: DedupablePlace) =>
-  a.visits !== b.visits ? a.visits > b.visits : (a.lastVisit || '') > (b.lastVisit || '');
+/** A real name beats a weak one (only the city); then most visits; the more recent visit breaks a tie. */
+const ranker = <T extends DedupablePlace>(weak: (p: T) => boolean) => (a: T, b: T) => {
+  const wa = weak(a);
+  const wb = weak(b);
+  if (wa !== wb) return wb;
+  return a.visits !== b.visits ? a.visits > b.visits : (a.lastVisit || '') > (b.lastVisit || '');
+};
 
 function mergeBasics<T extends DedupablePlace>(primary: T, others: T[]): T {
   const lastVisit = [primary, ...others].map((p) => p.lastVisit || '').sort().pop() ?? '';
@@ -84,7 +89,10 @@ function mergeBasics<T extends DedupablePlace>(primary: T, others: T[]): T {
 export function dedupePlaces<T extends DedupablePlace>(
   places: readonly T[],
   merge: (primary: T, others: T[]) => T = mergeBasics,
+  /** Names that must never label a merged place ("New York" from photo GPS). */
+  weakName: (place: T) => boolean = () => false,
 ): T[] {
+  const outranks = ranker(weakName);
   const order = places.map((_, i) => i).sort((a, b) => (outranks(places[a], places[b]) ? -1 : outranks(places[b], places[a]) ? 1 : a - b));
   const groups: { anchor: number; members: number[] }[] = [];
   for (const index of order) {

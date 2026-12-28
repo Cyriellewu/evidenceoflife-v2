@@ -62,6 +62,17 @@ describe('dedupePlaces', () => {
     expect(dedupePlaces(row).length).toBeGreaterThan(1);
   });
 
+  it('never lets a weak (city-only) name label the merged place, even when it is newer', () => {
+    const merged = dedupePlaces(
+      [place('Joe Coffee', 40.8057, -73.9655, 1, '2026-04-07'), place('New York', 40.80571, -73.96551, 1, '2026-05-01')],
+      undefined,
+      (p) => p.name === 'New York',
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0].name).toBe('Joe Coffee');
+    expect(merged[0].visits).toBe(2);
+  });
+
   it('lets callers fold extra fields in', () => {
     const merged = dedupePlaces(
       [{ ...place('A', 40.8, -73.9, 3), photos: ['a'] }, { ...place('A', 40.8, -73.9, 1), photos: ['b'] }],

@@ -91,19 +91,36 @@ describe('Map city view', () => {
     expect(screen.queryByTitle(/NYC neighborhoods/i)).toBeNull();
   });
 
-  it('merges the duplicate building and nests the campus places under Columbia University', async () => {
+  // Owner (2026-12-28): one flat list of quiet lines; no street / campus groups, no boxed cards.
+  it('merges the duplicate building into one line and lists places flat, without groups', async () => {
     await openCity();
-    const columbia = screen.getByRole('button', { name: /Columbia University/ });
-    expect(columbia.getAttribute('aria-expanded')).toBe('true');
-    expect(columbia.textContent).toContain('3 places');
-    // 3333 Broadway + 333 Broadway collapse into one row (the more visited label).
+    expect(screen.queryByRole('button', { name: /Columbia University/ })).toBeNull();
+    expect(screen.queryByRole('button', { expanded: true })).toBeNull();
+    // 3333 Broadway + 333 Broadway collapse into one line, labelled by the more visited
+    // record with the page's own city trimmed off.
     expect(screen.queryByText('3333 Broadway')).toBeNull();
-    expect(screen.getAllByText('333 Broadway, New York')).toHaveLength(1);
+    expect(screen.queryByText('333 Broadway, New York')).toBeNull();
+    expect(screen.getAllByText('333 Broadway')).toHaveLength(1);
     expect(screen.getByRole('heading', { name: /map\.allPlaces/ }).textContent).toContain('(5)'); // 6 saved, 1 duplicate
+    const list = screen.getByTestId('place-list');
+    expect(within(list).getAllByTestId('place-row')).toHaveLength(5);
+    expect(screen.getByRole('button', { name: '333 Broadway — 3 map.visits' })).toBeTruthy();
+  });
 
-    fireEvent.click(columbia);
-    expect(columbia.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText('Lerner Hall')).toBeNull();
+  it('folds a city-only name into the place it sits on, and the rest into one "Elsewhere" line', async () => {
+    const withCityOnly: CityWithPlaces = {
+      ...nyc,
+      places: [
+        ...nyc.places,
+        spot('g', 'New York', 40.80571, -73.96551, ['2026-05-01']), // on Joe Coffee
+        spot('h', 'New York, NY', 40.8150, -73.9500, ['2026-05-02']),
+      ],
+    };
+    await act(async () => render(<MapView moments={[]} placesData={{ cities: [withCityOnly], loading: false }} focusPlace={{ name: 'Joe Coffee', lat: 40.8057, lng: -73.9655, token: 1 }} />));
+    expect(screen.queryByRole('button', { name: /^New York —/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Joe Coffee — 2 map.visits' })).toBeTruthy();
+    expect(screen.getByTestId('place-row-elsewhere').getAttribute('aria-label')).toBe('Elsewhere in New York — 1 map.visit');
+    expect(screen.getByRole('heading', { name: /map\.allPlaces/ }).textContent).toContain('(5)');
   });
 
   it('marks places with the hand-drawn doodle pin, not a round dot', async () => {

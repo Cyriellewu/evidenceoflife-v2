@@ -106,21 +106,32 @@ test.describe('Map city view', () => {
     }
   });
 
-  test('search pill sits in the places row, and campus places are grouped', async ({ page }) => {
+  // Owner (2026-12-28): one flat list of quiet lines, no collapsible campus / street groups.
+  test('search pill sits in the places row, and places are one flat list', async ({ page }) => {
     await openCityView(page);
     const row = page.getByTestId('places-heading-row');
     await expect(row.getByRole('button', { name: 'Search places' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search places' })).toHaveCount(1);
 
-    const columbia = page.getByRole('button', { name: /Columbia University/ });
-    await expect(columbia).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByText('Lerner Hall')).toBeVisible();
-    await columbia.click();
-    await expect(columbia).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByText('Lerner Hall')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Columbia University/ })).toHaveCount(0);
+    await expect(page.getByTestId('place-list').getByText('Lerner Hall')).toBeVisible();
 
     await row.getByRole('button', { name: 'Search places' }).click();
     await page.getByRole('textbox', { name: 'Search places' }).fill('joe');
     await expect(page.getByText('Joe Coffee').first()).toBeVisible();
+  });
+
+  // Owner (2026-12-28): the place page was a running log of boxed visits, each with "View that day".
+  test('a place page is photos first, then one quiet row per day that opens the day', async ({ page }) => {
+    await openCityView(page);
+    await page.getByTestId('place-list').getByRole('button', { name: /^Riverside Park —/ }).click();
+    const sheet = page.getByTestId('place-page');
+    await expect(sheet.getByTestId('place-page-title')).toHaveText('Riverside Park');
+    await expect(sheet.getByTestId('place-photo-grid')).toBeVisible();
+    await expect(sheet.getByText(/View that day/)).toHaveCount(0);
+    const rows = sheet.getByTestId('place-visit-row');
+    await expect(rows).toHaveCount(2);
+    await rows.first().click();
+    await expect(page.getByTestId('place-page')).toHaveCount(0);
   });
 });
