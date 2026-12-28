@@ -14,6 +14,8 @@ export type GeoPlaceResult = {
   alias?: string;
   /** Names in other languages (OSM name:zh …): matched, never displayed. */
   otherNames?: string;
+  /** Reverse lookups: how specific the name is (a venue, a street address, or only an area / city). */
+  precision?: 'poi' | 'street' | 'area';
 };
 
 type SearchOpts = {
@@ -258,8 +260,10 @@ export function mapOverpassElements(
     if (!name) continue;
     // Brand / operator / other names: "Lake Tahoe Vacation Resort" is a Hilton
     // property, and people search for it as "hilton".
+    // Street address too, so a row can say where it is ("889 Broadway").
+    const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ').trim();
     const alias = [...new Set(
-      [tags.brand, tags.operator, tags.alt_name, tags.official_name, tags.short_name, tags.old_name]
+      [tags.brand, tags.operator, tags.alt_name, tags.official_name, tags.short_name, tags.old_name, street]
         .map(v => (v ?? '').trim())
         .filter(v => v && !rawName.toLowerCase().includes(v.toLowerCase())),
     )].join(' · ');
@@ -388,7 +392,16 @@ async function photonReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
     category: photonCategory(props),
     city: photonCity(props),
     distance_m: 0,
+    precision: photonReversePrecision(props),
   };
+}
+
+/** A venue, a street address, or only a neighbourhood / city. */
+export function photonReversePrecision(props: PhotonProps): 'poi' | 'street' | 'area' {
+  const key = (props.osm_key ?? '').toLowerCase();
+  if (props.name && !/^(place|boundary|highway|landuse)$/.test(key)) return 'poi';
+  if (props.street || (props.name && key === 'highway')) return 'street';
+  return 'area';
 }
 
 export async function edgeSearch(opts: SearchOpts): Promise<GeoPlaceResult[]> {
@@ -428,6 +441,7 @@ async function edgeReverse(opts: ReverseOpts): Promise<GeoPlaceResult> {
     category: String(data?.category || 'other'),
     city: city || undefined,
     distance_m: 0,
+    precision: name && name !== city ? 'street' : 'area',
   };
 }
 
@@ -716,11 +730,13 @@ export async function searchPlaces(opts: SearchOpts): Promise<GeoPlaceResult[]> 
       const retry = await within(photonSearch({ ...opts, q: prefix, limit: 12 }), 5_000, [] as GeoPlaceResult[]);
       merged = mergeSearchResults([relevant(retry)], coords, limit, LOCAL_SEARCH_RADIUS_M, q);
     }
+    // Nothing near the anchor (Photon and Overpass found nothing here, or are
+    // down): also ask Nominatim around it, then the edge proxy.
+    if (!merged.some(r => (r.distance_m ?? Infinity) <= LOCAL_SEARCH_RADIUS_M)) {
+      const nomi = relevant(await within(nominatimSearch({ ...opts, q }), 6_500, [] as GeoPlaceResult[]));
+      if (nomi.length > 0) return trimFar(mergeSearchResults([nomi, merged], coords, limit, LOCAL_SEARCH_RADIUS_M, q));
+    }
     if (merged.length > 0) return trimFar(merged);
-    // Photon and Overpass found nothing (or are down): ask Nominatim directly,
-    // then the edge proxy.
-    const nomi = relevant(await within(nominatimSearch({ ...opts, q }), 6_500, [] as GeoPlaceResult[]));
-    if (nomi.length > 0) return mergeSearchResults([nomi], opts.coords, limit, LOCAL_SEARCH_RADIUS_M, q);
     return relevant(await edgeSearch(opts).catch(() => [] as GeoPlaceResult[]));
   }
   try {
@@ -742,6 +758,76 @@ export async function reversePlace(opts: ReverseOpts): Promise<GeoPlaceResult> {
     /* fall through to the edge proxy */
   }
   return edgeReverse(opts);
+}
+
+/** A photo's GPS names the venue it was taken in when one is this close. */
+export const PHOTO_POI_RADIUS_M = 40;
+
+/** Named venues around a point, minus street furniture that is not a place to have been. */
+export function buildPhotoPoiQuery(coords: GeoCoords, radiusM = PHOTO_POI_RADIUS_M): string {
+  const r = Math.max(1, Math.round(radiusM));
+  const furniture = '^(bicycle_rental|bicycle_parking|parking|parking_entrance|parking_space|atm|bench|post_box|telephone|charging_station|vending_machine|taxi|waste_basket|drinking_water|toilets|recycling|fountain|bus_station)$';
+  return `[out:json][timeout:6];nwr["name"][~"^(amenity|shop|tourism|leisure)$"~"."]["amenity"!~"${furniture}"](around:${r},${coords.lat},${coords.lng});out center 20;`;
+}
+
+type NominatimReverseHit = NominatimHit & { error?: string };
+
+/** OSM Nominatim reverse from the browser (free, keyless, ≤1 request/s): a venue or "house number + street". */
+export async function nominatimReverse(opts: ReverseOpts): Promise<GeoPlaceResult | null> {
+  const wait = nominatimNextAt - Date.now();
+  nominatimNextAt = Math.max(Date.now(), nominatimNextAt) + 1_000;
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  const params = new URLSearchParams({
+    lat: String(opts.lat),
+    lon: String(opts.lng),
+    format: 'jsonv2',
+    zoom: '18',
+    addressdetails: '1',
+  });
+  if (!(opts.lang ?? '').startsWith('zh')) params.set('accept-language', 'en');
+  const h = (await fetchJson(`https://nominatim.openstreetmap.org/reverse?${params.toString()}`, undefined, 6_000)) as NominatimReverseHit;
+  if (!h || h.error) return null;
+  const lat = Number(h.lat);
+  const lng = Number(h.lon);
+  const a = h.address ?? {};
+  const venue = /^(amenity|shop|tourism|leisure|craft|office)$/.test(h.category ?? '') ? (h.name ?? '').trim() : '';
+  const street = [a.house_number, a.road].filter(Boolean).join(' ').trim();
+  const primary = sanitizePlaceName(venue || street, '');
+  if (!primary) return null;
+  const city = (a.city || a.town || a.village || '').trim();
+  return {
+    name: city && !primary.includes(city) ? `${primary}, ${city}` : primary,
+    lat: Number.isFinite(lat) ? lat : opts.lat,
+    lng: Number.isFinite(lng) ? lng : opts.lng,
+    category: venue ? overpassCategory({ [h.category ?? '']: h.type }) : 'other',
+    ...(city ? { city } : {}),
+    distance_m: 0,
+    precision: venue ? 'poi' : 'street',
+  };
+}
+
+/**
+ * Name the place a photo was taken from its GPS: the nearest named venue
+ * within ~40 m, else a street address ("889 Broadway"), and only then the
+ * neighbourhood / city. Plain reverse geocoding often stopped at the city
+ * ("New York") for every photo of a day out.
+ */
+export async function namePhotoPlace(opts: ReverseOpts): Promise<GeoPlaceResult | null> {
+  const here = { lat: opts.lat, lng: opts.lng };
+  const [pois, rev] = await Promise.all([
+    within(overpassQuery(buildPhotoPoiQuery(here), here, 5), NEARBY_BUDGET_MS, [] as GeoPlaceResult[]),
+    reversePlace(opts).catch(() => null),
+  ]);
+  const city = rev?.city || '';
+  const poi = pois.find(p => (p.distance_m ?? Infinity) <= PHOTO_POI_RADIUS_M);
+  if (poi) {
+    const name = city && !poi.name.includes(',') && !poi.name.includes(city) ? `${poi.name}, ${city}` : poi.name;
+    return { ...poi, name, ...(city ? { city } : {}), distance_m: 0, precision: 'poi' };
+  }
+  if (rev?.name && rev.precision && rev.precision !== 'area') return rev;
+  const street = await within(nominatimReverse(opts), 6_500, null);
+  if (street) return { ...street, city: street.city || city || undefined };
+  return rev;
 }
 
 /**

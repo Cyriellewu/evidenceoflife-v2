@@ -1,6 +1,6 @@
 import { forwardRef, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { MapPin, Navigation, Search, Loader2, X, Map as MapIcon } from 'lucide-react';
+import { Bookmark, MapPin, Navigation, Search, Loader2, X, Map as MapIcon } from 'lucide-react';
 import { LocationMapPicker } from '@/components/LocationMapPicker';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -35,8 +35,14 @@ interface LocationPopoverProps {
   onClose: () => void;
   autoLocateToken?: number;
   className?: string;
-  /** Where "Choose on map" opens: the moment's current place. Defaults to the last GPS fix. */
+  /**
+   * The moment's own place (e.g. from its photos' GPS). Searches are centred
+   * here before the device's position, "Choose on map" opens here, and a
+   * typed name is pinned here. Defaults to the last GPS fix.
+   */
   mapCenter?: { lat: number; lng: number } | null;
+  /** Where mapCenter came from, for the typed-name row's wording. */
+  centerSource?: 'photo' | 'moment';
   /** Force sheet/popover. Default: sheet on phone, popover on desktop. */
   presentation?: 'auto' | 'sheet' | 'popover';
 }
@@ -46,11 +52,14 @@ function PlaceRow({
   lang,
   onPick,
   emphasize,
+  saved,
 }: {
   place: GeoPlaceResult;
   lang: string;
   onPick: () => void;
   emphasize?: boolean;
+  /** One of the person's own places, not a map search hit. */
+  saved?: boolean;
 }) {
   const { title, subtitle } = splitPlaceLabel(place.name);
   const dist =
@@ -58,7 +67,11 @@ function PlaceRow({
       ? formatDistanceLabel(place.distance_m, lang === 'zh' ? 'zh' : 'en')
       : '';
   // The brand/operator explains why a search for "hilton" found a place not named Hilton.
-  const meta = [place.alias, subtitle || place.city, dist].filter(Boolean).join(' · ');
+  // Every row says what it is: a saved place, or where the map hit is.
+  const meta = saved
+    ? (lang === 'zh' ? '你保存过的地点' : 'One of your saved places')
+    : [place.alias, subtitle || place.city, dist].filter(Boolean).join(' · ')
+      || (lang === 'zh' ? '地图上的地点' : 'Place on the map');
 
   return (
     <button
@@ -75,30 +88,31 @@ function PlaceRow({
           emphasize ? 'bg-primary/15 text-primary' : 'bg-[hsl(var(--surface-soft))] text-muted-foreground/65',
         )}
       >
-        {emphasize ? <Navigation size={15} /> : <MapPin size={15} />}
+        {emphasize ? <Navigation size={15} /> : saved ? <Bookmark size={15} /> : <MapPin size={15} />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-subhead font-medium leading-snug text-foreground/90 line-clamp-2">
           {title || place.name}
         </span>
-        {meta && (
-          <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground/70 line-clamp-1">
-            {meta}
-          </span>
-        )}
+        <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground/70 line-clamp-1">
+          {meta}
+        </span>
       </span>
-      {dist && !subtitle && !place.city && (
-        <span className="mt-1 flex-shrink-0 text-footnote tabular-nums text-muted-foreground/55">{dist}</span>
-      )}
     </button>
   );
 }
 
 export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
-  function LocationPopover({ onSelect, onClose, autoLocateToken, className, mapCenter, presentation = 'auto' }, ref) {
+  function LocationPopover({ onSelect, onClose, autoLocateToken, className, mapCenter: mapCenterProp, centerSource = 'moment', presentation = 'auto' }, ref) {
     const { lang } = useLanguage();
     const isMobile = useIsMobile();
     const asSheet = presentation === 'sheet' || (presentation === 'auto' && isMobile);
+    // Never treat a missing / 0,0 position as the moment's place.
+    const mapCenter = mapCenterProp
+      && Number.isFinite(mapCenterProp.lat) && Number.isFinite(mapCenterProp.lng)
+      && !(mapCenterProp.lat === 0 && mapCenterProp.lng === 0)
+      ? mapCenterProp
+      : null;
 
     const [search, setSearch] = useState('');
     // Places around the person (nothing typed).
@@ -150,13 +164,15 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     }, [lang, rememberCoords]);
 
     /**
-     * Where to centre a search: the GPS fix; else the moment's own place; else
-     * the middle of the person's saved places (no prompt, no extra query).
-     * Only a real fix measures distances "from you".
+     * Where to centre a search: the moment's own place (its photos were taken
+     * there; the person may be home by now); else the GPS fix; else the middle
+     * of the person's saved places (no prompt, no extra query). Only a real
+     * fix measures distances "from you". "Search near me" still uses the fix.
      */
     const searchAnchor = useCallback((): { coords: { lat: number; lng: number } | null; isFix: boolean } => {
+      if (mapCenter) return { coords: mapCenter, isFix: false };
       if (coordsRef.current) return { coords: coordsRef.current, isFix: true };
-      return { coords: mapCenter ?? knownPlacesAnchor(getKnownPlaces()), isFix: false };
+      return { coords: knownPlacesAnchor(getKnownPlaces()), isFix: false };
     }, [mapCenter]);
 
     const runSearch = useCallback(async (q: string, coords: { lat: number; lng: number } | null, isFix: boolean) => {
@@ -284,16 +300,17 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       onClose();
     }, [onSelect, onClose, lang]);
 
-    // Save exactly what was typed, at the current position — for the places
-    // the free map data doesn't know (a new restaurant, a friend's flat).
-    // Never invent coordinates: without a real fix there is nothing to save.
+    // Use exactly what was typed as the place name — for the places the free
+    // map data doesn't know (a new restaurant, a friend's flat). The pin is the
+    // moment's own place (its photos), else the current position. Never invent
+    // coordinates: with neither, the person picks a spot on the map.
     const handleUseTyped = useCallback(() => {
       const name = search.trim();
-      const coords = coordsRef.current;
+      const coords = mapCenter ?? coordsRef.current;
       if (!name || !coords) return;
       onSelect({ name, lat: coords.lat, lng: coords.lng, category: 'other' });
       onClose();
-    }, [search, onSelect, onClose]);
+    }, [search, mapCenter, onSelect, onClose]);
 
     const chooseOnMapRow = (
       <button
@@ -373,7 +390,14 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
     );
 
     const typedName = search.trim();
-    const canSaveHere = coordsRef.current !== null;
+    const canSaveHere = mapCenter !== null || coordsRef.current !== null;
+    const typedPinNote = mapCenter
+      ? centerSource === 'photo'
+        ? (lang === 'zh' ? '位置用照片里的' : 'Pinned where the photo was taken')
+        : (lang === 'zh' ? '位置用这条记录原来的' : 'Pinned where this moment already is')
+      : canSaveHere
+        ? (lang === 'zh' ? '位置用你现在所在的地方' : 'Pinned at your current location')
+        : (lang === 'zh' ? '还没有位置：先点下方「在地图上选择」' : 'No location yet — use “Choose on map” below');
     const typedRow = hasQuery && !searchPending ? (
       <button
         type="button"
@@ -385,12 +409,10 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
         <MapPin size={15} className="flex-shrink-0 text-muted-foreground/55" />
         <span className="min-w-0 flex-1">
           <span className="block break-words text-subhead leading-snug text-muted-foreground/80">
-            {lang === 'zh' ? `把「${typedName}」存在我现在的位置` : `Save “${typedName}” at my current location`}
+            {lang === 'zh' ? `用「${typedName}」作为地点名` : `Use “${typedName}” as the place name`}
           </span>
           <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground/60">
-            {canSaveHere
-              ? (lang === 'zh' ? '地图上没找到时用' : "Use when it's not on the map")
-              : (lang === 'zh' ? '需要先定位，点下方「使用我的位置」' : 'Needs your location first — tap “Use my location” below')}
+            {typedPinNote}
           </span>
         </span>
       </button>
@@ -406,6 +428,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
                 place={r}
                 lang={lang}
                 emphasize={i === 0 && !hasQuery}
+                saved={hasQuery && i < savedMatches.length}
                 onPick={() => handleSelectResult(r)}
               />
             ))}
@@ -432,7 +455,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
             </p>
             <div className="divide-y divide-border/35">
               {savedSuggestions.map((r) => (
-                <PlaceRow key={`${r.lat}-${r.lng}-${r.name}`} place={r} lang={lang} onPick={() => handleSelectResult(r)} />
+                <PlaceRow key={`${r.lat}-${r.lng}-${r.name}`} place={r} lang={lang} saved onPick={() => handleSelectResult(r)} />
               ))}
             </div>
           </div>

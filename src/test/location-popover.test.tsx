@@ -63,8 +63,8 @@ describe('LocationPopover typed-name safety', () => {
     const typed = await screen.findByTestId('place-use-typed');
     const cafeRow = screen.getByText('Blue Cafe');
     expect(cafeRow.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(typed.textContent).toContain('Save “blue” at my current location');
-    expect(typed.textContent).toContain("Use when it's not on the map");
+    expect(typed.textContent).toContain('Use “blue” as the place name');
+    expect(typed.textContent).toContain('Pinned at your current location');
     expect(screen.getAllByTestId('place-use-typed')).toHaveLength(1);
   });
 
@@ -169,6 +169,70 @@ describe('LocationPopover search vs. nearby', () => {
     for (const el of Array.from(typed.querySelectorAll('*'))) {
       expect(el.getAttribute('class') ?? '').not.toMatch(/\btruncate\b|line-clamp/);
     }
-    expect(typed.textContent).toContain('Save “Columbia university” at my current location');
+    expect(typed.textContent).toContain('Use “Columbia university” as the place name');
+  });
+});
+
+describe('LocationPopover editing a moment that already has a place (owner: "fish eddy")', () => {
+  /** Where the moment's photos were taken (synthetic, near Union Square). */
+  const photoSpot = { lat: 40.737, lng: -73.990 };
+
+  function setupMoment(withFix = true) {
+    sessionStorage.clear();
+    if (withFix) writeCachedGeoCoords(home);
+    const onSelect = vi.fn();
+    render(
+      <LocationPopover presentation="popover" mapCenter={photoSpot} centerSource="photo" onSelect={onSelect} onClose={vi.fn()} />,
+    );
+    return { onSelect, input: screen.getByRole('searchbox') as HTMLInputElement };
+  }
+
+  it('searches around the moment\'s photo place, not where the phone is now', async () => {
+    const { input } = setupMoment();
+    await type(input, 'fish eddy');
+    expect(searchPlaces.mock.calls[0][0]).toMatchObject({ q: 'fish eddy', coords: photoSpot });
+  });
+
+  it('the typed-name row pins the name at the photo place and says so', async () => {
+    searchPlaces.mockResolvedValue([]);
+    const { input, onSelect } = setupMoment();
+    await type(input, 'fish eddy');
+    const typed = await screen.findByTestId('place-use-typed');
+    expect(typed.textContent).toContain('Use “fish eddy” as the place name');
+    expect(typed.textContent).toContain('Pinned where the photo was taken');
+    fireEvent.click(typed);
+    expect(onSelect).toHaveBeenCalledWith({ name: 'fish eddy', lat: photoSpot.lat, lng: photoSpot.lng, category: 'other' });
+  });
+
+  it('works without any GPS fix: the photo place is enough', async () => {
+    searchPlaces.mockResolvedValue([]);
+    const { input } = setupMoment(false);
+    await type(input, 'fish eddy');
+    expect(((await screen.findByTestId('place-use-typed')) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('LocationPopover rows say what they are', () => {
+  it('a map hit with no address still gets a second line', async () => {
+    searchPlaces.mockResolvedValue([{ name: 'Fishs Eddy', lat: 40.739, lng: -73.9898, category: 'grocery' }]);
+    const { input } = setup();
+    await type(input, 'fish eddy');
+    const title = await screen.findByText('Fishs Eddy');
+    expect(title.closest('button')?.textContent).toContain('Place on the map');
+  });
+
+  it('a map hit shows its street and distance', async () => {
+    searchPlaces.mockResolvedValue([{ name: 'Fishs Eddy, New York', alias: '889 Broadway', lat: 40.739, lng: -73.9898, category: 'grocery', distance_m: 320 }]);
+    const { input } = setup();
+    await type(input, 'fish eddy');
+    const title = await screen.findByText('Fishs Eddy');
+    expect(title.closest('button')?.textContent).toContain('889 Broadway · New York · 320 m');
+  });
+
+  it('the no-place message says how to pin a typed name without a location', async () => {
+    searchPlaces.mockResolvedValue([]);
+    const { input } = setup(false);
+    await type(input, 'Secret Ramen');
+    expect((await screen.findByTestId('place-use-typed')).textContent).toContain('Choose on map');
   });
 });
