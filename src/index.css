@@ -1307,7 +1307,6 @@
   .doodle-settle { animation: doodle-settle 300ms ease-out 700ms both; }
   .doodle-lightbox-photo { animation: doodle-lightbox-in 220ms ease-out both; }
   .doodle-x-in path { animation-duration: 250ms; animation-delay: 0ms; }
-  .doodle-underline-once { animation-duration: 500ms; animation-delay: 150ms; }
 }
 
 /* A dish stuck on from the food wheel presses onto the Recap page once: a slightly

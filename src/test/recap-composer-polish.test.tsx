@@ -70,7 +70,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('Recap composer', () => {
   it('placeholder uses the normal muted-foreground level (not a faded /60)', () => {
     renderToday();
-    const input = screen.getByPlaceholderText('What happened?');
+    const input = screen.getByPlaceholderText("What's new?");
     expect(input.className).toMatch(/placeholder:text-muted-foreground(\s|$)/);
     expect(input.className).not.toMatch(/placeholder:text-muted-foreground\/\d+/);
   });
@@ -103,19 +103,15 @@ describe('Recap composer', () => {
     expect(screen.getByTestId('recap-empty-voice')).toBeInTheDocument();
   });
 
-  it('the stats line is one nowrap row; extra categories sit behind a tap', async () => {
+  it('the stats line is one short line: entries and focused time, no category chip or bare "+N"', async () => {
     renderToday([
       moment({ id: 'a', text: 'Run', tags: ['fitness'], timer_started_at: `${DATE}T07:00:00`, timer_ended_at: `${DATE}T08:00:00`, timer_seconds: 3600 }),
       moment({ id: 'b', text: 'Read', tags: ['study'], timer_started_at: `${DATE}T09:00:00`, timer_ended_at: `${DATE}T09:30:00`, timer_seconds: 1800 }),
     ]);
     const line = await screen.findByTestId('recap-stats-line');
-    expect(line.className).toContain('flex-nowrap');
-    expect(line.className).not.toContain('flex-wrap');
-    const more = screen.getByTestId('recap-stats-more');
-    expect(screen.queryByTestId('recap-stats-rest')).toBeNull();
-    fireEvent.click(more);
-    expect(screen.getByTestId('recap-stats-rest')).toBeInTheDocument();
-    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(line.textContent).toMatch(/^2 moments/);
+    expect(line.textContent).not.toMatch(/fitness|study|\+\d/);
+    expect(screen.queryByTestId('recap-stats-more')).toBeNull();
   });
 
   it('day chart is labelled "Your day"', async () => {
