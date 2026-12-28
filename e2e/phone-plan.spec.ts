@@ -100,6 +100,8 @@ test.describe('Plan Tasks pane @phone', () => {
   test('Reminders-style rows: a short title stays on one line, no chevron column, one quiet meta line (owner, 2026-12-28)', async ({ page }) => {
     const title = taskTitle(page, STRESS.shortMixed);
     await title.scrollIntoViewIfNeeded();
+    // Measure with the real web fonts, not a fallback that is still swapping in.
+    await page.evaluate(() => document.fonts.ready);
     const vw = page.viewportSize()!.width;
     // At 390px and wider the owner's "Doordash NDA 和 Immigration Form" must not wrap (it did when the
     // chevron + timer columns took ~90px). 375 (iPhone SE) is allowed to wrap if the font runs wide.

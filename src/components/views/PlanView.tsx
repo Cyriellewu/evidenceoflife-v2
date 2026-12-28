@@ -748,7 +748,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     <div
       className={cn(
         // min-h (not a fixed height) on desktop too: titles wrap instead of being cut, so a long one may need more than 50px.
-        "group relative flex w-full select-none items-start gap-3 px-1.5 md:items-center",
+        "group relative flex w-full select-none items-start gap-2 px-1.5 md:gap-3 md:items-center",
         // Reminders density: ~44px for a bare one-line task, ~60px with a meta line.
         "min-h-11 py-2 md:min-h-[44px] md:py-1.5"
       )}
