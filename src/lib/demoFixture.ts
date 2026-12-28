@@ -144,6 +144,8 @@ export function buildStressCarriedTodos(day: string): Todo[] {
     mk(1, 2, '整理相册然后把作品集投递给三家出版社', 'afternoon', ['work']),
     mk(2, 4, 'Sign the NDA and send the immigration paperwork back to the recruiter', 'evening', ['admin']),
     mk(3, 4, 'Budget', 'evening', []),
+    // Owner's real row (2026-12-28): short mixed zh/en title that must fit one line at 390px.
+    mk(4, 8, 'Doordash NDA 和 Immigration Form', 'evening', ['work']),
   ];
 }
 

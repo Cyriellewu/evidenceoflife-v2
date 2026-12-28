@@ -382,14 +382,34 @@ describe('PlanView task row title height', () => {
     expect(p).toHaveAttribute('title', 'Draft project notes');
   });
 
-  it('gives the row actions a 44px phone hit area while keeping the desktop size', async () => {
+  it('Reminders-style row: no chevron column; the step count toggles steps and the timer is one 44px target', async () => {
     renderPlan();
     const title = await screen.findByText('Draft project notes');
     const row = title.closest('[draggable]') as HTMLElement;
+    // Owner 2026-12-28: the chevron column squeezed titles onto two lines. A task
+    // with steps opens them from its step count on the meta line.
     const expand = within(row).getByRole('button', { name: 'Expand steps' });
-    expect(expand).toHaveClass('h-11', 'w-11', 'md:h-[28px]', 'md:w-[28px]');
+    expect(expand).toHaveAttribute('data-testid', 'plan-task-progress');
+    expect(within(row).getByTestId('plan-task-meta').contains(expand)).toBe(true);
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(expand);
+    expect(within(row).getByRole('button', { name: 'Collapse steps' })).toHaveAttribute('aria-expanded', 'true');
+    // Title is regular weight (no bold serif).
+    expect(title.closest('p')!.className).not.toMatch(/font-(semibold|bold)/);
     const timer = within(row).getByTestId('task-timer-button');
     expect(timer).toHaveClass('h-11', 'w-11', 'md:h-[34px]', 'md:w-[34px]');
+    expect(timer).toHaveAccessibleName();
+  });
+
+  it('a task without steps has no phone chevron: "Add steps" is desktop-hover only and in the long-press menu', async () => {
+    restingExtra = true;
+    renderPlan();
+    const title = await screen.findByText('Reopened errand');
+    const row = title.closest('[draggable]') as HTMLElement;
+    const add = within(row).getByRole('button', { name: 'Add steps' });
+    expect(add.className).toMatch(/(^|\s)hidden(\s|$)/);
+    expect(add.className).toContain('md:flex');
+    expect(within(row).queryByRole('button', { name: 'Expand steps' })).toBeNull();
   });
 
   it('wraps expanded step titles instead of truncating them', async () => {
@@ -626,7 +646,7 @@ describe('PlanView task delete on phone (owner report)', () => {
     fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: 'Water the plants' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
     const card = (await screen.findByText('Water the plants')).closest('[data-testid="plan-task-card"]') as HTMLElement;
-    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Add steps' }));
     const panel = within(card).getByTestId('plan-task-steps');
     // A task with no steps asks for the first tiny step instead.
     expect(within(panel).getByPlaceholderText("What's the first tiny step?")).toBeInTheDocument();
@@ -645,7 +665,7 @@ describe('PlanView task delete on phone (owner report)', () => {
     fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: 'Book the dentist' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
     const card = (await screen.findByText('Book the dentist')).closest('[data-testid="plan-task-card"]') as HTMLElement;
-    fireEvent.click(within(card).getByRole('button', { name: 'Expand steps' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Add steps' }));
     const input = within(card).getByPlaceholderText("What's the first tiny step?");
     fireEvent.paste(input, { clipboardData: { getData: () => 'https://example.com/booking' } });
     expect(await within(card).findByText('example.com')).toBeInTheDocument();

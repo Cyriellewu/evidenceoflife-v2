@@ -54,20 +54,22 @@ describe('PlanDrift', () => {
   const untouched = todo({ id: 'skip', title: 'Write outro', timer_started_at: iso(11), timer_ended_at: iso(12) });
 
   for (const collapsed of [true, false]) {
-    it(`states planned and actual time, with no % or skipped count (${collapsed ? 'collapsed' : 'open'})`, () => {
+    it(`states one focused figure: no planned-vs-actual pair, no % or skipped count (${collapsed ? 'collapsed' : 'open'})`, () => {
       render(
         <LanguageProvider>
           <PlanDrift allTodos={[done, untouched]} completedTodos={[done]} allMoments={[]} todayDateStr={day} defaultCollapsed={collapsed} />
         </LanguageProvider>,
       );
       const text = document.body.textContent ?? '';
-      expect(text).toMatch(/Planned 2h · Actual 1h/);
+      // PM audit 2026-12-28: "Planned … · Actual …" contradicted the focused total and is a you-should-have comparison.
+      expect(text).toMatch(/1h\s*focused/);
+      expect(text).not.toMatch(/Planned \d|Actual \d/);
       expect(text).not.toMatch(/\d+%/);
       expect(text).not.toMatch(/\d+ skipped/);
     });
   }
 
-  it('Chinese: 计划 · 实际, no 计划时间的 %', () => {
+  it('Chinese: one 专注 figure, no 计划 · 实际 pair and no 计划时间的 %', () => {
     localStorage.setItem('app-language', 'zh');
     render(
       <LanguageProvider>
@@ -75,7 +77,8 @@ describe('PlanDrift', () => {
       </LanguageProvider>,
     );
     const text = document.body.textContent ?? '';
-    expect(text).toContain('计划 2h · 实际 1h');
+    expect(text).toContain('专注');
+    expect(text).not.toMatch(/计划 \d|实际 \d/);
     expect(text).not.toContain('计划时间的');
     expect(text).not.toContain('项没赶上');
   });
