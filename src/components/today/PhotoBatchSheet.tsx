@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpToLine, MapPin } from 'lucide-react';
+import { MoreHorizontal, X } from 'lucide-react';
 import { parseISO } from 'date-fns';
 import { toast } from 'sonner';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -8,10 +8,8 @@ import { LocationPopover } from '@/components/LocationPopover';
 import { StorageImage } from '@/components/StorageImage';
 import { AboutTodaySplit } from '@/components/today/AboutTodaySplit';
 import type { DaySplitResult } from '@/lib/daySplit';
-import { getBatchUi } from '@/lib/batchUi';
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
-import { DoodleUnderline } from '@/components/DoodleCircle';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -24,10 +22,12 @@ import { cn } from '@/lib/utils';
 import type { PhotoBatch } from '@/hooks/usePhotoBatchOffer';
 
 // Sort a night's photos into moments. The batch was read locally (EXIF time
-// and GPS); this sheet shows the proposal as a quiet list in the Recap's own
-// ink: time, place, photo count, the thumbnails and one optional line per
-// moment. Nothing is written until "Save N moments", which adds them one by
-// one through the normal moment path and keeps any that failed on screen.
+// and GPS); this sheet has one job: confirm the groups and save. Photos first,
+// the UI recedes (owner: "简洁为上", Apple Photos): a title with the count, then
+// per moment one quiet line (time · place) over a row of thumbnails. Merging and
+// a line of words sit behind the moment's ⋯. Nothing is written until "Save",
+// which adds the moments one by one through the normal moment path and keeps
+// any that failed on screen.
 
 export interface BatchMomentInput {
   date: string;
@@ -52,13 +52,15 @@ export interface PhotoBatchSheetProps {
 
 const coordKey = (c: { lat: number; lng: number }) => `${c.lat.toFixed(4)},${c.lng.toFixed(4)}`;
 
-/** A soft rounded fill: the sheet's tappable controls (place, merge, photo actions). */
+/** A soft rounded fill: the actions that appear only after tapping a photo or ⋯. */
 const CHIP = 'inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-3 font-handwriting text-subhead text-foreground/85 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-40';
 
-/** The moment's line: a field that grows with the text, so a split caption is never cut off. */
-function CaptionField({ value, onChange, disabled, placeholder, label }: {
+/** The moment's line: reads as a muted line of text, tap to edit; grows so a split caption is never cut. */
+function CaptionField({ value, onChange, onBlur, autoFocus, disabled, placeholder, label }: {
   value: string;
   onChange: (v: string) => void;
+  onBlur?: () => void;
+  autoFocus?: boolean;
   disabled?: boolean;
   placeholder: string;
   label: string;
@@ -76,12 +78,14 @@ function CaptionField({ value, onChange, disabled, placeholder, label }: {
       data-testid="batch-caption"
       value={value}
       disabled={disabled}
+      autoFocus={autoFocus}
       rows={1}
       onChange={e => onChange(e.currentTarget.value.replace(/\n/g, ' '))}
+      onBlur={onBlur}
       placeholder={placeholder}
       aria-label={label}
       maxLength={280}
-      className="mt-3 block w-full resize-none overflow-hidden rounded-[10px] border border-input bg-card px-3 py-2 font-handwriting text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-50"
+      className="mt-0.5 block w-full resize-none overflow-hidden rounded-sm bg-transparent p-0 text-subhead leading-relaxed text-muted-foreground placeholder:text-muted-foreground/60 focus:text-foreground focus-visible:outline-none disabled:opacity-50"
     />
   );
 }
@@ -113,7 +117,7 @@ export function PhotoBatchSheet({ open, onOpenChange, ...rest }: PhotoBatchSheet
   const isMobile = useIsMobile();
   const title = t('batch.title');
   const body = rest.batch ? (
-    <PhotoBatchBody key={[...rest.batch.files.keys()].join('|')} title={title} Title={isMobile ? DrawerTitle : DialogTitle} onClose={() => onOpenChange(false)} {...rest} batch={rest.batch} />
+    <PhotoBatchBody key={[...rest.batch.files.keys()].join('|')} Title={isMobile ? DrawerTitle : DialogTitle} onClose={() => onOpenChange(false)} {...rest} batch={rest.batch} />
   ) : null;
 
   if (isMobile) {
@@ -147,9 +151,8 @@ export function PhotoBatchSheet({ open, onOpenChange, ...rest }: PhotoBatchSheet
   );
 }
 
-function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment, onSaved }: Omit<PhotoBatchSheetProps, 'open' | 'onOpenChange' | 'batch'> & {
+function PhotoBatchBody({ batch, Title, onClose, nameCoords, onAddMoment, onSaved }: Omit<PhotoBatchSheetProps, 'open' | 'onOpenChange' | 'batch'> & {
   batch: PhotoBatch;
-  title: string;
   Title: typeof DialogTitle | typeof DrawerTitle;
   onClose: () => void;
 }) {
@@ -163,13 +166,13 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
   // A place the person chose for a moment (its photos had none, or it could not be named).
   const [manualPlaces, setManualPlaces] = useState<Record<string, CapturePlace>>({});
   const [pickingFor, setPickingFor] = useState<string | null>(null);
+  // The moment whose ⋯ is open, and the one whose line is being written.
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [writing, setWriting] = useState<string | null>(null);
   // Captions the split filled in (a later split may replace them; the person's own never).
   const [splitFilled, setSplitFilled] = useState<Record<string, string>>({});
   // A place the person named for a moment in "About today".
   const [placeHints, setPlaceHints] = useState<Record<string, string>>({});
-  const ui = useMemo(() => getBatchUi(), []);
-  const [gpsHelp, setGpsHelp] = useState(false);
-  const anyWithoutGps = useMemo(() => batch.groups.some(g => g.photos.some(p => !p.gps)), [batch.groups]);
   const thumbs = useObjectUrls(batch.files);
   const placeJobs = useRef(new Map<string, Promise<CapturePlace | null>>());
   const mounted = useRef(true);
@@ -215,9 +218,8 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
     setSplitFilled(filled);
     setPlaceHints(hints);
   };
-  const edit = (next: BatchGroup[]) => { setGroups(next); setPicked(null); setFailed(0); };
+  const edit = (next: BatchGroup[]) => { setGroups(next); setPicked(null); setMenuFor(null); setFailed(0); };
   const n = groups.length;
-  const countLabel = (k: number) => t(k === 1 ? 'batch.photoOne' : 'batch.photoMany').replace('{n}', String(k));
 
   const save = async () => {
     if (saving || n === 0) return;
@@ -255,26 +257,25 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
 
   return (
     <div data-testid="photo-batch" className="flex min-h-0 flex-1 flex-col">
-      <div className="px-5 pt-4">
-        <Title className="font-handwriting text-title3 font-normal text-foreground">
-          <span className="relative inline-block pb-1">{title}<DoodleUnderline /></span>
+      <div className="flex items-center justify-between gap-3 px-5 pt-4">
+        <Title data-testid="batch-title" className="font-handwriting text-title3 font-normal text-foreground">
+          {t(n === 1 ? 'batch.titleOne' : 'batch.titleMany').replace('{n}', String(n))}
         </Title>
-        <p data-testid="batch-subtitle" className="mt-1 text-footnote text-muted-foreground">{t(n === 1 ? 'batch.subtitleOne' : 'batch.subtitleMany').replace('{n}', String(n))}</p>
-        {anyWithoutGps && (
-          <p data-testid="batch-no-gps" className="text-footnote text-muted-foreground">
-            {t('batch.noGps')}{' '}
-            <button type="button" data-testid="batch-no-gps-why" aria-expanded={gpsHelp} onClick={() => setGpsHelp(v => !v)} className="inline-flex min-h-9 items-center rounded-sm px-1 text-foreground/85 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
-              {t('batch.noGpsWhy')}
-            </button>
-          </p>
-        )}
-        {anyWithoutGps && gpsHelp && <p data-testid="batch-no-gps-help" className="text-footnote text-muted-foreground">{t('batch.noGpsHelp')}</p>}
+        <button
+          type="button"
+          data-testid="batch-close"
+          onClick={onClose}
+          disabled={saving}
+          aria-label={t('batch.cancel')}
+          className="-mr-2 inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-40"
+        >
+          <X size={20} aria-hidden />
+        </button>
       </div>
 
-      {/* pb: the last moment's caption and notes scroll fully clear of the footer. */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-2">
+      {/* pb: the last moment scrolls fully clear of the footer. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
       <AboutTodaySplit
-        variant={ui}
         disabled={saving}
         groups={groups.map((g, index) => {
           const span = groupSpan(g);
@@ -283,78 +284,103 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
         })}
         onSplit={applySplit}
       />
-      <ol>
+      <ol className="mt-4 space-y-8">
         {groups.map((g, gi) => {
           const span = groupSpan(g);
           const photoPlace = span.gps ? places[coordKey(span.gps)] : null;
           const place = manualPlaces[g.id] ?? photoPlace;
           // Still naming the photos' place: say nothing yet. No GPS, or no name for it: offer to add one.
           const placePending = !manualPlaces[g.id] && !!span.gps && photoPlace === undefined;
+          // A place they named in "About today", offered only where the photos gave none.
+          const hint = !place?.name ? placeHints[g.id] : undefined;
           const prevDate = gi > 0 ? groupSpan(groups[gi - 1]).dateKey : null;
           const showDate = gi === 0 ? groups.some(o => groupSpan(o).dateKey !== span.dateKey) : prevDate !== span.dateKey;
-          const time = span.untimed ? t('batch.noTime') : `${span.start}${span.end && span.end !== span.start ? `–${span.end}` : ''}`;
+          const time = span.untimed ? t('batch.noTime') : span.start;
           const pickedIndex = g.photos.findIndex(p => p.id === picked);
+          const menuOpen = menuFor === g.id;
+          const showCaption = !!g.caption || writing === g.id;
           return (
-            <li
-              key={g.id}
-              data-testid="batch-group"
-              className={cn(ui === 'b' ? 'mt-3 rounded-2xl bg-muted/50 p-3' : cn('py-4', gi > 0 && 'border-t border-border/40'))}
-            >
+            <li key={g.id} data-testid="batch-group">
               {showDate && (
-                <p data-testid="batch-group-date" className="pb-1 text-footnote text-muted-foreground">
+                <p data-testid="batch-group-date" className="pb-0.5 text-footnote text-muted-foreground">
                   {formatDate(parseISO(span.dateKey), lang === 'zh' ? 'M月d日 EEEE' : 'EEEE, MMM d')}
                 </p>
               )}
-              {/* One line: time on the left, photo count on the right. Never wraps into an orphan "·". */}
-              <div className="flex items-baseline justify-between gap-3">
-                <span data-testid="batch-group-time" className="whitespace-nowrap font-handwriting text-headline tabular-nums text-foreground">
-                  {span.weak && <span aria-hidden title={t('batch.weakTime')}>≈</span>}{time}
+              {/* One quiet line: time · place, and the moment's ⋯. Never wraps (the place truncates). */}
+              <div className="flex min-h-9 items-center gap-1.5 text-subhead">
+                <span
+                  data-testid="batch-group-time"
+                  title={span.weak ? t('batch.weakTime') : undefined}
+                  className="whitespace-nowrap tabular-nums text-foreground"
+                >
+                  {span.weak && <span aria-hidden>≈</span>}{time}
                 </span>
-                <span data-testid="batch-group-count" className="whitespace-nowrap text-footnote text-muted-foreground">{countLabel(g.photos.length)}</span>
-              </div>
-              {(span.weak || span.untimed) && (
-                <p data-testid="batch-group-note" className="text-footnote text-muted-foreground">{t(span.untimed ? 'batch.noTimeHint' : 'batch.weakTime')}</p>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {/* Still naming the photos' place: no chip yet. */}
                 {!placePending && (
-                  <button
-                    type="button"
-                    data-testid={place?.name ? 'batch-group-place' : 'batch-add-place'}
-                    disabled={saving}
-                    aria-expanded={pickingFor === g.id}
-                    onClick={() => setPickingFor(pickingFor === g.id ? null : g.id)}
-                    className={cn(CHIP, 'min-w-0 max-w-full', place?.name ? 'text-foreground' : 'text-foreground/80')}
-                  >
-                    <MapPin size={15} aria-hidden className="flex-shrink-0 text-[hsl(var(--habit-hue-sage))]" />
-                    <span className="min-w-0 break-words text-left">{place?.name ?? t('batch.addPlace')}</span>
-                  </button>
+                  <>
+                    <span aria-hidden className="text-muted-foreground/60">·</span>
+                    {hint ? (
+                      <button
+                        type="button"
+                        data-testid="batch-place-hint-use"
+                        disabled={saving}
+                        onClick={() => {
+                          // The photos' own position under the name they gave; without GPS, pick it on the map.
+                          if (span.gps) setManualPlaces(prev => ({ ...prev, [g.id]: { name: hint, lat: span.gps!.lat, lng: span.gps!.lng, category: 'other' } }));
+                          else setPickingFor(g.id);
+                        }}
+                        className="min-w-0 truncate rounded-sm text-left text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                      >
+                        {t('batch.placeHintAdd').replace('{place}', hint)}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid={place?.name ? 'batch-group-place' : 'batch-add-place'}
+                        disabled={saving}
+                        aria-expanded={pickingFor === g.id}
+                        onClick={() => setPickingFor(pickingFor === g.id ? null : g.id)}
+                        className={cn(
+                          'min-w-0 truncate rounded-sm text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+                          place?.name ? 'text-foreground/80' : 'text-muted-foreground',
+                        )}
+                      >
+                        {place?.name ?? t('batch.addPlace')}
+                      </button>
+                    )}
+                  </>
                 )}
-                {gi > 0 && (
-                  <button type="button" data-testid="batch-merge-up" disabled={saving} onClick={() => edit(mergeWithPrevious(groups, gi))} className={cn(CHIP, 'ml-auto bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground')}>
-                    <ArrowUpToLine size={15} aria-hidden className="flex-shrink-0" />
-                    {t('batch.mergeUp')}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  data-testid="batch-more"
+                  disabled={saving}
+                  aria-expanded={menuOpen}
+                  aria-label={t('batch.more')}
+                  onClick={() => setMenuFor(menuOpen ? null : g.id)}
+                  className="-mr-2 ml-auto inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-40"
+                >
+                  <MoreHorizontal size={18} aria-hidden />
+                </button>
               </div>
-              {placeHints[g.id] && placeHints[g.id] !== place?.name && (
-                <p data-testid="batch-place-hint" className="mt-1 flex flex-wrap items-center gap-x-2 text-footnote text-muted-foreground">
-                  <span>{t('batch.placeHint').replace('{place}', placeHints[g.id])}</span>
-                  <button
-                    type="button"
-                    data-testid="batch-place-hint-use"
-                    disabled={saving}
-                    onClick={() => {
-                      const name = placeHints[g.id];
-                      // The photos' own position under the name they gave; without GPS, pick it on the map.
-                      if (span.gps) setManualPlaces(prev => ({ ...prev, [g.id]: { name, lat: span.gps!.lat, lng: span.gps!.lng, category: 'other' } }));
-                      else setPickingFor(g.id);
-                    }}
-                    className={cn(CHIP, 'h-8')}
-                  >
-                    {span.gps ? t('batch.placeHintUse') : t('batch.placeHintPick')}
-                  </button>
-                </p>
+              {menuOpen && (
+                <div data-testid="batch-moment-actions" className="mb-1 flex flex-wrap gap-2">
+                  {!showCaption && (
+                    <button type="button" data-testid="batch-add-caption" onClick={() => { setWriting(g.id); setMenuFor(null); }} className={CHIP}>{t('batch.addLine')}</button>
+                  )}
+                  {gi > 0 && (
+                    <button type="button" data-testid="batch-merge-up" onClick={() => edit(mergeWithPrevious(groups, gi))} className={CHIP}>{t('batch.mergeUp')}</button>
+                  )}
+                </div>
+              )}
+              {showCaption && (
+                <CaptionField
+                  value={g.caption}
+                  disabled={saving}
+                  autoFocus={writing === g.id}
+                  onChange={v => setGroups(prev => prev.map(o => (o.id === g.id ? { ...o, caption: v } : o)))}
+                  onBlur={() => setWriting(w => (w === g.id ? null : w))}
+                  placeholder={t('batch.caption')}
+                  label={`${t('batch.caption')} ${time}`}
+                />
               )}
               {pickingFor === g.id && (
                 <LocationPopover
@@ -366,8 +392,8 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
                 />
               )}
 
-              {/* An even grid: every thumbnail the same square, rows aligned, nothing else inside it. */}
-              <div data-testid="batch-photo-grid" className={cn('mt-3 grid gap-1.5', ui === 'b' ? 'grid-cols-3' : 'grid-cols-4')}>
+              {/* Photos first: one row of even rounded thumbnails, sideways when there are many. */}
+              <div data-testid="batch-photo-grid" className="-mx-5 mt-2 flex gap-1.5 overflow-x-auto overscroll-x-contain px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {g.photos.map((p, pi) => (
                   <button
                     key={p.id}
@@ -378,7 +404,7 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
                     disabled={saving}
                     onClick={() => setPicked(picked === p.id ? null : p.id)}
                     className={cn(
-                      'relative aspect-square w-full overflow-hidden rounded-lg bg-muted/40 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 active:scale-95',
+                      'relative h-28 w-28 flex-shrink-0 overflow-hidden rounded-xl bg-muted/40 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 active:scale-95',
                       picked === p.id && 'ring-2 ring-primary',
                     )}
                   >
@@ -401,29 +427,20 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
                   <button type="button" data-testid="batch-remove" onClick={() => edit(removePhoto(groups, gi, pickedIndex))} className={CHIP}>{t('batch.leaveOut')}</button>
                 </div>
               )}
-
-              <CaptionField
-                value={g.caption}
-                disabled={saving}
-                onChange={v => setGroups(prev => prev.map(o => (o.id === g.id ? { ...o, caption: v } : o)))}
-                placeholder={t('batch.caption')}
-                label={`${t('batch.caption')} ${time}`}
-              />
             </li>
           );
         })}
       </ol>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-t border-border/40 px-5 pt-3">
+      <div className="px-5 pt-3">
         {failed > 0 && !saving && (
-          <p data-testid="batch-failed" role="status" className="mr-auto text-footnote text-destructive">{t('batch.failed').replace('{n}', String(failed))}</p>
+          <p data-testid="batch-failed" role="status" className="pb-2 text-center text-footnote text-destructive">{t('batch.failed').replace('{n}', String(failed))}</p>
         )}
-        <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>{t('batch.cancel')}</Button>
-        <Button type="button" data-testid="batch-save" onClick={() => void save()} disabled={saving || n === 0}>
+        <Button type="button" data-testid="batch-save" className="h-12 w-full" onClick={() => void save()} disabled={saving || n === 0}>
           {progress
             ? t('batch.saving').replace('{i}', String(progress.i)).replace('{n}', String(progress.n))
-            : t(n === 1 ? 'batch.saveOne' : 'batch.saveMany').replace('{n}', String(n))}
+            : t('batch.save')}
         </Button>
       </div>
     </div>
