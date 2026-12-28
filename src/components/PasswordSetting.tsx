@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { isImeEnter } from '@/lib/utils';
-import { ChevronRight, KeyRound, Loader2 } from 'lucide-react';
+import { KeyRound, Loader2 } from 'lucide-react';
+import { ROW_CLASS, RowBody, RowChevron } from '@/components/profile/settingsList';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -46,11 +47,11 @@ export function PasswordSetting({ lang, email, variant = 'pill' }: { lang: strin
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-[48px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-secondary/40"
+        className={`${ROW_CLASS} transition-colors hover:bg-secondary/40`}
       >
-        <KeyRound size={17} className="flex-shrink-0 text-muted-foreground" />
-        <span className="flex-1 text-subhead text-foreground">{zh ? '设置登录密码' : 'Set a password'}</span>
-        <ChevronRight size={16} className="text-muted-foreground/50" />
+        <RowBody icon={KeyRound} hue="cream" label={zh ? '设置登录密码' : 'Set a password'}>
+          <RowChevron />
+        </RowBody>
       </button>
     );
   }

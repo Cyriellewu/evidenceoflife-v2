@@ -6,8 +6,6 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invo
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: null, isDemo: true, authReady: true }) }));
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: null }) }));
 vi.mock('@/hooks/useDues', () => ({ useDues: () => ({ dues: [] }) }));
-vi.mock('@/components/today/LifeHeatmap', () => ({ LifeHeatmap: () => null }));
-vi.mock('@/components/views/LifeCalendar', () => ({ LifeCalendar: () => null }));
 vi.mock('@/components/StorageImage', () => ({ StorageImage: () => null }));
 
 import { ProfileView } from '@/components/views/ProfileView';
@@ -28,7 +26,7 @@ afterEach(cleanup);
 describe('Everyday keepsakes live in Profile, travel stamps in Map', () => {
   it('Profile has one Collection entry that opens the keepsakes page', () => {
     const onOpenCollection = vi.fn();
-    wrap(<ProfileView stats={stats} moments={[]} dayRecords={new Map()} getMomentsForDate={() => []} onOpenCollection={onOpenCollection} />);
+    wrap(<ProfileView stats={stats} moments={[]} onOpenCollection={onOpenCollection} />);
     expect(screen.getByRole('heading', { name: 'Collection' })).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('profile-collection'));
     expect(onOpenCollection).toHaveBeenCalledTimes(1);
@@ -44,7 +42,7 @@ describe('Everyday keepsakes live in Profile, travel stamps in Map', () => {
     const moments = [
       keepsake('a', '2025-01-01', 'Joe Coffee'), keepsake('b', '2025-01-02', 'Low Library'),
     ];
-    wrap(<ProfileView stats={stats} moments={moments} dayRecords={new Map()} getMomentsForDate={() => []} onOpenCollection={onOpenCollection} />);
+    wrap(<ProfileView stats={stats} moments={moments} onOpenCollection={onOpenCollection} />);
     expect(screen.queryByTestId('profile-collection-item')).toBeNull();
     expect(screen.queryByTestId('profile-collection-row')).toBeNull();
     expect(screen.queryByTestId('postmark-stamp')).toBeNull();
@@ -56,7 +54,7 @@ describe('Everyday keepsakes live in Profile, travel stamps in Map', () => {
 
   it('Profile entry is in Chinese too', () => {
     localStorage.setItem('app-language', 'zh');
-    wrap(<ProfileView stats={stats} moments={[]} dayRecords={new Map()} getMomentsForDate={() => []} onOpenCollection={vi.fn()} />);
+    wrap(<ProfileView stats={stats} moments={[]} onOpenCollection={vi.fn()} />);
     expect(screen.getByRole('heading', { name: '收藏' })).toBeInTheDocument();
   });
 
