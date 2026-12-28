@@ -83,6 +83,7 @@ const translations: Record<string, Record<Lang, string>> = {
   'plan.workTypeHeading': { zh: '工作类型', en: 'Work Type' },
   'plan.expandSteps': { zh: '展开步骤', en: 'Expand steps' },
   'plan.collapseSteps': { zh: '收起步骤', en: 'Collapse steps' },
+  'plan.addSteps': { zh: '添加步骤', en: 'Add steps' },
   'plan.stepComplete': { zh: '标记步骤完成', en: 'Mark step complete' },
   'plan.stepIncomplete': { zh: '标记步骤未完成', en: 'Mark step incomplete' },
   'plan.saveTime': { zh: '保存时间', en: 'Save time' },

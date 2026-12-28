@@ -7,6 +7,8 @@ export const STRESS = {
   longZh: '面试准备：和平台团队讨论系统设计与集成方案的完整复习清单',
   stepsTask: 'Quarterly reimbursement paperwork for the Montgomery-Featherstonehaugh offsite',
   walk: 'Walk',
+  /** Owner's real row (carried over, evening): short enough to fit one line at 390px. */
+  shortMixed: 'Doordash NDA 和 Immigration Form',
 } as const;
 
 /** Open the demo with the adversarial synthetic data. */

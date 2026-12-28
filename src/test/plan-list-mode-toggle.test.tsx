@@ -5,13 +5,15 @@ import { PlanListModeToggle, PLAN_LIST_MODE_KEY, readPlanListMode } from '@/comp
 describe('PlanListModeToggle', () => {
   beforeEach(() => { try { localStorage.removeItem(PLAN_LIST_MODE_KEY); } catch { /* ignore */ } });
 
-  it('is ink on the page (no glass pill) with named tabs, the current one underlined', () => {
+  it('is a quiet segmented icon pair with named tabs: no glass, border or underline mark (owner, 2026-12-28)', () => {
     render(<PlanListModeToggle />);
     const list = screen.getByRole('tablist', { name: /List layout|列表布局/ });
-    expect(list.className).not.toMatch(/glass|border|bg-/);
+    expect(list.className).not.toMatch(/glass|border/);
     expect(screen.queryByTestId('sliding-thumb')).toBeNull();
-    expect(screen.getByTestId('plan-list-mode-flat').querySelector('[data-testid="plan-list-mode-mark"]')).not.toBeNull();
-    expect(screen.getByTestId('plan-list-mode-grouped').querySelector('[data-testid="plan-list-mode-mark"]')).toBeNull();
+    expect(screen.queryByTestId('plan-list-mode-mark')).toBeNull();
+    // The current segment is a faint step, not a coloured fill.
+    expect(screen.getByTestId('plan-list-mode-flat').className).toMatch(/bg-foreground\/\[0\.09\]/);
+    expect(screen.getByTestId('plan-list-mode-grouped').className).not.toMatch(/bg-foreground/);
     const [flat, grouped] = screen.getAllByRole('tab');
     expect(flat).toHaveAccessibleName();
     expect(grouped).toHaveAccessibleName();

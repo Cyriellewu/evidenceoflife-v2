@@ -810,3 +810,15 @@ Owner, on an iPhone with many photos picked: the batch sheet ("分成几个瞬�
   - **b:** the split is the composer's own send button (one field, one action). Each moment sits on a soft rounded `bg-muted/50` fill; photos sit in a 3-column grid (bigger thumbnails).
 - **Rejected:** underlined text-link actions, an underline-only textarea, the orphan "·", the long location help paragraph, and silent mic failures.
 - **Not verified:** a real iPhone. The cause on the owner's phone at that moment is most likely the mic being held by their voice call (the orange mic dot was on); the new messages will now say which case it is.
+
+## Plan task rows, Reminders-style (owner, 2026-12-28)
+
+Owner, real iPhone, Plan/Tasks in dark: "Doordash NDA 和 Immigration Form" wrapped to two lines because a chevron column and a timer column took ~90px beside the title; rows were bold serif with pill tags under the date, 2–3 lines each, and the page read as "messy" and "loose".
+
+- **Title owns the width.** No chevron column. A task with steps opens them from its step count on the meta line ("▬ 1/3"); a task without steps gets "Add steps" from the long-press / right-click menu (desktop also shows a quiet chevron on row hover). The timer stays a single 44px target at the right edge, with no extra column padding. Titles are never truncated; they wrap only when genuinely longer than the full width.
+- **Regular weight title** (font-serif, `text-subhead`, no semibold), so it matches the type scale of the rest of Plan.
+- **One quiet meta line** under the title, shown only when there is something to say: date, status, tag, work type as small muted text. Tags keep look b's colours but lose the chip fill: the icon carries the tag colour, the word is muted ink. A free-typed tag with no colour of its own (e.g. "面试") takes the colour of the category its title reads as (its icon stays the plain tag mark), so zh tags are no longer a near-invisible grey.
+- **Rhythm:** ~44px for a bare one-line task, ~60px with a meta line; tighter section headers ("Evening 4 ⌄ +") and section gaps; the notes sticky sits closer to the list.
+- **List/grouped switch** is a quiet segmented icon pair (faint track, the current icon on a slightly lighter step) at the right end of the Done row. **Rejected:** the pen-stroke underline toggle floating alone on its own row.
+- **Plan footer** keeps one figure, "1h 43m focused". **Rejected (PM audit):** "Planned 1h 20m · Actual 46m" beside it: the numbers read as contradicting the focused total, and planned-vs-actual is a you-should-have comparison the no-shame rule bans.
+- No-shame still holds: a carried date stays muted grey, never red or "overdue".
