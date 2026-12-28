@@ -61,6 +61,24 @@ export function dictationText(finals: string, interim: string): string {
 
 export type DictationState = 'idle' | 'listening' | 'error';
 
+/**
+ * The i18n key that says, in plain words, why dictation stopped. Every error
+ * the engine reports gets a line: a silent failure looks exactly like a mic
+ * that was never tapped. Codes from the Web Speech API (`SpeechRecognitionErrorEvent.error`).
+ */
+export function dictationErrorKey(error: string): string {
+  switch (error) {
+    case 'not-allowed': return 'dictation.errPermission';
+    // iOS gives this when Siri / dictation is off, and often in a home-screen web app.
+    case 'service-not-allowed': return 'dictation.errService';
+    // Another app holds the mic (a phone or video call), or there is no mic.
+    case 'audio-capture': return 'dictation.errBusy';
+    case 'network': return 'dictation.errNetwork';
+    case 'language-not-supported': return 'dictation.errLanguage';
+    default: return 'dictation.errOther';
+  }
+}
+
 export function useDictation(hintLang: string) {
   const [lang, setLangState] = useState<DictationLang>(() => readDictationLang(hintLang));
   const langRef = useRef(lang);

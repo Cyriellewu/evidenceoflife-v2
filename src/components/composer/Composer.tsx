@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { InkWaveform } from '@/components/InkWaveform';
 import { ArrowUp, Check, Loader2, ListChecks, Mic, X } from 'lucide-react';
-import { useDictation } from '@/hooks/useDictation';
+import { dictationErrorKey, useDictation } from '@/hooks/useDictation';
 import { joinSpoken } from '@/lib/dictationLang';
 import { cn, isEnterSubmit } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -73,6 +73,8 @@ export interface ComposerProps {
   /** Hide the send button (host provides its own submit control). */
   hideSend?: boolean;
   sendLabel?: string;
+  /** data-testid for the send button. */
+  sendTestId?: string;
   /** Icon on the send button (default ↑). Editing uses ✓. */
   sendIcon?: ReactNode;
   /** Max visible lines before the text scrolls: phone / desktop. */
@@ -127,6 +129,7 @@ export function Composer({
   disabled,
   hideSend,
   sendLabel = 'Send',
+  sendTestId,
   sendIcon,
   onSendLongPress,
   fade,
@@ -239,6 +242,7 @@ export function Composer({
           icon={sendIcon}
           onSubmit={onSubmit}
           onLongPress={onSendLongPress}
+          testId={sendTestId}
           ruled={ruled}
           className={tap}
         />
@@ -346,9 +350,10 @@ export function Composer({
 
 /** Send button. A long press (or right-click) runs `onLongPress` instead of sending. */
 function SendButton({
-  sendable, loading, label, icon, onSubmit, onLongPress, className, ruled,
+  sendable, loading, label, icon, onSubmit, onLongPress, className, ruled, testId,
 }: {
   ruled?: boolean;
+  testId?: string;
   sendable: boolean;
   loading?: boolean;
   label: string;
@@ -380,6 +385,7 @@ function SendButton({
       <button
         type="button"
         data-send
+        data-testid={testId}
         onClick={() => { if (fired.current) { fired.current = false; return; } if (sendable) onSubmit(); }}
         disabled={!sendable}
         aria-label={label}
@@ -440,20 +446,35 @@ export function ComposerIconButton({
   );
 }
 
+/** How long listening may stay silent before the panel says so (a busy or muted mic sends nothing, not an error). */
+export const NO_SOUND_HINT_MS = 6000;
+
 /** Live dictation: a hand-drawn ink waveform that lifts when speech arrives, and the words so far. */
 function DictationPanel({ finals, interim, pulse, error }: { finals: string; interim: string; pulse: number; error: string | null }) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
+  // The hook's pulse counts across sessions: compare with its value when this listening began.
+  const pulseAtStart = useRef(pulse);
+  const heard = pulse !== pulseAtStart.current || !!finals || !!interim;
+  const [silent, setSilent] = useState(false);
+  useEffect(() => {
+    setSilent(false);
+    if (heard || error) return;
+    const id = window.setTimeout(() => setSilent(true), NO_SOUND_HINT_MS);
+    return () => window.clearTimeout(id);
+  }, [heard, error]);
   return (
-    <div className="px-4 pt-3" aria-live="polite">
+    <div className="px-4 pt-3" aria-live="polite" data-testid="dictation-panel">
       {!error && <InkWaveform pulse={pulse} />}
       <p className="mt-2 min-h-[22px] text-body leading-[22px] text-foreground sm:text-subhead">
         {error ? (
-          <span className="text-muted-foreground">{lang === 'zh' ? '麦克风不可用，请检查浏览器权限。' : 'Mic unavailable — check the browser permission.'}</span>
+          <span role="alert" data-testid="dictation-error" className="text-muted-foreground">{t(dictationErrorKey(error))}</span>
         ) : finals || interim ? (
           <>
             {finals}
             {interim && <span className="text-muted-foreground"> {interim}</span>}
           </>
+        ) : silent ? (
+          <span data-testid="dictation-no-sound" className="text-muted-foreground">{t('dictation.noSound')}</span>
         ) : (
           <span className="text-muted-foreground">{lang === 'zh' ? '正在听…' : 'Listening…'}</span>
         )}
