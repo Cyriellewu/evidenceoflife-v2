@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { MapPin } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
+import { ROW_CLASS, RowBody } from '@/components/profile/settingsList';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { isRouteRecordingEnabled, setRouteRecordingEnabled } from '@/lib/routeRecorder';
@@ -25,15 +27,12 @@ export function RouteRecordingToggle() {
     setRecording(on);
   };
 
+  // One line: the privacy note (or, in the demo, why it is off) is the Connections footer.
   return (
-    <label className={`flex min-h-[48px] items-center justify-between gap-4 px-4 py-2.5 ${owner ? '' : 'opacity-60'}`}>
-      <span className="min-w-0">
-        <span className="block text-subhead text-foreground">{t('settings.routeRecording')}</span>
-        <span className="mt-0.5 block text-footnote leading-snug text-muted-foreground">
-          {owner ? t('settings.routeRecordingHelp') : t('settings.routeRecordingDemo')}
-        </span>
-      </span>
-      <Switch checked={recording && !!owner} onCheckedChange={toggle} disabled={!owner} />
+    <label className={`${ROW_CLASS} ${owner ? '' : 'opacity-60'}`}>
+      <RowBody icon={MapPin} hue="sage" label={t('settings.routeRecording')}>
+        <Switch checked={recording && !!owner} onCheckedChange={toggle} disabled={!owner} aria-label={t('settings.routeRecording')} />
+      </RowBody>
     </label>
   );
 }
