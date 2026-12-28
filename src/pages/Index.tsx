@@ -1,4 +1,5 @@
 import { PageTitleInTopBarContext } from '@/components/sheet/SheetShell';
+import { useTimerPillCovered } from '@/lib/timerPillCover';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { isRouteRecordingEnabled, startRouteRecorder } from '@/lib/routeRecorder';
 import { stickOnToday as stickDishOnToday } from '@/lib/stickOnToday';
@@ -724,7 +725,9 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
     setActiveTab('today');
   }, []);
 
-  const shellTimerVisible = showShellTimer && (activeTimerTodos.length > 0 || runningSteps.length > 0) && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet);
+  // Steps aside while a sheet, dialog, drawer or the composer "+" row is open (pm audit #3).
+  const pillCovered = useTimerPillCovered();
+  const shellTimerVisible = showShellTimer && !pillCovered && (activeTimerTodos.length > 0 || runningSteps.length > 0) && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet);
   // Scroll areas keep the pill's height free at the bottom (pm-05).
   useTimerPillReserve(shellTimerRef, shellTimerVisible);
 
@@ -750,6 +753,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             // rests on the bottom edge (one safe-area inset, this padding) instead of
             // wherever a 100dvh guess ended (owner, 2026-12-24: "it floats").
             upcomingOpen && 'flex flex-col',
+            // Pages that scroll in <main> keep the timer pill's height free at the end (pm audit #3).
+            // Day, Calendar, Notes and Upcoming reserve it inside their own scroll areas.
+            ((!activeSheet && (activeTab === 'map' || activeTab === 'profile')) || activeSheet === 'postmarks')
+              && 'pb-[max(0.5rem,env(safe-area-inset-bottom),var(--timer-pill-reserve,0px))] md:pb-[var(--timer-pill-reserve,0px)]',
           )}
         >
           <AppSectionErrorBoundary label="MainContent">
@@ -1087,7 +1094,7 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
         <div
           ref={shellTimerRef}
           data-testid="shell-timer-chips"
-          className="fixed right-4 z-[60] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-6"
+          className="fixed right-4 z-[49] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-6"
           style={{
             pointerEvents: 'auto',
             // Phone: float just above the bottom dock / composer so neither is covered.

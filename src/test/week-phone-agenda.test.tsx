@@ -57,13 +57,14 @@ describe('Calendar Week on a phone', () => {
     const agenda = screen.getByTestId('week-agenda');
     const days = within(agenda).getAllByTestId('week-agenda-day');
     expect(days).toHaveLength(7);
-    expect(days[0]).toHaveAttribute('data-date', '2026-04-05');
-    expect(days[6]).toHaveAttribute('data-date', '2026-04-11');
+    // Weeks start on Monday everywhere (lib/weekStart.ts), like the Day strip and Revisit.
+    expect(days[0]).toHaveAttribute('data-date', '2026-04-06');
+    expect(days[6]).toHaveAttribute('data-date', '2026-04-12');
     // The whole title is on the page, in the Tuesday section, not crushed into a column block.
-    const line = within(days[2]).getByRole('button', { name: new RegExp(TITLE) });
+    const line = within(days[1]).getByRole('button', { name: new RegExp(TITLE) });
     expect(line).toHaveTextContent('14:40');
     // No seven-column day header strip.
-    expect(screen.queryByRole('button', { name: /^Sun\s*5$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Mon\s*6$/ })).toBeNull();
   });
 
   it('tapping a day heading opens that day', () => {

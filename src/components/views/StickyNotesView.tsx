@@ -912,7 +912,7 @@ export function StickyNotesView({ titleSlot, initialCategory }: { titleSlot?: Re
         />
 
         {/* Board — extra bottom padding so last cards clear the composer */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-2">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-[max(0.5rem,var(--timer-pill-reserve,0px))]">
           {/* Cards — one centred reading column, each card sizes to its own content */}
           {filtered.length === 0 ? (
             <p data-testid="notes-empty" className="px-1 pt-2 font-handwriting text-subhead text-muted-foreground">{t('notes.empty')}</p>

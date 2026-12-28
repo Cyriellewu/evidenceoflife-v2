@@ -9,8 +9,6 @@ import {
   format, 
   startOfMonth, 
   endOfMonth, 
-  startOfWeek, 
-  endOfWeek, 
   eachDayOfInterval,
   isSameMonth,
   isToday,
@@ -28,6 +26,8 @@ import { MonthDayCell } from '@/components/Calendar/MonthDayCell';
 import { focusedMinutes } from '@/lib/dayTime';
 import { MonthDayPage, type DayPageItem } from '@/components/Calendar/MonthDayPage';
 import { DayDetailSheet } from '@/components/DayDetail/DayDetailSheet';
+import { formatLongDate, formatWeekRange } from '@/lib/timeFormat';
+import { WEEKDAY_ORDER, monthGridBounds, orderWeekdayLabels, weekEndOf, weekStartOf } from '@/lib/weekStart';
 import { DayRecord, Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
 import { cn } from '@/lib/utils';
@@ -102,6 +102,8 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const [monthFocusDate, setMonthFocusDate] = useState<Date>(() => initialDate ?? new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showDayDetail, setShowDayDetail] = useState(false);
+  // The empty month day's "+ Add" opens the sheet straight into the add form.
+  const [dayDetailAdding, setDayDetailAdding] = useState(false);
   /** Month agenda: the one tapped item, shown as a small card. */
   const [openItem, setOpenItem] = useState<DayEventChip | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
@@ -157,15 +159,15 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
 
     if (viewMode === 'week') {
       return {
-        start: format(startOfWeek(currentDate), 'yyyy-MM-dd'),
-        end: format(endOfWeek(currentDate), 'yyyy-MM-dd'),
+        start: format(weekStartOf(currentDate), 'yyyy-MM-dd'),
+        end: format(weekEndOf(currentDate), 'yyyy-MM-dd'),
       };
     }
 
     if (viewMode === 'month') {
       return {
-        start: format(startOfWeek(startOfMonth(currentDate)), 'yyyy-MM-dd'),
-        end: format(endOfWeek(endOfMonth(currentDate)), 'yyyy-MM-dd'),
+        start: format(monthGridBounds(currentDate).start, 'yyyy-MM-dd'),
+        end: format(monthGridBounds(currentDate).end, 'yyyy-MM-dd'),
       };
     }
 
@@ -241,9 +243,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
 
   // Month grid days
   const days = useMemo(() => {
-    const start = startOfWeek(startOfMonth(currentDate));
-    const end = endOfWeek(endOfMonth(currentDate));
-    return eachDayOfInterval({ start, end });
+    return eachDayOfInterval(monthGridBounds(currentDate));
   }, [currentDate]);
 
   // Year grid months
@@ -452,7 +452,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   }, []);
 
   // Day / Week paging: `left` = forward in time (new page enters from the right).
-  const pageKey = (mode: ViewMode, d: Date) => (mode === 'week' ? `w-${format(startOfWeek(d), 'yyyy-MM-dd')}` : `d-${format(d, 'yyyy-MM-dd')}`);
+  const pageKey = (mode: ViewMode, d: Date) => (mode === 'week' ? `w-${format(weekStartOf(d), 'yyyy-MM-dd')}` : `d-${format(d, 'yyyy-MM-dd')}`);
   const pageTime = useCallback((dir: 'left' | 'right') => {
     const step = dir === 'left' ? 1 : -1;
     const next = viewMode === 'week' ? addWeeks(currentDate, step) : addDays(currentDate, step);
@@ -507,8 +507,9 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
     stepDay(e.key === 'ArrowRight' ? 1 : -1);
   };
 
-  const handleDateSelect = (date: Date) => {
+  const handleDateSelect = (date: Date, startAdding = false) => {
     setSelectedDate(date);
+    setDayDetailAdding(startAdding);
     setShowDayDetail(true);
     onSelectDate?.(date);
   };
@@ -553,12 +554,9 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   };
 
   const getHeaderTitle = () => {
-    if (viewMode === 'day') return format(currentDate, 'MMMM d, yyyy');
-    if (viewMode === 'week') {
-      const weekStart = startOfWeek(currentDate);
-      const weekEnd = endOfWeek(currentDate);
-      return `${format(weekStart, 'MMM d')} – ${format(weekEnd, 'MMM d, yyyy')}`;
-    }
+    // Through timeFormat.ts so a zh page never prints "April 8, 2026" (pm audit #12).
+    if (viewMode === 'day') return formatLongDate(currentDate, lang);
+    if (viewMode === 'week') return formatWeekRange(weekStartOf(currentDate), weekEndOf(currentDate), lang);
     if (viewMode === 'month') return formatDate(currentDate, 'MMMM yyyy');
     return `${currentYear}`;
   };
@@ -568,10 +566,10 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const monthSmall = viewMode === 'month';
 
   return (
-    <div className="relative flex-1 min-h-full flex flex-col pb-0">
+    <div data-calendar-root className="relative flex-1 min-h-full flex flex-col pb-0">
       {/* Phones: stick just under the top bar (safe area + 40px bar + 1px border)
           instead of sliding under its translucent backdrop, which ghosted. */}
-      <div className={cn(
+      <div data-calendar-sticky className={cn(
         'sticky top-[calc(env(safe-area-inset-top)+41px)] z-20 md:top-0',
         // Month sits on the page itself (its ambient glow), not on a flat slab; a soft blur keeps anything scrolled beneath legible.
         viewMode === 'month' ? 'bg-transparent backdrop-blur-md' : 'bg-background',
@@ -698,7 +696,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         {/* Week view day-column header — sticky so it stays visible while time grid scrolls */}
         {/* Phones write the week as an agenda (WeekAgenda), which carries its own day headings. */}
         {viewMode === 'week' && !isMobile && (() => {
-          const wStart = startOfWeek(currentDate);
+          const wStart = weekStartOf(currentDate);
           const wDays = Array.from({ length: 7 }, (_, i) => addDays(wStart, i));
           return (
             <div className="flex border-b border-border/30">
@@ -869,12 +867,12 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               data-cal-slide={slide?.startsWith('month') ? slide : undefined}
             >
             <div className="grid grid-cols-7 mb-0.5">
-              {(lang === 'zh' ? WEEKDAYS_CN : weekDays).map((day, i) => (
+              {orderWeekdayLabels(lang === 'zh' ? WEEKDAYS_CN : weekDays).map((day, i) => (
                 <div
                   key={i}
                   className={cn(
                     'py-1 text-center text-caption text-muted-foreground',
-                    (i === 0 || i === 6) && 'text-muted-foreground/60',
+                    (WEEKDAY_ORDER[i] === 0 || WEEKDAY_ORDER[i] === 6) && 'text-muted-foreground/60',
                   )}
                 >
                   {day}
@@ -932,7 +930,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
               onPrev={() => stepDay(-1)}
               onNext={() => stepDay(1)}
               onOpenItem={setOpenItem}
-              onAddToDay={() => handleDateSelect(monthFocusDate)}
+              onAddToDay={() => handleDateSelect(monthFocusDate, true)}
             />
           </div>
         </div>
@@ -997,6 +995,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
         moments={momentsForSelectedDate}
         importedEvents={importedEventsForSelectedDate}
         onAddMoment={onAddMoment}
+        startAdding={dayDetailAdding}
         onOpenDay={(day) => {
           setShowDayDetail(false);
           setCurrentDate(day);
@@ -1022,9 +1021,7 @@ interface YearMiniMonthProps {
 
 function YearMiniMonth({ month, recordedDates, dayEvents, lang, today, onMonthClick, onDayClick }: YearMiniMonthProps) {
   const days = useMemo(() => {
-    const start = startOfWeek(startOfMonth(month));
-    const end = endOfWeek(endOfMonth(month));
-    return eachDayOfInterval({ start, end });
+    return eachDayOfInterval(monthGridBounds(month));
   }, [month]);
 
   const isCurrentMonthCard = isSameMonth(month, today);
@@ -1045,7 +1042,7 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, today, onMonthCl
       </button>
 
       <div className="grid grid-cols-7 mb-1">
-        {(lang === 'zh' ? WEEKDAYS_CN : ['S','M','T','W','T','F','S']).map((day, i) => (
+        {orderWeekdayLabels(lang === 'zh' ? WEEKDAYS_CN : weekDays).map((day, i) => (
           <div key={`${day}-${i}`} className="text-center text-caption2 font-medium text-muted-foreground/40">
             {day}
           </div>

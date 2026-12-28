@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { format, subDays, startOfWeek, addDays, getDay } from 'date-fns';
+import { format, subDays, addDays, getDay } from 'date-fns';
+import { orderWeekdayLabels, weekStartOf } from '@/lib/weekStart';
 import { Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
 import { DoodleHeatCell } from '@/components/DoodleHeat';
@@ -43,7 +44,7 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
     // Go back ~26 weeks (half year)
     const numWeeks = 26;
     const endDate = today;
-    const startDate = subDays(startOfWeek(endDate, { weekStartsOn: 0 }), (numWeeks - 1) * 7);
+    const startDate = subDays(weekStartOf(endDate), (numWeeks - 1) * 7);
 
     // Build day → value map
     const dayMap = new Map<string, number>();
@@ -76,7 +77,7 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
 
     // Build weeks grid
     const weeks: { date: Date; dateStr: string; value: number }[][] = [];
-    let currentWeekStart = startOfWeek(startDate, { weekStartsOn: 0 });
+    let currentWeekStart = weekStartOf(startDate);
     let maxVal = 0;
     let totalDays = 0;
 
@@ -149,7 +150,7 @@ export function LifeHeatmap({ allMoments, allTodos, mode = 'activity', showHeade
       <div className="flex">
         {/* Day letters stay put at the left edge; only the weeks scroll, so scrolling to "now" cannot cut them off. */}
         <div className="flex flex-shrink-0 flex-col" style={{ width: LABEL_W, marginTop: MONTH_ROW_H + 6, gap: GAP }} data-testid="life-heatmap-day-labels">
-          {(lang === 'zh' ? ['', '一', '', '三', '', '五', ''] : ['', 'M', '', 'W', '', 'F', '']).map((label, i) => (
+          {orderWeekdayLabels(lang === 'zh' ? ['', '一', '', '三', '', '五', ''] : ['', 'M', '', 'W', '', 'F', '']).map((label, i) => (
             <div key={i} className="flex items-center" style={{ height: CELL }}>
               <span className="text-caption2 tabular-nums text-muted-foreground/50">{label}</span>
             </div>

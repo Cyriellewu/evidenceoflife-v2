@@ -188,15 +188,15 @@ describe('CalendarView: Day and Week swipe through time, not views', () => {
   it('Day: left swipe is the next day, right the previous, the mode stays Day, and there are no arrows', () => {
     render(<CalendarView {...baseProps} />);
     open('Day');
-    expect(heading()).toBe('April 8, 2026');
+    expect(heading()).toBe('Wed, April 8, 2026');
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
     const body = screen.getByTestId('calendar-body');
     swipe(body, [300, 300], [120, 304]);
-    expect(heading()).toBe('April 9, 2026');
+    expect(heading()).toBe('Thu, April 9, 2026');
     swipe(body, [120, 300], [300, 304]);
     swipe(body, [120, 300], [300, 304]);
-    expect(heading()).toBe('April 7, 2026');
+    expect(heading()).toBe('Tue, April 7, 2026');
     expect(selectedTab()).toBe('Day');
   });
   it('Week: a sideways swipe changes the week and never the view', () => {
@@ -241,7 +241,7 @@ describe('CalendarView: Day and Week swipe through time, not views', () => {
     render(<CalendarView {...baseProps} />);
     open('Day');
     swipe(screen.getByTestId('calendar-body'), [200, 200], [260, 420]);
-    expect(heading()).toBe('April 8, 2026');
+    expect(heading()).toBe('Wed, April 8, 2026');
   });
 });
 

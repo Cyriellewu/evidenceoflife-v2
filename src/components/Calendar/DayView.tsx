@@ -19,6 +19,7 @@ import { momentTitle } from "@/components/views/today/todayHelpers";
 import { useSlotCreateGuard, defaultSlotRange } from '@/components/Calendar/useSlotCreateGuard';
 import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 import { mergeFocusSessionsIntoTasks, widenSlotToSessions } from '@/lib/focusSessionMerge';
+import { blockHeightPx, titleLinesThatFit, visualMinutes } from '@/components/Calendar/blockFit';
 
 const getSubtitle = (text?: string | null): string => momentTitle(text);
 
@@ -142,7 +143,7 @@ function assignColumns(events: TimeEvent[]) {
 
   for (const ev of sorted) {
     const startMin = ev.startHour * 60 + ev.startMinute;
-    const endMin = startMin + ev.durationMinutes;
+    const endMin = startMin + visualMinutes(ev.durationMinutes, HOUR_HEIGHT);
     let placed = false;
     for (let c = 0; c < columns.length; c++) {
       const lastInCol = columns[c][columns[c].length - 1];
@@ -170,7 +171,7 @@ function assignColumns(events: TimeEvent[]) {
   for (let i = 0; i < sorted.length; i++) {
     for (let j = i + 1; j < sorted.length; j++) {
       const aStart = sorted[i].startHour * 60 + sorted[i].startMinute;
-      const aEnd = aStart + sorted[i].durationMinutes;
+      const aEnd = aStart + visualMinutes(sorted[i].durationMinutes, HOUR_HEIGHT);
       const bStart = sorted[j].startHour * 60 + sorted[j].startMinute;
       if (bStart < aEnd) union(sorted[i].id, sorted[j].id);
     }
@@ -297,25 +298,34 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
   const nowMinute = new Date().getMinutes();
   const showNowLine = isToday(date);
 
-  // Auto-scroll to current time on mount / date switch
+  // On open / date switch, scroll to the day's first entry (its hour label at the
+  // top), not to four empty night hours (pm audit #7). An empty day opens on now
+  // (today) or 08:00.
   useLayoutEffect(() => {
     const applyScroll = () => {
       if (!scrollRef.current || !initialScrollAnchorRef.current) return;
       const now = new Date();
-      const viewportHeight = scrollRef.current.clientHeight || 400;
+      // On a phone the page scrolls, not this grid: its clientHeight is the whole day.
+      const viewportHeight = Math.min(scrollRef.current.clientHeight || 400, window.innerHeight);
 
+      const firstEvent = timeEvents.length > 0
+        ? timeEvents.reduce((a, b) => (a.startHour * 60 + a.startMinute) < (b.startHour * 60 + b.startMinute) ? a : b)
+        : null;
       let targetPx: number;
-      if (showNowLine) {
+      if (firstEvent) {
+        targetPx = firstEvent.startHour * HOUR_HEIGHT - 12;
+      } else if (showNowLine) {
         targetPx = nowScrollTop(now, HOUR_HEIGHT, viewportHeight);
       } else {
-        const firstEvent = timeEvents.length > 0
-          ? timeEvents.reduce((a, b) => (a.startHour * 60 + a.startMinute) < (b.startHour * 60 + b.startMinute) ? a : b)
-          : null;
-        targetPx = firstEvent ? Math.max(0, firstEvent.startHour * HOUR_HEIGHT - viewportHeight * 0.2) : 8 * HOUR_HEIGHT;
+        targetPx = 8 * HOUR_HEIGHT - 12;
       }
 
       initialScrollAnchorRef.current.style.top = `${Math.max(0, targetPx)}px`;
-      scrollAnchorWithinContainers(initialScrollAnchorRef.current);
+      // The page scroller has the sticky Calendar header over its top edge.
+      const sticky = scrollRef.current.closest('[data-calendar-root]')?.querySelector<HTMLElement>('[data-calendar-sticky]');
+      scrollAnchorWithinContainers(initialScrollAnchorRef.current, (el) => (
+        el === scrollRef.current || !sticky ? 0 : Math.max(0, sticky.getBoundingClientRect().bottom - el.getBoundingClientRect().top)
+      ));
     };
 
     const timers = [
@@ -471,12 +481,15 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
           <div className="absolute left-14 right-2 top-0 bottom-0">
             {positioned.map(({ event: e, col, totalCols }) => {
               const topPx = (e.startHour * 60 + e.startMinute) / 60 * HOUR_HEIGHT;
-              const heightPx = Math.max(28, (e.durationMinutes / 60) * HOUR_HEIGHT);
+              const heightPx = blockHeightPx(e.durationMinutes, HOUR_HEIGHT);
               const widthPct = 100 / totalCols;
               const leftPct = col * widthPct;
               const hasPhotos = e.photos && e.photos.length > 0;
               const compactCard = heightPx < 48;
-              const titleClamp = heightPx >= 66; // two title lines plus the time line
+              // A narrow side-by-side block drops its inline time so the title gets the room.
+              const showInlineTime = compactCard && totalCols === 1;
+              // Wrap over the lines that fit (after the time line on taller blocks); never one line + "…".
+              const titleLines = titleLinesThatFit(heightPx, compactCard ? 16.1 : 17.25, compactCard ? 0 : 18);
               const canShowPhotoThumb = Boolean(hasPhotos && heightPx >= 44);
               const photoThumbSize = heightPx >= 64 ? 'h-12 w-12' : 'h-8 w-8';
 
@@ -518,6 +531,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                     ) : null}
                     <div className="min-w-0 flex-1">
                       <p
+                        data-testid="day-block-title"
                         className="flex min-w-0 items-baseline gap-1.5 leading-[1.15]"
                       >
                         <span
@@ -526,17 +540,17 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                             fontSize: compactCard ? '14px' : '15px',
                             fontWeight: 500,
                             color: getActivityTextColor(e.color, isDarkMode, 'strong'),
-                            display: titleClamp ? '-webkit-box' : 'block',
-                            WebkitLineClamp: titleClamp ? 2 : 'unset',
-                            WebkitBoxOrient: titleClamp ? 'vertical' : 'unset',
-                            whiteSpace: titleClamp ? 'normal' : 'nowrap',
-                            textOverflow: 'ellipsis',
+                            display: '-webkit-box',
+                            WebkitLineClamp: titleLines,
+                            WebkitBoxOrient: 'vertical',
+                            whiteSpace: 'normal',
+                            overflowWrap: 'anywhere',
                           }}
                         >
                           {e.title}
                         </span>
-                        {/* A block under two lines tall puts its time beside the title so it is never clipped. */}
-                        {compactCard && (
+                        {/* A short block puts its time beside the title so it is never clipped. */}
+                        {showInlineTime && (
                           <span data-testid="day-block-time-inline" className="flex-shrink-0 tabular-nums" style={{ fontSize: '13px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
                             {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
                           </span>
