@@ -97,6 +97,32 @@ test.describe('Plan Tasks pane @phone', () => {
     );
   });
 
+  test('Reminders-style rows: a short title stays on one line, no chevron column, one quiet meta line (owner, 2026-12-28)', async ({ page }) => {
+    const title = taskTitle(page, STRESS.shortMixed);
+    await title.scrollIntoViewIfNeeded();
+    // Measure with the real web fonts, not a fallback that is still swapping in.
+    await page.evaluate(() => document.fonts.ready);
+    const vw = page.viewportSize()!.width;
+    // At 390px and wider the owner's "Doordash NDA 和 Immigration Form" must not wrap (it did when the
+    // chevron + timer columns took ~90px). 375 (iPhone SE) is allowed to wrap if the font runs wide.
+    if (vw < 390) return;
+    await expectMaxLines(title, 1);
+    await expectNotClipped(title);
+    const row = taskRow(page, STRESS.shortMixed);
+    await expect(row.getByRole('button', { name: /Expand steps|Add steps/ }).filter({ visible: true })).toHaveCount(0);
+    const timer = row.getByTestId('task-timer-button');
+    await expectTapTarget(timer, 44);
+    await expectNoOverlap(title, timer);
+    // Title is regular weight, and the row is about two lines tall (title + one meta line).
+    expect(Number(await title.evaluate((el) => getComputedStyle(el).fontWeight))).toBeLessThan(600);
+    const meta = taskMeta(page, STRESS.shortMixed);
+    await expectMaxLines(meta, 1);
+    await expectHeightAtMost(row, 64);
+    // Tags are quiet text, not filled pills.
+    const chip = meta.getByTestId('task-tag-chip').first();
+    expect(await chip.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+  });
+
   test('long titles wrap in full: never line-clamped or clipped with an ellipsis (owner, 2026-12-24)', async ({ page }) => {
     await checkAll(
       [STRESS.longEn, STRESS.longZh, STRESS.stepsTask].map((title) => [
@@ -122,10 +148,16 @@ test.describe('Plan Tasks pane @phone', () => {
   test('row action buttons meet the 44px tap target', async ({ page }) => {
     const row = taskRow(page, STRESS.stepsTask);
     await row.scrollIntoViewIfNeeded();
-    // Actions only (complete, expand steps, timer): the work-type chip is meta text, not a row action.
-    const buttons = row.locator('button:visible:not([data-testid="work-type-chip"])');
+    // Actions only (complete, timer): the work-type chip is meta text, not a row action.
+    // The step count on the meta line doubles as the steps toggle (no chevron column since
+    // 2026-12-28); its hit area grows down into the row padding but cannot reach 44px
+    // without covering the title, so it is held to 36px tall here.
+    const buttons = row.locator('button:visible:not([data-testid="work-type-chip"]):not([data-testid="plan-task-progress"])');
     const n = await buttons.count();
     await checkAll(Array.from({ length: n }, (_, i): [string, () => Promise<void>] => [`button ${i}`, () => expectTapTarget(buttons.nth(i), 44)]));
+    const toggle = (await row.getByTestId('plan-task-progress').boundingBox())!;
+    expect(toggle.height, 'steps toggle height').toBeGreaterThanOrEqual(35.5);
+    expect(toggle.width, 'steps toggle width').toBeGreaterThanOrEqual(44);
   });
 
   const STEP_TITLES = [

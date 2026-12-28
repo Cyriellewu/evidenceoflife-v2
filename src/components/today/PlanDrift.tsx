@@ -453,21 +453,11 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
   const hasContent = drift.totalPlanned > 0 || drift.totalActiveMin > 0;
   if (!hasContent) return null;
 
-  const totalPlannedMin = drift.categories.reduce((s, c) => s + c.plannedMin, 0);
   const focusedDur = drift.totalActiveMin > 0 ? fmtDur(drift.totalActiveMin) : null;
-  // Plan adherence: of the time you planned, how much did you actually spend on
-  // those planned things — bounded 0–100%. (The old metric divided the whole
-  // day's focus, including unplanned moments, by a tiny plan total, which could
-  // explode to absurd values like 693% when you'd barely planned anything.)
-  const coveredPlannedMin = drift.categories.reduce((s, c) => s + Math.min(c.plannedMin, c.actualMin), 0);
-  const planRatio = totalPlannedMin > 0 ? Math.round((coveredPlannedMin / totalPlannedMin) * 100) : null;
   const focusWord = lang === 'zh' ? '专注' : 'focused';
-  // No-shame rule: two plain durations, never a percentage of the plan.
-  const planRatioLabel = planRatio == null
-    ? ''
-    : lang === 'zh'
-      ? `计划 ${fmtDur(totalPlannedMin)} · 实际 ${fmtDur(coveredPlannedMin)}`
-      : `Planned ${fmtDur(totalPlannedMin)} · Actual ${fmtDur(coveredPlannedMin)}`;
+  // One figure only: the time focused. "Planned 1h 20m · Actual 46m" sat next to
+  // "1h 43m focused" (the numbers read as contradicting each other) and was a
+  // you-should-have comparison the no-shame rule bans (PM audit, 2026-12-28).
   const leftWord = lang === 'zh' ? '剩余' : 'left';
 
   // Ambient "X left" — only meaningful when the user is viewing today.
@@ -490,7 +480,6 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
   // progress trace, and a hover-aware chevron. Compact and ambient,
   // not a "card" with stacked rows.
   if (collapsed) {
-    const hasPlan = planRatio != null && totalPlannedMin > 0;
     return (
       <button
         onClick={() => setCollapsed(false)}
@@ -516,15 +505,7 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
           <DayGrove stages={groveStageList} zh={lang === 'zh'} />
         </span>
 
-        {/* Two plain durations; no progress bar, which drew the same "% of plan".
-            On a narrow phone the pair wraps onto its own line rather than being cut. */}
-        {hasPlan && (
-          <span className="ml-auto flex-shrink-0 whitespace-nowrap tabular-nums text-footnote leading-none text-muted-foreground">
-            {planRatioLabel}
-          </span>
-        )}
-
-        {!hasPlan && <span className="flex-1" />}
+        <span className="flex-1" />
 
         {rhythmPalette && (
           <span
@@ -591,16 +572,8 @@ export function PlanDrift({ allTodos, completedTodos, allMoments, todayDateStr, 
               <DayGrove stages={groveStageList} zh={lang === 'zh'} />
             </div>
           </div>
-          {(planRatio != null && totalPlannedMin > 0) || remainingStr ? (
+          {remainingStr ? (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[19px]">
-              {planRatio != null && totalPlannedMin > 0 && (
-                <span
-                  data-testid="plan-drift-planned-actual"
-                  className="inline-flex items-center rounded-full border border-border/35 bg-background/45 px-2 py-0.5 tabular-nums text-caption2 font-medium text-muted-foreground/58"
-                >
-                  {planRatioLabel}
-                </span>
-              )}
               {remainingStr && (
                 <span className="inline-flex items-center rounded-full border border-border/30 bg-background/32 px-2 py-0.5 tabular-nums text-caption2 font-medium text-muted-foreground/50">
                   {remainingStr} {leftWord}

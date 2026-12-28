@@ -54,7 +54,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
     }
 
     for (const [label, longTitle] of [['long English', LONG_EN], ['CJK', LONG_ZH]] as const) {
-      test(`${label} title wraps in full (no ellipsis), clear of the chevron and timer, meta at most two lines`, async ({ page }) => {
+      test(`${label} title wraps in full (no ellipsis), clear of the timer, no chevron column, meta at most two lines`, async ({ page }) => {
         await openTasks(page);
         await rename(page, 'Draft project notes', longTitle);
         const c = card(page);
@@ -63,10 +63,11 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
         // Wraps in full: nothing is clipped (no line-clamp / ellipsis), and it stays a few lines.
         expect(await title.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
         expect(t.height).toBeLessThan(90);
-        const chevron = (await c.getByRole('button', { name: 'Expand steps' }).boundingBox())!;
+        // Owner 2026-12-28: no chevron column beside the title; the step toggle is on the meta line.
         const timer = (await c.getByTestId('task-timer-button').last().boundingBox())!;
-        expect(t.x + t.width).toBeLessThanOrEqual(chevron.x + 0.5);
-        expect(chevron.x + chevron.width).toBeLessThanOrEqual(timer.x + 0.5);
+        const expandCount = await c.getByRole('button', { name: 'Expand steps' }).count();
+        await expect(c.getByTestId('plan-task-meta').getByRole('button', { name: 'Expand steps' })).toHaveCount(expandCount);
+        expect(t.x + t.width).toBeLessThanOrEqual(timer.x + 0.5);
         expect(timer.x + timer.width).toBeLessThanOrEqual(vp.width);
         const meta = c.getByTestId('plan-task-meta');
         expect(await metaLineCount(meta)).toBeLessThanOrEqual(2);
