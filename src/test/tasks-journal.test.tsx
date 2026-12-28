@@ -84,7 +84,7 @@ describe('Tasks pane rows are written on the page, not boxed', () => {
     expect(within(card).queryByRole('button', { name: /note/i })).toBeNull();
   });
 
-  it('tags have one look, the tinted chip; the old ?tags= comparison switch is gone', async () => {
+  it('tags are quiet text with a coloured icon (no chip fill); the old ?tags= comparison switch is gone', async () => {
     window.history.replaceState(null, '', '/demo-app?tags=c');
     try {
       render(<LanguageProvider><Harness /></LanguageProvider>);
@@ -92,12 +92,24 @@ describe('Tasks pane rows are written on the page, not boxed', () => {
       const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
       const tag = within(card).getByTestId('plan-task-tag');
       const chip = within(tag).getByTestId('task-tag-chip');
-      expect(chip.className).toMatch(/rounded-full/);
+      // Owner 2026-12-28 (Reminders-style rows): no pill, the icon carries the tag colour.
+      expect(chip.className).not.toMatch(/rounded-full|(^|\s)bg-|(^|\s)px-/);
+      expect(chip.getAttribute('style') ?? '').not.toMatch(/background/);
       expect(chip).toHaveTextContent('Focus');
       expect(card.querySelector('[data-tag-style]')).toBeNull();
     } finally {
       window.history.replaceState(null, '', '/');
     }
+  });
+
+  it('a free-typed tag with no colour of its own ("Focus", "面试") takes its category colour on the icon (PM audit, 2026-12-28)', async () => {
+    render(<LanguageProvider><Harness /></LanguageProvider>);
+    const title = await screen.findByText('Draft project notes');
+    const card = title.closest('[data-testid="plan-task-card"]') as HTMLElement;
+    const chip = within(within(card).getByTestId('plan-task-tag')).getByTestId('task-tag-chip');
+    const icon = chip.firstElementChild as HTMLElement;
+    expect(icon.style.color).not.toBe('');
+    expect(icon.style.color).not.toMatch(/foreground/);
   });
 
   it('tag and work type wrap as one nowrap unit, so a lone work type never orphans under the title', async () => {

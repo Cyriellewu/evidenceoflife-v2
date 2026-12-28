@@ -53,3 +53,15 @@ export function formatWeekRange(start: Date, end: Date, lang: string = 'en'): st
   if (start.getFullYear() !== end.getFullYear()) return `${format(start, 'MMM d, yyyy')} – ${format(end, 'MMM d, yyyy')}`;
   return `${format(start, 'MMM d')} – ${format(end, sameMonth ? 'd, yyyy' : 'MMM d, yyyy')}`;
 }
+
+/**
+ * A moment's date or timestamp as a short date. A bare "yyyy-MM-dd" is a local
+ * calendar day: `new Date('2026-03-05')` is UTC midnight, which reads as the day
+ * before anywhere west of UTC, so keys go through the local-date path.
+ */
+export function formatShortDateValue(value: string, lang: string = 'en'): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatShortDateKey(value, lang);
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime())) return value;
+  return formatShortDate(parsed, lang);
+}

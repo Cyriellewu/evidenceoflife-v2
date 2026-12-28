@@ -24,8 +24,8 @@ export function writePlanListMode(mode: PlanListMode) {
 }
 
 /**
- * Flat | grouped list switch. Lives in the date header next to Plan | Recap so it
- * never needs a row of its own under the task list. State is shared with
+ * Flat | grouped list switch. Sits at the right end of the Done row under the
+ * task list, so it never needs a row of its own. State is shared with
  * PlanView through localStorage plus a window event, like the mobile pane switch.
  */
 export function PlanListModeToggle({ className, compact = false }: { className?: string; compact?: boolean }) {
@@ -65,10 +65,15 @@ export function PlanListModeToggle({ className, compact = false }: { className?:
     );
   }
 
-  // Written on the dot-grid page, not a glass pill: two ink icons, the current one
-  // darker with a short pen stroke under it.
+  // A quiet segmented icon pair (owner, 2026-12-28: no pen-stroke underline
+  // toggle). One faint track; the current icon sits on a slightly lighter step.
   return (
-    <div role="tablist" aria-label={lang === 'zh' ? '列表布局' : 'List layout'} data-testid="plan-list-mode" className={cn('flex items-center gap-1', className)}>
+    <div
+      role="tablist"
+      aria-label={lang === 'zh' ? '列表布局' : 'List layout'}
+      data-testid="plan-list-mode"
+      className={cn('inline-flex items-center rounded-lg bg-foreground/[0.05] p-0.5', className)}
+    >
       {options.map(({ value, title, Icon }) => {
         const active = mode === value;
         return (
@@ -81,17 +86,13 @@ export function PlanListModeToggle({ className, compact = false }: { className?:
             data-testid={`plan-list-mode-${value}`}
             onClick={() => { setMode(value); writePlanListMode(value); }}
             className={cn(
-              'relative flex h-9 w-9 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              active ? 'text-foreground' : 'text-muted-foreground/60 hover:text-foreground',
+              // after: widens the tap area to 44px tall without growing the control.
+              "relative flex h-7 w-9 items-center after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              active ? 'bg-foreground/[0.09] text-foreground/85' : 'text-muted-foreground/55 hover:text-foreground',
             )}
           >
-            <Icon size={15} strokeWidth={2} aria-hidden />
+            <Icon size={14} strokeWidth={2} aria-hidden />
             <span className="sr-only">{title}</span>
-            {active && (
-              <svg aria-hidden data-testid="plan-list-mode-mark" viewBox="0 0 20 4" width={16} height={4} className="absolute bottom-1 left-1/2 -translate-x-1/2 text-primary" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
-                <path d="M1.5 2.6 C6 1.4 12 1.6 18.5 2.2" />
-              </svg>
-            )}
           </button>
         );
       })}

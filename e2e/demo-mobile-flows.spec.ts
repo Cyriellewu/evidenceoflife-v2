@@ -334,7 +334,7 @@ test('the public demo strip never makes the page itself scrollable', async ({ pa
 test('Profile has no empty top bar strip above its content', async ({ page }) => {
   await openDemo(page);
   await goViaNav(page, 'Me');
-  await expect(page.getByText('Recent', { exact: true }).first()).toBeVisible();
+  await expect(page.getByTestId('profile-settings-row')).toBeVisible();
   // The bar has nothing to show on Profile, so it is not rendered at all.
   await expect(page.getByTestId('mobile-top-bar')).toHaveCount(0);
   // Tabs with something in the bar still get it (Calendar's view switch).

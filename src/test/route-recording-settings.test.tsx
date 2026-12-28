@@ -19,8 +19,8 @@ import { AccentColorProvider } from '@/hooks/useAccentColor';
 import { SettingsPanel } from '@/components/profile/SettingsPanel';
 import { isRouteRecordingEnabled } from '@/lib/routeRecorder';
 
-const EN = 'Record location while the app is open';
-const ZH = '打开 App 时记录位置';
+const EN = 'Record location';
+const ZH = '记录位置';
 
 // Settings now previews theme and accent live, so it needs the real providers.
 const wrap = (node: ReactNode) => render(
@@ -87,7 +87,7 @@ describe('location recording control in Settings', () => {
     wrap(<SettingsPanel moments={[]} onBack={() => {}} />);
     const sw = screen.getByRole('switch', { name: new RegExp(EN) });
     expect(sw).toBeDisabled();
-    expect(screen.getByText('Not available in the demo.')).toBeInTheDocument();
+    expect(screen.getByText('Location and the iPhone widget need an account.')).toBeInTheDocument();
     fireEvent.click(sw);
     expect(getCurrentPosition).not.toHaveBeenCalled();
   });

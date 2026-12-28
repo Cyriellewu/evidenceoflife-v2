@@ -130,6 +130,8 @@ export function buildStressCarriedTodos(day: string): Todo[] {
     mk(1, 2, '整理相册然后把作品集投递给三家出版社', 'afternoon', ['work']),
     mk(2, 4, 'Sign the NDA and send the immigration paperwork back to the recruiter', 'evening', ['admin']),
     mk(3, 4, 'Budget', 'evening', []),
+    // Owner's real row (2026-12-28): short mixed zh/en title that must fit one line at 390px.
+    mk(4, 8, 'Doordash NDA 和 Immigration Form', 'evening', ['work']),
   ];
 }
 
@@ -431,6 +433,61 @@ export function buildTravelMoments(): Moment[] {
     photos: [],
     tags: ['life'],
     createdAt: `${date}T10:00:00`,
+    timer_started_at: null,
+    timer_ended_at: null,
+    timer_seconds: 0,
+    location: { name, lat, lng, category: 'other' },
+  }));
+}
+
+/**
+ * `/demo-app?fixture=places`: one New York neighbourhood saved the messy way
+ * real places get saved (synthetic names and coordinates), so the Map's city
+ * list and place page can be judged: one address under two spellings a block
+ * apart, city-only "New York" names from photo GPS (one on a named place, two
+ * not), house numbers saved as their own segment, and one place with many
+ * visits and photos across several months.
+ */
+export const PLACES_FIXTURE: boolean =
+  typeof window !== 'undefined' &&
+  (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('fixture') === 'places';
+    } catch {
+      return false;
+    }
+  })();
+
+export function buildPlacesMoments(): Moment[] {
+  const images = [libraryImage, coffeeImage, pastryImage, riverImage, cathedralImage];
+  // A fragment makes each use its own photo (same picture) so the grid has more than five.
+  let shot = 0;
+  const photos = (n: number) => Array.from({ length: n }, () => `${images[shot % images.length]}#p${shot++}`);
+  const visits: Array<[string, string, number, number, string, number]> = [
+    ['2026-03-02', '1200 Amsterdam Avenue', 40.7880, -73.9740, 'Morning run start, cold and bright.', 2],
+    ['2026-03-09', '1200 Amsterdam Avenue', 40.7880, -73.9740, 'Grocery haul up the stairs.', 1],
+    ['2026-03-21', '1200 Amsterdam Avenue', 40.7880, -73.9740, '', 3],
+    ['2026-04-02', '1200 Amsterdam Avenue', 40.7880, -73.9740, 'Friends over for dumplings.', 3],
+    ['2026-04-02', '1200 Amsterdam Avenue', 40.7880, -73.9740, 'Late tea on the window sill.', 0],
+    ['2026-04-15', '1200 Amsterdam Avenue, New York', 40.7890, -73.9741, 'Plants finally repotted.', 2],
+    ['2026-05-04', '1200 Amsterdam Avenue', 40.7880, -73.9740, 'Rainy day reading.', 1],
+    ['2026-05-19', '1200 Amsterdam Avenue, New York', 40.7890, -73.9741, 'Packed for the trip.', 2],
+    ['2026-06-01', 'New York', 40.78802, -73.97401, 'Home again.', 1],
+    ['2026-06-08', 'New York', 40.7580, -73.9855, 'Crowds and lights downtown.', 1],
+    ['2026-06-12', 'New York', 40.7061, -74.0087, 'Ferry view at dusk.', 0],
+    ['2026-03-14', 'Lantern Tea House,  418', 40.8030, -73.9670, 'Jasmine tea and a long chat.', 1],
+    ['2026-04-20', 'Lantern Tea House', 40.80301, -73.96701, 'Second visit, same seat.', 0],
+    ['2026-03-28', '52,  Orchard Street', 40.8112, -73.9628, 'Dropped off a book.', 0],
+    ['2026-05-10', 'Riverside Park,  Manhattan', 40.8096, -73.9719, 'Picnic on the slope.', 1],
+  ];
+  return visits.map(([date, name, lat, lng, text, n], i) => ({
+    id: `places-moment-${i}`,
+    date,
+    text,
+    emoji: '📍',
+    photos: photos(n),
+    tags: ['life'],
+    createdAt: `${date}T${String(9 + (i % 9)).padStart(2, '0')}:00:00`,
     timer_started_at: null,
     timer_ended_at: null,
     timer_seconds: 0,

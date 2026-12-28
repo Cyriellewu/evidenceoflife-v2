@@ -3,7 +3,6 @@ import { isPlaceholderCityName, rollUpCity } from '@/lib/cityRollup';
 import { useState, useMemo, useEffect, useRef, useCallback, Component, type ErrorInfo, type ReactNode, type CSSProperties } from 'react';
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { DoodleChevron } from '@/components/DoodleIcons';
-import { useDateLocale } from '@/hooks/useDateLocale';
 import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Search, X, MapPinned, Route } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { DayRouteSheet } from '@/components/views/DayRouteSheet';
@@ -22,16 +21,13 @@ import { useAccentColor } from '@/hooks/useAccentColor';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/useLanguage';
 import { PageHeader } from '@/components/ui/page-header';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 
 import { CityWithPlaces } from '@/hooks/usePlaces';
 import { StorageImage } from "@/components/StorageImage";
-import { SlidingSegmented } from '@/components/SlidingSegmented';
-import { PhotoLightbox } from '@/components/PhotoLightbox';
 import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
 import { isNewYorkCity, loadNewYorkNeighborhoods, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
-import { momentTitle, parseSubtitleDetail } from '@/components/views/today/todayHelpers';
+import { momentTitle } from '@/components/views/today/todayHelpers';
 import { getCachedCityName, resolveCityName } from '@/lib/cityName';
 import { displayPlaceName } from '@/lib/geoPlaceName';
 import { reportClientError } from '@/lib/errorReporting';
@@ -46,7 +42,9 @@ import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { CITY_FIT_MAX_ZOOM, filterValidCoordinates, planCityFit, type LatLng } from '@/lib/mapFit';
 import { dedupePlaces } from '@/lib/placeDedupe';
 import { searchPlaces } from '@/lib/placeSearch';
-import { groupPlacesByVenue } from '@/lib/placeVenues';
+import { SAME_KEY_METERS, buildCityPlaceList, isCityOnlyName, tidyPlaceName } from '@/lib/cityPlaceList';
+import { PlacePageBody } from '@/components/map/PlacePageBody';
+import { SlashedTabs } from '@/components/SlashedTabs';
 import { buildJourney, journeyVisitsFromCities } from '@/lib/globeJourney';
 
 
@@ -161,6 +159,8 @@ interface PlaceInfo {
   lat: number;
   lng: number;
   visitDetails: { date: string; photos: string[]; text?: string; momentId?: string }[];
+  /** The city's "Elsewhere" entry: visits saved under the city's name only (no pin, no map). */
+  elsewhere?: boolean;
 }
 
 interface CityCluster {
@@ -378,15 +378,8 @@ function sanitizePlaceInfo(place: PlaceInfo): PlaceInfo {
           momentId: typeof visit?.momentId === 'string' ? visit.momentId : undefined,
         }))
       : [],
+    elsewhere: place.elsewhere || undefined,
   };
-}
-
-function formatVisitDateLabel(value: string, formatDate: (date: Date, formatStr?: string) => string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value || '';
-  }
-  return formatDate(parsed, 'MMM d, yyyy');
 }
 
 type ViewMode = 'world' | 'city';
@@ -418,7 +411,6 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
   // The hook's wrapper object changes on every parent render (including timer
   // ticks). Only actual city data should restart expensive geo requests.
   const structuredCities = placesData?.cities;
-  const { formatDate } = useDateLocale();
   const { t, lang } = useLanguage();
   const { accentHsl } = useAccentColor();
   syncMapPalette(accentHsl);
@@ -462,20 +454,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
   const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
   const selectedPlaceRef = useRef<string | null>(selectedPlace);
   const [showPlaceDetail, setShowPlaceDetail] = useState<PlaceInfo | null>(null);
-  // Full-screen photo from the place sheet (tap = zoom, never navigates).
-  const [photoViewer, setPhotoViewer] = useState<string | null>(null);
   // A place's full-screen sheet is one more level over the city: Back closes it.
   useBackToClose({
     field: 'eolMapPlace',
     openKey: showPlaceDetail ? 'place' : null,
-    close: () => { setPhotoViewer(null); setShowPlaceDetail(null); setSelectedPlace(null); },
+    close: () => { setShowPlaceDetail(null); setSelectedPlace(null); },
   });
-  useEffect(() => {
-    if (!photoViewer) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPhotoViewer(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [photoViewer]);
   const [mapPreviewFailed, setMapPreviewFailed] = useState(false);
   const [detailMapFailed, setDetailMapFailed] = useState(false);
   const [selectedCityIdx, setSelectedCityIdx] = useState<number>(-1);
@@ -513,7 +497,20 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
   const detailFixTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   // Build all places: merge from new places tables + legacy moments
   const allPlaces = useMemo(() => {
-    const placeMap = new Map<string, PlaceInfo>();
+    // Places by saved name. One name saved at spots far apart ("New York" from
+    // photo GPS all over the city, two branches of one chain) is several places,
+    // not one pinned at whichever spot came first.
+    const placesByName = new Map<string, PlaceInfo[]>();
+    const findPlace = (name: string, lat: number, lng: number): PlaceInfo | undefined => {
+      let best: PlaceInfo | undefined;
+      let bestM = Infinity;
+      for (const candidate of placesByName.get(name) ?? []) {
+        const m = haversineKm(candidate.lat, candidate.lng, lat, lng) * 1000;
+        if (m < bestM) { best = candidate; bestM = m; }
+      }
+      return bestM <= SAME_KEY_METERS ? best : undefined;
+    };
+    const addPlace = (place: PlaceInfo) => placesByName.set(place.name, [...(placesByName.get(place.name) ?? []), place]);
     const momentsById = new Map(moments.map((moment) => [moment.id, moment]));
     const momentKey = (name: string, date: string) => `${name.trim().toLowerCase()}__${date}`;
     const momentsByPlaceAndDate = new Map<string, Moment[]>();
@@ -530,7 +527,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     if (structuredCities) {
       structuredCities.forEach(city => {
         city.places.forEach(p => {
-          const existing = placeMap.get(p.name);
+          const existing = findPlace(p.name, p.lat, p.lng);
           const visitDetails = p.visits.map((v: { date?: string; photos?: unknown; note?: string | null; moment_id?: string | null }) => ({
             date: v.date || '',
             photos: normalizePhotoList(v.photos),
@@ -560,7 +557,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
               if (latest.date > existing.lastVisit) existing.lastVisit = latest.date;
             }
           } else {
-            placeMap.set(p.name, {
+            addPlace({
               id: p.id,
               name: p.name,
               category: p.category || 'other',
@@ -579,7 +576,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     // 2) Legacy moments data (fill gaps)
     moments.forEach(m => {
       if (m.location) {
-        const existing = placeMap.get(m.location.name);
+        // A moment already recorded as a visit keeps that place, wherever its own pin is.
+        const existing = (placesByName.get(m.location.name) ?? []).find((pl) => pl.visitDetails.some((v) => v.momentId === m.id))
+          ?? findPlace(m.location.name, m.location.lat, m.location.lng);
         if (existing) {
           // 只要这个 moment 已经作为 visit 记录过（通过 momentId 绑定），就不要重复记次数
           const trackedVisit = existing.visitDetails.find(v => v.momentId === m.id);
@@ -597,7 +596,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
             existing.visitDetails.push({ date: m.date, photos: normalizePhotoList(m.photos), text: m.text, momentId: m.id });
           }
         } else {
-          placeMap.set(m.location.name, {
+          addPlace({
             id: m.id,
             name: m.location.name,
             category: m.location.category || 'other',
@@ -611,7 +610,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
         }
       }
     });
-    const merged = Array.from(placeMap.values())
+    const merged = Array.from(placesByName.values()).flat()
       .map((place) => {
         const visitDetails = dedupeVisitDetails(place.visitDetails).map((visit) => ({
             ...visit,
@@ -629,7 +628,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     // A place with no real coordinate (null saved as 0) can't be mapped, and
     // used to drag its city out to (0, 0). Then fold duplicates of one building
     // into a single place at display time; nothing is written back.
-    return dedupePlaces(filterValidCoordinates(merged), mergeDuplicatePlaceInfo)
+    return dedupePlaces(filterValidCoordinates(merged), mergeDuplicatePlaceInfo, (p) => isCityOnlyName(p.name, undefined, p))
       .sort((a, b) => b.visits - a.visits);
   }, [moments, structuredCities]);
 
@@ -859,7 +858,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     autoSelectedRef.current = true;
     setViewMode('city');
     setSelectedCityIdx(bestIdx);
-    setSelectedPlace(focusPlace.name);
+    // The city list shows tidied names ("3333 Broadway", not "3333 Broadway, New York").
+    setSelectedPlace(tidyPlaceName(focusPlace.name, cities[bestIdx].cityName, focusPlace));
   }, [focusPlace, cities]);
 
   const currentCity = selectedCityIdx >= 0 ? cities[selectedCityIdx] : null;
@@ -881,7 +881,20 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     return cover ? signedCovers[cover] || null : null;
   }, [signedCovers]);
 
-  const cityPlaces = useMemo(() => currentCity?.places ?? [], [currentCity]);
+  // The city's places as listed: tidied names, spellings of one place merged, and
+  // city-only names ("New York" from photo GPS) folded into the place they sit on
+  // or into one "Elsewhere in <city>" entry. Display only; nothing is written back.
+  const cityList = useMemo(
+    () => buildCityPlaceList(currentCity?.places ?? [], currentCity?.cityName, mergeDuplicatePlaceInfo),
+    [currentCity],
+  );
+  const cityPlaces = cityList.places;
+  const elsewherePlace = useMemo<PlaceInfo | null>(() => {
+    if (!cityList.elsewhere || !currentCity) return null;
+    const city = currentCity.cityName;
+    const name = lang === 'zh' ? (city ? `${city}其他地方` : '其他地方') : (city ? `Elsewhere in ${city}` : 'Elsewhere');
+    return { ...cityList.elsewhere, name, elsewhere: true };
+  }, [cityList, currentCity, lang]);
   const supportsNeighborhoods = isNewYorkCity(currentCity);
 
   useEffect(() => {
@@ -927,21 +940,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     return sortPlaces(list, placeSort);
   }, [cityPlaces, activeCategory, placeQuery, placeSort]);
 
-  // Places nested under their campus / venue / cluster. Membership is decided on
-  // the whole city (stable while filtering); the filter then trims each group.
-  const placeGroups = useMemo(() => groupPlacesByVenue(cityPlaces), [cityPlaces]);
-  const visibleGroups = useMemo(() => {
-    const shown = new Set<PlaceInfo>(filteredPlaces);
-    const trim = (list: PlaceInfo[]) => sortPlaces(list.filter((p) => shown.has(p)), placeSort);
-    const groups = placeGroups.groups
-      .map((g) => ({ ...g, places: trim(g.places) }))
-      .filter((g) => g.places.length > 0)
-      .map((g) => ({ ...g, lastVisit: g.places.map((p) => p.lastVisit || '').sort().pop() ?? '' }));
-    if (placeSort === 'name') groups.sort((a, b) => a.label.localeCompare(b.label));
-    else if (placeSort === 'recent') groups.sort((a, b) => b.lastVisit.localeCompare(a.lastVisit));
-    else groups.sort((a, b) => b.places.reduce((n, p) => n + p.visits, 0) - a.places.reduce((n, p) => n + p.visits, 0));
-    return { groups, ungrouped: trim(placeGroups.ungrouped) };
-  }, [filteredPlaces, placeGroups, placeSort]);
+  // "Elsewhere in <city>" sits at the end of the list when it matches the filter.
+  const showElsewhere = !!elsewherePlace && activeCategory === 'all'
+    && (!placeQuery.trim() || elsewherePlace.name.toLowerCase().includes(placeQuery.trim().toLowerCase()));
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
@@ -1537,60 +1538,53 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     ));
   };
 
-  const renderPlaceCard = (place: PlaceInfo, i: number) => {
+  // One quiet line per place (owner, 2026-12-28): a small photo if there is one,
+  // the full name (wraps, never cut), and one muted line. No card, no big
+  // repeated count, no chevron; the whole line opens the place.
+  const renderPlaceCard = (place: PlaceInfo) => {
         const resolvedCat = resolveCategory(place);
-        const Icon = getCategoryIcon(resolvedCat);
+        const Icon = place.elsewhere ? MapPinned : getCategoryIcon(resolvedCat);
         const color = categoryColors[resolvedCat] || categoryColors.other;
         const isActive = selectedPlace === place.name;
         const coverPhoto = getPlaceCoverPhoto(place);
+        const label = displayPlaceName(place.name, lang);
         const openThis = () => {
           setSelectedPlace(place.name);
-          if (mapRef.current) {
+          if (mapRef.current && !place.elsewhere) {
             mapRef.current.setView([place.lat, place.lng], 16, { animate: true });
           }
           openPlaceDetail(place);
         };
         return (
           <div
-            key={place.name}
+            key={place.elsewhere ? 'elsewhere' : place.name}
             onClick={openThis}
             role="button"
             tabIndex={0}
+            data-testid={place.elsewhere ? 'place-row-elsewhere' : 'place-row'}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openThis(); } }}
-            aria-label={`${place.name} — ${place.visits} ${place.visits === 1 ? t('map.visit') : t('map.visits')}`}
+            aria-label={`${label.text} — ${place.visits} ${place.visits === 1 ? t('map.visit') : t('map.visits')}`}
             className={cn(
-              "group p-3.5 rounded-2xl bg-card flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-              isActive
-                ? "shadow-md ring-1 ring-primary/20"
-                : "shadow-sm hover:shadow-md border border-border/30 hover:border-border/50"
+              '-mx-2 flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 transition-colors [@media(hover:hover)]:hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+              isActive && 'bg-muted/50',
             )}
-            style={{ animationDelay: `${i * 40}ms` }}
           >
             {coverPhoto ? (
-              <div className="w-11 h-11 rounded-2xl overflow-hidden shadow-sm flex-shrink-0 border border-[rgba(214,190,172,0.34)] bg-[rgba(232,130,90,0.06)]">
-                <StorageImage src={coverPhoto} alt="" className="w-full h-full object-cover" loading="lazy" />
+              <div className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-md bg-muted/40">
+                <StorageImage src={coverPhoto} alt="" className="h-full w-full object-cover" loading="lazy" />
               </div>
             ) : (
-              <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: withAlpha(color, 0.07) }}
-              >
-                <Icon size={16} style={{ color }} />
+              <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center">
+                <Icon size={18} style={place.elsewhere ? undefined : { color }} className={place.elsewhere ? 'text-muted-foreground/60' : undefined} />
               </div>
             )}
-            <div className="flex-1 min-w-0">
-              <p className={cn('font-medium text-footnote truncate leading-tight', displayPlaceName(place.name, lang).unnamed && 'italic text-muted-foreground/60')}>{displayPlaceName(place.name, lang).text}</p>
-              <p data-testid="place-card-meta" className="mt-0.5 flex min-w-0 items-baseline whitespace-nowrap text-caption text-muted-foreground/60">
-                {place.lastVisit && <span className="min-w-0 truncate">{formatLastVisited(place.lastVisit, lang)}</span>}
-                <span className="shrink-0">
-                  {place.lastVisit ? '\u00a0· ' : ''}
-                  {place.visits} {place.visits === 1 ? t('map.visit') : t('map.visits')}
-                  {place.photos.length > 0 && ` · ${place.photos.length} ${place.photos.length === 1 ? t('map.photo') : t('map.photos')}`}
-                </span>
+            <div className="min-w-0 flex-1">
+              <p className={cn('text-subhead leading-snug text-foreground', place.elsewhere && 'text-foreground/80', label.unnamed && 'italic text-muted-foreground/60')}>{label.text}</p>
+              <p data-testid="place-card-meta" className="mt-0.5 text-caption text-muted-foreground">
+                {place.visits} {place.visits === 1 ? t('map.visit') : t('map.visits')}
+                {place.lastVisit && ` · ${formatLastVisited(place.lastVisit, lang)}`}
               </p>
             </div>
-            <span className="text-lg font-semibold tabular-nums" style={{ color }}>{place.visits}</span>
-            <ChevronRight size={16} className="text-muted-foreground/25 flex-shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground/50" />
           </div>
         );
   };
@@ -2085,264 +2079,69 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
                 </button>
               )}
             </div>
-            <SlidingSegmented<PlaceSort>
+            {/* Quiet slashed words, current one in ink (no underline toggle; owner, 2026-12-28). */}
+            <SlashedTabs<PlaceSort>
               ariaLabel={lang === 'zh' ? '排序' : 'Sort places'}
+              testId="place-sort"
               value={placeSort}
-              className="ml-auto"
-              buttonClassName="px-2.5 py-1 text-caption font-medium"
-              options={([
-                ['recent', lang === 'zh' ? '最近' : 'Recent'],
-                ['visits', lang === 'zh' ? '最多' : 'Most visited'],
-                ['name', lang === 'zh' ? '名称' : 'A–Z'],
-              ] as Array<[PlaceSort, string]>).map(([mode, label]) => ({ value: mode, label, onSelect: () => setPlaceSort(mode) }))}
+              onChange={setPlaceSort}
+              className="ml-auto text-footnote"
+              options={[
+                { value: 'recent', label: lang === 'zh' ? '最近' : 'Recent' },
+                { value: 'visits', label: lang === 'zh' ? '最多' : 'Most visited' },
+                { value: 'name', label: lang === 'zh' ? '名称' : 'A–Z' },
+              ]}
             />
           </div>
 
-          {filteredPlaces.length === 0 ? (
-            <div className="text-center py-12">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-secondary/60 flex items-center justify-center mb-3">
-                <MapPin size={22} className="text-muted-foreground/40" />
-              </div>
-              <p className="text-muted-foreground/60 text-sm">
+          {filteredPlaces.length === 0 && !showElsewhere ? (
+            <div className="py-10">
+              <p className="text-subhead text-muted-foreground">
                 {placeQuery.trim()
                   ? (lang === 'zh' ? '没有匹配的地点' : 'No matching places')
                   : t('map.noPlaces')}
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {visibleGroups.groups.map((group) => {
-                const key = `venue:${group.key}`;
-                const open = !!placeQuery.trim() || !collapsedGroups.has(key);
-                return (
-                  <section key={key} className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup(key)}
-                      aria-expanded={open}
-                      className="glass-thin flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                      <ChevronRight size={14} className={cn('flex-shrink-0 text-muted-foreground/50 transition-transform', open && 'rotate-90')} />
-                      <span className="min-w-0 flex-1 truncate text-footnote font-semibold text-foreground/90">{group.label}</span>
-                      <span className="flex-shrink-0 text-caption tabular-nums text-muted-foreground/60">
-                        {formatPlaceCount(group.places.length, lang)}
-                        {group.lastVisit && <span className="hidden sm:inline">{` · ${formatLastVisited(group.lastVisit, lang)}`}</span>}
-                      </span>
-                    </button>
-                    {open && (
-                      <div className="space-y-2 pl-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
-                        {group.places.map(renderPlaceCard)}
-                      </div>
-                    )}
-                  </section>
-                );
-              })}
-              {visibleGroups.ungrouped.length > 0 && (() => {
-                const grouped = visibleGroups.groups.length > 0;
-                const key = 'venue:other';
-                const open = !grouped || !!placeQuery.trim() || !collapsedGroups.has(key);
-                return (
-                  <section className="space-y-2">
-                    {grouped && (
-                      <button
-                        type="button"
-                        onClick={() => toggleGroup(key)}
-                        aria-expanded={open}
-                        className="glass-thin flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                      >
-                        <ChevronRight size={14} className={cn('flex-shrink-0 text-muted-foreground/50 transition-transform', open && 'rotate-90')} />
-                        <span className="min-w-0 flex-1 truncate text-footnote font-semibold text-foreground/90">{lang === 'zh' ? '其他地点' : 'Other places'}</span>
-                        <span className="flex-shrink-0 text-caption tabular-nums text-muted-foreground/60">{formatPlaceCount(visibleGroups.ungrouped.length, lang)}</span>
-                      </button>
-                    )}
-                    {open && (
-                      <div className={cn('space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0', grouped && 'pl-3')}>
-                        {visibleGroups.ungrouped.map(renderPlaceCard)}
-                      </div>
-                    )}
-                  </section>
-                );
-              })()}
+            // One flat list in the chosen order (no street / venue groups, no boxes).
+            <div data-testid="place-list" className="pb-6 lg:grid lg:grid-cols-2 lg:gap-x-6">
+              {filteredPlaces.map(renderPlaceCard)}
+              {showElsewhere && elsewherePlace && renderPlaceCard(elsewherePlace)}
             </div>
           )}
         </div>
       )}
 
-      {/* Place detail overlay */}
+      {/* Place page: photography first, one quiet row per day (owner, 2026-12-28). */}
       {showPlaceDetail && (
         <MapDetailErrorBoundary onClose={() => { setShowPlaceDetail(null); setSelectedPlace(null); }} lang={lang}>
-          {(() => {
-            const sortedVisits = [...showPlaceDetail.visitDetails].sort((a, b) => {
-              const aTime = new Date(a.date).getTime();
-              const bTime = new Date(b.date).getTime();
-              return (Number.isNaN(bTime) ? 0 : bTime) - (Number.isNaN(aTime) ? 0 : aTime);
-            });
-            const allPhotos = Array.from(new Set([
-              ...showPlaceDetail.photos,
-              ...sortedVisits.flatMap((visit) => visit.photos),
-            ]));
-            const visitPhotoSet = new Set(sortedVisits.flatMap((visit) => visit.photos));
-            const looseVisitPhotos = allPhotos.filter((photo) => !visitPhotoSet.has(photo));
-
-            return (
-              <>
-                {/* Full-screen sheet: sits above the phone top bar (z-130) and clears the notch. */}
-                <div className="fixed inset-0 z-[240] bg-background flex flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
-                  <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border/40 flex-shrink-0 bg-background/95 backdrop-blur-sm">
-                    <Button variant="ghost" size="icon" onClick={() => { setPhotoViewer(null); setShowPlaceDetail(null); setSelectedPlace(null); }} aria-label={lang === 'zh' ? '返回' : 'Back'} className="h-9 w-9 flex-shrink-0 rounded-full text-primary hover:text-primary">
-                      <ChevronLeft size={26} strokeWidth={2.4} />
-                    </Button>
-                    <div className="flex-1 min-w-0">
-                      <h2 className="truncate font-serif text-[17px] font-semibold text-foreground">{showPlaceDetail.name}</h2>
-                      <p className="truncate text-footnote text-muted-foreground">
-                        {showPlaceDetail.visits} {showPlaceDetail.visits === 1 ? t('map.visit') : t('map.visits')}
-                        {showPlaceDetail.lastVisit && <> · {lang === 'zh' ? '最近 ' : 'last '}{formatVisitDateLabel(showPlaceDetail.lastVisit, formatDate)}</>}
-                        {allPhotos.length > 0 && <> · {allPhotos.length} {allPhotos.length === 1 ? t('map.photo') : t('map.photos')}</>}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex-1 overflow-y-auto">
-                    <div className="px-4 pt-4 pb-3">
-                      {!DETAIL_MAP_ENABLED ? (
-                        <div
-                          className="h-[220px] rounded-3xl overflow-hidden shadow-sm border border-border/40 bg-secondary/20 flex items-center justify-center px-4"
-                        >
-                          {getPlaceCoverPhoto(showPlaceDetail) ? (
-                            <div className="flex w-full items-center gap-4">
-                              <div className="h-24 w-24 overflow-hidden rounded-2xl border border-white/80 shadow-sm">
-                                <StorageImage
-                                  src={getPlaceCoverPhoto(showPlaceDetail)!}
-                                  alt=""
-                                  className="h-full w-full object-cover"
-                                  loading="lazy"
-                                />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-sm font-semibold text-foreground">{showPlaceDetail.name}</p>
-                                <p className="mt-1 text-footnote leading-5 text-muted-foreground/70">
-                                  {showPlaceDetail.visits} {showPlaceDetail.visits === 1 ? t('map.visit') : t('map.visits')}
-                                  {' · '}
-                                  {showPlaceDetail.photos.length} {showPlaceDetail.photos.length === 1 ? t('map.photo') : t('map.photos')}
-                                </p>
-                                <p className="mt-2 text-footnote leading-5 text-muted-foreground/65">
-                                  {lang === 'zh' ? '地图预览暂时关闭' : 'Map preview unavailable'}
-                                </p>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="text-center">
-                              <p className="text-sm font-medium text-foreground/85">{showPlaceDetail.name}</p>
-                              <p className="mt-2 text-footnote leading-5 text-muted-foreground/65">
-                                {lang === 'zh' ? '地图预览暂时关闭' : 'Map preview unavailable'}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      ) : detailMapFailed ? (
-                        <div
-                          className="h-[220px] rounded-3xl overflow-hidden shadow-sm border border-border/40 bg-secondary/20 flex items-center justify-center text-center px-6"
-                        >
-                          <div>
-                            <p className="text-sm font-medium text-foreground/85">{showPlaceDetail.name}</p>
-                            <p className="mt-1 text-footnote text-muted-foreground/65">
-                              {lang === 'zh' ? '地图预览暂时不可用' : 'Map preview unavailable'}
-                            </p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div
-                          className="h-[220px] rounded-3xl overflow-hidden shadow-sm"
-                          style={{ border: '1px solid hsl(var(--border) / 0.3)' }}
-                          ref={detailContainerRef}
-                        />
-                      )}
-                    </div>
-
-                    <div className="px-4 pt-1 pb-[max(2rem,env(safe-area-inset-bottom))]">
-                      {/* One list, no duplicates: every photo lives under the visit it
-                          belongs to. Photos are tap-to-zoom; only "View that day"
-                          leaves this sheet. */}
-                      <div className="mx-auto max-w-2xl space-y-3">
-                        {looseVisitPhotos.length > 0 && (
-                          <div className="flex gap-2 overflow-x-auto no-scrollbar">
-                            {looseVisitPhotos.map((photo, index) => (
-                              <button
-                                key={`${photo}-${index}`}
-                                type="button"
-                                onClick={() => setPhotoViewer(photo)}
-                                className="h-24 w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-secondary/30"
-                              >
-                                <StorageImage src={photo} alt="" className="h-full w-full object-cover" loading="lazy" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        {sortedVisits.length === 0 ? (
-                          <EmptyState
-                            variant="inline"
-                            icon={<MapPinned size={18} />}
-                            title={lang === 'zh' ? '还没有到访记录' : 'No visits yet'}
-                            className="py-8"
-                          />
-                        ) : (
-                          sortedVisits.map((visit, index) => {
-                            const canOpen = !!onOpenDate && !!visit.date;
-                            return (
-                              <div
-                                key={`${visit.momentId || visit.date || 'visit'}-${index}`}
-                                className="rounded-2xl border border-border/40 bg-card/70 px-4 py-3.5"
-                              >
-                                <div className="flex items-center justify-between gap-3">
-                                  <p className="text-footnote font-medium text-foreground/90">
-                                    {visit.date ? formatVisitDateLabel(visit.date, formatDate) : (lang === 'zh' ? '未标注日期' : 'Undated')}
-                                  </p>
-                                  {canOpen && (
-                                    <button
-                                      type="button"
-                                      onClick={() => onOpenDate!(visit.date)}
-                                      className="inline-flex flex-shrink-0 items-center gap-0.5 text-footnote text-primary"
-                                    >
-                                      {lang === 'zh' ? '查看这一天' : 'View that day'}
-                                      <ChevronRight size={14} />
-                                    </button>
-                                  )}
-                                </div>
-                                {visit.text && (
-                                  <p className="mt-1.5 whitespace-pre-wrap text-subhead leading-6 text-foreground/80">
-                                    {/* Title, then the note on its own line — never the raw marker. */}
-                                    {[momentTitle(visit.text), parseSubtitleDetail(visit.text).detail?.trim()].filter(Boolean).join('\n')}
-                                  </p>
-                                )}
-                                {visit.photos.length > 0 && (
-                                  <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                                    {visit.photos.map((photo, photoIndex) => (
-                                      <button
-                                        key={`${photo}-${photoIndex}`}
-                                        type="button"
-                                        onClick={() => setPhotoViewer(photo)}
-                                        aria-label={lang === 'zh' ? '查看照片' : 'View photo'}
-                                        className="aspect-square overflow-hidden rounded-xl bg-secondary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                                      >
-                                        <StorageImage src={photo} alt="" className="h-full w-full object-cover" loading="lazy" />
-                                      </button>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                {photoViewer && (
-                  <PhotoLightbox photos={[photoViewer]} onClose={() => setPhotoViewer(null)} closeLabel={lang === 'zh' ? '关闭' : 'Close'} />
+          {/* Full-screen sheet: sits above the phone top bar (z-130) and clears the notch. */}
+          <div data-testid="place-page" className="fixed inset-0 z-[240] flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)]">
+            <div className="flex flex-shrink-0 items-center px-2 py-1.5">
+              <Button variant="ghost" size="icon" onClick={() => { setShowPlaceDetail(null); setSelectedPlace(null); }} aria-label={lang === 'zh' ? '返回' : 'Back'} className="h-11 w-11 flex-shrink-0 rounded-full text-primary hover:text-primary">
+                <ChevronLeft size={26} strokeWidth={2.4} />
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              <PlacePageBody
+                name={displayPlaceName(showPlaceDetail.name, lang).text}
+                visitCount={showPlaceDetail.visits}
+                visits={showPlaceDetail.visitDetails}
+                extraPhotos={showPlaceDetail.photos}
+                lang={lang}
+                visitsWord={visitsWord}
+                titleOf={momentTitle}
+                onOpenDate={onOpenDate}
+                map={showPlaceDetail.elsewhere || !DETAIL_MAP_ENABLED ? undefined : detailMapFailed ? undefined : (
+                  <div
+                    data-testid="place-page-map"
+                    className="h-40 overflow-hidden rounded-md"
+                    ref={detailContainerRef}
+                  />
                 )}
-              </>
-            );
-          })()}
+              />
+            </div>
+          </div>
         </MapDetailErrorBoundary>
       )}
     </div>

@@ -493,9 +493,9 @@ function WorkTypeDoodle({ type, size }: { type: WorkType; size: number }) {
 }
 
 /**
- * One coloured tag on the task meta line (category or work type): a small chip
- * tinted with the tag's colour, icon and word in that colour. Owner picked this
- * look (b) on 2026-12-24 over a bare coloured word (a) and a coloured dot (c).
+ * One coloured tag on the task meta line (category or work type). Owner picked
+ * look b (the tag's own colour) on 2026-12-24; on 2026-12-28 the chip fill went
+ * (Reminders-style rows): the icon carries the colour, the word stays quiet ink.
  */
 function TaskTagMark({ accent, isDark, icon, children }: {
   accent: string | undefined;
@@ -510,13 +510,9 @@ function TaskTagMark({ accent, isDark, icon, children }: {
   return (
     <span
       data-testid="task-tag-chip"
-      className="inline-flex min-w-0 items-center gap-1 rounded-full px-1 leading-snug"
-      style={{
-        color: ink,
-        backgroundColor: accent ? `color-mix(in srgb, ${accent} ${isDark ? 18 : 12}%, transparent)` : undefined,
-      }}
+      className="inline-flex min-w-0 items-center gap-1 leading-snug"
     >
-      {icon}
+      <span className="inline-flex flex-shrink-0" style={{ color: ink }}>{icon}</span>
       {children}
     </span>
   );
@@ -656,10 +652,21 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             : null;
 
   const storedDaily = isDailyRepeatTodo(todo);
+  // A free-typed tag ("面试") has no colour of its own and used to hash to a grey.
+  // Colour it as the category its title reads as, else its work type (the icon stays its own).
+  const tagColorKey = inferredTag && TAG_CATEGORY_COLORS[inferredTag.toLowerCase()]
+    ? inferredTag.toLowerCase()
+    : autoClassifyTag(todo.title) ?? null;
+  const tagAccent = tagColorKey
+    ? getActivityAccentColor({ tags: [tagColorKey], isDarkMode: false })
+    : getActivityAccentColor({ fallback: workTypeMeta?.color, isDarkMode: false });
+  const showWorkTypeChip = workTypeOpen || (!workTypeMatchesTag && hasExplicitWorkType);
   // Remember the click immediately. A list refresh that still has the old
   // row must not flip the color or the menu back to "Repeat daily".
   const [dailyIntent, setDailyIntent] = useState<boolean | null>(null);
   const isDaily = dailyIntent ?? storedDaily;
+  const hasMeta = isDaily || hasSteps || !!runningStep || !!carriedFromDate || !!statusLabel
+    || !!tagLabel || showWorkTypeChip || !!autoStop || hasProgress;
   useEffect(() => {
     if (dailyIntent == null) return;
     if (storedDaily === dailyIntent) setDailyIntent(null);
@@ -742,8 +749,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     <div
       className={cn(
         // min-h (not a fixed height) on desktop too: titles wrap instead of being cut, so a long one may need more than 50px.
-        "group relative flex w-full select-none items-start gap-3 px-1.5 md:items-center",
-        "min-h-[50px] py-3.5 md:py-1.5"
+        "group relative flex w-full select-none items-start gap-2 px-1.5 md:gap-3 md:items-center",
+        // Reminders density: ~44px for a bare one-line task, ~60px with a meta line.
+        "min-h-11 py-2 md:min-h-[44px] md:py-1.5"
       )}
       draggable={!isEditing}
       data-task-row={todo.id}
@@ -772,23 +780,23 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           onToggleWithProgress();
         }}
         // 44px hit area on phones; negative margins keep the 17px mark where it was.
-        className="-mb-[22px] -ml-3 -mr-3 -mt-[10px] flex h-11 w-11 flex-shrink-0 items-center justify-center md:m-0 md:h-auto md:w-auto"
+        className="-mb-[22px] -ml-3 -mr-3 -mt-[11px] flex h-11 w-11 flex-shrink-0 items-center justify-center md:m-0 md:h-auto md:w-auto"
       >
         <DoodleCheckbox round checked={todo.is_completed} size={17} variant={todo.id.charCodeAt(0) || 0} className="m-px" />
       </button>
       {/* Phone: title owns the width; chips move to a second row so long titles
           are not truncated by date/Resume badges in the same flex line. */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-2.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-2.5">
         {isEditing ? (
           <input value={editTitle} onChange={e => setEditTitle(e.target.value)}
             onBlur={handleSaveTitle}
             onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveTitle(); if (e.key === 'Escape') { setEditTitle(todo.title); setIsEditing(false); } }}
-            className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 font-serif text-subhead font-semibold leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
+            className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 font-serif text-subhead leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
         ) : (
           <div className="relative flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
             <p
               className={cn(
-                "min-w-0 break-words font-serif text-subhead font-semibold leading-snug cursor-pointer transition-colors md:text-body md:leading-tight",
+                "min-w-0 break-words font-serif text-subhead leading-snug cursor-pointer transition-colors md:text-body md:leading-tight",
                 todo.is_completed
                   ? "text-muted-foreground transition-colors duration-200"
                   : isDaily
@@ -817,7 +825,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           </div>
         )}
         {!isEditing && (
-          <div data-testid="plan-task-meta" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:flex-shrink-0 md:flex-nowrap">
+          // No meta line at all when there is nothing to say. On desktop it still
+          // appears on row hover, where the work-type picker is revealed.
+          <div data-testid="plan-task-meta" className={cn(
+            "min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 md:flex-shrink-0 md:flex-nowrap",
+            hasMeta ? "flex" : "hidden md:group-hover:flex"
+          )}>
             {isDaily && (
               <button
                 type="button"
@@ -834,9 +847,15 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
               </button>
             )}
             {hasSteps && (
-              <span
-                className="flex-shrink-0 inline-flex items-center gap-1.5"
+              // The step count is the steps toggle: no chevron column beside the title.
+              <button
+                type="button"
+                // Hit area grows down into the row padding (36px tall), never up over the title.
+                className="-mx-1.5 -mb-3.5 -mt-0.5 flex-shrink-0 inline-flex items-center gap-1.5 rounded px-1.5 pb-3.5 pt-0.5 transition-opacity hover:opacity-80"
                 data-testid="plan-task-progress"
+                onClick={(e) => { e.stopPropagation(); setIsExpanded(v => !v); }}
+                aria-label={isExpanded ? tLang('plan.collapseSteps') : tLang('plan.expandSteps')}
+                aria-expanded={isExpanded}
                 title={`${lang === 'zh' ? '完成步骤 / 总步骤' : 'Completed / total steps'}${hasProgress ? ` · ${todo.progress}%` : ''}`}
               >
                 <span className="relative block h-1 w-6">
@@ -856,7 +875,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 >
                   {stepsDone}/{stepCount}
                 </span>
-              </span>
+              </button>
             )}
             {runningStep && (
               <span
@@ -896,11 +915,11 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                 </span>
               )}
               {/* Tag and work type wrap as one unit, so a lone "Deep"/"Admin" never drops under the title by itself. */}
-              <span data-testid="plan-task-meta-group" className="inline-flex min-w-0 items-center gap-x-2 whitespace-nowrap">
+              <span data-testid="plan-task-meta-group" className="inline-flex min-w-0 items-center gap-x-2.5 whitespace-nowrap">
               {tagLabel && (
-                <span data-testid="plan-task-tag" className="inline-flex max-w-[110px] min-w-0 items-center text-muted-foreground/75">
+                <span data-testid="plan-task-tag" className="inline-flex max-w-[140px] min-w-0 items-center text-muted-foreground">
                   <TaskTagMark
-                    accent={getActivityAccentColor({ title: todo.title, tags: todo.tags, isDarkMode: false })}
+                    accent={tagAccent}
                     isDark={isDark}
                     icon={<CategoryDoodle category={inferredTag} size={11} decorative />}
                   >
@@ -914,7 +933,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                     type="button"
                     data-testid="work-type-chip"
                     className={cn(
-                      "items-center gap-1 text-muted-foreground/75 transition-colors hover:text-foreground",
+                      "items-center gap-1 text-muted-foreground transition-colors hover:text-foreground",
                       workTypeOpen
                         ? "inline-flex"
                         : workTypeMatchesTag
@@ -986,7 +1005,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           </div>
         ) : null}
       </div>
-      <div className="-ml-3 -mr-2 flex flex-shrink-0 items-center gap-0 self-center md:m-0 md:gap-1.5">
+      {/* Phone: one 44px timer target hugging the right edge; the title gets the rest of the width. */}
+      <div className="-my-1.5 -ml-2 -mr-2.5 flex flex-shrink-0 items-center gap-0 self-center md:m-0 md:gap-1.5">
         {todo.is_completed && (
           <button
             type="button"
@@ -1019,28 +1039,23 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             </span>
           </button>
         )}
-        {!isEditing && (
+        {/* Desktop only, on hover, for a task with no steps yet: start its steps.
+            A task with steps toggles them from its step count on the meta line;
+            on phones "Add steps" lives in the long-press menu (no chevron column). */}
+        {!isEditing && !hasSteps && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               setIsExpanded(v => !v);
-              if (!isExpanded && stepCount === 0) setShowAddStepInput(true);
+              if (!isExpanded) setShowAddStepInput(true);
             }}
             className={cn(
-              // 44px hit area on phones; the 28px circle is the inner span.
-              "flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground/55 transition-all md:h-[28px] md:w-[28px]",
-              hasSteps
-                ? "opacity-60 hover:opacity-100 hover:text-foreground"
-                // Desktop: reveal on row hover. Phone has no hover, so the
-                // add-steps control stays visible.
-                : "opacity-70 hover:text-foreground md:opacity-0 md:group-hover:opacity-60",
-              isExpanded && "opacity-100 text-foreground rotate-90"
+              "hidden h-[28px] w-[28px] items-center justify-center rounded-full text-muted-foreground/55 transition-all hover:text-foreground md:flex md:opacity-0 md:group-hover:opacity-60 md:focus-visible:opacity-100",
+              isExpanded && "md:opacity-100 text-foreground rotate-90"
             )}
-            title={isExpanded
-              ? (lang === 'zh' ? '收起步骤' : 'Collapse steps')
-              : (lang === 'zh' ? (hasSteps ? '展开步骤' : '添加步骤') : (hasSteps ? 'Show steps' : 'Add steps'))}
-            aria-label={isExpanded ? tLang('plan.collapseSteps') : tLang('plan.expandSteps')}
+            title={isExpanded ? tLang('plan.collapseSteps') : tLang('plan.addSteps')}
+            aria-label={isExpanded ? tLang('plan.collapseSteps') : tLang('plan.addSteps')}
             aria-expanded={isExpanded}
           >
             <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full">
@@ -1063,6 +1078,15 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             onClick={onFocus}
             // 44px hit area on phones; the 34px circle is the inner span.
             className="flex h-11 w-11 items-center justify-center rounded-full md:h-[34px] md:w-[34px]"
+            aria-label={
+              canContinueWhenDone
+                ? (lang === 'zh' ? '继续计时（自动恢复任务）' : 'Continue timing (reopen task)')
+                : isTiming
+                ? (lang === 'zh' ? '查看计时器' : 'Show timer')
+                : isResting
+                  ? tLang('plan.resumeTimer')
+                  : tLang('plan.startFocusTimer')
+            }
             title={
               canContinueWhenDone
                 ? (lang === 'zh' ? '继续计时（自动恢复任务）' : 'Continue timing (reopen task)')
@@ -1083,7 +1107,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                   ? "text-foreground/70 hover:text-foreground"
                   : "text-muted-foreground hover:text-foreground"
             )}>
-              <DoodleTimer size={22} strokeWidth={1.6} />
+              <DoodleTimer size={20} strokeWidth={1.6} />
             </span>
           </button>
         )}
@@ -1520,6 +1544,12 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           <Repeat size={14} className={cn("mr-2", isDaily ? "text-primary" : "text-muted-foreground")} />
           <span>{isDaily ? tLang('plan.stopRepeatDaily') : tLang('plan.repeatDaily')}</span>
         </ContextMenuItem>
+        {!hasSteps && (
+          <ContextMenuItem onSelect={() => { setIsExpanded(true); setShowAddStepInput(true); }}>
+            <Plus size={14} className="mr-2 text-muted-foreground" />
+            <span>{tLang('plan.addSteps')}</span>
+          </ContextMenuItem>
+        )}
         {onMoveToSegment && (
           <>
             {/* The direct way to change section: no dragging past the other groups. */}
@@ -3424,10 +3454,10 @@ export function PlanView({
                 <div className="flex flex-col">
                 {grouped.map((seg) => (
                   <div key={seg.id} data-drop-segment={seg.id}
-                    className={cn('rounded-xl py-3.5 first:pt-0 last:pb-0', DROP_OVER_CLS)}
+                    className={cn('rounded-xl py-2 first:pt-0 last:pb-0', DROP_OVER_CLS)}
                     onDragOver={handleSegmentDragOver} onDrop={handleDrop(seg.id)}>
                     {/* Section header — matches reference style */}
-                    <div className="mb-1 flex items-center justify-between px-0.5 py-1.5">
+                    <div className="flex items-center justify-between px-0.5 py-1">
                       <button
                         onClick={() => toggleSegment(seg.id)}
                         className="flex items-center gap-2 min-w-0"
@@ -3458,7 +3488,8 @@ export function PlanView({
                           setSegmentNewTitle('');
                         }}
                         title={lang === 'zh' ? `添加到${tLang(`plan.seg.${seg.id}`)}` : `Add to ${seg.label}`}
-                        className="p-1 text-muted-foreground/40 hover:text-foreground transition-colors rounded-md hover:bg-[hsl(var(--surface-soft-hover))]"
+                        aria-label={lang === 'zh' ? `添加到${tLang(`plan.seg.${seg.id}`)}` : `Add to ${seg.label}`}
+                        className="-my-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground/40 transition-colors hover:text-foreground md:my-0 md:mr-0 md:h-7 md:w-7"
                       >
                         <Plus size={14} />
                       </button>
@@ -3469,7 +3500,7 @@ export function PlanView({
                         {addingSegment === seg.id && (
                           // Same shape as a task row (empty box + text), so a new
                           // task looks like the next item in the list, not a form field.
-                          <div className="mb-0.5 flex min-h-[50px] items-center gap-3 px-1.5">
+                          <div className="mb-0.5 flex min-h-11 items-center gap-3 px-1.5">
                             <DoodleCheckbox round checked={false} size={17} className="m-px" />
                             <input autoFocus value={segmentNewTitle} onChange={e => setSegmentNewTitle(e.target.value)}
                               placeholder={lang === 'zh' ? '新任务' : 'New task'}
@@ -3566,15 +3597,22 @@ export function PlanView({
               )}
 
               {/* Archive: completed todos */}
+              {/* Done fold and the list-layout switch share one row, so the switch never floats on a row of its own. */}
+              {doneTodos.length === 0 && (
+                <div className="mt-2 flex justify-end px-0.5 py-1">
+                  <PlanListModeToggle />
+                </div>
+              )}
               {doneTodos.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/20">
-                  <div className="flex items-center px-0.5 py-1.5">
+                  <div className="flex items-center gap-2 px-0.5 py-1">
                     <button onClick={() => setArchiveCollapsed(v => !v)} className="flex items-center gap-1.5 flex-1 min-w-0">
                       <DoodleTickLong size={14} className="text-muted-foreground/60" />
                       <span className="font-handwriting text-footnote text-muted-foreground">{tLang('plan.done') || 'Done'}</span>
                       <span className="text-caption text-muted-foreground/35">{doneTodos.length}</span>
                       {archiveCollapsed ? <ChevronRight size={11} className="text-muted-foreground/30" /> : <ChevronDown size={11} className="text-muted-foreground/30" />}
                     </button>
+                    <PlanListModeToggle />
                   </div>
                   {!archiveCollapsed && (
                     <div>
@@ -3603,10 +3641,10 @@ export function PlanView({
 
               {/* Day footer — a calm two-tier block:
                     1) PlanDrift compact line carries the day's status (the metric)
-                    (the list/grouped toggle lives in the date header)
+                    (the list/grouped toggle sits on the Done row above)
                   No border-t separators, no shadowed pills — visual hierarchy
                   comes from typography & opacity alone. */}
-              <div className="mt-4 space-y-1">
+              <div className="mt-2 space-y-1">
                 <PlanDrift
                   allTodos={todos}
                   completedTodos={todos.filter(t => t.is_completed && !lingers(t))}
@@ -3616,14 +3654,11 @@ export function PlanView({
                   rhythmPresetId={timelineRhythmPresetId}
                   rhythmPalette={timelineRhythmPalette}
                 />
-                <div className="flex justify-end px-3 pt-1">
-                  <PlanListModeToggle />
-                </div>
                 {/* Auto plan proposals render here on md+ (portal from the timeline) so they never cover it. */}
                 <div id="auto-plan-slot" className="px-3 pt-2 empty:hidden" />
               </div>
               {/* Notes, as one small sticky stuck in the page's empty lower third (no nav row of its own). */}
-              {onOpenNotes && <div className="pl-4 pt-6"><PlanStickyNote onOpen={onOpenNotes} /></div>}
+              {onOpenNotes && <div className="pl-4 pt-3"><PlanStickyNote onOpen={onOpenNotes} /></div>}
     
           </div>
           </div>
