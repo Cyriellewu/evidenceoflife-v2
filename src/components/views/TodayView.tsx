@@ -63,7 +63,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { focusedMinutes } from '@/lib/dayTime';
 import { mergeFocusSessionsIntoTasks } from '@/lib/focusSessionMerge';
-import { KEEPSAKE_TAG, getMomentDisplayTags, withoutKeepsakeTag } from '@/lib/momentTags';
+import { KEEPSAKE_TAG, getMomentDisplayTags, isKeepsakeMoment, withoutKeepsakeTag } from '@/lib/momentTags';
 import { useKeepsakeCapture, type KeptPhoto } from '@/hooks/useKeepsakeCapture';
 import { registerKeepsakeLander } from '@/lib/keepsakeJobs';
 import { dataUrlToBlob, getAutoKeepsake, rememberKeepsakeConsent, setAutoKeepsake } from '@/lib/keepsakeCapture';
@@ -2377,7 +2377,10 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                           const cascade = planCascade(blocks.map((block, bi) => {
                             if (!blockInput[bi].photo || block.kind !== 'card') return 'none';
                             const it = sectionItems[block.index];
-                            return it.type === 'moment' && it.data.photos.length > 1 ? 'stack' : 'single';
+                            // Only a lone keepsake sits beside its words (print first, so it can tuck under the print
+                            // above). Any other photo moment writes its time above a full-width print (mediaStack
+                            // below): tucked, its time would hide under the print before it (owner's phone report).
+                            return it.type === 'moment' && (it.data.photos.length > 1 || !isKeepsakeMoment(it.data.tags)) ? 'stack' : 'single';
                           }), cascadePhotos);
                           if (isMobile) cascadePhotos = cascade.photos;
                           const cascadeOf = (bi: number): CascadeCell => cascade.cells[bi];
@@ -2826,7 +2829,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                     // Wide: a column's items sit close (was mb-8, which with per-section columns left big bands).
                                     const base = 'min-w-0 lg:mb-4 lg:break-inside-avoid';
                                     // Phone (layout C): a print tucks up under the print before it; one entry per line, no columns.
-                                    if (isMobile) return cn(base, isPhoto && (cascadeOf(bi).overlap ? '-mt-6' : 'mt-3'), isPhoto && 'mb-1');
+                                    // Never over a "Fill in" line written just before the row.
+                                    if (isMobile) return cn(base, isPhoto && (cascadeOf(bi).overlap && rowInserts.length === 0 ? '-mt-6' : 'mt-3'), isPhoto && 'mb-1');
                                     // Slips and prints stuck on the page: every other one sits at the far side of its column, so the
                                     // page zigzags and no empty strip runs down the middle of the page (owner: "so much white space in the middle").
                                     // An entry that needs the column (photos filling it, one being edited) carries data-span and stays put.
