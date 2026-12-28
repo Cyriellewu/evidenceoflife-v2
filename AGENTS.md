@@ -60,7 +60,7 @@ adding new code. Prefer cutting or merging a feature over adding one.
 
 Claude Code role definitions live in `.claude/agents/`. Each role pins its own
 model in its frontmatter so cheap work runs on a cheap model: `verifier` →
-haiku, `critic-tests` / `critic-ux` → sonnet, `critic-data` → opus, `planner`
+haiku, `critic-tests` / `critic-ux` → sonnet, `critic-data` / `pm-reviewer` → opus, `planner`
 → fable. The orchestrator (main session) keeps whatever model the owner chose. Subagents do not talk
 to each other directly: the orchestrator (main agent) relays findings between
 them and makes the call.
@@ -74,6 +74,9 @@ them and makes the call.
    - `critic-ux` — design tokens, consistent type scale, timeline colour rules
      (`.github/copilot-instructions.md`), demo chrome never covering UI, no
      duplicated features or labels.
+   - `pm-reviewer` — cross-page consistency, redundancy and needless
+     complexity, judged from real `/demo-app` screenshots (required for any
+     change to a screen's layout).
    - `critic-tests` — which unit/e2e tests and selectors the change affects
      (e2e waits for the visible "Public demo" text on `/demo-app`).
 3. **Orchestrator** — merges findings, resolves conflicts, and records the
