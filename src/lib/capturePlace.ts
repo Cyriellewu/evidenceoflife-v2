@@ -105,6 +105,10 @@ export function autoFillCapturePlace(
     lng: reverse && Number.isFinite(reverse.lng) ? reverse.lng : here.lng,
     category: asCategory(reverse?.category),
   };
-  const real = known.filter(p => !isPlaceholderPlaceName(p.name) && p.name.trim());
+  // A saved "place" that is only the city ("New York", from an older lookup
+  // that found nothing better) is not a venue: never snap a better name to it.
+  const cityOnly = (reverse?.city ?? '').trim().toLowerCase();
+  const real = known.filter(p =>
+    !isPlaceholderPlaceName(p.name) && p.name.trim() && !(cityOnly && p.name.trim().toLowerCase() === cityOnly));
   return capturePlaceOptions(here, real, rev).chosen;
 }
