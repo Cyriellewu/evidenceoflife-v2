@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { format, startOfWeek, addDays, addWeeks, isSameDay, isToday, parseISO } from 'date-fns';
+import { format, addDays, addWeeks, isSameDay, isToday, parseISO } from 'date-fns';
+import { weekStartOf } from '@/lib/weekStart';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -61,7 +62,7 @@ export function WeekDateBar({ selectedDate, onDateSelect, recordedDates, dueMark
   }, []);
 
   const weekDays = useMemo(() => {
-    const start = startOfWeek(browseDate, { weekStartsOn: 1 });
+    const start = weekStartOf(browseDate);
     return Array.from({ length: 7 }, (_, i) => addDays(start, i));
   }, [browseDate]);
 

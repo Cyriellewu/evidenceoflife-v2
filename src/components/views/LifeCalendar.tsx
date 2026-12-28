@@ -1,8 +1,9 @@
 import { useState, useMemo } from 'react';
 import {
-  format, startOfYear, endOfYear, eachDayOfInterval, getDay, getMonth, startOfWeek,
+  format, startOfYear, endOfYear, eachDayOfInterval, getMonth, startOfWeek,
   subYears, addYears, isToday, isBefore, parseISO, differenceInDays,
 } from 'date-fns';
+import { orderWeekdayLabels, weekdayColumn } from '@/lib/weekStart';
 import { ChevronLeft, ChevronRight, CalendarDays, Clock, Tag, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Moment, DayRecord } from '@/types';
@@ -75,7 +76,7 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
 
     // Build weeks grid (columns = weeks, rows = days of week)
     const firstDay = yearStart;
-    const startDow = getDay(firstDay); // 0=Sun
+    const startDow = weekdayColumn(firstDay); // column in the app's week (Monday first)
     const weeks: { dateStr: string; count: number; tag: string; isCurrentMonth: boolean; isToday: boolean; isInYear: boolean }[][] = [];
     let currentWeek: typeof weeks[0] = [];
 
@@ -239,7 +240,7 @@ export function LifeCalendar({ allMoments, dayRecords, getMomentsForDate, onClos
         <div className="flex gap-0">
           {/* Day labels */}
           <div className="flex flex-col gap-[2px] mr-1.5 pt-0">
-            {['', 'M', '', 'W', '', 'F', ''].map((label, i) => (
+            {orderWeekdayLabels(['', 'M', '', 'W', '', 'F', '']).map((label, i) => (
               <div key={i} className="h-[12px] w-6 text-caption2 text-muted-foreground/40 flex items-center justify-end pr-1">
                 {label}
               </div>

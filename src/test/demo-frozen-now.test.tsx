@@ -52,8 +52,8 @@ describe('the public demo uses one frozen "now"', () => {
     const days = Array.from(container.querySelectorAll('[data-testid="life-heatmap-cell"]'))
       .map(el => (el.getAttribute('title') ?? '').split('\n')[0]);
     expect(days).toContain('2026-04-07');
-    // The grid runs to the end of the pinned week, never into the real December.
-    expect(days.every(d => d < '2026-04-12')).toBe(true);
+    // The grid runs to the end of the pinned week (Monday-first: Sun Apr 12), never into the real December.
+    expect(days.every(d => d <= '2026-04-12')).toBe(true);
   });
 
   it('Recent never lists days after the pinned day', () => {

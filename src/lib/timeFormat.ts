@@ -34,6 +34,26 @@ export function formatShortDateKey(key: string, lang: string = 'en'): string {
   return formatShortDate(new Date(y, m - 1, d), lang);
 }
 
+/** "Wed, April 8, 2026" (en) or "2026年4月8日 周三" (zh): a day heading (Calendar Day). */
+export function formatLongDate(date: Date, lang: string = 'en'): string {
+  if (lang === 'zh') return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 周${WEEKDAYS_CN[date.getDay()]}`;
+  return format(date, 'EEE, MMMM d, yyyy');
+}
+
+/** "Apr 6 – 12, 2026" / "Mar 30 – Apr 5, 2026" (en) or "2026年4月6日 – 12日" / "2026年3月30日 – 4月5日" (zh). */
+export function formatWeekRange(start: Date, end: Date, lang: string = 'en'): string {
+  const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+  if (lang === 'zh') {
+    const head = `${start.getFullYear()}年${start.getMonth() + 1}月${start.getDate()}日`;
+    const tail = start.getFullYear() !== end.getFullYear()
+      ? `${end.getFullYear()}年${end.getMonth() + 1}月${end.getDate()}日`
+      : sameMonth ? `${end.getDate()}日` : `${end.getMonth() + 1}月${end.getDate()}日`;
+    return `${head} – ${tail}`;
+  }
+  if (start.getFullYear() !== end.getFullYear()) return `${format(start, 'MMM d, yyyy')} – ${format(end, 'MMM d, yyyy')}`;
+  return `${format(start, 'MMM d')} – ${format(end, sameMonth ? 'd, yyyy' : 'MMM d, yyyy')}`;
+}
+
 /**
  * A moment's date or timestamp as a short date. A bare "yyyy-MM-dd" is a local
  * calendar day: `new Date('2026-03-05')` is UTC midnight, which reads as the day

@@ -2,7 +2,8 @@ import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
 import { nowScrollTop } from '@/components/Calendar/nowScroll';
 import { DoodleBlockOutline, DoodleNowLine, DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
-import { format, parseISO, startOfWeek, addDays, isToday } from 'date-fns';
+import { format, parseISO, addDays, isToday } from 'date-fns';
+import { weekStartOf } from '@/lib/weekStart';
 import { cn, isImeEnter } from '@/lib/utils';
 import { DayRecord, Moment } from '@/types';
 import { Todo } from '@/hooks/useTodos';
@@ -19,6 +20,7 @@ import { WeekAgenda } from '@/components/Calendar/WeekAgenda';
 import { useSlotCreateGuard, defaultSlotRange, SLOT_MOVE_THRESHOLD_PX } from '@/components/Calendar/useSlotCreateGuard';
 import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 import { mergeFocusSessionsIntoTasks, widenSlotToSessions } from '@/lib/focusSessionMerge';
+import { blockHeightPx, titleLinesThatFit, visualMinutes } from '@/components/Calendar/blockFit';
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -144,7 +146,7 @@ function assignColumns(events: TimeEvent[]): Array<{ event: TimeEvent; col: numb
 
   for (const ev of sorted) {
     const startMin = ev.startHour * 60 + ev.startMinute;
-    const endMin = startMin + ev.durationMinutes;
+    const endMin = startMin + visualMinutes(ev.durationMinutes, HOUR_HEIGHT);
     let placed = false;
     for (let c = 0; c < columns.length; c++) {
       const lastInCol = columns[c][columns[c].length - 1];
@@ -172,7 +174,7 @@ function assignColumns(events: TimeEvent[]): Array<{ event: TimeEvent; col: numb
   for (let i = 0; i < sorted.length; i++) {
     for (let j = i + 1; j < sorted.length; j++) {
       const aStart = sorted[i].startHour * 60 + sorted[i].startMinute;
-      const aEnd = aStart + sorted[i].durationMinutes;
+      const aEnd = aStart + visualMinutes(sorted[i].durationMinutes, HOUR_HEIGHT);
       const bStart = sorted[j].startHour * 60 + sorted[j].startMinute;
       if (bStart < aEnd) union(sorted[i].id, sorted[j].id);
     }
@@ -203,7 +205,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
   const { lang } = useLanguage();
   const isDarkMode = useIsDarkMode();
   const { getWorkType } = useWorkTypes();
-  const weekStart = startOfWeek(currentDate);
+  const weekStart = weekStartOf(currentDate);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const scrollRef = useRef<HTMLDivElement>(null);
   const initialScrollAnchorRef = useRef<HTMLDivElement>(null);
@@ -480,12 +482,14 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                 >
                   {positioned.map(({ event: e, col, totalCols }) => {
                     const topPx = (e.startHour * 60 + e.startMinute) / 60 * HOUR_HEIGHT;
-                    const heightPx = Math.max(16, e.durationMinutes / 60 * HOUR_HEIGHT);
+                    const heightPx = blockHeightPx(e.durationMinutes, HOUR_HEIGHT);
                     const widthPct = 100 / totalCols;
                     const leftPct = col * widthPct;
                     const widthPx = `calc(${widthPct}% - 2px)`;
                     const hasPhoto = !!e.photos?.[0];
-                    const showPhotoThumb = hasPhoto && heightPx >= 18;
+                    // A narrow side-by-side block gives the photo's room to the title.
+                    const showPhotoThumb = hasPhoto && heightPx >= 18 && totalCols === 1;
+                    const titleLines = titleLinesThatFit(heightPx, 17.5);
                     const showPhotoCover = hasPhoto && heightPx >= 34;
                     const thumbSize = heightPx >= 84 ? 40 : heightPx >= 56 ? 28 : 18;
 
@@ -526,11 +530,18 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                             />
                           )}
                           <p
-                            className="min-w-0 truncate leading-tight"
+                            data-testid="week-block-title"
+                            className="min-w-0 leading-tight"
                             style={{
                               fontSize: '14px',
                               fontWeight: 500,
                               color: getActivityTextColor(e.color, isDarkMode, 'strong'),
+                              // Wrap over the lines that fit, never one line + "…" (pm audit #6).
+                              display: '-webkit-box',
+                              WebkitLineClamp: titleLines,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                              overflowWrap: 'anywhere',
                             }}
                           >
                             {e.title}

@@ -1513,7 +1513,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                 </span>
                 <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
                   <span className="min-w-0 truncate sm:hidden">{formatDate(today, 'EEE')}</span>
-                  <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, 'EEEE')}</span>
+                  <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, lang === 'zh' ? 'EEE' : 'EEEE')}</span>
                   <span className="text-muted-foreground/55">·</span>
                   <span className="shrink-0 tabular-nums">{formatDate(today, 'yyyy')}</span>
                 </div>

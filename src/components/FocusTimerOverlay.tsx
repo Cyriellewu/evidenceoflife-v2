@@ -3,7 +3,8 @@ import { Slider } from '@/components/ui/slider';
 import { Pause, Play, Square, X, Check, Timer, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Todo } from '@/hooks/useTodos';
-import { autoClassifyTag, TAG_CATEGORY_COLORS } from '@/lib/autoTag';
+import { autoClassifyTag } from '@/lib/autoTag';
+import { timerInkFor } from '@/lib/timerInk';
 import { useLanguage } from '@/hooks/useLanguage';
 import { buildTimerSpanISO } from '@/components/views/today/todayHelpers';
 import { LONG_BREAK_MINUTES, resolveEditedStart, shiftEditedStart, suggestForgottenEnd, togglePause } from '@/lib/focusTimer';
@@ -38,10 +39,6 @@ function colorWithAlpha(color: string, alpha: number): string {
     return `${color}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`;
   }
   return `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
-}
-
-function getTimerColor(tag: string): string {
-  return TAG_CATEGORY_COLORS[tag.toLowerCase()] || '#6F7EF7';
 }
 
 function getActivityTag(todo: Todo): string {
@@ -201,7 +198,7 @@ export function FocusTimerOverlay({
   const fallbackStartedAtRef = useRef(Date.now());
 
   const tag = getActivityTag(todo);
-  const treeColor = accentColor || getTimerColor(tag);
+  const treeColor = accentColor || timerInkFor(todo);
 
   useEffect(() => {
     const interval = setInterval(() => setNowMs(Date.now()), 1000);
@@ -1592,8 +1589,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
     return () => clearInterval(i);
   }, []);
 
-  const tag = getActivityTag(todo);
-  const treeColor = accentColor || getTimerColor(tag);
+  const treeColor = accentColor || timerInkFor(todo);
 
   const mountTimeRef2 = useRef(Date.now());
   const fallbackStartedAtRef = useRef(Date.now());
@@ -1671,12 +1667,13 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       data-floating-timer="true"
       data-testid="floating-timer"
       aria-label={`${ariaLabel ?? todo.title} · ${isPaused ? `${restLabel} ${restClock}` : sessionClock}`}
-      title={ariaLabel}
+      title={ariaLabel ?? todo.title}
       onClick={e => { e.stopPropagation(); onClick(); }}
       onPointerDown={e => { e.stopPropagation(); }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       className={cn(
-        "flex h-11 w-max max-w-[min(340px,calc(100vw-32px))] items-center gap-1.5 pl-2.5 rounded-2xl border shadow-[0_6px_18px_hsl(var(--foreground)/0.1)] transition-colors text-left cursor-pointer select-none overflow-hidden animate-in slide-in-from-bottom-2 fade-in-0 duration-300 motion-reduce:animate-none",
+        // Grows to two lines for a long title instead of cutting it to one line + "…" (pm audit #4).
+        "flex min-h-11 w-max max-w-[min(360px,calc(100vw-32px))] items-center gap-1.5 pl-2.5 rounded-2xl border shadow-[0_6px_18px_hsl(var(--foreground)/0.1)] transition-colors text-left cursor-pointer select-none overflow-hidden animate-in slide-in-from-bottom-2 fade-in-0 duration-300 motion-reduce:animate-none",
         onFinish || onTogglePause ? "pr-0" : "pr-2.5",
         isPaused && "bg-[hsl(var(--surface-soft))] border-border text-muted-foreground"
       )}
@@ -1702,10 +1699,8 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       <DoodleWobbleDefs />
       <DoodleTree stage={growth.stage} bonus={growth.bonus} color={isPaused ? 'currentColor' : treeColor} size={24} muted={isPaused} wobble={false} />
       <span
-        className={cn(
-          "min-w-0 flex-shrink truncate text-caption font-medium leading-none",
-          isPaused ? "max-w-[120px]" : "max-w-[170px]"
-        )}
+        data-testid="floating-timer-title"
+        className="line-clamp-2 min-w-0 flex-shrink break-words py-1 text-caption font-medium leading-snug"
       >
         {todo.title}
       </span>

@@ -4,6 +4,7 @@ import { DoodleCheckbox, DoodleStrike, DoodleStrikeText, DOODLE_STRIKE_MS, DOODL
 import { DoodleChevron, DoodleHabit, DoodleTimer } from '@/components/DoodleIcons';
 import { DoodleBar } from '@/components/DoodleProgress';
 import { ComposerPlusMenu } from '@/components/composer/ComposerPlusMenu';
+import { useTimerPillCovered } from '@/lib/timerPillCover';
 import { ComposerOptionRow, ComposerPlusButton, type ComposerOption } from '@/components/composer/ComposerOptions';
 import { isTouchComposer } from '@/components/composer/composerLayout';
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect, type ReactNode } from 'react';
@@ -1687,6 +1688,8 @@ export function PlanView({
   const { getWorkType: getPlanWorkType } = useWorkTypes();
   const { t: tLang, lang } = useLanguage();
   const planViewIsDark = useIsDarkMode();
+  // The timer pill steps aside while a sheet, dialog or the composer "+" row is open.
+  const pillCovered = useTimerPillCovered();
   const { addReminder, reminders, toggleReminder } = useReminders();
   const getElapsedRef = useRef<(todo: Todo) => number>(() => 0);
   const getCurrentSessionElapsedRef = useRef<(todo: Todo) => number>(() => 0);
@@ -3157,7 +3160,7 @@ export function PlanView({
   ];
 
   const resetPromptTodo = resetPromptTodoId ? (todos.find(t => t.id === resetPromptTodoId) ?? pastDayOpenTodos.find(t => t.id === resetPromptTodoId)) : null;
-  const timerDockVisible = !captureSheetOpen && !overlayOpen && (activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 || runningSteps.length > 0);
+  const timerDockVisible = !captureSheetOpen && !overlayOpen && !pillCovered && (activeTimerTodos.filter(t => t.id !== showOverlayForId).length > 0 || runningSteps.length > 0);
   // Task list and timeline keep the pill's height free at the bottom (pm-05).
   useTimerPillReserve(timerDockRef, timerDockVisible);
 
@@ -3260,7 +3263,8 @@ export function PlanView({
       {timerDockVisible && (
         <div
           ref={timerDockRef}
-          className="fixed z-[70] flex cursor-grab touch-none select-none flex-col items-end gap-2 active:cursor-grabbing"
+          // Below sheets and dialogs (z-50), above the page; hidden while one is open.
+          className="fixed z-[49] flex cursor-grab touch-none select-none flex-col items-end gap-2 active:cursor-grabbing"
           style={{
             pointerEvents: 'auto',
             ...(timerDockPos && !isMobile
@@ -3302,8 +3306,7 @@ export function PlanView({
                 handlePauseStateChange(t.id, togglePause(pauseStatesRef.current.get(t.id), Date.now()));
               }}
               onFinish={timerLayout === 'c' ? undefined : () => { setOverlayStep('finish'); setShowOverlayForId(t.id); }}
-              // The journal bubble (`?timer=page`) wears the same ink as the page it opens.
-              accentColor={isMobile && journalTimerRequested() ? focusAccentFor(t) : getActivityAccentColor({ title: t.title, tags: t.tags, isDarkMode: planViewIsDark })}
+              // No accentColor: the pill takes the timer's one ink (`timerInkFor`), the same as on every other page.
             />
           ))}
           {runningSteps.map(rs => (
@@ -3315,7 +3318,6 @@ export function PlanView({
                 pill
                 // Tap = jump to the parent task; stopping stays on the step's own button.
                 onClick={() => scrollToTask(rs.parentId)}
-                accentColor={getActivityAccentColor({ title: rs.todo.title, tags: rs.todo.tags, isDarkMode: planViewIsDark })}
               />
             </div>
           ))}

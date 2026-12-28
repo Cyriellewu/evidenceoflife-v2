@@ -510,7 +510,7 @@ export function DuesView({
         />
       )}
 
-      <div className="flex w-full max-w-[1040px] mx-auto flex-1 flex-col overflow-y-auto px-5 pb-4 pt-3">
+      <div className="flex w-full max-w-[1040px] mx-auto flex-1 flex-col overflow-y-auto px-5 pb-[max(1rem,var(--timer-pill-reserve,0px))] pt-3">
 
       {!hasFutureCommitments && !lockedMode && (
         <div className="mb-5">

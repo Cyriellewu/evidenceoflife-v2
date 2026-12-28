@@ -11,6 +11,7 @@ import { dayRouteLine, type LatLng } from '@/lib/doodleRoute';
 import { distanceM } from '@/lib/routeRecorder';
 import { cityFromPlaceNames } from '@/lib/placeGeo';
 import type { Moment } from '@/types';
+import { weekStartOf } from './weekStart';
 
 export interface RouteStop {
   id: string;
@@ -88,11 +89,9 @@ function splitKey(key: string): { y: number; m: number } {
   return { y: Number(key.slice(0, 4)), m: Number(key.slice(5, 7)) };
 }
 
-/** Monday of the week holding `key` (weeks run Monday to Sunday, like the Calendar). */
+/** First day of the week holding `key` (the app's one week start, `lib/weekStart.ts`). */
 function weekStart(key: string): Date {
-  const d = dateOf(key);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d;
+  return weekStartOf(dateOf(key));
 }
 
 /** Inclusive first and last day keys (yyyy-MM-dd) of the Monday-Sunday week / calendar month / year holding `anchorKey`. */

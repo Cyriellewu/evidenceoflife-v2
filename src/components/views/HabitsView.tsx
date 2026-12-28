@@ -171,7 +171,7 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
         }
       />
 
-      <div className="flex-1 overflow-y-auto px-5 pb-4 pt-4">
+      <div className="flex-1 overflow-y-auto px-5 pb-[max(1rem,var(--timer-pill-reserve,0px))] pt-4">
         {habits.length === 0 ? (
           <div data-testid="upcoming-empty" className="flex h-full flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
             <DoodleHabit size={32} strokeWidth={1.5} className="text-muted-foreground/60" />

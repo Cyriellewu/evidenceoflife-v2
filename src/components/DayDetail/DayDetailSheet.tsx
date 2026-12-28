@@ -1,6 +1,6 @@
 import { displayPlaceName } from '@/lib/geoPlaceName';
 import { useGazetteerReady } from '@/hooks/useGazetteerReady';
-import { useState, useRef, ChangeEvent } from 'react';
+import { useState, useRef, useEffect, ChangeEvent } from 'react';
 import { format, parseISO } from 'date-fns';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -42,13 +42,15 @@ interface DayDetailSheetProps {
     links?: import('@/types').MomentLinkPreview[];
     location?: { name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' };
   }) => void;
+  /** Open with the add form already showing (the page's own "+ Add" was the tap). */
+  startAdding?: boolean;
   /** Open this day in the full Day view; the date title becomes the way there. */
   onOpenDay?: (date: Date) => void;
 }
 
 const emojis = ['🛒', '🍜', '☕', '💻', '🏃', '✈️', '🎬', '🎵', '📚', '🌳', '✨'];
 
-export function DayDetailSheet({ open, onOpenChange, date, moments, importedEvents, onAddMoment, onOpenDay }: DayDetailSheetProps) {
+export function DayDetailSheet({ open, onOpenChange, date, moments, importedEvents, onAddMoment, onOpenDay, startAdding = false }: DayDetailSheetProps) {
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
@@ -60,6 +62,11 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // "+ Add" on an empty Calendar day opens straight into the form: the page
+  // already said "Nothing here yet", so the sheet must not say it again (pm audit #15).
+  useEffect(() => {
+    if (open && startAdding) setShowAddForm(true);
+  }, [open, startAdding]);
 
   if (!date) return null;
 
