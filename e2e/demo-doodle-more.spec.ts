@@ -67,13 +67,11 @@ test.describe('more doodles', () => {
     await noHorizontalOverflow(page);
   });
 
-  test('Profile: heatmap cells are hand-hatched', async ({ page }) => {
+  test('Profile: no activity heatmap (Calendar › Year is its one home)', async ({ page }) => {
     await openDemo(page);
     await goViaNav(page, 'Me');
-    const cells = page.getByTestId('life-heatmap-cell');
-    await cells.first().scrollIntoViewIfNeeded();
-    expect(await cells.count()).toBe(26 * 7);
-    await expect(cells.first().getByTestId('doodle-heat-cell')).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.getByTestId('profile-settings-row')).toBeVisible();
+    await expect(page.getByTestId('life-heatmap-cell')).toHaveCount(0);
     await noHorizontalOverflow(page);
   });
 });

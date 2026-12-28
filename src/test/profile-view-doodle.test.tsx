@@ -6,11 +6,7 @@ import type { Moment } from '@/types';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() }, from: vi.fn() } }));
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: null }) }));
-const duesRef = vi.hoisted(() => ({ dues: [] as unknown[] }));
-vi.mock('@/hooks/useDues', () => ({ useDues: () => ({ dues: duesRef.dues }) }));
 vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (k: string) => k }) }));
-vi.mock('@/components/today/LifeHeatmap', () => ({ LifeHeatmap: () => null }));
-vi.mock('@/components/views/LifeCalendar', () => ({ LifeCalendar: () => null }));
 vi.mock('@/components/StorageImage', () => ({
   StorageImage: ({ src, ...rest }: { src: string }) => <img data-testid="photo" data-src={src} alt="" {...rest} />,
 }));
@@ -26,27 +22,7 @@ const moments = [
 ];
 
 const renderProfile = () =>
-  render(<ProfileView stats={{ daysRecorded: 2, momentsCaptured: 3, placesVisited: 0, tasksDone: 0 }} moments={moments} dayRecords={new Map()} getMomentsForDate={() => []} />);
-
-describe('ProfileView coming up', () => {
-  it('lists only deadlines from today on, never past-due ones (no-shame rule)', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 2, 6, 12));
-    duesRef.dues = [
-      { id: 'a', title: 'Old library books', due_date: '2026-03-02T10:00:00', is_completed: false, steps: [] },
-      { id: 'b', title: 'Essay draft', due_date: '2026-03-09T10:00:00', is_completed: false, steps: [] },
-    ];
-    try {
-      renderProfile();
-      const list = screen.getByTestId('profile-coming-up');
-      expect(within(list).getByText('Essay draft')).toBeTruthy();
-      expect(within(list).queryByText('Old library books')).toBeNull();
-    } finally {
-      duesRef.dues = [];
-      vi.useRealTimers();
-    }
-  });
-});
+  render(<ProfileView stats={{ daysRecorded: 2, momentsCaptured: 3, placesVisited: 0, tasksDone: 0 }} moments={moments} />);
 
 describe('ProfileView photos', () => {
   it('groups the album by month, newest first, with a doodle underline per month title', () => {
@@ -68,56 +44,6 @@ describe('ProfileView photos', () => {
     const box = screen.getByTestId('photo-lightbox');
     fireEvent.click(box);
     expect(screen.queryByTestId('photo-lightbox')).toBeNull();
-  });
-});
-
-describe('ProfileView recent digest', () => {
-  it('shows one headline per active day, no per-entry rows, no Show more, and no sticker art', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 2, 6, 12));
-    renderProfile();
-    vi.useRealTimers();
-    const days = screen.getAllByTestId('recent-day');
-    expect(days).toHaveLength(2);
-    // Profile A without stickers (owner): no Recap sticker on a recent day.
-    expect(screen.getByTestId('recent-timeline').querySelectorAll('[data-testid="recap-sticker"]')).toHaveLength(0);
-    expect(screen.queryAllByTestId('recent-item')).toHaveLength(0);
-    expect(screen.queryByText(/Show \d+ more/)).toBeNull();
-    expect(within(days[0]).getByText('Thu, Mar 5')).toBeTruthy();
-    expect(within(days[0]).getByText('Walked the canal')).toBeTruthy();
-    expect(within(days[0]).getByText(/\+1 more/)).toBeTruthy();
-    expect(within(days[0]).queryByText('Lunch')).toBeNull();
-    // No-shame rule: no "This week: d days, m moments" tally above the days.
-    expect(screen.queryByTestId('recent-week')).toBeNull();
-    expect(document.body.textContent).not.toMatch(/This week: \d/);
-  });
-
-  it('writes each recent day straight on the page (no grey paper box) with its photos as small tilted prints', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 2, 6, 12));
-    renderProfile();
-    vi.useRealTimers();
-    const tl = screen.getByTestId('recent-timeline');
-    expect(within(tl).queryAllByTestId('recap-entry')).toHaveLength(0);
-    const days = screen.getAllByTestId('recent-day');
-    days.forEach(d => {
-      expect(d.className).not.toMatch(/recap-card|bg-|rounded/);
-      expect(d.firstElementChild?.className ?? '').not.toMatch(/recap-card|bg-/);
-    });
-    const prints = within(days[0]).getAllByRole('button', { name: 'View photos' });
-    expect(prints).toHaveLength(2);
-    prints.forEach(p => expect(p.style.transform).toMatch(/^rotate\(-?\d/));
-    // No truncation of the headline.
-    expect(within(days[0]).getByText('Walked the canal').className).not.toMatch(/line-clamp|truncate/);
-  });
-
-  it('expands a day inline on tap and opens its photos in the lightbox', () => {
-    renderProfile();
-    const day = screen.getAllByTestId('recent-day')[0];
-    fireEvent.click(within(day).getByTestId('recent-day-toggle'));
-    expect(within(day).getByText('Lunch')).toBeTruthy();
-    fireEvent.click(within(day).getAllByRole('button', { name: 'View photos' })[0]);
-    expect(screen.getByTestId('photo-lightbox')).toBeTruthy();
   });
 });
 
@@ -149,17 +75,17 @@ describe('ProfileView journal page', () => {
     expect(heading.closest('section')?.className).not.toMatch(/rounded|bg-|shadow/);
   });
 
-  it('tapes the cover on the page as a print, with no Settings button on it (pm-17)', () => {
+  it('has a compact header (avatar, name, one line) with no cover print and no Settings button on it (pm-17)', () => {
     renderProfile();
-    const print = screen.getByTestId('profile-cover-print');
-    expect(print.querySelector('[data-testid="washi-tape"]')).toBeTruthy();
-    expect(print.style.transform).toMatch(/rotate/);
-    expect(within(screen.getByTestId('profile-hero')).queryByRole('button', { name: 'Settings' })).toBeNull();
+    expect(screen.queryByTestId('profile-cover-print')).toBeNull();
+    const hero = screen.getByTestId('profile-hero');
+    expect(within(hero).getByRole('heading', { level: 1 })).toBeTruthy();
+    expect(within(hero).queryByRole('button', { name: 'Settings' })).toBeNull();
   });
 
   it('lays real photos out as tilted, taped prints with deterministic angles, and leaves keepsake cut-outs out', () => {
     const withKeepsake = [...moments, { ...m('4', '2026-03-05T15:00:00', 'Kept the cup', ['sticker.webp']), tags: ['keepsake'] }];
-    const { unmount } = render(<ProfileView stats={{ daysRecorded: 2, momentsCaptured: 4, placesVisited: 0, tasksDone: 0 }} moments={withKeepsake} dayRecords={new Map()} getMomentsForDate={() => []} />);
+    const { unmount } = render(<ProfileView stats={{ daysRecorded: 2, momentsCaptured: 4, placesVisited: 0, tasksDone: 0 }} moments={withKeepsake} />);
     const prints = screen.getAllByTestId('profile-photo-print');
     expect(prints.map(p => p.querySelector('img')?.getAttribute('data-src'))).toEqual(['p2.jpg', 'p1.jpg', 'p3.jpg']);
     prints.forEach(p => expect(p.querySelector('[data-testid="washi-tape"]')).toBeTruthy());
@@ -167,7 +93,7 @@ describe('ProfileView journal page', () => {
     expect(screen.getByRole('button', { name: /^All 3/ })).toBeTruthy();
     expect(document.querySelector('[data-src="sticker.webp"]')).toBeNull();
     unmount();
-    render(<ProfileView stats={{ daysRecorded: 2, momentsCaptured: 4, placesVisited: 0, tasksDone: 0 }} moments={withKeepsake} dayRecords={new Map()} getMomentsForDate={() => []} />);
+    render(<ProfileView stats={{ daysRecorded: 2, momentsCaptured: 4, placesVisited: 0, tasksDone: 0 }} moments={withKeepsake} />);
     expect(screen.getAllByTestId('profile-photo-print').map(p => p.style.transform)).toEqual(angles);
   });
 

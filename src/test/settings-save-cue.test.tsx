@@ -59,6 +59,7 @@ describe('quiet save confirmation', () => {
 
   it('confirms an accent pick in the Look section (demo: kept on this device)', async () => {
     renderSettings();
+    fireEvent.click(screen.getByTestId('settings-accent-row'));
     fireEvent.click(screen.getByRole('button', { name: 'Plum accent' }));
     expect(await within(screen.getByTestId('settings-section-look')).findByText('Saved')).toBeInTheDocument();
   });

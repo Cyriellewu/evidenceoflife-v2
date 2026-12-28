@@ -962,8 +962,6 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           <ProfileView
             stats={profileStats}
             moments={moments}
-            dayRecords={dayRecords}
-            getMomentsForDate={getMomentsForDate}
             todos={todos}
             importedEvents={importedEvents}
             onOpenCollection={() => openPostmarks('keepsakes')}
