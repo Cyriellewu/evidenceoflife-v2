@@ -34,7 +34,8 @@ describe('Your day section', () => {
     );
     expect(screen.getByText('08:00')).toBeInTheDocument();
     expect(screen.getByText('23:30')).toBeInTheDocument();
-    expect(screen.getByText('The Plan timeline runs from wake-up to bedtime.')).toBeInTheDocument();
+    // One line per row: no explanatory paragraph under the group (owner, 2026-12-28).
+    expect(screen.queryByText('The Plan timeline runs from wake-up to bedtime.')).toBeNull();
 
     const track = screen.getByTestId('day-handle-wake').parentElement!;
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 240, height: 44, right: 240, bottom: 44, x: 0, y: 0, toJSON: () => ({}) });

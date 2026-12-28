@@ -92,11 +92,6 @@ export function DayBar({ wake, bedtime, zh, onWakeChange, onBedtimeChange, onCom
   // Bedtime before wake (a late night): the awake stretch wraps around the bar end.
   const awakePath = bf >= wf ? wobble(x(wf), x(bf)) : `${wobble(x(wf), VIEW_W)} ${wobble(0, x(bf))}`;
 
-  const awakeMins = ((bedtime.hour * 60 + bedtime.minute - (wake.hour * 60 + wake.minute)) % DAY_MINUTES + DAY_MINUTES) % DAY_MINUTES;
-  const awakeText = zh
-    ? `清醒 ${Math.floor(awakeMins / 60)} 小时${awakeMins % 60 ? ` ${awakeMins % 60} 分` : ''}`
-    : `Awake ${Math.floor(awakeMins / 60)}h${awakeMins % 60 ? ` ${String(awakeMins % 60).padStart(2, '0')}m` : ''}`;
-
   const handle = (which: Which, t: DayTime, f: number) => {
     const isWake = which === 'wake';
     const Glyph = isWake ? DoodleSunrise : DoodleZzz;
@@ -141,7 +136,6 @@ export function DayBar({ wake, bedtime, zh, onWakeChange, onBedtimeChange, onCom
           </span>
         ))}
       </div>
-      <p className="mt-1 text-center text-footnote text-muted-foreground" data-testid="day-awake-text">{awakeText}</p>
     </div>
   );
 }
