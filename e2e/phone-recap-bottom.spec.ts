@@ -40,7 +40,7 @@ async function scrollRecapToEnd(page: Page) {
       await openRecapStress(page);
       // A grown composer (a long draft) must not push the last card under the pill either.
       await page
-        .getByPlaceholder('What happened?')
+        .getByPlaceholder("What's new?")
         .fill(Array.from({ length: 8 }, (_, i) => `line ${i + 1}`).join('\n'));
       await scrollRecapToEnd(page);
 

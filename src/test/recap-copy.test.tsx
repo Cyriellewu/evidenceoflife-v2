@@ -6,7 +6,7 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: { functions: { invoke: (...args: unknown[]) => invoke(...args) } },
 }));
 
-import { buildRecapClosing, buildYesterdayNudge } from '@/components/views/today/todayHelpers';
+import { buildRecapClosing } from '@/components/views/today/todayHelpers';
 import { LifeReplay } from '@/components/views/today/TodayRecapParts';
 
 const at = (h: number, m = 0) => new Date(2026, 3, 8, h, m);
@@ -20,11 +20,6 @@ describe('recap copy helpers', () => {
     expect(buildRecapClosing('en', false)).toBe('That was the day. Proof you were here.');
     expect(buildRecapClosing('zh', true)).toBe('这就是今天——你活过的证据。');
     expect(buildRecapClosing('zh', false)).toBe('这就是那一天——你活过的证据。');
-  });
-
-  it('nudges without counting (no streak pressure)', () => {
-    expect(buildYesterdayNudge('en')).not.toMatch(/\d/);
-    expect(buildYesterdayNudge('zh')).not.toMatch(/\d/);
   });
 });
 

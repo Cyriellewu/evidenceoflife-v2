@@ -286,10 +286,12 @@ export function Composer({
             disabled={disabled}
             autoFocus={autoFocus}
             rows={1}
-          // Slim row: never wrap a long placeholder onto a second line.
+          // Slim row: never wrap a long placeholder onto a second line. Its neighbours (the "+"
+          // and the mic / send slots) already carry their own whitespace, so the text drops its
+          // own side padding there; otherwise a 375px phone clipped the placeholder.
           wrap={flatRow && !(slim && value) ? 'off' : undefined}
             enterKeyHint={isTouchComposer() ? 'enter' : 'send'}
-            className={cn('block min-w-0 flex-1 resize-none bg-transparent px-4 font-serif text-body leading-[22px] text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50 sm:text-subhead', flatRow ? 'py-[11px]' : 'pt-3 w-full', listening && '!hidden')}
+            className={cn('block min-w-0 flex-1 resize-none bg-transparent px-4 font-serif text-body leading-[22px] text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50 sm:text-subhead', flatRow ? 'py-[11px]' : 'pt-3 w-full', flatRow && leading && 'pl-1', flatRow && !hideSend && 'pr-1', listening && '!hidden')}
             style={{ minHeight: LINE_HEIGHT_PX, overflowY: 'hidden' }}
           />
           {flatRow && trailingGroup}

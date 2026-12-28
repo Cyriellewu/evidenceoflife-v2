@@ -52,7 +52,7 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   // A phone opens Day on Recap (owner).
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
   await switchToRecap(page);
-  await expectComposerFullWidth(page, /What happened/i);
+  await expectComposerFullWidth(page, /What's new/i);
 
   // Collapsed by default: one pill, the composer on the same row. Tap it to open the full switcher.
   await expandDock(page);
@@ -71,10 +71,10 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await page.evaluate(() => window.dispatchEvent(new Event('scroll')));
   await page.waitForTimeout(100);
   // Open, the composer is scaled with the card (about 0.92 x 336), never a sliver.
-  await expect.poll(async () => (await page.getByPlaceholder(/What happened/i).filter({ visible: true }).first().locator('xpath=ancestor::*[@data-testid="composer-box"]').boundingBox())?.width ?? 0).toBeGreaterThan(250);
+  await expect.poll(async () => (await page.getByPlaceholder(/What's new/i).filter({ visible: true }).first().locator('xpath=ancestor::*[@data-testid="composer-box"]').boundingBox())?.width ?? 0).toBeGreaterThan(250);
   await swipe(cdp, [250, 600], [60, 606]);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expectComposerFullWidth(page, /What happened/i);
+  await expectComposerFullWidth(page, /What's new/i);
 
   // Right swipe (finger moves right) goes back: Recap -> Timeline -> Tasks.
   await swipe(cdp, [120, 500], [300, 506]);
@@ -101,7 +101,7 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await tab('Recap').click();
   await expect(page.getByTestId('today-switcher-dock')).toHaveAttribute('data-state', 'collapsed');
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
-  await expectComposerFullWidth(page, /What happened/i);
+  await expectComposerFullWidth(page, /What's new/i);
 
   // A swipe from the left edge opens the drawer and leaves the pane alone.
   await swipe(cdp, [6, 400], [200, 404]);
@@ -109,7 +109,7 @@ test('swiping the content switches panes; edge swipes open the drawer instead', 
   await swipe(cdp, [250, 600], [60, 606]);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
-  await expectComposerFullWidth(page, /What happened/i);
+  await expectComposerFullWidth(page, /What's new/i);
 });
 
 test('the switcher rests as a chip; a tap expands it, scrolling down tucks it, scrolling up does not bring it back', async ({ page }) => {

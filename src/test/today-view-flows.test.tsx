@@ -128,7 +128,7 @@ afterEach(() => {
 // and rendered (inside act, so React has flushed the chip when this returns).
 async function typeAndAwaitPlace(value: string) {
   const chosen = placeChosen.next();
-  fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value } });
+  fireEvent.change(screen.getByPlaceholderText("What's new?"), { target: { value } });
   await act(() => chosen);
 }
 
@@ -150,7 +150,7 @@ describe('TodayView quick capture', () => {
     expect(payload.photos).toEqual([]);
 
     // Draft clears after a send.
-    await waitFor(() => expect(screen.getByPlaceholderText('What happened?')).toHaveValue(''));
+    await waitFor(() => expect(screen.getByPlaceholderText("What's new?")).toHaveValue(''));
   });
 
   it('still attaches the detected position when reverse geocoding has no name: city, else the gazetteer town, else coordinates', async () => {
@@ -174,7 +174,7 @@ describe('TodayView quick capture', () => {
 
   it('keeps the lines under the first as the note (they used to be flattened into the title)', async () => {
     const { onAddMoment } = renderToday();
-    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: '好久没看过日出\n山顶很冷\n但值得' } });
+    fireEvent.change(screen.getByPlaceholderText("What's new?"), { target: { value: '好久没看过日出\n山顶很冷\n但值得' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
     const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { text?: string };
@@ -183,7 +183,7 @@ describe('TodayView quick capture', () => {
 
   it('spells brand words right before saving: built-in names and the person\'s own spellings', async () => {
     const { onAddMoment } = renderToday({ vocabulary: ['NYSC 健身'] });
-    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: '回复linkedinin 然后去nysc' } });
+    fireEvent.change(screen.getByPlaceholderText("What's new?"), { target: { value: '回复linkedinin 然后去nysc' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
     const payload = (onAddMoment.mock.calls[0] as unknown[])[0] as { text?: string };
@@ -369,7 +369,7 @@ describe('TodayView end-of-timeline Log button', () => {
   it('is gone: the bottom composer is the only way to log', () => {
     renderToday({}, [moment({ id: 'm1' })]);
     expect(screen.queryByRole('button', { name: /\+\s*Log/ })).not.toBeInTheDocument();
-    expect(screen.getAllByPlaceholderText('What happened?')).toHaveLength(1);
+    expect(screen.getAllByPlaceholderText("What's new?")).toHaveLength(1);
   });
 });
 
@@ -438,6 +438,12 @@ describe('TodayView empty recap', () => {
     expect(empty.className).not.toMatch(/rounded|shadow|border|bg-/);
     expect(screen.getByTestId('recap-empty-line')).toHaveTextContent('Recap my day');
     expect(screen.getByTestId('recap-empty-line').className).toContain('font-handwriting');
+    // Owner (2026-12-28): one quiet line at body size, no doodle underline, no second paragraph.
+    expect(screen.getByTestId('recap-empty-line').className).toContain('text-body');
+    expect(screen.getByTestId('recap-empty-line').querySelector('svg')).toBeNull();
+    expect(empty.querySelectorAll('p')).toHaveLength(1);
+    // Both actions share one icon slot width, so their icons and labels line up.
+    expect(screen.getAllByTestId('recap-empty-icon').map((el) => el.className.includes('w-6'))).toEqual([true, true]);
     expect(screen.queryByTestId('recap-empty-card')).toBeNull();
     expect(screen.queryByTestId('doodle-arrow')).toBeNull();
     expect(document.querySelector('.animate-bounce')).toBeNull();
@@ -833,7 +839,7 @@ describe('TodayView Cut out runs in the background', () => {
     fireEvent.click(screen.getByTestId('keepsake-cut'));
     expect(await screen.findByTestId('keepsake-progress')).toBeInTheDocument();
     expect(screen.getByTestId('photo-busy')).toHaveTextContent('Cutting out…');
-    const input = screen.getByPlaceholderText('What happened?') as HTMLTextAreaElement;
+    const input = screen.getByPlaceholderText("What's new?") as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: 'still typing' } });
     expect(input.value).toBe('still typing');
     expect(screen.getByRole('button', { name: 'Send' })).not.toBeDisabled();
@@ -981,7 +987,7 @@ describe('TodayView Cut out (keepsake) on the draft photo', () => {
   it('the resting composer row has no cut-out button; it appears once one photo is attached', async () => {
     renderToday();
     expect(screen.queryByRole('button', { name: /Cut out/ })).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'x' } });
+    fireEvent.change(screen.getByPlaceholderText("What's new?"), { target: { value: 'x' } });
     expect(screen.queryByRole('button', { name: /Cut out/ })).toBeNull();
     await attach();
     expect(screen.getByTestId('keepsake-cut')).toHaveTextContent('Cut out');

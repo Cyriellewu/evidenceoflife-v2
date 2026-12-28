@@ -37,10 +37,10 @@ test.describe('recap composer (390x844)', () => {
     await openRecap(page);
     const dock = page.getByTestId('today-switcher-dock');
     await expect(dock).toHaveAttribute('data-state', 'collapsed');
-    await page.getByPlaceholder('What happened?').click();
+    await page.getByPlaceholder("What's new?").click();
     await expect(dock).toHaveAttribute('data-state', 'hidden');
     await expect(dock).toHaveCSS('opacity', '0');
-    await page.getByPlaceholder('What happened?').blur();
+    await page.getByPlaceholder("What's new?").blur();
     await expect(dock).toHaveAttribute('data-state', 'collapsed');
     // Still the one pill after typing, and tapping it opens the full switcher.
     await expandDock(page);

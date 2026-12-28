@@ -11,7 +11,7 @@ test.describe('phone (390x844)', () => {
     const tab = (name: 'Tasks' | 'Timeline' | 'Recap') => todayTab(page, name);
 
     await expect(tab('Recap')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByPlaceholder(/what happened/i).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByPlaceholder(/what's new/i).filter({ visible: true }).first()).toBeVisible();
 
     await pickTodayPane(page, 'Timeline');
     await expect(tab('Timeline')).toHaveAttribute('aria-selected', 'true');
@@ -57,7 +57,7 @@ test.describe('phone (390x844)', () => {
     // Back after an hour: a fresh start on Recap.
     await away(60 * 60_000);
     await expect(todayTab(page, 'Recap')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByPlaceholder(/what happened/i).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByPlaceholder(/what's new/i).filter({ visible: true }).first()).toBeVisible();
   });
 });
 

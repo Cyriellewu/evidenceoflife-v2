@@ -39,7 +39,7 @@ describe('capsules use the shared glass utility', () => {
   const props = { pane: 'recap' as const, todayMode: 'recap' as const, onTodayModeChange: () => {}, onExpand: () => {} };
 
   it('composer box and idle send button', () => {
-    render(<Composer value="" onChange={() => {}} onSubmit={() => {}} canSubmit={false} placeholder="What happened?" sendLabel="Send" />);
+    render(<Composer value="" onChange={() => {}} onSubmit={() => {}} canSubmit={false} placeholder="What's new?" sendLabel="Send" />);
     expect(screen.getByTestId('composer-box').className).toContain('glass-capsule');
     expect(screen.getByRole('button', { name: 'Send' }).querySelector('span')?.className).toContain('glass-capsule-strong');
   });

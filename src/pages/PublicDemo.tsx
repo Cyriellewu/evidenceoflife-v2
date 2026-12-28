@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
@@ -29,14 +29,16 @@ export default function PublicDemo() {
   // The demo's sample data is English, so show it in English for this visit
   // only. Persisting the switch used to flip every later visit (including the
   // landing page, which embeds this route) to English for good.
+  // `?lang=zh` shows the demo chrome in Chinese instead (e2e and screenshots), also unsaved.
   const langBeforeDemoRef = useRef<Lang | null>(null);
+  const [demoLang] = useState<Lang>(() => (new URLSearchParams(window.location.search).get('lang') === 'zh' ? 'zh' : 'en'));
   useEffect(() => {
     if (!authReady || loading) return;
-    if (lang !== 'en') {
+    if (lang !== demoLang) {
       langBeforeDemoRef.current ??= lang;
-      setLang('en', { persist: false });
+      setLang(demoLang, { persist: false });
     }
-  }, [authReady, loading, lang, setLang]);
+  }, [authReady, loading, lang, setLang, demoLang]);
 
   useEffect(() => () => {
     const stored = localStorage.getItem('app-language');

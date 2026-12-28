@@ -88,7 +88,7 @@ test.describe('global timer chip (390x844)', () => {
     const chip = chips(page).first();
     await expect(chip).toBeVisible();
     const chipBox = (await chip.boundingBox())!;
-    const composer = (await page.getByPlaceholder('What happened?').boundingBox())!;
+    const composer = (await page.getByPlaceholder("What's new?").boundingBox())!;
     const dock = (await page.getByTestId('today-switcher-dock').boundingBox())!;
     expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(composer.y + 1);
     expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(dock.y + 1);

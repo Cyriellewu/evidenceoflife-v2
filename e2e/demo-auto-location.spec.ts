@@ -13,7 +13,7 @@ test('typing a moment auto-detects the current position and shows a real name', 
   await page.goto('/demo-app');
   await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
   await switchToRecap(page);
-  await page.getByPlaceholder('What happened?').fill('walk');
+  await page.getByPlaceholder("What's new?").fill('walk');
   const chip = page.locator('button:has-text("· here")').first();
   await expect(chip).toBeVisible({ timeout: 20_000 });
   await expect(chip).toContainText('· here');

@@ -137,7 +137,7 @@ describe('Today composer and Recap use the doodles', () => {
 
   it('the auto-detected tag chip above the composer shows the doodle', () => {
     renderToday([]);
-    const box = screen.getByPlaceholderText('What happened?');
+    const box = screen.getByPlaceholderText("What's new?");
     fireEvent.change(box, { target: { value: 'coffee with Sam' } });
     const label = screen.getAllByText('Coffee').find(el => el.closest('span.rounded-full'));
     expect(label).toBeTruthy();

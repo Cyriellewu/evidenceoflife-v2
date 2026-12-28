@@ -8,7 +8,8 @@ import { Fragment, Suspense, lazy, useMemo, useState, useRef, useCallback, useEf
 import type { PostcardRequest } from '@/components/PostcardSheet';
 import { postcardTextFor } from '@/lib/postcard/input';
 import { autoClassifyTag } from '@/lib/autoTag';
-import { addDays, format, isToday, parseISO, startOfWeek, subDays } from 'date-fns';
+import { addDays, format, isToday, parseISO, startOfWeek } from 'date-fns';
+import { formatElapsedShort } from '@/lib/timerLayout';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import { classifyMood } from '@/lib/moodClassifier';
 import { MapPin, Camera, Send, X, Smile, Pencil, Trash2, Timer, Pause, Play, Square, Mic, Clock, ArrowUp, ChevronUp, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
@@ -99,7 +100,6 @@ import {
   summarizeRecapSegments,
   taskShownSeconds,
   buildRecapClosing,
-  buildYesterdayNudge,
 } from './today/todayHelpers';
 import { buildTodoEditPatch, todoEditSpan } from './today/todoEdit';
 import { momentEditValues, momentTimeUpdate } from './today/momentEdit';
@@ -272,7 +272,6 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
   // Photo lightbox state
   // Recap summary line: the categories beyond the biggest one are behind a tap.
-  const [statsOpen, setStatsOpen] = useState(false);
   const [postcardReq, setPostcardReq] = useState<PostcardRequest | null>(null);
   const [lightboxPhotos, setLightboxPhotos] = useState<{ photos: string[]; index: number; kind?: 'photo' | 'sticker'; postcard?: PostcardRequest; /** Set for a moment's own photos: the viewer can choose the main one. */ momentId?: string } | null>(null);
 
@@ -655,7 +654,6 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
       setLocationAutoFilled(false);
     }
   }, [composing, selectedLocation]);
-  const hasYesterdayMoments = getMomentsForDate(format(subDays(today, 1), 'yyyy-MM-dd')).length > 0;
 
   useEffect(() => {
     setHeaderImageSrc(homepageImageUrl || dailyArtwork.imageUrl);
@@ -1841,9 +1839,12 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
           const totalRhythmMin = rhythmSegments.reduce((s, r) => s + r.durationMin, 0);
 
           if (timelineItems.length === 0) {
-            // Written straight on the Recap paper: one handwritten line and two ink actions,
-            // no card, shadow or arrow. Both actions reuse the composer's own photo picker
-            // and the voice sheet (it files into the selected day); a past day reads "fill in".
+            // An empty day, written straight on the Recap paper: one quiet line and two
+            // actions, all in the chrome hand at body size (no doodle underline, no second
+            // paragraph). The actions are one centred column of left-aligned rows with a
+            // fixed icon slot, so both icons and both labels start at the same x in any
+            // language. They reuse the composer's photo picker and the voice sheet (it files
+            // into the selected day); a past day reads "fill in".
             const zh = lang === 'zh';
             const emptyLine = isSelectedToday ? (zh ? '今天的回看' : 'Recap my day') : (zh ? '补记这一天' : 'Fill in this day');
             const photoLabel = isSelectedToday ? (zh ? '加今天的照片' : "Add today's photos") : (zh ? '加这天的照片' : 'Add photos from this day');
@@ -1852,26 +1853,20 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               if (onOpenVoiceSheet) onOpenVoiceSheet();
               else textareaRef.current?.focus();
             };
-            const actionClass = 'inline-flex min-h-11 items-center gap-1.5 px-1 font-handwriting text-subhead text-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-full';
+            const actionClass = 'flex min-h-11 items-center gap-3 rounded-full px-2 text-left text-body text-foreground/85 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60';
             return (
-              <div data-testid="recap-empty" className="flex min-h-[42vh] flex-col items-center justify-center gap-4 px-4 text-center">
-                <p data-testid="recap-empty-line" className="font-handwriting text-title3 font-normal text-foreground/85">
-                  <span className="relative inline-block pb-1">
-                    {emptyLine}
-                    <DoodleUnderline className="doodle-underline-once" />
-                  </span>
+              <div data-testid="recap-empty" className="flex min-h-[42vh] flex-col items-center justify-center gap-3 px-4 font-handwriting">
+                <p data-testid="recap-empty-line" className="font-handwriting text-body text-muted-foreground">
+                  {emptyLine}
                 </p>
-                {isSelectedToday && hasYesterdayMoments && (
-                  <p className="-mt-1 text-footnote leading-6 text-muted-foreground/70">{buildYesterdayNudge(lang)}</p>
-                )}
-                <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+                <div data-testid="recap-empty-actions" className="flex flex-col items-stretch">
                   <button type="button" data-testid="recap-empty-photos" onClick={handlePhotoClick} className={actionClass}>
-                    <DoodlePhotoFrame size={20} />
-                    <span className="whitespace-nowrap leading-none">{photoLabel}</span>
+                    <span data-testid="recap-empty-icon" className="flex w-6 shrink-0 justify-center"><DoodlePhotoFrame size={20} /></span>
+                    <span>{photoLabel}</span>
                   </button>
                   <button type="button" data-testid="recap-empty-voice" onClick={tellMore} className={actionClass}>
-                    <DoodleSpeechBubble size={22} />
-                    <span className="whitespace-nowrap leading-none">{voiceLabel}</span>
+                    <span data-testid="recap-empty-icon" className="flex w-6 shrink-0 justify-center"><DoodleSpeechBubble size={20} /></span>
+                    <span>{voiceLabel}</span>
                   </button>
                 </div>
               </div>
@@ -1951,62 +1946,22 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                {/* ─── Today Summary (compact) ─── */}
                <div className="relative mb-2 pb-2 border-b border-transparent">
                  <DoodleDivider edge="bottom" className="text-border/30" seed={3} />
-                 {(() => {
-                   const tagTotals = new Map<string, { min: number; color: string }>();
-                   for (const seg of rhythmSegments) {
-                     const existing = tagTotals.get(seg.tag);
-                     if (existing) existing.min += seg.durationMin;
-                     else tagTotals.set(seg.tag, { min: seg.durationMin, color: seg.color });
-                   }
-                   const sorted = [...tagTotals.entries()].sort((a, b) => b[1].min - a[1].min);
-                   const fmtMin = (min: number) => `${Math.floor(min / 60) > 0 ? `${Math.floor(min / 60)}h` : ''}${min % 60 > 0 ? `${min % 60}m` : min >= 60 ? '' : '0m'}`;
-                   const chip = ([tag, info]: [string, { min: number; color: string }]) => (
-                     <span key={tag} className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap">
-                       <span className="h-[5px] w-[5px] flex-shrink-0 rounded-full" style={{ backgroundColor: info.color }} />
-                       <span className="truncate text-muted-foreground/70">{tag}</span>
-                       <span className="flex-shrink-0 tabular-nums text-caption text-muted-foreground/60">{fmtMin(info.min)}</span>
-                     </span>
-                   );
-                   const rest = sorted.slice(1);
-                   return (
+                 {/* One short localised line: how many entries and the focused time, in the
+                     shared duration format the task rows and the timer pill use. No category
+                     chip (its raw tag key stayed English in zh) and no bare "+N". */}
+                 <p data-testid="recap-stats-line" className="text-footnote text-muted-foreground">
+                   {lang === 'zh' ? (
                      <>
-                       {/* One compact line: count, active time, the biggest category; the rest is behind a tap. */}
-                       <div data-testid="recap-stats-line" className="flex min-w-0 max-w-full flex-nowrap items-center gap-x-1.5 overflow-hidden text-footnote leading-5">
-                         <span className="flex-shrink-0 font-semibold text-foreground">{realItemCount}</span>
-                         <span className="flex-shrink-0 text-muted-foreground/65">{realItemCount === 1 ? t('recap.moment') : t('recap.moments')}</span>
-                         {totalActiveMin > 0 && (
-                           <>
-                             <span className="flex-shrink-0 text-muted-foreground/30">·</span>
-                             <span className="flex-shrink-0 font-semibold text-foreground">{fmtMin(totalActiveMin)}</span>
-                             <span className="flex-shrink-0 text-muted-foreground/65">{t('recap.active')}</span>
-                           </>
-                         )}
-                         {sorted[0] && (
-                           <>
-                             <span className="flex-shrink-0 text-muted-foreground/30">·</span>
-                             {chip(sorted[0])}
-                           </>
-                         )}
-                         {rest.length > 0 && (
-                           <button
-                             type="button"
-                             data-testid="recap-stats-more"
-                             aria-expanded={statsOpen}
-                             onClick={() => setStatsOpen(o => !o)}
-                             className="ml-auto flex-shrink-0 rounded-full px-1.5 text-caption text-muted-foreground/70 transition-colors hover:text-foreground"
-                           >
-                             {statsOpen ? (lang === 'zh' ? '收起' : 'Less') : `+${rest.length}`}
-                           </button>
-                         )}
-                       </div>
-                       {statsOpen && rest.length > 0 && (
-                         <div data-testid="recap-stats-rest" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-footnote leading-5">
-                           {rest.map(chip)}
-                         </div>
-                       )}
+                       <span className="font-semibold text-foreground">{realItemCount}</span> {t('recap.moments')}
+                       {totalActiveMin > 0 && <> · {t('recap.active')} <span className="font-semibold text-foreground">{formatElapsedShort(totalActiveMin * 60, lang)}</span></>}
                      </>
-                   );
-                 })()}
+                   ) : (
+                     <>
+                       <span className="font-semibold text-foreground">{realItemCount}</span> {realItemCount === 1 ? t('recap.moment') : t('recap.moments')}
+                       {totalActiveMin > 0 && <> · <span className="font-semibold text-foreground">{formatElapsedShort(totalActiveMin * 60, lang)}</span> {t('recap.active')}</>}
+                     </>
+                   )}
+                 </p>
                </div>
               {(() => {
                 if (!dayChartShown) return null;
