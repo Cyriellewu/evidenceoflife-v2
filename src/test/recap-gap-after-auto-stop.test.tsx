@@ -131,7 +131,7 @@ describe.each([
 
     const insert = within(stream).getByTestId('recap-fill-in');
     expect(insert.dataset.gapMinutes).toBe(String(4 * 60 + 28));
-    expect(screen.getByTestId('recap-stats-line').textContent).toContain('8h15m');
+    expect(screen.getByTestId('recap-stats-line').textContent).toContain('8h 15m');
   });
 });
 

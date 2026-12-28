@@ -62,7 +62,7 @@ test.describe('Phone timer pill Finish @phone', () => {
     await pickTodayPane(page, 'Recap');
     await settle(finish(page));
     await expectFinishSitsWell(page);
-    const composer = page.getByPlaceholder('What happened?');
+    const composer = page.getByPlaceholder("What's new?");
     if (await composer.isVisible()) await expectNoOverlap(pill(page), composer);
 
     await goViaNav(page, 'Calendar');

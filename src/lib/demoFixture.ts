@@ -27,6 +27,20 @@ export const STRESS_FIXTURE: boolean =
     }
   })();
 
+/**
+ * `/demo-app?fixture=empty`: no sample tasks or moments, so every day shows the
+ * empty Recap (an e2e and screenshot path for the empty state; nothing else changes).
+ */
+export const EMPTY_FIXTURE: boolean =
+  typeof window !== 'undefined' &&
+  (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('fixture') === 'empty';
+    } catch {
+      return false;
+    }
+  })();
+
 export const STRESS_TITLES = {
   longEn: 'Integration round interview with the platform team',
   longZh: '面试准备：和平台团队讨论系统设计与集成方案的完整复习清单',

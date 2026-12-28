@@ -198,3 +198,30 @@ export async function settle(locator: Locator, quietMs = 250) {
     }, { timeout: 5000, intervals: [50] })
     .toBe(true);
 }
+
+/**
+ * A text field's placeholder shows in full: its rendered width (measured with
+ * the field's own font) fits the field's content box, padding excluded. A
+ * textarea lets text run into its padding without growing scrollWidth, so
+ * scrollWidth alone misses a placeholder cut off at the padding edge.
+ */
+export async function expectPlaceholderFits(locator: Locator) {
+  await expect(locator).toBeVisible();
+  const m = await locator.evaluate(async (el) => {
+    await document.fonts.ready;
+    const field = el as HTMLInputElement | HTMLTextAreaElement;
+    const cs = getComputedStyle(field);
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    return {
+      placeholder: field.placeholder,
+      text: Math.ceil(ctx.measureText(field.placeholder).width),
+      box: Math.floor(field.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
+      scrollW: field.scrollWidth,
+      clientW: field.clientWidth,
+    };
+  });
+  expect(m.placeholder, 'field has a placeholder').not.toBe('');
+  expect(m.text, `placeholder "${m.placeholder}" is ${m.text}px wide in a ${m.box}px text box`).toBeLessThanOrEqual(m.box);
+  expect(m.scrollW, `placeholder "${m.placeholder}" overflows (${m.scrollW}px in ${m.clientW}px)`).toBeLessThanOrEqual(m.clientW + 1);
+}

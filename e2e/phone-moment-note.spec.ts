@@ -12,7 +12,7 @@ test.describe('Recap moment note @phone', () => {
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
     await switchToRecap(page);
 
-    const composer = page.getByPlaceholder('What happened?');
+    const composer = page.getByPlaceholder("What's new?");
     await composer.fill('好久没看过日出\n山顶很冷');
     await page.getByRole('button', { name: 'Send' }).click();
 

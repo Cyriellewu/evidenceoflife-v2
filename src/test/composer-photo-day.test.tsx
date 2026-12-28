@@ -103,7 +103,7 @@ describe('Recap composer files a photo moment on the photo’s day', () => {
     const chip = await screen.findByTestId('photo-time-chip');
     expect(chip).toHaveTextContent('15:34');
     expect(chip).toHaveTextContent('12月23日');
-    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么？'), { target: { value: '去领了pin.' } });
+    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么'), { target: { value: '去领了pin.' } });
     await waitFor(() => expect(document.querySelectorAll('img[src^="data:image/jpeg"]').length).toBe(2));
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
 
@@ -146,7 +146,7 @@ describe('Recap composer files a photo moment on the photo’s day', () => {
     const success = vi.spyOn(toast, 'success');
     const { onAddMoment, onEditMoment } = renderComposer(FUTURE_VIEW);
 
-    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么？'), { target: { value: '写完了报告' } });
+    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么'), { target: { value: '写完了报告' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
 
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
@@ -169,7 +169,7 @@ describe('Recap composer files a photo moment on the photo’s day', () => {
   it('on a past day with no photo date the moment stays on the viewed day', async () => {
     const success = vi.spyOn(toast, 'success');
     const { onAddMoment } = renderComposer(new Date('2026-12-20T12:00:00'));
-    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么？'), { target: { value: '补一条' } });
+    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么'), { target: { value: '补一条' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
     expect(payloadOf(onAddMoment).date).toBe('2026-12-20');
@@ -189,7 +189,7 @@ describe('Recap composer: a photo moment never takes the device location', () =>
 
   it('a text-only moment still gets the "here" chip', async () => {
     const { onAddMoment } = renderComposer(today);
-    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么？'), { target: { value: '上课' } });
+    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么'), { target: { value: '上课' } });
     expect(await screen.findByText('Columbia University')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(1));
@@ -199,7 +199,7 @@ describe('Recap composer: a photo moment never takes the device location', () =>
   it('a photo with no GPS saves no place, even when the text came first and "here" was filled', async () => {
     exif.readPhotoExif.mockResolvedValue({ takenAt: { dateKey: '2026-12-23', time: '15:34' } });
     const { onAddMoment } = renderComposer(today);
-    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么？'), { target: { value: '看圣诞树' } });
+    fireEvent.change(screen.getByPlaceholderText('刚刚做了什么'), { target: { value: '看圣诞树' } });
     expect(await screen.findByText('Columbia University')).toBeInTheDocument();
     pick(jpeg('tree.jpg'));
     await waitFor(() => expect(document.querySelector('img[src^="data:image/jpeg"]')).not.toBeNull());

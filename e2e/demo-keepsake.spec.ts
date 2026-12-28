@@ -59,7 +59,7 @@ test('Cut out on the attached photo turns it into a keepsake on today', async ({
   await page.getByTestId('composer-photo-input').setInputFiles({ name: 'cup.png', mimeType: 'image/png', buffer: png });
   await page.getByTestId('keepsake-cut').click();
   await expect(page.locator('img[src^="data:image/webp"]').first()).toBeVisible({ timeout: 20_000 });
-  await page.getByPlaceholder('What happened?').fill('Cup from the corner cafe');
+  await page.getByPlaceholder("What's new?").fill('Cup from the corner cafe');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.locator('[data-kind="sticker"]')).toHaveCount(2, { timeout: 10_000 });
 });
@@ -81,7 +81,7 @@ test('Send before the cut-out is done: the moment is saved as a photo, then beco
   await page.getByTestId('composer-photo-input').setInputFiles({ name: 'cup.png', mimeType: 'image/png', buffer: png });
   await page.getByTestId('keepsake-cut').click();
   await expect(page.getByTestId('photo-busy')).toContainText('Cutting out');
-  await page.getByPlaceholder('What happened?').fill('Cup, sent while cutting out');
+  await page.getByPlaceholder("What's new?").fill('Cup, sent while cutting out');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.locator('[data-kind="sticker"]')).toHaveCount(1); // still only the demo's own sticker
   await page.evaluate(() => (window as unknown as { __releaseCutout: () => void }).__releaseCutout());

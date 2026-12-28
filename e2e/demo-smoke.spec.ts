@@ -160,7 +160,7 @@ test.describe('synthetic demo', () => {
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 
     await switchToRecap(page);
-    const composer = page.getByPlaceholder('What happened?', { exact: true });
+    const composer = page.getByPlaceholder("What's new?", { exact: true });
     await composer.fill('Walked along the river');
     // Send via the button: on touch layouts Enter inserts a newline.
     await page.getByRole('button', { name: 'Send', exact: true }).click();
