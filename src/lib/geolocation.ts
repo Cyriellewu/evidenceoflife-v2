@@ -83,6 +83,9 @@ const FRESH_OPTS: PositionOptions = {
 export const GOOD_ACCURACY_M = 50;
 /** Longest we keep refining a user-tapped fix. */
 export const REFINE_MS = 8_000;
+/** Longest a whole getGeoPosition call may take, retries included. */
+export const GEO_TOTAL_MS = 30_000;
+
 /** Fixes looser than this are not cached for the session. */
 export const MAX_CACHE_ACCURACY_M = 150;
 
@@ -183,6 +186,20 @@ export async function getGeoPosition(opts?: {
     if (cached) return cached;
   }
 
+  // Hard cap: iOS can leave a request unanswered (no success, no error), which
+  // kept "Locating…" spinning forever. Give up as a timeout instead.
+  let capTimer: ReturnType<typeof setTimeout> | undefined;
+  const cap = new Promise<never>((_, reject) => {
+    capTimer = setTimeout(() => reject(new GeoPositionError('timeout')), GEO_TOTAL_MS);
+  });
+  try {
+    return await Promise.race([locate(force), cap]);
+  } finally {
+    clearTimeout(capTimer);
+  }
+}
+
+async function locate(force: boolean): Promise<GeoFix> {
   try {
     return await resolveFix(force ? FRESH_OPTS : CACHED_OPTS, force);
   } catch (err) {

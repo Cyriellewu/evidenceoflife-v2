@@ -28,6 +28,8 @@ const groups = [{ index: 0, start: '11:42', end: '11:57', place: null, photos: 2
 
 function renderIt() {
   render(<AboutTodaySplit groups={groups} onSplit={() => {}} />);
+  // At rest it is one small text action; the field opens on tap.
+  fireEvent.click(screen.getByTestId('about-today-open'));
 }
 
 describe('About today dictation', () => {
