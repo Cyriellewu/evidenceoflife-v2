@@ -30,6 +30,8 @@ vi.mock('@/lib/geoClient', () => ({
   edgeSearch: (...a: unknown[]) => geo.edgeSearch(...a),
   nearbyRecommendations: (...a: unknown[]) => geo.nearbyRecommendations(...a),
   reversePlace: (...a: unknown[]) => geo.reversePlace(...a),
+  // Photo GPS is named through namePhotoPlace; same synthetic reply here.
+  namePhotoPlace: (...a: unknown[]) => geo.reversePlace(...a),
 }));
 const exif = vi.hoisted(() => ({ readPhotoExif: vi.fn() }));
 vi.mock('@/lib/photoExif', async (importOriginal) => {

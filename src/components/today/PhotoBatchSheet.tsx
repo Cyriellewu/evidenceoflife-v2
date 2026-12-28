@@ -361,6 +361,7 @@ function PhotoBatchBody({ batch, title, Title, onClose, nameCoords, onAddMoment,
                   presentation="popover"
                   className="mt-2 max-w-none"
                   mapCenter={span.gps ?? null}
+                  centerSource="photo"
                   onSelect={loc => { setManualPlaces(prev => ({ ...prev, [g.id]: loc })); setPickingFor(null); }}
                   onClose={() => setPickingFor(null)}
                 />
