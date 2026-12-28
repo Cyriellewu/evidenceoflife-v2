@@ -129,6 +129,9 @@ describe('saved places and location bias without a GPS fix', () => {
     expect(iButler).toBeLessThan(iHall);
     // The geocoder's copy of the same place is not listed twice.
     expect(rows.filter(t => t.startsWith('Butler Library'))).toHaveLength(1);
+    // A saved place says it is one, so it never looks like a place made up from the text.
+    expect(rows[iButler]).toContain('One of your saved places');
+    expect(rows[iHall]).not.toContain('One of your saved places');
   });
 
   it('with nothing typed and no fix, offers the saved places', async () => {

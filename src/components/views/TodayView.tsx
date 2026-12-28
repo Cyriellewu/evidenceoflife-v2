@@ -511,12 +511,13 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
   // Name a coordinate the same way the "here" chip does: a saved place within
   // range wins, else reverse geocoding, else the local gazetteer / coordinates.
   const placeForCoords = useCallback(async (here: { lat: number; lng: number }) => {
-    const [{ reversePlace }, { autoFillCapturePlace }, { loadGazetteer }] = await Promise.all([
+    const [{ namePhotoPlace }, { autoFillCapturePlace }, { loadGazetteer }] = await Promise.all([
       import('@/lib/geoClient'), import('@/lib/capturePlace'), import('@/lib/placeGeo'),
     ]);
-    let place: Awaited<ReturnType<typeof reversePlace>> | null = null;
+    // Photo GPS: the venue it was taken in, else the street address, else the city.
+    let place: Awaited<ReturnType<typeof namePhotoPlace>> = null;
     try {
-      place = await reversePlace({ lat: here.lat, lng: here.lng, lang });
+      place = await namePhotoPlace({ lat: here.lat, lng: here.lng, lang });
     } catch {
       place = null;
     }
@@ -1745,6 +1746,9 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
         {locationOpen && (
           <LocationPopover
             presentation="sheet"
+            // The device's own "here" guess is just the fix; a chosen / photo place is the moment's.
+            mapCenter={locationAutoFilled ? null : selectedLocation}
+            centerSource={locationFromPhoto ? 'photo' : 'moment'}
             onSelect={(loc) => { setSelectedLocation(loc); setLocationAutoFilled(false); setLocationFromPhoto(false); setLocationOpen(false); }}
             onClose={() => setLocationOpen(false)}
           />
@@ -2201,6 +2205,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                 <LocationPopover
                                   presentation="sheet"
                                   mapCenter={inlineInsertLocation}
+                                  centerSource={inlineInsertLocationFromPhoto ? 'photo' : 'moment'}
                                   onSelect={(loc) => { setInlineInsertLocation(loc); setInlineInsertLocationFromPhoto(false); setInlineInsertLocationOpen(false); }}
                                   onClose={() => setInlineInsertLocationOpen(false)}
                                 />
@@ -2696,6 +2701,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                                       {placeSearchMomentId === moment.id && (
                                         <LocationPopover
                                           presentation="sheet"
+                                          mapCenter={moment.location ?? null}
                                           onSelect={(loc) => { onEditMoment?.(moment.id, { location: loc } as Partial<Moment>); setPlaceSearchMomentId(null); }}
                                           onClose={() => setPlaceSearchMomentId(null)}
                                         />

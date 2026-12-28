@@ -27,6 +27,7 @@ vi.mock('@/lib/geoClient', () => ({
   edgeSearch: vi.fn().mockResolvedValue([]),
   nearbyRecommendations: vi.fn().mockResolvedValue([]),
   reversePlace: (...a: unknown[]) => device.reversePlace(...a),
+  namePhotoPlace: (...a: unknown[]) => device.reversePlace(...a),
 }));
 const exif = vi.hoisted(() => ({ readPhotoExif: vi.fn() }));
 vi.mock('@/lib/photoExif', async (importOriginal) => {

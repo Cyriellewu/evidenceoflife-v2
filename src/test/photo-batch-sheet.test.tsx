@@ -54,46 +54,40 @@ const counts = () => groups().map(g => within(g).getAllByTestId('batch-photo').l
 beforeEach(() => { nameCoords.mockClear(); invoke.mockReset(); auth.demo = false; });
 
 describe('PhotoBatchSheet', () => {
-  it('lists the proposed moments with time, place and photo count, naming each place once', async () => {
+  it('lists the proposed moments with a time, a place and the photos, naming each place once', async () => {
     setup();
     expect(counts()).toEqual([1, 2, 2]);
-    expect(groups().map(g => within(g).getByTestId('batch-group-time').textContent)).toEqual(['21:10', '11:02–11:20', '15:00–15:05']);
+    // The title carries the count; one quiet line per moment: the start time.
+    expect(screen.getByTestId('batch-title').textContent).toBe('batch.titleMany');
+    expect(groups().map(g => within(g).getByTestId('batch-group-time').textContent)).toEqual(['21:10', '11:02', '15:00']);
     // The batch spans two days, so each new day gets a date line.
     expect(screen.getAllByTestId('batch-group-date')).toHaveLength(2);
     await screen.findByText('Columbia University');
     // Two places with GPS: two lookups, not one per photo; a failed name leaves the place empty.
     expect(nameCoords).toHaveBeenCalledTimes(2);
     expect(within(groups()[2]).queryByTestId('batch-group-place')).toBeNull();
-    // No GPS (the first photo) or no name: a quiet way to add a place, and one line on why.
-    expect(within(groups()[0]).getByTestId('batch-add-place')).toBeTruthy();
+    // No GPS (the first photo) or no name: the place slot just reads "add place". No help paragraph.
+    expect(within(groups()[0]).getByTestId('batch-add-place').textContent).toBe('batch.addPlace');
     expect(within(groups()[2]).getByTestId('batch-add-place')).toBeTruthy();
-    // One short line; the iPhone tip only on "Why?".
-    expect(screen.getByTestId('batch-no-gps').textContent).toBe('batch.noGps batch.noGpsWhy');
-    expect(screen.queryByTestId('batch-no-gps-help')).toBeNull();
-    fireEvent.click(screen.getByTestId('batch-no-gps-why'));
-    expect(screen.getByTestId('batch-no-gps-help').textContent).toBe('batch.noGpsHelp');
-    // The count sits on the time's line, with no leading "·" to orphan.
-    expect(groups().map(g => within(g).getByTestId('batch-group-count').textContent)).toEqual(['batch.photoOne', 'batch.photoMany', 'batch.photoMany']);
-    expect(screen.getByTestId('batch-subtitle').textContent).toBe('batch.subtitleMany');
+    expect(screen.queryByTestId('batch-no-gps')).toBeNull();
   });
 
-  it('?batchui=b: the split is the composer send button and photos sit in a 3-column grid', () => {
-    window.history.replaceState(null, '', '/?batchui=b');
-    try {
-      setup();
-      expect(screen.getByTestId('about-today').getAttribute('data-variant')).toBe('b');
-      expect(screen.getByTestId('about-today-split').hasAttribute('data-send')).toBe(true);
-      expect(screen.getAllByTestId('batch-photo-grid')[0].className).toContain('grid-cols-3');
-    } finally {
-      window.history.replaceState(null, '', '/');
-    }
-  });
-
-  it('default (a): a real split button and a 4-column grid', () => {
-    setup();
-    expect(screen.getByTestId('about-today').getAttribute('data-variant')).toBe('a');
-    expect(screen.getByTestId('about-today-split').hasAttribute('data-send')).toBe(false);
-    expect(screen.getAllByTestId('batch-photo-grid')[0].className).toContain('grid-cols-4');
+  it('stays simple at rest: no photo counts, no caption fields, no merge chips, one Save and a close', () => {
+    const { onOpenChange } = setup();
+    expect(screen.queryByTestId('batch-group-count')).toBeNull();
+    expect(screen.queryByTestId('batch-subtitle')).toBeNull();
+    expect(screen.queryAllByTestId('batch-caption')).toHaveLength(0);
+    expect(screen.queryAllByTestId('batch-merge-up')).toHaveLength(0);
+    // "About today" is one small text action until tapped.
+    expect(screen.getByTestId('about-today-open').textContent).toBe('batch.aboutOpen');
+    expect(screen.queryByTestId('about-today-text')).toBeNull();
+    expect(screen.queryByTestId('about-today-ai-notice')).toBeNull();
+    // Photos sit in one sideways row.
+    expect(screen.getAllByTestId('batch-photo-grid')[0].className).toContain('overflow-x-auto');
+    expect(screen.getByTestId('batch-save').textContent).toBe('batch.save');
+    expect(screen.queryByText('batch.cancel')).toBeNull();
+    fireEvent.click(screen.getByTestId('batch-close'));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('never fills a place the photos did not carry', async () => {
@@ -106,6 +100,10 @@ describe('PhotoBatchSheet', () => {
 
   it('merges a moment into the one above', () => {
     setup();
+    // Behind the moment's ⋯; the first moment has nothing above to join.
+    fireEvent.click(within(groups()[0]).getByTestId('batch-more'));
+    expect(within(groups()[0]).queryByTestId('batch-merge-up')).toBeNull();
+    fireEvent.click(within(groups()[2]).getByTestId('batch-more'));
     fireEvent.click(within(groups()[2]).getByTestId('batch-merge-up'));
     expect(counts()).toEqual([1, 4]);
   });
@@ -128,6 +126,9 @@ describe('PhotoBatchSheet', () => {
   it('saves one moment per group, in order, on each group\'s own day and time with its caption and place', async () => {
     const { onAddMoment, onOpenChange, onSaved } = setup();
     await screen.findByText('Columbia University');
+    // A line is added from the moment's ⋯.
+    fireEvent.click(within(groups()[1]).getByTestId('batch-more'));
+    fireEvent.click(within(groups()[1]).getByTestId('batch-add-caption'));
     fireEvent.change(within(groups()[1]).getByTestId('batch-caption'), { target: { value: 'Morning at the library' } });
     await act(async () => { fireEvent.click(screen.getByTestId('batch-save')); });
     await waitFor(() => expect(onAddMoment).toHaveBeenCalledTimes(3));
@@ -164,6 +165,7 @@ describe('PhotoBatchSheet', () => {
   describe('About today', () => {
     const captionValues = () => screen.getAllByTestId('batch-caption').map(i => (i as HTMLInputElement).value);
     const split = async (text: string) => {
+      if (screen.queryByTestId('about-today-open')) fireEvent.click(screen.getByTestId('about-today-open'));
       fireEvent.change(screen.getByTestId('about-today-text'), { target: { value: text } });
       await act(async () => { fireEvent.click(screen.getByTestId('about-today-split')); });
     };
@@ -191,7 +193,9 @@ describe('PhotoBatchSheet', () => {
       });
       expect(JSON.stringify(body)).not.toMatch(/40\.8|-73\.9|data:/); // no coordinates, no photos
       expect(captionValues()).toEqual(['Late walk', 'Picked up the pin', 'Walked around Rockefeller Center']);
-      // The place they named: the third moment's photos have GPS, so the name goes on those coordinates.
+      // The place they named, offered in the empty place slot: the third moment's photos have GPS,
+      // so the name goes on those coordinates. The named second moment is left alone.
+      expect(within(groups()[2]).getByTestId('batch-place-hint-use').textContent).toBe('batch.placeHintAdd');
       fireEvent.click(within(groups()[2]).getByTestId('batch-place-hint-use'));
       expect(within(groups()[2]).getByTestId('batch-group-place').textContent).toBe('Rockefeller Center');
       // Still editable before saving; nothing was saved by the split.
@@ -207,6 +211,8 @@ describe('PhotoBatchSheet', () => {
     it('never replaces a caption the person typed', async () => {
       invoke.mockResolvedValue({ data: { captions: [0, 1, 2].map(index => ({ index, caption: `c${index}`, place: null })) }, error: null });
       setup();
+      fireEvent.click(within(groups()[1]).getByTestId('batch-more'));
+      fireEvent.click(within(groups()[1]).getByTestId('batch-add-caption'));
       fireEvent.change(within(groups()[1]).getByTestId('batch-caption'), { target: { value: 'my own words' } });
       await split('something');
       expect(captionValues()).toEqual(['c0', 'my own words', 'c2']);
@@ -222,6 +228,7 @@ describe('PhotoBatchSheet', () => {
 
     it('tells a signed-in person, next to the split action, that the text goes to an AI service', () => {
       setup();
+      fireEvent.click(screen.getByTestId('about-today-open'));
       const about = screen.getByTestId('about-today');
       expect(within(about).getByTestId('about-today-split')).toBeTruthy();
       expect(within(about).getByTestId('about-today-ai-notice').textContent).toBe('batch.splitAiNotice');
@@ -234,7 +241,8 @@ describe('PhotoBatchSheet', () => {
       setup();
       await split('Library. Then lunch');
       expect(invoke).not.toHaveBeenCalled();
-      expect(captionValues()).toEqual(['Library', 'lunch', '']);
+      // A moment the split left empty shows no line at all.
+      expect(captionValues()).toEqual(['Library', 'lunch']);
       expect(screen.queryByTestId('about-today-note')).toBeNull();
       // Nothing leaves the device in the demo, so no AI notice.
       expect(screen.queryByTestId('about-today-ai-notice')).toBeNull();
