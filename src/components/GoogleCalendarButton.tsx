@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Loader2, Unlink } from 'lucide-react';
+import { CalendarDays, Loader2 } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
 import { useLanguage } from '@/hooks/useLanguage';
+import { ROW_CLASS, RowBody, RowChevron, RowValue, SettingsIcon } from '@/components/profile/settingsList';
 
-const ROW = 'flex min-h-[48px] items-center gap-3 px-4 py-2.5';
+const ROW = ROW_CLASS;
 
 /** Google Calendar as Settings rows: connect, or show-in-app / calendar / disconnect. */
 export function GoogleCalendarButton() {
@@ -18,8 +19,9 @@ export function GoogleCalendarButton() {
   if (gcal.loading) {
     return (
       <div className={ROW}>
-        <span className="flex-1 text-subhead text-foreground">Google Calendar</span>
-        <Loader2 size={16} className="animate-spin text-muted-foreground" />
+        <RowBody icon={CalendarDays} hue="dusty" label="Google Calendar">
+          <Loader2 size={16} className="animate-spin text-muted-foreground" />
+        </RowBody>
       </div>
     );
   }
@@ -30,13 +32,13 @@ export function GoogleCalendarButton() {
         type="button"
         onClick={gcal.connect}
         disabled={gcal.syncing}
-        className={`${ROW} w-full text-left hover:bg-secondary/40 disabled:opacity-60`}
+        className={`${ROW} hover:bg-secondary/40 disabled:opacity-60`}
       >
-        <CalendarDays size={17} className="flex-shrink-0 text-muted-foreground" />
-        <span className="flex-1 text-subhead text-foreground">Google Calendar</span>
-        {gcal.syncing
-          ? <Loader2 size={16} className="animate-spin text-muted-foreground" />
-          : <span className="text-subhead text-primary">{zh ? '连接' : 'Connect'}</span>}
+        <RowBody icon={CalendarDays} hue="dusty" label="Google Calendar">
+          {gcal.syncing
+            ? <Loader2 size={16} className="animate-spin text-muted-foreground" />
+            : <><RowValue>{zh ? '连接' : 'Connect'}</RowValue><RowChevron /></>}
+        </RowBody>
       </button>
     );
   }
@@ -44,8 +46,8 @@ export function GoogleCalendarButton() {
   return (
     <>
       <div className={ROW}>
-        <CalendarDays size={17} className="flex-shrink-0 text-muted-foreground" />
-        <span className="flex-1 text-subhead text-foreground">Google Calendar</span>
+        <SettingsIcon icon={CalendarDays} hue="dusty" />
+        <span className="min-w-0 flex-1 truncate text-subhead text-foreground">Google Calendar</span>
         {gcal.syncing || gcal.calendarsStatus === 'loading'
           ? <Loader2 size={16} className="animate-spin text-muted-foreground" />
           : gcal.calendarsStatus === 'reconnect'
@@ -67,12 +69,12 @@ export function GoogleCalendarButton() {
               )
               : <span className="text-subhead text-muted-foreground">{zh ? '已连接' : 'Connected'}</span>}
       </div>
-      <label className={ROW}>
+      <label className={`${ROW} pl-14`}>
         <span className="flex-1 text-subhead text-foreground">{zh ? '在 App 里显示日程' : 'Show events in app'}</span>
         <Switch checked={gcal.showInApp} onCheckedChange={gcal.setShowInApp} aria-label={zh ? '在 App 里显示日程' : 'Show events in app'} />
       </label>
       {gcal.calendars.length > 0 && (
-        <label className={ROW}>
+        <label className={`${ROW} pl-14`}>
           <span className="text-subhead text-foreground">{zh ? '日历' : 'Calendar'}</span>
           <select
             className="ml-auto min-w-0 max-w-[60%] truncate rounded-lg bg-transparent py-1 text-right text-subhead text-foreground focus:outline-none"
@@ -90,9 +92,8 @@ export function GoogleCalendarButton() {
       <button
         type="button"
         onClick={gcal.disconnect}
-        className={`${ROW} w-full text-left text-destructive hover:bg-secondary/40`}
+        className={`${ROW} pl-14 text-destructive hover:bg-secondary/40`}
       >
-        <Unlink size={16} className="flex-shrink-0" />
         <span className="flex-1 text-subhead">{zh ? '断开连接' : 'Disconnect'}</span>
       </button>
     </>

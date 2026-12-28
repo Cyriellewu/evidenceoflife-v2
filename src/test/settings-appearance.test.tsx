@@ -123,10 +123,10 @@ describe('no Apply bar', () => {
 });
 
 describe('group order', () => {
-  it('lists Profile, Your day, Look, Connections, Data & account', () => {
+  it('lists Profile, Your day, Look, Connections, Data (Account only when signed in)', () => {
     renderSettings();
     const heads = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    expect(heads).toEqual(['Profile', 'Your day', 'Look', 'Connections', 'Data & account']);
+    expect(heads).toEqual(['Profile', 'Your day', 'Look', 'Connections', 'Data']);
     expect(screen.queryByText('Day rhythm')).toBeNull();
     expect(screen.queryByText('General')).toBeNull();
   });
@@ -141,6 +141,7 @@ describe('group order', () => {
 describe('custom accent', () => {
   it('previews --primary and a contrasting --primary-foreground as it is dragged, and persists when it settles', () => {
     renderSettings();
+    fireEvent.click(screen.getByTestId('settings-accent-row'));
     const input = screen.getByLabelText('Custom accent color');
     fireEvent.change(input, { target: { value: '#ffeb3b' } });
     expect(root.style.getPropertyValue('--primary')).toBe('54 100% 62%');
@@ -157,10 +158,12 @@ describe('custom accent', () => {
 
   it('shows the eyedropper only where window.EyeDropper exists', () => {
     const { unmount } = renderSettings();
+    fireEvent.click(screen.getByTestId('settings-accent-row'));
     expect(screen.queryByRole('button', { name: /from screen/i })).toBeNull();
     unmount();
     (window as unknown as { EyeDropper: unknown }).EyeDropper = class { open = async () => ({ sRGBHex: '#123456' }); };
     renderSettings();
+    fireEvent.click(screen.getByTestId('settings-accent-row'));
     expect(screen.getByRole('button', { name: /from screen/i })).toBeInTheDocument();
     delete (window as unknown as { EyeDropper?: unknown }).EyeDropper;
   });

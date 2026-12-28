@@ -42,6 +42,12 @@ describe('settings sections', () => {
     expect(within(section('day')).getByText('Wake up')).toBeInTheDocument();
     expect(within(section('day')).getByText('Bedtime')).toBeInTheDocument();
     expect(within(section('look')).getByRole('tablist', { name: 'Theme' })).toBeInTheDocument();
+    // Accent is one row (current colour + chevron); the swatches open under it.
+    const accentRow = within(section('look')).getByTestId('settings-accent-row');
+    expect(accentRow).toHaveAttribute('aria-expanded', 'false');
+    expect(within(section('look')).queryByLabelText('Custom accent color')).toBeNull();
+    fireEvent.click(accentRow);
+    expect(accentRow).toHaveAttribute('aria-expanded', 'true');
     expect(within(section('look')).getByLabelText('Custom accent color')).toBeInTheDocument();
     expect(within(section('look')).getByRole('tablist', { name: 'Language' })).toBeInTheDocument();
     expect(within(section('connections')).getByRole('switch')).toBeInTheDocument();
@@ -91,6 +97,7 @@ describe('accent dots', () => {
   it('rings only the selected dot', () => {
     localStorage.setItem('app-accent', 'plum');
     renderPanel();
+    fireEvent.click(screen.getByTestId('settings-accent-row'));
     const dots = screen.getAllByRole('button', { name: /accent$/ });
     expect(dots.length).toBeGreaterThan(3);
     const ringed = dots.filter(d => d.getAttribute('aria-pressed') === 'true');
@@ -109,5 +116,20 @@ describe('profile folder has no hard-coded warm colours', () => {
       expect(src, f).not.toMatch(/hsl\(\s*(?:[0-9]|[12][0-9]|3[0-9]|4[0-5])\s+\d/); // hues 0-45 are the warm band
       expect(src, f).not.toMatch(/text-\[\d+px\]/);
     }
+  });
+});
+
+describe('Settings opens at the top', () => {
+  it('resets a scroll position carried over from Me on its parents', () => {
+    const host = document.createElement('div');
+    let top = 640;
+    Object.defineProperty(host, 'scrollTop', { configurable: true, get: () => top, set: v => { top = v; } });
+    document.body.appendChild(host);
+    render(
+      <MemoryRouter><ThemeProvider><AccentColorProvider><SettingsPanel moments={[]} onBack={() => {}} /></AccentColorProvider></ThemeProvider></MemoryRouter>,
+      { container: host },
+    );
+    expect(top).toBe(0);
+    host.remove();
   });
 });
