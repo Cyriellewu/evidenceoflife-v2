@@ -100,12 +100,14 @@ describe('Visited cities list', () => {
 });
 
 describe('Place sort control', () => {
-  it('is the shared ink segmented control with tab semantics', async () => {
+  // Owner (2026-12-28): no underline toggle here; the quiet slashed words (SlashedTabs).
+  it('is the slashed word switch with tab semantics', async () => {
     await renderSettled(<MapView moments={[]} placesData={{ cities, loading: false }} />);
     fireEvent.click(await screen.findByRole('button', { name: /^Beijing / }));
     const group = await screen.findByRole('tablist', { name: 'Sort places' });
-    expect(group).toHaveAttribute('data-variant', 'ink');
-    expect(group.className).toContain('overflow-x-auto');
+    expect(group).toHaveAttribute('data-testid', 'place-sort');
+    expect(group).not.toHaveAttribute('data-variant');
+    expect(group.textContent).toContain('/');
     expect(within(group).getByRole('tab', { name: 'Most visited' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(within(group).getByRole('tab', { name: 'Recent' }));
     expect(within(group).getByRole('tab', { name: 'Recent' }).getAttribute('aria-selected')).toBe('true');
