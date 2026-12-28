@@ -300,6 +300,23 @@ describe('nearby overpass query + fallback', () => {
   });
 });
 
+describe('getGeoPosition never hangs', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('gives up as a timeout when the browser never answers ("正在定位…" spun forever)', async () => {
+    vi.useFakeTimers();
+    sessionStorage.clear();
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
+    // No success, no error: what iOS can do while a permission prompt is stuck.
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: vi.fn() } });
+    const { getGeoPosition, GEO_TOTAL_MS, classifyGeoError } = await import('@/lib/geolocation');
+    const p = getGeoPosition({ force: true, allowCache: false });
+    const caught = p.catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(GEO_TOTAL_MS + 10);
+    expect(classifyGeoError(await caught)).toBe('timeout');
+  });
+});
+
 describe('getGeoPosition accuracy', () => {
   type Cb = (p: GeolocationPosition) => void;
   const pos = (acc: number, lat = 40.7): GeolocationPosition =>
