@@ -6,11 +6,12 @@ import { composerLiftPx } from '@/lib/composerLift';
 // pm audit #28: a blocked tile host (or a slow one) left the Map world a blank
 // frame with only the replay button. The globe now reports the failure so the
 // frame collapses, and never does once the basemap has drawn.
-function fakeMap(styleLoaded = false) {
+function fakeMap(styleLoaded = false, sources: Record<string, unknown> = { openmaptiles: {} }) {
   const on: Record<string, Array<(e: unknown) => void>> = {};
   const map = {
     on: (type: string, fn: (e: unknown) => void) => { (on[type] ??= []).push(fn); },
     isStyleLoaded: () => styleLoaded,
+    getStyle: () => ({ sources }),
   } as unknown as MapLibreMap;
   const emit = (type: string, e: unknown) => on[type]?.forEach((fn) => fn(e));
   return { map, emit, setStyleLoaded: (v: boolean) => { styleLoaded = v; } };
@@ -38,6 +39,24 @@ describe('globe basemap watchdog', () => {
     emit('error', { error: { message: 'image missing' } });
     expect(onFail).not.toHaveBeenCalled();
     for (let i = 0; i < 3; i += 1) emit('error', { sourceId: 'openmaptiles' });
+    expect(onFail).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts a loaded style with no tiled basemap source as drawn', () => {
+    const { map, emit } = fakeMap(true, { 'life-clusters': {} });
+    const onFail = vi.fn();
+    watchBasemap(map, onFail, []);
+    emit('load', {});
+    vi.advanceTimersByTime(BASEMAP_TIMEOUT_MS * 2);
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it('still waits for tiles after load when the style has a basemap source', () => {
+    const { map, emit } = fakeMap(true);
+    const onFail = vi.fn();
+    watchBasemap(map, onFail, []);
+    emit('load', {});
+    vi.advanceTimersByTime(BASEMAP_TIMEOUT_MS);
     expect(onFail).toHaveBeenCalledTimes(1);
   });
 

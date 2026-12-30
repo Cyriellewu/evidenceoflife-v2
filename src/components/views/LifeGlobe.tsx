@@ -108,6 +108,7 @@ const BASEMAP_TILE_ERRORS = 3;
 /**
  * Calls `onFail` once when the basemap cannot draw: the style fails to load,
  * its first tiles all fail, or nothing has drawn after BASEMAP_TIMEOUT_MS.
+ * A loaded style with no tiled basemap source counts as drawn.
  * Without it a blocked tile host left a blank frame with only the replay
  * button (pm audit #28). Once one basemap tile has drawn it never fires, so a
  * later dropped tile keeps the working globe.
@@ -126,6 +127,15 @@ export function watchBasemap(m: MapLibreMap, onFail: () => void, cleanups: Array
   };
   const timer = setTimeout(fail, BASEMAP_TIMEOUT_MS);
   cleanups.push(() => clearTimeout(timer));
+  // A style with no tiled basemap source (e.g. a plain background) has nothing
+  // to wait for: once it loads, the globe is drawn.
+  m.on('load', () => {
+    const sources = Object.keys(m.getStyle?.()?.sources ?? {}).filter(isBasemap);
+    if (sources.length === 0) {
+      drawn = true;
+      clearTimeout(timer);
+    }
+  });
   m.on('data', (e: { dataType?: string; sourceId?: string; tile?: unknown }) => {
     if (e.dataType === 'source' && e.tile && isBasemap(e.sourceId)) {
       drawn = true;
