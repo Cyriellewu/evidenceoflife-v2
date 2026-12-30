@@ -1,48 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
-import { format, differenceInMinutes, parseISO, subDays, startOfDay, isSameDay } from 'date-fns';
+import { format, subDays, startOfDay, isSameDay } from 'date-fns';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import type { DueWithStats } from '@/hooks/useDues';
 import { DoodleRing } from '@/components/DoodleProgress';
-
-export function getTimeLeft(due: string, t: (key: string) => string, isCompleted?: boolean, now: Date = new Date()) {
-  const dueDate = parseISO(due);
-  if (isCompleted) return { text: t('dues.completedLabel'), urgent: false, overdue: false };
-  const totalMins = differenceInMinutes(dueDate, now);
-  if (totalMins < 0) {
-    const absMins = Math.abs(totalMins);
-    const days = Math.floor(absMins / (60 * 24));
-    const hrs = Math.floor((absMins % (60 * 24)) / 60);
-    const mins = absMins % 60;
-    const parts: string[] = [];
-    if (days > 0) parts.push(`${days}d`);
-    if (hrs > 0) parts.push(`${hrs}h`);
-    if (mins > 0 && days === 0) parts.push(`${mins}m`);
-    // Factual, not an alarm: "due 2d ago" (no-shame rule).
-    return { text: t('dues.overdue').replace('{t}', parts.join(' ')), urgent: false, overdue: true };
-  }
-  const days = Math.floor(totalMins / (60 * 24));
-  const hrs = Math.floor((totalMins % (60 * 24)) / 60);
-  const mins = totalMins % 60;
-  if (days === 0 && hrs === 0) return { text: `${mins}m ${t('dues.left')}`, urgent: true, overdue: false };
-  if (days === 0) return { text: `${hrs}h ${mins}m ${t('dues.left')}`, urgent: true, overdue: false };
-  if (days <= 3) {
-    const parts = [`${days}d`];
-    if (hrs > 0) parts.push(`${hrs}h`);
-    return { text: `${parts.join(' ')} ${t('dues.left')}`, urgent: true, overdue: false };
-  }
-  return { text: `${days}d ${hrs}h ${t('dues.left')}`, urgent: false, overdue: false };
-}
-
-export function formatDuration(totalSeconds: number): string {
-  if (totalSeconds <= 0) return '';
-  const hrs = Math.floor(totalSeconds / 3600);
-  const mins = Math.floor((totalSeconds % 3600) / 60);
-  if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
-  if (hrs > 0) return `${hrs}h`;
-  return `${mins}m`;
-}
 
 /**
  * 28-day grid used inside the full DueCard. Each cell is a tiny dot showing

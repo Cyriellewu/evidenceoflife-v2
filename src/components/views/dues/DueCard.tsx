@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { parseISO } from 'date-fns';
 import { MAX_PHOTO_PICK_BYTES } from '@/lib/photoValidation';
-import { Plus, Calendar, Trash2, CalendarPlus, Check, Pencil, X, Link, Target, Camera, Bell, BellOff, Mail, ChevronDown } from 'lucide-react';
+import { Plus, Calendar, Trash2, CalendarPlus, Check, Pencil, Hash, X, Link, Target, Camera, Bell, BellOff, Mail } from 'lucide-react';
 import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import {
   normalizeUrl,
@@ -15,16 +15,16 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAnchoredNow } from '@/hooks/useAnchoredNow';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
-import { DoodleCheck, DoodleCheckbox, DoodleStrikeText, DoodleTick } from '@/components/DoodleCircle';
-import { DoodleDivider } from '@/components/DoodleDivider';
+import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { hasRichPreview } from '@/components/views/dues/DueLinkItems';
-import { getTimeLeft, formatDuration, HabitPunchCard } from '@/components/views/dues/DueCards';
-import { useSpotlight } from '@/hooks/useSpotlight';
+import { HabitPunchCard } from '@/components/views/dues/DueCards';
+import { deadlineDateWord } from '@/lib/deadlineDisplay';
+import { formatElapsedShort } from '@/lib/timerLayout';
 import { toast } from 'sonner';
 import { StorageImage } from "@/components/StorageImage";
 
-/* ── Due Card (Redesigned) ── */
+/* ── Due Card: the opened deadline / habit details ── */
 function ReminderActiveSwitch({ active, onToggle, label }: { active: boolean; onToggle: () => void; label: string }) {
   return (
     <button
@@ -58,7 +58,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
   bare?: boolean;
 }) {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { formatDate } = useDateLocale();
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -94,9 +94,14 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
 
   const hasDeadline = !!due.due_date;
   const now = useAnchoredNow();
-  const timeLeft = hasDeadline ? getTimeLeft(due.due_date!, t, due.is_completed, now) : null;
-  const timeStr = formatDuration(due.totalSeconds);
-  const parsedDueDate = hasDeadline ? parseISO(due.due_date!) : null;
+  // One date word ("yesterday", "Fri · 21:00", "Apr 3"), never a countdown or "due … ago" (no-shame rule).
+  const dateWord = hasDeadline ? deadlineDateWord(due.due_date!, now, t, { withTime: 'always' }) : null;
+  const timeStr = due.totalSeconds > 0 ? formatElapsedShort(due.totalSeconds, lang) : '';
+  // The row above already says the date word; repeat it here only when this line adds
+  // something (its 24h time, time spent, or the date of a done row, whose meta is empty).
+  const rowDateWord = hasDeadline ? deadlineDateWord(due.due_date!, now, t) : null;
+  const showDateLine = hasDeadline && (bare || due.is_completed || dateWord !== rowDateWord || !!timeStr);
+  const openDateEditor = () => { setEditDate(due.due_date || ''); setIsEditingDate(true); };
 
   // Color theming: deadline follows the user's Settings accent color (--primary,
   // which useAccentColor overrides on <html> for both light and dark). Habit
@@ -237,134 +242,80 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
   };
 
   const [previewImage, setPreviewImage] = useState<string | null>(null);
-  const spotlight = useSpotlight<HTMLDivElement>();
+  const zh = lang === 'zh';
+  const todayLabel = zh ? '今天' : 'Today';
+  // Soft, not solid: one quiet rounded fill (owner taste), the same for every state.
+  const todayPillClass = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-3.5 text-footnote font-medium text-primary transition-colors hover:bg-primary/15";
+  const quietIconClass = "flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground/55 transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <div
       id={`due-card-${due.id}`}
       tabIndex={0}
       onPaste={handleCardPaste}
-      ref={bare ? undefined : spotlight.ref}
-      onPointerMove={bare ? undefined : spotlight.onPointerMove}
-      onPointerLeave={bare ? undefined : spotlight.onPointerLeave}
-      className={cn(
-        bare
-          ? "group relative bg-transparent p-0 pt-1"
-          : "spotlight bg-card rounded-xl p-4 group overflow-hidden transition-shadow hover:shadow-[0_8px_28px_-14px_rgba(0,0,0,0.20)]",
-        due.is_completed && "opacity-55"
-      )}
-      style={bare ? undefined : {
-        boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-        border: '1px solid hsl(var(--border) / 0.6)',
-      }}
+      // Open under its row (or inside the habit sheet): no card, no border, no fill.
+      // The title and the complete ring live on the row / sheet header, so they are not repeated here.
+      className={cn("group relative rounded-md focus-visible:outline-none", bare && "pt-1", due.is_completed && "opacity-55")}
     >
       <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoUpload} />
       
 
-      {/* Title */}
-      <div className="flex items-start gap-2.5">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-          {isEditingTitle ? (
-            <input value={editTitle} onChange={e => setEditTitle(e.target.value)} onBlur={handleSaveTitle}
-              onKeyDown={e => {
-                const ne = e.nativeEvent as KeyboardEvent;
-                if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) {
-                  if (isImeComposing(ne)) return;
-                  handleSaveTitle();
-                }
-                if (e.key === 'Escape') { setEditTitle(due.title); setIsEditingTitle(false); }
-              }}
-              className="font-serif text-subhead font-semibold w-full bg-transparent border-b focus:outline-none" style={{ borderColor: accentColor }} autoFocus />
-          ) : (
-            <h3 className={cn("font-serif text-subhead font-semibold text-foreground cursor-pointer line-clamp-2 leading-snug hover:opacity-70 transition-opacity")}
-              onClick={() => { setEditTitle(due.title); setIsEditingTitle(true); }}>
-              <DoodleStrikeText done={due.is_completed} variant={due.id.charCodeAt(0) || 0}>{due.title}</DoodleStrikeText>
-            </h3>
-          )}
-            </div>
-            {!isHabit && due.steps.length > 0 && (
-              <span className={cn(
-                "inline-flex flex-shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold leading-none tabular-nums",
-                due.steps.every(s => s.is_completed)
-                  ? "bg-primary/10 text-primary"
-                  : "bg-secondary/70 text-muted-foreground"
-              )}>
-                {due.steps.filter(s => s.is_completed).length}/{due.steps.length}
-                <span className="text-caption2 font-medium opacity-60">steps</span>
+      {/* Rename: the title itself is on the row / sheet header; the pencil below opens this. */}
+      {isEditingTitle && (
+        <input value={editTitle} onChange={e => setEditTitle(e.target.value)} onBlur={handleSaveTitle}
+          aria-label={zh ? '名称' : 'Title'}
+          onKeyDown={e => {
+            const ne = e.nativeEvent as KeyboardEvent;
+            if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) {
+              if (isImeComposing(ne)) return;
+              handleSaveTitle();
+            }
+            if (e.key === 'Escape') { setEditTitle(due.title); setIsEditingTitle(false); }
+          }}
+          className="mb-1.5 w-full border-b border-border bg-transparent font-serif text-subhead text-foreground focus:border-primary focus:outline-none" autoFocus />
+      )}
+
+      {/* Date word / habit label */}
+      {hasDeadline ? (
+        showDateLine && !isEditingDate && (
+          <div className="flex flex-wrap items-center gap-x-1.5 py-0.5 font-handwriting text-footnote tabular-nums text-muted-foreground">
+            <button
+              type="button"
+              data-testid="due-card-date"
+              aria-label={zh ? `截止：${dateWord}，点按修改` : `Due ${dateWord}, tap to change`}
+              className="rounded-md transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={openDateEditor}
+            >
+              {dateWord}
+            </button>
+            {timeStr && <span className="text-muted-foreground/60">· {timeStr}</span>}
+          </div>
+        )
+      ) : (
+        (isHabit || timeStr) && (
+          <div className="flex items-center gap-2 text-footnote text-muted-foreground">
+            {isHabit && (
+              <span className="text-footnote tabular-nums text-muted-foreground/75">
+                {due.habit_category || 'Habit'}
               </span>
             )}
-          </div>
-
-          {/* Due time / Habit label */}
-          {hasDeadline && !isEditingDate ? (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground">
+            {isHabit && (
               <button
-                type="button"
-                className="inline-flex items-center gap-1.5 rounded-full border border-border/45 bg-secondary/25 px-2.5 py-1 text-left transition-colors hover:text-foreground"
-                onClick={() => { setEditDate(due.due_date || ''); setIsEditingDate(true); }}
+                onClick={() => onUpdate(due.id, { show_in_recap_daily: !due.show_in_recap_daily })}
+                className={cn(
+                  "text-footnote underline-offset-2 transition-colors",
+                  due.show_in_recap_daily
+                    ? "text-primary underline"
+                    : "text-muted-foreground/65 hover:text-foreground"
+                )}
               >
-                <Calendar size={11} className="text-muted-foreground/45" />
-                <span className="leading-none">{parsedDueDate ? formatDate(parsedDueDate, 'MMM d') : ''}</span>
-                <span className="text-muted-foreground/35">·</span>
-                <span className="tabular-nums leading-none">{parsedDueDate ? formatDate(parsedDueDate, 'HH:mm') : ''}</span>
+                {due.show_in_recap_daily ? 'In recap' : '+ recap'}
               </button>
-
-              <div className="inline-flex items-center gap-1.5 px-1 py-1 text-left">
-                {timeLeft && (
-                  <span className="font-medium leading-none text-muted-foreground/80">
-                    {timeLeft.text}
-                  </span>
-                )}
-                {timeStr && (
-                  <span className="leading-none text-muted-foreground/55">
-                    · {timeStr} tracked
-                  </span>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="mt-2 flex items-center gap-2 text-footnote text-muted-foreground">
-              {isHabit && (
-                <span className="text-footnote tabular-nums text-muted-foreground/75">
-                  {due.habit_category || 'Habit'}
-                </span>
-              )}
-              {isHabit && (
-                <button
-                  onClick={() => onUpdate(due.id, { show_in_recap_daily: !due.show_in_recap_daily })}
-                  className={cn(
-                    "text-footnote underline-offset-2 transition-colors",
-                    due.show_in_recap_daily
-                      ? "text-primary underline"
-                      : "text-muted-foreground/65 hover:text-foreground"
-                  )}
-                >
-                  {due.show_in_recap_daily ? 'In recap' : '+ recap'}
-                </button>
-              )}
-              {!isHabit && !hasDeadline && !timeStr && due.steps.length === 0 && (
-                /* Subtle empty state line — only when there's truly nothing else
-                   to anchor the card. Add-deadline is reachable from the footer
-                   action; we don't want two visible CTAs for the same thing. */
-                <span className="text-muted-foreground/50">No deadline</span>
-              )}
-              {timeStr && <span>· {timeStr}</span>}
-              {!isHabit && due.steps.length > 0 && (
-                <span className={cn(
-                  "px-1.5 py-0.5 rounded-md text-caption font-medium",
-                  due.steps.every(s => s.is_completed)
-                    ? "bg-primary/10 text-primary"
-                    : "bg-secondary text-muted-foreground"
-                )}>
-                  {due.steps.filter(s => s.is_completed).length}/{due.steps.length} steps
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+            )}
+            {timeStr && <span className="font-handwriting tabular-nums">{isHabit ? '· ' : ''}{timeStr}</span>}
+          </div>
+        )
+      )}
 
       {/* Inline date editor */}
       {isEditingDate && (
@@ -395,38 +346,29 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
           completion model (per-day punch card + count), and stacking
           steps on top of that gets visually confusing. */}
       {!isHabit && (
-        <div className="mt-2.5">
-          {due.steps.map((step, i) => {
+        <div className="mt-0.5">
+          {due.steps.map((step) => {
             const isCompleted = step.is_completed;
-            const isLast = i === due.steps.length - 1;
             const stepReminders = stepRemindersFor(step.id);
             const hasStepReminder = stepReminders.some(r => r.is_active);
             return (
-              <div key={step.id} className="flex gap-2.5 group/step">
-                {/* Left rail: node + connector line */}
-                <div className="flex flex-col items-center flex-shrink-0 w-5">
-                  <button
-                    onClick={() => onToggleStep(step.id, !step.is_completed)}
-                    className="w-5 h-5 rounded-full flex items-center justify-center transition-all flex-shrink-0 mt-0.5"
-                    style={{
-                      backgroundColor: isCompleted ? accentColor : 'transparent',
-                      border: `2px solid ${isCompleted ? accentColor : 'hsl(var(--border))'}`,
-                    }}
-                  >
-                    <DoodleTick done={isCompleted} variant={step.id.charCodeAt(0) || 0} strokeWidth={3} color="white" className="h-[11px] w-[11px]" />
-                  </button>
-                  {!isLast && (
-                    <div className="w-[2px] flex-1 min-h-[14px] my-0.5 rounded-full"
-                      style={{ backgroundColor: isCompleted ? `${accentColor}55` : 'hsl(var(--border))' }} />
-                  )}
-                </div>
-                {/* Right: label */}
-                <div className={cn("flex items-center gap-2.5 flex-1 min-w-0", !isLast && "pb-2")}>
+              <div key={step.id} className="flex items-start gap-2 py-1 group/step">
+                {/* The same small round ink ring as Plan subtasks: no filled disc, no rail. */}
+                <button
+                  type="button"
+                  onClick={() => onToggleStep(step.id, !step.is_completed)}
+                  aria-label={isCompleted ? (zh ? `把「${step.title}」标为未完成` : `Mark “${step.title}” not done`) : (zh ? `完成「${step.title}」` : `Complete “${step.title}”`)}
+                  className="-m-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <DoodleCheckbox round checked={isCompleted} size={14} variant={step.id.charCodeAt(0) || 0} />
+                </button>
+                <div className="flex min-w-0 flex-1 items-start gap-2">
                   <span className={cn(
-                    "min-w-0 flex-1 truncate text-footnote leading-snug",
-                    isCompleted ? "text-muted-foreground/40" : "text-foreground/75"
+                    "min-w-0 flex-1 break-words text-footnote leading-snug",
+                    isCompleted ? "text-muted-foreground/50" : "text-foreground/75"
                   )}>
-                    <DoodleStrikeText done={isCompleted} variant={step.id.charCodeAt(0) || 0}>{step.title}</DoodleStrikeText>
+                    {/* Wraps like the open steps; never cut with "…". */}
+                    <DoodleStrikeText done={isCompleted} variant={step.id.charCodeAt(0) || 0} className="whitespace-normal">{step.title}</DoodleStrikeText>
                   </span>
                   {/* Completion date — only when the step is done.
                       Useful for tasks without a deadline so you still
@@ -436,7 +378,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                       className="flex-shrink-0 text-caption2 tabular-nums text-muted-foreground/50"
                       title={formatDate(parseISO(step.completed_at), 'PPpp')}
                     >
-                      {formatDate(parseISO(step.completed_at), 'MMM d')}
+                      {formatDate(parseISO(step.completed_at), zh ? 'M月d日' : 'MMM d')}
                     </span>
                   )}
                   <Popover>
@@ -522,14 +464,13 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
 
           {/* Add stage */}
           {showAddStep ? (
-            <div className="flex gap-2.5 mt-0.5">
-              <div className="w-5 h-5 rounded-full border-2 border-dashed flex items-center justify-center flex-shrink-0 mt-0.5"
-                style={{ borderColor: `${accentColor}40` }} />
+            <div className="flex gap-2 py-1">
+              <span aria-hidden className="w-4 shrink-0" />
               <input
                 value={newStepTitle}
                 onChange={e => setNewStepTitle(e.target.value)}
                 placeholder={due.steps.length === 0 ? "First stage..." : "Next stage..."}
-                className="flex-1 text-footnote bg-transparent focus:outline-none text-foreground placeholder:text-muted-foreground/35 pt-0.5"
+                className="flex-1 text-footnote bg-transparent focus:outline-none text-foreground placeholder:text-muted-foreground/45"
                 autoFocus
                 onKeyDown={e => {
                   const ne = e.nativeEvent as KeyboardEvent;
@@ -604,15 +545,10 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
             </div>
           ) : (
             <button
+              type="button"
               onClick={() => setShowAddStep(true)}
-              className="flex items-center gap-1.5 mt-1.5 text-footnote font-medium text-muted-foreground/60 hover:text-foreground transition-colors group/addstep"
+              className="py-1 text-footnote text-muted-foreground/70 transition-colors hover:text-foreground"
             >
-              <div
-                className="w-5 h-5 rounded-full border-[1.5px] border-dashed flex items-center justify-center flex-shrink-0 transition-colors group-hover/addstep:border-solid"
-                style={{ borderColor: `${accentColor}55` }}
-              >
-                <Plus size={10} strokeWidth={2.5} style={{ color: accentColor }} />
-              </div>
               {t('dues.addStep')}
             </button>
           )}
@@ -649,7 +585,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                   window.open(link.url, '_blank', 'noreferrer');
                 }
               }}
-              className="group/lp inline-flex max-w-[200px] items-center gap-1.5 rounded-md border border-border/55 bg-[hsl(var(--surface-soft))] px-2 py-1 text-footnote text-foreground/85 transition-colors hover:border-border hover:text-foreground"
+              className="group/lp inline-flex max-w-[200px] items-center gap-1.5 rounded-full bg-secondary/60 px-2.5 py-1 text-footnote text-foreground/85 transition-colors hover:bg-secondary hover:text-foreground"
             >
               <img
                 src={`https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(link.url)}`}
@@ -751,8 +687,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
           live as quiet ghost icons that only fade in on hover/focus. The goal
           is to STOP the card from looking like a button salad and let the
           title + primary CTA carry the visual weight. */}
-      <div className="relative mt-3 pt-2.5 border-t border-transparent">
-        <DoodleDivider edge="top" className="text-border/30" seed={6} />
+      <div className="mt-2">
         <div className="flex items-center justify-between gap-2">
           {/* Left: primary CTA (Today / habit count) — the one thing the eye
               should land on. For non-habit dues this is the bright accent
@@ -808,40 +743,27 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                         aria-label="Edit count"
                         className="h-7 w-7 rounded-full text-muted-foreground/45 hover:text-foreground hover:bg-secondary flex items-center justify-center transition-colors shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"
                       >
-                        <Pencil size={12} />
+                        {/* "#", not a second pencil: the pencil on the right renames. */}
+                        <Hash size={12} />
                       </button>
                     </>
                   )
                 )}
               </>
             ) : due.is_completed ? (
-              <button
-                onClick={() => onUpdate(due.id, { is_completed: false })}
-                className="h-8 px-3.5 rounded-full text-footnote font-medium bg-primary/12 text-primary flex items-center gap-1.5 shrink-0 transition-colors hover:bg-primary/18"
-              >
-                <DoodleCheck animate={false} strokeWidth={2.6} className="h-[13px] w-[13px]" />
-                {t('dues.completedLabel')}
-              </button>
+              /* Done: the row's ring brings it back; no second "Completed" control here. */
+              null
             ) : justAdded ? (
-              <span
-                className="h-8 px-3.5 rounded-full text-footnote font-semibold text-white shrink-0 flex items-center gap-1.5"
-                style={{ backgroundColor: accentColor }}
-              >
+              <span className={cn(todayPillClass, 'cursor-default')}>
                 <Check size={13} strokeWidth={2.5} />
                 {t('dues.addedToToday')}
               </span>
             ) : due.steps.length > 0 && due.steps.some(s => !s.is_completed) ? (
               <Popover>
                 <PopoverTrigger asChild>
-                  <button
-                    className="h-8 px-3.5 rounded-full text-footnote font-semibold text-white flex items-center gap-1.5 shrink-0 transition-all hover:brightness-105 active:scale-[0.97]"
-                    style={{
-                      backgroundColor: accentColor,
-                      boxShadow: `0 2px 8px ${accentColor}38`,
-                    }}
-                  >
-                    <CalendarPlus size={13} strokeWidth={2.4} />
-                    Today
+                  <button type="button" className={todayPillClass}>
+                    <CalendarPlus size={13} strokeWidth={2.2} />
+                    {todayLabel}
                   </button>
                 </PopoverTrigger>
                 <PopoverContent className="w-60 p-2 space-y-1" align="start">
@@ -850,7 +772,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                     <Target size={13} className="text-muted-foreground" />{due.title}
                   </button>
                   <div className="border-t border-border/50 my-1" />
-                  <p className="text-caption text-muted-foreground/50 px-2 py-0.5">Steps</p>
+                  <p className="text-caption text-muted-foreground/50 px-2 py-0.5">{t('dues.steps')}</p>
                   {due.steps.filter(s => !s.is_completed).map(step => (
                     <button key={step.id} onClick={() => onAddToToday(due.id, step.title)}
                       className="w-full flex items-center gap-2 px-2 py-2 rounded-lg text-footnote hover:bg-secondary transition-colors text-muted-foreground">
@@ -861,38 +783,12 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 </PopoverContent>
               </Popover>
             ) : (
-              <button
-                onClick={() => onAddToToday(due.id)}
-                className="h-8 px-3.5 rounded-full text-footnote font-semibold text-white flex items-center gap-1.5 shrink-0 transition-all hover:brightness-105 active:scale-[0.97]"
-                style={{
-                  backgroundColor: accentColor,
-                  boxShadow: `0 2px 8px ${accentColor}38`,
-                }}
-              >
-                <CalendarPlus size={13} strokeWidth={2.4} />
-                Today
+              <button type="button" onClick={() => onAddToToday(due.id)} className={todayPillClass}>
+                <CalendarPlus size={13} strokeWidth={2.2} />
+                {todayLabel}
               </button>
             )}
-
-            {/* Done / mark-complete — secondary, only for non-habit non-completed
-                tasks. Rendered as a quiet outline checkbox to the right of
-                Today; reads as "I can finish this here too" without competing
-                for attention. */}
-            {!isHabit && !due.is_completed && !justAdded && (
-              <button
-                onClick={() => onUpdate(due.id, { is_completed: true })}
-                aria-label="Mark done"
-                title="Mark done"
-                className="h-7 w-7 rounded-full text-muted-foreground/55 hover:text-primary hover:bg-primary/8 flex items-center justify-center transition-colors shrink-0"
-              >
-                <DoodleCheckbox checked={false} size={18} />
-              </button>
-            )}
-
-            {/* Note: a "open first link" shortcut used to live here, but with
-                the links collapsed/expanded panel above it was just a duplicate
-                entry point with ambiguous semantics ("which link does this
-                open?"). The action row stays focused on Today / Done. */}
+            {/* Completing lives on the row's round ring only: no second (square) checkbox here. */}
           </div>
 
           {/* Right: quiet utility cluster. Default state = nearly invisible
@@ -901,10 +797,10 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
               secondary actions exist but never compete with the primary CTA. */}
           <div className="flex shrink-0 items-center gap-1">
             {confirmDelete ? (
-              <div className="flex items-center gap-1.5 opacity-100">
-                <span className="text-footnote text-destructive/70">Delete?</span>
-                <button onClick={() => onDelete(due.id)} className="text-footnote font-semibold text-destructive hover:underline">Yes</button>
-                <button onClick={() => setConfirmDelete(false)} className="text-footnote text-muted-foreground hover:text-foreground">No</button>
+              <div className="flex items-center gap-2.5">
+                <span className="text-footnote text-muted-foreground">{zh ? '删除？' : 'Delete?'}</span>
+                <button type="button" onClick={() => onDelete(due.id)} className="text-footnote font-medium text-destructive">{zh ? '删除' : 'Delete'}</button>
+                <button type="button" onClick={() => setConfirmDelete(false)} className="text-footnote text-muted-foreground hover:text-foreground">{zh ? '取消' : 'Cancel'}</button>
               </div>
             ) : (
               <>
@@ -915,13 +811,9 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                     <button
                       aria-label="Reminders"
                       className={cn(
-                        "h-8 w-8 rounded-full flex items-center justify-center transition-colors",
-                        cardReminders.length === 0 && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-                        hasActiveReminder
-                          ? "text-primary bg-primary/10"
-                          : "text-muted-foreground/55 hover:text-primary hover:bg-secondary"
+                        quietIconClass,
+                        hasActiveReminder && "text-primary hover:text-primary"
                       )}
-                      style={hasActiveReminder ? { /* break out of the hover-only opacity */ } : undefined}
                     >
                       {hasActiveReminder ? <Bell size={14} /> : <BellOff size={14} />}
                     </button>
@@ -973,16 +865,31 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                   </PopoverContent>
                 </Popover>
 
-                <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                {/* + menu — all "add" actions collapsed into one quiet trigger.
-                    Hidden on default, visible on hover. Linear / Things 3 / iOS
-                    Reminders all hide attachment affordances behind a single
-                    + so the card stays calm. */}
+                {/* Date, rename, attach (+), delete: quiet muted icons, always there (a phone has no hover). */}
+                {!isHabit && (
+                  <button
+                    type="button"
+                    onClick={openDateEditor}
+                    aria-label={hasDeadline ? (zh ? '修改日期' : 'Change date') : t('dues.addDeadline')}
+                    className={quietIconClass}
+                  >
+                    <Calendar size={14} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setEditTitle(due.title); setIsEditingTitle(true); }}
+                  aria-label={zh ? '重命名' : 'Rename'}
+                  className={quietIconClass}
+                >
+                  <Pencil size={13} />
+                </button>
                 <Popover>
                   <PopoverTrigger asChild>
                     <button
+                      type="button"
                       aria-label="Add attachment"
-                      className="h-8 w-8 rounded-full text-muted-foreground/55 hover:text-foreground hover:bg-secondary flex items-center justify-center transition-colors"
+                      className={quietIconClass}
                     >
                       <Plus size={15} strokeWidth={2.2} />
                     </button>
@@ -1002,26 +909,20 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                       <Camera size={14} className="text-muted-foreground" />
                       <span>{t('dues.photo')}</span>
                     </button>
-                    {!hasDeadline && !isEditingDate && (
-                      <button
-                        onClick={() => { setEditDate(''); setIsEditingDate(true); }}
-                        className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-footnote text-foreground hover:bg-secondary transition-colors"
-                      >
-                        <Calendar size={14} className="text-muted-foreground" />
-                        <span>{t('dues.addDeadline')}</span>
-                      </button>
-                    )}
                   </PopoverContent>
                 </Popover>
 
-                <button
-                  onClick={() => setConfirmDelete(true)}
-                  aria-label="Delete"
-                  className="h-8 w-8 rounded-full text-muted-foreground/45 hover:text-destructive hover:bg-destructive/10 flex items-center justify-center transition-colors"
-                >
-                  <Trash2 size={14} />
-                </button>
-                </div>
+                {/* The habit sheet has its own "Delete habit" line: no second trash there. */}
+                {!bare && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    aria-label="Delete"
+                    className={cn(quietIconClass, "hover:text-destructive")}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </>
             )}
           </div>

@@ -757,6 +757,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             // Day, Calendar, Notes and Upcoming reserve it inside their own scroll areas.
             ((!activeSheet && (activeTab === 'map' || activeTab === 'profile')) || activeSheet === 'postmarks')
               && 'pb-[max(0.5rem,env(safe-area-inset-bottom),var(--timer-pill-reserve,0px))] md:pb-[var(--timer-pill-reserve,0px)]',
+            // Desktop: the pill rests bottom-right, over the end of the Upcoming / Notes composer (its
+            // send arrow); keep the same reserve free below the page so the composer sits above it.
+            // The phone pill already floats above the composer.
+            (upcomingOpen || activeSheet === 'notes') && 'md:pb-[var(--timer-pill-reserve,0px)]',
           )}
         >
           <AppSectionErrorBoundary label="MainContent">
@@ -922,7 +926,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
             />
           )}
           {activeSheet === 'notes' && (
-            <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-[100dvh] [&>*]:flex-1">
+            // Desktop: fill <main> (not a 100dvh guess), so the composer ends above main's pill reserve.
+            <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[880px] flex-1 flex-col md:min-h-full [&>*]:flex-1">
               <StickyNotesView initialCategory={notesCategory} />
             </div>
           )}
