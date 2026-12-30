@@ -101,6 +101,27 @@ describe('MobileNavChrome drawer wordmark', () => {
   });
 });
 
+describe('MobileNavChrome drawer focus, wordmark fit and label weight (pm audit #20)', () => {
+  it('focuses the drawer itself on open, not the lit line, so no focus ring shows until the keyboard moves', async () => {
+    setup(true);
+    const { screen } = await import('@testing-library/react');
+    const dialog = screen.getByRole('dialog');
+    expect(document.activeElement).toBe(dialog);
+    expect(dialog.className).toContain('outline-none');
+    expect(screen.getByTestId('drawer-item-today').className).toContain('focus-visible:ring-2');
+    expect(screen.getByTestId('drawer-item-today').className).not.toMatch(/(^| )ring-/);
+  });
+
+  it('never truncates the wordmark (it may wrap) and keeps nav words regular weight', async () => {
+    setup(true);
+    const { screen } = await import('@testing-library/react');
+    expect(screen.getByTestId('drawer-wordmark').className).not.toContain('truncate');
+    for (const id of ['today', 'calendar', 'map', 'profile']) {
+      expect(screen.getByTestId(`drawer-item-${id}`).querySelector('[data-testid="nav-label"]')!.className).toContain('font-normal');
+    }
+  });
+});
+
 describe('MobileNavChrome drawer branding and tree', () => {
   it('uses the smaller h-10 logo beside the wordmark', async () => {
     setup(true);
