@@ -77,9 +77,9 @@ describe('phone timeline uses the width (owner: empty space left and right)', ()
     const title = screen.getByText(LONG);
     expect(title.className).not.toMatch(/\btruncate\b/);
     expect(title.style.whiteSpace).not.toBe('nowrap');
-    // jsdom drops -webkit-line-clamp from inline style, so the clamp is mirrored on a data attribute.
-    expect(title.style.display).toBe('-webkit-box');
-    expect(Number(title.getAttribute('data-title-lines'))).toBeGreaterThanOrEqual(2);
+    // No line clamp either: the block grows to hold the whole title (pm audit #6).
+    expect(title.style.display).not.toBe('-webkit-box');
+    expect(title.style.overflowWrap).toBe('anywhere');
   });
 });
 

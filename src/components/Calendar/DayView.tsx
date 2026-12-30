@@ -1,6 +1,6 @@
 import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
 import { nowScrollTop } from '@/components/Calendar/nowScroll';
-import { DoodleBlockOutline, DoodleNowLine, DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleNowLine, DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { format, parseISO, isToday } from 'date-fns';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -11,7 +11,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { Image as ImageIcon } from 'lucide-react';
 import { EventDetailPopup } from '@/components/Calendar/EventDetailPopup';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
-import { getActivityAccentColor, getActivityTextColor, getCalendarBlockChrome, getCalendarBlockOutline } from '@/lib/activityColors';
+import { getActivityAccentColor } from '@/lib/activityColors';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
@@ -19,7 +19,9 @@ import { momentTitle } from "@/components/views/today/todayHelpers";
 import { useSlotCreateGuard, defaultSlotRange } from '@/components/Calendar/useSlotCreateGuard';
 import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 import { mergeFocusSessionsIntoTasks, widenSlotToSessions } from '@/lib/focusSessionMerge';
-import { blockHeightPx, titleLinesThatFit, visualMinutes } from '@/components/Calendar/blockFit';
+import { fitColumns, visualMinutes } from '@/components/Calendar/blockFit';
+import { calendarBlockPaint, type CalendarBlockState } from '@/components/Calendar/planBlockPaint';
+import { titleLineCount, wholeLinesPx } from '@/lib/titleFit';
 
 const getSubtitle = (text?: string | null): string => momentTitle(text);
 
@@ -36,6 +38,8 @@ interface TimeEvent {
   color: string;
   type: 'moment' | 'todo' | 'imported';
   tags?: string[];
+  /** Plan-timeline paint state (hatched done, grained logged, quiet future). */
+  state?: CalendarBlockState;
   emoji?: string;
   photos?: string[];
   location?: string;
@@ -130,7 +134,7 @@ function getMomentDisplayTime(moment: Moment): { hour: number; minute: number; d
   };
 }
 
-function assignColumns(events: TimeEvent[]) {
+function assignColumns(events: TimeEvent[], minutesOf: (e: TimeEvent) => number = e => visualMinutes(e.durationMinutes, HOUR_HEIGHT)) {
   if (events.length === 0) return [];
   const sorted = [...events].sort((a, b) => {
     const aStart = a.startHour * 60 + a.startMinute;
@@ -143,7 +147,7 @@ function assignColumns(events: TimeEvent[]) {
 
   for (const ev of sorted) {
     const startMin = ev.startHour * 60 + ev.startMinute;
-    const endMin = startMin + visualMinutes(ev.durationMinutes, HOUR_HEIGHT);
+    const endMin = startMin + minutesOf(ev);
     let placed = false;
     for (let c = 0; c < columns.length; c++) {
       const lastInCol = columns[c][columns[c].length - 1];
@@ -171,7 +175,7 @@ function assignColumns(events: TimeEvent[]) {
   for (let i = 0; i < sorted.length; i++) {
     for (let j = i + 1; j < sorted.length; j++) {
       const aStart = sorted[i].startHour * 60 + sorted[i].startMinute;
-      const aEnd = aStart + visualMinutes(sorted[i].durationMinutes, HOUR_HEIGHT);
+      const aEnd = aStart + minutesOf(sorted[i]);
       const bStart = sorted[j].startHour * 60 + sorted[j].startMinute;
       if (bStart < aEnd) union(sorted[i].id, sorted[j].id);
     }
@@ -236,6 +240,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
           durationMinutes: duration,
           color: getActivityAccentColor({ title: e.title, fallback: 'hsl(var(--accent))', isDarkMode }) || 'hsl(var(--accent))',
           type: 'imported',
+          state: e.is_completed ? 'done' : parseISO(e.end_time || e.start_time) <= new Date() ? 'logged' : 'future',
           location: e.location || undefined,
           description: e.description || undefined,
         });
@@ -261,6 +266,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
           durationMinutes: display.durationMinutes,
           color,
           type: 'todo',
+          state: t.is_completed ? 'done' : t.timer_started_at ? 'logged' : 'future',
           tags: t.tags,
         });
       });
@@ -281,6 +287,7 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
           durationMinutes: display.durationMinutes,
           color,
           type: 'moment',
+          state: 'logged',
           tags: m.tags,
           emoji: m.emoji,
           photos: m.photos?.length > 0 ? m.photos : undefined,
@@ -292,7 +299,32 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
     return events;
   }, [dateStr, dayRecords, todos, importedEvents, isDarkMode, getWorkType]);
 
-  const positioned = useMemo(() => assignColumns(timeEvents), [timeEvents]);
+  // Width of the block lane, so a block can grow to hold its whole wrapped title.
+  const lanesRef = useRef<HTMLDivElement>(null);
+  const [laneWidthPx, setLaneWidthPx] = useState(0);
+  useLayoutEffect(() => {
+    const el = lanesRef.current;
+    if (!el) return undefined;
+    const measure = () => setLaneWidthPx(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const positioned = useMemo(() => fitColumns(
+    timeEvents,
+    assignColumns,
+    // Title at 15px over 17.25px lines plus the block's padding (the time line
+    // shows only when there is room left under it).
+    (e, columnWidthPx) => {
+      const textWidthPx = columnWidthPx - 22 - (e.photos?.length ? 34 : 0);
+      const lines = titleLineCount(e.title, textWidthPx, 15);
+      return lines <= 1 ? 0 : 10 + lines * 17.25;
+    },
+    laneWidthPx,
+    HOUR_HEIGHT,
+  ), [timeEvents, laneWidthPx]);
 
   const nowHour = new Date().getHours();
   const nowMinute = new Date().getMinutes();
@@ -478,71 +510,58 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
           ))}
 
           {/* Event blocks */}
-          <div className="absolute left-14 right-2 top-0 bottom-0">
-            {positioned.map(({ event: e, col, totalCols }) => {
+          <div ref={lanesRef} className="absolute left-14 right-2 top-0 bottom-0">
+            {positioned.map(({ event: e, col, totalCols, heightPx }) => {
               const topPx = (e.startHour * 60 + e.startMinute) / 60 * HOUR_HEIGHT;
-              const heightPx = blockHeightPx(e.durationMinutes, HOUR_HEIGHT);
               const widthPct = 100 / totalCols;
               const leftPct = col * widthPct;
-              const hasPhotos = e.photos && e.photos.length > 0;
               const compactCard = heightPx < 48;
+              // The time gets its own line only under a title that left room for it.
+              const showTimeLine = !compactCard && heightPx - 10 - titleLineCount(e.title, (laneWidthPx / totalCols) - 22 - (e.photos?.length ? 34 : 0), 15) * 17.25 >= 18;
               // A narrow side-by-side block drops its inline time so the title gets the room.
               const showInlineTime = compactCard && totalCols === 1;
-              // Wrap over the lines that fit (after the time line on taller blocks); never one line + "…".
-              const titleLines = titleLinesThatFit(heightPx, compactCard ? 16.1 : 17.25, compactCard ? 0 : 18);
-              const canShowPhotoThumb = Boolean(hasPhotos && heightPx >= 44);
-              const photoThumbSize = heightPx >= 64 ? 'h-12 w-12' : 'h-8 w-8';
-
-              const showPhotoCover = Boolean(hasPhotos && heightPx >= 34);
-              const showPhotoThumb = Boolean(hasPhotos && !showPhotoCover && heightPx >= 18);
-              const thumbSizePx = heightPx >= 84 ? 48 : heightPx >= 56 ? 32 : 20;
+              // Same thumb as a Plan timeline block: 20px on a short block, 28px otherwise.
+              const thumbSizePx = heightPx >= 44 ? 28 : 20;
+              const paint = calendarBlockPaint(e.id, e.color, isDarkMode, e.state ?? 'logged');
 
               return (
                 <div
                   key={e.id}
-                  className="absolute rounded-[10px] px-2 py-1 overflow-hidden z-10 cursor-pointer hover:brightness-[1.02] transition-all"
+                  data-calendar-block="true"
+                  className="absolute z-10 cursor-pointer transition-all hover:brightness-[1.02]"
                   style={{
                     top: `${topPx}px`,
                     height: `${heightPx}px`,
                     left: `calc(${leftPct}% + 1px)`,
                     width: `calc(${widthPct}% - 2px)`,
-                    ...getCalendarBlockChrome(e.color, isDarkMode),
-                          // Hand-drawn outline replaces the hairline; keep its 1px so nothing shifts.
-                          border: '1px solid transparent',
                   }}
                   onClick={(ev) => { ev.stopPropagation(); setSelectedEvent(e); }}
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
-                  <DoodleBlockOutline color={getCalendarBlockOutline(e.color, isDarkMode)} radius={10} />
-                  {showPhotoCover && (
-                    <>
-                      {e.photos?.[0] ? <StorageImage src={e.photos[0]} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" /> : null}
-                      <div className="absolute inset-0 bg-background/55" />
-                    </>
-                  )}
-                  <div className="relative z-10 flex items-start gap-1.5">
-                    {showPhotoThumb && e.photos?.[0] ? (
+                  <div data-testid="calendar-block-fill" className="absolute inset-0 overflow-hidden" style={paint.style}>{paint.texture}</div>
+                  {paint.outline}
+                  {/* The block is tall enough for its whole title (fitColumns): it wraps, never "…". */}
+                  <div className="relative z-10 flex h-full items-start gap-1.5 overflow-hidden px-2 py-1">
+                    {e.photos?.[0] ? (
                       <StorageImage
                         src={e.photos[0]}
                         alt=""
-                        className="flex-shrink-0 rounded-md object-cover border border-white/60"
+                        className="flex-shrink-0 rounded-md object-cover border border-background/70 shadow-sm"
                         style={{ width: thumbSizePx, height: thumbSizePx }}
                       />
                     ) : null}
                     <div className="min-w-0 flex-1">
                       <p
                         data-testid="day-block-title"
-                        className="flex min-w-0 items-baseline gap-1.5 leading-[1.15]"
+                        className="flex min-w-0 items-baseline gap-1.5 overflow-hidden leading-[1.15]"
+                        // Only whole lines: in a crowded spot the title is never cut through a line.
+                        style={{ maxHeight: wholeLinesPx(heightPx - 10, compactCard ? 16.1 : 17.25) }}
                       >
                         <span
-                          className="min-w-0 overflow-hidden"
+                          className="min-w-0"
                           style={{
+                            ...paint.titleStyle,
                             fontSize: compactCard ? '14px' : '15px',
-                            fontWeight: 500,
-                            color: getActivityTextColor(e.color, isDarkMode, 'strong'),
-                            display: '-webkit-box',
-                            WebkitLineClamp: titleLines,
-                            WebkitBoxOrient: 'vertical',
                             whiteSpace: 'normal',
                             overflowWrap: 'anywhere',
                           }}
@@ -551,13 +570,13 @@ export function DayView({ date, dayRecords, todos, importedEvents, onTimeSlotCli
                         </span>
                         {/* A short block puts its time beside the title so it is never clipped. */}
                         {showInlineTime && (
-                          <span data-testid="day-block-time-inline" className="flex-shrink-0 tabular-nums" style={{ fontSize: '13px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
+                          <span data-testid="day-block-time-inline" className={cn('flex-shrink-0', paint.metaClassName)} style={{ fontSize: '13px' }}>
                             {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
                           </span>
                         )}
                       </p>
-                      {!compactCard && (
-                        <p data-testid="day-block-time" style={{ fontSize: '14px', color: getActivityTextColor(e.color, isDarkMode, 'soft'), opacity: 0.7 }}>
+                      {showTimeLine && (
+                        <p data-testid="day-block-time" className={paint.metaClassName} style={{ fontSize: '13px' }}>
                           {formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute))}
                           {e.durationMinutes > 0 && ` – ${formatClockTime(new Date(2000, 0, 1, e.startHour, e.startMinute + e.durationMinutes))}`}
                         </p>

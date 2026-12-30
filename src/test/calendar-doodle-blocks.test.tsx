@@ -17,23 +17,29 @@ const ev = {
   import_batch_id: 'b', is_completed: false, created_at: `${DATE}T00:00:00`,
 } as ImportedEvent;
 
-describe('Calendar event blocks use the shared doodle outline', () => {
-  it('Day: block has the wobble outline, aria-hidden, and keeps its title', () => {
+describe('Calendar blocks are painted like Plan timeline blocks (pm audit #7)', () => {
+  it('Day: same pencilled outline, solid fill and texture as Plan, and keeps its title', () => {
     render(<DayView date={new Date(2026, 3, 8)} dayRecords={new Map()} todos={[]} importedEvents={[ev]} />);
     const outline = screen.getByTestId('doodle-block-outline');
     expect(outline).toHaveAttribute('aria-hidden', 'true');
-    expect(outline.style.filter).toContain('doodle-block-wobble');
-    expect(screen.getByTestId('doodle-wobble-defs')).toBeInTheDocument();
+    expect(outline.getAttribute('data-handdrawn')).toBe('sketch');
+    expect(screen.getByTestId('calendar-block-fill').style.borderRadius).not.toBe('');
+    // A past event reads as logged: the same crayon grain Plan uses, not the done hatch.
+    expect(screen.getByTestId('timeline-logged-grain')).toBeInTheDocument();
     expect(screen.getByText('Standup')).toBeInTheDocument();
-    // The hairline keeps its 1px (transparent) so nothing shifts.
-    expect(outline.parentElement!.style.border).toContain('1px solid transparent');
   });
   it('Week: same', () => {
     render(<WeekView currentDate={new Date(2026, 3, 8)} dayRecords={new Map()} todos={[]} importedEvents={[ev]} onDayClick={vi.fn()} />);
-    const outline = screen.getByTestId('doodle-block-outline');
-    expect(outline).toHaveAttribute('aria-hidden', 'true');
-    expect(outline.parentElement!.style.border).toContain('1px solid transparent');
+    expect(screen.getByTestId('doodle-block-outline').getAttribute('data-handdrawn')).toBe('sketch');
+    expect(screen.getByTestId('calendar-block-fill')).toBeInTheDocument();
     expect(screen.getByText('Standup')).toBeInTheDocument();
+  });
+  it('a long title is never clamped with an ellipsis', () => {
+    const long = { ...ev, title: 'Quarterly reimbursement paperwork for the Montgomery-Featherstonehaugh offsite' } as ImportedEvent;
+    render(<WeekView currentDate={new Date(2026, 3, 8)} dayRecords={new Map()} todos={[]} importedEvents={[long]} onDayClick={vi.fn()} />);
+    const title = screen.getByTestId('week-block-title');
+    expect(title.style.display).not.toBe('-webkit-box');
+    expect(title.className).not.toMatch(/\btruncate\b|line-clamp/);
   });
 });
 
