@@ -13,7 +13,7 @@ async function openNotes(page: Page) {
 }
 
 async function addNote(page: Page, title: string) {
-  const field = page.getByPlaceholder(/^New note in/);
+  const field = page.getByRole('textbox', { name: /^New note in/ });
   await field.fill(title);
   await field.press('Enter');
   await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible();

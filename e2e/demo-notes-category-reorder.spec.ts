@@ -65,6 +65,6 @@ test('a mouse drag reorders chips too', async ({ page }) => {
 test('a tap on a chip still just selects it', async ({ page }) => {
   await openNotes(page);
   await page.getByRole('button', { name: 'Reminders', exact: true }).tap();
-  await expect(page.getByPlaceholder(/^New note in Reminders/)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /^New note in Reminders/ })).toBeVisible();
   expect(await order(page)).toEqual(["When I'm Free", 'Reminders']);
 });

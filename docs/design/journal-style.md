@@ -885,6 +885,15 @@ Owner (iPhone, dark, en), on Map → New York → a place: "纯流水账嘛…�
 - **Rejected:** boxed group headers and boxed cards inside them, the big coloured visit count, truncated names and meta, the underline sort toggle, one bordered card per visit, a "View that day" link on every visit.
 - Synthetic repro: `/demo-app?fixture=places` (messy saved names in one neighbourhood; not anyone's data).
 
+## One composer: fixed slots (PM audit #27 and #14, 2026-12-30)
+PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+", text, mic, send. Habits: text, send. Notes: text, send. Desktop Recap: "+", text, mic, timer, send. Habits and Deadlines sit on one page, and their composers looked different.
+- **Slot rule (`Composer.tsx`):** `[+] [text] [mic] [send]`, always in this order, with the same size, radius, padding and placeholder style. A page hides a slot only when it means nothing there: no "+" on Habits or Notes (a new habit or note has nothing to attach), and no mic when the browser has no speech recognition. Look: the glass pill on a phone, the `ruled` line on desktop, on every page. Upcoming (Deadlines and Habits) now share `SheetComposer`, so the desktop Upcoming composers are the ruled line too.
+- **Mic on Habits and Notes:** the same inline dictation as Day and Deadlines (the shared hook inside `Composer`). It only inserts the words; nothing is sorted or sent to AI unless you press send.
+- **Notes placeholder:** "New note…" / "新便签…" (was "New note in <tab>…"). With the mic, the long form was cut at 375 and 390px (215px of text in a 192px box; zh 232px), and a long tab name would be cut anyway. The selected tab is the word just above. Screen readers still hear "New note in <tab>…". This replaces the composer half of "Two add lines, two jobs" above; the list row still says "Add item to <list>…".
+- **Desktop Recap timer: removed from the composer.** Each moment card already has its own timer button (on hover), so "add and start timer" was a second way to do the same thing, and only desktop had it. Now: send the moment, then start its timer from its card.
+- **Rejected:** a "+" on Habits or Notes with nothing in it, and a different composer shape for Upcoming on desktop.
+- **Checks:** `src/test/composer-slots.test.tsx` and `e2e/phone-composer-slots.spec.ts` check the slot order and that the placeholders show in full (phone matrix, en and zh).
+
 ## Numbers read one way: Recap header, durations, Day route sheet (PM audit #9 #10 #11 #21, 2026-12-30)
 - **Recap header:** one line, "14 moments · 1h 43m focused" / "14 个瞬间 · 专注 1小时43分". On a phone the unlabeled "Your day" hour chart is gone; desktop keeps it.
 - **Durations:** every Recap duration (task, moment, merged row, gap, Life Replay) and Revisit's focus total go through `formatElapsedShort`: "1h 43m" / "1小时43分" / "22分钟". Never "181 focus min".
