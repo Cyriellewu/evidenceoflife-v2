@@ -120,6 +120,25 @@ test.describe('Map top edge and globe credits @phone', () => {
   });
 });
 
+// pm audit #28: with the tile host blocked (or no WebGL) the world frame was a
+// 400-700px blank void with only the replay button. It now collapses, so the
+// visited-cities list moves up under the search line.
+test.describe('Map world when the globe cannot draw @phone', () => {
+  test('a blocked tile host collapses the globe frame and the list moves up', async ({ page }) => {
+    await page.route(/tiles\.openfreemap\.org/, (route) => route.abort());
+    await openStress(page);
+    await goViaNav(page, 'Map');
+    await expect(page.getByText('Visited cities')).toBeVisible();
+    await expect.poll(async () => (await page.getByTestId('map-frame').boundingBox())?.height ?? 0, { timeout: 15_000 }).toBe(0);
+    await expect(page.getByTestId('globe-canvas')).toHaveCount(0);
+    await expect(page.getByTestId('globe-journey-button')).toHaveCount(0);
+    await expect(page.getByText('Map preview failed to load')).toHaveCount(0);
+    const search = (await page.getByTestId('world-place-search').boundingBox())!;
+    const heading = (await page.getByText('Visited cities').boundingBox())!;
+    expect(heading.y - (search.y + search.height)).toBeLessThanOrEqual(48);
+  });
+});
+
 // Map redesign (2026-12, owner: "the stamps are way too crude"; "everything under the globe takes
 // space and doesn't explain itself"): the separate stamp shelf is gone; every city row carries
 // its own engraved stamp and says how often and since when.
