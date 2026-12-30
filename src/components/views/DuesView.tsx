@@ -30,7 +30,6 @@ import {
   CompactHabitCard,
 } from '@/components/views/dues/DueCards';
 import { DueCard } from '@/components/views/dues/DueCard';
-import { DoodleCalendar, DoodleHabit } from '@/components/DoodleIcons';
 import { SheetHeader, SheetEmptyState } from '@/components/sheet/SheetShell';
 import { SheetComposer } from '@/components/sheet/SheetComposer';
 import { toast } from 'sonner';
@@ -569,11 +568,9 @@ export function DuesView({
       )}
 
       {!hasFutureCommitments && lockedMode && !lastAdded && (
-        <div data-testid="upcoming-empty" className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
-          {isDeadlineMode
-            ? <DoodleCalendar size={32} strokeWidth={1.5} className="text-muted-foreground/60" />
-            : <DoodleHabit size={32} strokeWidth={1.5} className="text-muted-foreground/60" />}
-          <p className="max-w-[18rem] text-balance font-handwriting text-subhead text-muted-foreground">
+        // Shared empty state: one quiet handwritten line, top-left where the rows would be.
+        <div data-testid="upcoming-empty" className="px-1.5 pt-1">
+          <p className="font-handwriting text-subhead text-muted-foreground">
             {isDeadlineMode ? t('dues.emptyDeadlines') : t('dues.emptyHabits')}
           </p>
         </div>
@@ -641,12 +638,12 @@ export function DuesView({
                   <span className="text-footnote font-normal text-muted-foreground">{group.items.length}</span>
                 )}
               </h3>
-              <div className="divide-y divide-border/60 overflow-hidden rounded-[18px] bg-card shadow-[0_1px_2px_hsl(var(--foreground)/0.04)] ring-1 ring-border/50">
+              {/* Plain rows like Plan tasks: no card, no dividers. */}
+              <div>
                 {group.items.map(due => (
                   <div key={due.id}>
                     <DeadlineRow
                       due={due}
-                      lang={lang}
                       expanded={expandedDeadlineId === due.id}
                       onToggleExpand={() => setExpandedDeadlineId(expandedDeadlineId === due.id ? null : due.id)}
                       onComplete={() => { void updateDue(due.id, { is_completed: true }); }}
@@ -748,12 +745,11 @@ export function DuesView({
             {completedIsCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
           </button>
           {!completedIsCollapsed && (
-            <div className="divide-y divide-border/60 overflow-hidden rounded-[18px] bg-card ring-1 ring-border/50">
+            <div>
               {completedDues.map(due => (
                 <div key={due.id}>
                   <DeadlineRow
                     due={due}
-                    lang={lang}
                     completed
                     expanded={expandedDeadlineId === due.id}
                     onToggleExpand={() => setExpandedDeadlineId(expandedDeadlineId === due.id ? null : due.id)}

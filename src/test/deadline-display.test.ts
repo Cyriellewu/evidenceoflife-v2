@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { deadlineBucket, describeDeadline, pickDeadlineIcon } from '@/lib/deadlineDisplay';
+import { deadlineBucket, deadlineDateWord } from '@/lib/deadlineDisplay';
 
 const NOW = new Date(2026, 10, 6, 15, 0); // Fri 6 Nov 2026, 15:00
+
+const EN: Record<string, string> = {
+  'upcoming.yesterday': 'yesterday', 'upcoming.daysAgo': 'due {n} days ago', 'upcoming.today': 'today',
+  'upcoming.tomorrow': 'tomorrow', 'upcoming.monthDay': '{mon} {d}', 'upcoming.wd.0': 'Sun', 'upcoming.wd.3': 'Wed',
+};
+const ZH: Record<string, string> = { 'upcoming.yesterday': '昨天', 'upcoming.monthDay': '{m}月{d}日', 'upcoming.wd.0': '周日' };
+const en = (k: string) => EN[k] ?? k;
+const zh = (k: string) => ZH[k] ?? k;
 
 describe('deadline display', () => {
   it('buckets by calendar day; past days are overdue', () => {
@@ -12,18 +20,25 @@ describe('deadline display', () => {
     expect(deadlineBucket(null, NOW)).toBe('none');
   });
 
-  it('describes time left in plain words', () => {
-    expect(describeDeadline('2026-11-06T21:00', 'zh', NOW)).toEqual({ text: '21:00 · 还剩 6 小时', urgent: true });
-    expect(describeDeadline('2026-11-06T15:40', 'en', NOW)).toEqual({ text: '15:40 · 40 min left', urgent: true });
-    expect(describeDeadline('2026-11-08T23:59', 'zh', NOW)).toEqual({ text: '周日 · 还有 2 天', urgent: false });
-    expect(describeDeadline('2026-11-20T23:59', 'en', NOW).text).toBe('Nov 20 · 14 days left');
-    expect(describeDeadline('2026-11-04T23:59', 'zh', NOW)).toEqual({ text: '11月4日 · 2 天前到期', urgent: false });
+  it('a row says one date word, the same as the Plan dues strip', () => {
+    expect(deadlineDateWord('2026-11-06', NOW, en)).toBe('today');
+    expect(deadlineDateWord('2026-11-07T10:00', NOW, en)).toBe('tomorrow');
+    expect(deadlineDateWord('2026-11-08T23:59', NOW, en)).toBe('Sun');
+    expect(deadlineDateWord('2026-11-08T23:59', NOW, zh)).toBe('周日');
+    expect(deadlineDateWord('2026-11-20T23:59', NOW, en)).toBe('Nov 20');
   });
 
-  it('picks an icon from the title', () => {
-    expect(pickDeadlineIcon('交论文初稿').emoji).toBe('📝');
-    expect(pickDeadlineIcon('pay rent').emoji).toBe('🏠');
-    expect(pickDeadlineIcon('Renew passport').emoji).toBe('✈️');
-    expect(pickDeadlineIcon('buy milk').emoji).toBe('📌');
+  it('a timed deadline today adds its 24h time; an end-of-day one does not', () => {
+    expect(deadlineDateWord('2026-11-06T21:00', NOW, en)).toBe('today · 21:00');
+    expect(deadlineDateWord('2026-11-06T23:59', NOW, en)).toBe('today');
+  });
+
+  it('past deadlines are "yesterday" or just the date, never "due … ago"', () => {
+    expect(deadlineDateWord('2026-11-05T23:59', NOW, en)).toBe('yesterday');
+    expect(deadlineDateWord('2026-11-04T23:59', NOW, en)).toBe('Nov 4');
+    expect(deadlineDateWord('2026-11-04T23:59', NOW, zh)).toBe('11月4日');
+    for (const d of ['2026-11-05', '2026-11-01', '2026-10-01T09:00']) {
+      expect(deadlineDateWord(d, NOW, en)).not.toMatch(/ago|due|left/);
+    }
   });
 });
