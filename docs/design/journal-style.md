@@ -885,6 +885,14 @@ Owner (iPhone, dark, en), on Map → New York → a place: "纯流水账嘛…�
 - **Rejected:** boxed group headers and boxed cards inside them, the big coloured visit count, truncated names and meta, the underline sort toggle, one bordered card per visit, a "View that day" link on every visit.
 - Synthetic repro: `/demo-app?fixture=places` (messy saved names in one neighbourhood; not anyone's data).
 
+## Numbers read one way: Recap header, durations, Day route sheet (PM audit #9 #10 #11 #21, 2026-12-30)
+- **Recap header:** one line, "14 moments · 1h 43m focused" / "14 个瞬间 · 专注 1小时43分". On a phone the unlabeled "Your day" hour chart is gone; desktop keeps it.
+- **Durations:** every Recap duration (task, moment, merged row, gap, Life Replay) and Revisit's focus total go through `formatElapsedShort`: "1h 43m" / "1小时43分" / "22分钟". Never "181 focus min".
+- **Times:** 24 h through `timeFormat.ts`. This covers the Day route stops ("08:22") and the Settings day-bar ticks ("06:00 12:00 18:00 00:00", the same in both languages).
+- **Day route sheet:** sheet header with the date (or period) title on the left and a borderless × on the right. No "‹ Map" back, no hand-drawn underlines under the title or the times, and no emoji before a stop's note.
+- **Rejected:** "life 1h6m" / "+4" tag chips, mixed "1h43m" and "7分钟" shapes, 12 h clocks.
+- **Recap vs Calendar count (#10):** these differ on purpose. Calendar's day page also lists tasks *scheduled* that day but not done (at their planned time). Recap lists only what happened. The noun still differs ("events" vs "moments"); that label lives in `MonthDayPage.tsx` and is a follow-up.
+
 ## Upcoming rows and empty state (PM audit #13, #14; 2026-12-30)
 - **Deadlines** are Plan-shaped rows (`dues/DeadlineRow.tsx`): a round ink ring on the left, the serif title (wraps, never cut), one muted handwritten meta line. No grey card, no dividers, no coloured emoji disc, no square checkbox on the right. Tapping the title still opens the full DueCard (steps, reminders, links, delete).
 - **Meta line** is the Plan dues strip's date word (`relativeDue`): "today", "tomorrow", "Fri", "Apr 20", "yesterday". Older past dates are just the date ("Apr 3"), never "due 3 days ago". A timed deadline today adds its 24h time ("today · 21:00"). Steps add "· 2/5". A done row has no date (the ring already says done).

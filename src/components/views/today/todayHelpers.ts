@@ -276,7 +276,8 @@ export function formatReplayDuration(totalMinutes: number, lang: string): string
   const hrs = Math.floor(totalMinutes / 60);
   const mins = totalMinutes % 60;
   if (lang === 'zh') {
-    if (hrs > 0 && mins > 0) return `${hrs}小时${mins}分钟`;
+    // Same shape as formatElapsedShort: "1小时18分", "22分钟".
+    if (hrs > 0 && mins > 0) return `${hrs}小时${mins}分`;
     if (hrs > 0) return `${hrs}小时`;
     return `${mins}分钟`;
   }
