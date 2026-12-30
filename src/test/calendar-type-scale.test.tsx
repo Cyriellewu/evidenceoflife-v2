@@ -36,7 +36,7 @@ const props = { dayRecords, getMomentsForDate: () => [], todos: [], initialDate:
 const cellOf = (date: string) => document.querySelector(`[data-testid="month-day-cell"][data-date="${date}"]`) as HTMLElement;
 const setSearch = (q: string) => window.history.replaceState(null, '', `/${q}`);
 
-afterEach(() => { setSearch(''); langState.lang = 'en'; });
+afterEach(() => { setSearch(''); langState.lang = 'en'; localStorage.removeItem('calendar-default-view'); });
 
 describe('Month: one small hierarchy', () => {
   it('the title is one small line (no display face, which zh bumps to 1.5rem), year muted', () => {
@@ -101,5 +101,16 @@ describe('MonthDayCell: today', () => {
     const cls = screen.getByTestId('month-day-num').className;
     expect(cls).toContain('text-primary');
     expect(cls).not.toContain('bg-primary');
+  });
+});
+
+describe('Year month names (pm audit #18)', () => {
+  it('are plain words in the reader\'s language: "4月" in zh, never an underline', () => {
+    langState.lang = 'zh';
+    render(<CalendarView {...props} />);
+    fireEvent.click(screen.getByRole('tab', { name: '年' }));
+    expect(screen.getByText('4月', { selector: 'button' })).toBeInTheDocument();
+    expect(screen.queryByText('April', { selector: 'button' })).toBeNull();
+    expect(screen.queryAllByTestId('doodle-underline')).toHaveLength(0);
   });
 });

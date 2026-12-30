@@ -272,6 +272,13 @@ export function MobileNavChrome({
         <DialogPrimitive.Portal>
           <DialogPrimitive.Content
             aria-describedby={undefined}
+            // Focus the drawer itself, not the first line: a programmatic focus on the
+            // lit line drew the focus ring on every open (pm audit #20). Tab still
+            // walks the lines, and the ring shows for keyboard focus only.
+            onOpenAutoFocus={(e) => {
+              e.preventDefault();
+              (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+            }}
             className="nav-drawer-content nav-paper fixed inset-y-0 left-0 z-[220] flex w-[80vw] flex-col outline-none"
           >
             <DialogPrimitive.Title className="sr-only">
@@ -279,7 +286,9 @@ export function MobileNavChrome({
             </DialogPrimitive.Title>
             <div className="flex items-center gap-3.5 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
               <BrandLogo variant="mark" alt="" className="h-10 w-10 flex-shrink-0" />
-              <span data-testid="drawer-wordmark" className="font-brand truncate text-display font-normal leading-none tracking-normal text-foreground">
+              {/* Never cut: no zh brand name exists, so the English name stays and may wrap
+                  (e.g. while the brand face is still loading) instead of ending in "…". */}
+              <span data-testid="drawer-wordmark" className="font-brand min-w-0 break-words text-display font-normal leading-none tracking-normal text-foreground">
                 Evidence of life
               </span>
             </div>
@@ -337,7 +346,7 @@ function DrawerLine({ item, active, onClick, leading }: { item: PhoneNavItem; ac
     >
       {leading ?? <NavDoodleIcon icon={item.icon} active={active} size={24} strokeWidth={active ? 2.1 : 1.8} className={cn('flex-shrink-0', NAV_TINT[item.id])} aria-hidden />}
       <span className="relative whitespace-nowrap">
-        <NavLabel className="text-title3 leading-none">{item.label}</NavLabel>
+        <NavLabel className="text-title3 font-normal leading-none">{item.label}</NavLabel>
       </span>
     </button>
   );
