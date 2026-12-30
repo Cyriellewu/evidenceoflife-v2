@@ -649,7 +649,8 @@ export function DuesView({
                       onComplete={() => { void updateDue(due.id, { is_completed: true }); }}
                     />
                     {expandedDeadlineId === due.id && (
-                      <div className="px-2 pb-2">
+                      // Open under the row, lined up with its title (measured: the ring column + the row's gap).
+                      <div className="pb-3 pl-[38px] pr-1.5 md:pl-[43px]">
                         <DueCard due={due} onUpdate={updateDue} onDelete={deleteDue}
                           onAddToToday={handleAddToToday} justAdded={justAdded === due.id}
                           dueReminders={getRemindersForDueTree(due)} onUpsertReminder={upsertReminder} onRemoveReminder={removeReminder} onToggleReminder={toggleReminder}
@@ -756,7 +757,7 @@ export function DuesView({
                     onComplete={() => { void updateDue(due.id, { is_completed: false }); }}
                   />
                   {expandedDeadlineId === due.id && (
-                    <div className="px-2 pb-2">
+                    <div className="pb-3 pl-[38px] pr-1.5 md:pl-[43px]">
                       <DueCard due={due} onUpdate={updateDue} onDelete={deleteDue}
                         onAddToToday={handleAddToToday} justAdded={false}
                         dueReminders={getRemindersForDueTree(due)} onUpsertReminder={upsertReminder} onRemoveReminder={removeReminder} onToggleReminder={toggleReminder}

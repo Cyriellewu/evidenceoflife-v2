@@ -15,13 +15,23 @@ export function deadlineBucket(dueDate: string | null, now: Date = new Date()): 
 /**
  * The one date word for a deadline row, from the Plan dues strip formatter
  * ("today", "tomorrow", "Fri", "Apr 20", "yesterday"). Older past dates are just
- * the date: no "due 3 days ago" (no-shame rule). A timed deadline today adds its 24h time.
+ * the date: no "due 3 days ago" (no-shame rule). A timed deadline today adds its 24h time;
+ * `withTime: 'always'` (the opened deadline) adds it on any day ("Fri · 21:00").
+ * Never a countdown ("1d 12h left").
  */
-export function deadlineDateWord(dueDate: string, now: Date, t: (key: string) => string): string {
+export function deadlineDateWord(
+  dueDate: string,
+  now: Date,
+  t: (key: string) => string,
+  { withTime = 'today' }: { withTime?: 'today' | 'always' } = {},
+): string {
   const due = parseISO(dueDate);
   const days = differenceInCalendarDays(due, now);
-  if (days < -1) return fillUpcoming(t('upcoming.monthDay'), { mon: format(due, 'MMM'), m: due.getMonth() + 1, d: due.getDate() });
-  const word = relativeDue(dueDate, now, t).text;
+  const word = days < -1
+    ? fillUpcoming(t('upcoming.monthDay'), { mon: format(due, 'MMM'), m: due.getMonth() + 1, d: due.getDate() })
+    : relativeDue(dueDate, now, t).text;
+  // Date-only deadlines, and the whole-day markers 00:00 / 23:59, have no time to show.
   const time = dueDate.length > 10 ? format(due, 'HH:mm') : null;
-  return days === 0 && time && time !== '23:59' ? `${word} · ${time}` : word;
+  const showTime = time && time !== '23:59' && time !== '00:00' && (withTime === 'always' || days === 0);
+  return showTime ? `${word} · ${time}` : word;
 }

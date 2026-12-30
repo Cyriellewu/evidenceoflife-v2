@@ -896,3 +896,10 @@ Owner (iPhone, dark, en), on Map → New York → a place: "纯流水账嘛…�
 - **Calendar views:** no default-view pin. The calendar opens on the last view picked in the switcher (same stored key, so an existing default carries over).
 - **Calendar Year:** month names are plain, with no wavy underline; this month is in accent. Arrows follow one rule for Week, Month and Year: hidden on phones (swipe pages through time), kept from `md` up. Day has none.
 - **Empty day:** "+ Add" on an empty Calendar day opens the add-moment form directly, with no empty sheet repeating "Nothing here yet".
+
+## Opened deadline: open under the row, date words, no second checkbox; timer pill clear of composers (2026-12-30)
+- **Opened deadline (`dues/DueCard.tsx`):** no grey card, border or shadow; it sits open under its row, lined up with the title. The title and the complete ring are not repeated (the row has them); the square "Mark done" box and the "Completed" pill are gone, so only the row's round ring completes or brings a deadline back.
+- **Date:** the row's date word, plus the 24h time when the deadline has one, and time spent ("Fri · 21:00 · 1h 20m", "yesterday · 09:30", "Apr 3"; zh "周五 · 21:00 · 1小时20分"). Shown only when it adds to the row; a date-only deadline shows no second date line. Rejected: "2d 9h left", "due 1d 12h ago" (no-shame rule), and the boxed "📅 Apr 10 · 21:00" pill.
+- **Steps:** small round ink rings like Plan subtasks, titles wrap (no "…"), no filled discs or rail; "+ Add step" is one quiet text line (no dashed circle).
+- **Actions:** one soft "Today" pill (`bg-primary/10`, not solid), then quiet muted icons that are always there (a phone has no hover): reminders, date, rename, attach (+), delete. Links are soft rounded fills, no border. In the habit sheet there is no second trash (the sheet has "Delete habit") and the count editor is "#", not a second pencil.
+- **Timer pill on desktop:** Upcoming (Deadlines and Habits) and Notes keep `--timer-pill-reserve` free below the page, so the composer and its send arrow sit above the pill. Phone unchanged (the pill already floats above the composer).

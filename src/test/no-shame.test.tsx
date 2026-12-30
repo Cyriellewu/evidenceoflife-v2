@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanDrift } from '@/components/today/PlanDrift';
 import { DueNotifications } from '@/components/DueNotifications';
-import { getTimeLeft } from '@/components/views/dues/DueCards';
+import { DueCard } from '@/components/views/dues/DueCard';
 import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import type { Todo } from '@/hooks/useTodos';
@@ -14,6 +14,9 @@ import type { DueWithStats } from '@/hooks/useDues';
 // unlogged hours. A past deadline is stated, not painted red.
 
 const read = (path: string) => readFileSync(path, 'utf8');
+
+// The opened deadline reads "now" from the demo anchor (Wed 2026-04-08, noon).
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: null, isDemo: true }) }));
 
 beforeEach(() => { localStorage.setItem('app-language', 'en'); });
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -124,12 +127,48 @@ describe('Profile heatmap', () => {
 describe('Overdue dues', () => {
   const now = new Date('2026-04-10T12:00:00');
 
-  it('the due card says "due 2d ago", not "overdue"', () => {
-    const t = (k: string) => ({ 'dues.overdue': 'due {t} ago' }[k] ?? k);
-    const left = getTimeLeft('2026-04-08T10:00:00', t, false, now);
-    expect(left.text).toBe('due 2d 2h ago');
-    expect(left.urgent).toBe(false);
-    expect(read('src/components/views/dues/DueCard.tsx')).not.toMatch(/timeLeft\.overdue\s*\?\s*"[^"]*destructive/);
+  // Was: the opened card said "due 2d 2h ago" (and "1d 12h left" before the date).
+  // Now it says the same date word as the row, plus a 24h time when there is one:
+  // a past deadline is stated as a day, never counted against you.
+  const noop = () => {};
+  const openCard = (due_date: string) => render(
+    <LanguageProvider>
+      <DueCard
+        due={{ id: 'd1', title: 'Return books', due_date, is_completed: false, habit_category: null, steps: [], links: [], photos: [], totalSeconds: 0, totalCount: 0 } as unknown as DueWithStats}
+        onUpdate={noop} onDelete={noop} onAddToToday={noop} justAdded={false} dueReminders={[]}
+        onUpsertReminder={noop} onRemoveReminder={noop} onToggleReminder={noop}
+        onAddStep={noop} onToggleStep={noop} onDeleteStep={noop} onIncrementHabitCount={noop} onSetHabitCount={noop}
+      />
+    </LanguageProvider>,
+  );
+
+  for (const [lang, due_date, word] of [
+    ['en', '2026-04-07T21:00', 'yesterday · 21:00'],
+    ['en', '2026-04-03T09:30', 'Apr 3 · 09:30'],
+    ['en', '2026-04-10T09:30', 'Fri · 09:30'],
+    ['zh', '2026-04-07T21:00', '昨天 · 21:00'],
+    ['zh', '2026-04-03T09:30', '4月3日 · 09:30'],
+  ] as const) {
+    it(`the opened deadline says "${word}" (${lang}): no countdown, no "due … ago"`, () => {
+      localStorage.setItem('app-language', lang);
+      openCard(due_date);
+      expect(screen.getByTestId('due-card-date').textContent).toBe(word);
+      const text = document.body.textContent ?? '';
+      expect(text).not.toMatch(/\bago\b|\bleft\b|overdue|\d+d \d+h/);
+      expect(text).not.toMatch(/前到期|剩余|逾期/);
+    });
+  }
+
+  it('a date-only deadline does not repeat the row\'s date word, and still counts nothing', () => {
+    openCard('2026-04-03');
+    expect(screen.queryByTestId('due-card-date')).toBeNull();
+    expect(document.body.textContent ?? '').not.toMatch(/\bago\b|\bleft\b|overdue/);
+  });
+
+  it('the opened deadline has no square "Mark done" box: the row\'s ring completes it', () => {
+    openCard('2026-04-10');
+    expect(screen.queryByRole('button', { name: /mark done/i })).toBeNull();
+    expect(read('src/components/views/dues/DueCard.tsx')).not.toContain('getTimeLeft');
   });
 
   it('a past deadline pops no toast at all', async () => {

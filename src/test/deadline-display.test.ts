@@ -41,4 +41,15 @@ describe('deadline display', () => {
       expect(deadlineDateWord(d, NOW, en)).not.toMatch(/ago|due|left/);
     }
   });
+
+  it('the opened deadline adds its 24h time on any day, never a countdown', () => {
+    const always = { withTime: 'always' } as const;
+    expect(deadlineDateWord('2026-11-08T21:00', NOW, en, always)).toBe('Sun · 21:00');
+    expect(deadlineDateWord('2026-11-05T09:30', NOW, en, always)).toBe('yesterday · 09:30');
+    expect(deadlineDateWord('2026-11-04T09:30', NOW, zh, always)).toBe('11月4日 · 09:30');
+    // Whole-day deadlines (date only, 00:00, 23:59) stay one word.
+    expect(deadlineDateWord('2026-11-08', NOW, en, always)).toBe('Sun');
+    expect(deadlineDateWord('2026-11-08T23:59', NOW, en, always)).toBe('Sun');
+    expect(deadlineDateWord('2026-11-05T00:00', NOW, en, always)).toBe('yesterday');
+  });
 });
