@@ -610,7 +610,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
         )}
       />
 
-      {/* Day | Week | Month | Year: the same ink tabs as every other page. Ranges come from the moments already loaded. */}
+      {/* Day / Week / Month / Year: the same slashed words as every other page. Ranges come from the moments already loaded. */}
       <div className="flex justify-center border-b border-border/40 py-1">
         <PeriodSwitcher
           testId="day-route-period"
@@ -618,7 +618,6 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
           value={mode}
           periods={PERIODS_WITH_DAY}
           onChange={chooseMode}
-          buttonClassName="px-3.5 py-1 text-subhead"
         />
       </div>
 

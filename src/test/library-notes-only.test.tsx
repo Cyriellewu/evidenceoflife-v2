@@ -105,6 +105,7 @@ describe('Notes category chips fit on one row', () => {
     renderView();
     const row = screen.getByTestId('category-chip-row');
     expect(row.className).toContain('flex-wrap');
-    expect(row.className).toContain('gap-x-2');
+    // gap-x-1 + the slash's own padding: the same spacing as SlashedTabs.
+    expect(row.className).toContain('gap-x-1');
   });
 });

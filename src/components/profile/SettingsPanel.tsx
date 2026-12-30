@@ -18,7 +18,7 @@ import { RouteRecordingToggle } from '@/components/RouteRecordingToggle';
 import { WidgetKeyRow } from '@/components/WidgetKeyRow';
 import { PasswordSetting } from '@/components/PasswordSetting';
 import { StorageImage } from '@/components/StorageImage';
-import { SlidingSegmented } from '@/components/SlidingSegmented';
+import { SlashedTabs } from '@/components/SlashedTabs';
 import { Switch } from '@/components/ui/switch';
 import { useHolidayDecorPref } from '@/components/HolidayDecor';
 import { setHolidayDecorEnabled } from '@/lib/holidays';
@@ -26,6 +26,7 @@ import { buildEvidenceExport, serializeEvidenceExport, evidenceExportFilename } 
 import { formatClockHM } from '@/lib/timeFormat';
 import { Moment } from '@/types';
 
+// Theme and Language: the app's one tab style, slashed words (owner, 2026-12-30).
 function Segmented<T extends string>({ value, options, onChange, ariaLabel }: {
   value: T;
   options: { id: T; label: string }[];
@@ -33,15 +34,14 @@ function Segmented<T extends string>({ value, options, onChange, ariaLabel }: {
   ariaLabel: string;
 }) {
   return (
-    <SlidingSegmented<T>
+    <SlashedTabs<T>
       ariaLabel={ariaLabel}
       value={value}
-      buttonClassName="inline-flex items-center px-2.5 py-1.5 text-footnote font-medium"
-      options={options.map(o => ({
-        value: o.id,
-        onSelect: () => onChange(o.id),
-        label: o.label,
-      }))}
+      onChange={onChange}
+      // 44px words; -my-0.5 lets them overlap the row's own padding so the row keeps its old height.
+      className="-my-0.5"
+      buttonClassName="inline-flex min-h-[44px] items-center py-0"
+      options={options.map(o => ({ value: o.id, label: o.label }))}
     />
   );
 }

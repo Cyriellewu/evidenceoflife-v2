@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { SlidingSegmented } from '@/components/SlidingSegmented';
+import { SlashedTabs } from '@/components/SlashedTabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useLanguage } from '@/hooks/useLanguage';
 import { canvasToPngBlob, drawPostcardToCanvas, loadPostcardImage } from '@/lib/postcard/browser';
@@ -111,13 +111,14 @@ export default function PostcardSheet({ request, onClose }: { request: PostcardR
         </DialogHeader>
         {canBadge && (
           <div className="flex justify-center">
-            <SlidingSegmented<PostcardTemplateId>
+            <SlashedTabs<PostcardTemplateId>
               ariaLabel={t('postcard.template')}
               value={activeTemplate}
-              buttonClassName="px-3.5 py-2 text-subhead"
+              onChange={setTemplate}
+              buttonClassName="inline-flex min-h-[44px] items-center"
               options={[
-                { value: 'paper-riso', label: t('postcard.templatePostcard'), testId: 'postcard-template-postcard', onSelect: () => setTemplate('paper-riso') },
-                { value: 'enamel-badge', label: t('postcard.templateBadge'), testId: 'postcard-template-badge', onSelect: () => setTemplate('enamel-badge') },
+                { value: 'paper-riso', label: t('postcard.templatePostcard'), testId: 'postcard-template-postcard' },
+                { value: 'enamel-badge', label: t('postcard.templateBadge'), testId: 'postcard-template-badge' },
               ]}
             />
           </div>
