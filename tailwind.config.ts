@@ -24,6 +24,8 @@ export default {
         footnote: ['14px', { lineHeight: '20px', letterSpacing: '0' }],
         subhead: ['15px', { lineHeight: '22px', letterSpacing: '0' }],
         body: ['16px', { lineHeight: '24px', letterSpacing: '0' }],
+        // Apple's callout: body size with a tighter line, for handwritten list rows and inputs.
+        callout: ['16px', { lineHeight: '22px', letterSpacing: '0' }],
         headline: ['17px', { lineHeight: '22px', letterSpacing: '0', fontWeight: '600' }],
         title3: ['20px', { lineHeight: '26px', letterSpacing: '0', fontWeight: '600' }],
         title2: ['22px', { lineHeight: '28px', letterSpacing: '0', fontWeight: '700' }],

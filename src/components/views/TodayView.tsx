@@ -1964,7 +1964,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                  </p>
                </div>
               {(() => {
-                if (!dayChartShown) return null;
+                // Phone: the one stats line is the header; the hour chart is desktop-only.
+                if (!dayChartShown || isMobile) return null;
                 return (
                   <div data-testid="recap-distribution" className="relative mb-3 border-b border-transparent px-1 pb-3">
                     <DoodleDivider edge="bottom" className="text-border/30" seed={4} />
@@ -2103,9 +2104,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                 const midpointTime = prevEnd != null && gapMinutes > 10
                   ? new Date(prevEnd + (th.startTime.getTime() - prevEnd) / 2)
                   : null;
-                const gapLabel = gapMinutes >= 60
-                  ? `${Math.floor(gapMinutes / 60)}h${gapMinutes % 60 > 0 ? ` ${gapMinutes % 60}m` : ''}`
-                  : `${gapMinutes}m`;
+                const gapLabel = formatElapsedShort(gapMinutes * 60, lang);
                 return { gapMinutes, midpointStr: midpointTime ? format(midpointTime, 'HH:mm') : null, gapLabel };
               };
               const renderInsert = (midpointStr: string, gapMinutes: number, gapLabel: string) => (
@@ -2387,9 +2386,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             const durationMin = Math.floor(taskShownSeconds(todo, item.loggedSec) / 60);
                             const hasProgress = todo.progress > 0 && todo.progress < 100;
                             const isSavedSession = !todo.is_completed && !isPlanOutline;
-                            const todoDurLabel = durationMin >= 60
-                              ? `${Math.floor(durationMin / 60)}h${durationMin % 60 > 0 ? ` ${durationMin % 60}m` : ''}`
-                              : `${durationMin}m`;
+                            const todoDurLabel = formatElapsedShort(durationMin * 60, lang);
                             return (
                               <StreamNode
                                 journal={isMobile}
@@ -2481,9 +2478,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             const hasTimer = !!(timerStart && timerEnd);
                             const durationSec = event.timer_seconds || (hasTimer ? Math.max(0, Math.floor((timerEnd!.getTime() - timerStart!.getTime()) / 1000)) : 0);
                             const durationMin = Math.floor(durationSec / 60);
-                            const durationLabel = durationMin >= 60
-                              ? `${Math.floor(durationMin / 60)}h${durationMin % 60 > 0 ? ` ${durationMin % 60}m` : ''}`
-                              : `${durationMin}m`;
+                            const durationLabel = formatElapsedShort(durationMin * 60, lang);
 
                             return (
                               <StreamNode
@@ -2575,9 +2570,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                           const hasTimer = moment.timer_started_at && moment.timer_ended_at;
                           const durationSec = moment.timer_seconds || 0;
                           const durationMin = Math.floor(durationSec / 60);
-                          const momentDurLabel = durationMin >= 60
-                            ? `${Math.floor(durationMin / 60)}h${durationMin % 60 > 0 ? `${durationMin % 60}m` : ''}`
-                            : `${durationMin}m`;
+                          const momentDurLabel = formatElapsedShort(durationMin * 60, lang);
 
                           return (
                             <StreamNode
