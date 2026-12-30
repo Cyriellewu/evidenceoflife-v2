@@ -461,6 +461,10 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     close: () => { setShowPlaceDetail(null); setSelectedPlace(null); },
   });
   const [mapPreviewFailed, setMapPreviewFailed] = useState(false);
+  // The globe's basemap could not draw (no WebGL, blocked tile host, timeout): the world frame
+  // collapses so the city list moves up, instead of a blank void (pm audit #28). The flat city map
+  // (Leaflet raster tiles, no WebGL needed) keeps its own failure state above.
+  const [globeFailed, setGlobeFailed] = useState(false);
   const [detailMapFailed, setDetailMapFailed] = useState(false);
   const [selectedCityIdx, setSelectedCityIdx] = useState<number>(-1);
   const autoSelectedRef = useRef(false);
@@ -1963,11 +1967,11 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
               // On phones the frame bleeds to the screen edges (cancelling the page gutters) so the sphere uses the full width.
               // Desktop: the frame takes the viewport height under the search line (the city list title still peeks in)
               // and is only a little wider than tall, centred, so the replay and credits sit by the sphere, not 600px away.
-              viewMode === 'world' ? '-mx-6 h-[min(100vw,64vh)] sm:-mx-8 lg:mx-auto lg:h-[var(--globe-h)] lg:max-w-[calc(var(--globe-h)*1.3)] lg:[--globe-h:clamp(560px,calc(100vh_-_12rem),880px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
+              viewMode === 'world' && globeFailed ? 'h-0' : viewMode === 'world' ? '-mx-6 h-[min(100vw,64vh)] sm:-mx-8 lg:mx-auto lg:h-[var(--globe-h)] lg:max-w-[calc(var(--globe-h)*1.3)] lg:[--globe-h:clamp(560px,calc(100vh_-_12rem),880px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
             )}
             style={viewMode === 'world' ? undefined : { border: '1px solid hsl(var(--border) / 0.4)' }}
           >
-            {viewMode === 'world' && (
+            {viewMode === 'world' && !globeFailed && (
               <LifeGlobe
                 cities={cities}
                 boundaries={cityBoundaries}
@@ -1975,7 +1979,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
                 focus={recentFocus}
                 lang={lang}
                 onEnterCity={openCity}
-                onFail={() => setMapPreviewFailed(true)}
+                onFail={() => setGlobeFailed(true)}
                 autoSpin={!showDayRoute}
                 journey={journey}
               />
