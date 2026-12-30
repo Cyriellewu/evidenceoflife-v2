@@ -12,7 +12,6 @@ import { useDueReminders } from '@/hooks/useDueReminders';
 import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
 import { showUndoToast } from '@/lib/undoToast';
-import { DoodleHabit } from '@/components/DoodleIcons';
 import { SheetHeader } from '@/components/sheet/SheetShell';
 import { DueCard } from '@/components/views/dues/DueCard';
 import { DoodleNode, DoodleTick } from '@/components/DoodleCircle';
@@ -173,9 +172,9 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
 
       <div className="flex-1 overflow-y-auto px-5 pb-[max(1rem,var(--timer-pill-reserve,0px))] pt-4">
         {habits.length === 0 ? (
-          <div data-testid="upcoming-empty" className="flex h-full flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
-            <DoodleHabit size={32} strokeWidth={1.5} className="text-muted-foreground/60" />
-            <p className="max-w-[18rem] text-balance font-handwriting text-subhead text-muted-foreground">{t('dues.emptyHabits')}</p>
+          // Shared empty state: one quiet handwritten line, top-left, no icon, no centring in a void.
+          <div data-testid="upcoming-empty">
+            <p className="font-handwriting text-subhead text-muted-foreground">{t('dues.emptyHabits')}</p>
           </div>
         ) : (
           <>

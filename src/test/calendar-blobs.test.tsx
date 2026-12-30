@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarView } from '@/components/views/CalendarView';
 import { blobLevel } from '@/components/DoodleCircle';
 import { dayBlobStyle } from '@/components/Calendar/dayBlob';
@@ -18,6 +18,9 @@ vi.mock('@/hooks/useImportedEvents', () => ({
 }));
 vi.mock('@/components/StorageImage', () => ({ StorageImage: () => null }));
 vi.mock('@/components/DayDetail/DayDetailSheet', () => ({ DayDetailSheet: () => null }));
+
+// Switching views is remembered now; start every test on the default Month.
+beforeEach(() => localStorage.removeItem('calendar-default-view'));
 vi.mock('@/components/views/ICSImportManager', () => ({ ICSImportManager: () => null }));
 vi.mock('@/components/Calendar/DayView', () => ({ DayView: () => null }));
 vi.mock('@/components/Calendar/WeekView', () => ({ WeekView: () => null }));
@@ -50,11 +53,11 @@ describe('day blobs', () => {
     expect(cell9).toHaveAttribute('data-kind', 'empty');
     expect(cell9.querySelector('svg')).toBeNull();
   });
-  it('Year: record days are hand-drawn blobs, and month titles are underlined', () => {
+  it('Year: record days are hand-drawn blobs; month titles are plain (no wavy underline)', () => {
     render(<CalendarView {...props} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Year' }));
     expect(screen.getAllByTestId('doodle-blob')).toHaveLength(1);
-    expect(screen.getAllByTestId('doodle-underline').length).toBeGreaterThanOrEqual(12);
+    expect(screen.queryAllByTestId('doodle-underline')).toHaveLength(0);
   });
 });
 

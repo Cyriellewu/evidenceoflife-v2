@@ -37,12 +37,11 @@ describe('the public demo uses one frozen "now"', () => {
     render(<LanguageProvider><DuesView onBack={() => {}} initialMode="deadline" lockedMode /></LanguageProvider>);
     const essay = await screen.findByText('Essay draft');
     expect(essay).toBeTruthy();
-    // Only the book return (due the day before the pinned day) is overdue, by a day, not 254.
-    expect(document.body.textContent).not.toMatch(/due \d{2,}d ago/);
-    // No-shame rule: a past deadline is stated ("due 1d ago"), never "overdue".
-    expect(document.body.textContent).not.toMatch(/overdue/);
-    expect(document.body.textContent).toContain("Essay draftFri · 2 days left");
-    expect(document.body.textContent).toMatch(/Return library booksApr 7 · due \dd ago/);
+    // Only the book return (due the day before the pinned day) is past: "yesterday", not 254 days.
+    // No-shame rule: rows say the strip's date word, never "overdue" or "due … ago".
+    expect(document.body.textContent).not.toMatch(/overdue|ago/);
+    expect(document.body.textContent).toContain('Essay draftFri');
+    expect(document.body.textContent).toContain('Return library booksyesterday');
     expect(document.body.textContent).toMatch(/This week/);
   });
 
