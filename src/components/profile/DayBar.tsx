@@ -35,12 +35,8 @@ function wobble(x1: number, x2: number): string {
   return d;
 }
 
-const TICKS: { f: number; zh: string; en: string }[] = [
-  { f: 2 / 24, zh: '6 点', en: '6 AM' },
-  { f: 8 / 24, zh: '12 点', en: '12 PM' },
-  { f: 14 / 24, zh: '18 点', en: '6 PM' },
-  { f: 20 / 24, zh: '0 点', en: '12 AM' },
-];
+// 24-hour clock labels, the same in both languages ("06:00"), via timeFormat.ts.
+const TICKS = [6, 12, 18, 0].map(h => ({ f: (((h - 4) + 24) % 24) / 24, label: formatClockHM(h, 0) }));
 
 export function DayBar({ wake, bedtime, zh, onWakeChange, onBedtimeChange, onCommit }: {
   wake: DayTime;
@@ -131,8 +127,8 @@ export function DayBar({ wake, bedtime, zh, onWakeChange, onBedtimeChange, onCom
       </div>
       <div className="relative mx-5 h-5" aria-hidden="true">
         {TICKS.map(t => (
-          <span key={t.en} style={{ left: `${t.f * 100}%` }} className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-caption2 text-muted-foreground">
-            {zh ? t.zh : t.en}
+          <span key={t.label} style={{ left: `${t.f * 100}%` }} className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-caption2 text-muted-foreground">
+            {t.label}
           </span>
         ))}
       </div>

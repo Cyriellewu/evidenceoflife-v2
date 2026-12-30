@@ -22,7 +22,7 @@ describe('Notes page polish', () => {
     auth.user = { id: 'demo-user-000' };
     auth.isDemo = true;
     render(<LanguageProvider><StickyNotesView /></LanguageProvider>);
-    const title = screen.getByPlaceholderText(/^New note in/);
+    const title = screen.getByRole('textbox', { name: /^New note in/ });
     fireEvent.change(title, { target: { value: 'Trip' } });
     fireEvent.keyDown(title, { key: 'Enter' });
     const field = screen.getByPlaceholderText(/add item/i);
@@ -69,7 +69,7 @@ describe('Notes page polish', () => {
   });
 
   it('a note can be reordered from the menu (keyboard and touch), not only by its grip', async () => {
-    const title = screen.getByPlaceholderText(/^New note in/);
+    const title = screen.getByRole('textbox', { name: /^New note in/ });
     fireEvent.change(title, { target: { value: 'Second' } });
     fireEvent.keyDown(title, { key: 'Enter' });
     const triggers = screen.getAllByRole('button', { name: 'Note options' });
@@ -89,7 +89,7 @@ describe('Notes page polish', () => {
 
   it('the two add lines say what they add: the list row names its list, the composer makes a new note', () => {
     expect(screen.getByPlaceholderText('Add item to Trip…')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/^New note in/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^New note in/ })).toBeInTheDocument();
   });
 
   it('a note lies on a notebook leaf: a paper slip with one thin margin line on the left', () => {

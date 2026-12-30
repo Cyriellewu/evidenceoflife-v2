@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import type { Moment } from '@/types';
 import { useLanguage } from '@/hooks/useLanguage';
 import { buildHorizonDigest, type MemoryHorizon } from '@/lib/memoryHorizons';
+import { formatElapsedShort } from '@/lib/timerLayout';
 
 interface MemoryHorizonsCardProps {
   // Full moment history across all dates.
@@ -44,12 +45,13 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
 
   const stats = [
     { value: digest.activeDays, labelKey: 'horizon.activeDays' },
-    digest.focusMinutes > 0 && { value: digest.focusMinutes, labelKey: 'horizon.focusMin' },
+    // "3h 1m focused", in the shared duration format (never "181 focus min").
+    digest.focusMinutes > 0 && { value: formatElapsedShort(digest.focusMinutes * 60, lang), labelKey: 'recap.active' },
     { value: digest.moments, labelKey: 'horizon.moments' },
     digest.photos > 0 && { value: digest.photos, labelKey: 'horizon.photos' },
     digest.places > 0 && { value: digest.places, labelKey: 'horizon.places' },
     digest.special > 0 && { value: digest.special, labelKey: 'horizon.special' },
-  ].filter(Boolean) as { value: number; labelKey: string }[];
+  ].filter(Boolean) as { value: number | string; labelKey: string }[];
 
   return (
     <section data-testid="memory-horizons" className="px-1">

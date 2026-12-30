@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { DoodleCheck } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
 import { Moment } from '@/types';
+import { formatElapsedShort } from '@/lib/timerLayout';
 import { StorageImage } from '@/components/StorageImage';
 import { ReplayDoodle } from './RecapSticker';
 import { ImportedEvent } from '@/hooks/useImportedEvents';
@@ -120,7 +121,7 @@ export function MomentTimeEditor({ moment, onEditMoment }: { moment: Moment; onE
       >
         <Clock size={13} className="flex-shrink-0" />
         {format(parseISO(moment.timer_started_at), 'HH:mm')} → {format(parseISO(moment.timer_ended_at), 'HH:mm')}
-        {moment.timer_seconds != null && moment.timer_seconds > 0 && ` (${Math.floor(moment.timer_seconds / 60)}m)`}
+        {moment.timer_seconds != null && moment.timer_seconds > 0 && ` (${formatElapsedShort(moment.timer_seconds, lang)})`}
       </span>
     );
   }
@@ -360,7 +361,7 @@ export function MergedRecapSummary({ title, icon, start, end, count, seconds, ta
 }) {
   const { lang } = useLanguage();
   const minutes = Math.floor(seconds / 60);
-  const duration = minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 > 0 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
+  const duration = formatElapsedShort(seconds, lang);
   const range = end ? `${format(start, 'HH:mm')} → ${format(end, 'HH:mm')}` : format(start, 'HH:mm');
   const segmentsLabel = lang === 'zh' ? `${count} 段` : `${count} sessions`;
   return (

@@ -104,7 +104,7 @@ describe('Notes checklist rows', () => {
 
   function setup() {
     render(<LanguageProvider><StickyNotesView /><Toaster /></LanguageProvider>);
-    const title = screen.getByPlaceholderText(/^New note in/);
+    const title = screen.getByRole('textbox', { name: /^New note in/ });
     fireEvent.change(title, { target: { value: 'Trip' } });
     fireEvent.keyDown(title, { key: 'Enter' });
     for (const text of ['Passport', 'Charger']) {

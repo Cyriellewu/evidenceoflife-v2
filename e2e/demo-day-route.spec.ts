@@ -62,7 +62,7 @@ for (const [label, size, mobile] of [
         await sheet.getByRole('button', { name: /Choose a day/ }).click();
         await expect(page.getByRole('grid')).toBeVisible();
         await periods.getByRole('tab', { name: 'Day' }).click({ force: true });
-        await sheet.getByRole('button', { name: /^Map$/ }).click();
+        await sheet.getByRole('button', { name: 'Close day route' }).click();
         await expect(page.getByRole('dialog', { name: 'Day route' })).toHaveCount(0);
         // Nothing left behind that would swallow taps.
         expect(await page.evaluate(() => document.body.style.pointerEvents)).not.toBe('none');

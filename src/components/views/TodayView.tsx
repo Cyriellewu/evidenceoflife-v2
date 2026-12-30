@@ -1043,46 +1043,6 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     }
   }, [lang]);
 
-  const handleSendAndStartTimer = async () => {
-
-                  if (isSubmitting || !canSend) return;
-                  setIsSubmitting(true);
-                  try {
-                    const finalText = momentTextFromComposer(text);
-                    const finalTags = draftKeepsake ? [...allFinalTags, KEEPSAKE_TAG] : allFinalTags;
-                    const dateStr = composerDay();
-                    const result = await onAddMoment({
-                      ...(draftKeepsake ? { id: draftKeepsake.id } : {}),
-                      text: finalText,
-                      emoji: selectedEmoji || undefined,
-                      photos: selectedPhotos,
-                      links: selectedLinks,
-                      location: selectedLocation || undefined,
-                      tags: finalTags.length > 0 ? finalTags : undefined,
-                      date: dateStr,
-                    });
-                    keep.settle({ momentId: result ? result.id : undefined, dateStr, photos: selectedPhotos });
-                    if (result) tellFiledElsewhere(dateStr);
-                    if (result && result.id && inputStartTime && onEditMoment) {
-                      const startISO = new Date(`${dateStr}T${inputStartTime}:00`).toISOString();
-                      const isSameTime = !inputEndTime || inputEndTime === inputStartTime;
-                      const endISO = isSameTime ? undefined : new Date(`${dateStr}T${inputEndTime}:00`).toISOString();
-                      const diffSec = endISO ? Math.max(0, Math.floor((new Date(endISO).getTime() - new Date(startISO).getTime()) / 1000)) : undefined;
-                      await Promise.resolve(onEditMoment(result.id, {
-                        timer_started_at: startISO, timer_ended_at: endISO || null, timer_seconds: diffSec ?? null,
-                      } as Partial<Moment>));
-                    }
-                    if (reminderConfig.enabled && result) {
-                      await addReminder(text.trim() || selectedEmoji || 'Reminder', reminderConfig.intervalDays, `From moment: ${text.trim()}`);
-                    }
-                    setText(''); setSelectedEmoji(null); setSelectedLocation(null); setSelectedPhotos([]); setKeptPhoto(null); setSelectedLinks([]); setSelectedTags([]);
-                    setReminderConfig({ enabled: false, intervalDays: 30 });
-                    setInputStartTime(format(new Date(), 'HH:mm')); setInputEndTime(format(new Date(), 'HH:mm'));
-                    if (textareaRef.current) textareaRef.current.style.height = 'auto';
-                    if (result && result.id) startMomentTimer(result);
-                  } finally { setIsSubmitting(false); }
-  };
-
   const handlePaste = (e: React.ClipboardEvent) => {
     const items = e.clipboardData?.items;
     if (!items) return;
@@ -1729,18 +1689,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               onClose={() => setRecapMenuOpen(false)}
             />
           ) : undefined}
-          trailing={
-            <>
-              {!isMobile && (
-                <ComposerIconButton
-                  onClick={() => { if (canSend && !isSubmitting) void handleSendAndStartTimer(); }}
-                  ariaLabel={lang === 'zh' ? '添加并开始计时' : 'Add & start timer'}
-                >
-                  <Timer size={16} />
-                </ComposerIconButton>
-              )}
-            </>
-          }
+          // No timer slot: each moment card already starts its own timer (slot rule, Composer.tsx).
         />
         {/* The place chip opens this; on desktop the + menu has the same picker. */}
         {locationOpen && (
@@ -1964,7 +1913,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                  </p>
                </div>
               {(() => {
-                if (!dayChartShown) return null;
+                // Phone: the one stats line is the header; the hour chart is desktop-only.
+                if (!dayChartShown || isMobile) return null;
                 return (
                   <div data-testid="recap-distribution" className="relative mb-3 border-b border-transparent px-1 pb-3">
                     <DoodleDivider edge="bottom" className="text-border/30" seed={4} />
@@ -2103,9 +2053,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                 const midpointTime = prevEnd != null && gapMinutes > 10
                   ? new Date(prevEnd + (th.startTime.getTime() - prevEnd) / 2)
                   : null;
-                const gapLabel = gapMinutes >= 60
-                  ? `${Math.floor(gapMinutes / 60)}h${gapMinutes % 60 > 0 ? ` ${gapMinutes % 60}m` : ''}`
-                  : `${gapMinutes}m`;
+                const gapLabel = formatElapsedShort(gapMinutes * 60, lang);
                 return { gapMinutes, midpointStr: midpointTime ? format(midpointTime, 'HH:mm') : null, gapLabel };
               };
               const renderInsert = (midpointStr: string, gapMinutes: number, gapLabel: string) => (
@@ -2387,9 +2335,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             const durationMin = Math.floor(taskShownSeconds(todo, item.loggedSec) / 60);
                             const hasProgress = todo.progress > 0 && todo.progress < 100;
                             const isSavedSession = !todo.is_completed && !isPlanOutline;
-                            const todoDurLabel = durationMin >= 60
-                              ? `${Math.floor(durationMin / 60)}h${durationMin % 60 > 0 ? ` ${durationMin % 60}m` : ''}`
-                              : `${durationMin}m`;
+                            const todoDurLabel = formatElapsedShort(durationMin * 60, lang);
                             return (
                               <StreamNode
                                 journal={isMobile}
@@ -2481,9 +2427,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                             const hasTimer = !!(timerStart && timerEnd);
                             const durationSec = event.timer_seconds || (hasTimer ? Math.max(0, Math.floor((timerEnd!.getTime() - timerStart!.getTime()) / 1000)) : 0);
                             const durationMin = Math.floor(durationSec / 60);
-                            const durationLabel = durationMin >= 60
-                              ? `${Math.floor(durationMin / 60)}h${durationMin % 60 > 0 ? ` ${durationMin % 60}m` : ''}`
-                              : `${durationMin}m`;
+                            const durationLabel = formatElapsedShort(durationMin * 60, lang);
 
                             return (
                               <StreamNode
@@ -2575,9 +2519,7 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                           const hasTimer = moment.timer_started_at && moment.timer_ended_at;
                           const durationSec = moment.timer_seconds || 0;
                           const durationMin = Math.floor(durationSec / 60);
-                          const momentDurLabel = durationMin >= 60
-                            ? `${Math.floor(durationMin / 60)}h${durationMin % 60 > 0 ? `${durationMin % 60}m` : ''}`
-                            : `${durationMin}m`;
+                          const momentDurLabel = formatElapsedShort(durationMin * 60, lang);
 
                           return (
                             <StreamNode

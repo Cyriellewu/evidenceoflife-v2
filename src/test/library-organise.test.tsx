@@ -210,8 +210,8 @@ describe('links ordering (demo mode)', () => {
 });
 
 describe('StickyNotesView categories', () => {
-  const addNote = (placeholder: RegExp, title: string) => {
-    const field = screen.getByPlaceholderText(placeholder);
+  const addNote = (name: RegExp, title: string) => {
+    const field = screen.getByRole('textbox', { name });
     fireEvent.change(field, { target: { value: title } });
     fireEvent.keyDown(field, { key: 'Enter' });
   };
