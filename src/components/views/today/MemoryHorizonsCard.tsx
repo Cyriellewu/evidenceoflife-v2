@@ -66,7 +66,7 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
         value={horizon}
         periods={PERIODS}
         onChange={setHorizon}
-        className="mt-2 -ml-3"
+        className="mt-2 -ml-1.5"
       />
 
       {digest.moments === 0 ? (

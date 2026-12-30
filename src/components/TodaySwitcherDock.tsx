@@ -102,7 +102,6 @@ export function TodaySwitcherDock({
           {...(collapsed ? { inert: '' as unknown as boolean } : {})}
         >
           <PlanPaneSwitcher
-            variant="glass"
             className="glass-capsule"
             thumbClassName="glass-capsule-strong"
             buttonClassName="min-h-[44px] px-4 text-footnote"

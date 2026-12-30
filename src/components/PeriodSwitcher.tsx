@@ -1,11 +1,13 @@
-import { SlidingSegmented } from '@/components/SlidingSegmented';
+import { SlashedTabs } from '@/components/SlashedTabs';
 import { useLanguage } from '@/hooks/useLanguage';
 import { PERIOD_LABEL, type Period } from '@/lib/periods';
 
 /**
- * THE period switcher: ink tabs over a fixed set (see `@/lib/periods`). Calendar,
- * Day route and Revisit all render this one component, so the words and the look
- * never drift apart. `periods` picks the set (with or without Day).
+ * THE period switcher over a fixed set (see `@/lib/periods`). Calendar, Day
+ * route and Revisit all render this one component, so the words never drift
+ * apart. It is the app's one tab style, the slashed words (`SlashedTabs`,
+ * owner 2026-12-30): "Day / Week / Month / Year". `periods` picks the set (with
+ * or without Day). Each word is a 44px target on a phone.
  */
 export function PeriodSwitcher<P extends Period>({
   value,
@@ -14,7 +16,6 @@ export function PeriodSwitcher<P extends Period>({
   ariaLabel,
   testId,
   className,
-  buttonClassName = 'px-2.5 py-1 text-footnote sm:px-3.5',
 }: {
   value: P;
   periods: readonly P[];
@@ -22,22 +23,20 @@ export function PeriodSwitcher<P extends Period>({
   ariaLabel: string;
   testId?: string;
   className?: string;
-  buttonClassName?: string;
 }) {
   const { lang } = useLanguage();
   return (
-    <div data-testid={testId} className="min-w-0 max-w-full">
-      <SlidingSegmented<P>
-        ariaLabel={ariaLabel}
-        value={value}
-        className={className}
-        buttonClassName={buttonClassName}
-        options={periods.map((p) => ({
-          value: p,
-          label: lang === 'zh' ? PERIOD_LABEL[p].zh : PERIOD_LABEL[p].en,
-          onSelect: () => onChange(p),
-        }))}
-      />
-    </div>
+    <SlashedTabs<P>
+      ariaLabel={ariaLabel}
+      testId={testId}
+      value={value}
+      onChange={onChange}
+      className={className}
+      buttonClassName="inline-flex min-h-[44px] items-center md:min-h-0"
+      options={periods.map((p) => ({
+        value: p,
+        label: lang === 'zh' ? PERIOD_LABEL[p].zh : PERIOD_LABEL[p].en,
+      }))}
+    />
   );
 }

@@ -13,7 +13,7 @@ import {
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
-import { DoodleCheckbox, DoodleStrikeText, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
 import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useNoteCategories } from '@/hooks/useNoteCategories';
@@ -646,8 +646,6 @@ function CategoryChip({
           >
             {tab.name}
           </button>
-          {/* The current tab is underlined with a short pen stroke. */}
-          {isActive && <DoodleUnderline variant={tab.colorIndex} color="currentColor" className="text-primary" />}
         </span>
       )}
       {count > 0 && (
@@ -883,7 +881,7 @@ export function StickyNotesView({ titleSlot, initialCategory }: { titleSlot?: Re
         <SheetHeader
           title={titleSlot ?? t('notes.header')}
           secondaryRow={
-            <div data-testid="category-chip-row" className="flex flex-wrap items-center gap-x-2 gap-y-0 px-1 py-1">
+            <div data-testid="category-chip-row" className="flex flex-wrap items-center gap-x-1 gap-y-0 px-1 py-1">
               {tabs.map((tab, tabIndex) => {
                 const isVirtual = tab.id === UNSORTED_ID;
                 const chip = (
@@ -904,8 +902,19 @@ export function StickyNotesView({ titleSlot, initialCategory }: { titleSlot?: Re
                     onDelete={() => handleDeleteTab(tab.id)}
                   />
                 );
-                // The last tab keeps the + beside it, so a wrapping row never strands it on a line of its own.
-                return tabIndex === tabs.length - 1 ? <div key={tab.id} className="flex shrink-0 items-center">{chip}{addTabButton}</div> : chip;
+                // The app's one tab style (owner, 2026-12-30): the current word in ink, the
+                // others muted, a faint slash between, no underline (as `SlashedTabs`). The
+                // slash travels with the chip after it, so a wrapped line never starts or
+                // ends on a lone "/". The last tab keeps the + beside it for the same reason.
+                const isLast = tabIndex === tabs.length - 1;
+                if (tabIndex === 0 && !isLast) return chip;
+                return (
+                  <div key={tab.id} className="flex max-w-full shrink-0 items-center gap-1">
+                    {tabIndex > 0 && <span aria-hidden data-testid="category-slash" className={cn('px-0.5 text-muted-foreground/45', STICKY_TYPE.tabLabel)}>/</span>}
+                    {chip}
+                    {isLast && addTabButton}
+                  </div>
+                );
               })}
             </div>
           }

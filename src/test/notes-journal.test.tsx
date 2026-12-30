@@ -82,7 +82,7 @@ describe('Notes lie on a plain paper slip (owner override, dark mode)', () => {
   });
 });
 
-describe('the category bar is handwritten ink tabs', () => {
+describe('the category bar is handwritten slashed words', () => {
   it('has no box, pill background or border on the row or its tabs', () => {
     renderNotes();
     const row = screen.getByTestId('category-chip-row');
@@ -95,17 +95,19 @@ describe('the category bar is handwritten ink tabs', () => {
     expect(within(add).queryByTestId('doodle-underline')).toBeNull();
   });
 
-  it('marks only the active tab with a pen stroke in the primary colour', () => {
+  it('is the slashed words: the active tab in ink, the others muted, a faint slash between, no underline (owner, 2026-12-30)', () => {
     renderNotes();
+    const row = screen.getByTestId('category-chip-row');
     const [first, second] = screen.getAllByTestId('category-chip');
-    const stroke = within(first).getByTestId('doodle-underline');
-    expect(stroke.getAttribute('class')).toContain('text-primary');
-    expect(within(second).queryByTestId('doodle-underline')).toBeNull();
+    expect(within(row).queryAllByTestId('doodle-underline')).toHaveLength(0);
+    expect(within(row).getAllByTestId('category-slash')).toHaveLength(1);
+    expect(within(row).getByTestId('category-slash')).toHaveAttribute('aria-hidden');
     expect(first.className).toContain('text-foreground');
     expect(second.className).toContain('text-muted-foreground');
     fireEvent.click(within(second).getByRole('button', { name: 'Reminders' }));
     const [a, b] = screen.getAllByTestId('category-chip');
-    expect(within(a).queryByTestId('doodle-underline')).toBeNull();
-    expect(within(b).getByTestId('doodle-underline')).toBeInTheDocument();
+    expect(a.className).toContain('text-muted-foreground');
+    expect(b.className).toContain('text-foreground');
+    expect(within(row).queryAllByTestId('doodle-underline')).toHaveLength(0);
   });
 });

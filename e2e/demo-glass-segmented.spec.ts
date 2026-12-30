@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { goViaNav } from './support/phone';
 
-// Shared segmented control + photo lightbox backdrop close, on /demo-app at 390px.
+// Settings tab words + photo lightbox backdrop close, on /demo-app at 390px.
 test.use({ viewport: { width: 390, height: 844 } });
 
 async function openDemo(page: Page) {
@@ -13,20 +13,23 @@ async function openProfile(page: Page) {
   await goViaNav(page, 'Me');
 }
 
-test('Settings theme control is an ink tablist and switches with a sliding thumb', async ({ page }) => {
+test('Settings theme control is the slashed words (owner, 2026-12-30): a 44px tablist with no underline', async ({ page }) => {
   await openDemo(page);
   await openProfile(page);
   await page.getByRole('button', { name: 'Settings' }).click();
   const list = page.getByRole('tablist', { name: 'Theme' });
   await expect(list).toBeVisible();
-  await expect(list).toHaveAttribute('data-variant', 'ink');
+  await expect(list).toHaveText('Auto/Light/Dark');
+  await expect(list.getByTestId('sliding-ink')).toHaveCount(0);
+  await expect(list.getByTestId('sliding-thumb')).toHaveCount(0);
   await expect(list.getByRole('tab', { name: 'Auto' })).toHaveAttribute('aria-selected', 'true');
-  const thumb = list.getByTestId('sliding-thumb');
-  const before = await thumb.boundingBox();
+  for (const tab of await list.getByRole('tab').all()) expect((await tab.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await list.getByRole('tab', { name: 'Dark' }).click();
   await expect(list.getByRole('tab', { name: 'Dark' })).toHaveAttribute('aria-selected', 'true');
   await expect(list.getByRole('tab', { name: 'Auto' })).toHaveAttribute('aria-selected', 'false');
-  await expect.poll(async () => (await thumb.boundingBox())?.x).toBeGreaterThan((before?.x ?? 0) + 20);
+  await list.getByRole('tab', { name: 'Dark' }).press('ArrowLeft');
+  await expect(list.getByRole('tab', { name: 'Light' })).toHaveAttribute('aria-selected', 'true');
+  await expect(list.getByRole('tab', { name: 'Light' })).toBeFocused();
 });
 
 test('Profile photo lightbox closes when the backdrop is tapped', async ({ page }) => {

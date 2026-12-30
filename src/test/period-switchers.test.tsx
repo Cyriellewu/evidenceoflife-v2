@@ -15,14 +15,22 @@ describe('one period set everywhere', () => {
     expect([...PERIODS_WITH_DAY]).toEqual(['day', 'week', 'month', 'year']);
   });
 
-  it('PeriodSwitcher renders the given set as ink tabs and reports a pick', () => {
+  it('PeriodSwitcher renders the given set as the slashed words (no underline) and reports a pick', () => {
     const onChange = vi.fn();
     render(<PeriodSwitcher value="week" periods={PERIODS} onChange={onChange} ariaLabel="Period" />);
     const list = screen.getByRole('tablist', { name: 'Period' });
     expect(labels(list)).toEqual(['Week', 'Month', 'Year']);
-    expect(list).toHaveAttribute('data-variant', 'ink');
+    expect(list).toHaveTextContent('Week/Month/Year');
+    expect(list.className).toContain('font-handwriting');
+    expect(screen.queryByTestId('sliding-ink')).toBeNull();
+    expect(screen.queryByTestId('sliding-thumb')).toBeNull();
+    // A 44px target on a phone.
+    expect(within(list).getByRole('tab', { name: 'Week' }).className).toContain('min-h-[44px]');
     fireEvent.click(within(list).getByRole('tab', { name: 'Year' }));
     expect(onChange).toHaveBeenCalledWith('year');
+    // Arrow keys still move between periods.
+    fireEvent.keyDown(within(list).getByRole('tab', { name: 'Week' }), { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith('month');
   });
 
   it('Calendar switches Day / Week / Month / Year through the shared switcher', () => {

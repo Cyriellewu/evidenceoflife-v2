@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@/hooks/useTheme';
@@ -170,12 +170,16 @@ describe('custom accent', () => {
 });
 
 describe('Settings segmented controls', () => {
-  it('Theme and Language are ink tablists', () => {
+  it('Theme and Language are the slashed words (owner, 2026-12-30), with 44px targets', () => {
     renderSettings();
     for (const name of ['Theme', 'Language']) {
       const list = screen.getByRole('tablist', { name });
-      expect(list).toHaveAttribute('data-variant', 'ink');
+      expect(list).not.toHaveAttribute('data-variant');
+      expect(list.className).toContain('font-handwriting');
+      expect(list.querySelector('[data-testid="sliding-ink"]')).toBeNull();
+      for (const tab of within(list).getAllByRole('tab')) expect(tab.className).toContain('min-h-[44px]');
     }
+    expect(screen.getByRole('tablist', { name: 'Language' })).toHaveTextContent('中文/English');
     expect(screen.getByRole('tab', { name: 'Auto' }).getAttribute('aria-selected')).toBe('true');
   });
 });

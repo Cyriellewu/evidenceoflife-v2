@@ -17,11 +17,10 @@ function reducedMotion(): boolean {
 }
 
 /**
- * THE segmented control. Default look is ink on the journal page: plain words,
- * the current one darker with a hand-drawn pen stroke under it that slides
- * between options. `variant="glass"` keeps the translucent glass pill for
- * controls that float over scrolling content (the phone Today dock). Every 2+ joined tab group in the
- * app should use this rather than hand-rolling buttons. It scrolls
+ * The floating glass pill for the phone Today dock (Tasks | Timeline | Recap),
+ * which sits over scrolling content. Every tab group written on the page uses
+ * the slashed words (`SlashedTabs`) instead: the ink pen-stroke variant that
+ * used to live here was removed (owner, 2026-12-30: one tab style). It scrolls
  * horizontally when it overflows its container.
  *
  * Segmented control whose selected pill slides between options (iOS / Claude
@@ -40,10 +39,7 @@ export function SlidingSegmented<T extends string>({
   buttonClassName,
   pad = 2,
   progress = null,
-  variant = 'ink',
 }: {
-  /** 'ink' (default): words + sliding pen stroke. 'glass': floating glass pill. */
-  variant?: 'ink' | 'glass';
   options: Array<SlidingSegmentedOption<T>>;
   value: T;
   ariaLabel: string;
@@ -185,10 +181,9 @@ export function SlidingSegmented<T extends string>({
       data-testid="sliding-segmented"
       data-no-pane-swipe
       data-overflowing={overflowing || undefined}
-      data-variant={variant}
       className={cn(
         'relative [scrollbar-width:none] [&::-webkit-scrollbar]:hidden inline-flex w-auto max-w-full select-none items-center overflow-x-auto',
-        variant === 'glass' ? 'glass-thin rounded-full' : 'gap-0.5',
+        'glass-thin rounded-full',
         // Dragging the thumb needs vertical-only touch; once it overflows the browser owns horizontal pans.
         overflowing ? 'touch-pan-x' : 'touch-pan-y',
         className,
@@ -204,20 +199,11 @@ export function SlidingSegmented<T extends string>({
         aria-hidden
         data-testid="sliding-thumb"
         className={cn(
-          'pointer-events-none absolute left-0',
-          variant === 'glass'
-            ? cn('rounded-full', thumbClassName ?? 'bg-foreground/10 shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] ring-1 ring-inset ring-foreground/10')
-            : 'flex items-end justify-center',
+          'pointer-events-none absolute left-0 rounded-full',
+          thumbClassName ?? 'bg-foreground/10 shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] ring-1 ring-inset ring-foreground/10',
         )}
         style={{ top: pad, bottom: pad, width: 0, opacity: measured ? 1 : 0 }}
-      >
-        {variant === 'ink' && (
-          // A short uneven pen stroke under the current word, not a filled pill.
-          <svg data-testid="sliding-ink" viewBox="0 0 40 4" preserveAspectRatio="none" className="mb-0.5 h-[3px] w-[55%]" fill="none" stroke="hsl(var(--primary))" strokeWidth={1.8} strokeLinecap="round">
-            <path d="M1.5 2.7 C10 1.3 26 1.5 38.5 2.3" vectorEffect="non-scaling-stroke" />
-          </svg>
-        )}
-      </span>
+      />
       {options.map((option, i) => {
         const selected = option.value === value;
         return (
@@ -232,7 +218,7 @@ export function SlidingSegmented<T extends string>({
             className={cn(
               // Chrome is WenKai at its regular weight, like the picker page's tabs.
               'relative z-10 shrink-0 whitespace-nowrap rounded-full font-handwriting font-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              selected ? 'text-foreground' : variant === 'glass' ? 'text-foreground/50 hover:text-foreground/80' : 'text-muted-foreground hover:text-foreground',
+              selected ? 'text-foreground' : 'text-foreground/50 hover:text-foreground/80',
               buttonClassName,
             )}
           >

@@ -129,12 +129,14 @@ describe('Day route sheet range view', () => {
     expect(screen.getAllByTestId('day-route-stop')).toHaveLength(2);
   });
 
-  it('offers Day / Week / Month / Year as ink tabs: no Quarter, no glass pill, no second week strip', () => {
+  it('offers Day / Week / Month / Year as the slashed words: no Quarter, no glass pill, no underline, no second week strip', () => {
     render(<DayRouteSheet moments={moments} onClose={() => {}} />);
     const range = screen.getByRole('tablist', { name: 'Route range' });
     expect(within(range).getAllByRole('tab').map(t => t.textContent)).toEqual(['Day', 'Week', 'Month', 'Year']);
     expect(screen.queryByRole('tab', { name: 'Quarter' })).toBeNull();
-    expect(range).toHaveAttribute('data-variant', 'ink');
+    expect(range).toHaveTextContent('Day/Week/Month/Year');
+    expect(within(range).queryByTestId('sliding-ink')).toBeNull();
+    expect(range.className).not.toMatch(/glass/);
     expect(screen.queryByTestId('week-date-strip')).toBeNull();
     expect(screen.queryByTestId('day-route-week')).toBeNull();
     // The day is changed from the title's date picker.

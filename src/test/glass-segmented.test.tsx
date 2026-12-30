@@ -38,12 +38,12 @@ function setup(onSelect = vi.fn(), value = 'a') {
 }
 
 describe('shared segmented control', () => {
-  it('is ink on the page by default (a sliding pen stroke, no glass pill) and scrolls when it overflows', () => {
+  it('is only the floating glass pill now (no ink pen-stroke variant, owner 2026-12-30) and scrolls when it overflows', () => {
     setup();
     const root = screen.getByRole('tablist', { name: 'Demo' });
-    expect(root).toHaveAttribute('data-variant', 'ink');
-    expect(root.className).not.toMatch(/glass|rounded-full/);
-    expect(screen.getByTestId('sliding-ink')).toBeTruthy();
+    expect(root).not.toHaveAttribute('data-variant');
+    expect(root.className).toContain('glass-thin');
+    expect(screen.queryByTestId('sliding-ink')).toBeNull();
     expect(root.className).toContain('overflow-x-auto');
     expect(root.className).toContain('max-w-full');
     expect(screen.getByTestId('sliding-thumb')).toBeTruthy();
@@ -71,13 +71,6 @@ describe('shared segmented control', () => {
       <SlidingSegmented ariaLabel="x" value="a" options={[{ value: 'a', label: 'A', onSelect: () => {} }, { value: 'b', label: 'B', onSelect: () => {} }]} />,
     );
     expect(thumb.style.transition).toBe('none');
-  });
-
-  it('variant="glass" keeps the floating glass pill (phone Today dock)', () => {
-    render(<SlidingSegmented variant="glass" ariaLabel="g" value="a" options={[{ value: 'a', label: 'A', onSelect: () => {} }, { value: 'b', label: 'B', onSelect: () => {} }]} />);
-    const root = screen.getByRole('tablist', { name: 'g' });
-    expect(root.className).toContain('glass-thin');
-    expect(screen.queryByTestId('sliding-ink')).toBeNull();
   });
 
   it('SheetSwitcher (Deadlines / Habits) is the slashed word pair, not the underline ink (owner, 2026-12-24)', () => {

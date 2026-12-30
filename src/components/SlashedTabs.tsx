@@ -10,8 +10,10 @@ export interface SlashedTabOption<K extends string> {
 /**
  * Two (or more) handwritten words with a faint slash between: the current one
  * in ink, the others muted. No underline, fill or sliding mark (owner's pick,
- * see journal-style.md "Desktop Tasks/Recap switch"). Used by the desktop
- * Tasks / Recap switch and the Upcoming page's Deadlines / Habits switch.
+ * see journal-style.md "Desktop Tasks/Recap switch"). Owner, 2026-12-30: this
+ * is the app's one tab style, so every switcher (Tasks / Recap, Deadlines /
+ * Habits, Map sort, Day / Week / Month / Year, Settings, postcard templates)
+ * renders it. `buttonClassName` sizes the words (e.g. a 44px phone target).
  */
 export function SlashedTabs<K extends string>({
   options,
@@ -20,6 +22,7 @@ export function SlashedTabs<K extends string>({
   ariaLabel,
   testId,
   className,
+  buttonClassName,
 }: {
   options: SlashedTabOption<K>[];
   value: K;
@@ -27,6 +30,8 @@ export function SlashedTabs<K extends string>({
   ariaLabel: string;
   testId?: string;
   className?: string;
+  /** Extra classes on each word, e.g. `min-h-[44px]` for a phone tap target. */
+  buttonClassName?: string;
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -65,6 +70,7 @@ export function SlashedTabs<K extends string>({
               className={cn(
                 'whitespace-nowrap rounded-full px-1.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                buttonClassName,
               )}
             >
               {option.label}

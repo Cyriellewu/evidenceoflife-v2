@@ -143,7 +143,7 @@ Owner asked to sort Postmarks / What to eat / Upcoming out of the sidebar. The t
 ## Notes page (owner: Notes looked unlike the rest of the product)
 
 - Notes is written ink on the plain page background (no dot grid: that stays Recap-only). No boxes, cards, tilt, washi tape, glass pills or fills.
-- Category tabs are handwriting (`font-handwriting`). The current tab is `text-foreground` with a short pen stroke (`DoodleUnderline`, `text-primary`) under it; the others are `text-muted-foreground`. The colour dot shows on the current tab only. "+" is a plain muted ink plus. Delete "×" appears on hover or focus of the current tab (always on touch).
+- Category tabs are handwriting (`font-handwriting`). The current tab is `text-foreground`, the others `text-muted-foreground`, with a faint "/" between them (the slashed words, owner 2026-12-30; the pen stroke under the current tab is gone). The colour dot shows on the current tab only. "+" is a plain muted ink plus. Delete "×" appears on hover or focus of the current tab (always on touch).
 - A note is a handwritten title and checklist lines. Grip, move and delete stay hidden on hover devices until the note is hovered or focused.
 - The composer is the `ruled` single line on desktop (as in Plan); the empty state is one quiet handwritten line at the top-left, no icon.
 - The public demo seeds two synthetic notes (`src/lib/demoNotes.ts`), never written to storage.
@@ -233,7 +233,7 @@ Owner: the Timeline pane still read as a hard rectangle sitting on the page; it 
 Owner: the Recap still looked like several apps stitched together next to the journal-style Plan page.
 
 - **Route and Revisit:** no border, fill or big radius. The title is written on the page (same serif heading face), Revisit's numbers stay inline with their labels, and the map keeps a small radius (`rounded-md`) because it is a picture. Life Replay (the sticky note) is unchanged.
-- **Revisit Week / Month / Year:** plain ink tabs (`role=tab`): the current word is `text-foreground` with a short pen stroke (`DoodleUnderline`), the rest `text-muted-foreground`. No pill, no thumb. `SlidingSegmented` was not used: on main it is still the glass pill, which is exactly what was rejected.
+- **Revisit Week / Month / Year:** the slashed words (`PeriodSwitcher` → `SlashedTabs`, owner 2026-12-30): the current word `text-foreground`, the rest `text-muted-foreground`, a faint "/" between. No pill, no thumb, no underline.
 - **Composer:** desktop Recap uses `<Composer ruled>` like the Plan task composer. The Recap dock floats over scrolling photos, so `.recap-dock .composer-ruled` carries the page colour behind the line; otherwise the picture bleeds through the text. Phone keeps the glass pill.
 - **Time-of-day headings:** handwriting face (`font-handwriting text-title3`) with a short hand-drawn underline; the full-width rule is gone (journal batch item 3).
 - **Moment cards (`.recap-card`):** 3px radius, one soft shadow, no border or gradient. Screenshotted two variants in dark and light on /demo-app at 1440x900:
@@ -241,12 +241,20 @@ Owner: the Recap still looked like several apps stitched together next to the jo
   - **Rejected, B, off-white sheet (warm 93% lightness, ink flipped dark):** legible, but in dark mode four bright slabs on a black page dominate the photos and the Life Replay note, so the page stopped reading as calm. Also needed local `--foreground` overrides inside every card (fragile). Revisit if the owner wants literal "off-white paper" in dark.
 - Not done: the "very faint paper grain" of batch item 1 (kept the diff small). Washi tape colours (item 2) and OnThisDayCard (still a boxed gradient card, not in this brief) are untouched.
 
-- **Segmented controls are ink, not glass (2026-12).** Every tab group made with
-  `SlidingSegmented` (Plan|Recap, Calendar Day/Week/Month/Year, Map sort, Settings,
-  Deadlines/Habits, postcard templates, list layout) is plain words. The current
-  one is darker, with a short hand-drawn pen stroke in primary that slides under
-  it. There is no pill background or border. Only controls that float over
-  scrolling content (the phone Today dock) use `variant="glass"`.
+- **One tab style: slashed words (owner decision, 2026-12-30).** Asked "Should every
+  underline switcher, including Theme and Language in Settings, become the 'Tasks /
+  Recap'-style slashed text?", the owner answered "go". Every tab group on the page
+  is `SlashedTabs`: handwriting `text-subhead`, the current word in ink, the others
+  muted, a faint "/" between, no underline, fill or sliding mark. That covers Tasks /
+  Recap, Deadlines / Habits, Map sort, Calendar Day / Week / Month / Year (desktop and
+  phone), Revisit, the Day route sheet (all three through `PeriodSwitcher`), Settings
+  Theme and Language, postcard templates, and the Notes category row (its own chips,
+  same look, because they rename, reorder and count). Words are a 44px target on a
+  phone where the old control was. The only other switcher is the floating glass pill
+  of the phone Today dock (`SlidingSegmented`, now glass-only), because it sits over
+  scrolling content. **Replaces** the earlier "Segmented controls are ink, not glass
+  (2026-12)" note, which put a sliding pen stroke under the current word (rejected:
+  the owner dislikes underline tab toggles).
 
 - **Plan shortcuts are a margin note, not a toolbar (2026-12).** The pin (deadlines)
   and bowl (what to eat) share one icon column, and their text starts at the same x.
@@ -334,7 +342,7 @@ The owner reviewed a preference picker page and said it was far better designed 
 - **Chips and tabs** (`ui/badge`, `ui/tabs`, `ui/toggle`):
   - WenKai full pills.
   - Selected is an ink fill with paper text. Unselected is a 1px faint hairline.
-- **Segmented control** (`SlidingSegmented`): still ink words with a pen stroke (owner decision above), now in WenKai at regular weight.
+- **Segmented control** (`SlashedTabs`): slashed words, WenKai at regular weight (owner, 2026-12-30, "One tab style" above). `SlidingSegmented` is only the phone Today dock's glass pill.
 - **Page header** (`ui/page-header`): title in `font-display` (WenKai). The eyebrow is WenKai `text-subhead text-muted-foreground`, never all caps.
 - **Section heading**: `font-handwriting text-title3 text-foreground`, like the Profile `Section`.
 - **Inputs**: a note-tone fill, a faint 1px border and a 10px radius (`--radius: 10px`).
@@ -865,7 +873,7 @@ Owner: "我的界面，还有设置界面，感觉都非常的不像一个苹果
   - Account (signed in only, last): Set a password ›, Log out (centred, destructive). There is no delete-account feature in the app, so none was added.
 - **Where removed items live:** cover image → Day header (set in Settings › Home image); activity by year → Calendar › Year; deadlines → Upcoming (Day); recent days → Calendar / Day › Recap; Replay today and memories → Day › Recap (Life Replay tape, On this day).
 - **Kept:** pm-17 (Settings is Profile's last line, never on a photo); Photos prints + album; plain Collection line; save cue beside each group title.
-- **PM audit, same PR:** Profile "Coming up" is gone (Plan's dues strip and Upcoming own deadlines). The date bug behind it is fixed for every caller: a bare `yyyy-MM-dd` was parsed as UTC midnight and shown a day early west of UTC; `formatShortDateValue` in `src/lib/timeFormat.ts` now reads keys as local days (tested with `TZ=America/New_York`). Settings resets any carried-over scroll so it opens at its top. "Recent" was dropped, not shortened. Theme and Language keep the ink words with a pen stroke: that is the owner's segmented-control decision ("Segmented controls are ink, not glass", which names Settings). The accent swatches stay the same set, because a saved accent must keep its swatch. They now open only from the Accent color row instead of filling the Look group.
+- **PM audit, same PR:** Profile "Coming up" is gone (Plan's dues strip and Upcoming own deadlines). The date bug behind it is fixed for every caller: a bare `yyyy-MM-dd` was parsed as UTC midnight and shown a day early west of UTC; `formatShortDateValue` in `src/lib/timeFormat.ts` now reads keys as local days (tested with `TZ=America/New_York`). Settings resets any carried-over scroll so it opens at its top. "Recent" was dropped, not shortened. Theme and Language kept the ink words with a pen stroke at the time; since 2026-12-30 they are the slashed words ("One tab style", owner decision). The accent swatches stay the same set, because a saved accent must keep its swatch. They now open only from the Accent color row instead of filling the Look group.
 - **Follow-up:** `LifeCalendar` and `LifeHeatmap` (with `DoodleHeat`) are no longer rendered anywhere. Delete them and their unit tests in a separate cleanup PR.
 
 ## Map city list and place page: one line per place, photos first (owner, 2026-12-28)

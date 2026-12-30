@@ -13,8 +13,8 @@ interface ViewSwitcherProps {
 }
 
 /**
- * The one place to switch Day / Week / Month / Year: the shared glass
- * SlidingSegmented (draggable thumb, reduced-motion aware) plus the default-view pin.
+ * The one place to switch Day / Week / Month / Year: the shared slashed words
+ * (`PeriodSwitcher` over `SlashedTabs`) plus the default-view pin.
  */
 export function ViewSwitcher({ viewMode, onViewModeChange, onSetDefault, className }: ViewSwitcherProps) {
   const [savedDefault, setSavedDefault] = useState<string | null>(() => {

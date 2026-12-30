@@ -88,13 +88,14 @@ describe('CalendarView: one place to switch views', () => {
     expect(screen.getByTestId('day-view')).toBeInTheDocument();
   });
 
-  it('the switcher is the shared SlidingSegmented ink tabs, with the default-view pin beside it', () => {
+  it('the switcher is the shared slashed words (no underline), with the default-view pin beside it', () => {
     render(<CalendarView {...baseProps} />);
     const wrap = screen.getByTestId('calendar-view-switcher');
-    const seg = within(wrap).getByTestId('sliding-segmented');
-    expect(seg).toHaveAttribute('data-variant', 'ink');
+    const seg = within(wrap).getByRole('tablist', { name: 'Calendar view' });
     expect(within(seg).getAllByRole('tab')).toHaveLength(4);
-    expect(within(seg).getByTestId('sliding-thumb')).toBeInTheDocument();
+    expect(seg).toHaveTextContent('Day/Week/Month/Year');
+    expect(within(wrap).queryByTestId('sliding-segmented')).toBeNull();
+    expect(within(wrap).queryByTestId('sliding-ink')).toBeNull();
     expect(within(wrap).getByTestId('default-view-pin')).toBeInTheDocument();
   });
 
