@@ -8,7 +8,9 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WorkType, WORK_TYPE_META, workTypeLabel } from '@/lib/workType';
 import { StorageImage } from "@/components/StorageImage";
 import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
-import { useBackToCloseWhileMounted } from '@/hooks/useBackToClose';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { Dialog, DialogOverlay, DialogPortal } from '@/components/ui/dialog';
+import { SheetShell } from '@/components/sheet/SheetShell';
 
 export interface CalendarEvent {
   id: string;
@@ -53,7 +55,7 @@ const REMINDER_PRESETS = [
 
 export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename, onOpenPhoto }: EventDetailPopupProps) {
   const { lang } = useLanguage();
-  useBackToCloseWhileMounted(onClose);
+  // Back closes it through the shared sheet's root (useBackClosableRoot).
   const { reminders, addReminderAt, deleteReminder, toggleReminder } = useReminders();
   const { getWorkType, setWorkType } = useWorkTypes();
   const [isEditing, setIsEditing] = useState(false);
@@ -128,46 +130,48 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
   };
 
   return (
-    <div data-testid="event-detail-popup" className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center animate-fade-in" onClick={onClose}>
-      <div className="w-[360px] max-w-[90vw] bg-card border border-border rounded-2xl p-5 shadow-xl space-y-3" onClick={e => e.stopPropagation()}>
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            {event.emoji && <span className="text-xl">{event.emoji}</span>}
-            <span className={cn(
-              "text-xs px-2 py-0.5 rounded-full font-medium",
-              event.type === 'todo' ? "bg-primary/15 text-primary" : event.type === 'imported' ? "bg-accent text-accent-foreground" : "bg-primary/10 text-primary/80"
-            )}>
-              {event.type === 'todo' ? (lang === 'zh' ? '任务' : 'Task') : event.type === 'imported' ? (lang === 'zh' ? '日历' : 'Calendar') : (lang === 'zh' ? '瞬间' : 'Moment')}
-            </span>
-          </div>
-          <button onClick={onClose} aria-label={lang === 'zh' ? '关闭' : 'Close'} className="p-1 text-muted-foreground hover:text-foreground transition-colors">
-            <X size={16} />
+    // The shared sheet (pm audit #37): title + borderless ×, Esc / swipe down /
+    // a tap outside close it, focus stays inside while it is open.
+    <SheetShell
+      open
+      onOpenChange={(o) => { if (!o) onClose(); }}
+      testId="event-detail-popup"
+      label={event.title}
+      desktopWidthClassName="w-[min(400px,calc(100vw-2rem))]"
+      title={isEditing ? (
+        <span className="flex items-center gap-2">
+          <input
+            value={editTitle}
+            onChange={e => setEditTitle(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !isImeEnter(e.nativeEvent)) handleSave();
+              // Esc leaves the rename, not the sheet.
+              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setIsEditing(false); setEditTitle(event.title); }
+            }}
+            aria-label={lang === 'zh' ? '标题' : 'Title'}
+            className="min-w-0 flex-1 rounded-lg bg-secondary/50 px-3 py-1.5 text-body font-normal focus:outline-none focus:ring-1 focus:ring-primary/30"
+            autoFocus
+          />
+          <button type="button" onClick={handleSave} aria-label={lang === 'zh' ? '保存' : 'Save'} className="rounded-lg bg-primary p-1.5 text-primary-foreground transition-colors hover:bg-primary/90">
+            <Check size={14} />
           </button>
+        </span>
+      ) : onRename ? (
+        <button type="button" onClick={() => { setIsEditing(true); setEditTitle(event.title); }} className="text-left transition-colors hover:text-primary/80">
+          {event.title}
+        </button>
+      ) : event.title}
+    >
+      <div className="space-y-3 px-5 pb-2">
+        <div className="flex items-center gap-2">
+          {event.emoji && <span className="text-xl">{event.emoji}</span>}
+          <span className={cn(
+            "text-xs px-2 py-0.5 rounded-full font-medium",
+            event.type === 'todo' ? "bg-primary/15 text-primary" : event.type === 'imported' ? "bg-accent text-accent-foreground" : "bg-primary/10 text-primary/80"
+          )}>
+            {event.type === 'todo' ? (lang === 'zh' ? '任务' : 'Task') : event.type === 'imported' ? (lang === 'zh' ? '日历' : 'Calendar') : (lang === 'zh' ? '瞬间' : 'Moment')}
+          </span>
         </div>
-
-        {/* Title */}
-        {isEditing ? (
-          <div className="flex items-center gap-2">
-            <input
-              value={editTitle}
-              onChange={e => setEditTitle(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' && !isImeEnter(e.nativeEvent)) handleSave();
-                if (e.key === 'Escape') { setIsEditing(false); setEditTitle(event.title); }
-              }}
-              className="flex-1 text-base font-medium bg-secondary/50 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30"
-              autoFocus
-            />
-            <button onClick={handleSave} aria-label={lang === 'zh' ? '保存' : 'Save'} className="p-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors">
-              <Check size={14} />
-            </button>
-          </div>
-        ) : (
-          <p className="text-base font-medium cursor-pointer hover:text-primary/80 transition-colors" onClick={() => { if (onRename) { setIsEditing(true); setEditTitle(event.title); } }}>
-            {event.title}
-          </p>
-        )}
 
         {/* Time */}
         <p className="text-sm text-muted-foreground tabular-nums">
@@ -186,7 +190,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
               {workTypeLabel(workType, lang)}
             </button>
             {showWorkTypeMenu && (
-              <div className="absolute left-0 top-full mt-2 z-20 min-w-[180px] rounded-2xl border border-border bg-card p-2 shadow-xl">
+              <div className="mt-2 w-fit min-w-[180px] rounded-2xl border border-border bg-card p-2 shadow-xl">
                 <p className="px-2 pb-1 text-caption text-muted-foreground/55">{lang === 'zh' ? '任务类型' : 'Task Type'}</p>
                 <div className="space-y-1">
                   {(['deep', 'shallow', 'admin', 'errand', 'recovery'] as WorkType[]).map((type) => {
@@ -378,14 +382,24 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
         </div>
       </div>
 
-      {selectedPhoto && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/72 p-6" onClick={() => setSelectedPhoto(null)}>
-          <button type="button" onClick={() => setSelectedPhoto(null)} aria-label={lang === 'zh' ? '关闭照片' : 'Close photo'} className="absolute right-5 top-5 rounded-full bg-white/12 p-2 text-white/90 transition-colors hover:bg-white/20">
-            <X size={18} />
-          </button>
-          <StorageImage src={selectedPhoto} alt="" className="max-h-[88vh] max-w-[88vw] rounded-2xl object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
-        </div>
-      )}
-    </div>
+      {/* The photo opens in its own layer above the sheet; Esc or Back closes only the photo. */}
+      <Dialog open={!!selectedPhoto} onOpenChange={(o) => { if (!o) setSelectedPhoto(null); }}>
+        <DialogPortal>
+          <DialogOverlay className="z-[220] bg-black/72 backdrop-blur-none" />
+          <DialogPrimitive.Content
+            aria-label={lang === 'zh' ? '照片' : 'Photo'}
+            aria-describedby={undefined}
+            className="fixed inset-0 z-[221] flex items-center justify-center p-6 outline-none"
+            onClick={() => setSelectedPhoto(null)}
+          >
+            <DialogPrimitive.Title className="sr-only">{lang === 'zh' ? '照片' : 'Photo'}</DialogPrimitive.Title>
+            <button type="button" onClick={() => setSelectedPhoto(null)} aria-label={lang === 'zh' ? '关闭照片' : 'Close photo'} className="absolute right-5 top-5 rounded-full bg-white/12 p-2 text-white/90 transition-colors hover:bg-white/20">
+              <X size={18} />
+            </button>
+            {selectedPhoto && <StorageImage src={selectedPhoto} alt="" className="max-h-[88vh] max-w-[88vw] rounded-2xl object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />}
+          </DialogPrimitive.Content>
+        </DialogPortal>
+      </Dialog>
+    </SheetShell>
   );
 }

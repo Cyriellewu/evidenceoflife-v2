@@ -526,7 +526,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
   const moveRange = (dir: -1 | 1) => { if (range) setAnchor(shiftRange(range, anchor, dir)); };
 
   return createPortal(
-    <div className="fixed inset-0 z-[240] flex flex-col bg-background" role="dialog" aria-label={zh ? '一天的路线' : 'Day route'}>
+    <div className="fixed inset-0 z-[240] flex flex-col bg-background" role="dialog" aria-modal="true" data-hides-timer-pill aria-label={zh ? '一天的路线' : 'Day route'}>
       <PageHeader
         variant="sheet"
         className="border-b border-border/40 !pr-5 !pt-[max(0.75rem,env(safe-area-inset-top))]"
