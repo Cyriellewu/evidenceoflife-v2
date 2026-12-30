@@ -13,7 +13,7 @@ async function openNotes(page: Page) {
 
 test('ticks a checklist item, swipes another left and taps Delete to remove it', async ({ page }) => {
   await openNotes(page);
-  const title = page.getByPlaceholder(/^New note in/);
+  const title = page.getByRole('textbox', { name: /^New note in/ });
   await title.fill('Packing');
   await page.getByRole('button', { name: /^New note in/ }).click();
   await expect(page.getByRole('button', { name: 'Packing', exact: true })).toBeVisible();

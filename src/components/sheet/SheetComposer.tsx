@@ -1,6 +1,7 @@
 import { ClipboardEvent, ReactNode, forwardRef } from 'react';
 import { cn } from '@/lib/utils';
 import { Composer } from '@/components/composer/Composer';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface SheetComposerProps {
   value: string;
@@ -24,16 +25,15 @@ interface SheetComposerProps {
   dictation?: boolean;
   dictationLang?: string;
   onSortDictation?: (text: string) => void;
+  /** Accessible name of the send button. */
+  sendLabel?: string;
 }
 
 /**
- * iOS-style composer for the side-sheets (Notes / Deadlines / Habits).
- *
- * The visual structure is intentionally simple: one rounded-full input pill
- * on a soft surface, a single accent submit button on the right, and optional
- * leading/trailing/expand slots so per-sheet extras (plus menu, voice mic,
- * date row, attachment chips) compose without each sheet inventing its own
- * shape.
+ * The Upcoming page composer (Deadlines and Habits): the shared `Composer`
+ * docked at the bottom of the page, with the same slot rule
+ * ([+] [text] [mic] [send], see Composer.tsx). Glass pill on a phone, the
+ * `ruled` line on desktop, like Day and Notes.
  */
 export const SheetComposer = forwardRef<HTMLTextAreaElement, SheetComposerProps>(function SheetComposer(
   {
@@ -52,12 +52,15 @@ export const SheetComposer = forwardRef<HTMLTextAreaElement, SheetComposerProps>
     dictation,
     dictationLang,
     onSortDictation,
+    sendLabel = 'Submit',
   },
   inputRef,
 ) {
+  const isMobile = useIsMobile();
   // Same composer as everywhere else (src/components/composer/Composer.tsx).
   return (
     <Composer
+      ruled={!isMobile}
       value={value}
       onChange={onChange}
       onSubmit={onSubmit}
@@ -73,7 +76,7 @@ export const SheetComposer = forwardRef<HTMLTextAreaElement, SheetComposerProps>
       dictation={dictation}
       dictationLang={dictationLang}
       onSortDictation={onSortDictation}
-      sendLabel="Submit"
+      sendLabel={sendLabel}
       className={cn(
         'sticky bottom-2 z-40 mx-auto max-w-[720px]',
         className,

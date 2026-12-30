@@ -1,4 +1,4 @@
-import { Composer } from '@/components/composer/Composer';
+import { SheetComposer } from '@/components/sheet/SheetComposer';
 import { useState, useMemo, useRef, useEffect, useId, type ReactNode } from 'react';
 import { format, subDays } from 'date-fns';
 import { Trash2 } from 'lucide-react';
@@ -206,13 +206,16 @@ export function HabitsView({ titleSlot }: { titleSlot?: ReactNode } = {}) {
 
       {/* Safe-area inset: kept once, by the main scroll area (Index <main>). */}
       <div className="flex-shrink-0 px-4 pb-1 pt-3 md:pb-4">
-        <Composer
+        {/* Same composer as Deadlines; no "+" (a new habit has nothing to attach). */}
+        <SheetComposer
+          ref={draftRef}
           value={draft}
           onChange={setDraft}
           onSubmit={() => { void handleAdd(); }}
-          textareaRef={draftRef}
           placeholder={lang === 'zh' ? '新习惯…' : 'New habit…'}
           sendLabel={lang === 'zh' ? '添加习惯' : 'Add habit'}
+          dictation
+          dictationLang={lang === 'zh' ? 'zh-CN' : 'en-US'}
         />
       </div>
 

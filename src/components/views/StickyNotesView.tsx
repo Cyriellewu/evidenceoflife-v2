@@ -964,9 +964,13 @@ export function StickyNotesView({ titleSlot, initialCategory }: { titleSlot?: Re
           value={newNoteTitle}
           onChange={setNewNoteTitle}
           onSubmit={handleAddNote}
-          placeholder={config.notePlaceholder}
+          // Short visible hint so it fits beside the mic at 375px; the tab stays in the accessible name.
+          placeholder={lang === 'zh' ? '新便签…' : 'New note…'}
+          ariaLabel={config.notePlaceholder}
           sendLabel={config.notePlaceholder}
           ruled={!isMobile}
+          dictation
+          dictationLang={lang === 'zh' ? 'zh-CN' : 'en-US'}
           className="relative"
         />
       </div>

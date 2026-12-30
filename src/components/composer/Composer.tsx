@@ -20,7 +20,21 @@ import { LINE_HEIGHT_PX, composerHeight, isTouchComposer } from './composerLayou
 
 /**
  * The one text composer used across the app (Recap, Plan, Deadlines, Habits,
- * Links, Notes). Idle and empty it is ONE slim row with 44px tap targets:
+ * Links, Notes).
+ *
+ * Slot rule (PM audit #27): the slots always sit in this order, with the same
+ * size, radius, padding and placeholder style on every page:
+ *
+ *   [+ `leading`]  [text]  [mic `dictation`]  [`trailing`]  [send]
+ *
+ * A page hides a slot only when it means nothing there: no "+" where there is
+ * nothing to attach (Habits, Notes), no mic where the browser has no speech
+ * recognition (the hook hides it). `trailing` is for a page's own extra
+ * action; the page composers leave it empty. Look: the glass pill on a phone,
+ * the `ruled` line on desktop (pages pass `ruled={!isMobile}`; `SheetComposer`
+ * does it for Upcoming).
+ *
+ * Idle and empty it is ONE slim row with 44px tap targets:
  *
  *   ┌──────────────────────────────────────────┐
  *   │ text (1 line)                    (mic) (↑)│
@@ -52,7 +66,7 @@ export interface ComposerProps {
   placeholder?: string;
   /** Left side of the bottom row — usually the "+" menu. */
   leading?: ReactNode;
-  /** Right side of the bottom row, before send — e.g. mic, camera, timer. */
+  /** Right side of the bottom row, after the mic and before send — a page's own extra action (e.g. the inline insert's camera / place / cancel). */
   trailing?: ReactNode;
   /** Shown inside the box above the text: photo thumbnails, link cards, chips. */
   attachments?: ReactNode;
