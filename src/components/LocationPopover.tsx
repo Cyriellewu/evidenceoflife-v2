@@ -516,7 +516,7 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
       return createPortal(
         // A bottom sheet on phones; on wider screens the same panel sits centred
         // (it used to be md:hidden, which left the place button doing nothing on desktop).
-        <div className="fixed inset-0 z-[300]" style={{ zIndex: 300 }} role="dialog" aria-modal="true" aria-label={headerTitle}>
+        <div className="fixed inset-0 z-[300]" style={{ zIndex: 300 }} role="dialog" aria-modal="true" aria-label={headerTitle} data-hides-timer-pill>
           <button
             type="button"
             className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
@@ -538,15 +538,16 @@ export const LocationPopover = forwardRef<HTMLDivElement, LocationPopoverProps>(
             <div className="flex flex-col items-center pt-2.5">
               <span className="h-1 w-10 rounded-full bg-border/70 md:invisible" />
             </div>
-            <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-2">
-              <h2 className="text-body font-semibold tracking-[-0.02em] text-foreground">{headerTitle}</h2>
+            {/* The shared sheet header (pm audit #37): title left, borderless × right. */}
+            <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-2">
+              <h2 className="min-w-0 break-words text-headline text-foreground">{headerTitle}</h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-[hsl(var(--surface-soft))] hover:text-foreground"
+                className="-mr-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={lang === 'zh' ? '关闭' : 'Close'}
               >
-                <X size={16} />
+                <X size={20} />
               </button>
             </div>
             <div className="px-4 pb-2">{searchField}</div>

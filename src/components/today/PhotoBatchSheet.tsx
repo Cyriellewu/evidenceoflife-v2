@@ -1,16 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { MoreHorizontal, X } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import { parseISO } from 'date-fns';
 import { toast } from 'sonner';
-import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Button } from '@/components/ui/button';
 import { LocationPopover } from '@/components/LocationPopover';
 import { StorageImage } from '@/components/StorageImage';
 import { AboutTodaySplit } from '@/components/today/AboutTodaySplit';
 import type { DaySplitResult } from '@/lib/daySplit';
-import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
-import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { SheetShell, SheetShellHeader } from '@/components/sheet/SheetShell';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
 import type { CapturePlace } from '@/lib/capturePlace';
@@ -114,46 +111,18 @@ function useObjectUrls(files: ReadonlyMap<string, File> | undefined) {
 
 export function PhotoBatchSheet({ open, onOpenChange, ...rest }: PhotoBatchSheetProps) {
   const { t } = useLanguage();
-  const isMobile = useIsMobile();
-  const title = t('batch.title');
-  const body = rest.batch ? (
-    <PhotoBatchBody key={[...rest.batch.files.keys()].join('|')} Title={isMobile ? DrawerTitle : DialogTitle} onClose={() => onOpenChange(false)} {...rest} batch={rest.batch} />
-  ) : null;
-
-  if (isMobile) {
-    return (
-      <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
-        <DrawerContent
-          data-testid="photo-batch-sheet"
-          aria-label={title}
-          className="z-[200] max-h-[90dvh] rounded-t-[22px] border-border/60 bg-[hsl(var(--toolbar-background))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-          overlayClassName="z-[190] bg-black/50"
-        >
-          {body}
-        </DrawerContent>
-      </Drawer>
-    );
-  }
+  // The shared sheet; the body draws its own header row because the title counts its moments.
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPortal>
-        <DialogOverlay className="z-[190] bg-black/50 backdrop-blur-none" />
-        <DialogPrimitive.Content
-          data-testid="photo-batch-sheet"
-          aria-label={title}
-          aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-[200] flex max-h-[85dvh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border/60 bg-[hsl(var(--toolbar-background))] outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
-        >
-          {body}
-        </DialogPrimitive.Content>
-      </DialogPortal>
-    </Dialog>
+    <SheetShell open={open} onOpenChange={onOpenChange} label={t('batch.title')} testId="photo-batch-sheet" desktopWidthClassName="w-[min(560px,calc(100vw-2rem))]">
+      {rest.batch ? (
+        <PhotoBatchBody key={[...rest.batch.files.keys()].join('|')} onClose={() => onOpenChange(false)} {...rest} batch={rest.batch} />
+      ) : null}
+    </SheetShell>
   );
 }
 
-function PhotoBatchBody({ batch, Title, onClose, nameCoords, onAddMoment, onSaved }: Omit<PhotoBatchSheetProps, 'open' | 'onOpenChange' | 'batch'> & {
+function PhotoBatchBody({ batch, onClose, nameCoords, onAddMoment, onSaved }: Omit<PhotoBatchSheetProps, 'open' | 'onOpenChange' | 'batch'> & {
   batch: PhotoBatch;
-  Title: typeof DialogTitle | typeof DrawerTitle;
   onClose: () => void;
 }) {
   const { t, lang } = useLanguage();
@@ -257,21 +226,13 @@ function PhotoBatchBody({ batch, Title, onClose, nameCoords, onAddMoment, onSave
 
   return (
     <div data-testid="photo-batch" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between gap-3 px-5 pt-4">
-        <Title data-testid="batch-title" className="font-handwriting text-title3 font-normal text-foreground">
-          {t(n === 1 ? 'batch.titleOne' : 'batch.titleMany').replace('{n}', String(n))}
-        </Title>
-        <button
-          type="button"
-          data-testid="batch-close"
-          onClick={onClose}
-          disabled={saving}
-          aria-label={t('batch.cancel')}
-          className="-mr-2 inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-40"
-        >
-          <X size={20} aria-hidden />
-        </button>
-      </div>
+      <SheetShellHeader
+        title={t(n === 1 ? 'batch.titleOne' : 'batch.titleMany').replace('{n}', String(n))}
+        titleTestId="batch-title"
+        closeTestId="batch-close"
+        closeDisabled={saving}
+        closeLabel={t('batch.cancel')}
+      />
 
       {/* pb: the last moment scrolls fully clear of the footer. */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6">

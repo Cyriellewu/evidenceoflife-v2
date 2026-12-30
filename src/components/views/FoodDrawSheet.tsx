@@ -2,15 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import { DishDoodle } from '@/components/doodles/DishDoodles';
-import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { hashSeed } from '@/components/doodles/SketchOutline';
 import { DoodleCheckbox } from '@/components/DoodleCircle';
 import { useLanguage } from '@/hooks/useLanguage';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { RecapSticker } from '@/components/views/today/RecapSticker';
-import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
-import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
+import { SheetShell, SheetShellTitle } from '@/components/sheet/SheetShell';
 import { prefersReducedMotion } from '@/lib/reducedMotion';
 import { swipeHaptic } from '@/lib/haptics';
 import {
@@ -102,47 +99,20 @@ export interface FoodDrawSheetProps {
 
 export function FoodDrawSheet({ open, onOpenChange, ...rest }: FoodDrawSheetProps) {
   const { lang } = useLanguage();
-  const isMobile = useIsMobile();
   const title = lang === 'zh' ? '今天吃什么' : 'What to eat today';
-  const body = <FoodDrawBody title={title} onClose={() => onOpenChange(false)} Title={isMobile ? DrawerTitle : DialogTitle} {...rest} />;
-
-  if (isMobile) {
-    return (
-      <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
-        <DrawerContent
-          data-testid="food-draw-card"
-          aria-label={title}
-          className="z-[200] max-h-[85dvh] rounded-t-[22px] border-border/60 bg-[hsl(var(--toolbar-background))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-          overlayClassName="z-[190] bg-black/50"
-        >
-          {body}
-        </DrawerContent>
-      </Drawer>
-    );
-  }
+  // The shared sheet without its header row (owner 2026-12-17: no heading, no ×).
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPortal>
-        <DialogOverlay data-testid="food-draw-backdrop" className="z-[190] bg-black/50 backdrop-blur-none" />
-        <DialogPrimitive.Content
-          data-testid="food-draw-card"
-          aria-label={title}
-          aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-[200] flex max-h-[85dvh] w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border/60 bg-[hsl(var(--toolbar-background))] outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
-        >
-          {body}
-        </DialogPrimitive.Content>
-      </DialogPortal>
-    </Dialog>
+    <SheetShell open={open} onOpenChange={onOpenChange} label={title} testId="food-draw-card" backdropTestId="food-draw-backdrop">
+      <FoodDrawBody title={title} onClose={() => onOpenChange(false)} {...rest} />
+    </SheetShell>
   );
 }
 
 type Phase = 'idle' | 'rattle' | 'done';
 
-function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToday }: Omit<FoodDrawSheetProps, 'open' | 'onOpenChange'> & {
+function FoodDrawBody({ title, onClose, random = Math.random, onStickToday }: Omit<FoodDrawSheetProps, 'open' | 'onOpenChange'> & {
   title: string;
   onClose: () => void;
-  Title: typeof DialogTitle | typeof DrawerTitle;
 }) {
   const { lang } = useLanguage();
   const zh = lang === 'zh';
@@ -282,7 +252,7 @@ function FoodDrawBody({ title, onClose, Title, random = Math.random, onStickToda
   return (
     <div data-testid="food-wheel" className="flex min-h-0 flex-1 flex-col">
       {/* The name is for screen readers; nothing big is written across the top of the card. */}
-      <Title className="sr-only">{title}</Title>
+      <SheetShellTitle className="sr-only">{title}</SheetShellTitle>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 pt-4">
         {editing ? (

@@ -69,7 +69,7 @@ describe('month day page rows', () => {
     const first = screen.getByText('First note').closest('button') as HTMLElement;
     expect(first).not.toBeNull();
     fireEvent.click(first);
-    const card = screen.getByRole('button', { name: 'Close' }).closest('div.space-y-3') as HTMLElement;
+    const card = screen.getByTestId('event-detail-popup');
     expect(card).toHaveTextContent('First note');
     expect(card).not.toHaveTextContent('Second note');
   });

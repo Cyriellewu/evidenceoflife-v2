@@ -12,13 +12,7 @@ import { cn, isImeComposing, isImeEnter } from '@/lib/utils';
 import { validatePhotoFile, canAddMorePhotos } from '@/lib/photoValidation';
 import { LocationPopover } from '@/components/LocationPopover';
 import { EmojiGrid } from '@/components/today/EmojiGrid';
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import { SheetShell } from '@/components/sheet/SheetShell';
 import {
   Popover,
   PopoverContent,
@@ -156,44 +150,30 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
   };
 
   return (
-    <Sheet open={open} onOpenChange={(isOpen) => {
-      if (!isOpen) resetAndClose();
-      onOpenChange(isOpen);
-    }}>
-      {/* One header: the date (opens the full day) and a quiet ×. The shared
-          expand/close buttons and an "Edit" that only opened the add form were
-          leftovers (owner, 2026-12-24). An empty day gets a short sheet. */}
-      <SheetContent
-        side="bottom"
-        expandable={false}
-        hideClose
-        className={cn('bottom-sheet overflow-hidden flex flex-col', isEmpty ? 'max-h-[70vh]' : 'h-[70vh]')}
-      >
-        <SheetHeader className="px-1 pb-3 border-b border-border/50">
-          <div className="flex items-center justify-between gap-3">
-            <SheetTitle className="text-xl font-semibold">
-              {onOpenDay ? (
-                <button
-                  type="button"
-                  data-testid="day-sheet-open-day"
-                  onClick={() => onOpenDay(date)}
-                  className="inline-flex items-center gap-1 rounded-md transition-colors hover:text-foreground/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {formatShortDate(date, lang)}
-                  <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
-                </button>
-              ) : formatShortDate(date, lang)}
-            </SheetTitle>
-            <SheetClose
-              aria-label={lang === 'zh' ? '关闭' : 'Close'}
-              className="-mr-1 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X size={18} aria-hidden />
-            </SheetClose>
-          </div>
-        </SheetHeader>
-
-        <div className="min-h-0 flex-1 overflow-y-auto py-4 space-y-4">
+    // The shared sheet (pm audit #37): the date (opens the full day) and a
+    // borderless ×, then the day's list. No expand or "Edit" (owner, 2026-12-24).
+    // The height follows the content, so an empty day stays short.
+    <SheetShell
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) resetAndClose();
+        onOpenChange(isOpen);
+      }}
+      label={formatShortDate(date, lang)}
+      desktopWidthClassName="w-[min(520px,calc(100vw-2rem))]"
+      title={onOpenDay ? (
+        <button
+          type="button"
+          data-testid="day-sheet-open-day"
+          onClick={() => onOpenDay(date)}
+          className="inline-flex items-center gap-1 rounded-md transition-colors hover:text-foreground/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {formatShortDate(date, lang)}
+          <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
+        </button>
+      ) : formatShortDate(date, lang)}
+    >
+        <div className="space-y-4 px-5 pb-2 pt-2">
           {/* Hidden file input */}
           <input
             ref={fileInputRef}
@@ -268,7 +248,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                       )}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-2 bg-popover z-50" align="start">
+                  <PopoverContent className="z-[210] w-auto p-2 bg-popover" align="start">
                     <EmojiGrid
                       emojis={emojis}
                       value={selectedEmoji}
@@ -336,7 +316,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
                         <MapPin size={16} />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-80 p-0 bg-transparent border-0 shadow-none z-50" align="start">
+                    <PopoverContent className="z-[210] w-80 p-0 bg-transparent border-0 shadow-none" align="start">
                       <LocationPopover
                         presentation="popover"
                         onSelect={setSelectedLocation}
@@ -470,7 +450,6 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
 
           {!isEmpty && !showAddForm && addButton}
         </div>
-      </SheetContent>
-    </Sheet>
+    </SheetShell>
   );
 }
