@@ -885,6 +885,12 @@ Owner (iPhone, dark, en), on Map → New York → a place: "纯流水账嘛…�
 - **Rejected:** boxed group headers and boxed cards inside them, the big coloured visit count, truncated names and meta, the underline sort toggle, one bordered card per visit, a "View that day" link on every visit.
 - Synthetic repro: `/demo-app?fixture=places` (messy saved names in one neighbourhood; not anyone's data).
 
+## Upcoming rows and empty state (PM audit #13, #14; 2026-12-30)
+- **Deadlines** are Plan-shaped rows (`dues/DeadlineRow.tsx`): a round ink ring on the left, the serif title (wraps, never cut), one muted handwritten meta line. No grey card, no dividers, no coloured emoji disc, no square checkbox on the right. Tapping the title still opens the full DueCard (steps, reminders, links, delete).
+- **Meta line** is the Plan dues strip's date word (`relativeDue`): "today", "tomorrow", "Fri", "Apr 20", "yesterday". Older past dates are just the date ("Apr 3"), never "due 3 days ago". A timed deadline today adds its 24h time ("today · 21:00"). Steps add "· 2/5". A done row has no date (the ring already says done).
+- **Empty state** on Deadlines and Habits: one handwritten muted line top-left (`font-handwriting text-subhead text-muted-foreground`), no icon, not centred in a void.
+- **Rejected:** "Apr 7 · due 1d ago", "2 days left", red "urgent" meta, the title-guessed emoji disc (`pickDeadlineIcon` and its hex tones are deleted).
+
 ## Drawer and Calendar tidy (PM audit #15, #16, #18, #20; 2026-12-30)
 - **Drawer:** the wordmark is never cut with "…". There is no Chinese brand name, so "Evidence of life" stays in English in zh too, at its current size; if the brand face has not loaded it wraps to a second line rather than truncating. Opening the drawer focuses the drawer itself, not the lit line, so the orange focus ring shows only when the keyboard moves focus. The lit line is the soft `bg-muted` fill with no border. Nav words are regular weight in zh and en.
 - **Calendar views:** no default-view pin. The calendar opens on the last view picked in the switcher (same stored key, so an existing default carries over).
