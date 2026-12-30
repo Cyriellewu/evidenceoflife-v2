@@ -67,7 +67,7 @@ describe('Day route sheet open/close', () => {
       // (The second week strip is gone — pm-23 — so use the period tabs.)
       fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
       expect(screen.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
-      fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close day route' }));
       expect(onClose).toHaveBeenCalledTimes(i + 1);
       unmount();
       // Every map that was made is gone, nothing is left in the page, and no

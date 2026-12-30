@@ -9,12 +9,12 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useAuth } from '@/hooks/useAuth';
 import { anchoredToday, DEMO_DAY_STR } from '@/lib/demoAnchor';
 import { useDateLocale } from '@/hooks/useDateLocale';
+import { formatClockTime } from '@/lib/timeFormat';
 import { Calendar } from '@/components/ui/calendar';
 import { PageHeader } from '@/components/ui/page-header';
 import { PeriodSwitcher } from '@/components/PeriodSwitcher';
 import { PERIODS_WITH_DAY, PERIOD_LABEL } from '@/lib/periods';
 import { DoodleNode, DoodleUnderline, DoodleWavyLine } from '@/components/DoodleCircle';
-import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { WashiTape } from '@/components/views/today/RecapScrapbook';
 import { tiltFor } from '@/components/views/today/recapLayout';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -530,19 +530,19 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
       <PageHeader
         variant="sheet"
         className="border-b border-border/40 !pr-5 !pt-[max(0.75rem,env(safe-area-inset-top))]"
-        leading={
-          // Same back control as the place sheet.
+        // Sheet header: the title on the left, a borderless × on the right (no pointed back).
+        right={
           <button
             type="button"
             onClick={onClose}
-            className="-ml-1.5 flex h-8 items-center text-callout text-primary active:opacity-50"
+            aria-label={zh ? '关闭路线' : 'Close day route'}
+            className="-my-2 -mr-2.5 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground active:opacity-50"
           >
-            <ChevronLeft size={22} strokeWidth={2.4} className="-mr-0.5" />
-            {zh ? '足迹' : 'Map'}
+            <X size={20} />
           </button>
         }
         title={range ? (
-          <span className="flex items-center gap-0.5">
+          <span className="-ml-2.5 flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => moveRange(-1)}
@@ -551,9 +551,8 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
             >
               <ChevronLeft size={20} />
             </button>
-            <span className="relative min-w-[6.5rem] px-1 text-center text-callout font-semibold text-foreground" aria-live="polite">
+            <span className="min-w-[6.5rem] px-1 text-center text-foreground" aria-live="polite">
               {periodLabel}
-              <DoodleUnderline key={`${range}:${anchor}`} variant={anchor.length + (bounds?.start.charCodeAt(6) ?? 0)} />
             </span>
             <button
               type="button"
@@ -572,12 +571,9 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
               <button
                 type="button"
                 aria-label={zh ? `选择日期，当前 ${dayLabel}` : `Choose a day, showing ${dayLabel}`}
-                className="relative inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-1 text-callout font-semibold text-foreground active:opacity-60"
+                className="-ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-foreground active:opacity-60"
               >
-                <span className="relative">
-                  {dayLabel}
-                  <DoodleUnderline key={dayKey} variant={parseISO(dayKey).getDate()} />
-                </span>
+                <span>{dayLabel}</span>
                 <CalendarDays size={15} className="text-muted-foreground" aria-hidden />
               </button>
             </PopoverTrigger>
@@ -642,7 +638,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
               <span className="mt-0.5 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-caption2 font-semibold text-primary-foreground">{selectedNo}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-headline text-foreground">{selectedStop.place}</p>
-                {selectedStop.t > 0 && <p className="text-footnote tabular-nums text-muted-foreground">{formatDate(new Date(selectedStop.t), 'p')}</p>}
+                {selectedStop.t > 0 && <p className="text-footnote tabular-nums text-muted-foreground">{formatClockTime(new Date(selectedStop.t))}</p>}
               </div>
               <button
                 type="button"
@@ -719,9 +715,9 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
                     s.id === selectedId && 'bg-primary/[0.07]',
                   )}
                 >
-                  {/* The time is ticked in by hand: a short wobbly stroke under it. */}
-                  <span className="relative w-14 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">
-                    {s.t ? <span className="relative inline-block">{formatDate(new Date(s.t), 'p')}<DoodleUnderline animate={false} variant={i} className="opacity-60" /></span> : ''}
+                  {/* 24-hour time, plain (no hand-drawn underline). */}
+                  <span className="w-14 shrink-0 pt-0.5 text-right text-footnote tabular-nums text-muted-foreground">
+                    {s.t ? formatClockTime(new Date(s.t)) : ''}
                   </span>
                   <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center">
                     <DoodleNode color="hsl(var(--primary))" variant={i} className="absolute inset-0 h-5 w-5" />
@@ -730,10 +726,7 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-subhead leading-snug text-foreground">{s.place}</span>
                     {s.text && (
-                      <span className="mt-0.5 flex items-start gap-1 text-footnote leading-snug text-muted-foreground">
-                        {s.emoji && <span className="flex-shrink-0 leading-none"><DoodleEmoji emoji={s.emoji} /></span>}
-                        <span className="line-clamp-3 break-words">{s.text}</span>
-                      </span>
+                      <span className="mt-0.5 line-clamp-3 break-words text-footnote leading-snug text-muted-foreground">{s.text}</span>
                     )}
                   </span>
                   {s.photos[0] && (

@@ -532,16 +532,6 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
 
   const currentYear = getYear(currentDate);
 
-  const dayEventCount = useMemo(() => {
-    if (viewMode !== 'day') return 0;
-    const dateStr = format(currentDate, 'yyyy-MM-dd');
-    const todosCount = effectiveTodos.filter(t => t.date === dateStr && !t.date.startsWith('_due_')).length;
-    const importedCount = importedEvents.filter(e => format(parseISO(e.start_time), 'yyyy-MM-dd') === dateStr).length;
-    const record = dayRecords.get(dateStr);
-    const momentsCount = record ? record.moments.length : 0;
-    return todosCount + importedCount + momentsCount;
-  }, [viewMode, currentDate, effectiveTodos, importedEvents, dayRecords]);
-
   // Navigation helpers
   const navigateBack = () => {
     if (viewMode === 'day' || viewMode === 'week') pageTime('right');

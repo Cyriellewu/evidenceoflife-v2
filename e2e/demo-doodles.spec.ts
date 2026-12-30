@@ -31,11 +31,21 @@ test.describe('demo doodles', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
-  test('the distribution chart is hand-drawn and sits above the recap stream', async ({ page }) => {
+  test('phone Recap opens on the one stats line: no hour chart under it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/demo-app');
     await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
     await switchToRecap(page);
+    await expect(page.getByTestId('recap-stream').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('recap-stats-line').first()).toHaveText(/^\d+ moments · (\d+h )?\d+m focused$/);
+    await expect(page.getByTestId('recap-distribution')).toHaveCount(0);
+  });
+
+  test('desktop: the distribution chart is hand-drawn and sits above the recap stream', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/demo-app');
+    await expect(page.getByText('Public demo').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('today-mode-toggle-recap').first().click();
     const stream = page.getByTestId('recap-stream').first();
     await expect(stream).toBeVisible({ timeout: 20_000 });
     const block = page.getByTestId('recap-distribution').first();
