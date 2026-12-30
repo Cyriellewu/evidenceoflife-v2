@@ -65,6 +65,7 @@ import { FocusRecapPrompt, type FocusRecapDraft } from '@/components/FocusRecapP
 import { getTimerLayout } from '@/lib/timerLayout';
 import { focusSavedText, saveFocusNote } from '@/lib/focusNote';
 import { useTimerPillReserve } from '@/lib/timerPillReserve';
+import { useComposerLift } from '@/lib/composerLift';
 import { scrollToTask } from '@/lib/scrollToTask';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 import { isPhotoReorderOnly } from '@/components/composer/photoReorder';
@@ -730,6 +731,8 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
   const shellTimerVisible = showShellTimer && !pillCovered && (activeTimerTodos.length > 0 || runningSteps.length > 0) && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet);
   // Scroll areas keep the pill's height free at the bottom (pm-05).
   useTimerPillReserve(shellTimerRef, shellTimerVisible);
+  // Phone: a composer grown to several lines lifts the pill above it instead of sliding under it.
+  const composerLift = useComposerLift(isMobile && shellTimerVisible);
 
   return (
     <div className="nav-shell relative h-screen flex overflow-hidden" data-nav-open={mobileNavOpen ? 'true' : 'false'}>
@@ -1100,9 +1103,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
           className="fixed right-4 z-[49] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-6"
           style={{
             pointerEvents: 'auto',
-            // Phone: float just above the bottom dock / composer so neither is covered.
+            // Phone: float just above the bottom dock / composer so neither is covered, and above a
+            // composer that has grown to several lines (its measured top).
             ...(isMobile
-              ? { bottom: 'calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px) + 0.5rem)' }
+              ? { bottom: `max(calc(max(4.75rem, calc(4.25rem + env(safe-area-inset-bottom))) + var(--today-switcher-h, 0px) + 0.5rem), ${composerLift}px)` }
               : {}),
           }}
         >

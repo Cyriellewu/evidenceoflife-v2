@@ -100,6 +100,59 @@ function toFeatures(geojson: GeoJSON.GeoJsonObject, props: GeoJSON.GeoJsonProper
   return [{ type: 'Feature', geometry: geojson as GeoJSON.Geometry, properties: props }];
 }
 
+/** No basemap tile by then means the tile host is unreachable (pm audit #28). */
+export const BASEMAP_TIMEOUT_MS = 12_000;
+/** Failed basemap tiles, before any tile drew, that count as "the host is blocked". */
+const BASEMAP_TILE_ERRORS = 3;
+
+/**
+ * Calls `onFail` once when the basemap cannot draw: the style fails to load,
+ * its first tiles all fail, or nothing has drawn after BASEMAP_TIMEOUT_MS.
+ * A loaded style with no tiled basemap source counts as drawn.
+ * Without it a blocked tile host left a blank frame with only the replay
+ * button (pm audit #28). Once one basemap tile has drawn it never fires, so a
+ * later dropped tile keeps the working globe.
+ */
+export function watchBasemap(m: MapLibreMap, onFail: () => void, cleanups: Array<() => void>): void {
+  let drawn = false;
+  let failed = false;
+  let tileErrors = 0;
+  // Our own GeoJSON sources (pins, arcs, boundaries) also emit tiles; they are not the basemap.
+  const isBasemap = (sourceId?: string) => !!sourceId && !sourceId.startsWith('life-');
+  const fail = () => {
+    if (drawn || failed) return;
+    failed = true;
+    clearTimeout(timer);
+    onFail();
+  };
+  const timer = setTimeout(fail, BASEMAP_TIMEOUT_MS);
+  cleanups.push(() => clearTimeout(timer));
+  // A style with no tiled basemap source (e.g. a plain background) has nothing
+  // to wait for: once it loads, the globe is drawn.
+  m.on('load', () => {
+    const sources = Object.keys(m.getStyle?.()?.sources ?? {}).filter(isBasemap);
+    if (sources.length === 0) {
+      drawn = true;
+      clearTimeout(timer);
+    }
+  });
+  m.on('data', (e: { dataType?: string; sourceId?: string; tile?: unknown }) => {
+    if (e.dataType === 'source' && e.tile && isBasemap(e.sourceId)) {
+      drawn = true;
+      clearTimeout(timer);
+    }
+  });
+  m.on('error', (e: { sourceId?: string; error?: { message?: string } }) => {
+    if (drawn || failed) return;
+    if (isBasemap(e.sourceId)) {
+      if (++tileErrors >= BASEMAP_TILE_ERRORS) fail();
+    } else if (!e.sourceId && !m.isStyleLoaded()) {
+      console.warn('Globe basemap unavailable', e.error?.message);
+      fail();
+    }
+  });
+}
+
 /**
  * The Life Map as a 3D globe (MapLibre globe projection on the free
  * OpenFreeMap vector style). Zooming in flattens it into the regular map.
@@ -189,6 +242,7 @@ export function LifeGlobe({ cities, boundaries, maxVisits, focus, lang, onEnterC
       map.on('styledata', collapseAttribution);
       popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10, className: 'life-globe-popup' });
       const m = map;
+      watchBasemap(m, () => { if (!cancelled) latest.current.onFail(); }, cleanups);
 
       const applyAtmosphere = () => {
         // Space matches the page background; the glow borrows the accent.

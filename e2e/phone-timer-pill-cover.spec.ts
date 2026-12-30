@@ -82,6 +82,29 @@ test.describe('Timer pill never covers content @phone', () => {
     await expect(pill(page)).toHaveCount(1);
   });
 
+  // A draft that grows to several lines used to slide under the pill (it rested at a fixed
+  // height that fits a one-line composer). The pill now rests above the composer's measured top.
+  for (const where of ['Habits', 'Deadlines', 'Notes'] as const) {
+    test(`a four-line draft on ${where} stays clear of the pill`, async ({ page }) => {
+      await startTimer(page);
+      if (where === 'Notes') await openNotesFromDay(page);
+      else {
+        await openFromPlan(page, 'Upcoming');
+        if (where === 'Habits') await page.getByRole('tab', { name: 'Habits' }).click();
+      }
+      const composer = page.locator('main [data-testid="composer-box"]').filter({ visible: true }).last();
+      await composer.locator('textarea').first().click();
+      await page.keyboard.type('line one');
+      for (const line of ['line two', 'line three', 'line four']) {
+        await page.keyboard.press('Shift+Enter');
+        await page.keyboard.type(line);
+      }
+      await expect(composer.locator('textarea').first()).toHaveValue('line one\nline two\nline three\nline four');
+      await settle(pill(page));
+      await expectNoOverlap(pill(page), composer);
+    });
+  }
+
   test('an empty Calendar day opens straight into the add form, and the pill steps aside for the sheet', async ({ page }) => {
     await startTimer(page);
     await goViaNav(page, 'Calendar');
