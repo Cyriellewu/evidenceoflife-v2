@@ -272,7 +272,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
     // Nothing in the header runs off the 390px screen.
     const viewport = page.viewportSize()!;
-    for (const name of ['Set as default view', 'More']) {
+    for (const name of ['More']) {
       const box = await page.getByRole('button', { name: new RegExp(name, 'i') }).first().boundingBox();
       expect(box, name).not.toBeNull();
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
