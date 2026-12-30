@@ -1,6 +1,6 @@
 import { scrollAnchorWithinContainers } from '@/lib/scrollAnchor';
 import { nowScrollTop } from '@/components/Calendar/nowScroll';
-import { DoodleBlockOutline, DoodleNowLine, DoodleWobbleDefs } from '@/components/DoodleCircle';
+import { DoodleNowLine, DoodleWobbleDefs } from '@/components/DoodleCircle';
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { format, parseISO, addDays, isToday } from 'date-fns';
 import { weekStartOf } from '@/lib/weekStart';
@@ -11,7 +11,7 @@ import { ImportedEvent } from '@/hooks/useImportedEvents';
 import { useLanguage } from '@/hooks/useLanguage';
 import { EventDetailPopup } from '@/components/Calendar/EventDetailPopup';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
-import { getActivityAccentColor, getActivityTextColor, getCalendarBlockChrome, getCalendarBlockOutline } from '@/lib/activityColors';
+import { getActivityAccentColor } from '@/lib/activityColors';
 import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { StorageImage } from '@/components/StorageImage';
@@ -20,7 +20,9 @@ import { WeekAgenda } from '@/components/Calendar/WeekAgenda';
 import { useSlotCreateGuard, defaultSlotRange, SLOT_MOVE_THRESHOLD_PX } from '@/components/Calendar/useSlotCreateGuard';
 import { formatClockHM, formatClockTime } from '@/lib/timeFormat';
 import { mergeFocusSessionsIntoTasks, widenSlotToSessions } from '@/lib/focusSessionMerge';
-import { blockHeightPx, titleLinesThatFit, visualMinutes } from '@/components/Calendar/blockFit';
+import { fitColumns, visualMinutes } from '@/components/Calendar/blockFit';
+import { calendarBlockPaint, type CalendarBlockState } from '@/components/Calendar/planBlockPaint';
+import { titleLineCount, wholeLinesPx } from '@/lib/titleFit';
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -40,6 +42,8 @@ export interface TimeEvent {
   location?: string;
   description?: string;
   tags?: string[];
+  /** Plan-timeline paint state (hatched done, grained logged, quiet future). */
+  state?: CalendarBlockState;
 }
 
 interface WeekViewProps {
@@ -133,7 +137,7 @@ function getMomentDisplayTime(moment: Moment): { hour: number; minute: number; d
   };
 }
 
-function assignColumns(events: TimeEvent[]): Array<{ event: TimeEvent; col: number; totalCols: number }> {
+function assignColumns(events: TimeEvent[], minutesOf: (e: TimeEvent) => number = e => visualMinutes(e.durationMinutes, HOUR_HEIGHT)): Array<{ event: TimeEvent; col: number; totalCols: number }> {
   if (events.length === 0) return [];
   const sorted = [...events].sort((a, b) => {
     const aStart = a.startHour * 60 + a.startMinute;
@@ -146,7 +150,7 @@ function assignColumns(events: TimeEvent[]): Array<{ event: TimeEvent; col: numb
 
   for (const ev of sorted) {
     const startMin = ev.startHour * 60 + ev.startMinute;
-    const endMin = startMin + visualMinutes(ev.durationMinutes, HOUR_HEIGHT);
+    const endMin = startMin + minutesOf(ev);
     let placed = false;
     for (let c = 0; c < columns.length; c++) {
       const lastInCol = columns[c][columns[c].length - 1];
@@ -174,7 +178,7 @@ function assignColumns(events: TimeEvent[]): Array<{ event: TimeEvent; col: numb
   for (let i = 0; i < sorted.length; i++) {
     for (let j = i + 1; j < sorted.length; j++) {
       const aStart = sorted[i].startHour * 60 + sorted[i].startMinute;
-      const aEnd = aStart + visualMinutes(sorted[i].durationMinutes, HOUR_HEIGHT);
+      const aEnd = aStart + minutesOf(sorted[i]);
       const bStart = sorted[j].startHour * 60 + sorted[j].startMinute;
       if (bStart < aEnd) union(sorted[i].id, sorted[j].id);
     }
@@ -221,6 +225,20 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
   const [selectedEvent, setSelectedEvent] = useState<TimeEvent | null>(null);
   const [selectedEventDate, setSelectedEventDate] = useState<string | null>(null);
 
+  // Width of the seven day columns, so a block can grow to hold its whole wrapped title.
+  const daysRef = useRef<HTMLDivElement>(null);
+  const [dayWidthPx, setDayWidthPx] = useState(0);
+  useLayoutEffect(() => {
+    const el = daysRef.current;
+    if (!el) return undefined;
+    const measure = () => setDayWidthPx(el.clientWidth / 7);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [agenda]);
+
   const dayEventsMap = useMemo(() => {
     const map = new Map<string, TimeEvent[]>();
     weekDays.forEach(day => {
@@ -242,6 +260,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
             durationMinutes: duration,
             color: getActivityAccentColor({ title: e.title, fallback: 'hsl(var(--accent))', isDarkMode }) || 'hsl(var(--accent))',
             type: 'imported',
+            state: e.is_completed ? 'done' : parseISO(e.end_time || e.start_time) <= new Date() ? 'logged' : 'future',
             location: e.location || undefined,
             description: e.description || undefined,
           });
@@ -267,6 +286,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
             durationMinutes: display.durationMinutes,
             color,
             type: 'todo',
+            state: t.is_completed ? 'done' : t.timer_started_at ? 'logged' : 'future',
             tags: t.tags,
           });
         });
@@ -288,6 +308,7 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
             color,
             hasPhotos: m.photos && m.photos.length > 0,
             type: 'moment',
+            state: 'logged',
             emoji: m.emoji,
             photos: m.photos?.length > 0 ? m.photos : undefined,
             location: m.location?.name,
@@ -464,11 +485,23 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
             </div>
           ))}
 
-          <div className="absolute left-12 right-0 top-0 bottom-0 flex">
+          <div ref={daysRef} className="absolute left-12 right-0 top-0 bottom-0 flex">
             {weekDays.map(day => {
               const dateStr = format(day, 'yyyy-MM-dd');
               const events = dayEventsMap.get(dateStr) || [];
-              const positioned = assignColumns(events);
+              // Narrow columns: the title wraps onto as many lines as it needs and the
+              // block grows to hold them (14px over 17.5px lines), never "…".
+              const positioned = fitColumns(
+                events,
+                assignColumns,
+                (e, columnWidthPx) => {
+                  const textWidthPx = columnWidthPx - 16 - (e.photos?.length && columnWidthPx >= dayWidthPx - 1 ? 22 : 0);
+                  const lines = titleLineCount(e.title, textWidthPx, 14);
+                  return lines <= 1 ? 0 : 10 + lines * 17.5;
+                },
+                dayWidthPx,
+                HOUR_HEIGHT,
+              );
               const dayIsToday = isToday(day);
 
               return (
@@ -480,69 +513,43 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
                   )}
                   onPointerDown={(e) => handleColumnPointerDown(day, e)}
                 >
-                  {positioned.map(({ event: e, col, totalCols }) => {
+                  {positioned.map(({ event: e, col, totalCols, heightPx }) => {
                     const topPx = (e.startHour * 60 + e.startMinute) / 60 * HOUR_HEIGHT;
-                    const heightPx = blockHeightPx(e.durationMinutes, HOUR_HEIGHT);
                     const widthPct = 100 / totalCols;
                     const leftPct = col * widthPct;
-                    const widthPx = `calc(${widthPct}% - 2px)`;
-                    const hasPhoto = !!e.photos?.[0];
                     // A narrow side-by-side block gives the photo's room to the title.
-                    const showPhotoThumb = hasPhoto && heightPx >= 18 && totalCols === 1;
-                    const titleLines = titleLinesThatFit(heightPx, 17.5);
-                    const showPhotoCover = hasPhoto && heightPx >= 34;
-                    const thumbSize = heightPx >= 84 ? 40 : heightPx >= 56 ? 28 : 18;
+                    const showPhotoThumb = !!e.photos?.[0] && totalCols === 1;
+                    const paint = calendarBlockPaint(e.id, e.color, isDarkMode, e.state ?? 'logged');
 
                     return (
                       <div
                         key={e.id}
-                        className="absolute overflow-hidden z-10 cursor-pointer rounded-[14px] px-1.5 py-1 transition-all hover:brightness-[1.02]"
+                        data-calendar-block="true"
+                        className="absolute z-10 cursor-pointer transition-all hover:brightness-[1.02]"
                         style={{
                           top: `${topPx}px`,
                           height: `${heightPx}px`,
                           left: `calc(${leftPct}% + 1px)`,
-                          width: widthPx,
-                          ...getCalendarBlockChrome(e.color, isDarkMode),
-                          // Hand-drawn outline replaces the hairline; keep its 1px so nothing shifts.
-                          border: '1px solid transparent',
+                          width: `calc(${widthPct}% - 2px)`,
                         }}
                         onPointerDown={(ev) => ev.stopPropagation()}
                         onClick={(ev) => { ev.stopPropagation(); setSelectedEvent(e); setSelectedEventDate(dateStr); }}
                       >
-                  <DoodleBlockOutline color={getCalendarBlockOutline(e.color, isDarkMode)} radius={14} />
-                        {showPhotoCover && (
-                          <>
-                            <StorageImage
-                              src={e.photos?.[0]}
-                              alt={e.title}
-                              className="absolute inset-0 h-full w-full object-cover opacity-25"
-                            />
-                            <div className="absolute inset-0 bg-background/55" />
-                          </>
-                        )}
-                        <div className="relative z-10 flex items-start gap-1">
+                        <div data-testid="calendar-block-fill" className="absolute inset-0 overflow-hidden" style={paint.style}>{paint.texture}</div>
+                        {paint.outline}
+                        <div className="relative z-10 flex h-full items-start gap-1 overflow-hidden px-1.5 py-1">
                           {showPhotoThumb && (
                             <StorageImage
                               src={e.photos?.[0]}
                               alt={e.title}
-                              className="rounded-[6px] object-cover flex-shrink-0 border border-white/60"
-                              style={{ width: thumbSize, height: thumbSize }}
+                              className="h-5 w-5 flex-shrink-0 rounded-md border border-background/70 object-cover shadow-sm"
                             />
                           )}
+                          {/* The block is tall enough for the whole wrapped title (fitColumns): never "…" (pm audit #6). */}
                           <p
                             data-testid="week-block-title"
                             className="min-w-0 leading-tight"
-                            style={{
-                              fontSize: '14px',
-                              fontWeight: 500,
-                              color: getActivityTextColor(e.color, isDarkMode, 'strong'),
-                              // Wrap over the lines that fit, never one line + "…" (pm audit #6).
-                              display: '-webkit-box',
-                              WebkitLineClamp: titleLines,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                              overflowWrap: 'anywhere',
-                            }}
+                            style={{ ...paint.titleStyle, fontSize: '14px', whiteSpace: 'normal', overflowWrap: 'anywhere', overflow: 'hidden', maxHeight: wholeLinesPx(heightPx - 10, 17.5) }}
                           >
                             {e.title}
                           </p>

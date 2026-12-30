@@ -729,16 +729,18 @@ export function getTagIcon(tags?: string[], title?: string): string | undefined 
 }
 
 /* Column assignment for overlapping blocks */
-export function assignColumns(blocks: TimeBlock[]) {
+export function assignColumns(blocks: TimeBlock[], minSpanMinOf?: (block: TimeBlock) => number) {
   const COLLISION_BUFFER_MIN = 2;
   // Blocks shorter than roughly one visual row are still rendered with a
   // readable minimum height. Reserve the same footprint in the column packer
   // so back-to-back 1–10 minute entries sit side-by-side instead of painting
   // their labels on top of each other.
-  const MIN_READABLE_SPAN_MIN = 20;
+  const MIN_READABLE_SPAN_MIN_DEFAULT = 20;
   type Segment = { start: number; end: number };
   const getSegments = (block: TimeBlock): Segment[] => {
     const segments: Segment[] = [];
+    // A block that grew to hold its wrapped title reserves that taller span too.
+    const MIN_READABLE_SPAN_MIN = Math.max(MIN_READABLE_SPAN_MIN_DEFAULT, minSpanMinOf?.(block) ?? 0);
 
     if (block.planStartMin != null && block.planEndMin != null) {
       segments.push({ start: block.planStartMin, end: Math.max(block.planEndMin, block.planStartMin + MIN_READABLE_SPAN_MIN) });

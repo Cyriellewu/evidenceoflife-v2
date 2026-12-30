@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import { DoodleEmoji } from '@/components/DoodleEmoji';
 import { parseISO, format, isToday as isTodayFn } from 'date-fns';
 import { Clock, Check, X, Plus, CalendarDays, Trash2, ArrowLeft, Timer, RotateCcw, Lock } from 'lucide-react';
@@ -79,6 +79,7 @@ import {
   type TimeBlock,
   type SlotKey,
 } from './planTimeline/planTimelinePrimitives';
+import { fitTitlesInColumns, titleLineCount, wholeLinesPx } from '@/lib/titleFit';
 import { buildPlanBlocks } from './planTimeline/buildPlanBlocks';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -461,7 +462,50 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     });
   }, [planBlocks, activeTimerIds, liveEndMinFor]);
 
-  const positioned = useMemo(() => assignColumns(blocksForColumns), [blocksForColumns]);
+  // No truncated titles (pm audit #6): a block too short for its wrapped title
+  // grows to hold it, Apple-Calendar style, without ever covering the next block
+  // (see fitTitlesInColumns). Without a measured width (first paint, tests) the
+  // blocks keep their time-based height.
+  const [timelineAreaWidthPx, setTimelineAreaWidthPx] = useState(0);
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return undefined;
+    const measure = () => setTimelineAreaWidthPx(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const { positioned, titleFitPx } = useMemo(() => {
+    const lanesPx = timelineAreaWidthPx - railWidthPx;
+    // Title at 15px over 19px lines, plus the block's padding, icon and photo.
+    const needPx = (b: TimeBlock, visibleCols: number) => {
+      if (lanesPx <= 0) return 0;
+      const laneWidthPx = lanesPx / visibleCols - (visibleCols > 1 ? 6 : 0);
+      const iconPx = b.emoji || getTagIcon(b.tags, b.title) ? 22 : 0;
+      if (b.source === 'todo') {
+        const lines = titleLineCount(b.title?.trim() || 'Untitled', laneWidthPx - 28 - iconPx, 15);
+        return lines <= 1 ? 0 : 12 + lines * 19;
+      }
+      // Calendar events and moments: the photo and icon sit inline, the title flows under them.
+      // A tight phone lane gives the photo's room to the title.
+      const photoPx = b.photos?.length && !(isPhone && laneWidthPx < 170) ? 26 : 0;
+      const lines = titleLineCount(b.title?.trim() || 'Untitled', laneWidthPx - 24, 15, iconPx + photoPx);
+      return lines <= 1 ? 0 : 12 + lines * 19;
+    };
+    const { placed, grownPx } = fitTitlesInColumns(
+      grown => assignColumns(blocksForColumns, b => grown(b.id) / PX_PER_MIN),
+      p => ({
+        id: p.block.id,
+        col: p.col,
+        cols: p.visibleCols,
+        topPx: (Math.min(p.block.startMin, p.block.planStartMin ?? Infinity, p.block.actualStartMin ?? Infinity)) * PX_PER_MIN,
+        needPx: needPx(p.block, p.visibleCols),
+      }),
+    );
+    return { positioned: placed, titleFitPx: grownPx };
+  }, [blocksForColumns, timelineAreaWidthPx, railWidthPx, isPhone]);
 
   const blockTitleById = useMemo(() => {
     const map = new Map<string, string>();
@@ -1628,8 +1672,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     const clampedEnd = Math.min(visibleEnd, END_TOTAL_MIN);
     const rawTop = minToY(clampedStart);
     const rawHeight = Math.max(minToY(clampedEnd) - rawTop, 1);
+    /** Height the wrapped title needs (0 = one line fits); the block grows to it, never "…". */
+    const fitPx = titleFitPx.get(block.id) ?? 0;
     /** Keep plan/actual strip heights close to timeline scale (~20m ≈ px) instead of forcing 20px+ */
-    const MIN_PLAN_ACT_BOX_PX = 12;
+    const MIN_PLAN_ACT_BOX_PX = Math.max(12, fitPx);
     const planSegH = Math.max(
       minToY(Math.min(planEnd, END_TOTAL_MIN)) - minToY(Math.max(planStart, axisStartMin)),
       MIN_PLAN_ACT_BOX_PX,
@@ -1640,8 +1686,16 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     );
     /** Todo outer shell was min 40px + thick handles; keep short tasks closer to true timeline height */
     const outerMinH = isTodo ? (isEditable ? 23 : 22) : 28;
-    const height = Math.max(rawHeight, outerMinH);
+    // A grown todo must still contain its grown plan / actual boxes.
+    const fitBottomPx = fitPx > 0 && isTodo
+      ? Math.max(
+          showPlan ? minToY(Math.max(planStart, axisStartMin)) - rawTop + planSegH : 0,
+          showActual ? minToY(Math.max(actualStart, axisStartMin)) - rawTop + actSegH : 0,
+        )
+      : fitPx;
+    const height = Math.max(rawHeight, outerMinH, fitBottomPx);
     const shouldAnchorCompletedActualToEnd =
+      fitPx === 0 &&
       block.isCompleted &&
       hasActual &&
       !isTimerActive &&
@@ -1753,8 +1807,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             role="button"
             tabIndex={0}
             data-block-title="true"
-            className="min-w-0 flex-1 truncate leading-none cursor-text"
-            style={{ fontSize, fontWeight: 500, color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))' }}
+            className="min-w-0 flex-1 leading-tight cursor-text"
+            style={{ fontSize, fontWeight: 500, overflowWrap: 'anywhere', color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))' }}
             onPointerDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); setEditingBlockId(block.id); setEditingBlockTitle(block.title || ''); }}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); setEditingBlockId(block.id); setEditingBlockTitle(block.title || ''); } }}
@@ -1872,30 +1926,33 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           {!showsDone && !isFuture && <DoodleCrayonOverlay color={colorWithAlpha(isDarkMode ? LOGGED_GRAIN_ALPHA_DARK : LOGGED_GRAIN_ALPHA_LIGHT)} radius={cornerCss} />}
           {isInProgress && <div className="absolute top-0 left-0 right-0 pointer-events-none transition-all duration-1000" style={{ height: `${fillPct}%`, backgroundColor: tintedCard(isDarkMode ? 0.1 : 0.075), borderRadius: topCornerCss }} />}
           {compactSessionLayout ? (
-            <div className={cn("absolute inset-0 z-10 flex items-center", tightPill ? "px-2" : "px-3")}>
+            // `safe center`: a title taller than the pill starts at the top, never cut above it.
+            <div className={cn("absolute inset-0 z-10 flex", tightPill ? "px-2" : "px-3")} style={{ alignItems: 'safe center' }}>
               <div className={cn("flex min-w-0 w-full items-center", tightPill ? "gap-1.5" : "gap-2")}>
-                {block.photos?.[0] && !(tightPill && laneWidthPx < 120) && (
-                  <StorageImage
-                    src={block.photos[0]}
-                    alt=""
-                    className="h-5 w-5 flex-shrink-0 rounded-md border border-background/70 object-cover shadow-sm"
-                  />
-                )}
-                {(block.emoji || tagIcon) && (
-                  <span className="flex-shrink-0 leading-none" style={{ fontSize: '14px' }}>
-                    <DoodleEmoji emoji={(block.emoji || tagIcon)!} />
-                  </span>
-                )}
-                {hideTitleTooNarrow ? (
-                  <span className="min-w-0 flex-1" />
-                ) : renderTitle('14px', (
-                  <span
-                    className="min-w-0 flex-1 truncate leading-none"
-                    style={{ fontSize: '14px', fontWeight: 500, color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))' }}
-                  >
-                    {block.title}
-                  </span>
-                ))}
+                {/* Photo, icon and title flow as one line of text, so a wrapped
+                    title uses the full width under them (never "…", pm audit #6). */}
+                <div className="min-w-0 flex-1 overflow-hidden" style={{ fontSize: '14px', lineHeight: '18px', maxHeight: wholeLinesPx(height - 4, 18) }}>
+                  {block.photos?.[0] && !tightPill && (
+                    <StorageImage
+                      src={block.photos[0]}
+                      alt=""
+                      className="-my-px mr-2 inline-block h-5 w-5 rounded-md border border-background/70 object-cover align-middle shadow-sm"
+                    />
+                  )}
+                  {(block.emoji || tagIcon) && (
+                    <span className={cn("inline-block h-[18px] overflow-visible align-top leading-[18px]", tightPill ? "mr-1.5" : "mr-2")} style={{ fontSize: '14px' }}>
+                      <DoodleEmoji emoji={(block.emoji || tagIcon)!} />
+                    </span>
+                  )}
+                  {!hideTitleTooNarrow && renderTitle('14px', (
+                    <span
+                      className="min-w-0"
+                      style={{ fontSize: '14px', fontWeight: 500, overflowWrap: 'anywhere', color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))' }}
+                    >
+                      {block.title}
+                    </span>
+                  ))}
+                </div>
                 {showPillDuration && (
                   <span
                     className="flex-shrink-0 tabular-nums leading-none text-muted-foreground/70"
@@ -1908,18 +1965,21 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
             </div>
           ) : (
             <div className="px-2.5 py-1.5 relative z-10">
-              <div className={cn("flex gap-1.5 min-w-0", eventTitleLines > 1 ? "items-start" : "items-center")}>
-                {block.photos?.[0] && (
+              {/* Photo, icon and title flow as one line of text, so a wrapped
+                  title uses the full width under them (never "…", pm audit #6). */}
+              <div className="min-w-0 overflow-hidden" style={{ fontSize: '15px', lineHeight: `${EVENT_TITLE_LINE_PX}px`, maxHeight: wholeLinesPx(height - 8, EVENT_TITLE_LINE_PX) }}>
+                {block.photos?.[0] && !tightPill && (
                   <StorageImage
                     src={block.photos[0]}
                     alt=""
-                    className="h-7 w-7 flex-shrink-0 rounded-lg border border-background/70 object-cover shadow-sm"
+                    className="-my-px mr-1.5 inline-block h-5 w-5 rounded-md border border-background/70 object-cover align-middle shadow-sm"
                   />
                 )}
-                {(block.emoji || tagIcon) && <span className="flex-shrink-0" style={{ fontSize: '15px' }}><DoodleEmoji emoji={(block.emoji || tagIcon)!} /></span>}
-                {!hideTitleTooNarrow && renderTitle('15px', <span data-title-lines={eventTitleLines} className={cn("min-w-0 break-words", eventTitleLines > 1 ? "overflow-hidden" : "truncate")} style={{ fontSize: '15px', fontWeight: 500, lineHeight: `${EVENT_TITLE_LINE_PX}px`, ...(eventTitleLines > 1 ? { display: '-webkit-box', WebkitBoxOrient: 'vertical' as const, WebkitLineClamp: eventTitleLines } : {}), color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))', textShadow: isDarkMode ? '0 1px 1.5px rgba(0,0,0,0.30)' : undefined }}>{block.title}</span>)}
+                {(block.emoji || tagIcon) && <span className="mr-1.5 inline-block h-[19px] overflow-visible align-top leading-[19px]" style={{ fontSize: '15px' }}><DoodleEmoji emoji={(block.emoji || tagIcon)!} /></span>}
+                {!hideTitleTooNarrow && renderTitle('15px', <span data-title-lines={eventTitleLines} className="min-w-0" style={{ fontSize: '15px', fontWeight: 500, lineHeight: `${EVENT_TITLE_LINE_PX}px`, overflowWrap: 'anywhere', color: isDarkMode ? 'hsl(0 0% 100% / 0.95)' : 'hsl(var(--foreground))', textShadow: isDarkMode ? '0 1px 1.5px rgba(0,0,0,0.30)' : undefined }}>{block.title}</span>)}
               </div>
-              {height > 34 && (
+              {/* A block grown to fit its title has no room promised for the duration. */}
+              {height > 34 && fitPx === 0 && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <span className="tabular-nums text-muted-foreground/70" style={{ fontSize: '13px' }}>{Math.max(1, effectiveEnd - effectiveStart)}m</span>
                 </div>
@@ -2334,7 +2394,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               )}
               {/* Plan-deviation chip — how far the actual start drifted from plan.
                   The clearest "did I stick to my plan?" signal in Both mode. */}
-              {showDeviationChip && actHeight >= 18 && blockWidthPx >= 170 && (
+              {/* Only beside a title it leaves whole: the chip never sits on the name. */}
+              {showDeviationChip && actHeight >= 18 && blockWidthPx >= 170
+                && titleLineCount(block.title || '', blockWidthPx - 28 - 22 - 110, 15) === 1 && (
                 <div
                   data-testid="timeline-delta-chip"
                   className="absolute right-1 top-1 z-20 flex items-center gap-1 px-1.5 py-[1px] font-medium leading-none pointer-events-none whitespace-nowrap"
@@ -2376,7 +2438,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                 <div className="px-2 py-1 relative z-10">
                   <div className="flex items-center gap-1 min-w-0">
                     {(block.emoji || tagIcon) && <span className="flex-shrink-0" style={{ fontSize: '14px' }}><DoodleEmoji emoji={(block.emoji || tagIcon)!} /></span>}
-                    <span className="truncate" style={{ fontSize: '14px', fontWeight: 600, color: 'hsl(var(--foreground))' }}>
+                    <span className="min-w-0 leading-tight" style={{ fontSize: '14px', fontWeight: 600, overflowWrap: 'anywhere', color: 'hsl(var(--foreground))' }}>
                       {block.title}
                     </span>
                   </div>
@@ -2646,7 +2708,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           const compactContentFullShell = veryCompactLayout && contentHeight > 0 && contentHeight <= height - 4;
           // Short frames: top-align with slim padding so overflow clips the
           // meta row, never the title (centered content was cut at both edges).
-          const shortContentFrame = !compactContentFullShell && contentHeight < 56;
+          // A block grown to fit its wrapped title also top-aligns, so the title is never cut at the top.
+          const shortContentFrame = !compactContentFullShell && (contentHeight < 56 || fitPx > 0);
           return (
         <div
           className={cn(
@@ -2671,7 +2734,6 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               return h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ''}` : `${m}m`;
             })();
             const showCombinedBothMeta = displayMode === 'both' && hasPlan && hasActual;
-            const allowWrappedTitle = !narrowLayout && !microLayout && !tallNarrowLayout && height >= 70 && blockWidthPx >= 160;
             const stackTimeMeta =
               compactLayout || narrowLayout || tallNarrowLayout || showCombinedBothMeta;
             /** Planned / Both(plan-only strip): subtitles. Doing view: omit — block geometry is enough */
@@ -2692,7 +2754,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
               <>
                 {veryCompactLayout ? (
                   /* Very compact pills — flex-centered so text sits mid-block, not at top edge */
-                  <div className="absolute inset-x-0 inset-y-0 flex items-center">
+                  <div className="absolute inset-x-0 inset-y-0 flex" style={{ alignItems: 'safe center' }}>
                     <div
                       className={cn(
                         'flex min-w-0 w-full items-center',
@@ -2727,11 +2789,12 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                           (e.currentTarget as HTMLElement).click();
                         }
                       }}
-                      className="min-w-0 flex-1 cursor-text overflow-hidden text-ellipsis whitespace-nowrap leading-tight"
+                      className="min-w-0 flex-1 cursor-text leading-tight"
                       style={{
                         fontSize: ultraShortOuter ? '13px' : microLayout ? '13px' : ultraNarrowLayout ? '14px' : '15px',
                         fontWeight: 500,
-                        lineHeight: 1.08,
+                        lineHeight: 1.2,
+                        overflowWrap: 'anywhere',
                         margin: 0,
                         color: block.isCompleted
                           ? tintedText(0.12)
@@ -2779,14 +2842,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                             (e.currentTarget as HTMLElement).click();
                           }
                         }}
-                        className={cn("min-w-0 cursor-text overflow-hidden text-ellipsis leading-[1.2]", tallNarrowLayout ? "text-center" : "flex-1")}
+                        className={cn("min-w-0 cursor-text leading-[1.2]", tallNarrowLayout ? "text-center" : "flex-1")}
                         style={{
                         fontSize: titleFontSize,
                         fontWeight: 500,
-                        display: allowWrappedTitle ? '-webkit-box' : 'block',
-                        WebkitLineClamp: allowWrappedTitle ? 2 : 'unset',
-                        WebkitBoxOrient: allowWrappedTitle ? 'vertical' : 'unset',
-                        whiteSpace: allowWrappedTitle ? 'normal' : 'nowrap',
+                        overflowWrap: 'anywhere',
                         color: block.isCompleted
                           ? tintedText(0.12)
                           : !block.title?.trim()
