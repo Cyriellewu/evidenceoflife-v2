@@ -46,7 +46,7 @@ import { useWorkTypes } from '@/hooks/useWorkTypes';
 import { WORK_TYPE_META } from '@/lib/workType';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { momentTitle } from '@/components/views/today/todayHelpers';
-import { DoodleBlob, DoodleCircle, DoodleUnderline } from '@/components/DoodleCircle';
+import { DoodleBlob, DoodleCircle } from '@/components/DoodleCircle';
 import { EventDetailPopup, type CalendarEvent } from '@/components/Calendar/EventDetailPopup';
 import { useHeaderHideOnScroll } from '@/components/Calendar/useHeaderHideOnScroll';
 import { dayBlobStyle, dayCategories } from '@/components/Calendar/dayBlob';
@@ -435,10 +435,12 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   }, [searchQuery, dayRecords, effectiveTodos, importedEvents]);
 
   // The single switch point for Day / Week / Month / Year (switcher and swipes).
+  // The last chosen view is remembered (same key the old default-view pin wrote).
   const changeViewMode = useCallback((next: ViewMode) => {
     setSlide(`view-${viewSlideDirection(viewMode, next)}`);
     setPageSlide(undefined);
     setViewMode(next);
+    try { localStorage.setItem('calendar-default-view', next); } catch { /* private mode */ }
   }, [viewMode]);
 
   // `up`/`down` slide vertically (month grid swipe); `sideways` slides horizontally.
@@ -601,13 +603,13 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
                 </h1>
               </span>
               )}
-              {/* Quiet chevrons for Month/Year. Day and Week page by swiping, so on
-                  phones they have none; desktop keeps them for mouse and keyboard. */}
+              {/* Quiet chevrons for Week/Month/Year on desktop only. Every view pages by
+                  swiping, so phones have none (one rule, pm audit #18); Day has none at all. */}
  {viewMode !== 'day' && (<>
-              <button onClick={navigateBack} aria-label="Previous" className={cn('ml-1.5 flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', (viewMode === 'week' || monthSmall) && 'hidden md:inline-flex')}>
+              <button onClick={navigateBack} aria-label="Previous" className="ml-1.5 flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground hidden md:inline-flex">
                 <ChevronLeft size={16} />
               </button>
-              <button onClick={navigateForward} aria-label="Next" className={cn('flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground', (viewMode === 'week' || monthSmall) && 'hidden md:inline-flex')}>
+              <button onClick={navigateForward} aria-label="Next" className="flex-shrink-0 rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-foreground hidden md:inline-flex">
                 <ChevronRight size={16} />
               </button>
               </>)}
@@ -653,7 +655,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
             </div>
           );
           const switcher = (
-            <ViewSwitcher viewMode={viewMode} onViewModeChange={changeViewMode} onSetDefault={(mode) => { try { localStorage.setItem('calendar-default-view', mode); } catch { /* private mode */ } }} />
+            <ViewSwitcher viewMode={viewMode} onViewModeChange={changeViewMode} />
           );
           if (mobileNavSlot) {
             return (
@@ -1035,10 +1037,8 @@ function YearMiniMonth({ month, recordedDates, dayEvents, lang, today, onMonthCl
           isCurrentMonthCard ? 'text-primary' : 'text-foreground',
         )}
       >
-        <span className="relative inline-block pb-1">
-          {format(month, 'MMMM')}
-          <DoodleUnderline variant={month.getMonth()} animate={false} strokeWidth={1.6} />
-        </span>
+        {/* Plain month name; this month in accent (pm audit #18: no wavy underline). */}
+        {lang === 'zh' ? `${month.getMonth() + 1}月` : format(month, 'MMMM')}
       </button>
 
       <div className="grid grid-cols-7 mb-1">

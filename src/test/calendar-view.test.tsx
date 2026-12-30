@@ -88,7 +88,7 @@ describe('CalendarView: one place to switch views', () => {
     expect(screen.getByTestId('day-view')).toBeInTheDocument();
   });
 
-  it('the switcher is the shared slashed words (no underline), with the default-view pin beside it', () => {
+  it('the switcher is the shared slashed words (no underline), with no default-view pin beside it', () => {
     render(<CalendarView {...baseProps} />);
     const wrap = screen.getByTestId('calendar-view-switcher');
     const seg = within(wrap).getByRole('tablist', { name: 'Calendar view' });
@@ -96,7 +96,8 @@ describe('CalendarView: one place to switch views', () => {
     expect(seg).toHaveTextContent('Day/Week/Month/Year');
     expect(within(wrap).queryByTestId('sliding-segmented')).toBeNull();
     expect(within(wrap).queryByTestId('sliding-ink')).toBeNull();
-    expect(within(wrap).getByTestId('default-view-pin')).toBeInTheDocument();
+    expect(within(wrap).queryByTestId('default-view-pin')).toBeNull();
+    expect(within(wrap).queryByRole('button')).toBeNull();
   });
 
   it('swiping sideways on Month and Year pages through time and never changes the view', () => {
@@ -260,8 +261,8 @@ describe('CalendarView: phone header', () => {
     const slot = mountPhoneSlot();
     render(<CalendarView {...baseProps} />);
     expect(within(slot).getByRole('tablist', { name: 'Calendar view' })).toBeInTheDocument();
-    // Star stays next to the switcher.
-    expect(within(slot).getByRole('button', { name: /default view/i })).toBeInTheDocument();
+    // No default-view pin beside it: the last chosen view is remembered.
+    expect(within(slot).queryByRole('button', { name: /default view/i })).toBeNull();
     // Nothing else competes for width.
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Import calendar' })).toBeNull();
@@ -276,17 +277,21 @@ describe('CalendarView: phone header', () => {
   });
 });
 
-describe('ViewSwitcher default-view control', () => {
-  it('uses a hand-drawn pin instead of a star glyph and fills it once set', async () => {
-    const { render, screen, fireEvent } = await import('@testing-library/react');
-    const { ViewSwitcher } = await import('@/components/Calendar/ViewSwitcher');
-    try { localStorage.removeItem('calendar-default-view'); } catch { /* ignore */ }
-    render(<ViewSwitcher viewMode="week" onViewModeChange={() => {}} onSetDefault={() => {}} />);
-    const btn = screen.getByRole('button', { name: 'Set as default view' });
-    expect(btn.textContent).not.toMatch(/[★☆]/);
-    expect(screen.getByTestId('default-view-pin').getAttribute('data-filled')).toBe('false');
-    fireEvent.click(btn);
-    // After the brief check mark the pin comes back filled.
-    expect(screen.getByRole('button', { name: 'Default view' })).toBeInTheDocument();
+describe('CalendarView remembers the last chosen view (no pin)', () => {
+  it('saves each switcher choice under the old default-view key and opens on it next time', () => {
+    const { unmount } = render(<CalendarView {...baseProps} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Year' }));
+    expect(localStorage.getItem('calendar-default-view')).toBe('year');
+    unmount();
+    render(<CalendarView {...baseProps} />);
+    expect(screen.getByRole('tab', { name: 'Year' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('Year follows the Month arrow rule: chevrons hidden on phones, kept from md up', () => {
+    render(<CalendarView {...baseProps} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Year' }));
+    for (const name of ['Next', 'Previous']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('hidden', 'md:inline-flex');
+    }
   });
 });

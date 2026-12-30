@@ -1,6 +1,6 @@
 import { displayPlaceName } from '@/lib/geoPlaceName';
 import { useGazetteerReady } from '@/hooks/useGazetteerReady';
-import { useState, useRef, useEffect, ChangeEvent } from 'react';
+import { useState, useRef, ChangeEvent } from 'react';
 import { format, parseISO } from 'date-fns';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
@@ -54,7 +54,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
   const { formatDate } = useDateLocale();
   const { lang } = useLanguage();
   useGazetteerReady(); // re-render when old coordinate place names can be replaced by a town name
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(open && startAdding);
   const [text, setText] = useState('');
   const [selectedEmoji, setSelectedEmoji] = useState<string | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<{ name: string; lat: number; lng: number; category: 'restaurant' | 'coffee' | 'grocery' | 'park' | 'museum' | 'other' } | null>(null);
@@ -64,9 +64,13 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
   const fileInputRef = useRef<HTMLInputElement>(null);
   // "+ Add" on an empty Calendar day opens straight into the form: the page
   // already said "Nothing here yet", so the sheet must not say it again (pm audit #15).
-  useEffect(() => {
-    if (open && startAdding) setShowAddForm(true);
-  }, [open, startAdding]);
+  // Set while rendering (not in an effect) so the empty line never flashes first;
+  // each close resets it, so a plain day tap later opens the plain sheet.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    setShowAddForm(open && startAdding);
+  }
 
   if (!date) return null;
 

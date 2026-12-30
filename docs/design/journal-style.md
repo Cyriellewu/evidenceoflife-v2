@@ -890,3 +890,9 @@ Owner (iPhone, dark, en), on Map → New York → a place: "纯流水账嘛…�
 - **Meta line** is the Plan dues strip's date word (`relativeDue`): "today", "tomorrow", "Fri", "Apr 20", "yesterday". Older past dates are just the date ("Apr 3"), never "due 3 days ago". A timed deadline today adds its 24h time ("today · 21:00"). Steps add "· 2/5". A done row has no date (the ring already says done).
 - **Empty state** on Deadlines and Habits: one handwritten muted line top-left (`font-handwriting text-subhead text-muted-foreground`), no icon, not centred in a void.
 - **Rejected:** "Apr 7 · due 1d ago", "2 days left", red "urgent" meta, the title-guessed emoji disc (`pickDeadlineIcon` and its hex tones are deleted).
+
+## Drawer and Calendar tidy (PM audit #15, #16, #18, #20; 2026-12-30)
+- **Drawer:** the wordmark is never cut with "…". There is no Chinese brand name, so "Evidence of life" stays in English in zh too, at its current size; if the brand face has not loaded it wraps to a second line rather than truncating. Opening the drawer focuses the drawer itself, not the lit line, so the orange focus ring shows only when the keyboard moves focus. The lit line is the soft `bg-muted` fill with no border. Nav words are regular weight in zh and en.
+- **Calendar views:** no default-view pin. The calendar opens on the last view picked in the switcher (same stored key, so an existing default carries over).
+- **Calendar Year:** month names are plain, with no wavy underline; this month is in accent. Arrows follow one rule for Week, Month and Year: hidden on phones (swipe pages through time), kept from `md` up. Day has none.
+- **Empty day:** "+ Add" on an empty Calendar day opens the add-moment form directly, with no empty sheet repeating "Nothing here yet".
