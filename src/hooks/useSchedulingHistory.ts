@@ -24,13 +24,14 @@ const EMPTY: SchedulingHistory = {
  * Loads the raw material the auto-scheduler learns from: recent todos with their
  * tags, real tracked duration, and the local hour they were actually worked on.
  * Derives a scheduling profile once per load. Read-only; no schema, no writes.
+ * `enabled = false` (Calendar › Day, which has no auto-plan) skips the query.
  */
-export function useSchedulingHistory(): SchedulingHistory {
+export function useSchedulingHistory(enabled = true): SchedulingHistory {
   const { user } = useAuth();
   const [history, setHistory] = useState<SchedulingHistory>(EMPTY);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !enabled) {
       setHistory(EMPTY);
       return;
     }
@@ -74,7 +75,7 @@ export function useSchedulingHistory(): SchedulingHistory {
     })();
 
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user, enabled]);
 
   return history;
 }

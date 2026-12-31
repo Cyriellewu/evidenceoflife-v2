@@ -119,8 +119,17 @@ interface PlanTimelineViewProps {
   /** Previous day's moments — same purpose as prevDayTodos. */
   prevDayMoments?: Moment[];
   date?: string; // yyyy-MM-dd, used to determine if viewing today or a past/future day
-  onUpdateTodo: (id: string, updates: Partial<Todo>) => void;
-  onAddTodo: (
+  /** Calendar › Day renders this same timeline (pm audit #7). Set, it only shows
+   *  the day and creates events: no Rest, no auto-plan, no timer, no block drag
+   *  or edit. A tap on a block goes to `onOpenBlock` (the Calendar event card);
+   *  the free-range card commits through `onCreateRange`. */
+  calendarMode?: {
+    onOpenBlock: (block: TimeBlock) => void;
+    onCreateRange?: (startISO: string, endISO: string, title: string) => void;
+  };
+  /** Required on Plan; Calendar mode writes nothing to todos. */
+  onUpdateTodo?: (id: string, updates: Partial<Todo>) => void;
+  onAddTodo?: (
     title: string,
     timeSegment: string,
     options?: {
@@ -170,7 +179,10 @@ const TL_EDGE_FADE = {
   maskImage: 'linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 32px), transparent 100%)',
 } as const;
 
-export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos, prevDayMoments, date, onUpdateTodo, onAddTodo, onDropTodo, onUnscheduleTodo, onDeleteTodo, onRenameTodo, onStartTimer, onUpdateMoment, onDeleteMoment, onUpdateGoogleEvent, onDeleteGoogleEvent, activeTimerIds, getTimerElapsed, getTimerWorkEndMs, onRestStart, onRestEnd, rhythmPresetId }: PlanTimelineViewProps) {
+const NOOP = () => {};
+const NOOP_ASYNC = async () => undefined;
+
+export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos, prevDayMoments, date, calendarMode, onUpdateTodo = NOOP, onAddTodo = NOOP_ASYNC, onDropTodo, onUnscheduleTodo, onDeleteTodo, onRenameTodo, onStartTimer, onUpdateMoment, onDeleteMoment, onUpdateGoogleEvent, onDeleteGoogleEvent, activeTimerIds, getTimerElapsed, getTimerWorkEndMs, onRestStart, onRestEnd, rhythmPresetId }: PlanTimelineViewProps) {
   const { t, lang } = useLanguage();
   const { getWorkType } = useWorkTypes();
   // Phone: a narrower hour rail and tighter short blocks so titles get the width.
@@ -215,7 +227,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   const [laneOverrides, setLaneOverrides] = useState<Record<string, ScheduleLane>>({});
   // Learned habit history (Phase 2): real durations + preferred time-of-day per
   // work type. Degrades to empty (rule-based) when signed out / no history.
-  const schedulingHistory = useSchedulingHistory();
+  const schedulingHistory = useSchedulingHistory(!calendarMode);
   // Determine if we're viewing today or a different date.
   // Use a stable day key so memo deps don't see a brand-new Date object each render.
   const viewingDateKey = date || format(new Date(), 'yyyy-MM-dd');
@@ -656,8 +668,44 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
 
   const totalHeight = minToY(END_TOTAL_MIN);
 
+  // Calendar › Day opens on the day's first entry, its hour label at the top
+  // (pm audit #7), not on now or on empty night hours.
+  const calendarFirstEntryMin = calendarMode && planBlocks.length > 0
+    ? Math.min(...planBlocks.map(b => b.startMin))
+    : null;
+  const calendarScrollKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!calendarMode) return undefined;
+    const key = `${viewingDateKey}:${calendarFirstEntryMin ?? 'empty'}`;
+    if (calendarScrollKeyRef.current === key) return undefined;
+    calendarScrollKeyRef.current = key;
+    let attempts = 0;
+    let raf = 0;
+    const applyScroll = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const viewportHeight = el.clientHeight || 0;
+      if (viewportHeight === 0 && attempts < 8) {
+        attempts += 1;
+        raf = requestAnimationFrame(applyScroll);
+        return;
+      }
+      const target = calendarFirstEntryMin != null
+        ? minToY(Math.floor(calendarFirstEntryMin / 60) * 60) - 12
+        : isViewingToday
+          ? minToY(nowMin) - viewportHeight * NOW_VIEWPORT_ANCHOR
+          : minToY(8 * 60) - 12;
+      el.scrollTop = Math.max(0, target);
+    };
+    raf = requestAnimationFrame(applyScroll);
+    return () => cancelAnimationFrame(raf);
+    // nowMin is read once, on open; it must not pull the day back every minute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calendarMode, viewingDateKey, calendarFirstEntryMin, minToY, isViewingToday]);
+
   useEffect(() => {
     if (!containerRef.current) return;
+    if (calendarMode) return;
     if (isViewingToday && initialScrollDateKeyRef.current === viewingDateKey) return;
     if (isViewingToday) initialScrollDateKeyRef.current = viewingDateKey;
     // The container's clientHeight is 0 on the first synchronous tick after
@@ -688,7 +736,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     };
     raf = requestAnimationFrame(applyScroll);
     return () => cancelAnimationFrame(raf);
-  }, [isViewingToday, minToY, nowMin, viewingDateKey]);
+  }, [isViewingToday, minToY, nowMin, viewingDateKey, calendarMode]);
 
   const sessionContinuationMap = useMemo(
     () => computeSessionContinuationMap(positioned, minToY, todos),
@@ -809,6 +857,8 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     // Touch + mouse both go through Pointer Events. Mouse-only handlers never
     // received move/up on iOS, so drag-to-reschedule / insert looked broken.
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Calendar › Day shows the day; blocks don't move there.
+    if (calendarMode) return;
     // Title tap opens rename — don't steal it as a block move.
     if ((e.target as HTMLElement).closest('[data-block-title="true"]')) return;
     // Hover action buttons (timer, rename, …) must get their click; capturing the
@@ -884,7 +934,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     e.stopPropagation();
     try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* older WebKit */ }
     begin(e.clientY);
-  }, [activeTimerIds, cancelBlockHold, clientYToMin, displayMode, getBlockEditTarget, onUpdateMoment, onUpdateGoogleEvent]);
+  }, [activeTimerIds, cancelBlockHold, clientYToMin, displayMode, getBlockEditTarget, onUpdateMoment, onUpdateGoogleEvent, calendarMode]);
 
   const isOutsideTimeline = useCallback((clientX: number, clientY: number) => {
     if (!containerRef.current) return false;
@@ -1072,6 +1122,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
     setSlotAddTitle('');
     setSelectedSlots(new Set());
     setCustomRange(null);
+    if (calendarMode) {
+      calendarMode.onCreateRange?.(startISO, endISO, title);
+      return true;
+    }
     void (async () => {
       if (isPastRange) {
         await onAddTodo(title, 'anytime', {
@@ -1089,7 +1143,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       }
     })();
     return true;
-  }, [selectedRange, slotAddTitle, date, nowMin, onAddTodo]);
+  }, [selectedRange, slotAddTitle, date, nowMin, onAddTodo, calendarMode]);
 
   const handleSaveBlockTime = useCallback((blockId: string) => {
     const parsedStart = parseHHMM(editingTimeStart);
@@ -1398,7 +1452,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
   }, []);
 
   const handleTimelineWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
-    if (!isViewingToday || e.deltaY >= 0 || !containerRef.current) return;
+    if (calendarMode || !isViewingToday || e.deltaY >= 0 || !containerRef.current) return;
 
     const container = containerRef.current;
     const viewportHeight = container.clientHeight || 0;
@@ -1418,7 +1472,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       : 0.7 - 0.38 * t;
 
     container.scrollTop += e.deltaY * resistance;
-  }, [isViewingToday, minToY, nowMin]);
+  }, [calendarMode, isViewingToday, minToY, nowMin]);
 
   // Rename either a todo block or a moment block, routing to the right hook.
   const renameBlock = useCallback((block: TimeBlock, title: string) => {
@@ -1489,7 +1543,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           : null;
     const keepActionsVisible = isResumeBlockSelected || !!isTimerActive;
     const editTarget = getBlockEditTarget(block, displayMode, !!isTimerActive);
-    const isEditable = !block.readOnly && (isImported
+    const isEditable = !calendarMode && !block.readOnly && (isImported
       ? !!(block.gcalEventId && onUpdateGoogleEvent)
       : isMoment ? !!onUpdateMoment : !!editTarget);
     const isEditingThis = editingBlockId === block.id;
@@ -1868,6 +1922,11 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           onClick={(e) => {
             if (justDraggedRef.current) return;
             if ((e.target as HTMLElement).closest('[data-block-action="true"]')) return;
+            if (calendarMode) {
+              e.stopPropagation();
+              calendarMode.onOpenBlock(block);
+              return;
+            }
             if (isMomentEditable) {
               e.stopPropagation();
               setEditorBlockId(block.id);
@@ -2083,6 +2142,10 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           if (justDraggedRef.current || isEditingThis) return;
           const target = e.target as HTMLElement;
           if (target.closest('[data-block-action="true"]')) return;
+          if (calendarMode) {
+            calendarMode.onOpenBlock(block);
+            return;
+          }
           // A tap opens the shared editor (title, note, time, category, tags,
           // delete) and selects the block, so its action bar (timer, back to
           // list, clear actual) stays reachable on touch once the editor closes.
@@ -2548,7 +2611,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
         )}
 
         {/* Action buttons on hover */}
-        {!isEditingThis && !block.readOnly && (
+        {!isEditingThis && !block.readOnly && !calendarMode && (
           <div
             className={cn(
               "absolute flex items-center gap-1 z-30 rounded-md px-1 py-0.5 bg-card/90 shadow-sm ring-1 ring-border/50 backdrop-blur-sm",
@@ -2779,6 +2842,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (calendarMode) { calendarMode.onOpenBlock(block); return; }
                         setSelectedResumeBlockId(block.id);
                         if (!block.readOnly) setEditorBlockId(block.id);
                       }}
@@ -2832,6 +2896,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (calendarMode) { calendarMode.onOpenBlock(block); return; }
                           setSelectedResumeBlockId(block.id);
                           if (!block.readOnly) setEditorBlockId(block.id);
                         }}
@@ -2978,7 +3043,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                             {actualDurationStr}
                           </span>
                         ))}
-                        {!hasActual && isTodo && hasPlan && (!isViewingToday || planEnd <= nowMin) && (
+                        {!calendarMode && !hasActual && isTodo && hasPlan && (!isViewingToday || planEnd <= nowMin) && (
                           editingActualBlockId === block.id ? (
                             <div className="flex items-center gap-1" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                               <input
@@ -3486,7 +3551,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
                             }
                           }}
                           placeholder={
-                            isPastRange
+                            calendarMode
+                              ? (lang === 'zh' ? '输入日程标题…' : 'Event title…')
+                              : isPastRange
                               ? (lang === 'zh' ? '那时做了什么？' : 'What happened then?')
                               : (lang === 'zh' ? '任务名称…' : 'Task name…')
                           }
@@ -3767,7 +3834,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           })}
 
           {/* Empty state */}
-          {planBlocks.length === 0 && !selectedRange && (
+          {planBlocks.length === 0 && !selectedRange && !calendarMode && (
             <div
               className="absolute left-0 right-0 z-[3] pointer-events-none flex items-center justify-center"
               style={{ top: minToY(Math.max(WAKE_TOTAL_MIN + 90, Math.min(nowMin, END_TOTAL_MIN - 120))) }}
@@ -3937,6 +4004,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
       {/* Timeline chrome: phone uses a full-width bar so Rest stays on-screen
           (left) and Plan/Doing/Both stay right — never one overflowing row.
           Desktop keeps a single right cluster. */}
+      {!calendarMode && (
       <div className="pointer-events-none absolute inset-x-1.5 top-1.5 z-30 flex w-[calc(100%-0.75rem)] max-w-full items-start justify-end gap-1 sm:inset-x-auto sm:right-12 sm:top-3 sm:w-auto sm:justify-end sm:gap-1">
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
           <button
@@ -4045,6 +4113,7 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           )}
         </div>
       </div>
+      )}
 
       {isViewingToday && suggestions && !autoInSlot && (
         <div

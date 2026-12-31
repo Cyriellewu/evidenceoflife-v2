@@ -20,9 +20,9 @@ for (const [label, size, mobile] of [
 
     test('one header (title + ×) and it closes', async ({ page }) => {
       await openDayView(page, mobile);
-      const block = page.getByTestId('day-block-title').filter({ visible: true }).first();
-      const title = ((await block.textContent()) ?? '').trim();
-      await block.click();
+      // Calendar › Day is the Plan timeline (pm audit #7): a block there opens this card.
+      const title = 'Call home';
+      await page.getByTestId('calendar-day-timeline').locator('[data-plan-block="true"]').filter({ hasText: title }).first().click();
       const sheet = page.getByTestId('event-detail-popup');
       await expect(sheet).toBeVisible();
       await expect(sheet).toHaveAttribute('role', 'dialog');
