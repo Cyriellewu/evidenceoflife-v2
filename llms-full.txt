@@ -39,7 +39,7 @@ npm run build
 | PlanView.tsx | Plan list / segments / capture |
 | PlanTimelineView.tsx | Day timeline blocks |
 | TodayView.tsx | Today modes + recap |
-| CalendarView.tsx / LifeCalendar.tsx | Calendar + year grid |
+| CalendarView.tsx | Calendar |
 | MapView.tsx | Leaflet map of places |
 | DuesView.tsx / HabitsView.tsx | Dues + habits |
 | StickyNotesView.tsx | Sticky notes |

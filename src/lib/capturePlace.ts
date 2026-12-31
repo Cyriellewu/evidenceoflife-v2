@@ -2,7 +2,7 @@
  * Choosing the place for a quick capture.
  *
  * GPS fixes on a phone are often 20–60 m off and reverse geocoding returns an
- * address ("3333 Broadway") rather than the café you're in. When you're close
+ * address ("1200 Example Avenue") rather than the café you're in. When you're close
  * to a place you've already logged, reuse it: the name stays consistent and
  * the visit lands on the same pin. Otherwise fall back to the reverse result.
  */

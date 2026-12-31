@@ -12,7 +12,6 @@ vi.mock('@/integrations/supabase/client', async () => {
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => authValue }));
 
 import { DuesView } from '@/components/views/DuesView';
-import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import { buildRecentDigest } from '@/lib/recentDigest';
 import { demoAnchorDate } from '@/lib/demoAnchor';
@@ -43,16 +42,6 @@ describe('the public demo uses one frozen "now"', () => {
     expect(document.body.textContent).toContain('Essay draftFri');
     expect(document.body.textContent).toContain('Return library booksyesterday');
     expect(document.body.textContent).toMatch(/This week/);
-  });
-
-  it('the activity heatmap ends on the pinned day', () => {
-    const moments = [{ id: 'm', date: '2026-04-07', text: 'x', tags: [], photos: [] } as unknown as Moment];
-    const { container } = render(<LifeHeatmap allMoments={moments} today={demoAnchorDate()} />);
-    const days = Array.from(container.querySelectorAll('[data-testid="life-heatmap-cell"]'))
-      .map(el => (el.getAttribute('title') ?? '').split('\n')[0]);
-    expect(days).toContain('2026-04-07');
-    // The grid runs to the end of the pinned week (Monday-first: Sun Apr 12), never into the real December.
-    expect(days.every(d => d <= '2026-04-12')).toBe(true);
   });
 
   it('Recent never lists days after the pinned day', () => {
