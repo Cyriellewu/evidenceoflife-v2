@@ -52,7 +52,7 @@ function setup(importedEvents: ImportedEvent[] = [ev()], todos: Todo[] = []) {
   );
   return { onAddEvent, ...utils };
 }
-const canvas = () => screen.getByTitle('Drag on empty space to pick a time range');
+const canvas = () => screen.getByTestId('plan-timeline-canvas');
 
 beforeEach(() => {
   history.mockClear();

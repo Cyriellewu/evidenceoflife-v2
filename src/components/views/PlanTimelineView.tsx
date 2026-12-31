@@ -3285,7 +3285,9 @@ export function PlanTimelineView({ todos, moments, importedEvents, prevDayTodos,
           // pan-y: a finger swipe scrolls the day. Range picking on touch
           // needs a press-and-hold first (see startRangeSelection below).
           style={{ height: totalHeight, touchAction: 'pan-y' }}
-          title={lang === 'zh' ? '在空白处拖拽选择时段' : 'Drag on empty space to pick a time range'}
+          // No native title hint here: the OS draws it past the window edge in a
+          // narrow window, and it popped up over the whole canvas on every hover.
+          data-testid="plan-timeline-canvas"
           onDragOver={handleTimelineDragOver}
           onDrop={handleTimelineDrop}
           onDragLeave={handleTimelineDragLeave}

@@ -80,6 +80,7 @@ import { WorkType, WORK_TYPE_META, resolveWorkType, getWorkTypeKey, workTypeLabe
 import { tidyTaskTitle } from '@/lib/tidyTaskTitle';
 import { useIsDarkMode } from '@/hooks/useIsDarkMode';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { getActivityAccentColor } from '@/lib/activityColors';
 import { FirstRunChecklist } from '@/components/FirstRunChecklist';
 import type { FirstRunSteps } from '@/lib/firstRun';
@@ -749,7 +750,9 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
     <div
       className={cn(
         // min-h (not a fixed height) on desktop too: titles wrap instead of being cut, so a long one may need more than 50px.
-        "group relative flex w-full select-none items-start gap-2 px-1.5 md:gap-3 md:items-center",
+        // Title and meta share one line only when the list column is ≥520px; a
+        // narrower column (1024–1279px window) stacks them so the title keeps the width.
+        "group relative flex w-full select-none items-start gap-2 px-1.5 md:gap-3 md:[@container_(min-width:520px)]:items-center",
         // Reminders density: ~44px for a bare one-line task, ~60px with a meta line.
         "min-h-11 py-2 md:min-h-[44px] md:py-1.5"
       )}
@@ -786,14 +789,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
       </button>
       {/* Phone: title owns the width; chips move to a second row so long titles
           are not truncated by date/Resume badges in the same flex line. */}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-2.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:[@container_(min-width:520px)]:flex-row md:[@container_(min-width:520px)]:items-center md:[@container_(min-width:520px)]:gap-2.5">
         {isEditing ? (
           <input value={editTitle} onChange={e => setEditTitle(e.target.value)}
             onBlur={handleSaveTitle}
             onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) handleSaveTitle(); if (e.key === 'Escape') { setEditTitle(todo.title); setIsEditing(false); } }}
             className="min-w-0 w-full flex-1 appearance-none border-0 bg-transparent p-0 font-serif text-subhead leading-snug text-foreground caret-primary outline-none focus:border-0 focus:outline-none focus:ring-0 md:text-body md:leading-tight" autoFocus />
         ) : (
-          <div className="relative flex min-w-0 w-full items-baseline gap-1.5 md:flex-1">
+          <div className="relative flex min-w-0 w-full items-baseline gap-1.5 md:[@container_(min-width:520px)]:flex-1">
             <p
               className={cn(
                 "min-w-0 break-words font-serif text-subhead leading-snug cursor-pointer transition-colors md:text-body md:leading-tight",
@@ -828,7 +831,7 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           // No meta line at all when there is nothing to say. On desktop it still
           // appears on row hover, where the work-type picker is revealed.
           <div data-testid="plan-task-meta" className={cn(
-            "min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 md:flex-shrink-0 md:flex-nowrap",
+            "min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 md:[@container_(min-width:520px)]:flex-shrink-0 md:[@container_(min-width:520px)]:flex-nowrap",
             hasMeta ? "flex" : "hidden md:group-hover:flex"
           )}>
             {isDaily && (
@@ -1932,8 +1935,14 @@ export function PlanView({
     composerRoomObserver.current = observer;
   }, []);
   const [mobilePane, setMobilePaneState] = useState<PlanMobilePane>(() => readPlanMobilePane());
-  const showListPane = !isMobile || mobilePane === 'list';
-  const showTimelinePane = !isMobile || mobilePane === 'timeline';
+  // A narrow desktop window (768–1023px, e.g. a tall Mac window) keeps the
+  // desktop chrome but shows one pane at a time like the phone, switched from
+  // the header's Tasks / Timeline / Recap words. Side by side at that width the
+  // timeline got ~35% and its blocks broke a word per line.
+  const isWideDesktop = useIsDesktop();
+  const singlePane = isMobile || !isWideDesktop;
+  const showListPane = !singlePane || mobilePane === 'list';
+  const showTimelinePane = !singlePane || mobilePane === 'timeline';
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -3269,8 +3278,9 @@ export function PlanView({
             pointerEvents: 'auto',
             ...(timerDockPos && !isMobile
               ? { left: timerDockPos.x, top: timerDockPos.y }
-              : isMobile && taskInputDock && showListPane
-                // Phone: stack the timer ABOVE the composer so they never share
+              : singlePane && taskInputDock && showListPane
+                // Phone (and a narrow desktop window, where the list is full
+                // width): stack the timer ABOVE the composer so they never share
                 // the same bottom strip (that was covering the last tasks).
                 ? {
                     left: taskInputDock.left,
@@ -3336,7 +3346,9 @@ export function PlanView({
           ref={taskColumnRef}
           className={cn(
             'flex min-h-0 flex-col pr-0.5',
-            isMobile ? 'w-full border-r-0' : 'flex-1 border-r border-border/20',
+            isMobile ? 'w-full border-r-0' : cn('flex-1', !singlePane && 'border-r border-border/20'),
+            // Rows lay their meta beside the title only when the column is wide enough (see TodoItem).
+            '[container-type:inline-size]',
             !showListPane && 'hidden',
           )}
           style={{ maxHeight: isMobile ? 'calc(100dvh - 220px)' : `calc(${desktopSplitHeight} - var(--plan-composer-room, 3.75rem))` }}

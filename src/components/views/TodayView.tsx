@@ -1453,9 +1453,12 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
           {/* Right: date on top, Plan/Recap switch below. On phone it reads
               month, then the day numeral with weekday · year right under it, so
-              the month never sits between the day and its weekday (owner). */}
-          <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 md:pl-2">
-            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col items-end justify-end gap-1 sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial">
+              the month never sits between the day and its weekday (owner).
+              Below 1280px (a narrow desktop window) the switch sits under the
+              date instead of beside it, so the month and weekday keep their
+              whole words (no "Decem / ber", no "T…"). */}
+          <div className="col-start-2 row-start-1 flex min-w-0 flex-col gap-2 md:justify-center md:pl-2 xl:flex-row xl:items-center xl:justify-between xl:gap-6">
+            <div className="flex min-h-full md:min-h-0 min-w-0 max-w-full flex-1 flex-col items-end justify-end gap-1 sm:flex-none sm:flex-row sm:items-center sm:gap-3 md:flex-initial md:justify-start">
               <span data-testid="today-day-numeral" className="text-display font-bold leading-none tabular-nums sm:self-auto sm:leading-[inherit]">
                 {santaHat ? (
                   <span className="relative inline-block leading-none" onClick={() => setHatHop((n) => n + 1)}>
@@ -1465,15 +1468,15 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
                 ) : format(today, 'd')}
               </span>
               <div className="contents min-w-0 max-w-full text-right sm:block sm:self-auto sm:border-l sm:border-border/55 sm:pl-3 sm:text-left">
-                <span data-testid="today-month" className="order-first block max-w-full break-words text-title2 font-bold italic leading-tight text-primary sm:order-none">
+                <span data-testid="today-month" className="order-first block max-w-full break-words text-title2 font-bold italic leading-tight text-primary sm:order-none md:whitespace-nowrap md:break-normal">
                   {holidayDecor?.variant === 'a' && !santaHat && (
                     <HolidayMotif holiday={holidayDecor.holiday} className="mr-1 inline-block h-[1.1em] w-[1.1em] align-[-0.18em]" />
                   )}
                   {formatDate(today, 'MMMM')}
                 </span>
                 <div className="mt-0.5 flex min-w-0 items-center justify-end gap-1.5 text-subhead text-muted-foreground/80 sm:justify-start">
-                  <span className="min-w-0 truncate sm:hidden">{formatDate(today, 'EEE')}</span>
-                  <span className="hidden min-w-0 truncate sm:inline">{formatDate(today, lang === 'zh' ? 'EEE' : 'EEEE')}</span>
+                  <span className="whitespace-nowrap sm:hidden">{formatDate(today, 'EEE')}</span>
+                  <span className="hidden min-w-0 truncate sm:inline md:min-w-fit md:overflow-visible md:text-clip">{formatDate(today, lang === 'zh' ? 'EEE' : 'EEEE')}</span>
                   <span className="text-muted-foreground/55">·</span>
                   <span className="shrink-0 tabular-nums">{formatDate(today, 'yyyy')}</span>
                 </div>
@@ -1483,7 +1486,8 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
               <TodayModeToggle
                 mode={todayMode === 'plan' ? 'plan' : 'recap'}
                 onChange={onTodayModeChange}
-                className="hidden shrink-0 md:inline-flex"
+                withTimeline={!isDesktop}
+                className="hidden shrink-0 md:inline-flex md:self-start xl:self-auto"
               />
             )}
           </div>
