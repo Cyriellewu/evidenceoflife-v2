@@ -10,8 +10,6 @@ vi.mock('@/hooks/useLanguage', () => ({ useLanguage: () => ({ lang: 'en', t: (ke
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: null, isDemo: true, authReady: true }) }));
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: null }) }));
 vi.mock('@/hooks/useDues', () => ({ useDues: () => ({ dues: [] }) }));
-vi.mock('@/components/today/LifeHeatmap', () => ({ LifeHeatmap: () => null }));
-vi.mock('@/components/views/LifeCalendar', () => ({ LifeCalendar: () => null }));
 vi.mock('@/components/StorageImage', () => ({ StorageImage: () => null }));
 vi.mock('@/hooks/useDateLocale', () => ({ useDateLocale: () => ({ formatDate: () => 'Oct 5' }) }));
 vi.mock('@/components/views/LifeGlobe', () => ({ LifeGlobe: () => <div data-testid="globe" /> }));

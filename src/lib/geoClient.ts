@@ -183,7 +183,7 @@ export function photonLang(lang?: string): 'default' | 'en' | 'de' | 'fr' {
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 
-/** Street / neighbourhood / postcode text of a Photon hit, so "3333 Broadway" matches a building named otherwise. */
+/** Street / neighbourhood / postcode text of a Photon hit, so "1200 Example Avenue" matches a building named otherwise. */
 function photonAddressAlias(props: PhotonProps, label: string): string {
   const street = [props.housenumber, props.street].filter(Boolean).join(' ').trim();
   return [...new Set([street, props.suburb, props.district, props.postcode].map(v => (v ?? '').trim()).filter(v => v && !label.toLowerCase().includes(v.toLowerCase())))].join(' · ');
@@ -711,7 +711,7 @@ export async function searchPlaces(opts: SearchOpts): Promise<GeoPlaceResult[]> 
         : Promise.resolve([] as GeoPlaceResult[]),
     ]);
     // Photon hits carry their street / neighbourhood in `alias`, so an address
-    // query ("3333 Broadway") still matches a building named something else.
+    // query ("1200 Example Avenue") still matches a building named something else.
     const relevant = (list: GeoPlaceResult[]) => list.filter(r => placeMatchScore(r, q) > 0);
     // With something near, drop what is thousands of km away.
     const trimFar = (list: GeoPlaceResult[]) =>

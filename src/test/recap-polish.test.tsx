@@ -56,7 +56,6 @@ describe('no AI sparkle on the Recap / Today / day page', () => {
     'src/components/views/TodayView.tsx',
     'src/components/Calendar/MonthDayPage.tsx',
     'src/components/composer/Composer.tsx',
-    'src/components/views/LifeCalendar.tsx',
     'src/pages/Landing.tsx',
     'src/hooks/useMoments.ts',
   ])('%s has no sparkle glyph or Sparkles icon', (file) => {
