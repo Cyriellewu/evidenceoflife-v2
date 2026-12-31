@@ -29,6 +29,13 @@ for (const [label, size, mobile] of [
       await expect(day.getByRole('button', { name: /^(😴\s*)?Rest$/ })).toHaveCount(0);
       await expect(day.getByTestId('auto-plan-button')).toHaveCount(0);
 
+      // No planned-vs-actual here (owner: no "should have"): no dashed plan ghosts,
+      // no "later" chips, no free-gap labels, no "left today" pill.
+      await expect(day.locator('[data-plan-block="true"] [data-dashed="true"]')).toHaveCount(0);
+      await expect(day.getByTestId('timeline-delta-chip')).toHaveCount(0);
+      await expect(day.getByText(/\b(later|earlier)\b/)).toHaveCount(0);
+      await expect(day.getByText('left today')).toHaveCount(0);
+
       // Opens at the first entry: the first block is in view without scrolling.
       await expect(blocks.first()).toBeInViewport();
 

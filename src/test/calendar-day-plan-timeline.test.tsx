@@ -21,6 +21,8 @@ import { DayView } from '@/components/Calendar/DayView';
 import { PX_PER_MIN } from '@/components/views/planTimeline/planTimelinePrimitives';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import type { ImportedEvent } from '@/hooks/useImportedEvents';
+import type { Todo } from '@/hooks/useTodos';
+import { PlanTimelineView } from '@/components/views/PlanTimelineView';
 
 const DAY = '2026-06-10';
 const NOW = new Date(`${DAY}T07:00:00`);
@@ -30,11 +32,22 @@ const ev = (over: Partial<ImportedEvent> = {}) => ({
   import_batch_id: 'b', is_completed: false, created_at: `${DAY}T00:00:00`, ...over,
 }) as ImportedEvent;
 
-function setup(importedEvents: ImportedEvent[] = [ev()]) {
+const todo = (over: Partial<Todo>): Todo => ({
+  id: 't1', title: 'Write report', date: DAY, time_segment: 'anytime', progress: 0, is_completed: false,
+  due_date: null, sort_order: 0, created_at: `${DAY}T05:00:00.000Z`, timer_started_at: null, timer_ended_at: null,
+  timer_seconds: 0, tags: [], plan_started_at: null, plan_ended_at: null, ...over,
+} as Todo);
+// Planned 06:00–06:45, started 06:30 (a "30m later" drift on Plan), plus a plan-only task later.
+const plannedVsActual = [
+  todo({ id: 'late', title: 'Late start', plan_started_at: `${DAY}T06:00:00`, plan_ended_at: `${DAY}T06:45:00`, timer_started_at: `${DAY}T06:30:00`, timer_ended_at: `${DAY}T06:55:00`, timer_seconds: 1500, is_completed: true, progress: 100 }),
+  todo({ id: 'later', title: 'Planned only', plan_started_at: `${DAY}T15:00:00`, plan_ended_at: `${DAY}T16:00:00`, progress: 40 }),
+];
+
+function setup(importedEvents: ImportedEvent[] = [ev()], todos: Todo[] = []) {
   const onAddEvent = vi.fn();
   const utils = render(
     <LanguageProvider>
-      <DayView date={new Date(2026, 5, 10)} dayRecords={new Map()} todos={[]} importedEvents={importedEvents} onAddEvent={onAddEvent} />
+      <DayView date={new Date(2026, 5, 10)} dayRecords={new Map()} todos={todos} importedEvents={importedEvents} onAddEvent={onAddEvent} />
     </LanguageProvider>,
   );
   return { onAddEvent, ...utils };
@@ -110,6 +123,27 @@ describe('Calendar › Day is the Plan timeline', () => {
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
     }
+  });
+
+  it('shows no planned-vs-actual: no dashed plan ghosts, "later" chips, gap labels, progress or "left today"', () => {
+    const { container } = setup([ev()], plannedVsActual);
+    const blocks = container.querySelectorAll('[data-plan-block="true"]');
+    expect(blocks.length).toBeGreaterThanOrEqual(3);
+    expect(container.querySelector('[data-plan-block="true"] [data-dashed="true"]')).toBeNull();
+    expect(screen.queryByTestId('timeline-delta-chip')).toBeNull();
+    expect(screen.queryByText(/later|earlier|晚了|早了/)).toBeNull();
+    expect(screen.queryByText('left today')).toBeNull();
+    expect(screen.queryByText('40%')).toBeNull();
+    expect(screen.getByText('Planned only')).toBeInTheDocument();
+  });
+
+  it('Plan keeps its dashed plan frame for the same day (unchanged)', () => {
+    const { container } = render(
+      <LanguageProvider>
+        <PlanTimelineView todos={plannedVsActual} moments={[]} date={DAY} onUpdateTodo={vi.fn()} onAddTodo={vi.fn(async () => undefined)} />
+      </LanguageProvider>,
+    );
+    expect(container.querySelector('[data-plan-block="true"] [data-dashed="true"]')).not.toBeNull();
   });
 
   it('turns off the scheduling-history query (auto-plan is off here)', () => {

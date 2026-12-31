@@ -939,7 +939,9 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **Rejected:** a bottom drawer for the Day route (a drag-to-close drawer fights panning the map, and the map needs a fixed height).
 
 ## Calendar Day is the Plan timeline (PM audit #7, 2026-12-31)
-- **Calendar › Day renders `PlanTimelineView` itself**, in `calendarMode`: the same rail, blocks, plan outlines, gap labels and "left today" pill as Day › Timeline. It drops what only Plan does: no Rest chip, no Auto plan, no timer or action bar, no "Log actual", no block drag, no "Drag a task here" empty card.
+- **Calendar › Day renders `PlanTimelineView` itself**, in `calendarMode`: the same rail, block paint and layout as Day › Timeline. It drops what only Plan does: no Rest chip, no Auto plan, no timer or action bar, no progress bar, no "Log actual", no block drag, no "Drag a task here" empty card.
+- **No planned-vs-actual in Calendar** (the no-"should have" rule): a logged task draws only its actual span; a plan-only entry is a quiet filled block, not a dashed ghost. No "27m later" / "晚了" chips, no free-gap labels, no "left today" pill. Plan keeps all of these.
+- **Height:** in Calendar the timeline fills the window below its top edge (Plan keeps its own cap), so a phone shows no blank band under it.
 - **A tap on a block opens the Calendar event card** (`EventDetailPopup`), not the Plan entry editor.
 - **Creating:** drag on empty time (desktop) or press and hold (touch), name it in the same range card ("Event title…"), and it becomes a Calendar event through Calendar's own handler. A plain tap on empty time creates nothing; the old tap-for-a-ghost-chip is gone with the old renderer.
 - **Opens at the first entry's hour**; an empty day opens on now (today) or 08:00.
