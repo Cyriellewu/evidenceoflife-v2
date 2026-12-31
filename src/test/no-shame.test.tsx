@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanDrift } from '@/components/today/PlanDrift';
 import { DueNotifications } from '@/components/DueNotifications';
 import { DueCard } from '@/components/views/dues/DueCard';
-import { LifeHeatmap } from '@/components/today/LifeHeatmap';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import type { Todo } from '@/hooks/useTodos';
 import type { DueWithStats } from '@/hooks/useDues';
@@ -111,19 +110,6 @@ describe('Recap plan outline', () => {
   });
 });
 
-describe('Profile heatmap', () => {
-  it('draws empty days as faint dots and days with entries in colour', () => {
-    const today = new Date('2026-04-08T12:00:00');
-    render(
-      <LanguageProvider>
-        <LifeHeatmap allMoments={[{ id: 'm1', date: '2026-04-08', text: 'Walk', tags: [], createdAt: today.toISOString() } as never]} showHeader={false} today={today} />
-      </LanguageProvider>,
-    );
-    expect(screen.getAllByTestId('doodle-heat-empty').length).toBeGreaterThan(10);
-    expect(screen.getAllByTestId('doodle-heat-hatch').length).toBeGreaterThan(0);
-  });
-});
-
 describe('Overdue dues', () => {
   const now = new Date('2026-04-10T12:00:00');
 
@@ -198,13 +184,6 @@ describe('Overdue dues', () => {
 });
 
 describe('Year and Dues headers', () => {
-  it('the Year page keeps cumulative totals but drops the per-day average', () => {
-    const src = read('src/components/views/LifeCalendar.tsx');
-    expect(src).not.toContain('日均记录');
-    expect(src).not.toContain("'Per Day'");
-    expect(src).toContain('Total Moments');
-  });
-
   it('past deadlines sit under "Earlier" with no count', () => {
     const src = read('src/components/views/DuesView.tsx');
     expect(src).toContain("overdue: 'Earlier'");

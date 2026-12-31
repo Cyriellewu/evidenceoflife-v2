@@ -862,7 +862,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     autoSelectedRef.current = true;
     setViewMode('city');
     setSelectedCityIdx(bestIdx);
-    // The city list shows tidied names ("3333 Broadway", not "3333 Broadway, New York").
+    // The city list shows tidied names ("1200 Example Avenue", not "1200 Example Avenue, Springfield").
     setSelectedPlace(tidyPlaceName(focusPlace.name, cities[bestIdx].cityName, focusPlace));
   }, [focusPlace, cities]);
 

@@ -1,6 +1,6 @@
 /**
- * Display-time duplicate merging for saved places ("3333 Broadway" and
- * "333 Broadway, New York" are one building). Pure; nothing is written back.
+ * Display-time duplicate merging for saved places ("1200 Example Avenue" and
+ * "120 Example Avenue, Springfield" are one building). Pure; nothing is written back.
  *
  * Two places are the same when either
  *  - they are within ~25 m of each other, whatever they are called, or
