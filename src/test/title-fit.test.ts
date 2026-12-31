@@ -14,6 +14,10 @@ describe('titleLineCount (pm audit #6: blocks grow to their title)', () => {
   it('an inline icon before the title can push it onto more lines', () => {
     expect(titleLineCount('Walked past', 100, 15, 60)).toBeGreaterThan(titleLineCount('Walked past', 100, 15));
   });
+  it('a lane narrower than one character still finishes (it froze a ~800px window)', () => {
+    expect(titleLineCount('今天和平台', 10, 15)).toBeGreaterThanOrEqual(5);
+    expect(titleLineCount('Call home', 4, 15)).toBeGreaterThanOrEqual(2);
+  });
   it('wholeLinesPx keeps whole lines only', () => {
     expect(wholeLinesPx(50, 19)).toBe(38);
     expect(wholeLinesPx(5, 19)).toBe(19);

@@ -63,7 +63,9 @@ export function titleLineCount(text: string, widthPx: number, fontPx: number, in
     while (rest && textWidth(rest, fontPx) > max) {
       let n = rest.length - 1;
       while (n > 1 && textWidth(rest.slice(0, n), fontPx) > max) n -= 1;
-      rest = rest.slice(n);
+      // Always consume at least one character: a lane narrower than one glyph
+      // (a narrow window) left a 1-char `rest` unchanged and froze the page.
+      rest = rest.slice(Math.max(1, n));
       lines += 1;
     }
     line = rest ? rest + token.slice(token.trimEnd().length) : '';

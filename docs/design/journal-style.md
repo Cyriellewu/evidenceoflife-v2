@@ -946,3 +946,10 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **Creating:** drag on empty time (desktop) or press and hold (touch), name it in the same range card ("Event title…"), and it becomes a Calendar event through Calendar's own handler. A plain tap on empty time creates nothing; the old tap-for-a-ghost-chip is gone with the old renderer.
 - **Opens at the first entry's hour**; an empty day opens on now (today) or 08:00.
 - Calendar Week keeps its own renderer with the shared block paint.
+
+## Narrow desktop window (owner's tall Mac window, 2026-12-31)
+- **768–1023px wide** (a tall, narrow desktop window) keeps the desktop chrome but shows **one Plan pane at a time**, like the phone. The header switch reads the phone's three words, **Tasks / Timeline / Recap** (`SlashedTabs`); 1024px and up keep the two columns and the two words Tasks / Recap. Below 768px is the phone layout, unchanged.
+- **Header below 1280px:** the switch sits under the date instead of beside it, so the month is one whole word (no "Decem / ber") and the weekday is never cut to "T…". The Day artwork keeps its size. 1280px and up is unchanged.
+- **Task rows:** the date, tag and status sit beside the title only when the list column is at least 520px wide; narrower (1024–1279px windows) they go on a quiet second line under the title, as on the phone. Hovering a row with no meta still reveals the work-type chip there (its only way in), so that row grows by one short line while hovered.
+- **No native tooltip on the timeline canvas** ("Drag on empty space…"): the OS draws it past the window edge and it showed on every hover.
+- **Rejected:** keeping two columns at 768–1023px with a squeezed header (the timeline got ~35% of the width and its blocks broke a word per line); a new desktop-only pane switcher (the phone's words already exist).

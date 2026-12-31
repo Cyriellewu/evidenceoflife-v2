@@ -42,7 +42,7 @@ function setup(props: Partial<React.ComponentProps<typeof PlanTimelineView>> = {
   return handlers;
 }
 
-const canvas = () => screen.getByTitle('Drag on empty space to pick a time range');
+const canvas = () => screen.getByTestId('plan-timeline-canvas');
 const yFor = (hour: number) => Math.round(hour * 60 * PX_PER_MIN) + 1;
 
 /** Pick a range by pressing on empty canvas at 14:00 and releasing without moving. */
