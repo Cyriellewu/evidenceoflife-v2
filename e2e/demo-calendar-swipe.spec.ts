@@ -45,7 +45,8 @@ test('Month and Week page by sideways swipe, Year steps the year, vertical drags
   await expect(page.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
 
   await page.getByRole('tab', { name: 'Year' }).click();
-  const year = new Date().getFullYear();
+  // The year on screen (the demo pins its own clock), not the real one.
+  const year = Number(before!.slice(-4));
   await swipe(cdp, [300, 500], [100, 506]);
   await expect(page.getByText(String(year + 1), { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Year' })).toHaveAttribute('aria-selected', 'true');
