@@ -953,3 +953,9 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **Task rows:** the date, tag and status sit beside the title only when the list column is at least 520px wide; narrower (1024–1279px windows) they go on a quiet second line under the title, as on the phone. Hovering a row with no meta still reveals the work-type chip there (its only way in), so that row grows by one short line while hovered.
 - **No native tooltip on the timeline canvas** ("Drag on empty space…"): the OS draws it past the window edge and it showed on every hover.
 - **Rejected:** keeping two columns at 768–1023px with a squeezed header (the timeline got ~35% of the width and its blocks broke a word per line); a new desktop-only pane switcher (the phone's words already exist).
+
+## Small polish: entries, reminder copy, done steps, route title (2027-01-02)
+- **Calendar count noun:** a day's items are "1 entry" / "N entries" (zh "N 条"), never "events".
+- **Done step on an opened deadline:** the filled ring plus faded text on every line, no strike. The doodle strike drew one stroke across a wrapped step, so only part of it looked done; a CSS line-through stays banned for completed items (same as the Day sticky's done lines).
+- **Reminder popovers** (the deadline's bell and each step's) are translated: 提醒 / 步骤提醒 / 浏览器通知 / 邮件 / 提前1天 ….
+- **Day route sheet title** is `text-headline`, the same as every SheetShell title, not the page title3.
