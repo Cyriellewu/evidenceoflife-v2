@@ -4,7 +4,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 /** Keys of `theme.extend.fontSize` in tailwind.config.ts (the app type scale). */
 export const TYPE_SCALE_KEYS = [
   "caption2", "caption", "footnote", "subhead", "body",
-  "headline", "title3", "title2", "title1", "display",
+  "callout", "headline", "title3", "title2", "title1", "display",
 ] as const;
 
 // Teach tailwind-merge that the custom scale keys are font sizes, so

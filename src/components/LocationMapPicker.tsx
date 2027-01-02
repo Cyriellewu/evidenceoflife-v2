@@ -125,7 +125,7 @@ export function LocationMapPicker({ initialCenter, onConfirm, onCancel }: Locati
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3">
-          <h2 className="text-body font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
+          <h2 className="text-headline text-foreground">{title}</h2>
           <button
             type="button"
             onClick={onCancel}
