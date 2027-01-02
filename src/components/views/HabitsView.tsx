@@ -292,7 +292,7 @@ function SummaryHero({
       <div className="min-w-0 shrink-0">
         {doneToday > 0 && (
         <div data-testid="habits-done-today" className="mb-1.5 flex items-baseline gap-1.5 whitespace-nowrap leading-none">
-          <span className="text-[34px] font-semibold tabular-nums tracking-[-0.03em] text-foreground">
+          <span className="text-display font-semibold leading-none tabular-nums text-foreground">
             {doneToday}
           </span>
           <span className="text-footnote font-medium text-muted-foreground">
@@ -404,7 +404,7 @@ export function HabitTile({
         />
         <p
           data-testid="habit-name"
-          className="mt-5 line-clamp-2 min-w-0 break-words text-subhead font-semibold leading-tight tracking-[-0.005em] text-foreground"
+          className="mt-5 line-clamp-2 min-w-0 break-words text-subhead font-semibold leading-tight text-foreground"
         >
           {habit.title}
         </p>
@@ -420,14 +420,14 @@ export function HabitTile({
           <div className="flex items-baseline gap-0.5 leading-none">
             {met ? (
               <span
-                className="text-[22px] font-semibold tabular-nums tracking-[-0.02em]"
+                className="text-title2 font-semibold leading-none tabular-nums"
                 style={{ color: `hsl(${inkVar})` }}
               >
                 ✓
               </span>
             ) : (
               <>
-                <span className="text-[22px] font-semibold tabular-nums tracking-[-0.02em] text-foreground">
+                <span className="text-title2 font-semibold leading-none tabular-nums text-foreground">
                   {todayCount}
                 </span>
                 {targetCount > 1 && (

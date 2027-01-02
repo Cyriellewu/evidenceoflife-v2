@@ -97,4 +97,12 @@ describe('Day route sheet open/close', () => {
     expect(getCurrentPosition).not.toHaveBeenCalled();
     unmount();
   });
+
+  it('titles the sheet in text-headline like the other sheets, not the page title3', () => {
+    const { unmount } = render(<DayRouteSheet moments={[]} onClose={() => {}} />);
+    const h = within(screen.getByRole('dialog', { name: 'Day route' })).getByRole('heading', { level: 2 });
+    expect(h).toHaveClass('text-headline');
+    expect(h.className).not.toMatch(/text-title[123]|font-display/);
+    unmount();
+  });
 });

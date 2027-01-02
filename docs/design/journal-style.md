@@ -954,6 +954,12 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **No native tooltip on the timeline canvas** ("Drag on empty space…"): the OS draws it past the window edge and it showed on every hover.
 - **Rejected:** keeping two columns at 768–1023px with a squeezed header (the timeline got ~35% of the width and its blocks broke a word per line); a new desktop-only pane switcher (the phone's words already exist).
 
+## Small polish: entries, reminder copy, done steps, route title (2027-01-02)
+- **Calendar count noun:** a day's items are "1 entry" / "N entries" (zh "N 条"), never "events".
+- **Done step on an opened deadline:** the filled ring plus faded text on every line, no strike. The doodle strike drew one stroke across a wrapped step, so only part of it looked done; a CSS line-through stays banned for completed items (same as the Day sticky's done lines).
+- **Reminder popovers** (the deadline's bell and each step's) are translated: 提醒 / 步骤提醒 / 浏览器通知 / 邮件 / 提前1天 ….
+- **Day route sheet title** is `text-headline`, the same as every SheetShell title, not the page title3.
+
 ## Me and Settings: finished, one hand, nothing cut short (owner, 2027-01-02)
 Owner, with two iPhone screenshots (dark): Settings "is also really ugly"; the Me page is "太简洁了，有点简陋" (too minimal, crude). Earlier: Me and Settings were "very redundant".
 - **Me, top to bottom:** avatar, serif name, "N days recorded so far."; a **month strip** (one small ink dot per day, filled where something was recorded, a ring on today, the same faint dot for every other day; heading = the month, a muted "N days"; this month if it has a record, else the latest month with one, labelled with its year; hidden for a new account; no "out of", nothing about missed days); Photos (taped prints, unchanged); **Collection** with its newest postmarks (up to 6, the Collection page's own `PostmarkStamp`, each opens the page; the empty state is the one `collection.hint` line); **Settings** as a Settings-style row (coloured gear tile, the word in ink, chevron) on the same faint wash. No stats row: places/moments counts would repeat the name line and the Photos count.

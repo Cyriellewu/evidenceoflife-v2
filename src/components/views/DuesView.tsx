@@ -519,7 +519,7 @@ export function DuesView({
                 <p className="text-caption font-medium text-muted-foreground/55">
                   Future Commitments
                 </p>
-                <h1 className="mt-1 text-[22px] font-semibold tracking-[-0.03em] text-foreground">
+                <h1 className="mt-1 text-title2 font-semibold text-foreground">
                   Deadlines and habits
                 </h1>
                 <p className="mt-1 max-w-[54ch] text-subhead leading-6 text-muted-foreground">
@@ -531,14 +531,14 @@ export function DuesView({
                 <div className="min-w-[132px] rounded-2xl border border-[hsl(var(--deadline)/0.18)] bg-[hsl(var(--deadline)/0.07)] px-3 py-2.5">
                   <p className="text-caption text-[hsl(var(--deadline)/0.78)]">Deadlines</p>
                   <div className="mt-1 flex items-end gap-2">
-                    <p className="text-[20px] font-semibold leading-none text-foreground">{activeDeadlines.length}</p>
+                    <p className="text-title3 font-semibold leading-none text-foreground">{activeDeadlines.length}</p>
                     <p className="text-caption text-muted-foreground">{todayUrgent.length} urgent</p>
                   </div>
                 </div>
                 <div className="min-w-[132px] rounded-2xl border border-[hsl(var(--habit)/0.18)] bg-[hsl(var(--habit)/0.07)] px-3 py-2.5">
                   <p className="text-caption text-[hsl(var(--habit)/0.78)]">Habits</p>
                   <div className="mt-1 flex items-end gap-2">
-                    <p className="text-[20px] font-semibold leading-none text-foreground">{activeHabits.length}</p>
+                    <p className="text-title3 font-semibold leading-none text-foreground">{activeHabits.length}</p>
                     <p className="text-caption text-muted-foreground">repeatable</p>
                   </div>
                 </div>
@@ -580,7 +580,7 @@ export function DuesView({
         <div className="mb-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-[19px] font-semibold tracking-[-0.03em] text-foreground">{viewTitle}</h2>
+              <h2 className="font-handwriting text-title3 font-normal text-foreground">{viewTitle}</h2>
             </div>
           {!lockedMode && (
           <div className="flex gap-1.5">
@@ -631,7 +631,7 @@ export function DuesView({
           <div className="min-w-0">
           {deadlineGroups.map(group => (
             <section key={group.key} className="mb-5">
-              <h3 className="mb-2 flex items-baseline gap-2 px-1 text-[17px] font-semibold text-foreground">
+              <h3 className="mb-2 flex items-baseline gap-2 px-1 text-headline text-foreground">
                 {group.label}
                 {/* No-shame rule: past deadlines are "Earlier", never a count of what slipped. */}
                 {group.key !== 'overdue' && (
