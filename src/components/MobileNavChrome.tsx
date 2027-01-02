@@ -345,7 +345,7 @@ function DrawerLine({ item, active, onClick, leading }: { item: PhoneNavItem; ac
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'pressable flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         active ? 'bg-muted text-foreground' : 'text-foreground',
       )}
     >

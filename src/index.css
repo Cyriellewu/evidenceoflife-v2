@@ -258,6 +258,8 @@
     /* No sideways rubber-band or swipe-back navigation: horizontal swipes belong
        to the nav drawer and the Today pane switcher. */
     overscroll-behavior-x: none;
+    /* iOS Safari flashes a grey box on every tap; presses show .pressable instead. */
+    -webkit-tap-highlight-color: transparent;
   }
 
   * {
@@ -354,6 +356,20 @@
 }
 
 @layer components {
+  /* One press style for tappable chrome (smoothness audit #8): it dims while
+     the finger is down, so a tap answers at once even when the work behind it
+     takes a moment. Colours keep their hover timing; a utility transition on
+     the same element (e.g. transition-[opacity,transform]) still wins. */
+  .pressable {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity;
+    transition-duration: var(--dur-micro);
+    transition-timing-function: var(--ease-press);
+  }
+  .pressable:active:not(:disabled) {
+    opacity: 0.6;
+    transition-duration: var(--dur-press);
+  }
+
   /* Calendar dot indicator */
   .dot-recorded {
     @apply w-1.5 h-1.5 rounded-full bg-primary;

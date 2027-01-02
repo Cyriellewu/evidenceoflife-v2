@@ -107,7 +107,7 @@ export function SheetShellHeader({
           data-testid={closeTestId}
           disabled={closeDisabled}
           aria-label={closeLabel ?? (lang === 'zh' ? '关闭' : 'Close')}
-          className="-mr-2.5 inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          className="pressable -mr-2.5 inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
           <X size={20} aria-hidden />
         </button>
