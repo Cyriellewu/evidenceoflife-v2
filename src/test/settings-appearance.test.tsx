@@ -62,7 +62,7 @@ beforeEach(() => {
 afterEach(() => { root.className = ''; root.removeAttribute('style'); });
 
 describe('Settings header', () => {
-  it('has a chevron Back button and the title', () => {
+  it('has a Back button (the word "Me", no pointed chevron) and the title', () => {
     const { onBack } = renderSettings();
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
