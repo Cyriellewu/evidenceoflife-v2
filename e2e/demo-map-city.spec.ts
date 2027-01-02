@@ -81,12 +81,14 @@ test.describe('Map city view', () => {
     }
   });
 
-  test('every marker stays inside the map after switching category chips', async ({ page }) => {
+  test('every marker stays inside the map after switching the kind of place', async ({ page }) => {
     await openCityView(page);
     const container = page.locator('.leaflet-container');
     const markers = page.locator('.leaflet-marker-icon:not(.neighborhood-area-label)');
     await expect(markers.first()).toBeVisible();
-    const chips = page.locator('button[aria-pressed]').filter({ hasText: /\d/ });
+    // PM audit #39: the kinds are slashed words (no bordered pills, no counts).
+    const chips = page.getByTestId('place-kind').getByRole('tab');
+    await expect(chips.filter({ hasText: /\d/ })).toHaveCount(0);
     const count = await chips.count();
     expect(count).toBeGreaterThan(1);
     for (let i = 0; i < count; i++) {
@@ -119,6 +121,32 @@ test.describe('Map city view', () => {
     await row.getByRole('button', { name: 'Search places' }).click();
     await page.getByRole('textbox', { name: 'Search places' }).fill('joe');
     await expect(page.getByText('Joe Coffee').first()).toBeVisible();
+  });
+
+  // PM audit #39 (owner: "the same place… saved several times over"): one line per place,
+  // one coloured icon, "date · N visits", no photo tile, no grey box; tapping opens its visits.
+  test('one row per place, each a quiet line that opens that place', async ({ page }) => {
+    await openCityView(page);
+    const rows = page.getByTestId('place-list').getByTestId('place-row');
+    await expect(rows.first()).toBeVisible();
+    const names = await rows.evaluateAll((els) => els.map((el) => el.querySelector('p')?.textContent ?? ''));
+    expect(names.length).toBeGreaterThan(3);
+    expect(new Set(names).size, `duplicate place rows: ${names.join(', ')}`).toBe(names.length);
+    const heading = await page.getByTestId('places-heading-row').getByRole('heading').textContent();
+    expect(heading).toContain(`(${names.length})`);
+    const looks = await rows.evaluateAll((els) => els.map((el) => ({
+      icons: el.querySelectorAll('svg').length,
+      imgs: el.querySelectorAll('img').length,
+      bg: getComputedStyle(el).backgroundColor,
+      border: getComputedStyle(el).borderTopWidth,
+    })));
+    for (const l of looks) {
+      expect(l).toMatchObject({ icons: 1, imgs: 0, border: '0px' });
+      expect(l.bg).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+    }
+    await expect(rows.first().getByTestId('place-card-meta')).toHaveText(/^.+ · \d+ visits?$/);
+    await page.getByTestId('place-list').getByRole('button', { name: /^Riverside Park —/ }).click();
+    await expect(page.getByTestId('place-page-title')).toHaveText('Riverside Park');
   });
 
   // Owner (2026-12-28): the place page was a running log of boxed visits, each with "View that day".
