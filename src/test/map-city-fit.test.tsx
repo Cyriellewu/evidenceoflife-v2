@@ -35,7 +35,7 @@ const nyc: CityWithPlaces = {
 describe('city map framing', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  it('fits every place with a max zoom, and re-fits when the category chip changes', async () => {
+  it('fits every place with a max zoom, and re-fits when the kind of place changes', async () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     // jsdom has no layout: Leaflet reads clientWidth/clientHeight, and MapView
     // only creates the map once getBoundingClientRect() reports a size. Without
@@ -61,7 +61,7 @@ describe('city map framing', () => {
 
     // Switch to Coffee: refits on just the coffee place (single place is centred, not fitted).
     const setView = vi.spyOn(L.Map.prototype, 'setView');
-    fireEvent.click(screen.getByRole('button', { name: /map\.coffee/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /map\.coffee/ }));
     await vi.waitFor(() => expect(setView).toHaveBeenCalled());
     const [center, zoom] = setView.mock.calls[0] as [L.LatLngExpression, number];
     expect(L.latLng(center).lat).toBeCloseTo(40.7484, 3);
@@ -69,7 +69,7 @@ describe('city map framing', () => {
 
     // Back to Food: refits to bounds that cover both food places.
     fit.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: /map\.food/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /map\.food/ }));
     await vi.waitFor(() => expect(fit).toHaveBeenCalled());
     const fb = L.latLngBounds(fit.mock.calls[0][0] as L.LatLngTuple[]);
     expect(fb.contains([40.7306, -73.9966])).toBe(true);

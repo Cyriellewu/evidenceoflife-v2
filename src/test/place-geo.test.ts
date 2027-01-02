@@ -136,13 +136,18 @@ describe('globe framing and clustering', () => {
     const one = globeFraming([{ lat: 40.7, lng: -74 }], vp);
     expect((512 * 2 ** one.zoom) / Math.PI).toBeLessThanOrEqual(Math.min(vp.width, vp.height));
   });
-  it('fills 85-90% of a wide desktop frame height (owner: the desktop globe was far too small)', () => {
-    for (const desk of [{ width: 1147, height: 560 }, { width: 941, height: 724 }, { width: 1144, height: 880 }]) {
+  it('fills 92-96% of a wide desktop frame height and never crops it (owner: the desktop globe can use more of the frame)', () => {
+    // 1280x800 and 1440x900 frames (100vh - 11rem), plus the 560px floor and the 900px cap.
+    for (const desk of [{ width: 1147, height: 560 }, { width: 800, height: 624 }, { width: 941, height: 724 }, { width: 1170, height: 900 }]) {
       const f = globeFraming([{ lat: 40.7, lng: -74 }], desk);
       const ratio = (512 * 2 ** f.zoom) / Math.PI / desk.height;
-      expect(ratio).toBeGreaterThanOrEqual(0.85);
-      expect(ratio).toBeLessThanOrEqual(0.9);
+      expect(ratio).toBeGreaterThanOrEqual(0.92);
+      expect(ratio).toBeLessThanOrEqual(0.96);
     }
+  });
+  it('keeps the phone globe at 88% of its frame', () => {
+    const f = globeFraming([{ lat: 40.7, lng: -74 }], { width: 390, height: 390 });
+    expect((512 * 2 ** f.zoom) / Math.PI / 390).toBeCloseTo(0.88, 5);
   });
   it('the zoom-out floor sits just under the fit, so the resting globe never shrinks visibly', () => {
     const f = globeFraming([{ lat: 40.7, lng: -74 }], { width: 1307, height: 724 });

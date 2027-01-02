@@ -954,6 +954,13 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **No native tooltip on the timeline canvas** ("Drag on empty space…"): the OS draws it past the window edge and it showed on every hover.
 - **Rejected:** keeping two columns at 768–1023px with a squeezed header (the timeline got ~35% of the width and its blocks broke a word per line); a new desktop-only pane switcher (the phone's words already exist).
 
+## Map city list quiet, bigger desktop globe (PM audit #39, 2027-01-02)
+- **One line per place, one coloured icon:** every place row leads with its category icon in the place's colour (the small photo tile is gone; photos live on the place page). Then the full name and one muted line, date first: "Apr 8, 2026 · 2 visits" / "2026年4月8日 · 2 次到访" (no "Last visited" prefix). No grey fill on hover or on the selected place: the name turns accent ink instead. The last date is the latest visit date, not the newest saved row.
+- **Kinds of place are slashed words** ("All / Food / Coffee / Outdoors / Culture", only the kinds the city has, hidden when there is just one): no bordered pills, no counts, nothing cut off at the edge. The city-list search is a bare muted glyph (no glass disc) that opens a bottom-rule line. The desktop "8 places" badge beside the city name is gone; "All places (8)" already says it.
+- **Grouping stays display-only** (`placeDedupe` + `cityPlaceList`); nothing is written back.
+- **Desktop globe:** a frame whose short side is 520px or more lets the sphere fill 94% of it (was 88%), and the frame is `100vh − 11rem` (was 12rem, cap 900px). At 1280×800 and 1440×900 the sphere grows by about 50–60px, still uncropped, and the "Visited cities" heading still shows at the bottom. Phones keep 88%.
+- **Not changed:** the pointed back arrow beside the city name (owner precedents conflict: 2026-12-17 keeps a way back on the city, 2026-12-21 removed the album's visible back), pending an owner call.
+
 ## Small polish: entries, reminder copy, done steps, route title (2027-01-02)
 - **Calendar count noun:** a day's items are "1 entry" / "N entries" (zh "N 条"), never "events".
 - **Done step on an opened deadline:** the filled ring plus faded text on every line, no strike. The doodle strike drew one stroke across a wrapped step, so only part of it looked done; a CSS line-through stays banned for completed items (same as the Day sticky's done lines).

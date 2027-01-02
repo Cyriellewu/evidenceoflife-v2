@@ -90,25 +90,37 @@ export function formatStatsLine(
 const DAY_MS = 86_400_000;
 
 /**
- * "Last visited 3 weeks ago" within ~5 weeks, otherwise "Last visited Mar 12"
- * (year added when not the current year). zh: "上次 3周前" / "上次 3月12日".
- * `now` is injectable for tests.
+ * The day on its own: "Today", "3 weeks ago" within ~5 weeks, otherwise "Mar 12"
+ * (year added when not the current year). zh: "今天" / "3周前" / "3月12日".
+ * The Map city list leads its one meta line with it ("Apr 8 · 2 visits").
  */
-export function formatLastVisited(date: string | null | undefined, lang: Lang, now: Date = new Date()): string {
+export function formatVisitDay(date: string | null | undefined, lang: Lang, now: Date = new Date()): string {
   const p = parseYmd(date);
   if (!p) return '';
   const zh = isZh(lang);
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Math.round((today - Date.UTC(p.y, p.m - 1, p.d)) / DAY_MS);
-  const prefix = zh ? '上次 ' : 'Last visited ';
   if (days >= 0 && days < 35) {
-    if (days === 0) return prefix + (zh ? '今天' : 'today');
-    if (days === 1) return prefix + (zh ? '昨天' : 'yesterday');
-    if (days < 7) return prefix + (zh ? `${days}天前` : `${days} days ago`);
+    if (days === 0) return zh ? '今天' : 'Today';
+    if (days === 1) return zh ? '昨天' : 'Yesterday';
+    if (days < 7) return zh ? `${days}天前` : `${days} days ago`;
     const weeks = Math.floor(days / 7);
-    return prefix + (zh ? `${weeks}周前` : `${weeks} ${weeks === 1 ? 'week' : 'weeks'} ago`);
+    return zh ? `${weeks}周前` : `${weeks} ${weeks === 1 ? 'week' : 'weeks'} ago`;
   }
   const sameYear = p.y === now.getFullYear();
-  if (zh) return prefix + (sameYear ? `${p.m}月${p.d}日` : `${p.y}年${p.m}月${p.d}日`);
-  return prefix + `${MONTHS_EN[p.m - 1]} ${p.d}` + (sameYear ? '' : `, ${p.y}`);
+  if (zh) return sameYear ? `${p.m}月${p.d}日` : `${p.y}年${p.m}月${p.d}日`;
+  return `${MONTHS_EN[p.m - 1]} ${p.d}` + (sameYear ? '' : `, ${p.y}`);
+}
+
+/**
+ * "Last visited 3 weeks ago" within ~5 weeks, otherwise "Last visited Mar 12"
+ * (year added when not the current year). zh: "上次 3周前" / "上次 3月12日".
+ * `now` is injectable for tests.
+ */
+export function formatLastVisited(date: string | null | undefined, lang: Lang, now: Date = new Date()): string {
+  const day = formatVisitDay(date, lang, now);
+  if (!day) return '';
+  if (isZh(lang)) return `上次 ${day}`;
+  // "Today" / "Yesterday" read lower-case after the prefix.
+  return `Last visited ${/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : day}`;
 }

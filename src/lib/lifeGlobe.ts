@@ -81,6 +81,13 @@ export interface GlobeFraming { center: [number, number]; zoom: number; spanDeg:
  */
 /** Share of the frame's short side the whole sphere fills when zoomed out. */
 export const GLOBE_SPHERE_FILL = 0.88;
+/**
+ * A desktop-sized frame (short side at least GLOBE_LARGE_FRAME px) gives the sphere
+ * more of itself: 4% of 600px still clears the atmosphere rim, where 12% was a wide
+ * empty band (owner: the desktop globe can use more of the frame). Phones keep 0.88.
+ */
+export const GLOBE_SPHERE_FILL_LARGE = 0.94;
+export const GLOBE_LARGE_FRAME = 520;
 /** How far below its whole-sphere fit the globe may rest before it eases back (float slack, not a visible shrink). */
 export const GLOBE_FLOOR_SLACK = 0.02;
 
@@ -97,7 +104,8 @@ export function globeFraming(points: Array<{ lat: number; lng: number }>, viewpo
   const spanDeg = Math.max(north - south, (east - west) * Math.max(Math.cos((centerLat * Math.PI) / 180), 0.3));
   const minDim = Math.max(Math.min(viewport.width, viewport.height), 200);
   // Zoom at which the whole sphere just fits the frame (diameter = 512 * 2^z / pi).
-  const sphereFit = Math.log2((Math.PI * minDim * GLOBE_SPHERE_FILL) / 512);
+  const fill = minDim >= GLOBE_LARGE_FRAME ? GLOBE_SPHERE_FILL_LARGE : GLOBE_SPHERE_FILL;
+  const sphereFit = Math.log2((Math.PI * minDim * fill) / 512);
   // The globe floats without a card, so it is never cropped by its frame:
   // it shows the whole sphere, as big as the frame allows.
   const zoom = sphereFit;
