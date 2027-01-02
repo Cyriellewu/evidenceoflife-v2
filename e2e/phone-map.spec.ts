@@ -76,6 +76,8 @@ test.describe('Map top edge and globe credits @phone', () => {
   test('search line on top with Day route beside it, then the globe', async ({ page }) => {
     await expect(page.getByTestId('mobile-top-bar')).toHaveCount(0);
     await expect(page.getByText(/^\d+ cit(y|ies) · \d+ countr(y|ies)$/)).toHaveCount(0);
+    // The demo strip slides back down after the drawer closes; measure once it has landed.
+    await expect.poll(async () => Math.round((await page.locator('.nav-demo-strip').boundingBox())!.y)).toBe(0);
     const strip = (await page.locator('.nav-demo-strip').boundingBox())!;
     const row = (await page.getByTestId('map-top-row').boundingBox())!;
     const search = (await page.getByTestId('world-place-search').boundingBox())!;

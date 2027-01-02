@@ -128,7 +128,8 @@ test.describe('global timer chip (390x844)', () => {
     await card.getByRole('button', { name: 'Expand steps' }).click();
     await card.getByRole('button', { name: 'Start step timer' }).first().click();
     await card.getByRole('button', { name: 'Collapse steps' }).click();
-    const capsule = page.getByTestId('step-timer-capsule');
+    // The shell's pill stack stays mounted (hidden) while Plan shows its own dock, so count visible capsules.
+    const capsule = page.getByTestId('step-timer-capsule').filter({ visible: true });
     await expect(capsule).toHaveCount(1);
     await expect(capsule.locator('[data-floating-timer]')).toBeVisible();
     await goTo(page, 'Calendar');
