@@ -26,7 +26,7 @@ test.describe('demo mobile flows (390x844)', () => {
 
     await goViaNav(page, 'Calendar');
     await expect(page.getByText('Wed, Apr 8')).toBeVisible();
-    await expect(page.getByText('8 events')).toBeVisible();
+    await expect(page.getByText('8 entries')).toBeVisible();
 
     await goViaNav(page, 'Map');
     await expect(page.getByText('Visited cities')).toBeVisible();
