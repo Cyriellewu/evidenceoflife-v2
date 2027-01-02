@@ -1434,6 +1434,18 @@
 @keyframes nav-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nav-fade-out { from { opacity: 1; } to { opacity: 0; } }
 
+/* Bottom sheets (vaul): the shared sheet timing instead of vaul's 500ms, a
+   quicker exit, and a plain fade under reduced motion (vaul ignores the media
+   query). vaul injects its own CSS after ours, hence the :root prefix. */
+:root [data-vaul-drawer][data-state="open"],
+:root [data-vaul-overlay][data-state="open"] { animation-duration: var(--dur-sheet); animation-timing-function: var(--ease-standard); }
+:root [data-vaul-drawer][data-state="closed"],
+:root [data-vaul-overlay][data-state="closed"] { animation-duration: var(--dur-sheet-close); animation-timing-function: var(--ease-exit); }
+@media (prefers-reduced-motion: reduce) {
+  :root [data-vaul-drawer][data-vaul-snap-points][data-vaul-drawer-direction][data-state="open"] { animation-name: nav-fade-in; }
+  :root [data-vaul-drawer][data-vaul-snap-points][data-vaul-drawer-direction][data-state="closed"] { animation-name: nav-fade-out; }
+}
+
 /* Sticky-note tones: one --note-hue (an existing habit hue, which already
    flips for dark mode) mixed into paper/ink so the six note colours stay
    calm and low-chroma. Light: near-white paper, deep same-hue ink. Dark:

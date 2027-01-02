@@ -189,13 +189,18 @@ export function SheetShell({
     <SheetShellKind.Provider value="dialog">
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogPortal>
-          <DialogOverlay data-testid={backdropTestId} className="z-[190] bg-black/50 backdrop-blur-none" />
+          <DialogOverlay data-testid={backdropTestId} className="z-[190] bg-black/50 backdrop-blur-none data-[state=open]:duration-medium data-[state=closed]:duration-small" />
           <DialogPrimitive.Content
             data-testid={testId}
             aria-label={label}
             aria-describedby={undefined}
             className={cn(
-              'fixed left-1/2 top-1/2 z-[200] flex max-h-[85dvh] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border/60 bg-[hsl(var(--toolbar-background))] pb-3 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+              'fixed left-1/2 top-1/2 z-[200] flex max-h-[85dvh] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border/60 bg-[hsl(var(--toolbar-background))] pb-3 outline-none',
+              // Fade and scale in place. animate-in's keyframe starts from its own translate
+              // (0 unless set), which overrode the -50% centring and flew the card in from
+              // the lower right; starting it at -50%/-50% keeps it centred the whole way.
+              'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-1/2 data-[state=open]:duration-medium data-[state=open]:ease-standard',
+              'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-1/2 data-[state=closed]:duration-small data-[state=closed]:ease-exit',
               desktopWidthClassName,
               className,
             )}

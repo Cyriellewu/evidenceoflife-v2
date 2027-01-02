@@ -86,15 +86,14 @@ export function DayView({ date, dayRecords, todos, importedEvents, onAddEvent, o
         date={dateStr}
         calendarMode={calendarMode}
       />
-      {selectedEvent && (
-        <EventDetailPopup
-          event={selectedEvent}
-          eventDate={dateStr}
-          onClose={() => setSelectedEvent(null)}
-          onDelete={onDeleteEvent}
-          onRename={onRenameEvent}
-        />
-      )}
+      {/* Always rendered so the card plays its close animation. */}
+      <EventDetailPopup
+        event={selectedEvent}
+        eventDate={dateStr}
+        onClose={() => setSelectedEvent(null)}
+        onDelete={onDeleteEvent}
+        onRename={onRenameEvent}
+      />
     </div>
   );
 }

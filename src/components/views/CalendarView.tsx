@@ -106,6 +106,20 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   const [dayDetailAdding, setDayDetailAdding] = useState(false);
   /** Month agenda: the one tapped item, shown as a small card. */
   const [openItem, setOpenItem] = useState<DayEventChip | null>(null);
+  const openItemEvent = useMemo<CalendarEvent | null>(() => {
+    if (!openItem) return null;
+    const [h, m] = (openItem.timeLabel ?? '00:00').split(':').map(Number);
+    return {
+      id: openItem.id,
+      title: openItem.label,
+      startHour: h || 0,
+      startMinute: m || 0,
+      durationMinutes: 0,
+      type: openItem.type,
+      photos: openItem.photos,
+      description: openItem.detail,
+    };
+  }, [openItem]);
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     if (forcedViewMode) return forcedViewMode;
     const saved = localStorage.getItem('calendar-default-view');
@@ -957,28 +971,14 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
       </div>
       </div>
 
-      {openItem && (() => {
-        const [h, m] = (openItem.timeLabel ?? '00:00').split(':').map(Number);
-        const ev: CalendarEvent = {
-          id: openItem.id,
-          title: openItem.label,
-          startHour: h || 0,
-          startMinute: m || 0,
-          durationMinutes: 0,
-          type: openItem.type,
-          photos: openItem.photos,
-          description: openItem.detail,
-        };
-        return (
-          <EventDetailPopup
-            event={ev}
-            eventDate={format(monthFocusDate, 'yyyy-MM-dd')}
-            onClose={() => setOpenItem(null)}
-            onDelete={handleDeleteEvent}
-            onRename={handleRenameEvent}
-          />
-        );
-      })()}
+      {/* Always rendered: the card plays its close animation after openItem clears. */}
+      <EventDetailPopup
+        event={openItemEvent}
+        eventDate={format(monthFocusDate, 'yyyy-MM-dd')}
+        onClose={() => setOpenItem(null)}
+        onDelete={handleDeleteEvent}
+        onRename={handleRenameEvent}
+      />
 
       <DayDetailSheet
         open={showDayDetail}
