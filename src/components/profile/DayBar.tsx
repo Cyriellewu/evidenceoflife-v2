@@ -108,7 +108,7 @@ export function DayBar({ wake, bedtime, zh, onWakeChange, onBedtimeChange, onCom
         style={{ left: `${f * 100}%` }}
         className="absolute top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center outline-none active:cursor-grabbing focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-primary"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-foreground/70 bg-card text-foreground shadow-sm">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-foreground/70 bg-background text-foreground shadow-sm">
           <Glyph size={18} strokeWidth={1.6} />
         </span>
       </div>
