@@ -509,6 +509,7 @@ export function CalendarView({ dayRecords, getMomentsForDate, onAddMoment, onEdi
   useSwipeGesture(dayScrollerRef, {
     axis: 'x',
     enabled: viewMode === 'month',
+    follow: true,
     onSwipe: (dir) => {
       if (dir === 'left') stepDay(1);
       else if (dir === 'right') stepDay(-1);

@@ -1276,15 +1276,16 @@
    skipped under prefers-reduced-motion (the doodle simply appears drawn). */
 @keyframes cal-in-from-below { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes cal-in-from-above { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes cal-in-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes cal-in-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes cal-page-from-right { from { opacity: 0; transform: translateX(40%); } to { opacity: 1; transform: translateX(0); } }
-@keyframes cal-page-from-left { from { opacity: 0; transform: translateX(-40%); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-in-from-right { from { opacity: 0; transform: translateX(var(--swipe-from, 28px)); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-in-from-left { from { opacity: 0; transform: translateX(calc(-1 * var(--swipe-from, 28px))); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-from-right { from { opacity: 0; transform: translateX(var(--swipe-from, 40%)); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-from-left { from { opacity: 0; transform: translateX(calc(-1 * var(--swipe-from, 40%))); } to { opacity: 1; transform: translateX(0); } }
 @keyframes cal-page-fade { from { opacity: 0; } to { opacity: 1; } }
-/* Day / Week paging: data-slide is the swipe direction; the new page enters from the opposite side. */
+/* Day / Week paging: data-slide is the swipe direction; the new page enters from the opposite side.
+   After a swipe, useSwipeGesture sets --swipe-from so the page starts where it would trail the finger. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-slide="left"] { animation: cal-page-from-right 200ms ease-out backwards; }
-  [data-slide="right"] { animation: cal-page-from-left 200ms ease-out backwards; }
+  [data-slide="left"] { animation: cal-page-from-right var(--dur-medium) var(--ease-standard) backwards; }
+  [data-slide="right"] { animation: cal-page-from-left var(--dur-medium) var(--ease-standard) backwards; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-slide="left"], [data-slide="right"] { animation: cal-page-fade 120ms ease-out backwards; }

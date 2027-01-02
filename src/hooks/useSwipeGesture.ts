@@ -2,20 +2,47 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { EDGE_GUARD_PX, resolveSwipe, type SwipeAxis, type SwipeDir } from '@/lib/calendarSwipe';
 import { lockAxis } from '@/lib/navSwipe';
 import { swipeHaptic } from '@/lib/haptics';
+import { DUR, EASE_STANDARD } from '@/lib/motion';
 
 interface Options {
   axis: SwipeAxis;
   enabled?: boolean;
   onSwipe: (dir: SwipeDir) => void;
-  /** Move the element with the finger (damped) while dragging, then spring back. */
+  /**
+   * Move the element with the finger while dragging (1:1, with resistance past
+   * half its size), then spring back or hand the offset to the incoming page.
+   */
   follow?: boolean;
   /** Touches that begin inside a match of this selector belong to a nested handler, not this one. */
   ignoreSelector?: string;
 }
 
-/** Share of the finger's travel the element follows; the rest is resistance. */
-const FOLLOW_RATIO = 0.3;
-const FOLLOW_MAX_PX = 36;
+/** The element follows the finger 1:1 up to this share of its size... */
+const FOLLOW_FREE = 0.5;
+/** ...and past it moves this much per pixel (rubber band at the edges). */
+const FOLLOW_RESIST = 0.35;
+/** The incoming page never starts further out than this share of the size (the old fixed 40%). */
+const ENTER_MAX = 0.4;
+/** CSS variable the paging keyframes read for the incoming page's start offset (index.css). */
+export const SWIPE_FROM_VAR = '--swipe-from';
+
+/** Where the element sits for a finger travel of `d` px on an element `size` px long. */
+export function followOffset(d: number, size: number): number {
+  const free = size * FOLLOW_FREE;
+  const a = Math.abs(d);
+  if (a <= free || size <= 0) return d;
+  return Math.sign(d) * (free + (a - free) * FOLLOW_RESIST);
+}
+
+/**
+ * How far out (px, always positive) the incoming page starts after a committed
+ * swipe released at `offset`: where it would be had it trailed the old page,
+ * capped at the old 40% so a short flick keeps the old entrance.
+ */
+export function enterFrom(offset: number, size: number): number {
+  if (size <= 0) return 0;
+  return Math.max(0, Math.min(size * ENTER_MAX, size - Math.abs(offset)));
+}
 
 /**
  * Recognises one-finger swipes on `ref` with passive touch listeners (so
@@ -34,10 +61,13 @@ export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = t
     let startX = 0;
     let startY = 0;
     let startT = 0;
+    let size = 0;
+    let offset = 0;
+    let clearFrom = 0;
 
     const reset = (animate: boolean) => {
       if (!follow) return;
-      el.style.transition = animate ? 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1)' : '';
+      el.style.transition = animate ? `transform ${DUR.medium}ms ${EASE_STANDARD}` : '';
       el.style.transform = '';
     };
 
@@ -54,6 +84,9 @@ export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = t
       startX = t.clientX;
       startY = t.clientY;
       startT = performance.now();
+      offset = 0;
+      // Read the size once here, not on every move.
+      if (follow) size = axis === 'x' ? el.offsetWidth : el.offsetHeight;
     };
     const onMove = (e: TouchEvent) => {
       if (!tracking) return;
@@ -68,9 +101,8 @@ export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = t
         if (follow) el.style.transition = 'none';
       }
       if (follow) {
-        const d = (axis === 'x' ? dx : dy) * FOLLOW_RATIO;
-        const clamped = Math.max(-FOLLOW_MAX_PX, Math.min(FOLLOW_MAX_PX, d));
-        el.style.transform = axis === 'x' ? `translate3d(${clamped}px,0,0)` : `translate3d(0,${clamped}px,0)`;
+        offset = followOffset(axis === 'x' ? dx : dy, size);
+        el.style.transform = axis === 'x' ? `translate3d(${offset}px,0,0)` : `translate3d(0,${offset}px,0)`;
       }
     };
     const onEnd = (e: TouchEvent) => {
@@ -81,6 +113,13 @@ export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = t
       const t = e.changedTouches[0];
       const dir = t ? resolveSwipe(t.clientX - startX, t.clientY - startY, performance.now() - startT, axis) : null;
       // A committed swipe swaps the content, so only a cancelled drag springs back.
+      // The incoming page then starts where it would trail the finger instead of
+      // a fixed 40% out on the far side.
+      if (dir && follow && wasLocked) {
+        el.style.setProperty(SWIPE_FROM_VAR, `${Math.round(enterFrom(offset, size))}px`);
+        window.clearTimeout(clearFrom);
+        clearFrom = window.setTimeout(() => el.style.removeProperty(SWIPE_FROM_VAR), DUR.medium + 120);
+      }
       reset(wasLocked && !dir);
       if (dir) {
         swipeHaptic();
@@ -98,6 +137,7 @@ export function useSwipeGesture(ref: RefObject<HTMLElement>, { axis, enabled = t
     el.addEventListener('touchend', onEnd, { passive: true });
     el.addEventListener('touchcancel', onCancel, { passive: true });
     return () => {
+      window.clearTimeout(clearFrom);
       el.removeEventListener('touchstart', onStart);
       el.removeEventListener('touchmove', onMove);
       el.removeEventListener('touchend', onEnd);
