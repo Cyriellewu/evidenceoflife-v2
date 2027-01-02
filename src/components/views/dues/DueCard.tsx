@@ -15,7 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAnchoredNow } from '@/hooks/useAnchoredNow';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
-import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
+import { DoodleCheckbox } from '@/components/DoodleCircle';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { hasRichPreview } from '@/components/views/dues/DueLinkItems';
 import { HabitPunchCard } from '@/components/views/dues/DueCards';
@@ -367,8 +367,10 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                     "min-w-0 flex-1 break-words text-footnote leading-snug",
                     isCompleted ? "text-muted-foreground/50" : "text-foreground/75"
                   )}>
-                    {/* Wraps like the open steps; never cut with "…". */}
-                    <DoodleStrikeText done={isCompleted} variant={step.id.charCodeAt(0) || 0} className="whitespace-normal">{step.title}</DoodleStrikeText>
+                    {/* Wraps like the open steps; never cut with "…". A done step is the filled ring
+                        plus faded text (no strike): the doodle strike was one stroke across a wrapped
+                        block, and the app strikes no text with CSS (like the Day sticky's done lines). */}
+                    <span data-testid={isCompleted ? 'due-step-done-text' : undefined}>{step.title}</span>
                   </span>
                   {/* Completion date — only when the step is done.
                       Useful for tasks without a deadline so you still

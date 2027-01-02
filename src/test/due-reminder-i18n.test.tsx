@@ -47,3 +47,28 @@ describe('DueCard reminder popover copy', () => {
     expect(screen.getAllByRole('button', { name: '1 week before' })).toHaveLength(2);
   });
 });
+
+describe('DueCard done step', () => {
+  it('fades a done step on every wrapped line instead of one strike across the block', () => {
+    localStorage.setItem('app-language', 'en');
+    const withSteps = { ...due, steps: [{ id: 's1', due_id: 'd1', title: 'Find the library card, then check which books are still at home and pack them', is_completed: true, completed_at: null, sort_order: 0 }] } as unknown as DueWithStats;
+    render(
+      <LanguageProvider>
+        <DueCard
+          due={withSteps}
+          onUpdate={noop} onDelete={noop} onAddToToday={noop} justAdded={false} dueReminders={[]}
+          onUpsertReminder={noop} onRemoveReminder={noop} onToggleReminder={noop}
+          onAddStep={noop} onToggleStep={noop} onDeleteStep={noop} onIncrementHabitCount={noop} onSetHabitCount={noop}
+        />
+      </LanguageProvider>,
+    );
+    const text = screen.getByTestId('due-step-done-text');
+    expect(text.tagName).toBe('SPAN');
+    // The faded ink is on the wrapping block, so each line of the title is muted.
+    expect(text.parentElement).toHaveClass('text-muted-foreground/50');
+    expect(text.className).not.toMatch(/inline-block|truncate|line-through/);
+    // No single doodle stroke drawn over the whole block.
+    expect(text.parentElement!.querySelector('svg')).toBeNull();
+    expect(screen.queryByTestId('doodle-strike-text')).toBeNull();
+  });
+});
