@@ -14,7 +14,7 @@ export const STRESS = {
 /** Open the demo with the adversarial synthetic data. */
 export async function openStress(page: Page, path = '/demo-app') {
   // Explicit work types make the Work-type chip show on the two chip-heavy rows
-  // (it is otherwise hover-only), so each row carries steps + status + tag + work type + progress.
+  // (it otherwise shows only once a type is set from the row menu), so each row carries steps + status + tag + work type + progress.
   await page.addInitScript(() => {
     try {
       localStorage.setItem(

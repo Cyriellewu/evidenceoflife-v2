@@ -147,8 +147,10 @@ describe('PlanView tasks', () => {
     renderPlan();
     const row = (await screen.findByText('Draft project notes')).closest('[draggable]') as HTMLElement;
     const chip = within(row).getByTestId('work-type-chip');
-    // Closed and un-hovered: hidden (only shown on row hover), so it cannot anchor a popover.
-    expect(chip.className).toContain('group-hover:inline-flex');
+    // No work type chosen yet: hidden, and never revealed on hover (a row that
+    // grows under the pointer made the desktop list flicker, owner 2027-01-02).
+    expect(chip.className).toContain('hidden');
+    expect(chip.className).not.toMatch(/group-hover/);
     fireEvent.click(chip);
     const heading = await screen.findByText('Work Type');
     const deep = within(heading.parentElement!.parentElement as HTMLElement).getByRole('button', { name: /^Deep/ });
@@ -158,6 +160,20 @@ describe('PlanView tasks', () => {
     // Picking a type (which can make the chip duplicate the tag and hide it) keeps the anchor while open.
     fireEvent.click(deep);
     expect(chip.className).not.toContain('hidden');
+  });
+
+  it('sets the work type from the row menu, and only then shows the chip', async () => {
+    localStorage.removeItem('eol-work-type-overrides-v1');
+    renderPlan();
+    const row = (await screen.findByText('Draft project notes')).closest('[draggable]') as HTMLElement;
+    const chip = within(row).getByTestId('work-type-chip');
+    expect(chip.className).toContain('hidden');
+    fireEvent.contextMenu(row);
+    const sub = await screen.findByTestId('task-menu-work-type');
+    fireEvent.keyDown(sub, { key: 'ArrowRight' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Deep/ }));
+    await waitFor(() => expect(within(row).getByTestId('work-type-chip').className).not.toContain('hidden'));
+    expect(within(row).getByTestId('work-type-chip').textContent).toMatch(/Deep/);
   });
 
   it('lists the day\'s tasks from the shared todos', async () => {
