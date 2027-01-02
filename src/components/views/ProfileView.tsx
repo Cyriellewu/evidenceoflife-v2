@@ -1,6 +1,6 @@
 import { ReactNode, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
-import { DoodleChevron, DoodleSettings } from '@/components/DoodleIcons';
+import { Settings as SettingsGlyph, X } from 'lucide-react';
+import { DoodleChevron } from '@/components/DoodleIcons';
 import { WashiTape, printTiltFor, profileTodayNote } from '@/components/profile/journalBits';
 import { isKeepsakeMoment } from '@/lib/momentTags';
 import { DoodleUnderline } from '@/components/DoodleCircle';
@@ -18,6 +18,10 @@ import { useBackToClose } from '@/hooks/useBackToClose';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 import { localDay } from '@/lib/recentDigest';
 import { formatShortDateValue } from '@/lib/timeFormat';
+import { GROUP_CLASS, RowChevron, SettingsIcon } from '@/components/profile/settingsList';
+import { PostmarkStamp, buildKeepsakeEntries, postmarkTiltFor } from '@/components/views/PostmarkAlbumView';
+import { useDateLocale } from '@/hooks/useDateLocale';
+import { MonthStrip } from '@/components/profile/MonthStrip';
 
 interface ProfileViewProps {
   stats: {
@@ -77,7 +81,7 @@ export function ProfileView({ stats, moments, todos = [], importedEvents = [], o
   useBackToClose({ field: 'eolProfilePage', openKey: page === 'profile' ? null : page, close: () => setPage('profile') });
   useBackToClose({ field: 'eolProfileAlbum', openKey: albumOpen ? 'album' : null, close: () => setAlbumOpen(false) });
 
-  const daysRecorded = useMemo(() => {
+  const recordedDays = useMemo(() => {
     const recordedDays = new Set<string>();
     moments.forEach(moment => recordedDays.add(moment.date));
     todos.forEach(todo => {
@@ -87,8 +91,13 @@ export function ProfileView({ stats, moments, todos = [], importedEvents = [], o
       const parsed = new Date(event.start_time);
       if (Number.isFinite(parsed.getTime())) recordedDays.add(format(parsed, 'yyyy-MM-dd'));
     });
-    return Math.max(stats.daysRecorded, recordedDays.size);
-  }, [importedEvents, moments, stats.daysRecorded, todos]);
+    return recordedDays;
+  }, [importedEvents, moments, todos]);
+  const daysRecorded = Math.max(stats.daysRecorded, recordedDays.size);
+
+  // The Collection shows its newest postmarks (the same stamps as the Collection page), not a bare line.
+  const { formatDate } = useDateLocale();
+  const keepsakes = useMemo(() => buildKeepsakeEntries(moments, lang, formatDate), [moments, lang, formatDate]);
 
   const recentPhotos = useMemo(() => {
     const seen = new Set<string>();
@@ -115,7 +124,8 @@ export function ProfileView({ stats, moments, todos = [], importedEvents = [], o
 
   const displayTitle = profile?.display_name || (zh ? '我' : 'Me');
   const todayNote = profileTodayNote({ days: daysRecorded }, lang);
-  const sectionLink = 'inline-flex min-h-[44px] items-center gap-0.5 font-handwriting text-subhead text-muted-foreground transition-colors hover:text-foreground';
+  // Hover only where a pointer hovers: on a phone a tap leaves :hover stuck (the owner saw Settings stay red).
+  const sectionLink = 'inline-flex min-h-[44px] items-center gap-0.5 font-handwriting text-subhead text-muted-foreground transition-colors [@media(hover:hover)]:hover:text-foreground';
 
   return (
     <div className="flex-1 w-full overflow-y-auto px-4 pb-14 pt-6 sm:px-5 lg:px-7">
@@ -138,6 +148,9 @@ export function ProfileView({ stats, moments, todos = [], importedEvents = [], o
             )}
           </div>
         </section>
+
+        {/* A glimpse of this month: one dot per day, inked where something was recorded. */}
+        <MonthStrip recordedDays={recordedDays} lang={lang} />
 
         {recentPhotos.length > 0 && (
           <Section
@@ -177,26 +190,56 @@ export function ProfileView({ stats, moments, todos = [], importedEvents = [], o
           </Section>
         )}
 
-        {/* The keepsakes page and Settings: two plain lines, one tap each. */}
-        <div className="px-1">
-          {onOpenCollection && (
-            <h2>
-              <button type="button" data-testid="profile-collection" onClick={onOpenCollection} className="flex min-h-[48px] w-full items-center gap-1 text-left font-handwriting text-title3 text-foreground transition-colors hover:text-primary">
-                <span className="flex-1">{t('collection.title')}</span>
-                <DoodleChevron size={16} className="text-muted-foreground" />
+        {/* Collection: its newest postmarks, one tap to the page (owner, 2027-01: the bare line felt unfinished). */}
+        {onOpenCollection && (
+          <section data-testid="profile-collection-section" className="min-w-0 px-1">
+            <h2 className="mb-2 font-handwriting text-title3 text-foreground">
+              <button
+                type="button"
+                data-testid="profile-collection"
+                onClick={onOpenCollection}
+                className="inline-flex min-h-[44px] items-center gap-1 font-handwriting text-left"
+              >
+                {t('collection.title')}
+                {keepsakes.length > 0 && <span aria-hidden="true" className="ml-2 text-subhead text-muted-foreground">{keepsakes.length}</span>}
+                <DoodleChevron size={14} className="text-muted-foreground" />
               </button>
             </h2>
-          )}
-          {/* pm-17: Settings is the page's last line, in plain sight (not a gear on a photo). */}
+            {keepsakes.length > 0 ? (
+              <div className="-mx-4 overflow-x-auto px-5 no-scrollbar sm:-mx-5 sm:px-6">
+                <div data-testid="profile-collection-row" className="flex items-center gap-3 pb-1 pr-4">
+                  {keepsakes.slice(0, 6).map(entry => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      data-testid="profile-collection-item"
+                      onClick={onOpenCollection}
+                      aria-label={[entry.mark.place, entry.mark.date].filter(Boolean).join(' · ')}
+                      className="w-[84px] flex-shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      <PostmarkStamp {...entry.mark} tilt={postmarkTiltFor(entry.id)} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="font-handwriting text-subhead text-muted-foreground">{t('collection.hint')}</p>
+            )}
+          </section>
+        )}
+
+        {/* pm-17: Settings is the page's last line, in plain sight (not a gear on a photo).
+            Drawn like a Settings row: a coloured tile, the word in ink, a chevron. */}
+        <div className={GROUP_CLASS}>
           <button
             type="button"
             data-testid="profile-settings-row"
             onClick={() => setPage('settings')}
-            className="flex min-h-[48px] w-full items-center gap-2.5 text-left font-handwriting text-title3 text-foreground transition-colors hover:text-primary"
+            className="flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left transition-colors [@media(hover:hover)]:hover:bg-foreground/[0.04]"
           >
-            <DoodleSettings size={20} strokeWidth={1.8} className="shrink-0 text-muted-foreground" />
-            <span className="flex-1">{zh ? '设置' : 'Settings'}</span>
-            <DoodleChevron size={16} className="text-muted-foreground" />
+            <SettingsIcon icon={SettingsGlyph} hue="dusty" />
+            <span className="flex-1 text-body text-foreground">{zh ? '设置' : 'Settings'}</span>
+            <RowChevron />
           </button>
         </div>
       </div>

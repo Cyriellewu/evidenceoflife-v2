@@ -1,5 +1,5 @@
 import { ChangeEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BedDouble, Camera, ChevronLeft, Download, Gift, Image, Languages, Palette, RotateCcw, SunMoon, Sunrise } from 'lucide-react';
+import { BedDouble, Camera, Download, Gift, Image, Languages, Palette, RotateCcw, SunMoon, Sunrise } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -11,7 +11,7 @@ import { useAccentColor } from '@/hooks/useAccentColor';
 import { AccentPicker } from '@/components/profile/AccentPicker';
 import { DayBar } from '@/components/profile/DayBar';
 import { SaveCue, useSaveCue } from '@/components/profile/SaveCue';
-import { ROW_CLASS, RowBody, RowChevron, RowValue, SettingsGroup } from '@/components/profile/settingsList';
+import { ROW_CLASS, RowBody, RowChevron, RowValue, SettingsGroup, WRAP_ROW_CLASS } from '@/components/profile/settingsList';
 import { PageHeader } from '@/components/ui/page-header';
 import { GoogleCalendarButton } from '@/components/GoogleCalendarButton';
 import { RouteRecordingToggle } from '@/components/RouteRecordingToggle';
@@ -39,7 +39,8 @@ function Segmented<T extends string>({ value, options, onChange, ariaLabel }: {
       value={value}
       onChange={onChange}
       // 44px words; -my-0.5 lets them overlap the row's own padding so the row keeps its old height.
-      className="-my-0.5"
+      // ml-auto: when the words drop under the label (WRAP_ROW_CLASS) they stay on the right.
+      className="-my-0.5 ml-auto"
       buttonClassName="inline-flex min-h-[44px] items-center py-0"
       options={options.map(o => ({ value: o.id, label: o.label }))}
     />
@@ -161,20 +162,26 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
     { id: 'dark', label: zh ? '深色' : 'Dark' },
   ];
   const hasAccount = !isDemo && !!user;
-  const tap = 'transition-colors hover:bg-secondary/40';
+  // Hover tint only where a real pointer hovers: on a phone a tap leaves :hover stuck.
+  const tap = 'transition-colors [@media(hover:hover)]:hover:bg-foreground/[0.04]';
 
   return (
     <div ref={rootRef} data-testid="settings-panel" className="flex-1 w-full overflow-y-auto pb-28">
+      {/* No pointed "‹" (owner, 2026-12-21 and 2027-01): the way back is the quiet
+          word "Me" above the title, on phone and desktop alike (a standalone iPhone
+          PWA has no browser Back, and the edge swipe is hard to discover). 44px target;
+          the swipe and the phone's Back still work (useBackToClose in ProfileView). */}
       <PageHeader
-        className="mx-auto max-w-[640px]"
-        leading={
+        className="mx-auto max-w-[640px] pb-6 pt-[max(1.25rem,env(safe-area-inset-top))]"
+        eyebrow={
           <button
             type="button"
             onClick={onBack}
             aria-label={zh ? '返回' : 'Back'}
-            className="-ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-secondary/50"
+            data-testid="settings-back"
+            className="-my-3 -ml-1 inline-flex min-h-[44px] min-w-[44px] items-center rounded-md px-1 transition-colors [@media(hover:hover)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ChevronLeft size={22} />
+            {zh ? '我' : 'Me'}
           </button>
         }
         title={zh ? '设置' : 'Settings'}
@@ -207,9 +214,9 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
                 onKeyDown={e => { if ((e.key === 'Enter' && !isImeEnter(e.nativeEvent))) (e.target as HTMLInputElement).blur(); }}
                 placeholder={zh ? '你的名字' : 'Your name'}
                 aria-label={zh ? '名字' : 'Name'}
-                className="w-full bg-transparent text-headline text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
+                className="w-full bg-transparent font-serif text-headline text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
               />
-              {user?.email && !isDemo && <p className="truncate text-footnote text-muted-foreground">{user.email}</p>}
+              {user?.email && !isDemo && <p className="break-all text-footnote text-muted-foreground">{user.email}</p>}
             </div>
           </div>
           {/* The picture at the top of Day. Tap the row to pick one; ↺ goes back to the daily artwork. */}
@@ -239,12 +246,12 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
         <SettingsGroup id="day" title={zh ? '你的一天' : 'Your day'} status={<SaveCue state={dayCue.state} zh={zh} />}>
           <div className={ROW_CLASS}>
             <RowBody icon={Sunrise} hue="cream" label={zh ? '起床' : 'Wake up'}>
-              <span className="text-subhead tabular-nums text-muted-foreground">{formatClockHM(wakeHour, wakeMinute)}</span>
+              <span className="text-body tabular-nums text-muted-foreground">{formatClockHM(wakeHour, wakeMinute)}</span>
             </RowBody>
           </div>
           <div className={ROW_CLASS}>
             <RowBody icon={BedDouble} hue="lavender" label={zh ? '睡觉' : 'Bedtime'}>
-              <span className="text-subhead tabular-nums text-muted-foreground">{formatClockHM(bedtimeHour, bedtimeMinute)}</span>
+              <span className="text-body tabular-nums text-muted-foreground">{formatClockHM(bedtimeHour, bedtimeMinute)}</span>
             </RowBody>
           </div>
           <DayBar
@@ -258,7 +265,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
         </SettingsGroup>
 
         <SettingsGroup id="look" title={zh ? '外观' : 'Look'} status={<SaveCue state={lookCue.state} zh={zh} />}>
-          <div className={ROW_CLASS}>
+          <div className={WRAP_ROW_CLASS}>
             <RowBody icon={SunMoon} hue="lavender" label={zh ? '主题' : 'Theme'}>
               <Segmented ariaLabel={zh ? '主题' : 'Theme'} value={mode} options={themeOptions} onChange={setMode} />
             </RowBody>
@@ -289,7 +296,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
               </div>
             )}
           </div>
-          <div className={ROW_CLASS}>
+          <div className={WRAP_ROW_CLASS}>
             <RowBody icon={Languages} hue="dusty" label={zh ? '语言' : 'Language'}>
               <Segmented
                 ariaLabel={zh ? '语言' : 'Language'}
@@ -332,7 +339,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
         {hasAccount && (
           <SettingsGroup id="account" title={zh ? '账号' : 'Account'}>
             <PasswordSetting lang={lang} email={user.email} variant="row" />
-            <button type="button" onClick={() => void logOut()} className={cn(ROW_CLASS, tap, 'justify-center text-subhead text-destructive')}>
+            <button type="button" onClick={() => void logOut()} className={cn(ROW_CLASS, tap, 'justify-center text-body text-destructive')}>
               {zh ? '退出登录' : 'Log out'}
             </button>
           </SettingsGroup>

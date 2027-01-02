@@ -37,19 +37,25 @@ describe('Everyday keepsakes live in Profile, travel stamps in Map', () => {
     location: { name: place, lat: 1, lng: 1, category: 'other' as const },
   }) as Moment;
 
-  it('is a plain handwritten entry with no sticker or postmark previews, with or without keepsakes', () => {
+  // Owner (2027-01): the Me page felt bare, so Collection shows its newest postmarks again.
+  it('previews the newest postmarks, each opening the Collection; a quiet hint when there are none', () => {
     const onOpenCollection = vi.fn();
     const moments = [
       keepsake('a', '2025-01-01', 'Joe Coffee'), keepsake('b', '2025-01-02', 'Low Library'),
     ];
-    wrap(<ProfileView stats={stats} moments={moments} onOpenCollection={onOpenCollection} />);
+    const { unmount } = wrap(<ProfileView stats={stats} moments={moments} onOpenCollection={onOpenCollection} />);
+    const items = screen.getAllByTestId('profile-collection-item');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveAccessibleName(/Low Library/); // newest first
+    expect(screen.getAllByTestId('postmark-stamp')).toHaveLength(2);
+    fireEvent.click(items[1]);
+    fireEvent.click(screen.getByTestId('profile-collection'));
+    expect(onOpenCollection).toHaveBeenCalledTimes(2);
+    unmount();
+
+    wrap(<ProfileView stats={stats} moments={[]} onOpenCollection={vi.fn()} />);
     expect(screen.queryByTestId('profile-collection-item')).toBeNull();
-    expect(screen.queryByTestId('profile-collection-row')).toBeNull();
-    expect(screen.queryByTestId('postmark-stamp')).toBeNull();
-    const entry = screen.getByTestId('profile-collection');
-    expect(entry.className).toContain('font-handwriting');
-    fireEvent.click(entry);
-    expect(onOpenCollection).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('The keepsakes you cut out, with their postmarks.')).toBeInTheDocument();
   });
 
   it('Profile entry is in Chinese too', () => {
