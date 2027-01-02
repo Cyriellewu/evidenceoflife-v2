@@ -1434,6 +1434,23 @@
 @keyframes nav-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nav-fade-out { from { opacity: 1; } to { opacity: 0; } }
 
+/* Shell timer pill stack (Index): stays mounted while a timer runs and steps
+   aside with a fade instead of unmounting, so switching panes or pages never
+   replays its entrance. visibility flips after the fade so it leaves the tab
+   order and the accessibility tree. */
+.shell-timer-stack {
+  transition: opacity var(--dur-small) var(--ease-standard), transform var(--dur-small) var(--ease-standard), visibility 0s linear 0s;
+}
+.shell-timer-stack[data-hidden] {
+  opacity: 0;
+  transform: translateY(8px);
+  visibility: hidden;
+  transition: opacity var(--dur-small) var(--ease-exit), transform var(--dur-small) var(--ease-exit), visibility 0s linear var(--dur-small);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-timer-stack[data-hidden] { transform: none; }
+}
+
 /* Bottom sheets (vaul): the shared sheet timing instead of vaul's 500ms, a
    quicker exit, and a plain fade under reduced motion (vaul ignores the media
    query). vaul injects its own CSS after ours, hence the :root prefix. */

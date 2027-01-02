@@ -728,7 +728,10 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
 
   // Steps aside while a sheet, dialog, drawer or the composer "+" row is open (pm audit #3).
   const pillCovered = useTimerPillCovered();
-  const shellTimerVisible = showShellTimer && !pillCovered && (activeTimerTodos.length > 0 || runningSteps.length > 0) && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet);
+  // Mounted while a timer runs; hidden (fade, not unmount) while covered, so a pane or page
+  // switch does not replay its slide-in (smoothness audit #7).
+  const shellTimerMounted = showShellTimer && (activeTimerTodos.length > 0 || runningSteps.length > 0);
+  const shellTimerVisible = shellTimerMounted && !pillCovered && !globalFocusId && !(activeTab === 'today' && todayMode === 'plan' && !activeSheet);
   // Scroll areas keep the pill's height free at the bottom (pm-05).
   useTimerPillReserve(shellTimerRef, shellTimerVisible);
   // Phone: a composer grown to several lines lifts the pill above it instead of sliding under it.
@@ -1096,13 +1099,15 @@ const Index = ({ publicDemo = false }: { publicDemo?: boolean }) => {
       {/* Shell timer chip: the one floating timer for every page. The Plan view
           keeps its own draggable dock, so this steps aside only while that dock is visible
           (it hides itself while a side sheet is open). */}
-      {shellTimerVisible && (
+      {shellTimerMounted && (
         <div
           ref={shellTimerRef}
           data-testid="shell-timer-chips"
-          className="fixed right-4 z-[49] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-6"
+          data-hidden={shellTimerVisible ? undefined : ''}
+          aria-hidden={shellTimerVisible ? undefined : true}
+          className="shell-timer-stack fixed right-4 z-[49] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-6"
           style={{
-            pointerEvents: 'auto',
+            pointerEvents: shellTimerVisible ? 'auto' : 'none',
             // Phone: float just above the bottom dock / composer so neither is covered, and above a
             // composer that has grown to several lines (its measured top).
             ...(isMobile
