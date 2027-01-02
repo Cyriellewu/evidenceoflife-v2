@@ -464,6 +464,25 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
     dockObserver.current = new ResizeObserver(publish);
     dockObserver.current.observe(el);
   }, []);
+  // Desktop Recap side column (Life Replay, Route, On this day, Revisit) stays beside the day while it scrolls,
+  // so the left third is not an empty band below the first screen. Taller than the window, it sticks by its
+  // bottom edge instead (negative top), so every section stays reachable.
+  const [recapSideTop, setRecapSideTop] = useState(16);
+  const sideObserver = useRef<ResizeObserver | null>(null);
+  const measureRecapSide = useCallback((el: HTMLDivElement | null) => {
+    sideObserver.current?.disconnect();
+    sideObserver.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const scroller = el.closest('main');
+    const update = () => {
+      const view = scroller?.clientHeight ?? window.innerHeight;
+      setRecapSideTop(Math.min(16, view - el.offsetHeight - 16));
+    };
+    update();
+    sideObserver.current = new ResizeObserver(update);
+    sideObserver.current.observe(el);
+    if (scroller) sideObserver.current.observe(scroller);
+  }, []);
   const [recapInputDock, setRecapInputDock] = useState<{ left: number; width: number } | null>(null);
   const artworkCandidates = useMemo(() => getDailyArtworkCandidates(selectedDate), [selectedDate]);
   // Temporary owner comparison switch (read once per load): ?paper=a|b|c. No param = today's look.
@@ -1711,11 +1730,17 @@ export function TodayView({ dueMarks, selectedDate, onSelectedDateChange, record
 
       {/* Moments list */}
       {/* Unified iOS-style timeline: merge completed todos + moments */}
-      <div ref={recapContentRef} data-today-pane data-paper={paperLook === 'off' ? undefined : paperLook} className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2 pb-[calc(max(10rem,var(--recap-dock-h,0px)+4rem)+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
+      {/* Desktop (lg): `overflow-x-clip` instead of hidden so this is not a scroll container and the side column can stick to <main>. */}
+      <div ref={recapContentRef} data-today-pane data-paper={paperLook === 'off' ? undefined : paperLook} className="recap-paper mt-1 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto lg:overflow-x-clip lg:overflow-y-visible px-2 pb-[calc(max(10rem,var(--recap-dock-h,0px)+4rem)+env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
         <div className="min-w-0 w-full lg:grid lg:grid-cols-[minmax(260px,3fr)_minmax(0,7fr)] lg:gap-6 lg:items-start">
           {!isMobile && (
-            <div className="mb-5 lg:mb-0 flex flex-col gap-3">
-              <LifeReplay items={timelineItems} lang={lang} dateKey={format(selectedDate, 'yyyy-MM-dd')} />
+            <div
+              ref={measureRecapSide}
+              data-testid="recap-side"
+              style={{ top: recapSideTop }}
+              className="mb-5 flex flex-col gap-8 pt-1 lg:sticky lg:mb-0"
+            >
+              <LifeReplay items={timelineItems} lang={lang} dateKey={format(selectedDate, 'yyyy-MM-dd')} variant="plain" className="" />
               <DayRouteCard moments={todayMoments} allMoments={historyMoments} dayKey={format(selectedDate, 'yyyy-MM-dd')} />
               <OnThisDayCard
                 moments={historyMoments ?? []}

@@ -204,50 +204,46 @@ export function ImportedEventTimeEditor({ event, onUpdate }: { event: ImportedEv
 /* ── Life Replay: AI-generated daily narrative ── */
 // localOnly builds the story on-device and never calls the life-replay edge
 // function (used on mobile, where the card is new and shouldn't add AI cost).
-export function LifeReplay({ items, lang, dateKey, localOnly = false, className = 'mb-4' }: { items: { type: string; time: Date; endTime?: Date; isPlanOutline?: boolean; data: { title?: string; text?: string | null; emoji?: string | null } }[]; lang: string; dateKey: string; localOnly?: boolean; className?: string }) {
+export function LifeReplay({ items, lang, dateKey, localOnly = false, className = 'mb-4', variant = 'note' }: { items: { type: string; time: Date; endTime?: Date; isPlanOutline?: boolean; data: { title?: string; text?: string | null; emoji?: string | null } }[]; lang: string; dateKey: string; localOnly?: boolean; className?: string; variant?: 'note' | 'plain' }) {
   const { t } = useLanguage();
   const [story, setStory] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  // null = automatic (follows the UI language).
-  const [storyLang, setStoryLang] = useState<'zh' | 'en' | null>(null);
-  const lastDateKey = useRef(dateKey);
+  // The story is told in the app language (no separate toggle). Moment titles stay as written.
+  const replayLang = pickReplayLang([], lang);
+  const lastKey = useRef(`${dateKey}|${replayLang}`);
   const autoTriggered = useRef(false);
 
-  // Reset story when switching dates
+  // A new day, or the app switching language, starts a fresh story.
   useEffect(() => {
-    if (dateKey !== lastDateKey.current) {
+    const key = `${dateKey}|${replayLang}`;
+    if (key !== lastKey.current) {
       setStory(null);
       setError(false);
       autoTriggered.current = false;
-      lastDateKey.current = dateKey;
+      lastKey.current = key;
     }
-  }, [dateKey]);
+  }, [dateKey, replayLang]);
 
-  // The story's language: the UI language, unless the person flipped the toggle. Moment titles stay as written.
-  const replayLang = storyLang ?? pickReplayLang([], lang);
   const events = useMemo(() => buildReplayEvents(items, replayLang), [items, replayLang]);
   const localStory = useMemo(
     () => (localOnly ? buildLocalLifeReplay(events, lang, replayLang, dateKey) : null),
-    [localOnly, events, lang, replayLang],
+    [localOnly, events, lang, replayLang, dateKey],
   );
 
-  const generate = useCallback(async (target: 'zh' | 'en' = replayLang) => {
+  const generate = useCallback(async () => {
     if (localOnly || events.length < 3 || loading) return;
-    const targetEvents = target === replayLang ? events : buildReplayEvents(items, target);
     setLoading(true);
     setError(false);
     try {
       const { data, error: fnError } = await supabase.functions.invoke('life-replay', {
-        // Story language follows the UI language, unless the person switched
-        // it with the translate toggle. Moment titles stay as written.
-        body: { events: targetEvents, lang: target },
+        body: { events, lang: replayLang },
       });
       if (fnError) throw fnError;
       // A story in the other language (the model sometimes drifts) gives way to the one-language template.
-      setStory(data?.story && replayStoryMatchesLang(data.story, target) ? data.story : buildLocalLifeReplay(targetEvents, lang, target, dateKey));
+      setStory(data?.story && replayStoryMatchesLang(data.story, replayLang) ? data.story : buildLocalLifeReplay(events, lang, replayLang, dateKey));
     } catch {
-      const fallbackStory = buildLocalLifeReplay(targetEvents, lang, target, dateKey);
+      const fallbackStory = buildLocalLifeReplay(events, lang, replayLang, dateKey);
       if (fallbackStory) {
         setStory(fallbackStory);
         setError(false);
@@ -257,7 +253,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
     } finally {
       setLoading(false);
     }
-  }, [events, items, lang, loading, localOnly, replayLang]);
+  }, [events, lang, loading, localOnly, replayLang, dateKey]);
 
   // Auto-generate when there are enough events
   useEffect(() => {
@@ -275,47 +271,55 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
   const [y, m, d] = dateKey.split('-').map(Number);
   const stamp = y && m && d ? (replayLang === 'zh' ? `${m}月${d}日` : format(new Date(y, m - 1, d), 'MMM d')) : '';
   const body = localOnly ? localStory : story && !loading ? story : null;
+  const plain = variant === 'plain';
 
-  return (
-    <div
+  const regenerate = story && !loading && !localOnly && (
+    <button
+      type="button"
+      onClick={() => generate()}
       className={cn(
-        className,
-        'note-tone note-cream note-paper relative -rotate-1 rounded-md bg-[color:var(--note-surface)] px-4 pb-2.5 pt-4 text-[color:var(--note-ink)] motion-reduce:rotate-0',
+        'rounded px-1 py-0.5 transition-colors hover:text-muted-foreground',
+        plain ? 'text-footnote text-muted-foreground/70' : 'text-caption2 text-muted-foreground/50 hover:bg-secondary/50',
       )}
     >
-      <span
-        aria-hidden
-        data-testid="life-replay-tape"
-        className="pointer-events-none absolute -top-2 left-1/2 h-4 w-11 -translate-x-1/2 rotate-2 rounded-[2px] bg-primary/30 dark:bg-primary/40"
-      />
-      <div className="mb-1.5 flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <ReplayDoodle size={16} />
-          <p className="text-caption2 font-medium text-[color:var(--note-ink)] opacity-70">{t('recap.lifeReplay')}</p>
+      ↻ {lang === 'zh' ? '重新生成' : 'Regenerate'}
+    </button>
+  );
+
+  return (
+    <section
+      data-testid="life-replay"
+      data-variant={variant}
+      className={cn(
+        className,
+        // Desktop side column: written on the page like Route and Revisit (no box).
+        // Phone: the tilted sticky note that closes the day.
+        plain
+          ? 'px-1'
+          : 'note-tone note-cream note-paper relative -rotate-1 rounded-md bg-[color:var(--note-surface)] px-4 pb-2.5 pt-4 text-[color:var(--note-ink)] motion-reduce:rotate-0',
+      )}
+    >
+      {!plain && (
+        <span
+          aria-hidden
+          data-testid="life-replay-tape"
+          className="pointer-events-none absolute -top-2 left-1/2 h-4 w-11 -translate-x-1/2 rotate-2 rounded-[2px] bg-primary/30 dark:bg-primary/40"
+        />
+      )}
+      {plain ? (
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h3 className="text-headline text-foreground">{t('recap.lifeReplay')}</h3>
+          {regenerate}
         </div>
-        <div className="flex items-center gap-1">
-          {(localOnly ? localStory : story) && !loading && (
-            <button
-              type="button"
-              data-testid="life-replay-translate"
-              onClick={() => {
-                const next = replayLang === 'zh' ? 'en' : 'zh';
-                setStoryLang(next);
-                if (!localOnly) generate(next);
-              }}
-              aria-label={replayLang === 'zh' ? 'Show in English' : '显示中文'}
-              className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/60 transition-colors hover:bg-secondary/50 hover:text-muted-foreground"
-            >
-              {replayLang === 'zh' ? 'EN' : '中文'}
-            </button>
-          )}
-          {story && !loading && !localOnly && (
-            <button onClick={() => generate()} className="rounded px-1 py-0.5 text-caption2 text-muted-foreground/50 transition-colors hover:bg-secondary/50 hover:text-muted-foreground">
-              ↻ {lang === 'zh' ? '重新生成' : 'Regenerate'}
-            </button>
-          )}
+      ) : (
+        <div className="mb-1.5 flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <ReplayDoodle size={16} />
+            <p className="text-caption2 font-medium text-[color:var(--note-ink)] opacity-70">{t('recap.lifeReplay')}</p>
+          </div>
+          {regenerate}
         </div>
-      </div>
+      )}
       {loading && (
         <div className="flex items-center gap-2 py-1.5">
           <div className="h-3 w-3 rounded-full border-2 border-primary/20 border-t-primary/60 animate-spin" />
@@ -325,7 +329,7 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
         </div>
       )}
       {body && (
-        <p data-testid="life-replay-story" className="font-handwriting text-subhead leading-relaxed">
+        <p data-testid="life-replay-story" className={cn('font-handwriting text-subhead leading-relaxed', plain && 'text-foreground/90')}>
           {body}
         </p>
       )}
@@ -337,10 +341,11 @@ export function LifeReplay({ items, lang, dateKey, localOnly = false, className 
           </button>
         </div>
       )}
-      {body && stamp && (
+      {/* The note's date stamp; written on the page, the date is already in the header above. */}
+      {body && stamp && !plain && (
         <p data-testid="life-replay-date" className="mt-1.5 text-right font-caption text-caption2 opacity-60">{stamp}</p>
       )}
-    </div>
+    </section>
   );
 }
 

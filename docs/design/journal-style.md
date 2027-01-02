@@ -953,3 +953,10 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **Task rows:** the date, tag and status sit beside the title only when the list column is at least 520px wide; narrower (1024–1279px windows) they go on a quiet second line under the title, as on the phone. Hovering a row with no meta still reveals the work-type chip there (its only way in), so that row grows by one short line while hovered.
 - **No native tooltip on the timeline canvas** ("Drag on empty space…"): the OS draws it past the window edge and it showed on every hover.
 - **Rejected:** keeping two columns at 768–1023px with a squeezed header (the timeline got ~35% of the width and its blocks broke a word per line); a new desktop-only pane switcher (the phone's words already exist).
+
+## Desktop Recap side column: open, one heading each, stays beside the day (PM audit #22, 2027-01-02)
+- **Life Replay on desktop is written on the page**, like Route, On this day and Revisit: no grey note box, no tape, no tilt, no glass. One soft `h3 text-headline` heading ("Life Replay" / "生活回放") with the quiet "Regenerate" on the same baseline (like Route's "5 places"), then the handwritten story. No date stamp there (the date is already in the header). The phone keeps the tilted sticky note that closes the day.
+- **No 中文 / EN toggle.** The story follows the app language; switching the app language retells it in that language (template on the phone, the edge function on desktop). Moment titles stay as written.
+- **Revisit** uses the type scale (`text-headline` heading, `text-title2` numbers), no `text-[Npx]`.
+- **Width:** the side column (Life Replay, Route, On this day, Revisit) is sticky beside the day stream, so the left third is no longer an empty band below the first screen. Taller than the window, it sticks by its bottom edge, so every section stays reachable. Sections are 32px apart.
+- **Rejected:** a single centred column (at 1440 it leaves two wide empty gutters and pushes Route/Revisit below a long day); a new two-column grid of sections (more layout for the same content, and the day stream already flows in two columns).
