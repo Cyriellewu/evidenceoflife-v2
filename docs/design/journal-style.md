@@ -968,6 +968,13 @@ Owner, with two iPhone screenshots (dark): Settings "is also really ugly"; the M
 - **One home per setting (unchanged, re-checked):** every setting (name, photo, Home image, wake/bedtime, theme, accent, language, holiday decorations, connections, export, password, log out) lives only in Settings. Me shows the name and photo but edits nothing. No setting moved in this change.
 - **Rejected:** a year heatmap on Me (it repeated Calendar › Year, cut on 2026-12-28); a numbers row (days · places · photos), which repeats the name line and is the "pile of numbers" the owner dislikes; Theme tabs always on a second line (uneven with Language when they fit).
 
+## Important tasks first inside each section (owner, 2027-01-02)
+- **Owner:** inside the task list, order each section (Anytime / Morning / Afternoon / Evening) by importance: important, work or deep tasks first, shallow ones later.
+- **Signal:** there is no priority field, so the rank comes from what a task already has: its work type (chosen from the row menu, else inferred from the title) and its category. Deep or a Work task first; admin, errand and recovery next; shallow last. Inside each group the saved order holds, so nothing else shuffles. The flat list (no sections) follows the same rule.
+- **Display only:** the ranking is never written to the database, in the app or the demo.
+- **Your drag wins:** once a task is dragged to a spot in a section, that section keeps the order you made, on this device, for that day. Moving a task with the menu (or dropping it on a section header) still puts it at its importance spot.
+- **Rejected:** a priority column (needs a migration and owner approval; maybe later), and sorting by time planned (a different question from importance).
+
 ## Motion (smoothness audit, 2027-01-02)
 The owner said the interactions don't feel smooth. One motion spec now covers the whole app (`src/styles/tokens.css`, `src/lib/motion.ts`, Tailwind `ease-*` / `duration-*`):
 - **Curves:** `--ease-standard` `cubic-bezier(0.32, 0.72, 0, 1)` (the iOS sheet curve) for anything that enters or moves; `--ease-exit` `cubic-bezier(0.4, 0, 1, 1)` for leaving; `--ease-press` `cubic-bezier(0.2, 0, 0, 1)` for press and release.
