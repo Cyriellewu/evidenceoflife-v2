@@ -71,8 +71,7 @@ export interface ParsedDateResult {
   hasTime: boolean;            // whether time was explicitly provided
 }
 
-export function parseDateFromText(raw: string): ParsedDateResult {
-  const now = new Date();
+export function parseDateFromText(raw: string, now: Date = new Date()): ParsedDateResult {
   const currentYear = now.getFullYear();
 
   let year = currentYear, month = 0, day = 0, hour = 0, minute = 0;
