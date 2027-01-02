@@ -15,7 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAnchoredNow } from '@/hooks/useAnchoredNow';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDateLocale } from '@/hooks/useDateLocale';
-import { DoodleCheckbox, DoodleStrikeText } from '@/components/DoodleCircle';
+import { DoodleCheckbox } from '@/components/DoodleCircle';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { hasRichPreview } from '@/components/views/dues/DueLinkItems';
 import { HabitPunchCard } from '@/components/views/dues/DueCards';
@@ -80,16 +80,16 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
   const [addingLink, setAddingLink] = useState(false);
 
   const REMINDER_PRESETS = [
-    { label: '1h before', minutes: 60 },
-    { label: '1 day before', minutes: 1440 },
-    { label: '3 days before', minutes: 4320 },
-    { label: '1 week before', minutes: 10080 },
+    { label: t('dues.preset.1h'), minutes: 60 },
+    { label: t('dues.preset.1d'), minutes: 1440 },
+    { label: t('dues.preset.3d'), minutes: 4320 },
+    { label: t('dues.preset.1w'), minutes: 10080 },
   ];
   const HABIT_PRESETS = [
-    { label: 'Daily', days: 1 },
-    { label: 'Every 3 days', days: 3 },
-    { label: 'Weekly', days: 7 },
-    { label: 'Monthly', days: 30 },
+    { label: t('dues.preset.daily'), days: 1 },
+    { label: t('dues.preset.every3d'), days: 3 },
+    { label: t('dues.preset.weekly'), days: 7 },
+    { label: t('dues.preset.monthly'), days: 30 },
   ];
 
   const hasDeadline = !!due.due_date;
@@ -116,10 +116,10 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
   const stepRemindersFor = (stepId: string) => dueReminders.filter(r => r.due_id === stepId);
   const hasActiveReminder = cardReminders.some(r => r.is_active);
   const formatReminderText = (reminder: DueReminder) => {
-    if (reminder.is_recurring) return `Every ${reminder.recurring_interval_days}d`;
-    if (reminder.remind_before_minutes >= 1440) return `${Math.round(reminder.remind_before_minutes / 1440)}d before`;
-    if (reminder.remind_before_minutes >= 60) return `${Math.round(reminder.remind_before_minutes / 60)}h before`;
-    return `${reminder.remind_before_minutes}min before`;
+    if (reminder.is_recurring) return t('dues.reminderEvery').replace('{n}', String(reminder.recurring_interval_days));
+    if (reminder.remind_before_minutes >= 1440) return t('dues.reminderDaysBefore').replace('{n}', String(Math.round(reminder.remind_before_minutes / 1440)));
+    if (reminder.remind_before_minutes >= 60) return t('dues.reminderHoursBefore').replace('{n}', String(Math.round(reminder.remind_before_minutes / 60)));
+    return t('dues.reminderMinBefore').replace('{n}', String(reminder.remind_before_minutes));
   };
 
   const handleSaveTitle = () => {
@@ -367,8 +367,10 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                     "min-w-0 flex-1 break-words text-footnote leading-snug",
                     isCompleted ? "text-muted-foreground/50" : "text-foreground/75"
                   )}>
-                    {/* Wraps like the open steps; never cut with "…". */}
-                    <DoodleStrikeText done={isCompleted} variant={step.id.charCodeAt(0) || 0} className="whitespace-normal">{step.title}</DoodleStrikeText>
+                    {/* Wraps like the open steps; never cut with "…". A done step is the filled ring
+                        plus faded text (no strike): the doodle strike was one stroke across a wrapped
+                        block, and the app strikes no text with CSS (like the Day sticky's done lines). */}
+                    <span data-testid={isCompleted ? 'due-step-done-text' : undefined}>{step.title}</span>
                   </span>
                   {/* Completion date — only when the step is done.
                       Useful for tasks without a deadline so you still
@@ -391,14 +393,14 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                             ? "text-primary bg-primary/10"
                             : "text-muted-foreground/30 opacity-0 group-hover/step:opacity-100 hover:bg-secondary hover:text-primary"
                         )}
-                        title="Step reminder"
+                        title={t('dues.stepReminder')}
                       >
                         {hasStepReminder ? <Bell size={11} /> : <BellOff size={11} />}
                       </button>
                     </PopoverTrigger>
                     <PopoverContent className="w-56 p-3 space-y-2" align="end">
                       <div>
-                        <p className="text-footnote font-medium text-foreground">Step reminder</p>
+                        <p className="text-footnote font-medium text-foreground">{t('dues.stepReminder')}</p>
                         <p className="mt-0.5 line-clamp-2 text-caption text-muted-foreground/65">{step.title}</p>
                       </div>
                       {stepReminders.map(r => (
@@ -410,16 +412,16 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                           <ReminderActiveSwitch
                             active={r.is_active}
                             onToggle={() => onToggleReminder(r.id)}
-                            label={r.is_active ? 'Disable reminder' : 'Enable reminder'}
+                            label={r.is_active ? t('dues.reminderDisable') : t('dues.reminderEnable')}
                           />
-                          <button onClick={() => onRemoveReminder(r.id)} aria-label="Remove reminder" className="text-muted-foreground/55 hover:text-destructive">
+                          <button onClick={() => onRemoveReminder(r.id)} aria-label={t('dues.reminderRemove')} className="text-muted-foreground/55 hover:text-destructive">
                             <X size={11} />
                           </button>
                         </div>
                       ))}
                       {hasDeadline ? (
                         <>
-                          <p className="text-caption font-medium text-muted-foreground/70">Browser</p>
+                          <p className="text-caption font-medium text-muted-foreground/70">{t('dues.reminderBrowser')}</p>
                           <div className="flex flex-wrap gap-1.5">
                             {REMINDER_PRESETS.map(p => (
                               <button
@@ -431,7 +433,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                               </button>
                             ))}
                           </div>
-                          <p className="text-caption font-medium text-muted-foreground/70">Email</p>
+                          <p className="text-caption font-medium text-muted-foreground/70">{t('dues.reminderEmail')}</p>
                           <div className="flex flex-wrap gap-1.5">
                             {REMINDER_PRESETS.map(p => (
                               <button
@@ -446,7 +448,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                         </>
                       ) : (
                         <p className="rounded-lg bg-secondary/45 px-2 py-1.5 text-footnote text-muted-foreground">
-                          Add a deadline to this item first.
+                          {t('dues.reminderNeedsDeadline')}
                         </p>
                       )}
                     </PopoverContent>
@@ -809,7 +811,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                 <Popover open={showReminderPopover} onOpenChange={setShowReminderPopover}>
                   <PopoverTrigger asChild>
                     <button
-                      aria-label="Reminders"
+                      aria-label={t('dues.reminders')}
                       className={cn(
                         quietIconClass,
                         hasActiveReminder && "text-primary hover:text-primary"
@@ -819,7 +821,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className="w-56 p-3 space-y-2" align="end">
-                    <p className="text-footnote font-medium text-foreground mb-1">Reminders</p>
+                    <p className="text-footnote font-medium text-foreground mb-1">{t('dues.reminders')}</p>
                     {cardReminders.map(r => (
                       <div key={r.id} className={cn("flex items-center justify-between gap-2 text-footnote", !r.is_active && "opacity-60")}>
                         <span className="flex min-w-0 items-center gap-1.5">
@@ -829,21 +831,21 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                         <ReminderActiveSwitch
                           active={r.is_active}
                           onToggle={() => onToggleReminder(r.id)}
-                          label={r.is_active ? 'Disable reminder' : 'Enable reminder'}
+                          label={r.is_active ? t('dues.reminderDisable') : t('dues.reminderEnable')}
                         />
-                        <button onClick={() => onRemoveReminder(r.id)} aria-label="Remove reminder" className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
+                        <button onClick={() => onRemoveReminder(r.id)} aria-label={t('dues.reminderRemove')} className="text-muted-foreground hover:text-destructive"><X size={12} /></button>
                       </div>
                     ))}
                     {hasDeadline ? (
                       <>
-                        <p className="text-footnote text-muted-foreground">Browser notification</p>
+                        <p className="text-footnote text-muted-foreground">{t('dues.reminderBrowser')}</p>
                         <div className="flex flex-wrap gap-1.5">
                           {REMINDER_PRESETS.map(p => (
                             <button key={p.minutes} onClick={() => { onUpsertReminder(due.id, 'browser', p.minutes); }}
                               className="px-2.5 py-1 rounded-lg text-footnote bg-secondary hover:bg-secondary/80 transition-colors">{p.label}</button>
                           ))}
                         </div>
-                        <p className="text-footnote text-muted-foreground">Email</p>
+                        <p className="text-footnote text-muted-foreground">{t('dues.reminderEmail')}</p>
                         <div className="flex flex-wrap gap-1.5">
                           {REMINDER_PRESETS.map(p => (
                             <button key={p.minutes} onClick={() => { onUpsertReminder(due.id, 'email', p.minutes); }}
@@ -853,7 +855,7 @@ export function DueCard({ due, onUpdate, onDelete, onAddToToday, justAdded, dueR
                       </>
                     ) : (
                       <>
-                        <p className="text-footnote text-muted-foreground">Recurring reminder</p>
+                        <p className="text-footnote text-muted-foreground">{t('dues.reminderRecurring')}</p>
                         <div className="flex flex-wrap gap-1.5">
                           {HABIT_PRESETS.map(p => (
                             <button key={p.days} onClick={() => { onUpsertReminder(due.id, 'browser', 0, true, p.days); }}

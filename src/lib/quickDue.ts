@@ -104,7 +104,7 @@ export function parseQuickDue(raw: string, now: Date = new Date()): QuickDue {
 
   if (!date) {
     // Explicit dates ("11/13", "Nov 13 5pm") reuse the shared parser.
-    const explicit = parseDateFromText(text);
+    const explicit = parseDateFromText(text, now);
     if (explicit.parsedDate) {
       const [d, t] = explicit.parsedDate.split('T');
       return { title: cleanup(explicit.cleanTitle) || cleanup(text), date: d, time: explicitTime ?? t?.slice(0, 5) ?? '23:59' };

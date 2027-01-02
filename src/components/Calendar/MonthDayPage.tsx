@@ -133,7 +133,7 @@ export const MonthDayPage = forwardRef<HTMLElement, MonthDayPageProps>(function 
 
   const title = formatShortDate(date, lang);
   const count = items.length;
-  const countLabel = (zh ? `${count} 条` : `${count} event${count === 1 ? '' : 's'}`)
+  const countLabel = (zh ? `${count} 条` : (count === 1 ? '1 entry' : `${count} entries`))
     + (focusedMin > 0 ? ` · ${formatMinutes(focusedMin)} ${zh ? '专注' : 'focused'}` : '');
   const smallArrow = 'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground';
 

@@ -1213,7 +1213,7 @@ export function FocusTimerOverlay({
             </button>
           </div>
 
-          <h2 className="mx-auto mt-1.5 max-w-[300px] text-center text-balance text-body font-semibold leading-snug tracking-[-0.02em] text-foreground break-words sm:max-w-[320px] sm:text-[20px] sm:leading-[1.2] sm:tracking-[-0.03em]">
+          <h2 className="mx-auto mt-1.5 max-w-[300px] text-center text-balance text-body font-semibold leading-snug text-foreground break-words sm:max-w-[320px] sm:text-title3">
             {todo.title}
           </h2>
 
