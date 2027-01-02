@@ -953,3 +953,10 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **Task rows:** the date, tag and status sit beside the title only when the list column is at least 520px wide; narrower (1024–1279px windows) they go on a quiet second line under the title, as on the phone. Hovering a row with no meta still reveals the work-type chip there (its only way in), so that row grows by one short line while hovered.
 - **No native tooltip on the timeline canvas** ("Drag on empty space…"): the OS draws it past the window edge and it showed on every hover.
 - **Rejected:** keeping two columns at 768–1023px with a squeezed header (the timeline got ~35% of the width and its blocks broke a word per line); a new desktop-only pane switcher (the phone's words already exist).
+
+## Important tasks first inside each section (owner, 2027-01-02)
+- **Owner:** inside the task list, order each section (Anytime / Morning / Afternoon / Evening) by importance: important, work or deep tasks first, shallow ones later.
+- **Signal:** there is no priority field, so the rank comes from what a task already has: its work type (chosen from the row menu, else inferred from the title) and its category. Deep or a Work task first; admin, errand and recovery next; shallow last. Inside each group the saved order holds, so nothing else shuffles. The flat list (no sections) follows the same rule.
+- **Display only:** the ranking is never written to the database, in the app or the demo.
+- **Your drag wins:** once a task is dragged to a spot in a section, that section keeps the order you made, on this device, for that day. Moving a task with the menu (or dropping it on a section header) still puts it at its importance spot.
+- **Rejected:** a priority column (needs a migration and owner approval; maybe later), and sorting by time planned (a different question from importance).
