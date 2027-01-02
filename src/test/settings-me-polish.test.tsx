@@ -33,12 +33,14 @@ const renderPanel = () => render(
 );
 
 describe('Settings, one hand and nothing cut short', () => {
-  it('has no pointed chevron back: the way back is the word "Me", visible from md up', () => {
+  it('has no pointed chevron back: the way back is the word "Me", visible on every width with a 44px target', () => {
     renderPanel();
     const back = screen.getByTestId('settings-back');
     expect(back).toHaveTextContent('Me');
     expect(back.querySelector('svg')).toBeNull();
-    expect(back.className).toContain('md:not-sr-only');
+    expect(back.className).not.toContain('sr-only');
+    expect(back.className).toContain('min-h-[44px]');
+    expect(back).toHaveAccessibleName('Back');
   });
 
   it('writes group titles and rows in WenKai on a faint wash, not a grey card', () => {

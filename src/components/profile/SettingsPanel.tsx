@@ -167,10 +167,10 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
 
   return (
     <div ref={rootRef} data-testid="settings-panel" className="flex-1 w-full overflow-y-auto pb-28">
-      {/* No pointed "‹" (owner, 2026-12-21 and 2027-01). On a phone the way back is
-          the left-edge swipe or the phone's Back (useBackToClose in ProfileView), and
-          the button shows only on keyboard focus, like SubPageBack. Desktop has no
-          swipe, so it shows the quiet word "Me" above the title, with no arrow. */}
+      {/* No pointed "‹" (owner, 2026-12-21 and 2027-01): the way back is the quiet
+          word "Me" above the title, on phone and desktop alike (a standalone iPhone
+          PWA has no browser Back, and the edge swipe is hard to discover). 44px target;
+          the swipe and the phone's Back still work (useBackToClose in ProfileView). */}
       <PageHeader
         className="mx-auto max-w-[640px] pb-6 pt-[max(1.25rem,env(safe-area-inset-top))]"
         eyebrow={
@@ -179,7 +179,7 @@ export function SettingsPanel({ moments, onBack }: { moments: Moment[]; onBack: 
             onClick={onBack}
             aria-label={zh ? '返回' : 'Back'}
             data-testid="settings-back"
-            className="sr-only rounded-md transition-colors hover:text-foreground focus-visible:not-sr-only focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:not-sr-only"
+            className="-my-3 -ml-1 inline-flex min-h-[44px] min-w-[44px] items-center rounded-md px-1 transition-colors [@media(hover:hover)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {zh ? '我' : 'Me'}
           </button>
