@@ -34,7 +34,7 @@ import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { showUndoToast } from '@/lib/undoToast';
 import { parkThought, unparkThought } from '@/lib/parkThought';
 import { toast } from 'sonner';
@@ -634,8 +634,8 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
   const workType = getWorkType({ entity: 'todo', id: todo.id, title: todo.title, tags: todo.tags });
   const workTypeMeta = WORK_TYPE_META[workType];
   // Only treat the work type as "set" when the user deliberately picked one
-  // (an explicit override). Otherwise the pill is just auto-inferred noise, so
-  // we reveal it on row hover instead of cluttering every row.
+  // (an explicit override). Otherwise the pill is just auto-inferred noise and
+  // stays hidden; the row menu sets it (never a hover reveal: it moved rows).
   const hasExplicitWorkType = !!overrides[getWorkTypeKey('todo', todo.id)];
   // The work-type pill is redundant when it would just repeat the tag pill
   // (e.g. a task tagged "Admin" whose work type also resolves to Admin) — show
@@ -828,11 +828,14 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
           </div>
         )}
         {!isEditing && (
-          // No meta line at all when there is nothing to say. On desktop it still
-          // appears on row hover, where the work-type picker is revealed.
+          // No meta line at all when there is nothing to say. Hover never adds it:
+          // a row that grew under the pointer pushed the rows below, the pointer
+          // landed on the next row, that one grew, and the list flickered (owner,
+          // 2027-01-02). The work type is set from the row's menu instead.
           <div data-testid="plan-task-meta" className={cn(
             "min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 md:[@container_(min-width:520px)]:flex-shrink-0 md:[@container_(min-width:520px)]:flex-nowrap",
-            hasMeta ? "flex" : "hidden md:group-hover:flex"
+            // A phone (no hover) still shows the guessed work type, as before.
+            hasMeta ? "flex" : "hidden [@media(hover:none)]:flex"
           )}>
             {isDaily && (
               <button
@@ -937,11 +940,11 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
                     data-testid="work-type-chip"
                     className={cn(
                       "items-center gap-1 text-muted-foreground transition-colors hover:text-foreground",
-                      workTypeOpen
+                      // Never revealed on hover: a wider meta line rewraps the title and the row grows.
+                      // A phone (no hover) keeps showing the guessed type, as it always did.
+                      showWorkTypeChip
                         ? "inline-flex"
-                        : workTypeMatchesTag
-                          ? "hidden"
-                          : hasExplicitWorkType ? "inline-flex" : "hidden group-hover:inline-flex"
+                        : workTypeMatchesTag ? "hidden" : "hidden [@media(hover:none)]:inline-flex"
                     )}
                     title={tLang('plan.workType')}
                   >
@@ -1553,6 +1556,21 @@ function TodoItem({ todo, onToggle, onDelete, onFocus, onUpdateTitle, onUpdateTi
             <span>{tLang('plan.addSteps')}</span>
           </ContextMenuItem>
         )}
+        {/* Work type lives here (right-click / long press): the chip shows only once one is chosen. */}
+        <ContextMenuSub>
+          <ContextMenuSubTrigger data-testid="task-menu-work-type">
+            <span className="mr-2 inline-flex text-muted-foreground"><WorkTypeDoodle type={workType} size={14} /></span>
+            <span>{tLang('plan.workType')}</span>
+          </ContextMenuSubTrigger>
+          <ContextMenuSubContent className="z-[91] w-40">
+            {WORK_TYPE_ORDER.map((type) => (
+              <ContextMenuItem key={type} onSelect={() => setWorkType('todo', todo.id, type)}>
+                <span className="flex-1">{workTypeLabel(type, lang)}</span>
+                {type === workType && <Check size={12} />}
+              </ContextMenuItem>
+            ))}
+          </ContextMenuSubContent>
+        </ContextMenuSub>
         {onMoveToSegment && (
           <>
             {/* The direct way to change section: no dragging past the other groups. */}
