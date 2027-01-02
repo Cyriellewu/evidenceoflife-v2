@@ -953,3 +953,13 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **Task rows:** the date, tag and status sit beside the title only when the list column is at least 520px wide; narrower (1024–1279px windows) they go on a quiet second line under the title, as on the phone. Hovering a row with no meta still reveals the work-type chip there (its only way in), so that row grows by one short line while hovered.
 - **No native tooltip on the timeline canvas** ("Drag on empty space…"): the OS draws it past the window edge and it showed on every hover.
 - **Rejected:** keeping two columns at 768–1023px with a squeezed header (the timeline got ~35% of the width and its blocks broke a word per line); a new desktop-only pane switcher (the phone's words already exist).
+
+## Motion (smoothness audit, 2027-01-02)
+The owner said the interactions don't feel smooth. One motion spec now covers the whole app (`src/styles/tokens.css`, `src/lib/motion.ts`, Tailwind `ease-*` / `duration-*`):
+- **Curves:** `--ease-standard` `cubic-bezier(0.32, 0.72, 0, 1)` (the iOS sheet curve) for anything that enters or moves; `--ease-exit` `cubic-bezier(0.4, 0, 1, 1)` for leaving; `--ease-press` `cubic-bezier(0.2, 0, 0, 1)` for press and release.
+- **Durations:** press 100ms · micro 150ms (colour, hover) · small 200ms (pill, chip, row) · medium 280ms (pane, page, calendar paging, dialog) · sheet 380ms open / 260ms close.
+- **Reduced motion:** movement becomes a 120ms fade (Calendar paging, bottom sheets, the demo strip, the timer pill); the duration tokens cap at 120ms.
+- **Rules:** animate only `transform`, `opacity`, `clip-path`, never height, top, bottom, padding or max-height. Exits are about 30% shorter than entries. Something that leaves stays mounted until its exit has played (pass `open=false`, don't unmount). Gestures follow the finger 1:1 and release from where the finger is. Use the tokens instead of typing the curve; replace the old literal only in files you are already changing.
+- **Press:** tappable chrome (slashed tabs, the sheet ×, drawer lines, the dock chip) uses `.pressable`: it dims to 60% while pressed. The iOS grey tap box is off globally.
+- **Applied so far:** the drawer card slides shut before the new page mounts; the demo strip slides instead of collapsing; the Calendar event card animates closed; desktop dialogs fade and scale in place (no diagonal fly-in); bottom sheets use 380/260ms; the timer pill stays mounted and fades aside instead of replaying its slide-in; Calendar swipes follow the finger 1:1.
+- **Left for the owner:** the 240ms wait before a task title opens for editing is the double-tap-to-repeat gesture; dropping it or moving it behind a long press needs the owner's call.
