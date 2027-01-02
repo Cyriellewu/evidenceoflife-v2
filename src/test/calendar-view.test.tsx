@@ -161,8 +161,10 @@ describe('CalendarView: month by swipe', () => {
   it('hides the Week chevrons on phones and keeps them from md up', () => {
     render(<CalendarView {...baseProps} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
+    // getByRole over the whole Year grid takes seconds (hundreds of day
+    // buttons); the arrows are found by their label instead.
     for (const name of ['Next', 'Previous']) {
-      expect(screen.getByRole('button', { name })).toHaveClass('hidden', 'md:inline-flex');
+      expect(screen.getByLabelText(name, { selector: 'button' })).toHaveClass('hidden', 'md:inline-flex');
     }
   });
 
@@ -290,8 +292,10 @@ describe('CalendarView remembers the last chosen view (no pin)', () => {
   it('Year follows the Month arrow rule: chevrons hidden on phones, kept from md up', () => {
     render(<CalendarView {...baseProps} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Year' }));
+    // getByRole over the whole Year grid takes seconds (hundreds of day
+    // buttons); the arrows are found by their label instead.
     for (const name of ['Next', 'Previous']) {
-      expect(screen.getByRole('button', { name })).toHaveClass('hidden', 'md:inline-flex');
+      expect(screen.getByLabelText(name, { selector: 'button' })).toHaveClass('hidden', 'md:inline-flex');
     }
   });
 });
