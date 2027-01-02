@@ -15,6 +15,17 @@ const TOKENS = new RegExp(`[${CJK_RANGES}]|[^\\s${CJK_RANGES}]+\\s*|\\s+`, 'g');
 
 let ctx: CanvasRenderingContext2D | null | undefined;
 let family = '';
+/** The font last set on the context: assigning ctx.font parses it, so skip it when unchanged. */
+let ctxFont = '';
+/**
+ * Measured widths by "fontPx|text". titleLineCount measures every growing
+ * prefix of every title on each render (262ms on a switch to Timeline in the
+ * smoothness audit), and the same strings come back render after render.
+ * Cleared when it fills up and whenever a web font finishes loading, since
+ * widths measured in the fallback font are then stale.
+ */
+const WIDTH_CACHE_MAX = 20000;
+const widthCache = new Map<string, number>();
 
 function canvas(): CanvasRenderingContext2D | null {
   if (ctx !== undefined) return ctx;
@@ -23,6 +34,7 @@ function canvas(): CanvasRenderingContext2D | null {
     if (typeof document === 'undefined' || /jsdom/i.test(navigator.userAgent)) return ctx;
     ctx = document.createElement('canvas').getContext('2d');
     family = getComputedStyle(document.body).fontFamily || 'serif';
+    document.fonts?.addEventListener?.('loadingdone', () => widthCache.clear());
   } catch {
     ctx = null;
   }
@@ -32,12 +44,30 @@ function canvas(): CanvasRenderingContext2D | null {
 function textWidth(text: string, fontPx: number): number {
   const c = canvas();
   if (c) {
-    c.font = `500 ${fontPx}px ${family}`;
-    return c.measureText(text).width;
+    const key = `${fontPx}|${text}`;
+    const cached = widthCache.get(key);
+    if (cached !== undefined) return cached;
+    const font = `500 ${fontPx}px ${family}`;
+    if (font !== ctxFont) {
+      c.font = font;
+      ctxFont = font;
+    }
+    const w = c.measureText(text).width;
+    if (widthCache.size >= WIDTH_CACHE_MAX) widthCache.clear();
+    widthCache.set(key, w);
+    return w;
   }
   let w = 0;
   for (const ch of text) w += CJK.test(ch) ? fontPx : fontPx * 0.56;
   return w;
+}
+
+/** Test helper: drop the canvas, font and width cache so a test can install its own canvas. */
+export function __resetTitleFitForTests(): void {
+  ctx = undefined;
+  family = '';
+  ctxFont = '';
+  widthCache.clear();
 }
 
 /**

@@ -284,7 +284,41 @@ const BOOST_RULES: Array<{ when: RegExp; boosts: Partial<Record<Category, number
   { when: new RegExp(`${W('gym|run|running|workout|yoga|doctor|健身|跑步|锻炼|看医生')}`, 'i'), boosts: { health: 8 } },
 ];
 
+/**
+ * Bounded LRU of classified titles. The rules are static and the result only
+ * depends on the title, but the scan runs ~250 regexes and every timeline and
+ * list row calls it on each render (60-160ms per pane switch in the
+ * smoothness audit). A Map keeps insertion order, so the oldest entry is first.
+ */
+const CLASSIFY_CACHE_MAX = 1000;
+const classifyCache = new Map<string, Category | undefined>();
+
 export function autoClassifyTag(title: string): Category | undefined {
+  if (classifyCache.has(title)) {
+    const hit = classifyCache.get(title);
+    // Refresh recency.
+    classifyCache.delete(title);
+    classifyCache.set(title, hit);
+    return hit;
+  }
+  const result = classifyTitle(title);
+  classifyCache.set(title, result);
+  if (classifyCache.size > CLASSIFY_CACHE_MAX) {
+    classifyCache.delete(classifyCache.keys().next().value as string);
+  }
+  return result;
+}
+
+/** Test helper: how many titles are cached, and a way to start clean. */
+export const __autoClassifyCache = {
+  size: () => classifyCache.size,
+  has: (title: string) => classifyCache.has(title),
+  max: CLASSIFY_CACHE_MAX,
+  clear: () => classifyCache.clear(),
+};
+
+/** The uncached scan behind autoClassifyTag. */
+export function classifyTitle(title: string): Category | undefined {
   const normalized = normalizeTitle(title);
   const compact = compactTitle(title);
   if (!normalized) return undefined;
