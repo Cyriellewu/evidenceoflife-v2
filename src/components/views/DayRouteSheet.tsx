@@ -529,6 +529,8 @@ export function DayRouteSheet({ moments, onClose, initialDayKey }: { moments: Mo
     <div className="fixed inset-0 z-[240] flex flex-col bg-background" role="dialog" aria-modal="true" data-hides-timer-pill aria-label={zh ? '一天的路线' : 'Day route'}>
       <PageHeader
         variant="sheet"
+        // Same title size as the other sheets (SheetShell, #483): text-headline, not the page title3.
+        titleClassName="text-headline"
         className="border-b border-border/40 !pr-5 !pt-[max(0.75rem,env(safe-area-inset-top))]"
         // Sheet header: the title on the left, a borderless × on the right (no pointed back).
         right={
