@@ -161,7 +161,7 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
   const [preview, setPreview] = useState<AccentChoice | null>(null);
   const active = preview ?? saved;
   const { user, isDemo } = useAuth();
-  const { profile } = useProfile();
+  const { profile, refetch } = useProfile();
 
   // The account's accent wins over this device's cache; localStorage only
   // serves the first paint. Applied once per distinct account value so a
@@ -183,15 +183,21 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(CUSTOM_STORAGE_KEY, accountCustom); } catch { /* ignore */ }
   }, [accountCustom]);
   const appliedAccount = useRef<string | null>(null);
-  // A pick made this session beats an account value that was still loading.
+  // A pick whose save is still in flight beats an account value that was
+  // still loading. Cleared once every save settles, so a later pick on
+  // another device can apply here again.
   const pickedThisSession = useRef(false);
+  const pendingSaves = useRef(0);
   // A different account starts with clean bookkeeping: its accent is applied
   // afresh, and the previous account's choices do not shadow it. Declared
   // before the apply effect so it runs first on the same commit.
   const userId = user?.id ?? null;
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
   useEffect(() => {
     appliedAccount.current = null;
     pickedThisSession.current = false;
+    pendingSaves.current = 0;
   }, [userId]);
   useEffect(() => {
     if (!accountAccent || appliedAccount.current === accountAccent) return;
@@ -231,13 +237,25 @@ export function AccentColorProvider({ children }: { children: ReactNode }) {
     }
     // Persist on the account too (never in demo mode, which has no backend).
     if (!user || isDemo) return 'local';
+    const savedFor = user.id;
+    pendingSaves.current++;
+    let result: AccentSaveResult;
     try {
       const { error } = await patchProfileSettings(user.id, patch);
-      return error ? 'failed' : 'saved';
+      result = error ? 'failed' : 'saved';
     } catch {
-      return 'failed'; // the local cache still applies on this device
+      result = 'failed'; // the local cache still applies on this device
     }
-  }, [user, isDemo]);
+    // Once the last save settles, account values may apply again. The local
+    // value stays as `appliedAccount`, so the echo of this write is a no-op,
+    // and a fresh read replaces any profile row fetched before the write.
+    if (savedFor === userIdRef.current && --pendingSaves.current <= 0) {
+      pendingSaves.current = 0;
+      pickedThisSession.current = false;
+      void refetch?.();
+    }
+    return result;
+  }, [user, isDemo, refetch]);
   const setAccentId = useCallback((id: string) => { void setAccent({ id }); }, [setAccent]);
   const previewAccent = useCallback((choice: AccentChoice | null) => setPreview(choice), []);
 
