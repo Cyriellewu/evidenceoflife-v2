@@ -220,14 +220,18 @@ export function MobileNavChrome({
     </button>
   );
 
-  // Close first, switch the page once the card's close has started: mounting the
-  // new page in the same task as the close delayed the compositor animation, so
-  // the card caught up by skipping and snapped shut (smoothness audit #2). Two
-  // frames lets the first close frame paint; the transition keeps the heavy
-  // render from blocking the frames after it.
+  // Close first, switch the page once the card's slide has started. Closing and
+  // mounting the new page in one task (the whole shell re-renders on close)
+  // held the card still for ~400ms, then it snapped shut (smoothness audit #2).
+  // The card's slide starts in this frame from the shell's attribute (React
+  // writes the same value when it catches up); the state change and the new
+  // page follow two frames later, the page inside a transition.
   const go = (tab: TabType) => {
-    onOpenChange(false);
-    requestAnimationFrame(() => requestAnimationFrame(() => startTransition(() => onTabChange(tab))));
+    document.querySelector('.nav-shell')?.setAttribute('data-nav-open', 'false');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      onOpenChange(false);
+      startTransition(() => onTabChange(tab));
+    }));
   };
 
   return (

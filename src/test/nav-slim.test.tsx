@@ -136,17 +136,17 @@ describe('the phone opens its side drawer by the left-edge swipe only (owner rej
     expect(screen.queryByTestId('mobile-opener-line')).toBeNull();
   });
 
-  it('a tap on a drawer line closes the drawer, then goes there; lines are handwritten', async () => {
+  it('a tap on a drawer line starts closing the drawer, then goes there; lines are handwritten', async () => {
     const onOpenChange = vi.fn();
     const onTabChange = vi.fn();
     render(<LanguageProvider><MobileNavChrome open onOpenChange={onOpenChange} activeTab="today" onTabChange={onTabChange} /></LanguageProvider>);
     const map = screen.getByRole('button', { name: 'Map' });
     expect(map.querySelector('[data-testid="nav-label"]')!.className).toContain('font-handwriting');
     fireEvent.click(map);
-    // The drawer starts closing in the same tap; the page switches a frame later.
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    // The card starts sliding in the same tap; the state and the page follow a couple of frames later.
     expect(onTabChange).not.toHaveBeenCalled();
     await waitFor(() => expect(onTabChange).toHaveBeenCalledWith('map'));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('Index renders no bottom tab row and reserves no space for one', () => {
