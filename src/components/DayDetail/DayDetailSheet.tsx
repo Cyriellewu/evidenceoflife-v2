@@ -421,7 +421,7 @@ export function DayDetailSheet({ open, onOpenChange, date, moments, importedEven
           {/* Imported calendar events */}
           {importedEvents && importedEvents.length > 0 && (
             <div className="space-y-2 mt-2">
-              <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+              <h3 className="flex items-center gap-1.5 text-footnote font-medium text-muted-foreground">
                 <CalendarDays size={12} />
                 {lang === 'zh' ? '日历事件' : 'Calendar events'}
               </h3>

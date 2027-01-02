@@ -181,7 +181,7 @@ describe('Month day page', () => {
     fireEvent.click(cell(10));
     expect(pageDate()).toBe('2026-04-10');
     expect(screen.getByTestId('month-day-page')).toHaveTextContent('Fri, Apr 10');
-    expect(screen.getByTestId('month-day-count')).toHaveTextContent('2 events');
+    expect(screen.getByTestId('month-day-count')).toHaveTextContent('2 entries');
   });
 
   it('reuses the phone Recap journal layout: prints under their words, small entries as diary lines', () => {

@@ -954,6 +954,12 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **No native tooltip on the timeline canvas** ("Drag on empty space…"): the OS draws it past the window edge and it showed on every hover.
 - **Rejected:** keeping two columns at 768–1023px with a squeezed header (the timeline got ~35% of the width and its blocks broke a word per line); a new desktop-only pane switcher (the phone's words already exist).
 
+## Small polish: entries, reminder copy, done steps, route title (2027-01-02)
+- **Calendar count noun:** a day's items are "1 entry" / "N entries" (zh "N 条"), never "events".
+- **Done step on an opened deadline:** the filled ring plus faded text on every line, no strike. The doodle strike drew one stroke across a wrapped step, so only part of it looked done; a CSS line-through stays banned for completed items (same as the Day sticky's done lines).
+- **Reminder popovers** (the deadline's bell and each step's) are translated: 提醒 / 步骤提醒 / 浏览器通知 / 邮件 / 提前1天 ….
+- **Day route sheet title** is `text-headline`, the same as every SheetShell title, not the page title3.
+
 ## Me and Settings: finished, one hand, nothing cut short (owner, 2027-01-02)
 Owner, with two iPhone screenshots (dark): Settings "is also really ugly"; the Me page is "太简洁了，有点简陋" (too minimal, crude). Earlier: Me and Settings were "very redundant".
 - **Me, top to bottom:** avatar, serif name, "N days recorded so far."; a **month strip** (one small ink dot per day, filled where something was recorded, a ring on today, the same faint dot for every other day; heading = the month, a muted "N days"; this month if it has a record, else the latest month with one, labelled with its year; hidden for a new account; no "out of", nothing about missed days); Photos (taped prints, unchanged); **Collection** with its newest postmarks (up to 6, the Collection page's own `PostmarkStamp`, each opens the page; the empty state is the one `collection.hint` line); **Settings** as a Settings-style row (coloured gear tile, the word in ink, chevron) on the same faint wash. No stats row: places/moments counts would repeat the name line and the Photos count.
@@ -967,3 +973,10 @@ Owner, with two iPhone screenshots (dark): Settings "is also really ugly"; the M
 - **Rule:** hover may change colour and opacity only, never size, position or `display`. Hover-only controls (Add steps, Delete, the done row's time and reopen) already sit in reserved space at opacity 0; keep it that way.
 - **Work type:** on desktop the chip shows only once a type is chosen (a phone, which cannot hover, still shows the guessed type on every row, unchanged). It is chosen from the row's menu (right-click on desktop, long press on the phone) › Work type, or from the chip itself once it shows. Rejected: a reserved empty slot on every row (adds a blank line to each bare task), and revealing it on focus (the same jump, just later).
 - `e2e/demo-plan-row-hover-stable.spec.ts` hovers every row at 1440 and 1100 and fails if any row moves or resizes by more than 1px.
+
+## Important tasks first inside each section (owner, 2027-01-02)
+- **Owner:** inside the task list, order each section (Anytime / Morning / Afternoon / Evening) by importance: important, work or deep tasks first, shallow ones later.
+- **Signal:** there is no priority field, so the rank comes from what a task already has: its work type (chosen from the row menu, else inferred from the title) and its category. Deep or a Work task first; admin, errand and recovery next; shallow last. Inside each group the saved order holds, so nothing else shuffles. The flat list (no sections) follows the same rule.
+- **Display only:** the ranking is never written to the database, in the app or the demo.
+- **Your drag wins:** once a task is dragged to a spot in a section, that section keeps the order you made, on this device, for that day. Moving a task with the menu (or dropping it on a section header) still puts it at its importance spot.
+- **Rejected:** a priority column (needs a migration and owner approval; maybe later), and sorting by time planned (a different question from importance).

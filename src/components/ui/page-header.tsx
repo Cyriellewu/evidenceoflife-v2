@@ -10,6 +10,8 @@ interface PageHeaderProps {
   secondaryRow?: ReactNode;
   variant?: 'sheet' | 'page';
   titleAs?: 'h1' | 'h2';
+  /** Replaces the variant's title size recipe (e.g. `text-headline` for a full-screen sheet). */
+  titleClassName?: string;
   className?: string;
 }
 
@@ -22,6 +24,7 @@ export function PageHeader({
   secondaryRow,
   variant = 'page',
   titleAs,
+  titleClassName,
   className,
 }: PageHeaderProps) {
   const isSheet = variant === 'sheet';
@@ -51,9 +54,10 @@ export function PageHeader({
             <TitleTag
               className={cn(
                 'truncate text-foreground',
-                isSheet
-                  ? 'font-display text-title3 leading-none lg:text-title2'
-                  : 'mt-0.5 font-display text-title1 leading-none',
+                titleClassName
+                  ?? (isSheet
+                    ? 'font-display text-title3 leading-none lg:text-title2'
+                    : 'mt-0.5 font-display text-title1 leading-none'),
               )}
             >
               {title}
