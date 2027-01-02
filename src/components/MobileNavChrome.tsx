@@ -1,6 +1,6 @@
 import { NavLabel } from '@/components/NavLabel';
 import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
-import { useEffect, type ReactNode } from 'react';
+import { startTransition, useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { NavDoodleIcon } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
@@ -220,9 +220,14 @@ export function MobileNavChrome({
     </button>
   );
 
+  // Close first, switch the page once the card's close has started: mounting the
+  // new page in the same task as the close delayed the compositor animation, so
+  // the card caught up by skipping and snapped shut (smoothness audit #2). Two
+  // frames lets the first close frame paint; the transition keeps the heavy
+  // render from blocking the frames after it.
   const go = (tab: TabType) => {
-    onTabChange(tab);
     onOpenChange(false);
+    requestAnimationFrame(() => requestAnimationFrame(() => startTransition(() => onTabChange(tab))));
   };
 
   return (

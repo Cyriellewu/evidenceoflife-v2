@@ -98,7 +98,9 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(Math.abs(box.y)).toBeLessThan(0.5);
     expect(box.height).toBeCloseTo(844, 0);
     expect(await shell.evaluate((el) => getComputedStyle(el).transform)).toMatch(/^matrix\(1, 0, 0, 1, [\d.]+, 0\)$/);
-    // The demo strip no longer leaves an empty band above the card.
-    expect((await page.locator('.nav-demo-strip').boundingBox())!.height).toBe(0);
+    // The demo strip slides up out of the frame (transform, no layout), so it
+    // leaves no empty band above the card.
+    const strip = (await page.locator('.nav-demo-strip').boundingBox())!;
+    expect(strip.y + strip.height).toBeLessThanOrEqual(0.5);
   });
 }

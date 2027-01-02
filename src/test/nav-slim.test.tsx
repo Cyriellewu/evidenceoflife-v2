@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Navigation cleanup: the top level is Day / Calendar / Map / Notes (+ Profile).
@@ -136,15 +136,17 @@ describe('the phone opens its side drawer by the left-edge swipe only (owner rej
     expect(screen.queryByTestId('mobile-opener-line')).toBeNull();
   });
 
-  it('a tap on a drawer line goes there and closes the drawer; lines are handwritten', () => {
+  it('a tap on a drawer line closes the drawer, then goes there; lines are handwritten', async () => {
     const onOpenChange = vi.fn();
     const onTabChange = vi.fn();
     render(<LanguageProvider><MobileNavChrome open onOpenChange={onOpenChange} activeTab="today" onTabChange={onTabChange} /></LanguageProvider>);
     const map = screen.getByRole('button', { name: 'Map' });
     expect(map.querySelector('[data-testid="nav-label"]')!.className).toContain('font-handwriting');
     fireEvent.click(map);
-    expect(onTabChange).toHaveBeenCalledWith('map');
+    // The drawer starts closing in the same tap; the page switches a frame later.
     expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onTabChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(onTabChange).toHaveBeenCalledWith('map'));
   });
 
   it('Index renders no bottom tab row and reserves no space for one', () => {
