@@ -61,7 +61,8 @@ describe('Map city view', () => {
     expect(within(row).getByRole('heading', { name: /map\.allPlaces/ })).toBeTruthy();
     // Not in the category chip toolbar any more.
     expect(screen.getAllByRole('button', { name: 'Search places' })).toHaveLength(1);
-    expect(pill.className).toContain('glass-thin');
+    // A bare muted glyph, not a glass disc (PM audit #39).
+    expect(pill.className).not.toMatch(/glass|border|bg-/);
 
     fireEvent.click(pill);
     const input = within(row).getByRole('textbox', { name: 'Search places' });
@@ -82,6 +83,32 @@ describe('Map city view', () => {
     fireEvent.click(screen.getByTestId('map-city-back'));
     expect(await screen.findByText('Visited cities')).toBeTruthy();
     expect(screen.queryByTestId('places-heading-row')).toBeNull();
+  });
+
+  // PM audit #39 / owner: "the same place saved several times over", "just a plain running log".
+  it('lists each place once: one coloured icon, the name, and "date · N visits", with no photo tile or grey fill', async () => {
+    await openCity();
+    const rows = within(screen.getByTestId('place-list')).getAllByTestId('place-row');
+    const names = rows.map((r) => r.querySelector('p')?.textContent);
+    expect(new Set(names).size).toBe(names.length);
+    for (const row of rows) {
+      expect(row.querySelectorAll('svg')).toHaveLength(1);
+      expect(row.querySelector('img')).toBeNull();
+      expect(row.className).not.toMatch(/\bbg-|hover:bg-/);
+    }
+    const butler = rows.find((r) => r.textContent?.includes('Butler Library'))!;
+    expect(within(butler).getByTestId('place-card-meta').textContent).toBe('Apr 3, 2026 · 3 map.visits');
+    // The merged building: both saved spellings, three visits, one line.
+    const broadway = rows.filter((r) => /Broadway/.test(r.textContent ?? ''));
+    expect(broadway).toHaveLength(1);
+    expect(within(broadway[0]).getByTestId('place-card-meta').textContent).toMatch(/· 3 map\.visits$/);
+    // The selected place (focusPlace) is marked in ink, not a grey box.
+    const joe = rows.find((r) => r.textContent?.includes('Joe Coffee'))!;
+    expect(joe.querySelector('p')!.className).toContain('text-primary');
+    // The kind filter is slashed words: no pills, no counts.
+    const kinds = within(screen.getByTestId('place-kind')).getAllByRole('tab');
+    expect(kinds[0].textContent).toBe('map.all');
+    for (const k of kinds) expect(k.textContent).not.toMatch(/\d/);
   });
 
   it('no longer has the NYC neighborhoods toggle next to the search', async () => {

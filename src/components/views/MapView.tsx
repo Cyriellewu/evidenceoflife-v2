@@ -4,7 +4,6 @@ import { useState, useMemo, useEffect, useRef, useCallback, Component, type Erro
 import { DoodleDivider } from '@/components/DoodleDivider';
 import { DoodleChevron } from '@/components/DoodleIcons';
 import { MapPin, Coffee, UtensilsCrossed, Trees, Building2, ChevronLeft, ChevronRight, Search, X, MapPinned, Route } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { DayRouteSheet } from '@/components/views/DayRouteSheet';
 import { isRouteRecordingEnabled } from '@/lib/routeRecorder';
 import { useAuth } from '@/hooks/useAuth';
@@ -15,7 +14,7 @@ import 'leaflet/dist/leaflet.css';
 import 'leaflet.heat';
 import { Moment } from '@/types';
 import { addBasemap } from '@/lib/mapBasemap';
-import { categoryPalette, readTokenColor, withAlpha } from '@/lib/accentPalette';
+import { categoryPalette, readTokenColor } from '@/lib/accentPalette';
 import { doodlePinIconOptions } from '@/lib/doodlePin';
 import { useAccentColor } from '@/hooks/useAccentColor';
 import { cn } from '@/lib/utils';
@@ -24,14 +23,13 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 
 import { CityWithPlaces } from '@/hooks/usePlaces';
-import { StorageImage } from "@/components/StorageImage";
 import { resolveMomentPhotoUrls } from "@/lib/momentPhotos";
 import { isNewYorkCity, loadNewYorkNeighborhoods, localizedAreaName, visitedAreas, type NeighborhoodCollection } from '@/lib/neighborhoods';
 import { momentTitle } from '@/components/views/today/todayHelpers';
 import { getCachedCityName, resolveCityName } from '@/lib/cityName';
 import { displayPlaceName } from '@/lib/geoPlaceName';
 import { reportClientError } from '@/lib/errorReporting';
-import { formatLastVisited, formatPlaceCount } from '@/lib/placesStats';
+import { formatPlaceCount, formatVisitDay } from '@/lib/placesStats';
 import { cityFromPlaceNames, countryCodeFromLatLng, countryCodeFromName, countryLabel, fallbackClusterName, groupByContinentCountry, loadGazetteer, sortPlaces, type PlaceSort } from '@/lib/placeGeo';
 import { LifeGlobe } from '@/components/views/LifeGlobe';
 import { CollectibleStamp } from '@/components/map/CollectibleStamp';
@@ -79,20 +77,15 @@ const categoryKeys: { id: Category; labelKey: string; icon: typeof MapPin }[] = 
 // Category colours are the accent (--primary) with small hue / lightness
 // offsets (see lib/accentPalette), so a city's marks read as one family that
 // follows Settings. Module-level and refreshed in place by syncMapPalette()
-// from the render body, because marker HTML and chips read them directly.
+// from the render body, because marker HTML and list icons read them directly.
 const categoryColors: Record<string, string> = categoryPalette();
-// Chips share the same family.
-const chipAccents: Record<string, string> = categoryPalette();
 let paletteTriplet = '';
 function syncMapPalette(triplet: string) {
   if (triplet === paletteTriplet) return;
   paletteTriplet = triplet;
   const next = categoryPalette(triplet);
   Object.assign(categoryColors, next);
-  Object.assign(chipAccents, next);
 }
-/** Accent as a CSS colour for React inline styles (follows the theme live). */
-const ACCENT_CSS = 'hsl(var(--primary))';
 /** Visited cities: plain lines on the page in a responsive grid (1 / 2 / 3 columns), each sized to its content. */
 const CITY_GRID = 'grid grid-cols-1 items-start gap-2.5 md:grid-cols-2 xl:grid-cols-3';
 
@@ -449,7 +442,6 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
   }), []);
   // Phones: Map has no top row (Index hides the bar). The world view's Day route
   // floats over the globe instead of sitting in a header line (owner, 2026-12-17).
-  const isPhone = useIsMobile();
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
   const selectedPlaceRef = useRef<string | null>(selectedPlace);
@@ -566,7 +558,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
               name: p.name,
               category: p.category || 'other',
               visits: p.visits.length || 1,
-              lastVisit: p.visits[0]?.date || '',
+              // The latest visit date (visits arrive by created_at, not by date).
+              lastVisit: p.visits.reduce((d, v) => (v.date > d ? v.date : d), ''),
               photos: p.visits.flatMap(v => normalizePhotoList(v.photos)),
               lat: p.lat,
               lng: p.lng,
@@ -934,6 +927,12 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     });
     return counts;
   }, [cityPlaces]);
+  const categoryTabs = useMemo(
+    () => categoryKeys
+      .filter(({ id }) => id === 'all' || (categoryCounts[id] ?? 0) > 0)
+      .map(({ id, labelKey }) => ({ value: id, label: t(labelKey), testId: `place-kind-${id}` })),
+    [categoryCounts, t],
+  );
 
   const filteredPlaces = useMemo(() => {
     const q = placeQuery.trim().toLowerCase();
@@ -1542,16 +1541,18 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
     ));
   };
 
-  // One quiet line per place (owner, 2026-12-28): a small photo if there is one,
-  // the full name (wraps, never cut), and one muted line. No card, no big
-  // repeated count, no chevron; the whole line opens the place.
+  // One quiet line per place (owner, 2026-12-28; PM audit #39): the place's
+  // coloured category icon, the full name (wraps, never cut), and one muted
+  // line "Apr 8 · 2 visits". No photo tile, no grey fill on hover or
+  // selection, no big repeated count, no chevron; the whole line opens the place.
   const renderPlaceCard = (place: PlaceInfo) => {
         const resolvedCat = resolveCategory(place);
         const Icon = place.elsewhere ? MapPinned : getCategoryIcon(resolvedCat);
         const color = categoryColors[resolvedCat] || categoryColors.other;
         const isActive = selectedPlace === place.name;
-        const coverPhoto = getPlaceCoverPhoto(place);
         const label = displayPlaceName(place.name, lang);
+        const visitsText = `${place.visits} ${place.visits === 1 ? t('map.visit') : t('map.visits')}`;
+        const day = formatVisitDay(place.lastVisit, lang);
         const openThis = () => {
           setSelectedPlace(place.name);
           if (mapRef.current && !place.elsewhere) {
@@ -1561,32 +1562,27 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
         };
         return (
           <div
-            key={place.elsewhere ? 'elsewhere' : place.name}
+            key={place.elsewhere ? 'elsewhere' : place.id || `${place.name}|${place.lat}|${place.lng}`}
             onClick={openThis}
             role="button"
             tabIndex={0}
             data-testid={place.elsewhere ? 'place-row-elsewhere' : 'place-row'}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openThis(); } }}
-            aria-label={`${label.text} — ${place.visits} ${place.visits === 1 ? t('map.visit') : t('map.visits')}`}
-            className={cn(
-              '-mx-2 flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 transition-colors [@media(hover:hover)]:hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-              isActive && 'bg-muted/50',
-            )}
+            aria-label={`${label.text} — ${visitsText}`}
+            className="group flex min-h-[44px] cursor-pointer items-start gap-3 rounded-md py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            {coverPhoto ? (
-              <div className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-md bg-muted/40">
-                <StorageImage src={coverPhoto} alt="" className="h-full w-full object-cover" loading="lazy" />
-              </div>
-            ) : (
-              <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center">
-                <Icon size={18} style={place.elsewhere ? undefined : { color }} className={place.elsewhere ? 'text-muted-foreground/60' : undefined} />
-              </div>
-            )}
+            <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center" aria-hidden>
+              <Icon size={18} style={place.elsewhere ? undefined : { color }} className={place.elsewhere ? 'text-muted-foreground/60' : undefined} />
+            </span>
             <div className="min-w-0 flex-1">
-              <p className={cn('text-subhead leading-snug text-foreground', place.elsewhere && 'text-foreground/80', label.unnamed && 'italic text-muted-foreground/60')}>{label.text}</p>
+              <p className={cn(
+                'break-words text-subhead leading-snug transition-colors',
+                isActive ? 'text-primary' : 'text-foreground [@media(hover:hover)]:group-hover:text-primary',
+                place.elsewhere && !isActive && 'text-foreground/80',
+                label.unnamed && 'italic text-muted-foreground/60',
+              )}>{label.text}</p>
               <p data-testid="place-card-meta" className="mt-0.5 text-caption text-muted-foreground">
-                {place.visits} {place.visits === 1 ? t('map.visit') : t('map.visits')}
-                {place.lastVisit && ` · ${formatLastVisited(place.lastVisit, lang)}`}
+                {day ? `${day} · ${visitsText}` : visitsText}
               </p>
             </div>
           </div>
@@ -1775,16 +1771,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
               <span aria-current="page" className="min-w-0 truncate text-foreground">{currentCity?.cityName || t('map.places')}</span>
             </div>
           }
-          // Phones: the place count is already in the "All places (N)" heading below the map.
-          right={isPhone ? undefined : (
-            <span
-              className="inline-flex items-baseline gap-1 rounded-full px-2.5 py-1 text-footnote font-medium"
-              style={{ backgroundColor: 'hsl(var(--primary) / 0.12)', color: ACCENT_CSS }}
-            >
-              <span className="text-footnote font-semibold tabular-nums">{cityPlaces.length}</span>
-              <span className="opacity-75">{t('map.places')}</span>
-            </span>
-          )}
+          // No count badge: the "All places (N)" heading below the map already says it (PM audit #39).
         />
         </>
       ) : (
@@ -1868,59 +1855,19 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
         </div>
       )}
 
-      {/* Toolbar — category chips only. Search lives in the "All places" row below the map. */}
-      {viewMode === 'city' && (
+      {/* Kinds of place as slashed words (PM audit #39: no bordered pills cut off at the edge, no counts).
+          Only kinds this city has; hidden when there is just one. */}
+      {viewMode === 'city' && categoryTabs.length > 2 && (
         <div className="px-5 pb-2">
-          <div className="flex items-center gap-2">
-            <>
-                <div className="-mx-1 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-1 no-scrollbar">
-                  {categoryKeys
-                    .filter(({ id }) => id === 'all' || (categoryCounts[id] ?? 0) > 0)
-                    .map(({ id, labelKey, icon: Icon }) => {
-                      const count = id === 'all' ? cityPlaces.length : (categoryCounts[id] ?? 0);
-                      const isActive = activeCategory === id;
-                      const accent = chipAccents[id] ?? chipAccents.other;
-                      return (
-                        <Button
-                          key={id}
-                          variant="ghost"
-                          onClick={() => setActiveCategory(id)}
-                          aria-pressed={isActive}
-                          className={cn(
-                            'inline-flex h-auto flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-                            !isActive && 'border-border/55 bg-transparent text-muted-foreground hover:text-foreground',
-                          )}
-                          style={
-                            isActive
-                              ? {
-                                  backgroundColor: withAlpha(accent, 0.12),
-                                  borderColor: withAlpha(accent, 0.45),
-                                  color: accent,
-                                }
-                              : undefined
-                          }
-                        >
-                          <Icon
-                            size={13}
-                            className={isActive ? '' : 'text-muted-foreground/70'}
-                            style={isActive ? { color: accent } : undefined}
-                          />
-                          <span>{t(labelKey)}</span>
-                          <span
-                            className={cn(
-                              'tabular-nums text-caption',
-                              !isActive && 'text-muted-foreground/55',
-                            )}
-                            style={isActive ? { color: accent, opacity: 0.7 } : undefined}
-                          >
-                            {count}
-                          </span>
-                        </Button>
-                      );
-                    })}
-                </div>
-            </>
-          </div>
+          <SlashedTabs<Category>
+            ariaLabel={lang === 'zh' ? '地点类型' : 'Kind of place'}
+            testId="place-kind"
+            value={activeCategory}
+            onChange={setActiveCategory}
+            className="-ml-1 flex-wrap gap-0 text-footnote"
+            buttonClassName="min-h-[44px] px-1 sm:min-h-0"
+            options={categoryTabs}
+          />
         </div>
       )}
 
@@ -1967,7 +1914,7 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
               // On phones the frame bleeds to the screen edges (cancelling the page gutters) so the sphere uses the full width.
               // Desktop: the frame takes the viewport height under the search line (the city list title still peeks in)
               // and is only a little wider than tall, centred, so the replay and credits sit by the sphere, not 600px away.
-              viewMode === 'world' && globeFailed ? 'h-0' : viewMode === 'world' ? '-mx-6 h-[min(100vw,64vh)] sm:-mx-8 lg:mx-auto lg:h-[var(--globe-h)] lg:max-w-[calc(var(--globe-h)*1.3)] lg:[--globe-h:clamp(560px,calc(100vh_-_12rem),880px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
+              viewMode === 'world' && globeFailed ? 'h-0' : viewMode === 'world' ? '-mx-6 h-[min(100vw,64vh)] sm:-mx-8 lg:mx-auto lg:h-[var(--globe-h)] lg:max-w-[calc(var(--globe-h)*1.3)] lg:[--globe-h:clamp(560px,calc(100vh_-_11rem),900px)]' : 'h-[300px] lg:h-96 rounded-2xl shadow-sm'
             )}
             style={viewMode === 'world' ? undefined : { border: '1px solid hsl(var(--border) / 0.4)' }}
           >
@@ -2040,8 +1987,8 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
               {(searchExpanded || placeQuery) ? (
                 <div
                   className={cn(
-                    'glass-thin flex h-8 w-44 min-w-0 items-center gap-1.5 rounded-full pl-2.5 pr-1 transition-colors focus-within:ring-2 focus-within:ring-primary/40',
-                    placeQuery && 'border-primary/35',
+                    'flex h-8 w-44 min-w-0 items-center gap-1.5 border-b border-border/50 pr-1 transition-colors focus-within:border-primary/60',
+                    placeQuery && 'border-primary/50',
                   )}
                 >
                   <Search size={13} strokeWidth={2.1} className={cn('flex-shrink-0', placeQuery ? 'text-primary' : 'text-muted-foreground/70')} />
@@ -2077,9 +2024,9 @@ export function MapView({ moments, placesData, focusPlace, onOpenDate, onOpenPos
                   type="button"
                   onClick={() => setSearchExpanded(true)}
                   aria-label={lang === 'zh' ? '搜索地点' : 'Search places'}
-                  className="glass-thin inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="-my-2 inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
-                  <Search size={14} strokeWidth={2.1} />
+                  <Search size={16} strokeWidth={2} />
                 </button>
               )}
             </div>

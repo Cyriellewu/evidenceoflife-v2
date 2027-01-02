@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { earliestDate, formatLastVisited, formatStatsLine, formatYearRange, latestDate } from '@/lib/placesStats';
+import { earliestDate, formatLastVisited, formatStatsLine, formatVisitDay, formatYearRange, latestDate } from '@/lib/placesStats';
 
 describe('places header stats', () => {
   it('finds the earliest valid date and ignores junk', () => {
@@ -40,5 +40,18 @@ describe('last visited wording', () => {
     expect(formatLastVisited('2024-03-12', 'en', now)).toBe('Last visited Mar 12, 2024');
     expect(formatLastVisited('2024-03-12', 'zh', now)).toBe('上次 2024年3月12日');
     expect(formatLastVisited('', 'en', now)).toBe('');
+  });
+});
+
+describe('visit day on its own (Map city list meta)', () => {
+  const now = new Date(2026, 5, 20);
+  it('leads with the day and no "Last visited" prefix', () => {
+    expect(formatVisitDay('2026-06-20', 'en', now)).toBe('Today');
+    expect(formatVisitDay('2026-06-16', 'en', now)).toBe('4 days ago');
+    expect(formatVisitDay('2026-03-12', 'en', now)).toBe('Mar 12');
+    expect(formatVisitDay('2024-03-12', 'en', now)).toBe('Mar 12, 2024');
+    expect(formatVisitDay('2026-03-12', 'zh', now)).toBe('3月12日');
+    expect(formatVisitDay('2026-06-19', 'zh', now)).toBe('昨天');
+    expect(formatVisitDay(undefined, 'en', now)).toBe('');
   });
 });

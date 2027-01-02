@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { cn, isEnterSubmit, isImeComposing, isImeEnter } from '@/lib/utils';
 import { hapticTap, playDoneTick } from '@/lib/feedback';
 import { mergeCarriedTodos, presentCarryOnTimeline } from '@/lib/carryTodos';
-import { buildTodoOrderUpdates, compareTodoListOrder } from '@/lib/todoOrdering';
+import { buildTodoOrderUpdates, compareTodoImportance, compareTodoListOrder, manualOrderKey, markManualOrderSection, readManualOrderSections, todoImportance } from '@/lib/todoOrdering';
 import { markDropZone, useMouseTaskDragAssist, useTouchTaskDrag } from '@/hooks/useTouchTaskDrag';
 import { TOUCH_DRAG_HOLD_MS } from '@/lib/touchTaskDrag';
 import { SwipeToDeleteRow } from '@/components/views/notes/SwipeToDeleteRow';
@@ -2731,7 +2731,15 @@ export function PlanView({
   const moveTodoToSegment = (todoId: string, segmentId: Todo['time_segment'], index?: number) => {
     if (!mainListTodos.some(todo => todo.id === todoId)) return;
     const inSegment = mainListTodos.filter(todo => !todo.is_completed && todo.time_segment === segmentId).length;
-    applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, index ?? inSegment, segmentId));
+    if (index === undefined) {
+      // No drop position (task menu, a drop on the header): append by the saved
+      // order, as before, so the importance order is never written back.
+      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, inSegment, segmentId));
+      return;
+    }
+    // A drop at a spot: index it in the order the user sees, then keep their order.
+    applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, index, segmentId, sectionCompare(segmentId)));
+    markSectionManual(segmentId);
   };
   // The whole section (header, its rows and the gap around them) takes a drop and lights up while hovered.
   const handleSegmentDragOver = (e: React.DragEvent<HTMLElement>) => { handleDragOver(e); markDropZone(e.currentTarget); };
@@ -2753,8 +2761,11 @@ export function PlanView({
     const open = mainListTodos.filter(todo => !todo.is_completed);
     if (target.segment) {
       moveTodoToSegment(todoId, target.segment as Todo['time_segment'], target.index);
+    } else if (target.index === undefined) {
+      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, open.length));
     } else {
-      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index ?? open.length));
+      applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, todoId, target.index, undefined, sectionCompare('all')));
+      markSectionManual('all');
     }
   });
 
@@ -2766,7 +2777,8 @@ export function PlanView({
       setDragTodoId(null);
       return;
     }
-    applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, droppedTodoId, dropIndex));
+    applyOrderUpdates(buildTodoOrderUpdates(mainListTodos, droppedTodoId, dropIndex, undefined, sectionCompare('all')));
+    markSectionManual('all');
     setDragTodoId(null);
   };
 
@@ -2823,6 +2835,22 @@ export function PlanView({
     [todos, pastDayOpenTodos]
   );
 
+  // Inside each section, deep or work tasks come first and shallow ones last
+  // (owner, 2027-01-02), stable on the saved order within each group. Display
+  // only: nothing is written back. A section the user dragged a task into
+  // keeps their own order from then on (this device, this day).
+  const importanceById = useMemo(() => new Map(mainListTodos.map(t => [t.id, todoImportance(
+    getPlanWorkType({ entity: 'todo', id: t.id, title: t.title, tags: t.tags }),
+    (t.tags?.[0] || autoClassifyTag(t.title))?.toLowerCase(),
+  )])), [mainListTodos, getPlanWorkType]);
+  const [manualOrderSections, setManualOrderSections] = useState(readManualOrderSections);
+  /** The order a section is drawn in; `'all'` is the flat list. */
+  const sectionCompare = (section: string) => manualOrderSections.has(manualOrderKey(todayStr, section))
+    ? compareTodoListOrder
+    : compareTodoImportance(t => importanceById.get(t.id) ?? 1);
+  const markSectionManual = (section: string) =>
+    setManualOrderSections(markManualOrderSection(manualOrderKey(todayStr, section)));
+
   // A task left in "Anytime" that already has a planned time belongs to the
   // part of the day that time falls in (Gym planned 18:07 → Evening). A segment
   // the user picked on purpose (or dragged into) is never overridden.
@@ -2848,7 +2876,7 @@ export function PlanView({
   }, [todos]);
   const grouped = TIME_SEGMENTS.map(seg => {
     const segTodos = mainListTodos.filter(t => listSegmentOf(t) === seg.id && (!t.is_completed || lingers(t)));
-    segTodos.sort(compareTodoListOrder);
+    segTodos.sort(sectionCompare(seg.id));
     return { ...seg, todos: segTodos };
   });
 
@@ -3397,7 +3425,7 @@ export function PlanView({
                   onDragOver={handleDragOver}
                   onDrop={handleFlatDrop(mainListTodos.filter(todo => !todo.is_completed).length)}
                 >
-                  {[...mainListTodos].filter(t => !t.is_completed || lingers(t)).sort(compareTodoListOrder).map((todo, todoIdx) => (
+                  {[...mainListTodos].filter(t => !t.is_completed || lingers(t)).sort(sectionCompare('all')).map((todo, todoIdx) => (
                     <div
                       key={todo.id}
                       data-drop-index={todoIdx}
