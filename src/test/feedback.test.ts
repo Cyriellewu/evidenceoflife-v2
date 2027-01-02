@@ -6,6 +6,7 @@ import {
   isDoneSoundEnabled,
   playDoneTick,
   setDoneSoundEnabled,
+  warmUpAudio,
 } from '@/lib/feedback';
 
 function fakeContext() {
@@ -50,6 +51,36 @@ describe('feedback', () => {
     expect(isDoneSoundEnabled()).toBe(false);
     setDoneSoundEnabled(true);
     expect(isDoneSoundEnabled()).toBe(true);
+  });
+
+  it('warms the AudioContext on idle after the first interaction, so the first tick reuses it', () => {
+    vi.useFakeTimers();
+    try {
+      const Ctor = fakeContext();
+      (window as unknown as Record<string, unknown>).AudioContext = Ctor;
+      warmUpAudio();
+      expect(Ctor).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1100);
+      expect(Ctor).toHaveBeenCalledTimes(1);
+      playDoneTick();
+      expect(Ctor).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not warm audio when the done sound is off', () => {
+    vi.useFakeTimers();
+    try {
+      const Ctor = fakeContext();
+      (window as unknown as Record<string, unknown>).AudioContext = Ctor;
+      setDoneSoundEnabled(false);
+      warmUpAudio();
+      vi.advanceTimersByTime(1100);
+      expect(Ctor).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('creates and resumes an AudioContext when on', () => {

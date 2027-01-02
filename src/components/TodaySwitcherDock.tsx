@@ -80,7 +80,7 @@ export function TodaySwitcherDock({
     timeline: lang === 'zh' ? '时间轴' : 'Timeline',
     recap: lang === 'zh' ? '回顾' : 'Recap',
   };
-  const motion = 'transition-[transform,opacity] duration-[250ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none';
+  const motion = 'transition-[transform,opacity] duration-[250ms] ease-standard motion-reduce:transition-none';
 
   return (
     <div
@@ -119,7 +119,7 @@ export function TodaySwitcherDock({
           aria-label={lang === 'zh' ? `${labels[pane]}，展开切换` : `${labels[pane]}, show view switcher`}
           className={cn(
             motion,
-            'glass-capsule absolute flex h-[46px] min-w-[46px] items-center justify-center rounded-full px-2.5 font-handwriting text-subhead text-foreground',
+            'pressable glass-capsule absolute flex h-[46px] min-w-[46px] items-center justify-center rounded-full px-2.5 font-handwriting text-subhead text-foreground',
             collapsed ? 'pointer-events-auto translate-x-0 scale-100 opacity-100' : 'pointer-events-none translate-x-3 scale-90 opacity-0',
           )}
           // Same baseline as the composer (max(0.75rem, safe inset) + --today-switcher-h, which the

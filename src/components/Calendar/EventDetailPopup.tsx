@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { format, parseISO } from 'date-fns';
 import { X, MapPin, Pencil, Trash2, Check, Bell, Link, Plus } from 'lucide-react';
 import { cn, isImeEnter } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { formatClockTime, formatShortDate } from '@/lib/timeFormat';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Dialog, DialogOverlay, DialogPortal } from '@/components/ui/dialog';
 import { SheetShell } from '@/components/sheet/SheetShell';
+import { DUR } from '@/lib/motion';
 
 export interface CalendarEvent {
   id: string;
@@ -27,7 +28,10 @@ export interface CalendarEvent {
 }
 
 interface EventDetailPopupProps {
-  event: CalendarEvent;
+  /** The event to show. Null (or `open` false) closes the card with its exit animation. */
+  event: CalendarEvent | null;
+  /** Defaults to `event != null`. */
+  open?: boolean;
   eventDate?: string; // 'yyyy-MM-dd' — needed for absolute reminder times
   onClose: () => void;
   onDelete?: (id: string, type: 'moment' | 'todo' | 'imported') => void;
@@ -53,7 +57,28 @@ const REMINDER_PRESETS = [
   { label: '3h', minutes: 180 },
 ];
 
-export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename, onOpenPhoto }: EventDetailPopupProps) {
+/** The card stays mounted this long after it closes, so the sheet / dialog can play its exit. */
+const EXIT_HOLD_MS = DUR.sheetClose + 140;
+
+/**
+ * Keep the event card mounted through its close animation. Callers used to
+ * render it only while an event was selected, so vaul / Radix never saw
+ * open=false and the card vanished in one frame (smoothness audit #3). The last
+ * event (and its date) is held until the exit has played.
+ */
+export function EventDetailPopup({ event, open = event != null, eventDate, ...rest }: EventDetailPopupProps) {
+  const [held, setHeld] = useState<{ event: CalendarEvent; eventDate?: string } | null>(event ? { event, eventDate } : null);
+  if (open && event && (held?.event !== event || held.eventDate !== eventDate)) setHeld({ event, eventDate });
+  useEffect(() => {
+    if (open) return;
+    const timer = window.setTimeout(() => setHeld(null), EXIT_HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+  if (!held) return null;
+  return <EventDetailCard key={held.event.id} event={held.event} eventDate={held.eventDate} open={open && event != null} {...rest} />;
+}
+
+function EventDetailCard({ event, open, eventDate, onClose, onDelete, onRename, onOpenPhoto }: Omit<EventDetailPopupProps, 'event' | 'open'> & { event: CalendarEvent; open: boolean }) {
   const { lang } = useLanguage();
   // Back closes it through the shared sheet's root (useBackClosableRoot).
   const { reminders, addReminderAt, deleteReminder, toggleReminder } = useReminders();
@@ -133,7 +158,7 @@ export function EventDetailPopup({ event, eventDate, onClose, onDelete, onRename
     // The shared sheet (pm audit #37): title + borderless ×, Esc / swipe down /
     // a tap outside close it, focus stays inside while it is open.
     <SheetShell
-      open
+      open={open}
       onOpenChange={(o) => { if (!o) onClose(); }}
       testId="event-detail-popup"
       label={event.title}

@@ -1673,7 +1673,7 @@ export function FloatingTimer({ todo, isPaused, pauseState, onClick, onTogglePau
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       className={cn(
         // Grows to two lines for a long title instead of cutting it to one line + "…" (pm audit #4).
-        "flex min-h-11 w-max max-w-[min(360px,calc(100vw-32px))] items-center gap-1.5 pl-2.5 rounded-2xl border shadow-[0_6px_18px_hsl(var(--foreground)/0.1)] transition-colors text-left cursor-pointer select-none overflow-hidden animate-in slide-in-from-bottom-2 fade-in-0 duration-300 motion-reduce:animate-none",
+        "flex min-h-11 w-max max-w-[min(360px,calc(100vw-32px))] items-center gap-1.5 pl-2.5 rounded-2xl border shadow-[0_6px_18px_hsl(var(--foreground)/0.1)] transition-colors text-left cursor-pointer select-none overflow-hidden animate-in slide-in-from-bottom-2 fade-in-0 duration-medium ease-standard motion-reduce:animate-none",
         onFinish || onTogglePause ? "pr-0" : "pr-2.5",
         isPaused && "bg-[hsl(var(--surface-soft))] border-border text-muted-foreground"
       )}

@@ -258,6 +258,8 @@
     /* No sideways rubber-band or swipe-back navigation: horizontal swipes belong
        to the nav drawer and the Today pane switcher. */
     overscroll-behavior-x: none;
+    /* iOS Safari flashes a grey box on every tap; presses show .pressable instead. */
+    -webkit-tap-highlight-color: transparent;
   }
 
   * {
@@ -354,6 +356,20 @@
 }
 
 @layer components {
+  /* One press style for tappable chrome (smoothness audit #8): it dims while
+     the finger is down, so a tap answers at once even when the work behind it
+     takes a moment. Colours keep their hover timing; a utility transition on
+     the same element (e.g. transition-[opacity,transform]) still wins. */
+  .pressable {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity;
+    transition-duration: var(--dur-micro);
+    transition-timing-function: var(--ease-press);
+  }
+  .pressable:active:not(:disabled) {
+    opacity: 0.6;
+    transition-duration: var(--dur-press);
+  }
+
   /* Calendar dot indicator */
   .dot-recorded {
     @apply w-1.5 h-1.5 rounded-full bg-primary;
@@ -1260,15 +1276,16 @@
    skipped under prefers-reduced-motion (the doodle simply appears drawn). */
 @keyframes cal-in-from-below { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes cal-in-from-above { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes cal-in-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes cal-in-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes cal-page-from-right { from { opacity: 0; transform: translateX(40%); } to { opacity: 1; transform: translateX(0); } }
-@keyframes cal-page-from-left { from { opacity: 0; transform: translateX(-40%); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-in-from-right { from { opacity: 0; transform: translateX(var(--swipe-from, 28px)); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-in-from-left { from { opacity: 0; transform: translateX(calc(-1 * var(--swipe-from, 28px))); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-from-right { from { opacity: 0; transform: translateX(var(--swipe-from, 40%)); } to { opacity: 1; transform: translateX(0); } }
+@keyframes cal-page-from-left { from { opacity: 0; transform: translateX(calc(-1 * var(--swipe-from, 40%))); } to { opacity: 1; transform: translateX(0); } }
 @keyframes cal-page-fade { from { opacity: 0; } to { opacity: 1; } }
-/* Day / Week paging: data-slide is the swipe direction; the new page enters from the opposite side. */
+/* Day / Week paging: data-slide is the swipe direction; the new page enters from the opposite side.
+   After a swipe, useSwipeGesture sets --swipe-from so the page starts where it would trail the finger. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-slide="left"] { animation: cal-page-from-right 200ms ease-out backwards; }
-  [data-slide="right"] { animation: cal-page-from-left 200ms ease-out backwards; }
+  [data-slide="left"] { animation: cal-page-from-right var(--dur-medium) var(--ease-standard) backwards; }
+  [data-slide="right"] { animation: cal-page-from-left var(--dur-medium) var(--ease-standard) backwards; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-slide="left"], [data-slide="right"] { animation: cal-page-fade 120ms ease-out backwards; }
@@ -1377,9 +1394,9 @@
   .nav-shell {
     transform-origin: left center;
     transition:
-      transform 340ms cubic-bezier(0.32, 0.72, 0, 1),
-      border-radius 340ms cubic-bezier(0.32, 0.72, 0, 1),
-      box-shadow 340ms cubic-bezier(0.32, 0.72, 0, 1);
+      transform 340ms var(--ease-standard),
+      border-radius 340ms var(--ease-standard),
+      box-shadow 340ms var(--ease-standard);
   }
   .nav-shell[data-nav-open="true"] {
     transform: translateX(calc(var(--nav-w) * var(--nav-p, 1)));
@@ -1397,35 +1414,71 @@
     border-radius: inherit;
     background: hsl(var(--overlay-backdrop));
     opacity: 0;
-    transition: opacity 340ms cubic-bezier(0.32, 0.72, 0, 1);
+    transition: opacity 340ms var(--ease-standard);
   }
   .nav-shell[data-nav-open="true"]::after { opacity: var(--nav-p, 1); }
   html[data-nav-dragging] .nav-shell,
   html[data-nav-dragging] .nav-shell::after { transition: none; }
   html[data-nav-active] body { background: hsl(var(--surface-inset)); overflow: hidden; }
-  /* The demo strip sits above the shell in normal flow; hiding it with opacity
-     alone left an empty band above the pushed card. Collapse it instead so the
-     card is flush with the top edge. */
-  .nav-demo-strip {
-    max-height: 6rem;
-    overflow: hidden;
-    transition: max-height 340ms cubic-bezier(0.32, 0.72, 0, 1), padding 340ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease;
+  /* The demo strip floats over the top of the shell, which keeps the strip's
+     height free as padding, so the pushed card stays full height and flush
+     with both edges. The strip leaves by sliding up (transform + opacity):
+     collapsing its max-height and padding re-laid-out the whole shell and
+     shifted it 44px after every drawer nav (smoothness audit #2). */
+  .demo-frame { --demo-strip-h: calc(env(safe-area-inset-top) + 2.5rem + 1px); }
+  .demo-frame > .nav-demo-strip {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    z-index: 1;
+    height: var(--demo-strip-h);
+    transition: transform 340ms var(--ease-standard), opacity var(--dur-small) var(--ease-standard);
   }
-  .demo-frame > .nav-demo-strip { flex-shrink: 0; }
-  .demo-frame > .nav-shell { flex: 1 1 0%; min-height: 0; height: auto; }
-  html[data-nav-active] .nav-demo-strip { max-height: 0; padding-top: 0; padding-bottom: 0; border-bottom-width: 0; opacity: 0; }
+  .demo-frame > .nav-shell { flex: 1 1 0%; min-height: 0; height: auto; padding-top: var(--demo-strip-h); }
+  html[data-nav-active] .demo-frame > .nav-demo-strip { transform: translateY(-100%); opacity: 0; pointer-events: none; }
 }
 @keyframes nav-content-in { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 @keyframes nav-content-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-14px); } }
-.nav-drawer-content[data-state="open"] { animation: nav-content-in 340ms cubic-bezier(0.32, 0.72, 0, 1) both; }
-.nav-drawer-content[data-state="closed"] { animation: nav-content-out 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+.nav-drawer-content[data-state="open"] { animation: nav-content-in 340ms var(--ease-standard) both; }
+.nav-drawer-content[data-state="closed"] { animation: nav-content-out 280ms var(--ease-standard) both; }
 @media (prefers-reduced-motion: reduce) {
   .nav-shell, .nav-shell::after { transition: none !important; }
+  .demo-frame > .nav-demo-strip { transition: opacity 120ms linear; }
+  html[data-nav-active] .demo-frame > .nav-demo-strip { transform: none; }
   .nav-drawer-content[data-state="open"] { animation: nav-fade-in 150ms linear both; }
   .nav-drawer-content[data-state="closed"] { animation: nav-fade-out 120ms linear both; }
 }
 @keyframes nav-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nav-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Shell timer pill stack (Index): stays mounted while a timer runs and steps
+   aside with a fade instead of unmounting, so switching panes or pages never
+   replays its entrance. visibility flips after the fade so it leaves the tab
+   order and the accessibility tree. */
+.shell-timer-stack {
+  transition: opacity var(--dur-small) var(--ease-standard), transform var(--dur-small) var(--ease-standard), visibility 0s linear 0s;
+}
+.shell-timer-stack[data-hidden] {
+  opacity: 0;
+  transform: translateY(8px);
+  visibility: hidden;
+  transition: opacity var(--dur-small) var(--ease-exit), transform var(--dur-small) var(--ease-exit), visibility 0s linear var(--dur-small);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-timer-stack[data-hidden] { transform: none; }
+}
+
+/* Bottom sheets (vaul): the shared sheet timing instead of vaul's 500ms, a
+   quicker exit, and a plain fade under reduced motion (vaul ignores the media
+   query). vaul injects its own CSS after ours, hence the :root prefix. */
+:root [data-vaul-drawer][data-state="open"],
+:root [data-vaul-overlay][data-state="open"] { animation-duration: var(--dur-sheet); animation-timing-function: var(--ease-standard); }
+:root [data-vaul-drawer][data-state="closed"],
+:root [data-vaul-overlay][data-state="closed"] { animation-duration: var(--dur-sheet-close); animation-timing-function: var(--ease-exit); }
+@media (prefers-reduced-motion: reduce) {
+  :root [data-vaul-drawer][data-vaul-snap-points][data-vaul-drawer-direction][data-state="open"] { animation-name: nav-fade-in; }
+  :root [data-vaul-drawer][data-vaul-snap-points][data-vaul-drawer-direction][data-state="closed"] { animation-name: nav-fade-out; }
+}
 
 /* Sticky-note tones: one --note-hue (an existing habit hue, which already
    flips for dark mode) mixed into paper/ink so the six note colours stay

@@ -280,3 +280,36 @@
     --glass-thick-blur: 20px;
   }
 }
+
+/* ─────────────────────────────────────────────
+   Motion (smoothness audit, 2027-01). One curve
+   for anything that enters or moves, a quicker
+   one for leaving, and a handful of durations.
+   Animate transform / opacity / clip-path only.
+   Exits are ~30% shorter than entries. JS users
+   read the same numbers from src/lib/motion.ts;
+   Tailwind exposes them as ease-standard,
+   duration-medium, etc.
+   ───────────────────────────────────────────── */
+:root {
+  --ease-standard: cubic-bezier(0.32, 0.72, 0, 1); /* enter / move: the iOS sheet curve */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);         /* leave: quick start, no overshoot */
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);        /* press in / release */
+  --dur-press: 100ms;       /* :active opacity */
+  --dur-micro: 150ms;       /* colour, hover, small opacity */
+  --dur-small: 200ms;       /* row collapse, pill, chip, toast */
+  --dur-medium: 280ms;      /* pane / page / calendar paging, dialog */
+  --dur-sheet: 380ms;       /* bottom sheet open */
+  --dur-sheet-close: 260ms; /* bottom sheet close */
+}
+/* Reduced motion: movement becomes a short fade. Components that move swap
+   their translate for opacity under the same query (Calendar paging, sheets);
+   these caps keep anything that still reads a token short. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-small: 120ms;
+    --dur-medium: 120ms;
+    --dur-sheet: 120ms;
+    --dur-sheet-close: 120ms;
+  }
+}

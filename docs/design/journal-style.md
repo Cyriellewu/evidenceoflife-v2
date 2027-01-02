@@ -987,3 +987,13 @@ Owner, with two iPhone screenshots (dark): Settings "is also really ugly"; the M
 - **Display only:** the ranking is never written to the database, in the app or the demo.
 - **Your drag wins:** once a task is dragged to a spot in a section, that section keeps the order you made, on this device, for that day. Moving a task with the menu (or dropping it on a section header) still puts it at its importance spot.
 - **Rejected:** a priority column (needs a migration and owner approval; maybe later), and sorting by time planned (a different question from importance).
+
+## Motion (smoothness audit, 2027-01-02)
+The owner said the interactions don't feel smooth. One motion spec now covers the whole app (`src/styles/tokens.css`, `src/lib/motion.ts`, Tailwind `ease-*` / `duration-*`):
+- **Curves:** `--ease-standard` `cubic-bezier(0.32, 0.72, 0, 1)` (the iOS sheet curve) for anything that enters or moves; `--ease-exit` `cubic-bezier(0.4, 0, 1, 1)` for leaving; `--ease-press` `cubic-bezier(0.2, 0, 0, 1)` for press and release.
+- **Durations:** press 100ms · micro 150ms (colour, hover) · small 200ms (pill, chip, row) · medium 280ms (pane, page, calendar paging, dialog) · sheet 380ms open / 260ms close.
+- **Reduced motion:** movement becomes a 120ms fade (Calendar paging, bottom sheets, the demo strip, the timer pill); the duration tokens cap at 120ms.
+- **Rules:** animate only `transform`, `opacity`, `clip-path`, never height, top, bottom, padding or max-height. Exits are about 30% shorter than entries. Something that leaves stays mounted until its exit has played (pass `open=false`, don't unmount). Gestures follow the finger 1:1 and release from where the finger is. Use the tokens instead of typing the curve; replace the old literal only in files you are already changing.
+- **Press:** tappable chrome (slashed tabs, the sheet ×, drawer lines, the dock chip) uses `.pressable`: it dims to 60% while pressed. The iOS grey tap box is off globally.
+- **Applied so far:** the drawer card slides shut before the new page mounts; the demo strip slides instead of collapsing; the Calendar event card animates closed; desktop dialogs fade and scale in place (no diagonal fly-in); bottom sheets use 380/260ms; the timer pill stays mounted and fades aside instead of replaying its slide-in; Calendar swipes follow the finger 1:1.
+- **Left for the owner:** the 240ms wait before a task title opens for editing is the double-tap-to-repeat gesture; dropping it or moving it behind a long press needs the owner's call.

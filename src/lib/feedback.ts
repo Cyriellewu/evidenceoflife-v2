@@ -38,6 +38,35 @@ function getContext(): AudioContext | null {
   return ctx;
 }
 
+/**
+ * Create the AudioContext soon after the first interaction, off the tap that
+ * needs it: building it inside the first tick cost ~127ms of that tap's
+ * handler (smoothness audit #4). It is created on idle after the first
+ * pointerdown / keydown (the page has user activation by then, so it can
+ * start), and resumed in the tick itself if the browser suspended it.
+ */
+export function warmUpAudio(): void {
+  try {
+    if (typeof window === 'undefined' || ctx || !isDoneSoundEnabled()) return;
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (idle) idle(() => { getContext(); }, { timeout: 1000 });
+    else window.setTimeout(() => { getContext(); }, 50);
+  } catch {
+    /* warming is best effort */
+  }
+}
+
+if (typeof window !== 'undefined') {
+  const opts = { once: true, passive: true, capture: true } as const;
+  const warm = () => {
+    window.removeEventListener('pointerdown', warm, opts);
+    window.removeEventListener('keydown', warm, opts);
+    warmUpAudio();
+  };
+  window.addEventListener('pointerdown', warm, opts);
+  window.addEventListener('keydown', warm, opts);
+}
+
 /** Call from a user gesture (e.g. the checkbox click) so iOS lets audio start. */
 export function playDoneTick(): void {
   try {

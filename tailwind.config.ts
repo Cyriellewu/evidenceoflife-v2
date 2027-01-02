@@ -99,6 +99,21 @@ export default {
         soft: "var(--shadow-soft)",
         elevated: "var(--shadow-elevated)",
       },
+      // Motion tokens (src/styles/tokens.css). tailwindcss-animate reuses these
+      // for animate-in/out, so `duration-medium ease-standard` times both.
+      transitionTimingFunction: {
+        standard: "var(--ease-standard)",
+        exit: "var(--ease-exit)",
+        press: "var(--ease-press)",
+      },
+      transitionDuration: {
+        press: "var(--dur-press)",
+        micro: "var(--dur-micro)",
+        small: "var(--dur-small)",
+        medium: "var(--dur-medium)",
+        sheet: "var(--dur-sheet)",
+        "sheet-close": "var(--dur-sheet-close)",
+      },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },

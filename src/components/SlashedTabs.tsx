@@ -68,7 +68,7 @@ export function SlashedTabs<K extends string>({
               data-testid={option.testId}
               onClick={() => { if (!selected) onChange(option.value); }}
               className={cn(
-                'whitespace-nowrap rounded-full px-1.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'pressable whitespace-nowrap rounded-full px-1.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                 buttonClassName,
               )}

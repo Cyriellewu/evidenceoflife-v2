@@ -405,15 +405,14 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
           onDayClick={onDayClick}
           onSelect={(e, dateStr) => { setSelectedEvent(e); setSelectedEventDate(dateStr); }}
         />
-        {selectedEvent && (
-          <EventDetailPopup
-            event={selectedEvent}
-            eventDate={selectedEventDate ?? undefined}
-            onClose={() => { setSelectedEvent(null); setSelectedEventDate(null); }}
-            onDelete={onDeleteEvent}
-            onRename={onRenameEvent}
-          />
-        )}
+        {/* Always rendered so the card plays its close animation. */}
+        <EventDetailPopup
+          event={selectedEvent}
+          eventDate={selectedEventDate ?? undefined}
+          onClose={() => { setSelectedEvent(null); setSelectedEventDate(null); }}
+          onDelete={onDeleteEvent}
+          onRename={onRenameEvent}
+        />
       </div>
     );
   }
@@ -649,15 +648,14 @@ export function WeekView({ currentDate, dayRecords, todos, importedEvents, onDay
       )}
 
       {/* Event detail popup */}
-      {selectedEvent && (
-        <EventDetailPopup
-          event={selectedEvent}
-          eventDate={selectedEventDate ?? undefined}
-          onClose={() => { setSelectedEvent(null); setSelectedEventDate(null); }}
-          onDelete={onDeleteEvent}
-          onRename={onRenameEvent}
-        />
-      )}
+      {/* Always rendered so the card plays its close animation. */}
+      <EventDetailPopup
+        event={selectedEvent}
+        eventDate={selectedEventDate ?? undefined}
+        onClose={() => { setSelectedEvent(null); setSelectedEventDate(null); }}
+        onDelete={onDeleteEvent}
+        onRename={onRenameEvent}
+      />
     </div>
   );
 }

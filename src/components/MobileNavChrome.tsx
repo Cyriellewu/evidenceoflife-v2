@@ -1,6 +1,6 @@
 import { NavLabel } from '@/components/NavLabel';
 import { DOCK_REMEASURE_EVENT } from '@/lib/dockMeasure';
-import { useEffect, type ReactNode } from 'react';
+import { startTransition, useEffect, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { NavDoodleIcon } from '@/components/DoodleIcons';
 import { TabType } from '@/types';
@@ -220,9 +220,18 @@ export function MobileNavChrome({
     </button>
   );
 
+  // Close first, switch the page once the card's slide has started. Closing and
+  // mounting the new page in one task (the whole shell re-renders on close)
+  // held the card still for ~400ms, then it snapped shut (smoothness audit #2).
+  // The card's slide starts in this frame from the shell's attribute (React
+  // writes the same value when it catches up); the state change and the new
+  // page follow two frames later, the page inside a transition.
   const go = (tab: TabType) => {
-    onTabChange(tab);
-    onOpenChange(false);
+    document.querySelector('.nav-shell')?.setAttribute('data-nav-open', 'false');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      onOpenChange(false);
+      startTransition(() => onTabChange(tab));
+    }));
   };
 
   return (
@@ -340,7 +349,7 @@ function DrawerLine({ item, active, onClick, leading }: { item: PhoneNavItem; ac
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'pressable flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         active ? 'bg-muted text-foreground' : 'text-foreground',
       )}
     >
