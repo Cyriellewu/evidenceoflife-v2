@@ -56,7 +56,7 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
   return (
     <section data-testid="memory-horizons" className="px-1">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-[17px] font-semibold tracking-tight text-foreground">{t('horizon.title')}</h3>
+        <h3 className="text-headline text-foreground">{t('horizon.title')}</h3>
         <span className="text-footnote text-muted-foreground">
           {formatRange(digest.startKey, digest.endKey, horizon, lang)}
         </span>
@@ -80,7 +80,7 @@ export function MemoryHorizonsCard({ moments, selectedDate }: MemoryHorizonsCard
           <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-3">
             {stats.map(({ value, labelKey }) => (
               <div key={labelKey}>
-                <dd className="text-[22px] font-semibold leading-none tabular-nums text-foreground">{value}</dd>
+                <dd className="text-title2 font-semibold leading-none tabular-nums text-foreground">{value}</dd>
                 <dt className="mt-1 text-footnote text-muted-foreground">{t(labelKey)}</dt>
               </div>
             ))}

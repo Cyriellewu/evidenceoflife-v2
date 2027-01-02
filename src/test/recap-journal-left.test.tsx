@@ -97,4 +97,23 @@ describe('Recap left column is written on the page', () => {
     expect(month).toHaveAttribute('aria-selected', 'true');
     expect(week).toHaveAttribute('aria-selected', 'false');
   });
+
+  it('Revisit heading and numbers use the type scale (no ad hoc px sizes)', () => {
+    render(<MemoryHorizonsCard moments={moments} selectedDate={today} />);
+    const card = screen.getByTestId('memory-horizons');
+    expect(card.querySelector('h3')!.className).toContain('text-headline');
+    expect(card.innerHTML).not.toMatch(/text-\[\d+px\]/);
+  });
+
+  it('desktop: Life Replay is written on the page and the side column stays beside the day', () => {
+    const src = readFileSync('src/components/views/TodayView.tsx', 'utf8');
+    const side = /data-testid="recap-side"[\s\S]*?className="([^"]+)"/.exec(src)!;
+    expect(side[1]).toContain('lg:sticky');
+    expect(side[1]).not.toMatch(BOX);
+    // The side column's LifeReplay is the plain variant (the phone keeps the sticky note).
+    const sideBlock = src.slice(side.index, src.indexOf('recapRightColRef}', side.index));
+    expect(sideBlock).toContain('variant="plain"');
+    // A sticky child needs a non-scrolling ancestor: the Recap paper clips instead of hiding overflow on desktop.
+    expect(src).toMatch(/recap-paper[^"]*lg:overflow-x-clip lg:overflow-y-visible/);
+  });
 });

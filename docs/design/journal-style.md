@@ -954,6 +954,13 @@ PM audit: the composer had five shapes. Day: "+", text, mic, send. Deadlines: "+
 - **No native tooltip on the timeline canvas** ("Drag on empty space…"): the OS draws it past the window edge and it showed on every hover.
 - **Rejected:** keeping two columns at 768–1023px with a squeezed header (the timeline got ~35% of the width and its blocks broke a word per line); a new desktop-only pane switcher (the phone's words already exist).
 
+## Desktop Recap side column: open, one heading each, stays beside the day (PM audit #22, 2027-01-02)
+- **Life Replay on desktop is written on the page**, like Route, On this day and Revisit: no grey note box, no tape, no tilt, no glass. One soft `h3 text-headline` heading ("Life Replay" / "生活回放") with the quiet "Regenerate" on the same baseline (like Route's "5 places"), then the handwritten story. No date stamp there (the date is already in the header). The phone keeps the tilted sticky note that closes the day.
+- **No 中文 / EN toggle.** The story follows the app language; switching the app language retells it in that language (template on the phone, the edge function on desktop). Moment titles stay as written.
+- **Revisit** uses the type scale (`text-headline` heading, `text-title2` numbers), no `text-[Npx]`.
+- **Width:** the side column (Life Replay, Route, On this day, Revisit) is sticky beside the day stream, so the left third is no longer an empty band below the first screen. Taller than the window, it sticks by its bottom edge, so every section stays reachable. Sections are 32px apart.
+- **Rejected:** a single centred column (at 1440 it leaves two wide empty gutters and pushes Route/Revisit below a long day); a new two-column grid of sections (more layout for the same content, and the day stream already flows in two columns).
+
 ## Map city list quiet, bigger desktop globe (PM audit #39, 2027-01-02)
 - **One line per place, one coloured icon:** every place row leads with its category icon in the place's colour (the small photo tile is gone; photos live on the place page). Then the full name and one muted line, date first: "Apr 8, 2026 · 2 visits" / "2026年4月8日 · 2 次到访" (no "Last visited" prefix). No grey fill on hover or on the selected place: the name turns accent ink instead. The last date is the latest visit date, not the newest saved row.
 - **Kinds of place are slashed words** ("All / Food / Coffee / Outdoors / Culture", only the kinds the city has, hidden when there is just one): no bordered pills, no counts, nothing cut off at the edge. The city-list search is a bare muted glyph (no glass disc) that opens a bottom-rule line. The desktop "8 places" badge beside the city name is gone; "All places (8)" already says it.
